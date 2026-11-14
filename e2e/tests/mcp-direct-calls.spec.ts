@@ -152,6 +152,37 @@ layer(HostedLive, { excludeTestServices: true })("MCP direct calls", (it) => {
         expect(described.missing.map((entry) => entry.path)).toEqual([`${echo}x`]);
         expect(described.missing[0]?.matches[0]).toBe(echo);
 
+        const dotted = `tools.${app.slug}.echo`;
+        expect(app.slug).toContain("-");
+        const dottedDescribed = yield* Schema.decodeUnknownEffect(DescribeResult)(
+          yield* tool("Describe dotted paths", "describe", { paths: [dotted, `${dotted}x`] }),
+        );
+        expect(dottedDescribed.items.map((item) => item.path)).toEqual([echo]);
+        expect(dottedDescribed.missing.map((entry) => entry.path)).toEqual([`${dotted}x`]);
+        expect(dottedDescribed.missing[0]?.matches[0]).toBe(echo);
+        const dottedCalls = yield* Schema.decodeUnknownEffect(Completed)(
+          yield* tool("Call dotted paths", "call", {
+            calls: [
+              { path: dotted, input: { text: "dotted" } },
+              { path: `${dotted}x`, input: {} },
+            ],
+          }),
+        );
+        expect(dottedCalls.execution.value).toMatchObject([
+          { path: echo, ok: true, value: { text: "dotted" } },
+          { path: `${dotted}x`, ok: false, error: { kind: "UnknownTool" } },
+        ]);
+        expect(JSON.stringify(dottedCalls.execution.value)).toContain(
+          `"matches":[${JSON.stringify(echo)}`,
+        );
+        const dottedFound = yield* Schema.decodeUnknownEffect(SearchResult)(
+          yield* tool("Search a dotted namespace", "search", {
+            namespace: `tools.${app.slug}`,
+            query: "echo",
+          }),
+        );
+        expect(dottedFound.items[0]).toMatchObject({ path: echo });
+
         const single = yield* Schema.decodeUnknownEffect(Completed)(
           yield* tool("Call one tool", "call", { calls: { path: echo, input: { text: "hi" } } }),
         );
