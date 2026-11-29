@@ -93,7 +93,9 @@ Cloud has compatibility routes for migrated v1 organizations. Older client confi
 - `/mcp/toolkits/<toolkit>`
 - `/<selector>/mcp/toolkits/<toolkit>`
 
-Use the migrated organization's authorized MCP connection. To update a client configuration, open **Connections** in that organization, select the connection you want, and follow [Add an MCP client](/docs/mcp-clients).
+Each legacy URL advertises its own OAuth resource. When moving a client from Executor v1, reconnect it through OAuth using the legacy URL. The new grant is scoped to the migrated organization. A toolkit URL limits access to your migrated copy of that toolkit.
+
+To update a client configuration to the current endpoint instead, open **Connections** in that organization, select the connection you want, and follow [Add an MCP client](/docs/mcp-clients).
 
 ## Example
 

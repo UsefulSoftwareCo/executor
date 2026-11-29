@@ -78,3 +78,36 @@ otherwise.
   - Cloud UI & sign-in flows: `apps/hosted/cloud/web/src/implementation/components/sso-settings.tsx`, `apps/hosted/cloud/web/src/contracts/sso.ts`, `apps/hosted/cloud/web/src/contracts/auth.ts`, `apps/hosted/cloud/web/src/implementation/routes/org.$organizationSlug.organization.tsx`
   - Self-host OIDC reference: `apps/hosted/self-host/src/implementation/auth-options.ts`
   - End-to-end tests: `e2e/tests/cloud-sso.spec.ts`, `apps/hosted/testing/sso-idp.ts`
+
+## Eval-gap updates (batch 6, commit `08af729f63`)
+
+- `/docs/connect-an-account` (`apps/docs/content/connect-an-account.mdx`)
+  - Accounts table **Added** column & health dots: `packages/ui/src/implementation/dashboard/accounts.tsx`
+  - **Check health** action & **Account health** / **Check now** dialog: `apps/hosted/web/src/implementation/pages/account-actions.tsx`, `apps/local/web/src/implementation/pages/account-actions.tsx`, `packages/ui/src/implementation/dashboard/account-health.tsx`
+
+- `/docs/run/cli/upgrade` (`apps/docs/content/run/cli/upgrade.md`) & `/docs/mcp` (`apps/docs/content/mcp.md`)
+  - Cloud v1 legacy MCP URLs as separate RFC 9728 OAuth resources: `apps/hosted/cloud/src/implementation/v1-legacy-mcp.ts`
+
+- `/docs/mcp/events` (`apps/docs/content/mcp/events.md`)
+  - `executor.app_event` subscription: `packages/mcp/src/implementation/events.ts`
+  - Delivery attempts, retry window, and discard on throw / SQL rollback: `packages/sdk/src/contracts/events.ts`, `packages/sdk/src/implementation/events.ts`, `packages/apps/src/implementation/events.ts`, `packages/apps/src/implementation/host.ts`, `packages/apps/src/implementation/sql.ts`
+
+- `/docs/account` (`apps/docs/content/account.md`)
+  - **Sign out** from the sidebar, entry screen, or organization setup: `apps/hosted/web/src/implementation/components/auth.tsx`, `apps/hosted/web/src/implementation/components/entry.tsx`, `apps/hosted/web/src/implementation/components/setup-page.tsx`
+  - Sidebar **Feedback** / **Docs** / **Star on GitHub** & Cloud **Get support** dialog: `packages/ui/src/implementation/dashboard/shell.tsx`, `packages/ui/src/implementation/dashboard/support-dialog.tsx`, `apps/hosted/cloud/web/src/implementation/components/support.tsx`, `apps/hosted/cloud/web/src/implementation/routes/org.$organizationSlug.tsx`, `apps/hosted/cloud/web/src/implementation/routes/account.tsx`
+
+- `/docs/run/self-host` (`apps/docs/content/run/self-host.mdx`) & `/docs/run/self-host/deploy` (`apps/docs/content/run/self-host/deploy.mdx`)
+  - `EXECUTOR_APP_UI_BASE_URL` bare HTTPS domain validation and `ui/index.html` (`no_ui` / `no_app_domain`): `apps/hosted/server/src/contracts/app-ui.ts`, `apps/hosted/server/src/implementation/app-ui.ts`, `apps/hosted/self-host/src/contracts/config.ts`, `packages/apps/src/contracts/ui.ts`
+
+- `/docs/security/credentials` (`apps/docs/content/security/credentials.md`)
+  - Connect-time `allowedHosts` recorded on account and intersected on invocation: `packages/sdk/src/implementation/connection-target.ts`, `packages/sdk/src/implementation/provider.ts`
+
+- `/docs/quickstart` (`apps/docs/content/quickstart.md`), `/docs/organizations/settings` (`apps/docs/content/organizations/settings.md`), `/docs/run/self-host/sign-in-and-sso` (`apps/docs/content/run/self-host/sign-in-and-sso.md`), `/docs/run/self-host/oauth-clients` (`apps/docs/content/run/self-host/oauth-clients.md`)
+  - Organization setup steps and **Skip for now**: `apps/hosted/web/src/implementation/components/setup-page.tsx`, `apps/hosted/web/src/implementation/components/setup-sequence.tsx`, `apps/hosted/web/src/implementation/pages/agent-setup.tsx`, `apps/hosted/web/src/implementation/pages/accounts-setup.tsx`
+  - Self-host operator OAuth clients vs sign-in methods: `apps/hosted/self-host/src/implementation/executor-services.ts`, `apps/hosted/self-host/src/implementation/auth-options.ts`
+
+- `/docs/apps/add` (`apps/docs/content/apps/add.md`), `/docs/apps/executor-app` (`apps/docs/content/apps/executor-app.md`), `/docs/concepts/apps-and-versions` (`apps/docs/content/concepts/apps-and-versions.md`), `/docs/run/cli/background-server` (`apps/docs/content/run/cli/background-server.md`)
+  - Catalog `EXECUTOR_CATALOG_URL`, Local `/dashboard/api/catalog`, name-collision dialog, and `organization.catalog` → `apps.install`: `packages/catalog/src/contracts/catalog.ts`, `packages/catalog/src/implementation/catalog.ts`, `apps/local/server/src/contracts/dashboard.ts`, `packages/ui/src/implementation/dashboard/catalog.tsx`, `apps/hosted/server/src/contracts/organization.ts`, `apps/hosted/server/src/contracts/apps.ts`, `apps/hosted/server/src/implementation/executor-app.ts`
+
+- `/docs/build` (`apps/docs/content/authoring/index.mdx`)
+  - `executor apps create` saves source without building or running: `packages/app-management/src/cli.ts`, `packages/sdk/src/implementation/app-authoring.ts`

@@ -47,7 +47,9 @@ Switching organizations in the dashboard is a display preference only. It never 
 2. Enter **Name** (up to 100 characters) and **Handle** (slug, up to 45 characters — prefilled from the name until you edit it).
 3. Select **Create organization** to create the organization as its owner.
 
-Self-host first-run setup creates a single organization named by the installer with initial slug `executor`. Organization creation and deletion endpoints are disabled on Self-host.
+Self-host first-run setup creates a single organization named by the installer with initial slug `executor`, then opens organization setup (**Connect your assistant** and **Connect your accounts**), where each step offers **Skip for now**. Organization creation and deletion endpoints are disabled on Self-host.
+
+On Cloud, creating your first team opens **Connect your assistant**, followed by **Connect your accounts**.
 
 ## Delete an organization (Cloud)
 

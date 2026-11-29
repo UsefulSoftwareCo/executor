@@ -82,10 +82,29 @@ The same account may be linked in both sections.
 
 Unlinking keeps the saved account available to other apps. When no app uses it
 any more, Executor offers to delete it. The global **Accounts** page lists saved
-accounts and the apps that use them; it does not connect accounts or change
-their credentials.
+accounts with **Account**, **Added** (the date and time the account was created,
+hidden on narrow viewports below 1000 px), and **Apps**. **Apps** shows health
+dots next to linked apps with a saved check result. The page does not connect
+accounts or change their credentials.
 
-Local has the same Accounts tab. See "Which accounts a call uses" below.
+Local has the same Accounts tab and global Accounts page. See "Checking account
+health" and "Which accounts a call uses" below.
+
+## Checking account health
+
+On **Local**, **Self-host**, and **Cloud**, open the global **Accounts** page,
+open an account's actions menu, and select **Check health** to open the
+**Account health** dialog.
+
+- Opening **Account health** runs the account’s checks if a linked app has a
+  missing or outdated result.
+- Select **Check now** to run the checks again. **Check now** is disabled if no
+  linked app defines a health check (*"No app that uses this account defines a
+  check."*).
+- Each linked app reports one of **Working**, **Credentials not working**,
+  **Missing permission**, **Service unavailable**, **Check failed**, **Not
+  checked**, or **No check**. While a check is in progress the dialog can show
+  **Checking…**. An outdated saved result ends in **· outdated**.
 
 ## From an agent
 

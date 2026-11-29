@@ -49,6 +49,8 @@ const matches = await tools.executor.organization.catalog({
 return { organization: context.slug, role: context.role, matches };
 ```
 
+To install a match from `organization.catalog`, pass its entry `id` and desired app name to `tools.executor.apps.install({ body: { entry: "<entry-id>", name: "<app-name>" } })`, then connect any required account with `appAccounts.userConnect` or `appAccounts.appConnect`.
+
 ## Limits
 
 - **Managed key eligibility:** automatic provisioning and renewal of the managed API key apply only to organization owners and admins (with verified email required on Cloud).

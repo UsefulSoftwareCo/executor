@@ -66,6 +66,7 @@ Older desktop releases kept a separate data folder. Desktop can migrate a nonemp
 | `EXECUTOR_ENCRYPTION_KEY` | Supplied credential encryption key (exactly 64 hexadecimal characters). Must be paired with `EXECUTOR_API_KEY`. |
 | `EXECUTOR_BROWSER_ORIGIN` | Exact HTTPS origin used when generating browser links. |
 | `EXECUTOR_WEBHOOK_ORIGIN` | Exact HTTPS origin used when generating public app webhook URLs. Forward incoming webhook requests to the Local server if you use an external origin. |
+| `EXECUTOR_CATALOG_URL` | Official app catalog feed (`index.json`, default `https://catalog.executor.sh/index.json`). Set to `off` to disable the catalog listing. |
 | `EXECUTOR_NO_UPDATE_CHECK` | Set to `1` to skip the daily npm check for a newer release. |
 | `DO_NOT_TRACK` or `EXECUTOR_DISABLE_ANALYTICS` | Set to `1` before startup to disable product [usage analytics](/docs/run/usage-analytics) and feedback (local tracing and log collection are separate). |
 

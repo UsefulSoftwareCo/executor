@@ -74,7 +74,7 @@ List only addresses used by your proxies.
 
 ## Serving app web pages
 
-Apps that ship a web UI need `EXECUTOR_APP_UI_BASE_URL` set to an HTTPS origin with no trailing slash:
+Set `EXECUTOR_APP_UI_BASE_URL` to a bare HTTPS domain origin with no path, query string, fragment, trailing slash, or IP address. An invalid value prevents Self-host from starting. If you leave it unset on a non-localhost dashboard origin, `appUi.location` returns `no_app_domain` for a deployed app with a UI. A deployed version without a UI returns `no_ui`. See [App UI and static files](/docs/build/ui).
 
 ```bash
 EXECUTOR_APP_UI_BASE_URL=https://apps.example.net
