@@ -63,11 +63,12 @@ Open `approvalUrl` as described above and approve the saved invocation. Return t
 
 ## Limits
 
-- **Browser answer endpoints:** the POST must come from an authorized browser context with an accepted origin. A missing valid session can return HTTP `401`. A bearer authorization header or a disallowed origin can return HTTP `403`. For approval delivery outside the browser, see [Choosing where approvals appear](/docs/mcp-clients#choosing-where-approvals-appear).
+- **Browser approval answers.** Answer from a signed-in browser at the dashboard’s expected address. For approval delivery outside the browser, see [Choosing where approvals appear](/docs/mcp-clients#choosing-where-approvals-appear).
 - **Saved-version resume:** a paused MCP call can resume on its saved, retained version after a new deploy. Executor rechecks the saved invocation and applicable access.
 - **Pending scheduled reviews:** a per-user schedule in **Browser approvals** mode holds its active run slot while a request is pending.
 - **Saved invocation:** an answer applies to the saved call. Separate calls evaluate their own approval rules.
 - **Declined tool approvals:** declining or cancelling a before-run approval prevents the tool call from running. An unhandled tool failure can end the program. Earlier external effects remain in place.
+- **Built-in Executor app.** Its management tools run without their own Executor approval prompt. On Cloud and Self-host, `tools.call` returns an error if the target tool requires approval. See [What it can change, and approvals](/docs/apps/executor-app#what-it-can-change-and-approvals).
 
 ## Related
 

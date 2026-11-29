@@ -42,6 +42,13 @@ On compatible app builds, when the resolved provider has a host allowlist, Execu
 - **PATs vs. scoped MCP connections:** On Hosted, [personal access tokens](/docs/api-keys) act with your current permissions and organization membership, can be pinned to one organization, can expire, and can be revoked independently. A [scoped MCP connection](/docs/mcp-clients#scoped-connections) uses OAuth and enforces its current app, tool, and account policy; PATs and Local server keys are refused at scoped URLs. Revoking an OAuth grant or connection blocks subsequent requests using it.
 - **Read-only tools and events:** **Read-only tools** filters tools by classification. Event access is separate and defaults to **All events** for an enabled app, including future events. With the draft `2026-07-28` MCP protocol, clients can subscribe to allowed app events; delivery checks active subscriptions and current authority (Hosted checks membership and access to recorded accounts; Local OAuth checks grant scope; Local API-key delivery uses installation-admin authority).
 
+## Websites you visit (Local)
+
+- Local Executor’s HTTP server binds to `127.0.0.1`. A reverse proxy can make it reachable from elsewhere, and `EXECUTOR_BROWSER_ORIGIN` adds an exact HTTPS origin for browser routes that check it.
+- The dashboard API and MCP check the request host and any supplied `Origin` and reject requests marked cross-site. OAuth sign-in allows a top-level browser navigation to its authorization endpoint. Public assets, OAuth discovery, and webhook callbacks use separate route rules.
+- The core management API and Git reject requests carrying `Origin` and require a Local credential. MCP also requires a Local credential or OAuth, and scoped connections require OAuth.
+- Dashboard sessions use `HttpOnly` and `SameSite=Strict` cookies, with `Secure` on the configured HTTPS origin. Answering an approval in the dashboard requires a browser session and a POST from the expected dashboard origin.
+
 ## Team visibility (Self-host and Cloud)
 
 - **Apps and source:** An app's audience controls who can use its tools. Its creator and organization admins and owners can manage it and read its private source and Git history; sharing tool access alone leaves source under manage permissions.

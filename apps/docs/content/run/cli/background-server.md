@@ -64,7 +64,7 @@ Older desktop releases kept a separate data folder. Desktop can migrate a nonemp
 | `EXECUTOR_KEY_STORAGE` | `file` or `os`: choose key storage for a brand-new data directory. |
 | `EXECUTOR_API_KEY` | Supplied Local API key. Pair with `EXECUTOR_ENCRYPTION_KEY` for server startup; set alone for client requests. |
 | `EXECUTOR_ENCRYPTION_KEY` | Supplied credential encryption key (exactly 64 hexadecimal characters). Must be paired with `EXECUTOR_API_KEY`. |
-| `EXECUTOR_BROWSER_ORIGIN` | Exact HTTPS origin used when generating browser links. |
+| `EXECUTOR_BROWSER_ORIGIN` | Exact HTTPS origin used for browser links and accepted by Local’s browser-origin checks. A reverse proxy can forward traffic to the loopback listener. See [Websites you visit (Local)](/docs/security/credentials#websites-you-visit-local). |
 | `EXECUTOR_WEBHOOK_ORIGIN` | Exact HTTPS origin used when generating public app webhook URLs. Forward incoming webhook requests to the Local server if you use an external origin. |
 | `EXECUTOR_CATALOG_URL` | Official app catalog feed (`index.json`, default `https://catalog.executor.sh/index.json`). Set to `off` to disable the catalog listing. |
 | `EXECUTOR_NO_UPDATE_CHECK` | Set to `1` to skip the daily npm check for a newer release. |
@@ -75,7 +75,7 @@ Older desktop releases kept a separate data folder. Desktop can migrate a nonemp
 Executor encrypts saved account fields in PGlite (`EXECUTOR_DATA_DIR/executor.pglite`) with AES-256-GCM using a 64-hex-character key and a fresh random nonce, binding each record to its account ID. On first launch of a new data directory, Executor generates a local API key and credential encryption key and tries the OS credential store (macOS Keychain, Windows Credential Manager, or Linux Secret Service).
 
 - **Absent OS credential store:** When the OS credential store is absent (for example on headless Linux without Secret Service, or Windows without a logon session) and `EXECUTOR_KEY_STORAGE=os` is not forced, Executor can save newly generated keys in `keys.json` (POSIX mode `0600`) inside a new data directory. Keep that directory private.
-- **Locked or denied OS store:** A locked store or denied access can prevent startup. Unlock the store or grant access and try again.
+- **Locked or denied OS store.** If Local startup fails because the OS credential store is locked or denies access, Executor stops before opening the workspace database or saving keys to `keys.json`. Unlock the original store and retry startup, or grant access when prompted. See [Locked or denied keychain](/docs/desktop/troubleshooting#locked-or-denied-keychain).
 - **Explicit choice on a new directory:** Set `EXECUTOR_KEY_STORAGE=file` to force `keys.json`, or `EXECUTOR_KEY_STORAGE=os` to require the OS store. An initialized directory keeps its recorded key source.
 - **Supplied keys:** Supply both `EXECUTOR_API_KEY` and `EXECUTOR_ENCRYPTION_KEY` (exactly 64 hexadecimal characters) from your secret manager before first start and on every start. Server startup leaves supplied keys in their original source. Saving them through `executor service set env` writes them to `service.json` and lets `executor service get` print them — keep secrets out of service settings.
 
