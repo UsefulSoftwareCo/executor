@@ -2634,6 +2634,17 @@ export const scenarios = plan({
       "self-host": na("Local CLI background service"),
     },
   },
+  localServiceEarlierBootLock: {
+    fixtures: "cli",
+    file: "local-service-recovery.spec.ts",
+    title:
+      "a lock a background server left before a restart, with the clock still behind its last refresh, is taken over once nothing refreshes it for 30 seconds, and refused while its owner keeps refreshing it",
+    targets: {
+      local: scheduled,
+      cloud: na("Local CLI background service"),
+      "self-host": na("Local CLI background service"),
+    },
+  },
   localServiceReusedPid: {
     fixtures: "cli",
     file: "local-service-recovery.spec.ts",
