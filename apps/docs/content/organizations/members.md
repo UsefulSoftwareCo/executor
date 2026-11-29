@@ -21,7 +21,15 @@ Every member holds one role:
 | **Admin** (`admin`) | Everything a member can do, plus invite and remove members, change member roles between **Member** and **Admin**, manage groups, manage OAuth clients, view organization-wide activity, manage app access and editable apps, publish apps on Cloud (when the app has editable source), and manage Cloud billing. |
 | **Owner** (`owner`) | Everything an admin can do, plus delete the organization on Cloud. |
 
-Roles control management access, not which tools someone can call or whose accounts they can use. Owners and admins can manage app access (including private apps), while whether they can run an app's tools depends on its audience. Personal account management checks who connected the account, including for admins. An app can also use app-scoped accounts linked by an editor.
+Roles control management access, not which tools someone can call or whose accounts they can use. Owners and admins can manage app access (including private apps), while whether they can run an app's tools depends on its audience.
+
+### Connected account visibility
+
+On Cloud and Self-host, the **Accounts** page and an app's **Your accounts** list show only accounts you own. Renaming, reconnecting, or disconnecting a saved account requires account ownership, even for organization owners and admins. In **Activity**, other members' accounts appear as **Personal account**, and search skips their account names. People with read access to an app can see metadata for its **App accounts** links through the API. People who can edit the app can remove those links.
+
+Owners and admins see organization-wide call metadata in **Activity**.
+
+Link metadata includes saved health when available. App editors can also see any saved provider identity. The dashboard's **Accounts** tab requires permission to use the app. Authorized tool calls can use app-wide linked accounts.
 
 ## Invite a member
 

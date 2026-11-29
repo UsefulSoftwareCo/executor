@@ -45,8 +45,9 @@ On compatible app builds, when the resolved provider has a host allowlist, Execu
 ## Team visibility (Self-host and Cloud)
 
 - **Apps and source:** An app's audience controls who can use its tools. Its creator and organization admins and owners can manage it and read its private source and Git history; sharing tool access alone leaves source under manage permissions.
-- **Personal vs. app-wide accounts:** Personal account management checks who connected the account, including for admins. An app-wide link lets authorized callers use that account through the app's tools without granting direct management access to the account.
-- **Groups and Activity:** In **Groups**, regular members see only the groups they belong to and those groups' rosters; admins and owners see all groups. In **Activity**, admins and owners see organization-wide call metadata and members see their own; other members' personal account labels appear as `Personal account`. Activity omits tool arguments and outputs (pending tool approvals are stored separately) and shows the past 30 days with periodic pruning.
+- **Connected accounts.** On Cloud and Self-host, the **Accounts** page and an app's **Your accounts** list show only accounts you own. Renaming, reconnecting, or disconnecting a saved account requires account ownership, even for organization owners and admins. People with read access to an app can see metadata for its **App accounts** links through the API. People who can edit the app can remove those links. See [Members and roles](/docs/organizations/members#connected-account-visibility) for details.
+- **Groups.** In **Groups**, regular members see only the groups they belong to and those groups' rosters. Admins and owners see all groups.
+- **Activity.** Owners and admins see organization-wide call metadata. Members see their own calls. In the call details, other members' logged accounts appear as **Personal account**. Search matches account names only for accounts logged as yours. Activity omits tool arguments and results. Pending approvals are stored separately. Activity shows up to 30 days of call history. Executor periodically prunes older entries.
 
 ## Example
 

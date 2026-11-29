@@ -111,3 +111,36 @@ otherwise.
 
 - `/docs/build` (`apps/docs/content/authoring/index.mdx`)
   - `executor apps create` saves source without building or running: `packages/app-management/src/cli.ts`, `packages/sdk/src/implementation/app-authoring.ts`
+
+## Eval-gap updates (batch 7, Cloud source `5fd09139d9`, CLI and Self-host release `08af729f63`)
+
+Cloud deployed `0a1a723b73`, which contains the cited Cloud code. Desktop, the app framework, and the shared runtime are cited at `08af729f63`. Cloud-only runtime and infrastructure references below use the deployed revision.
+
+- `/docs/where-to-run` (`apps/docs/content/where-to-run.md`) and `/docs/account` (`apps/docs/content/account.md`)
+  - Cloud organization dashboard and separate Account settings shell: `apps/hosted/cloud/web/src/implementation/routes/org.$organizationSlug.tsx:28–43`, `apps/hosted/cloud/web/src/implementation/routes/account.tsx:14–22`, `apps/hosted/web/src/implementation/components/account.tsx:93–112`.
+  - Cloud **What's new** label, grouping, and sidebar placement: `apps/hosted/cloud/web/src/implementation/components/whats-new.tsx:13–49`, `packages/ui/src/implementation/dashboard/sidebar-news.tsx:38–59`, `packages/ui/src/implementation/dashboard/shell.tsx:83–114,131–157,167–191`.
+  - Release notes bundled for the deployed revision: `scripts/releases/release-notes.ts:36–37,627–642,684–706`, `packages/utils/src/release-notes.ts:53`.
+- `/docs/desktop` (`apps/docs/content/desktop.md`) and `/docs/desktop/troubleshooting` (`apps/docs/content/desktop/troubleshooting.md`)
+  - Update scheduling and quit behavior: `apps/local/desktop/src/implementation/updates.ts:14–15,31–49,108–152`.
+  - Native dialogs and manual packages: `apps/local/desktop/src/implementation/updates.ts:52–65,83–88,114–143`.
+  - Application menu, updater activation, and restart: `apps/local/desktop/src/main.ts:144,386–390,706–729,773–782,902–911,978–999`.
+  - Dashboard card, optional release notes, and restart link: `apps/local/web/src/implementation/desktop-update.tsx:35–81,103–107`, `apps/local/web/src/implementation/app.tsx:130–137`, `packages/ui/src/implementation/dashboard/sidebar-news.tsx:38–59`.
+- `/docs/build/input-and-approvals` (`apps/docs/content/authoring/input-and-approvals.md`)
+  - Consent labels and MCP delivery modes: `packages/ui/src/implementation/dashboard/mcp-consent.tsx:258–282,297–313`, `packages/mcp/src/implementation/server.ts:183–209`.
+  - Interactive input delivery and upstream MCP form validation: `packages/apps/src/implementation/host.ts:521–530,597–620`, `packages/apps/src/implementation/elicitation.ts:15–23,47–60`, `packages/apps/src/implementation/mcp-call.ts:113–149,161–174`. See the automation references below for each handler.
+- `/docs/schedules` (`apps/docs/content/schedules.md`)
+  - Approval options, tool invocation, and run history: `packages/ui/src/implementation/dashboard/schedules.tsx:375–377,604–606`, `packages/sdk/src/implementation/schedules.ts:41–44,200–218,585–606,698–708,861–884,932–949`, `packages/sdk/src/implementation/tools.ts:559–570,1479–1493,1637–1655`, `packages/sdk/src/contracts/tools.ts:382–391`, `packages/sdk/src/contracts/schedules.ts:93–107`.
+- `/docs/webhooks` (`apps/docs/content/webhooks.md`)
+  - Handler context and callback response: `packages/apps/src/contracts/context.ts:85–89`, `packages/apps/src/implementation/host.ts:784–808`, `packages/apps/src/implementation/webhooks.ts:120,137–154,170–174,196–197`.
+- `/docs/workflows` (`apps/docs/content/workflows.md`)
+  - Workflow body and step context, waits, approval failures, and retries: `packages/apps/src/contracts/workflows.ts:174–222`, `packages/apps/src/implementation/workflow-context.ts:157–191,195–235`, `packages/apps/src/implementation/host.ts:706–731,870–883`, `packages/sdk/src/implementation/workflows.ts:67–69,98–108,264–332,365–384`, `packages/sdk/src/implementation/workerd-entry.ts:535–555`, Cloud `apps/hosted/cloud/src/infrastructure/workflows.ts:78–105`.
+- `/docs/organizations/members` (`apps/docs/content/organizations/members.md`), `/docs/connect-an-account` (`apps/docs/content/connect-an-account.mdx`), and `/docs/security/credentials` (`apps/docs/content/security/credentials.md`)
+  - **Accounts** directory and ownership checks: `apps/hosted/web/src/implementation/pages/accounts.tsx:45–52`, `apps/hosted/web/src/contracts/resource-access.ts:105–145`, `apps/hosted/server/src/implementation/resource-access.ts:69–103`, `apps/hosted/server/src/implementation/organization.ts:278–303`, `apps/hosted/server/src/implementation/resource-policy.ts:317–329`, `apps/hosted/server/src/implementation/proofs/account-access.ts:25–52`, `apps/hosted/server/src/implementation/accounts.ts:75–181`.
+  - App read, use, and edit permissions, account lists, and unlink prompt: `apps/hosted/server/src/implementation/resource-policy.ts:59–77,388–403`, `apps/hosted/server/src/implementation/app-account-links.ts:83–107,123–132,222–301`, `apps/hosted/web/src/implementation/pages/app-detail.tsx:225–241,449–458`, `packages/sdk/src/contracts/account.ts:13–23,69–74`, `packages/ui/src/implementation/dashboard/app-accounts.tsx:148–163,199–210,653–669,849–864`, `apps/hosted/web/src/contracts/accounts.ts:91–102`.
+  - Activity visibility, search, and account label: `apps/hosted/server/src/implementation/tool-call-log.ts:41,295–312,465–482`, `apps/hosted/server/src/implementation/tool-call-log-reads.ts:34–45,221–297`, `apps/hosted/web/src/implementation/pages/activity.tsx:216–224,1348–1363`.
+  - Related shared handlers reviewed for the account visibility scope: `apps/hosted/server/src/implementation/schedules.ts:129–137`, `apps/hosted/server/src/implementation/webhooks.ts:123–131`, `apps/hosted/self-host/src/implementation/api.ts:11–16`.
+- `/docs/mcp/code-mode` (`apps/docs/content/mcp/code-mode.md`)
+  - Runtime, search, and describe defaults and schemas: `packages/mcp/src/contracts/execute.ts:22–28,189–191,264–295,321–329,369–378`, Effect `effect/src/Schema.ts:8615–8619`, `packages/mcp/src/implementation/execute.ts:326–337,467–601,1435–1463`.
+  - Interpreter globals: [pinned interpreter, dist/interpreter/runtime.js, lines 158–197](https://unpkg.com/@opencode-ai/codemode@0.0.0-dev-19272/dist/interpreter/runtime.js), `patches/codemode-host-search.md:3–18`.
+  - Cooperative deadline, active time, and product configuration: `packages/mcp/src/implementation/execute.ts:1403–1429,1479–1484`, `packages/mcp/src/implementation/executions.ts:538–600,680–692`, `apps/local/server/src/contracts/config.ts:51–58`, `apps/hosted/self-host/src/mcp.ts:37–46`, Cloud `apps/hosted/cloud/src/infrastructure/mcp-session.ts:80–85` and `apps/hosted/server/src/implementation/mcp-http.ts:146–162`.
+  - Workers RPC value limit and Cloud isolate memory: `packages/sdk/src/contracts/tools.ts:1731–1732,1796–1803`, `e2e/tests/mcp-large-result.spec.ts:244–248`, Cloud `apps/hosted/cloud/src/implementation/mcp-forward.ts:42–77`.

@@ -61,6 +61,16 @@ When the local server cannot start or stops unexpectedly, the desktop app displa
 - **Missing saved keys (`credential-missing`) or damaged key setup (`invalid`):** Restore the whole Local backup with its original key source. Both screens offer **Reset data…** if you need to start over. The separate **Executor's key settings do not match its data** screen (`misconfigured`) calls for restoring the recorded key settings.
 - **API key mismatch:** Use **File → Rotate local API key…** (or `executor service rotate-key` followed by `executor service restart`) to replace a managed local API key, then update any MCP clients that used the previous key. Rotating the API key does not recover a missing or inaccessible encryption key.
 
+## Downloaded update did not install
+
+Quitting **Executor 2** leaves a downloaded update uninstalled. When the update is ready, choose one of these actions.
+
+- **Updates → Restart to update (v…)** in the application menu.
+- **Restart to update** on the Local dashboard's **Update ready** card. If the card opens **What's new in v…**, you can also restart from that dialog.
+- **Updates → Check for updates…**. If the dialog says the update is ready, choose **Restart**. Choose **Later** to postpone installation.
+
+The background server keeps running until the new version replaces it. On Linux packages with manual updates, such as `.deb`, **Updates → Check for updates…** tells you to install the current version. Get it from the [download page](https://executor.sh/#install).
+
 ## Example
 
 The desktop app bundles its own runtime without putting `executor` on your shell `PATH`. If you also have the [`executor` CLI](/docs/run/cli) installed, you can inspect the shared background server and default Local diagnostics folder from a POSIX shell (macOS or Linux):
@@ -88,6 +98,7 @@ If you changed `EXECUTOR_DESKTOP_DATA_DIR`, inspect logs under that directory in
 
 ## Related
 
+- [Executor desktop app](/docs/desktop)
 - [Command line](/docs/run/cli)
 - [Background server and key storage](/docs/run/cli/background-server)
 - [Upgrade and migrate from Executor 1](/docs/run/cli/upgrade)

@@ -17,6 +17,7 @@ To revoke other browser sessions, open **Account settings → Security** (`/acco
 
 - **Sidebar footer (Local, Self-host, and Cloud):** The sidebar footer provides links to **Docs**, **Feedback** (GitHub Issues at [github.com/UsefulSoftwareCo/executor/issues](https://github.com/UsefulSoftwareCo/executor/issues)), and **Star on GitHub** ([github.com/UsefulSoftwareCo/executor](https://github.com/UsefulSoftwareCo/executor)). Agents can also submit feedback through the built-in Executor app's `feedback.submit` tool (see [The built-in Executor app](/docs/apps/executor-app#sending-feedback-with-feedbacksubmit)).
 - On **Cloud**, select **Get support** in the sidebar footer for **Discord** ([discord.gg/eF29HBHwM6](https://discord.gg/eF29HBHwM6)), [**GitHub Issues**](https://github.com/UsefulSoftwareCo/executor/issues), **Email**, and **Slack Connect**. The **Get support** dialog in Cloud lists the email address and Slack Connect details.
+- On Cloud, return to your [organization dashboard](/docs/where-to-run#cloud) to find **What's new**.
 
 ## Profile
 
