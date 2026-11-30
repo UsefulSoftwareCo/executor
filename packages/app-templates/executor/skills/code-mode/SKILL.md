@@ -70,6 +70,10 @@ requirement with no linked account fails with `AccountRequired`. To use a
 different account, the user links it in the app's Accounts tab, which replaces
 the one before. The `skills` tool takes the same slug as `app`.
 
+A slug with a hyphen needs brackets in a program, `tools["<slug>"].<tool>`,
+because `tools.my-app.x` is a subtraction in JavaScript. `call`, `describe`
+and `search` take either form.
+
 Each execution discovers apps when the program or a search first reaches
 them. After deploying or reconfiguring an app, or connecting an account, start
 a new `execute` to see the change.

@@ -17,9 +17,9 @@ This is the Executor app's `executor` skill. Read its other skills with
 
 ## Find and call tools
 
-`search({ query: "..." })` returns each tool's exact `path`, such as
-`tools.<slug>.<tool>`, and input type; `describe({ paths })` returns full
-signatures. Never guess argument names.
+`search({ query: "..." })` returns each tool's exact `path` and input type:
+`tools.<slug>.<tool>`, or `tools["<slug>"].<tool>` when the slug has a hyphen.
+`describe({ paths })` returns full signatures. Never guess argument names.
 
 For a few independent calls, use `call({ calls: { path, input } })`; an array
 of calls runs concurrently. Each result has `ok` and its `value` or `error`.
