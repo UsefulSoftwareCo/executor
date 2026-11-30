@@ -1,3 +1,4 @@
+import { isDeployed } from "@executor-js/sdk";
 import { LocalTime } from "../components/local-time.tsx";
 import { EmptyState } from "./empty-state.tsx";
 import { AppWorkspaceLoading, SourceHistoryLoading } from "./app-loading.tsx";
@@ -90,7 +91,7 @@ function WorkspaceSource<E>({
         <AppSectionHeader className="min-h-0 flex-wrap border-b-0 text-muted-foreground">
           <SourceHistoryLink app={app} atoms={atoms} Failure={Failure} />
           <div className="flex flex-wrap items-center gap-2">
-            {app.activeVersion === null ? (
+            {!isDeployed(app) ? (
               <DeployStatus>Not deployed</DeployStatus>
             ) : (
               live !== undefined && (
@@ -100,7 +101,7 @@ function WorkspaceSource<E>({
             <CloneRepository source={source} />
             <DeployLatest
               source={source}
-              live={app.activeVersion === null ? undefined : live}
+              live={!isDeployed(app) ? undefined : live}
               disabled={!source.canEdit || pending}
               onDeploy={() => {
                 void deploy({

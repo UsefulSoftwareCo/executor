@@ -1,12 +1,14 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { readExecutorSkills } from "@executor-js/app-templates/executor";
+import { readExecutorSkills, readNewFormatReference } from "@executor-js/app-templates/executor";
 import { bundleWorkerdHost } from "@executor-js/sdk/node/build";
+import { appsPackage, hostModules } from "@executor-js/apps-host/node/build";
+import { defaultHostLimits } from "@executor-js/apps-host/portable";
 import { build } from "esbuild";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import { createHash } from "node:crypto";
+import { createHash, randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
@@ -86,6 +88,7 @@ const packageRuntime = Effect.gen(function* () {
   const skills = Object.fromEntries(
     (yield* readExecutorSkills).map((file) => [file.path, file.content]),
   );
+  const newFormatReference = yield* readNewFormatReference;
   const product = yield* Effect.tryPromise(() =>
     build({
       absWorkingDir: root,
@@ -113,12 +116,21 @@ const packageRuntime = Effect.gen(function* () {
         {
           name: "host-assets",
           setup(builder) {
-            builder.onResolve({ filter: /^executor:(skills|dashboard)$/ }, (args) => ({
-              path: args.path,
-              namespace: "assets",
-            }));
+            builder.onResolve(
+              { filter: /^executor:(skills|dashboard|new-format-reference)$/ },
+              (args) => ({
+                path: args.path,
+                namespace: "assets",
+              }),
+            );
             builder.onLoad({ filter: /.*/, namespace: "assets" }, (args) => ({
-              contents: `export default ${JSON.stringify(args.path === "executor:skills" ? skills : dashboard)}`,
+              contents: `export default ${JSON.stringify(
+                args.path === "executor:skills"
+                  ? skills
+                  : args.path === "executor:new-format-reference"
+                    ? newFormatReference
+                    : dashboard,
+              )}`,
               loader: "js",
             }));
           },
@@ -172,6 +184,26 @@ const packageRuntime = Effect.gen(function* () {
     const kind = module.type === "Wasm" ? "wasm" : module.type === "Json" ? "json" : "esModule";
     moduleConfig.push(`(name=${JSON.stringify(module.name)},${kind}=embed "@@RUNTIME@@/${file}")`);
   }
+  const appsHostModules: string[] = [];
+  yield* fs.makeDirectory(path.join(output, "apps-host"), { recursive: true });
+  for (const module of yield* hostModules) {
+    const file = `apps-host/${module.name}`;
+    if (module.type === "Wasm") yield* fs.writeFile(path.join(output, file), module.content);
+    else
+      yield* fs.writeFileString(
+        path.join(output, file),
+        Schema.decodeUnknownSync(Schema.String)(module.content),
+      );
+    const kind = module.type === "Wasm" ? "wasm" : "esModule";
+    appsHostModules.push(
+      `(name=${JSON.stringify(module.name)},${kind}=embed "@@RUNTIME@@/${file}")`,
+    );
+  }
+  yield* fs.writeFileString(
+    path.join(output, "apps-host/apps-package.json"),
+    JSON.stringify(yield* appsPackage),
+  );
+  const appsHostSecret = JSON.stringify(randomBytes(32).toString("hex"));
   const internal = (name: string) =>
     Effect.tryPromise(
       () =>
@@ -219,13 +251,18 @@ const config :Workerd.Config = (
   (name="product",worker=(
    compatibilityDate="2026-09-01",compatibilityFlags=["nodejs_compat","no_brotli_content_encoding","enable_request_signal"],
    modules=[(name="product.mjs",esModule=embed "@@RUNTIME@@/product.mjs"),(name="executor:pglite.wasm",wasm=embed "@@RUNTIME@@/pglite.wasm"),(name="executor:initdb.wasm",wasm=embed "@@RUNTIME@@/initdb.wasm"),(name="executor:pglite.data",data=embed "@@RUNTIME@@/pglite.data")],
-   bindings=[(name="PRODUCT",durableObjectNamespace="ExecutorProduct"),(name="NATIVE",service="native"),(name="LEGACY_DATABASE",service="legacy-data"),(name="BLOBS",service="builds"),(name="DASHBOARD",service="dashboard"),(name="PUBLIC_FETCH",service="public"),(name="PRIVATE_FETCH",service="internet"),(name="COLLECTOR",service="collector"),(name="SELF",service=(name="product",entrypoint="SelfOrigin")),(name="APPS",service="apps"),(name="UNSAFE_EVAL",unsafeEval=void)],
+   bindings=[(name="PRODUCT",durableObjectNamespace="ExecutorProduct"),(name="NATIVE",service="native"),(name="LEGACY_DATABASE",service="legacy-data"),(name="BLOBS",service="builds"),(name="DASHBOARD",service="dashboard"),(name="PUBLIC_FETCH",service="public"),(name="PRIVATE_FETCH",service="internet"),(name="COLLECTOR",service="collector"),(name="SELF",service=(name="product",entrypoint="SelfOrigin")),(name="APPS",service="apps"),(name="APPS_HOST",service="apps-host"),(name="APPS_HOST_DATA",service="apps-host-data"),(name="APPS_HOST_SHIPPED",service="apps-host-shipped"),(name="APPS_HOST_AUTH",text=${appsHostSecret}),(name="UNSAFE_EVAL",unsafeEval=void)],
    durableObjectNamespaces=[(className="ExecutorProduct",uniqueKey="executor-product",enableSql=true,preventEviction=true)],durableObjectStorage=(localDisk="product-data")
   )),
   (name="apps",worker=(
    compatibilityDate="2026-07-30",compatibilityFlags=["nodejs_compat","no_brotli_content_encoding"],modules=[${moduleConfig.join(",")}],
    bindings=[(name="LOADER",workerLoader=()),(name="DATA",durableObjectNamespace="AppDataSupervisor"),(name="AUTH",text="service-binding"),(name="CREDENTIAL_SECRET",fromEnvironment="EXECUTOR_CREDENTIAL_HANDLE_SECRET"),(name="APPS_PRIVATE_FETCH",json="@@APPS_PRIVATE_FETCH@@"),(name="APP_WORKERS",json="@@APP_WORKERS@@"),(name="APP_WORKER_IDLE_SECONDS",json="@@APP_WORKER_IDLE_SECONDS@@"),(name="PUBLIC_FETCH",service="public"),(name="SELF_ORIGIN",text=@@SELF_ORIGIN@@),(name="NPM_REGISTRY",text=@@NPM_REGISTRY@@),(name="SELF",service=(name="product",entrypoint="SelfOrigin")),(name="HOST",service=(name="product",entrypoint="WorkflowCallbacks")),(name="RUNS",wrapped=(moduleName="cloudflare-runtime:workflows-wrapped-binding",innerBindings=[(name="binding",service=(name="workflows",entrypoint="WorkflowBinding"))]))],
    durableObjectNamespaces=[(className="AppDataSupervisor",uniqueKey="executor-app-data",enableSql=true)],durableObjectStorage=(localDisk="app-data")
+  )),
+  (name="apps-host",worker=(
+   compatibilityDate="2026-07-30",compatibilityFlags=["nodejs_compat","enable_request_signal"],modules=[${appsHostModules.join(",")}],
+   bindings=[(name="LOADER",workerLoader=()),(name="APPS",durableObjectNamespace="AppHost"),(name="WAKES",durableObjectNamespace="WakeBook"),(name="WAKE_LIMIT_PER_HOUR",json=${JSON.stringify(String(defaultHostLimits.wakesPerHour))}),(name="WAKE_SPACING_MS",json=${JSON.stringify(String(defaultHostLimits.wakeSpacingMs))}),(name="LOADED_APPS_LIMIT",json=${JSON.stringify(String(defaultHostLimits.loadedApps))}),(name="STARTS",durableObjectNamespace="StartGate"),(name="STARTS_AT_ONCE",json=${JSON.stringify(String(defaultHostLimits.startsAtOnce))}),(name="IDLE_GAP_MS",json="@@APPS_HOST_IDLE_GAP_MS@@"),(name="IDLE_HOLD_MS",json="@@APPS_HOST_IDLE_HOLD_MS@@"),(name="AUTH",text=${appsHostSecret}),(name="LOADER_NAMED",json="false"),(name="NPM_REGISTRY",text=@@NPM_REGISTRY@@),(name="PUBLIC_FETCH",service="public"),(name="APPS_PRIVATE_FETCH",json="@@APPS_PRIVATE_FETCH@@"),(name="APPS_ALLOWED_ORIGINS",json="@@APPS_ALLOWED_ORIGINS@@"),(name="APPS_PACKAGE",json=embed "@@RUNTIME@@/apps-host/apps-package.json"),(name="SHIPPED_VENDOR",json="@@APPS_HOST_SHIPPED_SETS@@"),(name="PAGE_VENDOR",json="@@APPS_HOST_PAGE_VENDOR@@"),(name="PAGE_MODE",json="\\"surface-then-files\\""),(name="CONTROL",service=(name="product",entrypoint="AppsHostControl"))],
+   durableObjectNamespaces=[(className="AppHost",uniqueKey="executor-apps-host",enableSql=true),(className="WakeBook",uniqueKey="executor-apps-host-wakes",enableSql=true),(className="StartGate",uniqueKey="executor-apps-host-starts",enableSql=true)],durableObjectStorage=(localDisk="apps-host-objects")
   )),
   (name="workflows",worker=(
    compatibilityDate="2026-09-01",compatibilityFlags=["experimental","nodejs_compat","no_brotli_content_encoding"],modules=[${workflowModules.join(",")}],
@@ -241,7 +278,10 @@ const config :Workerd.Config = (
   (name="legacy-data",disk=(path="/app/data/hosted.pglite",allowDotfiles=true)),
   (name="app-data",disk=(path="/app/data/workerd",writable=true,allowDotfiles=true)),
   (name="workflow-data",disk=(path="/app/data/workerd/workflows",writable=true,allowDotfiles=true)),
-  (name="builds",disk=(path="/app/data/builds",writable=true))
+  (name="builds",disk=(path="/app/data/builds",writable=true)),
+  (name="apps-host-data",disk=(path="/app/data/apps-host/data",writable=true,allowDotfiles=true)),
+  (name="apps-host-shipped",disk=(path="@@APPS_HOST_SHIPPED@@")),
+  (name="apps-host-objects",disk=(path="/app/data/apps-host/objects",writable=true,allowDotfiles=true))
  ],
  sockets=[(name="http",address="0.0.0.0:4400",http=(),service=@@PRODUCT_SERVICE@@)]
 );
@@ -295,6 +335,32 @@ const config :Workerd.Config = (
     inventory.sort().join("\n") + "\n",
   );
   yield* fs.writeFileString(path.join(output, "workerd.capnp"), config);
+  const appsHostService = config.slice(
+    config.indexOf('  (name="apps-host",worker=('),
+    config.indexOf('  (name="workflows",worker=('),
+  );
+  const withoutAppsPlatform = [
+    ',(name="APPS_HOST",service="apps-host")',
+    ',(name="APPS_HOST_DATA",service="apps-host-data")',
+    ',(name="APPS_HOST_SHIPPED",service="apps-host-shipped")',
+    `,(name="APPS_HOST_AUTH",text=${appsHostSecret})`,
+    appsHostService,
+    '  (name="apps-host-data",disk=(path="/app/data/apps-host/data",writable=true,allowDotfiles=true)),\n',
+    '  (name="apps-host-shipped",disk=(path="@@APPS_HOST_SHIPPED@@")),\n',
+    ',\n  (name="apps-host-objects",disk=(path="/app/data/apps-host/objects",writable=true,allowDotfiles=true))',
+  ].reduce((text, part) => {
+    if (part.length === 0 || text.split(part).length !== 2)
+      throw new Error(
+        `The app host's part of workerd.capnp was not found exactly once: ${part.slice(0, 80)}`,
+      );
+    return text.replace(part, "");
+  }, config);
+  if (/apps-host|APPS_HOST/u.test(withoutAppsPlatform))
+    throw new Error("workerd-without-apps-platform.capnp still names the app host");
+  yield* fs.writeFileString(
+    path.join(output, "workerd-without-apps-platform.capnp"),
+    withoutAppsPlatform,
+  );
   const runtimeRoot = yield* fs.realPath(output);
   const counted = new Set<string>();
   const size = (file: string): Effect.Effect<number> =>

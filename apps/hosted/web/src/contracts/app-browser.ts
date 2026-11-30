@@ -1,3 +1,4 @@
+import { activeId } from "@executor-js/sdk";
 import { hydrated } from "@executor-js/ui/contracts/http";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { workflowBindings } from "./resources.ts";
@@ -40,13 +41,13 @@ export function appBrowserBindings(
   organization: OrganizationReference,
   app: App,
 ): SkillBindings<HostedError> & WorkflowBindings<HostedError> {
-  const key = new AppKey({ organization, app: app.id, version: app.activeVersion });
+  const key = new AppKey({ organization, app: app.id, version: activeId(app) });
   return {
     skills: skills(key),
     ...workflowBindings({
       organization,
       app: app.id,
-      version: app.activeVersion ?? undefined,
+      version: activeId(app) ?? undefined,
     }),
     bundle: bundle(key),
   };

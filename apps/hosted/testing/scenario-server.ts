@@ -15,10 +15,12 @@ import {
   Schema,
   Semaphore,
   Option,
+  Schedule,
 } from "effect";
 import {
   FetchHttpClient,
   HttpClient,
+  HttpClientError,
   HttpClientRequest,
   HttpClientResponse,
   HttpRouter,
@@ -28,6 +30,8 @@ import {
 } from "effect/http";
 import { provisionTestAccount, testAccountAuth, TestAccountFailed } from "./accounts.ts";
 import { cloudSessionCookiePrefix } from "../cloud/src/contracts/browser.ts";
+
+const organizationRemovalTries = 3;
 
 const Setup = Schema.Struct({
   origin: Schema.String,
@@ -442,7 +446,7 @@ const main = Effect.gen(function* () {
           });
           const owner = yield* actor(id, "owner").pipe(Effect.mapError(failed));
           const http = yield* HttpClient.HttpClient;
-          const ownerRequest = (method: "GET" | "DELETE", path: string) =>
+          const ownerSend = (method: "GET" | "DELETE", path: string) =>
             Effect.scoped(
               Effect.gen(function* () {
                 const response = yield* http.execute(
@@ -452,8 +456,33 @@ const main = Effect.gen(function* () {
                 );
                 return { response, text: yield* response.text };
               }),
-            ).pipe(Effect.mapError(failed));
-          const deleted = yield* ownerRequest("DELETE", `/api/organizations/${found}`);
+            );
+          const ownerRequest = (method: "GET" | "DELETE", path: string) =>
+            ownerSend(method, path).pipe(Effect.mapError(failed));
+          let removalTries = 0;
+          const deleted = yield* Effect.suspend(() => {
+            removalTries += 1;
+            return ownerSend("DELETE", `/api/organizations/${found}`);
+          }).pipe(
+            Effect.tapError((error) =>
+              Console.error({
+                message: "Fixture organization removal try failed",
+                scenario: id,
+                try: removalTries,
+                of: organizationRemovalTries,
+                reason: HttpClientError.isHttpClientError(error)
+                  ? error.reason._tag
+                  : "not an HTTP error",
+              }),
+            ),
+            Effect.retry({
+              while: (error) =>
+                HttpClientError.isHttpClientError(error) && error.reason._tag === "TransportError",
+              times: organizationRemovalTries - 1,
+              schedule: Schedule.spaced("3 seconds"),
+            }),
+            Effect.mapError(failed),
+          );
           if (deleted.response.status !== 200 && deleted.response.status !== 404) {
             const refusal = Schema.decodeUnknownOption(Schema.fromJsonString(RemovalFailure))(
               deleted.text,

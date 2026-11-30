@@ -400,6 +400,7 @@ const startedBy = {
   "release-local-cli": ["release-local"],
   "release-local-desktop": ["release-local"],
   "e2e-desktop-servers": ["desktop-servers"],
+  "e2e-page-builds": ["page-builds"],
 } as const;
 type E2eJob = keyof typeof startedBy;
 const e2eJobs = Object.keys(startedBy) as ReadonlyArray<E2eJob>;
@@ -606,12 +607,14 @@ layer(NodeServices.layer)("CI E2E selection", (it) => {
           "release-docker-engine",
           "collector",
           "desktop-servers",
+          "page-builds",
           "full",
           "draft",
           "gate",
         ].sort(),
       );
       expect(run.outputs).toMatchObject({ draft: "false", gate: "push" });
+      expect(run.outputs["page-builds"], "a full run proves the page-build sandbox").toBe("true");
       for (const job of [...jobs, ...runnerOutputs]) expect(run.outputs[job], job).not.toBe("");
       for (const lane of [...laneOutputs, "release-docker-engine"])
         expect(run.outputs[lane], lane).toBe("");
@@ -637,7 +640,7 @@ layer(NodeServices.layer)("CI E2E selection", (it) => {
         for (const run of [main, all]) {
           expect(run.exitCode, run.log).toBe(0);
           for (const [job, target, names] of [
-            ["local", "local", ["1/3", "2/3", "3/3"]],
+            ["local", "local", ["1/4", "2/4", "3/4", "4/4"]],
             ["self-host", "self-host", Array.from({ length: 12 }, (_, index) => `${index + 1}/12`)],
           ] as const) {
             const parts = shards(run.outputs, job);
@@ -3868,6 +3871,31 @@ layer(NodeServices.layer)("CI E2E selection", (it) => {
   );
 
   it.effect(
+    "the select job starts e2e-page-builds when the selection has a sandboxed page build, and only then",
+    () =>
+      Effect.gen(function* () {
+        const runs = yield* Effect.forEach(
+          [
+            "local-apps-records-page-build.spec.ts",
+            "self-host-apps-records-page-build.spec.ts",
+            "local-apps-openapi.spec.ts",
+          ].map((file) => ({ body: block(file), compared: [`e2e/tests/${file}`] })),
+          (input) => select(input),
+          { concurrency: "unbounded" },
+        );
+        for (const run of runs) expect(run.exitCode, run.log).toBe(0);
+        expect(runs[2]!.outputs.local, "the unrelated change still selects scenarios").not.toBe("");
+        expect(runs.map((run) => run.outputs["page-builds"])).toEqual(["true", "true", ""]);
+        expect(runs[0]!.summary).toContain(
+          "e2e-page-builds: runs, on GitHub's ubuntu-24.04 runner, since the selection has a sandboxed page build (e2e/sandboxed-page-builds.ts).",
+        );
+        expect(runs[2]!.summary).toContain(
+          "e2e-page-builds: skipped, the selection has no sandboxed page build (e2e/sandboxed-page-builds.ts).",
+        );
+      }),
+  );
+
+  it.effect(
     "the select job starts collector-native when a collector input changed, and only then",
     () =>
       Effect.gen(function* () {
@@ -5410,6 +5438,7 @@ layer(NodeServices.layer)("Release check after a push to main", (it) => {
                         "release-local": "x",
                         "release-docker": "x",
                         "desktop-servers": "true",
+                        "page-builds": "true",
                       }
                     : {},
               },
