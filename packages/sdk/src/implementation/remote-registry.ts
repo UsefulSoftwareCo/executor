@@ -9,6 +9,7 @@ import {
 } from "effect/http";
 import {
   Publication,
+  PublicationIcon,
   PublicationSnapshot,
   RegistryError,
   type Registry,
@@ -170,6 +171,12 @@ export const remoteRegistry = (origin: string): Registry => {
     file,
     files: (name, commit) => Effect.succeed((path: string) => file(name, commit, path)),
     list: (name) => (name === undefined ? listAll : list(name)),
+    icon: (name, commit) =>
+      read(
+        "icon",
+        `/api/registry/icon?name=${encodeURIComponent(name)}&commit=${encodeURIComponent(commit)}`,
+        PublicationIcon,
+      ),
     snapshot: (name, commit) =>
       read(
         "snapshot",

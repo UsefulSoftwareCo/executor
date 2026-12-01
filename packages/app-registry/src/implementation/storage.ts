@@ -8,6 +8,8 @@ import {
   OwnerId,
   PackageName,
   Publication,
+  PublicationIcon,
+  PublicationTitle,
   RegistryError,
   SourceCommit,
   SourceRevision,
@@ -60,6 +62,8 @@ const Release = Schema.Struct({
   commit: SourceCommit,
   description: Schema.String,
   publishedAt: Schema.String,
+  title: Schema.optional(PublicationTitle),
+  icon: Schema.optional(PublicationIcon),
 });
 const Listing = Schema.Struct({
   owner: OwnerId,
@@ -79,12 +83,14 @@ const LegacyListing = Schema.Struct({
 
 const named = (listing: Listing, scope: string): StoredPublication => {
   const name = `@${scope}/${listing.label}` as PackageName;
+  const { icon, ...release } = listing.release;
   return {
     name,
     owner: listing.owner,
     app: listing.app,
     source: listing.source,
-    publication: Publication.make({ name, ...listing.release }),
+    publication: Publication.make({ name, ...release }),
+    ...(icon === undefined ? {} : { icon }),
   };
 };
 const byName = (left: Publication, right: Publication) =>
@@ -201,16 +207,30 @@ export const makeRegistryStorage = (publishers: Publishers) =>
                 return yield* new RegistryError({ reason: "forbidden" });
               yield* sql`select pg_advisory_xact_lock(hashtextextended(${`${input.owner}/${label}`},0))`;
               const previous = yield* find(input.owner, label);
+              const { title } = input.publication;
               const release = {
                 commit: input.publication.commit,
                 description: input.publication.description,
                 publishedAt: input.publication.publishedAt,
+                ...(title === undefined ? {} : { title }),
+                ...(input.icon === undefined ? {} : { icon: input.icon }),
               };
               if (previous !== null) {
                 if (previous.app !== input.app)
                   return yield* new RegistryError({ reason: "conflict" });
-                if (previous.release.commit === release.commit)
-                  return named(previous, packageScope(input.name)).publication;
+                if (previous.release.commit === release.commit) {
+                  const kept = { ...release, publishedAt: previous.release.publishedAt };
+                  if (
+                    previous.release.title !== kept.title ||
+                    previous.release.icon?.src !== kept.icon?.src
+                  )
+                    yield* db.updateMany("listings", {
+                      where: (b) => b.and(b("owner", "=", input.owner), b("label", "=", label)),
+                      set: { release: kept },
+                    });
+                  return named({ ...previous, release: kept }, packageScope(input.name))
+                    .publication;
+                }
                 yield* db.updateMany("listings", {
                   where: (b) => b.and(b("owner", "=", input.owner), b("label", "=", label)),
                   set: { release, source: input.source },

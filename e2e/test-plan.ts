@@ -915,6 +915,17 @@ export const scenarios = plan({
       local: na("Local does not serve the marketing site."),
     },
   },
+  cloudSiteAppCard: {
+    fixtures: "actors",
+    file: "cloud-site-apps.spec.ts",
+    title:
+      "A published app page on the edge previews the app with a card drawn from its title and icon",
+    targets: {
+      cloud: { status: "scheduled", runtime: "attached" },
+      "self-host": na("Self-host does not serve the marketing site."),
+      local: na("Local does not serve the marketing site."),
+    },
+  },
   releasedClientPackageNames: {
     fixtures: "actors",
     file: "released-client-package-names.spec.ts",

@@ -37,6 +37,7 @@ import {
   StorageError,
   RegistryError,
   Publication,
+  PublicationIcon,
   PublicationSnapshot,
   PackageName,
   packageNameFromRevision,
@@ -427,6 +428,11 @@ export const registryRoutes = (() => {
         success: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
         error: RegistryError,
       }),
+      HttpApiEndpoint.get("icon", "/api/registry/icon", {
+        query: { name: PackageName, commit: SourceCommit },
+        success: PublicationIcon,
+        error: RegistryError,
+      }),
     ),
   );
   const publicRegistry = Effect.flatten(AppManagementHost).pipe(
@@ -451,6 +457,9 @@ export const registryRoutes = (() => {
             )
             .handle("file", ({ query }) =>
               Effect.flatMap(publicRegistry, (registry) => registry.file(query)),
+            )
+            .handle("icon", ({ query }) =>
+              Effect.flatMap(publicRegistry, (registry) => registry.icon(query)),
             ),
         ),
       ),

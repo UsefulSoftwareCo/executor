@@ -19,6 +19,7 @@ import ArtifactsCredentialsLive from "./src/artifacts-credentials.ts";
 import McpServerLive from "./src/mcp-server.ts";
 import EdgeLive from "./src/edge.ts";
 import MarketingLive from "./src/marketing.ts";
+import AppCardsLive from "./src/app-cards.ts";
 import { Marketing } from "./src/infrastructure/marketing-worker.ts";
 import { Edge } from "./src/infrastructure/edge-worker.ts";
 import { McpServer } from "./src/infrastructure/mcp-server-worker.ts";
@@ -63,6 +64,7 @@ export const cloudWorkers = Layer.mergeAll(
   InvocationTelemetryLive,
   EdgeLive,
   MarketingLive,
+  AppCardsLive,
 );
 
 const withAppsControl = Layer.merge(cloudWorkers, AppsControlLive);

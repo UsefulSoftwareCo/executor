@@ -136,7 +136,8 @@ export const executorHandlers = (executor: Executor) =>
       handlers
         .handle("list", ({ query }) => executor.registry.list(query))
         .handle("snapshot", ({ query }) => executor.registry.snapshot(query))
-        .handle("file", ({ query }) => executor.registry.file(query)),
+        .handle("file", ({ query }) => executor.registry.file(query))
+        .handle("icon", ({ query }) => executor.registry.icon(query)),
     ),
     HttpApiBuilder.group(ExecutorApi, "owners", (handlers) =>
       handlers
