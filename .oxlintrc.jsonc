@@ -8,6 +8,7 @@
     "require-yield": "off",
     "executor/exportable-schema-pattern": "error",
     "executor/no-comments": "error",
+    "executor/no-file-url-pathname": "error",
     "no-restricted-imports": [
       "error",
       {
@@ -22,6 +23,15 @@
     ],
   },
   "overrides": [
+    {
+      // Today's scripts, unchanged by the apps platform build; they run on Linux and macOS only.
+      "files": [
+        "scripts/check-app-telemetry.ts",
+        "scripts/catalog-copy-snapshots.ts",
+        "apps/hosted/cloud/scripts/check-build-read-holder.ts",
+      ],
+      "rules": { "executor/no-file-url-pathname": "off" },
+    },
     {
       // Snapshots are assertions a person reads (e2e/README.md, "Snapshots"): small enough to read,
       // never built from interpolated values, and inline beside the code, never in a .snap file.
@@ -51,6 +61,8 @@
         "packages/apps/src/contracts/protocols/**",
         "packages/apps/src/contracts/provider.ts",
         "packages/apps/src/contracts/failure.ts",
+        "packages/apps-next/src/internal/openapi/copied/contracts/provider.ts",
+        "packages/apps-next/src/internal/openapi/copied/contracts/failure.ts",
         "packages/apps/src/contracts/icons.ts",
         "packages/app-cache/src/contracts/cache.ts",
       ],
@@ -139,6 +151,23 @@
       },
     },
     {
+      // The hosted server is bundled into the self-host workerd product, which cannot resolve Node built-ins.
+      "files": ["apps/hosted/server/src/**"],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@executor-js/apps-host",
+                "message": "The root entry re-exports the Node host process, which the workerd product cannot bundle. Import from @executor-js/apps-host/portable.",
+              },
+            ],
+          },
+        ],
+      },
+    },
+    {
       // The helper itself attaches the middleware.
       "files": ["apps/hosted/server/src/contracts/account-grants.ts"],
       "rules": { "executor/account-middleware-through-helper": "off" },
@@ -169,11 +198,18 @@
         "playground/demo-apps/live-inbox/**",
         "packages/sdk/src/index.ts",
         "packages/sdk/src/contracts/**",
+        "packages/apps-host/src/contracts/**",
         "packages/apps/src/**",
+        "packages/apps-next/**",
         "packages/app-cache/src/contracts/cache.ts",
         "packages/utils/src/legacy-keys.ts",
       ],
       "rules": { "executor/no-comments": ["error", { "allowJsdoc": true }] },
+    },
+    {
+      // The authoring skill's samples are documentation: their comments are quoted to app authors.
+      "files": ["packages/apps-next/skills/**"],
+      "rules": { "executor/no-comments": "off" },
     },
     {
       "files": ["packages/apps/src/contracts/protocols/**"],

@@ -5,6 +5,8 @@ description: "Configure built-in operator Google, GitHub, and Slack OAuth client
 
 Self-host operators can configure built-in OAuth clients for Google and GitHub. The unlisted Slack client is for eligible existing connections.
 
+Operator OAuth clients are for **connecting external service accounts to apps**, not for signing in to Executor. Configuring `EXECUTOR_OAUTH_GOOGLE_*`, `EXECUTOR_OAUTH_GITHUB_*`, or `EXECUTOR_OAUTH_SLACK_*` does not add Google, GitHub, or Slack login buttons to `/login`. Self-host dashboard sign-in uses only email-and-password accounts and optional OIDC SSO (see [Sign-in and OIDC SSO](/docs/run/self-host/sign-in-and-sso)).
+
 Set the matching `EXECUTOR_OAUTH_<PROVIDER>_CLIENT_ID` and `EXECUTOR_OAUTH_<PROVIDER>_CLIENT_SECRET` environment variables and register the provider-account callback URL `<BETTER_AUTH_URL>/api/oauth/callback` (or your `EXECUTOR_OAUTH_CALLBACK_URL`) with each provider.
 
 **Prerequisites:** A running self-host container ([Self-host with Docker](/docs/run/self-host)) with `BETTER_AUTH_URL` set, and developer/admin access to create OAuth apps in Google Cloud Console, GitHub, or Slack.

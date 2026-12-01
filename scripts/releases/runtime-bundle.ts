@@ -1,4 +1,6 @@
 import { bundleWorkerdHost } from "@executor-js/sdk/node/build";
+import { appsPackage, hostModules } from "@executor-js/apps-host/node/build";
+import type { Module } from "@alchemy.run/cloudflare-runtime/core";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { build, type Plugin } from "esbuild";
 import { createRequire } from "node:module";
@@ -70,14 +72,17 @@ const pruneGit = (directory: string) =>
 const sourcePlugin = (root: string) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
-    const modules = yield* bundleWorkerdHost;
-    const prepared = modules.map((module) => {
-      const content =
-        module.type === "Wasm"
-          ? `Buffer.from(${JSON.stringify(Buffer.from(module.content).toString("base64"))}, "base64")`
-          : JSON.stringify(module.content);
-      return `{name:${JSON.stringify(module.name)},type:${JSON.stringify(module.type)},content:${content}}`;
-    });
+    const embedded = (modules: ReadonlyArray<Module>) =>
+      modules.map((module) => {
+        const content =
+          module.type === "Wasm"
+            ? `Buffer.from(${JSON.stringify(Buffer.from(module.content).toString("base64"))}, "base64")`
+            : JSON.stringify(module.content);
+        return `{name:${JSON.stringify(module.name)},type:${JSON.stringify(module.type)},content:${content}}`;
+      });
+    const prepared = embedded(yield* bundleWorkerdHost);
+    const appsHostModules = embedded(yield* hostModules.pipe(Effect.orDie));
+    const appsHostPackage = JSON.stringify(yield* appsPackage.pipe(Effect.orDie));
     const plugin: Plugin = {
       name: "local-runtime-resources",
       setup(builder) {
@@ -88,6 +93,15 @@ const sourcePlugin = (root: string) =>
           }),
         );
         builder.onLoad(
+          { filter: /apps-host[/\\]src[/\\]node[/\\]page-build-development\.ts$/ },
+          (args) => ({
+            contents:
+              'import { Effect } from "effect";\nexport { sandboxedPageBuilder as hostPageBuilder } from "./page-build-sandboxed.ts";\nexport const refuseUnsandboxedInReleasedBuild = Effect.void;',
+            loader: "ts",
+            resolveDir: path.dirname(args.path),
+          }),
+        );
+        builder.onLoad(
           { filter: /sdk[/\\]src[/\\]implementation[/\\]workerd-bundle\.ts$/ },
           () => ({
             contents: `import { Effect } from "effect"; export const workerdHostModules = Effect.succeed([${prepared.join(",")}]);`,
@@ -95,6 +109,11 @@ const sourcePlugin = (root: string) =>
             resolveDir: path.join(root, "packages/sdk"),
           }),
         );
+        builder.onLoad({ filter: /apps-host[/\\]src[/\\]node[/\\]host-modules\.ts$/ }, () => ({
+          contents: `import { Effect } from "effect"; import { fileURLToPath } from "node:url"; export const hostModules = Effect.succeed([${appsHostModules.join(",")}]); export const appsPackage = Effect.succeed(${appsHostPackage}); export const shippedVendor = Effect.succeed(fileURLToPath(new URL("../packages/apps-host/vendor/", import.meta.url)));`,
+          loader: "js",
+          resolveDir: path.join(root, "packages/apps-host"),
+        }));
         builder.onLoad(
           {
             filter:
@@ -115,6 +134,24 @@ const sourcePlugin = (root: string) =>
       },
     };
     return plugin;
+  });
+
+const UNSANDBOXED_PAGE_BUILD = "executor-unsandboxed-page-build";
+
+const refuseUnsandboxedPageBuilds = (root: string, outputs: ReadonlyArray<string>) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    for (const output of outputs) {
+      if (!/\.m?js$/u.test(output)) continue;
+      const text = yield* fs.readFileString(path.resolve(root, output)).pipe(Effect.orDie);
+      if (text.includes(UNSANDBOXED_PAGE_BUILD))
+        return yield* Effect.die(
+          new Error(
+            `${output} contains the unsandboxed page builder. A released build must never build an app's page outside a sandbox: page-build-development.ts is replaced by the release plugin, so something imports it another way.`,
+          ),
+        );
+    }
   });
 
 const standaloneBanner = [
@@ -217,6 +254,7 @@ export const bundleStandaloneRuntime = (
         plugins: [installed, plugin],
       }),
     );
+    yield* refuseUnsandboxedPageBuilds(root, Object.keys(bundled.metafile.outputs));
     const loaders = Object.keys(bundled.metafile.inputs).filter((input) =>
       /internal[/\\]internal-worker\.mjs$/.test(input),
     );
@@ -313,6 +351,7 @@ export const bundleLocalRuntime = (root: string, stage: string) =>
         plugins: [plugin],
       }),
     );
+    yield* refuseUnsandboxedPageBuilds(root, Object.keys(bundled.metafile.outputs));
     yield* fs.writeFileString(
       path.join(stage, "../runtime-meta.json"),
       JSON.stringify(bundled.metafile),
