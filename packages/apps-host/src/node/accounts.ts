@@ -8,7 +8,7 @@ import {
   unlinkBoundMs,
   type Doorbell,
 } from "./account-events.ts";
-import { Effect, Redacted, Schema } from "effect";
+import { Effect, Option, Redacted, Schema } from "effect";
 import { Digest, SecureRandom } from "effect/crypto";
 import { SqlClient } from "effect/sql";
 import { withoutCredentials } from "./credential-text.ts";
@@ -16,6 +16,8 @@ import {
   AccountCheckRefused,
   type AccountCheckWarning,
   AccountConnectionRefused,
+  ProviderDefinition,
+  ProviderId,
   StorageError,
   identifyProvider,
   type AccountId,
@@ -23,7 +25,6 @@ import {
   type Executor,
   type NewFormatAccounts,
   type OwnerId,
-  type ProviderDefinition,
 } from "@executor-js/sdk/core";
 import type {
   AccountCredential,
@@ -105,6 +106,62 @@ export const activeDescription = (sql: SqlClient.SqlClient, app: string) =>
 
 export const declarationOf = (description: AppDescription, name: string) =>
   description.accounts.find((account) => account.name === name);
+
+export const resolveProvider = (
+  sql: SqlClient.SqlClient,
+  crypto: Parameters<typeof identifyProvider>[1],
+  definition: ProviderDefinition,
+) =>
+  Effect.gen(function* () {
+    const identified = yield* identifyProvider(definition, crypto);
+    const rows = yield* storage(sql`
+      select id, identity, definition from executor_providers
+      where id = ${identified.legacy}
+        or identity = ${identified.identity}
+        or (identity is null and definition->>'name' = ${identified.shared.name})
+      order by id
+    `);
+    const matches: string[] = [];
+    for (const row of rows) {
+      const id = String(row["id"]);
+      const identity = row["identity"];
+      if (identity === identified.identity) {
+        matches.push(id);
+        continue;
+      }
+      if (identity !== null) continue;
+      if (id !== identified.legacy) {
+        let definitionRow;
+        try {
+          definitionRow = Schema.decodeUnknownOption(ProviderDefinition)(json(row["definition"]));
+        } catch {
+          continue;
+        }
+        if (Option.isNone(definitionRow)) continue;
+        const stored = yield* identifyProvider(definitionRow.value, crypto).pipe(
+          Effect.map(Option.some),
+          Effect.catchTag("StorageError", () => Effect.succeed(Option.none())),
+        );
+        if (Option.isNone(stored) || stored.value.identity !== identified.identity) continue;
+      }
+      yield* storage(sql`
+        update executor_providers set identity = ${identified.identity}
+        where id = ${id} and identity is null
+      `);
+      matches.push(id);
+    }
+    const id = matches.includes(identified.legacy)
+      ? identified.legacy
+      : (matches.toSorted()[0] ?? identified.identity);
+    const providerId = ProviderId.make(id);
+    yield* storage(sql`
+      insert into executor_providers (id, definition, identity)
+      values (${providerId}, ${JSON.stringify(identified.shared)}, ${identified.identity})
+      on conflict (id) do update
+      set identity = coalesce(executor_providers.identity, excluded.identity)
+    `);
+    return { ...identified, id: providerId };
+  });
 
 const usable = (sql: SqlClient.SqlClient) => sql`(state = 'linked' or exists (
   select 1 from apps_host_account_events e
@@ -205,13 +262,7 @@ export const makeNewFormatAccounts = (options: {
     const providerOf = (declaration: AccountDeclaration) =>
       Effect.gen(function* () {
         const { checked: _checked, ...definition } = declaration.provider;
-        const identified = yield* identifyProvider(definition as ProviderDefinition, crypto);
-        yield* storage(
-          sql`insert into executor_providers (id, definition)
-            values (${identified.id}, ${JSON.stringify(identified.shared)}::json)
-            on conflict (id) do nothing`,
-        );
-        return identified;
+        return yield* resolveProvider(sql, crypto, definition as ProviderDefinition);
       });
     const checkCredential = (input: {
       readonly app: { readonly id: AppId; readonly owner: OwnerId };

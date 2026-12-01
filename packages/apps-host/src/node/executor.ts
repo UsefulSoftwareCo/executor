@@ -15,7 +15,6 @@ import {
 import { SqlClient } from "effect/sql";
 import {
   NewFormatAppAccounts,
-  identifyProvider,
   type AccountRequirement,
   type DeclaredAccounts,
   type ProviderDefinition,
@@ -66,7 +65,7 @@ import {
   releaseFormat,
   type AppFormat,
 } from "./storage.ts";
-import { activeDescription, type Membership } from "./accounts.ts";
+import { activeDescription, resolveProvider, type Membership } from "./accounts.ts";
 import { activeForRequest } from "./request-deployments.ts";
 import { accountCapabilityParts } from "./account-capabilities.ts";
 import { Digest, SecureRandom } from "effect/crypto";
@@ -386,18 +385,18 @@ const webCryptoServices = Effect.gen(function* () {
 }).pipe(Effect.provide(Layer.mergeAll(SecureRandom.layerWebCrypto, Digest.layerWebCrypto)));
 
 const declaredAccounts = (sql: SqlClient.SqlClient, app: string) =>
-  Effect.flatMap(activeDescription(sql, app), accountsOf).pipe(
+  Effect.flatMap(activeDescription(sql, app), (description) => accountsOf(sql, description)).pipe(
     Effect.mapError(() => new StorageError()),
   );
 
-const accountsOf = (description: AppDescription | undefined) =>
+const accountsOf = (sql: SqlClient.SqlClient, description: AppDescription | undefined) =>
   Effect.gen(function* () {
     if (description === undefined) return undefined;
     const crypto = yield* webCryptoServices;
     const accounts: Record<string, AccountRequirement> = {};
     for (const declaration of description.accounts) {
       const { checked, ...definition } = declaration.provider;
-      const identified = yield* identifyProvider(definition as ProviderDefinition, crypto);
+      const identified = yield* resolveProvider(sql, crypto, definition as ProviderDefinition);
       accounts[declaration.name] = {
         scope: declaration.owner,
         provider: identified.id,
@@ -438,7 +437,7 @@ const withDeclaredAccounts = <A extends { readonly id: string; readonly owner: s
     const accounts =
       known === undefined
         ? yield* declaredAccounts(sql, app.id)
-        : yield* accountsOf(known.description);
+        : yield* accountsOf(sql, known.description);
     if (accounts === undefined) return app;
     const declared: DeclaredAccounts = {
       declared: Object.entries(accounts).map(([name, requirement]) => ({
@@ -758,7 +757,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
         const description = yield* activeDescription(options.sql, result.app.id).pipe(
           Effect.mapError(() => new StorageError()),
         );
-        const after = (yield* accountsOf(description)) ?? {};
+        const after = (yield* accountsOf(options.sql, description)) ?? {};
         const changed = Object.entries(after).flatMap(([name, requirement]) => {
           const was = before?.[name];
           return was !== undefined &&
