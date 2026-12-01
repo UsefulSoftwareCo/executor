@@ -39,6 +39,7 @@ import {
   type AccountId,
   type ExecutorDatabase,
   type Executor,
+  isProvisionedMethod,
   shownApp,
 } from "@executor-js/sdk/core";
 import { Effect, Layer, Result, Schema, Stream } from "effect";
@@ -314,6 +315,7 @@ export const dashboard = (
     for (const account of accounts) {
       const definition = definitions.get(account.provider);
       if (definition === undefined) return yield* Effect.fail(new StorageError());
+      if (isProvisionedMethod(definition, account.method)) continue;
       const health = checks.get(account.id);
       display.push({
         ...account,
