@@ -14,6 +14,7 @@
         "delete /dashboard/api/apps/{app}/accounts/user/{requirement}/{account}",
         "get /api/app-publications",
         "get /api/app-publications/published",
+        "get /api/app-publications/status",
         "get /api/apps",
         "get /api/apps/{app}/authoring",
         "get /api/apps/{app}/commits/{commit}/display/file",
@@ -46,7 +47,7 @@
         "put /dashboard/api/apps/{app}/accounts/user/{requirement}/{account}",
         "delete /v1/apps/{app}"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); app-publications/status exposes the host setting to the dashboard; no description differs from the base",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -88,6 +89,7 @@
         "get /api/organizations/{organization}/accounts/{account}",
         "get /api/organizations/{organization}/app-publications",
         "get /api/organizations/{organization}/app-publications/published",
+        "get /api/organizations/{organization}/app-publications/status",
         "get /api/organizations/{organization}/apps",
         "get /api/organizations/{organization}/apps/{app}",
         "get /api/organizations/{organization}/apps/{app}/accounts/app",
@@ -127,7 +129,7 @@
         "put /api/organizations/{organization}/mcp-connections/{connection}",
         "delete /api/organizations/{organization}/apps/{app}"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); app-publications/status exposes the host setting to the dashboard; no description differs from the base",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -169,6 +171,7 @@
         "get /api/organizations/{organization}/accounts/{account}",
         "get /api/organizations/{organization}/app-publications",
         "get /api/organizations/{organization}/app-publications/published",
+        "get /api/organizations/{organization}/app-publications/status",
         "get /api/organizations/{organization}/apps",
         "get /api/organizations/{organization}/apps/{app}",
         "get /api/organizations/{organization}/apps/{app}/accounts/app",
@@ -207,7 +210,7 @@
         "put /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}",
         "put /api/organizations/{organization}/mcp-connections/{connection}"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); app-publications/status exposes the host setting to the dashboard; no description differs from the base",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -1009,6 +1012,7 @@
         "get /api/apps/{app}/git": "a638c3763adfa89b861f0da898e750d12493a9e8872d37682667b6c9e5838aa7",
         "post /api/apps/{app}/publication": "c2c8e630e611ca56cdeacb190c9670ee3494e5e86e56450f60b05ec407f9da9a",
         "get /api/apps/{app}/history": "7008c52cce3583610ad467b695cd8226d3e9871fbeca384187f90c7e5103de0c",
+        "get /api/app-publications/status": "62457a76539526574bb4426ab21b8240b50d4b7e12eec273fee349711630a511",
         "get /api/app-publications": "b01884abcc7509efcc7942d37bf31e7f587d4429128718341d0a696d742e20e3",
         "get /api/app-publications/published": "a531bbab6c07fcc54f2290628ad669cf832e4c697dc849bb4cd27f871f902cac",
         "post /api/app-publications/unpublish": "af6af33be2a677376b57ddcb50a6c3b081b2acac0d6c43c78370505826f8e3c0",
@@ -1213,6 +1217,7 @@
         "get /api/organizations/{organization}/apps/{app}/git": "99c0dbe045f8577456eb998193ce34e227b048849e99d63650c1847fc0145688",
         "post /api/organizations/{organization}/apps/{app}/publication": "f112e315a1d504bdbd8a37f97b1df11f939acaa930e4d0b0bb93b0b83f53a9a5",
         "get /api/organizations/{organization}/apps/{app}/history": "ce8554e9d3ff3cc7bd8763a04e7a70dfa8dec0e12def0ecdbfca3934562907ef",
+        "get /api/organizations/{organization}/app-publications/status": "cb4c26aade59ad4163fbd660256924f25e7f12c4deb7a7391565225493d84f83",
         "get /api/organizations/{organization}/app-publications": "34b3799b016926250b342397ac4e63e8d3e0e10a5766ad217cdce104706c0228",
         "get /api/organizations/{organization}/app-publications/published": "3b67f4a31f898ca172be063b80770dec64c6587de635dc52c9262548d0856894",
         "post /api/organizations/{organization}/app-publications/unpublish": "6ff8c16cf92f4d06722ef465c486be9226ed18008d0f0d29a3155ec2a4ffe70d",
@@ -1476,6 +1481,7 @@
         "get /api/organizations/{organization}/apps/{app}/git": "99c0dbe045f8577456eb998193ce34e227b048849e99d63650c1847fc0145688",
         "post /api/organizations/{organization}/apps/{app}/publication": "f112e315a1d504bdbd8a37f97b1df11f939acaa930e4d0b0bb93b0b83f53a9a5",
         "get /api/organizations/{organization}/apps/{app}/history": "ce8554e9d3ff3cc7bd8763a04e7a70dfa8dec0e12def0ecdbfca3934562907ef",
+        "get /api/organizations/{organization}/app-publications/status": "cb4c26aade59ad4163fbd660256924f25e7f12c4deb7a7391565225493d84f83",
         "get /api/organizations/{organization}/app-publications": "34b3799b016926250b342397ac4e63e8d3e0e10a5766ad217cdce104706c0228",
         "get /api/organizations/{organization}/app-publications/published": "3b67f4a31f898ca172be063b80770dec64c6587de635dc52c9262548d0856894",
         "post /api/organizations/{organization}/app-publications/unpublish": "6ff8c16cf92f4d06722ef465c486be9226ed18008d0f0d29a3155ec2a4ffe70d",
