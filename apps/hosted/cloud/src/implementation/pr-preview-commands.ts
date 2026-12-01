@@ -6,6 +6,7 @@ import { previewOrigin, previewOwner, previewSlug } from "../contracts/pr-previe
 import { previewAction } from "./pr-preview-decision.ts";
 import { TestStageFailed } from "../contracts/test-stage-lifetime.ts";
 import { withStageAdmin } from "./test-stage-inventory.ts";
+import { productionSocialCallbackOrigin } from "../infrastructure/deploy-settings.ts";
 
 const number = Argument.Int("number").pipe(Argument.withSchema(PreviewNumber));
 const output = (values: Record<string, string>) =>
@@ -100,7 +101,6 @@ const verify = Command.make("verify", { number }, ({ number }) =>
         }
       }
     }
-    const proxy = yield* Config.NonEmptyString("OAUTH_PROXY_PRODUCTION_URL");
     for (const provider of ["google", "github"]) {
       const request = yield* HttpClientRequest.post(`${origin}/api/auth/sign-in/social`, {
         headers: { origin },
@@ -123,7 +123,8 @@ const verify = Command.make("verify", { number }, ({ number }) =>
       if (
         url.protocol !== "https:" ||
         url.hostname !== (provider === "google" ? "accounts.google.com" : "github.com") ||
-        url.searchParams.get("redirect_uri") !== `${proxy}/api/auth/callback/${provider}`
+        url.searchParams.get("redirect_uri") !==
+          `${productionSocialCallbackOrigin}/api/auth/callback/${provider}`
       )
         return yield* new TestStageFailed({
           message: "Sign-in did not reach the expected identity provider.",

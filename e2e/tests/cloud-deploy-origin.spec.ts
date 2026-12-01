@@ -119,4 +119,31 @@ layer(NodeServices.layer, { excludeTestServices: true })("Cloud deploy origin", 
         }
       }).pipe(Effect.scoped),
   );
+
+  it.effect(
+    "a test stage deploy refuses a social sign-in return address that is not production's, and takes production's or none",
+    () =>
+      Effect.gen(function* () {
+        for (const address of ["https://v2.executor.sh", "https://app.executor.sh"]) {
+          const refused = yield* check({
+            ALCHEMY_STAGE: "test-preview",
+            OAUTH_PROXY_PRODUCTION_URL: address,
+          });
+          expect(refused.exitCode, address).not.toBe(0);
+          expect(refused.output).toContain(`OAUTH_PROXY_PRODUCTION_URL is "${address}"`);
+          expect(refused.output).toContain('return through production at "https://executor.sh"');
+          expect(refused.output).toContain("Nothing was deployed.");
+          expect(refused.output).not.toContain(valid);
+        }
+        for (const env of [
+          { ALCHEMY_STAGE: "test-preview", OAUTH_PROXY_PRODUCTION_URL: "https://executor.sh" },
+          { ALCHEMY_STAGE: "test-preview" },
+          { ALCHEMY_STAGE: "test-preview", OAUTH_PROXY_PRODUCTION_URL: "" },
+        ]) {
+          const accepted = yield* check(env);
+          expect(accepted.exitCode, `${JSON.stringify(env)}\n${accepted.output}`).toBe(0);
+          expect(accepted.output).toContain(valid);
+        }
+      }).pipe(Effect.scoped),
+  );
 });

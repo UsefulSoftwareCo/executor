@@ -18,6 +18,7 @@ import {
   appsPlatformRequested,
   appsPlatformSetting,
 } from "../infrastructure/apps-platform-setting.ts";
+import { productionSocialCallbackOrigin } from "../infrastructure/deploy-settings.ts";
 import { testStagePrefix } from "../infrastructure/stage.ts";
 import {
   canDeployTestStage,
@@ -449,6 +450,7 @@ const operation = (name: "deploy" | "plan") =>
             TEST_STAGE_TELEMETRY: input.telemetry,
             TEST_STAGE_EXPIRES_AT:
               lease.expiresAt === null ? "" : String(Math.floor(lease.expiresAt)),
+            OAUTH_PROXY_PRODUCTION_URL: productionSocialCallbackOrigin,
           };
           yield* Console.log(
             lease.expiresAt === null

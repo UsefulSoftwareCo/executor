@@ -44,7 +44,7 @@ import {
 import { appDomainControlSecret } from "./src/infrastructure/app-domain-control.ts";
 import { cloudOrigin, productionStage, stageName } from "./src/infrastructure/stage.ts";
 import { AppCatalog } from "./src/infrastructure/app-catalog.ts";
-import { productionOAuthProxyCheck } from "./src/infrastructure/deploy-settings.ts";
+import { oauthProxyUrlCheck } from "./src/infrastructure/deploy-settings.ts";
 import { testStageEdge, testStageRoleHostRecords } from "./src/infrastructure/role-hosts.ts";
 import {
   ExecutorShHostnameProvider,
@@ -91,7 +91,7 @@ export default Alchemy.Stack(
     state: stackState,
   },
   Effect.gen(function* () {
-    yield* productionOAuthProxyCheck.pipe(Effect.orDie);
+    yield* oauthProxyUrlCheck.pipe(Effect.orDie);
     yield* appsPlatformEnabled.pipe(Effect.orDie);
     const deployedStage = yield* stageName;
     yield* Effect.sync(() => {
