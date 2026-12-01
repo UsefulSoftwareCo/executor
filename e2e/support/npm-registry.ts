@@ -266,7 +266,7 @@ type Outcome = { ms?: number; status?: number; bytes?: number; error?: string };
 
 type Forward = { at: string; url: string; started: number } & Outcome;
 
-const forwardingReply = (staged: Staged, fetches: Array<Forward> = []) =>
+const forwardingReply = (staged: Staged, fetches: Array<Forward> = [], mirrors = false) =>
   Effect.gen(function* () {
     const http = yield* HttpClient.HttpClient;
     const fs = yield* FileSystem.FileSystem;
@@ -314,7 +314,7 @@ const forwardingReply = (staged: Staged, fetches: Array<Forward> = []) =>
           );
       }),
     );
-    const forward = (url: string) =>
+    const forward = (url: string, accept?: string) =>
       Effect.suspend(() => {
         const started = Date.now();
         const fetch = { at: new Date(started).toISOString(), url: `${upstream}${url}`, started };
@@ -322,7 +322,10 @@ const forwardingReply = (staged: Staged, fetches: Array<Forward> = []) =>
         const end = (outcome: Omit<Outcome, "ms">) =>
           Object.assign(fetch, { ms: Date.now() - started, ...outcome });
         return Effect.gen(function* () {
-          const response = yield* http.get(fetch.url);
+          const response = yield* http.get(
+            fetch.url,
+            mirrors && accept !== undefined ? { headers: { accept } } : undefined,
+          );
           const body = new Uint8Array(yield* response.arrayBuffer);
           end({ status: response.status, bytes: body.byteLength });
           return {
@@ -340,7 +343,7 @@ const forwardingReply = (staged: Staged, fetches: Array<Forward> = []) =>
           ),
         );
       });
-    const replies: Replies = (url, base) =>
+    const replies: Replies = (url, base, accept) =>
       Effect.gen(function* () {
         const own = staged.at(url);
         if (own !== undefined)
@@ -349,7 +352,10 @@ const forwardingReply = (staged: Staged, fetches: Array<Forward> = []) =>
             type: "application/octet-stream",
             body: own.bytes,
           } satisfies Reply;
-        if (url !== "/apps") return yield* forward(url);
+        if (url !== "/apps") {
+          const forwarded = yield* forward(url, accept);
+          return mirrors ? yield* servedHere(forwarded, base) : forwarded;
+        }
         const published = yield* forward(url);
         const packument: typeof JsonObject.Type =
           published.status === 200
@@ -358,16 +364,41 @@ const forwardingReply = (staged: Staged, fetches: Array<Forward> = []) =>
               ).pipe(Effect.orElseSucceed((): typeof JsonObject.Type => ({})))
             : {};
         const versions = Schema.is(JsonObject)(packument.versions) ? packument.versions : {};
-        return json(200, {
+        const answer = json(200, {
           ...packument,
           name: "apps",
           versions: { ...versions, ...staged.entries(base) },
         });
+        return mirrors ? yield* servedHere(answer, base) : answer;
       });
     return replies;
   });
 
-type Replies = (url: string, base: string) => Effect.Effect<Reply>;
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value);
+
+const servedHere = (reply: Reply, base: string) =>
+  Effect.gen(function* () {
+    if (reply.status !== 200 || !reply.type.includes("json")) return reply;
+    const packument = yield* Effect.try((): unknown =>
+      JSON.parse(new TextDecoder().decode(reply.body)),
+    ).pipe(Effect.option);
+    if (Option.isNone(packument) || !isRecord(packument.value)) return reply;
+    const versions = packument.value.versions;
+    if (!isRecord(versions)) return reply;
+    for (const entry of Object.values(versions)) {
+      const dist = isRecord(entry) ? entry.dist : undefined;
+      if (
+        isRecord(dist) &&
+        typeof dist.tarball === "string" &&
+        dist.tarball.startsWith(`${upstream}/`)
+      )
+        dist.tarball = `${base}${dist.tarball.slice(upstream.length)}`;
+    }
+    return json(200, packument.value);
+  });
+
+type Replies = (url: string, base: string, accept?: string) => Effect.Effect<Reply>;
 
 const serveRegistry = Effect.fnUntraced(function* <E, R>(
   hostname: string,
@@ -505,7 +536,7 @@ const serveRegistry = Effect.fnUntraced(function* <E, R>(
               return;
             }
             // oxlint-disable-next-line executor/no-manual-effect-runtime-in-tests -- node:http request handlers are plain callbacks
-            Effect.runPromise(reply(url.split("?")[0] ?? "/", base)).then(
+            Effect.runPromise(reply(url.split("?")[0] ?? "/", base, request.headers.accept)).then(
               (result) => {
                 response.writeHead(result.status, { "Content-Type": result.type });
                 response.end(result.body);
@@ -546,6 +577,10 @@ export const lockedNpmRegistry = serveRegistry("127.0.0.1", lockedReply).pipe(Ef
 export const localNpmRegistry = serveRegistry("127.0.0.1", forwardingReply).pipe(
   Effect.map(loopback),
 );
+
+export const mirroringNpmRegistry = serveRegistry("127.0.0.1", (staged: Staged) =>
+  forwardingReply(staged, [], true),
+).pipe(Effect.map(loopback));
 
 export const pinnedDownloadCommand = (file: string) =>
   `node scripts/e2e-npm-packages.ts --only ${file}`;

@@ -1,3 +1,4 @@
+import { holdUndeletable } from "../support/undeletable-files.ts";
 import { expect, layer } from "@effect/vitest";
 import { Clock, Effect, Fiber, FileSystem, Redacted, Schedule, Schema } from "effect";
 import { scenarios } from "../test-plan.ts";
@@ -5080,10 +5081,9 @@ export const app = Layer.mergeAll(
             text: answer.chunks.map((chunk) => chunk.text).join(""),
           }),
         );
-        yield* Effect.addFinalizer(() => fs.chmod(`${appFiles}/notes`, 0o755).pipe(Effect.ignore));
         const written = yield* appAddress(target.metadata.origin, app.id, "/write");
         expect(written.status).toBe(200);
-        yield* fs.chmod(`${appFiles}/notes`, 0o555);
+        const held = yield* holdUndeletable(`${appFiles}/notes`, `${appFiles}/notes/a.txt`);
         const neverDeployed = yield* appAddress(
           target.metadata.origin,
           "app_00000000-0000-4000-8000-000000000000",
@@ -5100,7 +5100,7 @@ export const app = Layer.mergeAll(
         const filesWhileOwed = yield* fs.exists(`${appFiles}/notes/a.txt`);
         const pid = yield* appsHostWorkerd(target.directory);
         process.kill(pid, "SIGKILL");
-        yield* fs.chmod(`${appFiles}/notes`, 0o755);
+        yield* held.release;
         const gone = yield* fs.exists(appFiles).pipe(
           Effect.filterOrFail(
             (exists) => !exists,
@@ -5118,6 +5118,7 @@ export const app = Layer.mergeAll(
           Effect.retry({ schedule: Schedule.spaced("1 second"), times: 60 }),
         );
         yield* evidence.json("removal-owed.json", {
+          undeletableBy: held.how,
           removed: { status: removed.status, body: removed.body },
           listed: listed.status,
           served,

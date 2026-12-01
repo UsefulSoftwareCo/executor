@@ -1,5 +1,5 @@
 import { expect, layer } from "@effect/vitest";
-import { Effect, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { randomUUID } from "node:crypto";
 import { scenarios } from "../test-plan.ts";
 import { body } from "../support/api.ts";
@@ -22,6 +22,7 @@ const Occurrence = Schema.fromJsonString(
 const App = Schema.Struct({ id: Schema.String, slug: Schema.String });
 const Access = Schema.Struct({ revision: Schema.Unknown });
 
+const PROMPT_MS = 6_500;
 const QUIET = "8 seconds";
 const Session = Schema.Struct({ user: Schema.Struct({ id: Schema.String }) });
 
@@ -133,31 +134,58 @@ layer(HostedLive, { excludeTestServices: true })("Cloud app events", (it) => {
           const repeated = `same-${suffix}`;
           const later = `later-${suffix}`;
           const fromB = `b-own-${suffix}`;
-          yield* a.announce(repeated, 1);
+          const emittedAt = new Map<string, number>();
+          const stamped = <A, E, R>(id: string, emit: Effect.Effect<A, E, R>) =>
+            Effect.flatMap(Clock.currentTimeMillis, (at) => {
+              if (!emittedAt.has(id)) emittedAt.set(id, at);
+              return emit;
+            });
+          yield* stamped(repeated, a.announce(repeated, 1));
           yield* a.announce(repeated, 1);
           yield* Effect.sleep("3 seconds");
-          yield* a.announce(later, 2);
-          yield* b.announce(fromB, 3);
+          yield* stamped(later, a.announce(later, 2));
+          yield* stamped(fromB, b.announce(fromB, 3));
 
           const ids = (fixtures: typeof inA, all: Effect.Success<typeof inA.deliveries>) =>
             fixtures.events(all).flatMap((delivery) => {
               const decoded = Schema.decodeUnknownOption(Occurrence)(delivery.body);
               return decoded._tag === "None"
                 ? []
-                : [{ variant: delivery.variant, eventId: decoded.value.eventId }];
+                : [
+                    {
+                      variant: delivery.variant,
+                      eventId: decoded.value.eventId,
+                      sentAt: Number(delivery.timestamp) * 1000,
+                    },
+                  ];
             });
           yield* inA.awaitDeliveries(
             (all) => ids(inA, all).some((entry) => entry.eventId === later),
-            90,
+            30,
           );
           yield* inB.awaitDeliveries(
             (all) => ids(inB, all).some((entry) => entry.eventId === fromB),
-            90,
+            30,
           );
           yield* Effect.sleep(QUIET);
           const atA = ids(inA, yield* inA.deliveries);
           const atB = ids(inB, yield* inB.deliveries);
-          yield* evidence.json("deliveries.json", { atA, atB });
+          yield* evidence.json("deliveries.json", { atA, atB, emittedAt: [...emittedAt] });
+          const lateness = (entries: typeof atA, eventId: string) =>
+            Math.max(
+              ...entries
+                .filter((entry) => entry.eventId === eventId)
+                .map((entry) => entry.sentAt - (emittedAt.get(eventId) ?? Number.NaN)),
+            );
+          for (const [entries, eventId] of [
+            [atA, repeated],
+            [atA, later],
+            [atB, fromB],
+          ] as const)
+            expect(
+              lateness(entries, eventId),
+              `${eventId} is sent within seconds of its emit: an app host's hand-over that failed would wait for its first retry, 15 s later`,
+            ).toBeLessThanOrEqual(PROMPT_MS);
 
           expect(
             atA.filter((entry) => entry.eventId === repeated).length,
@@ -187,19 +215,24 @@ layer(HostedLive, { excludeTestServices: true })("Cloud app events", (it) => {
           yield* subscriber(inA, actors.member, "a-member", aApp, actors.organization.id);
           const forMember = `for-member-${suffix}`;
           const forEveryone = `for-everyone-${suffix}`;
-          yield* a.announce(forMember, 4, memberSession.user.id);
-          yield* a.announce(forEveryone, 5);
+          yield* stamped(forMember, a.announce(forMember, 4, memberSession.user.id));
+          yield* stamped(forEveryone, a.announce(forEveryone, 5));
           yield* inA.awaitDeliveries(
             (all) =>
               ids(inA, all).filter((entry) => entry.eventId === forEveryone).length >= 2 &&
               ids(inA, all).some((entry) => entry.eventId === forMember),
-            90,
+            30,
           );
           yield* Effect.sleep(QUIET);
           const audience = ids(inA, yield* inA.deliveries).filter(
             (entry) => entry.eventId === forMember || entry.eventId === forEveryone,
           );
           yield* evidence.json("member-audience.json", { member: memberSession.user.id, audience });
+          for (const eventId of [forMember, forEveryone])
+            expect(
+              lateness(audience, eventId),
+              `${eventId} is sent within seconds of its emit`,
+            ).toBeLessThanOrEqual(PROMPT_MS);
           const received = (eventId: string) =>
             audience
               .filter((entry) => entry.eventId === eventId)

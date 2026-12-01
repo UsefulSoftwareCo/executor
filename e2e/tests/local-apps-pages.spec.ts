@@ -11,10 +11,15 @@ import { TestLive, withCase } from "../support/case.ts";
 import { McpClient } from "../support/mcp-client.ts";
 import { Browser } from "../support/browser.ts";
 import { Evidence } from "../support/evidence.ts";
+import { deployerBuiltPages } from "../support/deployer-built-page.ts";
+import { expectPageNotBuilt, localServerPageBuilds } from "../support/page-build-kernel.ts";
 import { request as httpRequest } from "node:http";
 
 const Deployed = Schema.Struct({
   app: Schema.Struct({ id: Schema.String, slug: Schema.String, activeVersion: Schema.String }),
+  warnings: Schema.optional(
+    Schema.Array(Schema.Struct({ code: Schema.String, message: Schema.String })),
+  ),
 });
 const Refused = Schema.Struct({
   _tag: Schema.Literal("VersionBuildFailed"),
@@ -31,6 +36,21 @@ const exampleFiles = Effect.map(readAppDirectory("packages/apps-next/example"), 
       : file,
   ),
 );
+
+const notBuiltHere = (scenario: (typeof scenarios)[keyof typeof scenarios]) =>
+  Effect.map(localServerPageBuilds(scenario), (here) => (here.builds ? undefined : here));
+
+const pageSource = (scenario: (typeof scenarios)[keyof typeof scenarios]) =>
+  Effect.gen(function* () {
+    const notBuilt = yield* notBuiltHere(scenario);
+    if (notBuilt === undefined)
+      return {
+        notBuilt,
+        page: (files: ReadonlyArray<{ readonly path: string; readonly content: string }>) =>
+          Effect.succeed(files),
+      };
+    return { notBuilt, page: yield* deployerBuiltPages(yield* exampleFiles) };
+  });
 
 interface Reply {
   readonly status: number;
@@ -105,13 +125,15 @@ layer(TestLive, { excludeTestServices: true })("Local app pages", (it) => {
             browser = yield* Browser;
           const session = yield* api.session();
           const headers = { authorization: `Bearer ${Redacted.value(target.apiKey)}` };
-          const files = yield* exampleFiles;
+          const source = yield* exampleFiles;
+          const { notBuilt, page: deployable } = yield* pageSource(scenarios.localAppsPages);
+          const files = yield* deployable(source);
           const deploy = (payload: unknown) =>
             session.send("POST", "/v1/apps/deploy", payload, headers);
 
-          const created = yield* deploy({ owner: "local", name: "Notes page", files });
+          const created = yield* deploy({ owner: "local", name: "Notes page", files: source });
           expect(created.status).toBe(200);
-          const { app } = yield* body(Deployed, created);
+          const { app, warnings } = yield* body(Deployed, created);
           yield* Effect.addFinalizer(() =>
             session.send("DELETE", `/v1/apps/${app.id}`, undefined, headers).pipe(Effect.orDie),
           );
@@ -126,12 +148,28 @@ layer(TestLive, { excludeTestServices: true })("Local app pages", (it) => {
           yield* browser.use("Pairing finished", (page) =>
             page.getByRole("heading", { name: /^Apps/u }).waitFor(),
           );
-          const detail = yield* browser.use("Read the app's page in the dashboard API", (page) =>
+          const readDetail = browser.use("Read the app's page in the dashboard API", (page) =>
             page.evaluate(
               (id) => fetch(`/dashboard/api/apps/${id}`).then((response) => response.json()),
               app.id,
             ),
           );
+          if (notBuilt !== undefined) {
+            const unbuilt = yield* readDetail;
+            yield* evidence.json("dashboard-app-not-built.json", { warnings, detail: unbuilt });
+            expect(unbuilt, "a page this host did not build has no address").toMatchObject({
+              uiUrl: null,
+            });
+            yield* expectPageNotBuilt(notBuilt, {
+              warnings,
+              pageStatus: (yield* appAddress(target.metadata.origin, app.id, "/")).status,
+              serverLog: `${target.directory}/server.log`,
+            });
+            const fixed = yield* deploy({ owner: "local", app: app.id, files });
+            expect(fixed.status, "the page the deployer built deploys as it is").toBe(200);
+            expect((yield* body(Deployed, fixed)).warnings ?? []).toEqual([]);
+          }
+          const detail = yield* readDetail;
           yield* evidence.json("dashboard-app.json", detail);
           expect(detail).toMatchObject({ uiUrl: appOrigin, uiMenuBar: false });
 
@@ -372,13 +410,15 @@ layer(TestLive, { excludeTestServices: true })("Local app pages", (it) => {
                   (window as unknown as { marker: number }).marker = 1;
                 }),
               );
-              const changed = files.map((file) =>
-                file.path === "ui/src/main.tsx"
-                  ? {
-                      ...file,
-                      content: file.content.replace('"A new note"', `"A new note, ${label}"`),
-                    }
-                  : file,
+              const changed = yield* deployable(
+                source.map((file) =>
+                  file.path === "ui/src/main.tsx"
+                    ? {
+                        ...file,
+                        content: file.content.replace('"A new note"', `"A new note, ${label}"`),
+                      }
+                    : file,
+                ),
               );
               const reply = yield* deploy({ owner: "local", app: app.id, files: changed });
               expect(reply.status).toBe(200);
@@ -437,18 +477,7 @@ layer(TestLive, { excludeTestServices: true })("Local app pages", (it) => {
             content: 'throw new Error("the page config is broken on purpose");\n',
           },
         ]);
-        expect(broken.status).toBe(422);
-        const brokenReason = yield* body(Refused, broken);
-        expect(brokenReason.stage).toBe("compile");
-        expect(brokenReason.message).toContain("vite build failed");
-        expect(brokenReason.message).toContain("the page config is broken on purpose");
-
         const twice = yield* deploy("Two manifests", [{ path: "ui/package.json", content: "{}" }]);
-        expect(twice.status).toBe(422);
-        const twiceReason = yield* body(Refused, twice);
-        expect(twiceReason.stage).toBe("source");
-        expect(twiceReason.message).toContain("one package.json, at its root");
-
         const fs = yield* FileSystem.FileSystem;
         const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
         const registry = yield* Config.String("E2E_NPM_REGISTRY");
@@ -469,11 +498,6 @@ layer(TestLive, { excludeTestServices: true })("Local app pages", (it) => {
         );
         const lock = { path: "bun.lock", content: yield* fs.readFileString(`${locking}/bun.lock`) };
         const locked = yield* deploy("Locked page", [lock]);
-        expect(locked.status, JSON.stringify(locked.body)).toBe(200);
-        const lockedApp = (yield* body(Deployed, locked)).app;
-        yield* Effect.addFinalizer(() =>
-          session.send("DELETE", `/v1/apps/${lockedApp.id}`, undefined, headers).pipe(Effect.orDie),
-        );
         const parsed = JSON.parse(manifest) as { dependencies: Record<string, string> };
         const stale = yield* deploy("Stale lockfile", [
           lock,
@@ -485,10 +509,43 @@ layer(TestLive, { excludeTestServices: true })("Local app pages", (it) => {
             }),
           },
         ]);
-        expect(stale.status).toBe(422);
-        const staleReason = yield* body(Refused, stale);
-        expect(staleReason.stage).toBe("dependencies");
-        expect(staleReason.message).toContain("lockfile");
+        const notBuilt = yield* notBuiltHere(scenarios.localAppsPageBuilds);
+        if (notBuilt === undefined) {
+          expect(broken.status).toBe(422);
+          const brokenReason = yield* body(Refused, broken);
+          expect(brokenReason.stage).toBe("compile");
+          expect(brokenReason.message).toContain("vite build failed");
+          expect(brokenReason.message).toContain("the page config is broken on purpose");
+          expect(twice.status).toBe(422);
+          const twiceReason = yield* body(Refused, twice);
+          expect(twiceReason.stage).toBe("source");
+          expect(twiceReason.message).toContain("one package.json, at its root");
+          expect(locked.status, JSON.stringify(locked.body)).toBe(200);
+          const lockedApp = (yield* body(Deployed, locked)).app;
+          yield* Effect.addFinalizer(() =>
+            session
+              .send("DELETE", `/v1/apps/${lockedApp.id}`, undefined, headers)
+              .pipe(Effect.orDie),
+          );
+          expect(stale.status).toBe(422);
+          const staleReason = yield* body(Refused, stale);
+          expect(staleReason.stage).toBe("dependencies");
+          expect(staleReason.message).toContain("lockfile");
+        } else
+          for (const unbuilt of [broken, twice, locked, stale]) {
+            expect(unbuilt.status, JSON.stringify(unbuilt.body)).toBe(200);
+            const answer = yield* body(Deployed, unbuilt);
+            yield* Effect.addFinalizer(() =>
+              session
+                .send("DELETE", `/v1/apps/${answer.app.id}`, undefined, headers)
+                .pipe(Effect.orDie),
+            );
+            yield* expectPageNotBuilt(notBuilt, {
+              warnings: answer.warnings,
+              pageStatus: (yield* appAddress(target.metadata.origin, answer.app.id, "/")).status,
+              serverLog: `${target.directory}/server.log`,
+            });
+          }
 
         const exampleIndex = files.find((file) => file.path === "index.ts");
         if (exampleIndex === undefined)
@@ -571,19 +628,46 @@ layer(TestLive, { excludeTestServices: true })("Local app pages", (it) => {
             content: '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"/>',
           },
         ];
+        const { notBuilt, page: deployable } = yield* pageSource(scenarios.localAppsPageAccess);
         const deploy = (name: string, publicPaths: ReadonlyArray<string>) =>
           Effect.gen(function* () {
+            const source = withExtras(publicPaths);
             const reply = yield* session.send(
               "POST",
               "/v1/apps/deploy",
-              { owner: "local", name, files: withExtras(publicPaths) },
+              { owner: "local", name, files: source },
               headers,
             );
             expect(reply.status).toBe(200);
-            const { app } = yield* body(Deployed, reply);
+            const { app, warnings } = yield* body(Deployed, reply);
             yield* Effect.addFinalizer(() =>
               session.send("DELETE", `/v1/apps/${app.id}`, undefined, headers).pipe(Effect.orDie),
             );
+            if (notBuilt === undefined) return app;
+            const unbuilt = yield* appAddress(target.metadata.origin, app.id, "/", {
+              headers: navigation,
+            });
+            yield* evidence.json(`${name.replace(/\W+/gu, "-")}-not-built.json`, {
+              warnings,
+              page: unbuilt.status,
+            });
+            if (publicPaths.includes("/"))
+              expect(unbuilt.status, "a public page this host did not build is not there").toBe(
+                404,
+              );
+            yield* expectPageNotBuilt(notBuilt, {
+              warnings,
+              pageStatus: unbuilt.status,
+              serverLog: `${target.directory}/server.log`,
+            });
+            const built = yield* session.send(
+              "POST",
+              "/v1/apps/deploy",
+              { owner: "local", app: app.id, files: yield* deployable(source) },
+              headers,
+            );
+            expect(built.status, "the page the deployer built deploys as it is").toBe(200);
+            expect((yield* body(Deployed, built)).warnings ?? []).toEqual([]);
             return app;
           });
         const webhookOnly = yield* deploy("Private page", ["/webhooks/ping"]);
@@ -958,6 +1042,7 @@ layer(TestLive, { excludeTestServices: true })("Local app pages", (it) => {
         const session = yield* api.session();
         const headers = { authorization: `Bearer ${Redacted.value(target.apiKey)}` };
         const example = yield* exampleFiles;
+        const { notBuilt, page: deployable } = yield* pageSource(scenarios.localAppsPageForms);
         const port = new URL(target.metadata.origin).port;
         const originOf = (app: string) =>
           `http://${app.replace(/^app_/u, "app-")}.localhost:${port}`;
@@ -998,13 +1083,24 @@ layer(TestLive, { excludeTestServices: true })("Local app pages", (it) => {
               headers,
             );
             expect(reply.status, JSON.stringify(reply.body)).toBe(200);
-            const { app } = yield* body(
-              Schema.Struct({ app: Schema.Struct({ id: Schema.String }) }),
-              reply,
-            );
+            const { app, warnings } = yield* body(Deployed, reply);
             yield* Effect.addFinalizer(() =>
               session.send("DELETE", `/v1/apps/${app.id}`, undefined, headers).pipe(Effect.orDie),
             );
+            if (notBuilt === undefined) return app.id;
+            yield* expectPageNotBuilt(notBuilt, {
+              warnings,
+              pageStatus: (yield* appAddress(target.metadata.origin, app.id, "/form.html")).status,
+              serverLog: `${target.directory}/server.log`,
+            });
+            const built = yield* session.send(
+              "POST",
+              "/v1/apps/deploy",
+              { owner: "local", app: app.id, files: yield* deployable(files) },
+              headers,
+            );
+            expect(built.status, "the page the deployer built deploys as it is").toBe(200);
+            expect((yield* body(Deployed, built)).warnings ?? []).toEqual([]);
             return app.id;
           });
         const members = yield* deploy(

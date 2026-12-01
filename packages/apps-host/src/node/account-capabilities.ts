@@ -51,22 +51,26 @@ export const accountCapabilityParts = (options: AccountCapabilitiesOptions) => {
 export const accountCapabilities = (options: AccountCapabilitiesOptions): CapabilitiesHandler =>
   capabilityRoute(accountCapabilityParts(options));
 
-export const accountCapabilitiesFetch = (options: AccountCapabilitiesOptions) => {
+export const accountCapabilitiesAnswer = (options: AccountCapabilitiesOptions) => {
   const route = accountCapabilities(options);
-  return (request: Request): Promise<Response | undefined> =>
-    Effect.runPromise(
-      Effect.gen(function* () {
-        const response = yield* route.pipe(
-          Effect.provideService(
-            HttpServerRequest.HttpServerRequest,
-            HttpServerRequest.fromWeb(request),
-          ),
-        );
-        return response === undefined ? undefined : HttpServerResponse.toWeb(response);
-      }).pipe(
-        Effect.catch(() =>
-          Effect.succeed(HttpServerResponse.toWeb(HttpServerResponse.empty({ status: 400 }))),
+  return (request: Request): Effect.Effect<Response | undefined> =>
+    Effect.gen(function* () {
+      const response = yield* route.pipe(
+        Effect.provideService(
+          HttpServerRequest.HttpServerRequest,
+          HttpServerRequest.fromWeb(request),
         ),
+      );
+      return response === undefined ? undefined : HttpServerResponse.toWeb(response);
+    }).pipe(
+      Effect.catch(() =>
+        Effect.succeed(HttpServerResponse.toWeb(HttpServerResponse.empty({ status: 400 }))),
       ),
     );
+};
+
+export const accountCapabilitiesFetch = (options: AccountCapabilitiesOptions) => {
+  const answer = accountCapabilitiesAnswer(options);
+  return (request: Request): Promise<Response | undefined> =>
+    Effect.runPromise(Effect.scoped(answer(request)));
 };

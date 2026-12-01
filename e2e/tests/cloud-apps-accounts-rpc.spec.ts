@@ -23,6 +23,7 @@ layer(NodeServices.layer, { excludeTestServices: true })(
             wrong: refused,
             prefix: refused,
             right: { status: 200, body: "settings", builtProduct: true, answered: true },
+            recordStartingBackgroundWork: { status: 200, body: "recorded", background: true },
           });
         }),
     );

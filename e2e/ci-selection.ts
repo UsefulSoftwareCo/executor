@@ -749,6 +749,16 @@ const separateSuites = Effect.gen(function* () {
     const end = rest.slice(1).search(/\n {2}[a-z0-9-]+:\n/);
     return end === -1 ? rest : rest.slice(0, end + 1);
   };
+  const installedNewFormat = checksJob("release-local-apps");
+  if (
+    !/if: needs\.select\.outputs\.release-local-apps != ''/.test(installedNewFormat) ||
+    !/EXECUTOR_E2E_LOCAL_ENTRY=/.test(installedNewFormat) ||
+    !/bun run e2e:local [^\n]*--new-format/.test(installedNewFormat)
+  )
+    return yield* new SelectionFailed({
+      message:
+        "The release-local-apps selection (e2e/release-lanes.ts) starts checks.yml's release-local-apps job, which must install the packaged CLI (EXECUTOR_E2E_LOCAL_ENTRY) and run bun run e2e:local --new-format against it, as Executor releases' cli jobs run those scenarios.",
+    });
   const unsettled = appsPlatformUnsettled();
   if (unsettled.length > 0)
     return yield* new SelectionFailed({
@@ -1419,10 +1429,19 @@ runMain(
       read === undefined
         ? undefined
         : compared === undefined || compared.length >= compareFileLimit
-          ? { "release-docker": ["(every file)"], "release-local": ["(every file)"] }
-          : (({ "release-docker": docker, "release-local": local }) => ({
+          ? {
+              "release-docker": ["(every file)"],
+              "release-local": ["(every file)"],
+              "release-local-apps": ["(every file)"],
+            }
+          : (({
               "release-docker": docker,
               "release-local": local,
+              "release-local-apps": localApps,
+            }) => ({
+              "release-docker": docker,
+              "release-local": local,
+              "release-local-apps": localApps,
             }))(lanesFor(yield* releaseSources, compared));
     const collector =
       compared === undefined || compared.length >= compareFileLimit || collectorChanged(compared);
@@ -1618,9 +1637,9 @@ runMain(
           : [],
       ),
       `cloud-runners=${cloudRunners.length === 0 ? "" : JSON.stringify(cloudRunners)}`,
-      ...Object.entries(lanes ?? { "release-docker": [], "release-local": [] }).map(
-        ([lane, matched]) => `${lane}=${matched.length > 0 ? "true" : ""}`,
-      ),
+      ...Object.entries(
+        lanes ?? { "release-docker": [], "release-local": [], "release-local-apps": [] },
+      ).map(([lane, matched]) => `${lane}=${matched.length > 0 ? "true" : ""}`),
       `release-docker-engine=${(engine ?? []).length > 0 ? "true" : ""}`,
       `collector=${collector}`,
       `desktop-servers=${desktopServers ? "true" : ""}`,

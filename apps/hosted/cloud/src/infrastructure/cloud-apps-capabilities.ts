@@ -1,7 +1,9 @@
 import * as Cloudflare from "alchemy/Cloudflare";
-import { Context, Effect, Layer } from "effect";
+import { RuntimeContext } from "alchemy";
+import { Context, Effect, Exit, Layer, Scope } from "effect";
+import { servedRequest } from "./served-request.ts";
 
-export type AppsHostAccountsAnswer = (request: Request) => Promise<Response | undefined>;
+export type AppsHostAccountsAnswer = (request: Request) => Effect.Effect<Response | undefined>;
 
 export const CloudAppsCapabilities = Context.Reference<
   Effect.Effect<AppsHostAccountsAnswer> | undefined
@@ -28,16 +30,25 @@ export const appsHostAccountsRpc = <ROut, E, RIn>(
     Effect.gen(function* () {
       const environment = yield* Cloudflare.WorkerEnvironment;
       if (!sameSecret(secret, environment.APPS_HOST_AUTH)) return refused(401);
-      return yield* Effect.gen(function* () {
+      const call = yield* Scope.make();
+      const answered = yield* Effect.gen(function* () {
         const capabilities = yield* CloudAppsCapabilities;
         if (capabilities === undefined) return refused(404);
         const answer = yield* capabilities;
-        const answered = yield* Effect.promise(() => answer(request));
+        const answered = yield* answer(request);
         return answered ?? refused(404);
       }).pipe(
+        servedRequest,
         Effect.provide(product),
         Effect.provideService(Layer.CurrentMemoMap, memoMap),
+        Scope.provide(call),
         Effect.orElseSucceed(() => refused(503)),
       );
+      const execution = yield* Effect.serviceOption(Cloudflare.WorkerExecutionContext);
+      const closed = Scope.close(call, Exit.void);
+      if (execution._tag === "Some")
+        yield* execution.value.waitUntil(closed).pipe(Effect.provide(RuntimeContext.phantom));
+      else yield* closed;
+      return answered;
     }),
 });

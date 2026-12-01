@@ -24,7 +24,10 @@ export const readAppDirectory = (directory: string) =>
           const info = yield* fs.stat(location);
           if (info.type === "Directory") yield* walk(entry);
           else if (info.type === "File")
-            files.push({ path: entry, content: yield* fs.readFileString(location) });
+            files.push({
+              path: entry,
+              content: (yield* fs.readFileString(location)).replaceAll("\r\n", "\n"),
+            });
         }
       });
     yield* walk("");

@@ -298,7 +298,17 @@ export interface EventOptions {
    * deployment. Only a host with such apps on provides it; an app of today's format never reaches it.
    */
   readonly newFormatDeclared?: (app: AppId) => Effect.Effect<DeclaredEvents, StorageError>;
+  /**
+   * The owners whose deliveries this executor works: `only` these, or every owner `except` these.
+   * Absent, it works every owner's. Two executors on one database split it this way, so neither
+   * claims, holds, expires or cleans a delivery the other owns.
+   */
+  readonly owners?: EventOwners;
 }
+
+export type EventOwners =
+  | { readonly only: readonly OwnerId[] }
+  | { readonly except: readonly OwnerId[] };
 
 /** Host-only event operations. */
 export interface ExecutorEvents {

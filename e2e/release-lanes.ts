@@ -1,4 +1,5 @@
 import { packagedEngineInputs, packagedEngineSpecs } from "./packaged-engine.ts";
+import { scenariosForSuite } from "./test-plan.ts";
 import { Effect, FileSystem, Path, Schema } from "effect";
 
 class ReleaseLanesFailed extends Schema.TaggedError<ReleaseLanesFailed>()("ReleaseLanesFailed", {
@@ -26,6 +27,26 @@ const packagingPaths = [
 const matrixOnlyPaths = [".github/workflows/release-artifacts.yml"] as const;
 
 const harnessRoots = ["apps/hosted/testing"] as const;
+
+const newFormatPaths = [
+  "packages/apps/**",
+  "packages/apps-next/**",
+  "packages/apps-host/**",
+  "apps/local/server/src/implementation/apps-host.ts",
+  "scripts/ci/runtime-path.ts",
+] as const;
+
+export const newFormatLocalSpecs = (): ReadonlyArray<string> =>
+  [
+    ...new Set(
+      scenariosForSuite("all")
+        .filter(
+          (scenario) =>
+            scenario.newFormat === true && scenario.targets.local.status === "scheduled",
+        )
+        .map((scenario) => `e2e/tests/${scenario.file}`),
+    ),
+  ].sort();
 
 const cliSuiteEntries = [
   "e2e/check-boundary.ts",
@@ -243,6 +264,7 @@ export interface ReleaseSources {
   readonly localSuites: ReadonlyArray<string>;
   readonly matrixSuites: ReadonlyArray<string>;
   readonly harness: ReadonlyArray<string>;
+  readonly newFormatLocalSuites: ReadonlyArray<string>;
   readonly packagedEngine: ReadonlyArray<string>;
 }
 
@@ -280,6 +302,9 @@ export const releaseSources = Effect.gen(function* () {
     localSuites: inputs(yield* suiteFiles(root, suites.local)),
     matrixSuites: inputs(yield* suiteFiles(root, suites.matrix, cliSuiteEntries)),
     harness: yield* workspaceClosure(root, harnessRoots),
+    newFormatLocalSuites: inputs(
+      yield* suiteFiles(root, {}, [...cliSuiteEntries, ...newFormatLocalSpecs()]),
+    ),
   } satisfies ReleaseSources;
 });
 
@@ -304,6 +329,15 @@ export const lanePaths = (sources: ReleaseSources) => ({
       laneDefinition,
     ]),
   ],
+  "release-local-apps": [
+    ...new Set([
+      ...buildInputs,
+      ...packagingPaths,
+      ...newFormatPaths,
+      ...sources.newFormatLocalSuites,
+      laneDefinition,
+    ]),
+  ],
 });
 
 export const lanesFor = (sources: ReleaseSources, changed: ReadonlyArray<string>) => {
@@ -313,6 +347,7 @@ export const lanesFor = (sources: ReleaseSources, changed: ReadonlyArray<string>
   return {
     "release-docker": matching(paths["release-docker"]),
     "release-local": matching(paths["release-local"]),
+    "release-local-apps": matching(paths["release-local-apps"]),
     "release-docker-engine": matching(sources.packagedEngine),
   };
 };
