@@ -49,6 +49,7 @@ const startupLinesQuoted = 20;
 
 const maxClockOffset = 40 * 86_400_000;
 export const OperatorSettings = Schema.Struct({
+  EXECUTOR_E2E_PRODUCT_ENTRY: Schema.optionalKey(Schema.NonEmptyString),
   EXECUTOR_APPS_PLATFORM: Schema.optionalKey(Schema.Literals(["true", "false"])),
   EXECUTOR_TEST_APPS_HOST_FAIL_ACTIVATION_WRITE: Schema.optionalKey(Schema.String),
   EXECUTOR_TEST_APPS_HOST_FAIL_LOOKUPS: Schema.optionalKey(Schema.String),
@@ -159,6 +160,7 @@ export const startManagedServer = (
     let exitLine: Deferred.Deferred<void> | undefined;
     let saveWorkerdCoverage: Effect.Effect<void> = Effect.void;
     const env = {
+      EXECUTOR_E2E_PRODUCT_ENTRY: environment.EXECUTOR_E2E_PRODUCT_ENTRY,
       PATH: runtimePath,
       ...(process.env.SystemRoot === undefined ? {} : { SystemRoot: process.env.SystemRoot }),
       NODE_ENV: "test",
@@ -283,10 +285,16 @@ export const startManagedServer = (
             ? undefined
             : path.join(coverageDirectory, String(generation++));
         if (coverage !== undefined) yield* fs.makeDirectory(coverage, { recursive: true });
-        const [program = "", ...programArgs] = entry.command;
+        const productEntry = env.EXECUTOR_E2E_PRODUCT_ENTRY;
+        const command = productEntry === undefined ? entry.command : [productEntry];
+        const [program = "", ...programArgs] = command;
         const launch =
           target.metadata.target === "local"
-            ? localEntryCommand(program, programArgs)
+            ? localEntryCommand(
+                program,
+                programArgs,
+                productEntry === undefined ? [] : preloads.flatMap((url) => ["--import", url.href]),
+              )
             : Option.isSome(releasedSelfHost)
               ? { command: program, args: programArgs }
               : {
@@ -304,7 +312,7 @@ export const startManagedServer = (
                           )).flatMap((file) => ["--preload", file]),
                           "./apps/hosted/self-host/scripts/coverage-main.ts",
                         ]
-                      : [...preloads.flatMap((url) => ["--import", url.href]), ...entry.command],
+                      : [...preloads.flatMap((url) => ["--import", url.href]), ...command],
                 };
         const child = yield* processes.spawn(
           ChildProcess.make(launch.command, launch.args, {

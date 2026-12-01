@@ -104,6 +104,9 @@ export const defaultLabel = (tx: Query, owner: OwnerId, provider: ProviderId) =>
 export const ownedAccount = (db: Query, input: Parameters<Executor["accounts"]["get"]>[0]) =>
   storedAccount(db, input.account, input.owner);
 
+export const publicAccount = (account: StoredAccount) =>
+  Schema.decodeUnknownEffect(Account)(account).pipe(Effect.mapError(() => new StorageError()));
+
 export const lockedAccount = (tx: Query, input: Parameters<Executor["accounts"]["get"]>[0]) =>
   Effect.gen(function* () {
     const found = yield* ownedAccount(tx, input);
@@ -323,6 +326,16 @@ export const makeAccounts = (
                 tx.deleteMany("accountChecks", { where: (b) => b("account", "=", input.account) }),
               );
               yield* query(() =>
+                tx.deleteMany("accountAcquisitions", {
+                  where: (b) => b("account", "=", input.account),
+                }),
+              );
+              yield* query(() =>
+                tx.deleteMany("accountDriverChecks", {
+                  where: (b) => b("account", "=", input.account),
+                }),
+              );
+              yield* query(() =>
                 tx.deleteMany("accounts", { where: (b) => b("id", "=", input.account) }),
               );
               return grant === null
@@ -407,6 +420,12 @@ export const makeAccounts = (
       const method = provider.definition.auth[account.method];
       if (method === undefined) return unavailable;
       if (method.type === "secrets")
+        return {
+          state: "saved",
+          reconnectAt: null,
+          credentialsFingerprint,
+        } satisfies AccountSignIn;
+      if (method.type === "interactive")
         return {
           state: "saved",
           reconnectAt: null,

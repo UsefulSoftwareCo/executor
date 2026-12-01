@@ -9,6 +9,7 @@ import {
 } from "../contracts/account-connection.ts";
 import type { Account } from "../contracts/account.ts";
 import type { AccountCheckWarning } from "../contracts/account-connection.ts";
+import type { InteractiveBinding } from "../contracts/interactive-accounts.ts";
 import type { ResourceLifecycle } from "../contracts/executor.ts";
 import type { NewFormatAccounts } from "../contracts/new-format-accounts.ts";
 import { StorageError } from "../contracts/shared.ts";
@@ -51,8 +52,14 @@ export const readConnection = (db: Query, input: typeof GetAccountConnection.Typ
             status: row.expiresAt.getTime() <= now ? "expired" : "pending",
             ...(yield* recordedFailure(stored.failure)),
           }
-        : stored;
-    return { ...row, target, state };
+        : stored.status === "completed"
+          ? {
+              status: "completed",
+              account: stored.account,
+              ...(stored.check === undefined ? {} : { check: stored.check }),
+            }
+          : { status: "cancelled" };
+    return { ...row, target, state, storedState: stored };
   });
 export const lockConnection = (
   db: Query,
@@ -134,9 +141,25 @@ export const finishConnection = (
   claimed: ConnectionRow,
   account: Account,
   lifecycle: ResourceLifecycle | undefined,
-  check?: AccountCheckWarning | undefined,
+  completion: {
+    readonly check?: AccountCheckWarning | undefined;
+    readonly interactive?: InteractiveBinding | undefined;
+  } = {},
 ) =>
   Effect.gen(function* () {
+    const completed = {
+      status: "completed" as const,
+      account,
+      ...(completion.check === undefined ? {} : { check: completion.check }),
+      ...(completion.interactive === undefined ? {} : { interactive: completion.interactive }),
+    };
+    if (completion.interactive !== undefined)
+      yield* query(() =>
+        db.updateMany("accountConnections", {
+          where: (b) => b("id", "=", claimed.id),
+          set: { state: encodeState(completed) },
+        }),
+      );
     yield* applyConnectionTarget(
       db,
       claimed.id,
@@ -149,11 +172,7 @@ export const finishConnection = (
       db.updateMany("accountConnections", {
         where: (b) => b("id", "=", claimed.id),
         set: {
-          state: encodeState({
-            status: "completed",
-            account,
-            ...(check === undefined ? {} : { check }),
-          }),
+          state: encodeState(completed),
           oauthAttempt: null,
         },
       }),
@@ -192,3 +211,10 @@ export const recordSignInFailure = (
       }),
     );
   }).pipe(Effect.withSpan("sdk.connections.recordSignInFailure"));
+
+export const savingConnection = <A, E, R>(
+  lifecycle: ResourceLifecycle | undefined,
+  connection: import("../contracts/shared.ts").AccountConnectionId,
+  save: Effect.Effect<A, E, R>,
+) =>
+  lifecycle?.connectionSaving === undefined ? save : lifecycle.connectionSaving(connection, save);
