@@ -1,3 +1,4 @@
+import { isDeployed } from "@executor-js/sdk";
 import { OverviewCatalog } from "./overview-catalog.tsx";
 import type { App, ToolSummary } from "@executor-js/sdk";
 import type { AppAuthoringMetadata } from "@executor-js/app-management/contracts";
@@ -32,7 +33,7 @@ export function AppOverview({
   readonly entries: ReactNode;
 }) {
   const { AppLink } = useDashboard();
-  const undeployed = app.activeVersion === null;
+  const undeployed = !isDeployed(app);
   if (undeployed)
     return (
       <div className="p-7 max-[740px]:p-4">
@@ -146,7 +147,7 @@ export function AppOverviewTools<E>({
   const { AppLink } = useDashboard();
   return (
     <ToolsPreviewFrame app={app}>
-      {app.activeVersion === null ? (
+      {!isDeployed(app) ? (
         <EmptyState size="card" heading="h3" title="No version yet">
           Deploy source to make tools available.
         </EmptyState>
@@ -211,7 +212,7 @@ function ToolsPreviewFrame({ app, children }: { readonly app: App; readonly chil
     <>
       <div className="flex min-h-9 shrink-0 items-center justify-between gap-3 border-b pb-3">
         <h3 className="text-sm font-medium">Tools</h3>
-        {app.activeVersion !== null && (
+        {isDeployed(app) && (
           <AppLink
             app={app.id}
             view="tools"
@@ -239,9 +240,9 @@ export function AppOverviewAccounts({
       <EmptyState
         size="card"
         heading="h3"
-        title={app.activeVersion === null ? "No version yet" : "No accounts required"}
+        title={!isDeployed(app) ? "No version yet" : "No accounts required"}
       >
-        {app.activeVersion === null
+        {!isDeployed(app)
           ? "Account requirements appear after deploying."
           : "This app can run without a saved account."}
       </EmptyState>

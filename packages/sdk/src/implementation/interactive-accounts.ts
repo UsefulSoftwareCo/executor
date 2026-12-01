@@ -183,7 +183,7 @@ export const makeInteractiveAccounts = (
             result,
             lifecycle,
           );
-          yield* finishConnection(tx, row, account, lifecycle, binding);
+          yield* finishConnection(tx, row, account, lifecycle, { interactive: binding });
           return { state: "connected" as const, account };
         }),
       );

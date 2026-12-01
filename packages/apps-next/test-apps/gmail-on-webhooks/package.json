@@ -1,0 +1,15 @@
+{
+  "name": "gmail-on-webhooks",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "apps": "2.0.0-next.4",
+    "effect": "4.1.6"
+  },
+  "devDependencies": {
+    "@effect/atom-react": "4.1.6",
+    "react": "19.2.0",
+    "react-dom": "19.2.0",
+    "vite": "8.4.0"
+  }
+}

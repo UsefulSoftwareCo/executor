@@ -84,7 +84,7 @@ export const validateSelection = (
                 account: account.id,
                 owner: account.owner,
               });
-              if (binding?.app !== app) return yield* invalid("app_bound");
+              if (binding?.app !== app) return yield* new AccountNotFound({ account: account.id });
             }
             return account;
           }),

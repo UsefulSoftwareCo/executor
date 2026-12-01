@@ -20,6 +20,7 @@ RUN bun install --frozen-lockfile --filter @executor-js/hosted-self-host --filte
 RUN bun run --cwd apps/hosted/self-host/web build
 RUN bun run --cwd packages/apps build
 RUN bun run --cwd apps/hosted/self-host package:runtime
+RUN node --import=./packages/apps-host/scripts/esbuild-in-node.mjs packages/apps-host/scripts/publish-vendor-sets.ts apps/hosted/self-host/dist/workerd/apps-host-shipped
 # Readable by everyone and writable by none but root, whatever modes the packages it copies carry.
 RUN chmod -R u=rwX,go=rX apps/hosted/self-host/dist/workerd
 

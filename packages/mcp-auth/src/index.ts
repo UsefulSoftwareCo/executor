@@ -3,6 +3,11 @@ export {
   ApprovalMode,
   ConnectionId,
   McpAddress,
+  McpApp,
+  appMcpPath,
+  appMcpPathname,
+  appMcpAddress,
+  appMcpOAuthResources,
   GrantTarget,
   requestedMcpAddress,
   namedApprovalMode,
@@ -35,12 +40,15 @@ export {
 } from "./contracts/grant.ts";
 export {
   grantAuthorization,
+  grantPins,
+  policyPins,
   targetedLinks,
   untargetedLinkRefusal,
   grantEventAccess,
   GrantForbidden,
   GrantRefusal,
   grantRefusal,
+  passThroughNarrowing,
   unrecordedRefusal,
   permitsBrowserApproval,
 } from "./contracts/grant-enforcement.ts";

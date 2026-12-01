@@ -1,9 +1,4 @@
 import {
-  InteractiveRetirementBusy,
-  InteractiveRetirementFailed,
-  InteractiveReconnectUnsupported,
-} from "@executor-js/sdk";
-import {
   blockedRecovery,
   LocalOwnerMigration,
 } from "@executor-js/app-management/contracts/local-owners";
@@ -15,15 +10,23 @@ import {
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { DashboardAppBrowser } from "./app-browser.ts";
 import { DashboardWorkflows, DashboardWebhooks } from "./resources.ts";
-import { RequestRejection } from "@executor-js/sdk/core";
+import { AppAddress, RequestRejection } from "@executor-js/sdk/core";
 import { AccountChoiceUnsupported, ToolKind, ToolKindMismatch } from "@executor-js/sdk/core";
-import { AppWorkflowsActive, AccountWorkflowsActive } from "@executor-js/sdk/core";
+import {
+  AppWorkflowsActive,
+  AccountWorkflowsActive,
+  InteractiveReconnectUnsupported,
+  InteractiveRetirementBusy,
+  InteractiveRetirementFailed,
+  NewFormatAppsOff,
+} from "@executor-js/sdk/core";
 import { DashboardSchedules } from "./schedules.ts";
 import { DashboardMcpConnections } from "./mcp-connections.ts";
 import { AccountWebhooksActive } from "@executor-js/sdk/core";
 import { AppWebhooksActive } from "@executor-js/sdk/core";
 import {
   AccountConnectionTargetChanged,
+  AccountCheckRefused,
   AccountConnectionRefused,
   AccountScope,
   AccountConnectionNotFound,
@@ -36,6 +39,8 @@ import {
   AccountRequired,
   AccountSelectionInvalid,
   MarkdownUnavailable,
+  AppHostUnavailable,
+  DeployLimitReached,
   App,
   AppNotDeployed,
   AppEvaluationFailed,
@@ -215,6 +220,9 @@ export const AppAccountLink = Schema.Struct({
   account: Account,
   createdAt: Schema.Date,
   health: Schema.optionalKey(AccountHealth),
+  check: Schema.optionalKey(
+    Schema.Struct({ kind: Schema.String, message: Schema.NullOr(Schema.String) }),
+  ),
 });
 export type AppAccountLink = typeof AppAccountLink.Type;
 
@@ -229,7 +237,12 @@ export const AppAccountRequirement = Schema.Struct({
 });
 export type AppAccountRequirement = typeof AppAccountRequirement.Type;
 const linkErrors = [StorageError, AppNotFound, AccountNotFound, RequirementMismatch] as const;
-const linkChangeErrors = [...linkErrors, AppAccountLinksBlocked] as const;
+const linkChangeErrors = [
+  ...linkErrors,
+  AppAccountLinksBlocked,
+  InteractiveRetirementBusy,
+  InteractiveRetirementFailed,
+] as const;
 
 export const AppAccountTarget = Schema.Struct({
   account: Schema.optional(AccountId),
@@ -249,6 +262,7 @@ const appConnectionErrors = [
   AccountConnectionClosed,
   AccountConnectionTargetChanged,
   AccountConnectionRefused,
+  AccountCheckRefused,
   AppNotFound,
   AccountSelectionInvalid,
   RequirementMismatch,
@@ -282,7 +296,7 @@ const scopeEndpoints = <const S extends AccountScope>(scope: S) => {
     HttpApiEndpoint.put(`${scope}Link`, `${path}/:requirement/:account`, {
       params: link,
       success: AppAccountLink,
-      error: linkChangeErrors,
+      error: [...linkChangeErrors, AccountCheckRefused],
     }).annotate(
       OpenApi.Description,
       "Link an account to one requirement of this scope. Linking an account to a plain requirement replaces the account linked to it before, which stays saved; for many() it adds one. Linking again changes nothing.",
@@ -387,6 +401,12 @@ export const providerDisplayUrl = (
   }
   return null;
 };
+export const AppSetupNeeded = Schema.Struct({
+  app: AppId,
+  message: Schema.String,
+  settings: Schema.Array(Schema.String),
+});
+export type AppSetupNeeded = typeof AppSetupNeeded.Type;
 export const DashboardOverview = Schema.Struct({
   apps: Schema.Array(App),
   links: Schema.Array(Schema.Struct({ app: AppId, account: AccountId })),
@@ -400,6 +420,7 @@ export const DashboardOverview = Schema.Struct({
     }),
   ),
   accounts: Schema.Array(DashboardAccount),
+  setup: Schema.optionalKey(Schema.Array(AppSetupNeeded)),
 });
 export type DashboardOverview = typeof DashboardOverview.Type;
 export const VersionSummary = Schema.Struct({
@@ -416,6 +437,19 @@ export const DashboardApp = Schema.Struct({
   uiUrl: Schema.NullOr(HttpUrl),
   uiIcon: Schema.Boolean,
   uiMenuBar: Schema.Boolean,
+  format: Schema.optionalKey(Schema.Literal("next")),
+  address: Schema.optionalKey(AppAddress),
+  needsSetup: Schema.optionalKey(Schema.NullOr(AppSetupNeeded)),
+  databaseFull: Schema.optionalKey(
+    Schema.NullOr(
+      Schema.Struct({
+        bytes: Schema.Number,
+        limit: Schema.Number,
+        at: Schema.String,
+        message: Schema.String,
+      }),
+    ),
+  ),
 });
 export type DashboardApp = typeof DashboardApp.Type;
 
@@ -550,6 +584,7 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
           AppWebhooksActive,
           AppWorkflowsActive,
           AppDeletionBlocked,
+          NewFormatAppsOff,
         ],
       }),
     )
@@ -684,6 +719,8 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
           VersionBuildFailed,
           BuildMemoryExceeded,
           MarkdownUnavailable,
+          AppHostUnavailable,
+          DeployLimitReached,
           SkillDefinitionInvalid,
           AppNameTaken,
           AppSlugTaken,
@@ -705,6 +742,8 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
           VersionBuildFailed,
           BuildMemoryExceeded,
           MarkdownUnavailable,
+          AppHostUnavailable,
+          DeployLimitReached,
           SkillDefinitionInvalid,
           AppNameTaken,
           AppSlugTaken,
@@ -759,14 +798,13 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
         params: { account: AccountId },
         success: Schema.Struct({ account: AccountId }),
         error: [
-          InteractiveRetirementBusy,
-          InteractiveRetirementFailed,
-          InteractiveReconnectUnsupported,
           StorageError,
           AccountLinkedToApp,
           AccountWebhooksActive,
           AccountWorkflowsActive,
           AccountManagementBlocked,
+          InteractiveRetirementBusy,
+          InteractiveRetirementFailed,
         ],
       }),
     )
@@ -788,10 +826,9 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
         payload: Schema.Struct({ callbackUrl: Schema.RedactedFromValue(HttpUrl) }),
         success: Account,
         error: [
+          StorageError,
           InteractiveRetirementBusy,
           InteractiveRetirementFailed,
-          InteractiveReconnectUnsupported,
-          StorageError,
           CredentialsError,
           ProviderNotFound,
           AccountNotFound,
@@ -800,6 +837,7 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
           AccountConnectionClosed,
           AccountConnectionTargetChanged,
           AccountConnectionRefused,
+          AccountCheckRefused,
         ],
       }),
     )

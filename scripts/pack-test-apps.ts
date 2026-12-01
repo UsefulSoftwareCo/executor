@@ -18,24 +18,37 @@ NodeRuntime.runMain(
             prefix: [path.join(path.dirname(process.execPath), "node_modules/npm/bin/npm-cli.js")],
           }
         : { command: "npm", prefix: [] };
-    const packed = yield* processes
-      .string(
-        ChildProcess.make(
-          npm.command,
-          [
-            ...npm.prefix,
-            "pack",
-            "packages/apps/dist",
-            "--json",
-            "--ignore-scripts",
-            "--pack-destination",
-            directory,
-          ],
-          { stdout: "pipe", stderr: "ignore" },
-        ),
-      )
-      .pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Packed))));
+    const pack = (staged: string, archive: string) =>
+      Effect.gen(function* () {
+        const packed = yield* processes
+          .string(
+            ChildProcess.make(
+              npm.command,
+              [
+                ...npm.prefix,
+                "pack",
+                staged,
+                "--json",
+                "--ignore-scripts",
+                "--pack-destination",
+                directory,
+              ],
+              { stdout: "pipe", stderr: "ignore" },
+            ),
+          )
+          .pipe(Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Packed))));
+        yield* fs.copyFile(path.join(directory, packed[0].filename), archive);
+      });
     yield* fs.makeDirectory(".local/test-runtime", { recursive: true });
-    yield* fs.copyFile(path.join(directory, packed[0].filename), ".local/test-runtime/apps.tgz");
+    yield* pack("packages/apps/dist", ".local/test-runtime/apps.tgz");
+    const staged = yield* processes.exitCode(
+      ChildProcess.make(process.execPath, ["packages/apps-next/scripts/stage.mjs"], {
+        stdout: "inherit",
+        stderr: "inherit",
+      }),
+    );
+    if (staged !== 0)
+      return yield* Effect.die(new Error(`Staging apps 2 failed with exit code ${staged}.`));
+    yield* pack("packages/apps-next/dist", ".local/test-runtime/apps-next.tgz");
   }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
 );

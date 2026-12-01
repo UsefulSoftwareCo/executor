@@ -1,10 +1,12 @@
 import { spawn, type ChildProcess } from "node:child_process";
 import { availableParallelism, constants } from "node:os";
+import { existsSync, readdirSync } from "node:fs";
 
 type Step = {
   readonly name: string;
   readonly command: string;
   readonly args: ReadonlyArray<string>;
+  readonly mustFinishFirst?: Step;
 };
 type Project = { readonly path: string; readonly needs?: Step };
 
@@ -14,8 +16,38 @@ const frameworkBuild: Step = {
   args: ["apps/hosted/cloud/scripts/build-framework.ts"],
 };
 
+const appsNextInstall: Step = {
+  name: "apps-next:install",
+  command: "bun",
+  args: ["install", "--cwd", "packages/apps-next", "--frozen-lockfile"],
+};
+
+const appsNextAuthorSetup: Step = {
+  name: "apps-next:author-setup",
+  command: process.execPath,
+  args: ["packages/apps-next/testing/author-setup.ts"],
+  mustFinishFirst: appsNextInstall,
+};
+
+// external: tsc fails a project with no input files, and test-apps/ can hold none.
+const hasTypeScript = (directory: string): boolean =>
+  existsSync(directory) &&
+  readdirSync(directory, { recursive: true, encoding: "utf8" }).some(
+    (file) => /\.tsx?$/u.test(file) && !file.split("/").includes("node_modules"),
+  );
+
 const projects: ReadonlyArray<Project> = [
   { path: ".", needs: frameworkBuild },
+  ...(existsSync("packages/apps-next")
+    ? [
+        { path: "packages/apps-next", needs: appsNextInstall },
+        { path: ".local/apps-next-author", needs: appsNextAuthorSetup },
+        { path: ".local/apps-next-author/tsconfig.skill.json", needs: appsNextAuthorSetup },
+        ...(hasTypeScript("packages/apps-next/test-apps")
+          ? [{ path: "packages/apps-next/test-apps", needs: appsNextInstall }]
+          : []),
+      ]
+    : []),
   { path: "e2e" },
   { path: "apps/hosted/cloud/web" },
   { path: "apps/hosted/self-host/web" },
@@ -130,10 +162,26 @@ const run = (step: Step): Promise<Result> =>
     });
   });
 
+// external: projects typecheck in parallel and several need the same step (one bun install for packages/apps-next and test-apps), so each step runs once and every project that needs it awaits that one run.
+const prepared = new Map<Step, Promise<Result>>();
+const prepare = (step: Step): Promise<Result> => {
+  const known = prepared.get(step);
+  if (known !== undefined) return known;
+  const started = (async (): Promise<Result> => {
+    if (step.mustFinishFirst !== undefined) {
+      const before = await prepare(step.mustFinishFirst);
+      if (before.code !== 0) return { name: step.name, code: before.code };
+    }
+    return run(step);
+  })();
+  prepared.set(step, started);
+  return started;
+};
+
 const typecheck = async (project: Project): Promise<Result> => {
   const name = `tsc-rs -p ${project.path}`;
   if (project.needs) {
-    const before = await run(project.needs);
+    const before = await prepare(project.needs);
     if (before.code !== 0) return { name, code: before.code };
     if (stoppedBy) return { name, code: 1 };
   }

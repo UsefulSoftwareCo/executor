@@ -334,11 +334,13 @@ export function McpConsentTargetRows({
           ? "Executor API"
           : target.kind === "desktop"
             ? "Your Executor account"
-            : target.connection === undefined
-              ? "All apps"
-              : "One of your connections"}
+            : target.app !== undefined
+              ? `The app ${target.app}'s own MCP server`
+              : target.connection === undefined
+                ? "All apps"
+                : "One of your connections"}
       </McpConsentRow>
-      {target.kind === "mcp" && (
+      {target.kind === "mcp" && target.app === undefined && (
         <McpConsentApprovals mode={mode ?? target.mode} onMode={onMode} disabled={disabled} />
       )}
     </>

@@ -1,9 +1,9 @@
 ---
 title: MCP events
-description: "Subscribe to app events from an MCP client over webhook delivery using events/list, events/subscribe, and events/unsubscribe."
+description: "Subscribe to app events with executor.app_event or direct app event names over webhooks using events/list, events/subscribe, and events/unsubscribe."
 ---
 
-Executor implements the draft `2026-07-28` MCP Events extension (`events/list`, `events/subscribe`, and `events/unsubscribe`) so an MCP client can receive push notifications when an app emits a declared event. Clients subscribe with a webhook callback URL and a Standard Webhooks signing secret (`whsec_...`), answer a verification challenge when Executor sends one, and receive signed HTTP POST deliveries for matching events.
+Executor implements the draft `2026-07-28` MCP Events extension (`events/list`, `events/subscribe`, and `events/unsubscribe`) so an MCP client can receive push notifications when an app emits a declared event. `events/list` advertises the shared `executor.app_event` subscription (covering all accessible apps, one app, or one filtered event), and clients can also subscribe to a specific `<app-slug>.<event-name>` directly. Clients subscribe with a webhook callback URL and a Standard Webhooks signing secret (`whsec_...`), answer a verification challenge when Executor sends one, and receive signed HTTP POST deliveries for matching events.
 
 - **Available on:** Local, Self-host, and Cloud (shipped in `2.0.0-beta.79`).
 - **Prerequisites:**
@@ -58,6 +58,14 @@ Verify Standard Webhooks signatures against the raw request bytes with a constan
 - **Verification reuse:** By default, Executor can reuse a verification less than 24 hours old from a subscription marked active for the same callback URL and authorization identity, so a successful subscribe does not always send a new challenge. That identity is the OAuth grant, the hosted PAT in its selected organization and approval mode, or the Local administrator for API-key requests.
 - **Secret rotation:** To rotate a subscription secret, resubscribe with the same credential, selector, arguments, and URL and a new secret. Executor sends a fresh challenge signed with the new and previous secrets. Once verification succeeds and the rotation is saved, deliveries use both secrets for the rest of the overlap. The overlap defaults to five minutes from the start of the rotation attempt. Configure the receiver to accept both secrets during the overlap.
 - **Per-delivery authorization:** For each delivery attempt, Executor checks that the subscription is active and applies the target's current authorization. Hosted checks the grant or token, organization and app access, event permission, and access to recorded accounts (scoped policies can further restrict which account IDs qualify). Local OAuth checks the grant and its scope. Local API-key subscriptions use the installation's administrative access.
+
+## Delivery and retries
+
+Executor retries unacknowledged deliveries for active, authorized subscriptions. Events can arrive more than once or out of order. Deduplicate retries by `x-mcp-subscription-id` and `webhook-id`. For shared `executor.app_event` subscriptions, include the source `data.app` and `data.event` in the deduplication key.
+
+Each delivery has up to 14 attempts including the first, with a 10-second request timeout and exponential backoff from 5 seconds to 1 hour (4 h 25 min 15 s in scheduled delays). HTTP `410` or `413` ends retries for that delivery. Executor retains events for 3 days.
+
+- **Discarded on throw or transaction rollback:** `ctx.events.emit(...)` buffers events during a mutation or webhook handler and persists them only when the invocation succeeds. If the handler throws, emitted events are discarded and never delivered. Inside `ctx.sql.transaction(...)`, if the transaction throws and rolls back, events emitted inside that transaction are discarded as well.
 
 ## Example
 
@@ -307,7 +315,7 @@ curl --fail-with-body -sS -X POST "$MCP_URL" \
 | Delivery mode | `webhook` only (no cursor replay; requesting another mode or non-null cursor returns `-32014`) |
 | Signing secret | `whsec_` prefix + base64 of 24–64 raw bytes |
 | Subscription TTL | Positive integer clamped to 60 seconds–7 days; omit for 24 hours; `ttlMs: null` requests 7 days |
-| Delivery retries | Up to 14 attempts (5 s exponential backoff capped at 1 hour, ~4 h 25 min scheduled delays) |
+| Delivery attempts | Up to 14 including the first (5 s exponential backoff capped at 1 hour, 4 h 25 min 15 s in scheduled delays) |
 | Per-attempt timeout | 10 seconds |
 | Event retention | 3 days |
 | Payload size | 250 KiB max emitted JSON data; 256 KiB max delivery body; 100 emits per invocation |

@@ -1,0 +1,2009 @@
+import { Clock, Deferred, Duration, Effect, Layer, Option, Ref, Schedule, Schema } from "effect";
+import {
+  AnswerLost,
+  AppHostFailed,
+  AppHostUnanswered,
+  PlatformStopped,
+} from "../contracts/host-api.ts";
+import { McpClient, McpClientError, McpProtocol } from "effect/ai";
+import { FetchHttpClient } from "effect/http";
+import { SqlClient } from "effect/sql";
+import {
+  AppId,
+  BuildId,
+  StorageError,
+  AppHostUnavailable,
+  ToolName,
+  VersionBuildFailed,
+  unportablePath,
+  VersionId,
+  builtPageSourcePrefix,
+  inlineBytes,
+  toolSearchIndex,
+  toolSearchIndexAt,
+  type App,
+  type AppCodeId,
+  type AppAccounts,
+  type OwnerId,
+  type DeployedApp,
+  type SourceFiles,
+  type ToolSearchListing,
+  type VersionMetadata,
+  NEW_FORMAT_MAJOR,
+  appsMajorOfSource,
+  isNewFormatMajor,
+  compiledFileFailure,
+  versionBuildFailed,
+} from "@executor-js/sdk/core";
+import type {
+  AppDescription,
+  CallerIdentity,
+  StartFailure,
+} from "../../../apps-next/src/contract.ts";
+import type { AppsHost, CallSource } from "./host-process.ts";
+import {
+  PREBUILT_DIRECTORY,
+  PageBuildFailed,
+  PageBuilder,
+  buildPage,
+  describeBuiltPage,
+  hasPage,
+  pageFileOf,
+  type BuiltPage,
+  type PageFile,
+  type PageSource,
+} from "./page-build.ts";
+import {
+  hasPublicPage,
+  readsForReferences,
+  unsharedReferences,
+  unsharedReferencesMessage,
+  type PageStore,
+} from "./page-serve.ts";
+import { takesBuiltInBuild } from "../contracts/page-route.ts";
+import type { PublicRateLimit } from "./rate-limit.ts";
+import type { VersionStore } from "./version-store.ts";
+import { AppsHostUnavailable } from "../contracts/errors.ts";
+import {
+  defaultHostLimits,
+  defaultMemberListLimits,
+  type HostLimits,
+  type MemberListLimits,
+} from "../contracts/limits.ts";
+import { unknownMigrationsMessage, type RecordsHealth } from "../contracts/host-api.ts";
+import { memberListText, storedToolOf } from "./member-list.ts";
+import { scheduledJobWarnings, type DeployWarning } from "./job-cadence.ts";
+export type { DeployWarning } from "./job-cadence.ts";
+import {
+  forgetApp,
+  readActive,
+  readActiveIds,
+  type ActiveId,
+  liveBuilds,
+  markFailed,
+  readPending,
+  FormatTaken,
+  claimApproval,
+  readApproval,
+  claimQuestion,
+  readQuestion,
+  recordQuestion,
+  type StoredQuestion,
+  claimRefresh,
+  claimMemberRefresh,
+  markPerMember,
+  readMemberList,
+  memberLinks,
+  touchMemberList,
+  evictMemberLists,
+  listContentsExist,
+  unmarkPerMember,
+  writeMemberList,
+  recordApproval,
+  type StoredApproval,
+  recordActivation,
+  recordListing,
+  recordPending,
+  retainPageBuilds,
+  type ActiveDeployment,
+  type UnavailablePart,
+  type McpTool,
+  type StoredSkill,
+  storeIcons,
+} from "./storage.ts";
+import {
+  droppedIconFields,
+  keptIcons,
+  type AppIconEntry,
+  type ListedIcon,
+  type ListedToolIcons,
+} from "./icons.ts";
+
+type ToolSearchStore = Parameters<typeof toolSearchIndex>[0];
+
+export { NEW_FORMAT_MAJOR };
+
+export const REFRESH_EVERY_MS = 60_000;
+const memberListedTools = 50_000;
+const memberListedPages = 1_000;
+const memberListedBytes = 32 * 1024 * 1024;
+
+const UNAVAILABLE_META = "io.executor/unavailable";
+const partMarker = (tool: { readonly _meta?: unknown }) =>
+  recordOf(recordOf(tool._meta)?.[UNAVAILABLE_META]);
+const unavailableOf = (
+  listed: ReadonlyArray<{ readonly _meta?: unknown; readonly description?: string | undefined }>,
+): ReadonlyArray<UnavailablePart> | null => {
+  const parts = listed.flatMap((tool) => {
+    const marker = partMarker(tool);
+    return marker === undefined
+      ? []
+      : [
+          {
+            prefix: typeof marker.prefix === "string" ? marker.prefix : null,
+            kind: typeof marker.kind === "string" ? marker.kind : "failed",
+            message: tool.description ?? "",
+          },
+        ];
+  });
+  return parts.length === 0 ? null : parts;
+};
+const recordOf = (value: unknown): Record<string, unknown> | undefined =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+
+const withCallParams = (
+  init: RequestInit | undefined,
+  extra: Readonly<Record<string, unknown>>,
+): RequestInit | undefined => {
+  const body = init?.body;
+  const text =
+    typeof body === "string"
+      ? body
+      : body instanceof Uint8Array || body instanceof ArrayBuffer
+        ? new TextDecoder().decode(body)
+        : undefined;
+  if (text === undefined) return init;
+  const message = recordOf(JSON.parse(text));
+  if (message?.method !== "tools/call") return init;
+  const params = recordOf(message.params) ?? {};
+  const meta = recordOf(params._meta) ?? {};
+  const extraMeta = recordOf(extra._meta) ?? {};
+  const merged: Record<string, unknown> = { ...meta };
+  for (const [key, value] of Object.entries(extraMeta))
+    merged[key] = { ...recordOf(meta[key]), ...recordOf(value) };
+  return {
+    ...init,
+    body: JSON.stringify({ ...message, params: { ...params, ...extra, _meta: merged } }),
+  };
+};
+
+const withExtra =
+  (
+    send: typeof globalThis.fetch,
+    extra: Readonly<Record<string, unknown>>,
+  ): typeof globalThis.fetch =>
+  (input, init) =>
+    send(input, withCallParams(init, extra));
+
+const MCP_PENDING_TEXT_LIMIT = 4 * 1024 * 1024;
+
+const parsedJson = (text: string): unknown => {
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined;
+  }
+};
+
+const mcpMessages = (type: string) => {
+  const events = type.includes("text/event-stream");
+  let pending = "";
+  let overflowed = false;
+  const ofEvent = (event: string) => {
+    const data = event
+      .split(/\r?\n/u)
+      .filter((line) => line.startsWith("data:"))
+      .map((line) => line.slice(5).trimStart())
+      .join("\n");
+    return data === "" ? [] : [parsedJson(data)].filter((message) => message !== undefined);
+  };
+  return {
+    overflowed: () => overflowed,
+    push: (text: string): ReadonlyArray<unknown> => {
+      if (overflowed) return [];
+      pending += text;
+      const complete = events ? pending.split(/\r?\n\r?\n/u) : [];
+      if (events) pending = complete.pop() ?? "";
+      if (pending.length > MCP_PENDING_TEXT_LIMIT) {
+        overflowed = true;
+        pending = "";
+      }
+      return complete.flatMap(ofEvent);
+    },
+    end: (): ReadonlyArray<unknown> => {
+      if (overflowed) return [];
+      const rest = pending;
+      pending = "";
+      if (events) return ofEvent(rest);
+      const parsed = parsedJson(rest);
+      return parsed === undefined ? [] : Array.isArray(parsed) ? parsed : [parsed];
+    },
+  };
+};
+
+export const formatTakenMessage =
+  "This app's active version is in today's app format, so a version built with apps 2 or later cannot replace it. Create a new app for the new format: changing an app's format in place is not supported yet.";
+
+export class ListingFailed extends Schema.TaggedError<ListingFailed>()("ListingFailed", {
+  message: Schema.String,
+}) {}
+
+export class MemberListTooLarge extends Schema.TaggedError<MemberListTooLarge>()(
+  "MemberListTooLarge",
+  {
+    tools: Schema.Number,
+    listed: Schema.Number,
+    bytes: Schema.Number,
+    toolsPerList: Schema.Number,
+    bytesPerList: Schema.Number,
+  },
+) {}
+
+export const appsMajor = (files: SourceFiles): number | undefined => appsMajorOfSource(files);
+
+export const isNewFormat = (files: SourceFiles) => isNewFormatMajor(appsMajor(files));
+
+export const noAccounts: AppAccounts = { app: {}, user: {} };
+
+const textFiles = (files: ReadonlyArray<SourceFiles[number]>) =>
+  Object.fromEntries(
+    files.flatMap((file) =>
+      "content" in file && !("encoding" in file) && !file.path.startsWith(builtPageSourcePrefix)
+        ? [[file.path, file.content] as const]
+        : [],
+    ),
+  );
+
+export type SourceBlob = (code: AppCodeId, object: string) => Effect.Effect<Uint8Array, unknown>;
+
+const pageSourceOf = (
+  code: AppCodeId,
+  files: ReadonlyArray<SourceFiles[number]>,
+  blob: SourceBlob | undefined,
+) =>
+  Effect.gen(function* () {
+    const source: Record<string, string | Uint8Array> = {};
+    for (const file of files) {
+      if (!("object" in file)) {
+        source[file.path] = "encoding" in file ? inlineBytes(file) : file.content;
+        continue;
+      }
+      if (blob === undefined)
+        return yield* new PageBuildFailed({
+          stage: "source",
+          message: `${file.path} is kept in the app's Git repository, and this Executor cannot read it for the page.`,
+        });
+      source[file.path] = yield* blob(code, file.object).pipe(
+        Effect.mapError(
+          () =>
+            new PageBuildFailed({
+              stage: "source",
+              message: `${file.path} could not be read from the app's Git repository.`,
+            }),
+        ),
+      );
+    }
+    return source as PageSource;
+  });
+
+const pageFilesUnder = (
+  code: AppCodeId,
+  files: ReadonlyArray<SourceFiles[number]>,
+  blob: SourceBlob | undefined,
+  directory: string,
+) =>
+  files.map((file): PageFile => {
+    const path = file.path.slice(directory.length);
+    if (!("object" in file))
+      return pageFileOf(
+        path,
+        "encoding" in file ? inlineBytes(file) : new TextEncoder().encode(file.content),
+      );
+    return {
+      path,
+      size: file.size,
+      read:
+        blob === undefined
+          ? Effect.fail(
+              new PageBuildFailed({
+                stage: "source",
+                message: `${file.path} is kept in the app's Git repository, and this Executor cannot read it for the page.`,
+              }),
+            )
+          : blob(code, file.object).pipe(
+              Effect.mapError(
+                () =>
+                  new PageBuildFailed({
+                    stage: "source",
+                    message: `${file.path} could not be read from the app's Git repository.`,
+                  }),
+              ),
+            ),
+    };
+  });
+
+const prebuiltFromSource = (code: AppCodeId, files: SourceFiles, blob: SourceBlob | undefined) => {
+  const built = files.filter((file) => file.path.startsWith(PREBUILT_DIRECTORY));
+  if (built.length === 0) return undefined;
+  return describeBuiltPage(
+    pageFilesUnder(code, built, blob, PREBUILT_DIRECTORY),
+    Object.fromEntries(
+      files.filter((file) => file.path.startsWith("ui/")).map((file) => [file.path, ""] as const),
+    ),
+    { builtBy: "prebuilt", installMs: 0, buildMs: 0 },
+  );
+};
+
+const builtInPublicFiles = (code: AppCodeId, files: SourceFiles, blob: SourceBlob | undefined) =>
+  pageFilesUnder(
+    code,
+    files.filter(
+      (file) => file.path.startsWith("ui/public/") && ("encoding" in file || "object" in file),
+    ),
+    blob,
+    "ui/public/",
+  );
+
+const pageStage = {
+  source: "source",
+  install: "dependencies",
+  build: "compile",
+  output: "compile",
+} as const;
+
+const frontmatter = (markdown: string) => {
+  const block = /^---\n([\s\S]*?)\n---/u.exec(markdown)?.[1] ?? "";
+  const field = (name: string) =>
+    new RegExp(`^${name}:\\s*(.*)$`, "mu")
+      .exec(block)?.[1]
+      ?.trim()
+      .replace(/^["']|["']$/gu, "");
+  return { name: field("name"), description: field("description") };
+};
+
+const skillsOf = (files: Readonly<Record<string, string>>): ReadonlyArray<StoredSkill> => {
+  const folders = new Map<string, Record<string, string>>();
+  for (const [path, content] of Object.entries(files)) {
+    const match = /^skills\/([^/]+)\/(.+)$/u.exec(path);
+    if (match?.[1] === undefined || match[2] === undefined) continue;
+    const folder = folders.get(match[1]) ?? {};
+    folder[match[2]] = content;
+    folders.set(match[1], folder);
+  }
+  return [...folders].flatMap(([folder, contents]) => {
+    const document = contents["SKILL.md"];
+    if (document === undefined) return [];
+    const { name, description } = frontmatter(document);
+    return [{ name: name ?? folder, description: description ?? "", files: contents }];
+  });
+};
+
+export interface ControlPlane {
+  readonly host: Effect.Effect<AppsHost, StorageError>;
+  readonly active: (app: string) => Effect.Effect<ActiveDeployment | undefined, StorageError>;
+  readonly activeAll: Effect.Effect<ReadonlyArray<ActiveDeployment>, StorageError>;
+  readonly activeFor: (
+    apps: ReadonlyArray<string>,
+  ) => Effect.Effect<ReadonlyArray<ActiveDeployment>, StorageError>;
+  readonly activeIdsFor: (
+    apps: ReadonlyArray<string> | "all",
+  ) => Effect.Effect<ReadonlyArray<ActiveId>, StorageError>;
+  readonly deploy: (input: {
+    readonly app: App;
+    readonly files: SourceFiles;
+    readonly commit: string | null;
+  }) => Effect.Effect<
+    {
+      readonly app: DeployedApp;
+      readonly version: VersionMetadata;
+      readonly warnings?: ReadonlyArray<DeployWarning>;
+      readonly accountHooks?: { readonly onLink: number; readonly onUnlink: number };
+    },
+    VersionBuildFailed | StorageError | AppHostUnavailable
+  >;
+  readonly remove: (app: string) => Effect.Effect<void, StorageError>;
+  readonly reconcile: (app: string | "all") => Effect.Effect<void, StorageError>;
+  readonly freshen: (app: string, alreadyRead?: ActiveDeployment) => Effect.Effect<boolean>;
+  readonly freshenLater: (app: string, known?: ActiveDeployment) => Effect.Effect<void>;
+  readonly relist: (app: string) => Effect.Effect<ActiveDeployment | undefined, ListingFailed>;
+  readonly resendPauseForTestMs?: number | undefined;
+  readonly memberList: (
+    deployment: ActiveDeployment,
+    caller: CallerIdentity,
+  ) => Effect.Effect<MemberList, ListingFailed | MemberListTooLarge | StorageError>;
+  readonly memberTools: (
+    deployment: ActiveDeployment,
+    caller: CallerIdentity,
+  ) => Effect.Effect<ReadonlyArray<McpTool> | undefined, StorageError>;
+  readonly approvals: {
+    readonly record: (
+      row: Parameters<typeof recordApproval>[0],
+    ) => Effect.Effect<void, StorageError>;
+    readonly claim: (id: string) => Effect.Effect<StoredApproval | undefined, StorageError>;
+    readonly read: (id: string) => Effect.Effect<StoredApproval | undefined, StorageError>;
+  };
+  readonly questions: {
+    readonly record: (
+      row: Parameters<typeof recordQuestion>[0],
+    ) => Effect.Effect<void, StorageError>;
+    readonly read: (id: string) => Effect.Effect<StoredQuestion | undefined, StorageError>;
+    readonly claim: (id: string) => Effect.Effect<StoredQuestion | undefined, StorageError>;
+  };
+  readonly prune: Effect.Effect<void>;
+  readonly mcp: <A, E>(
+    app: string,
+    path: string,
+    identity: CallerIdentity | undefined,
+    work: (client: McpClient.McpClient) => Effect.Effect<A, E>,
+    observe?: (message: unknown) => void,
+    extra?: Readonly<Record<string, unknown>>,
+    source?: CallSource,
+    client?: { readonly skills?: boolean | undefined },
+  ) => Effect.Effect<
+    A,
+    E | McpClientError.McpClientError | StorageError | PlatformStopped | AppHostFailed | AnswerLost
+  >;
+  readonly identity: (owner: string) => CallerIdentity;
+  readonly pages?: AppsHostPages | undefined;
+}
+
+export interface AppsHostPages {
+  readonly store: PageStore["Service"];
+  readonly builder: PageBuilder["Service"];
+  readonly rateLimit?: PublicRateLimit["Service"] | undefined;
+  readonly versions?: VersionStore["Service"] | undefined;
+  readonly sourceBlob?: SourceBlob | undefined;
+}
+
+export interface MemberList {
+  readonly digest: string;
+  readonly listing: ToolSearchListing;
+  readonly tools: ReadonlyArray<McpTool>;
+  readonly instructions: string | null;
+  readonly listedTotal: number | null;
+  readonly unavailable: ReadonlyArray<UnavailablePart> | null;
+}
+
+const CALLER_REQUIRED = -32001;
+
+const callerRequired = (error: unknown) => {
+  if (!(error instanceof McpClientError.McpClientError)) return false;
+  const reason = error.reason as { readonly code?: unknown; readonly data?: unknown };
+  const data = reason.data;
+  return (
+    reason.code === CALLER_REQUIRED &&
+    typeof data === "object" &&
+    data !== null &&
+    (data as { readonly reason?: unknown }).reason === "caller-required"
+  );
+};
+
+const stampOf = (links: ReadonlyArray<{ readonly stamp: string }>) =>
+  links.map((link) => link.stamp).join(",");
+
+const memberOf = (caller: CallerIdentity) => `${caller.organization.id}:${caller.user.id}`;
+
+const sha256Hex = (text: string) =>
+  Effect.promise(() => crypto.subtle.digest("SHA-256", new TextEncoder().encode(text))).pipe(
+    Effect.map((digest) =>
+      [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join(""),
+    ),
+  );
+
+const MEMBER_REFRESH_EVERY_MS = 60_000;
+
+const memberListing = (deployment: string, digest: string) =>
+  Effect.map(sha256Hex(`${deployment}:${digest}`), (hex) => hex as ToolSearchListing);
+
+const BUILD_ANSWER_LIMIT = Duration.minutes(5);
+const DEPLOY_ANSWER_LIMIT = Duration.minutes(3);
+const DEPLOY_IN_FLIGHT_LIMIT = Duration.millis(2 * Duration.toMillis(DEPLOY_ANSWER_LIMIT) + 60_000);
+const BUILD_GRACE_MS = 3_600_000;
+
+export const makeControlPlane = (options: {
+  readonly host: Effect.Effect<AppsHost, AppsHostUnavailable>;
+  readonly sql: SqlClient.SqlClient;
+  readonly toolSearch: ToolSearchStore;
+  readonly appUrl: (app: App) => Effect.Effect<string>;
+  readonly identity: (owner: string) => CallerIdentity;
+  readonly failActivationWrite?: number | undefined;
+  readonly failActivationWriteForMs?: number | undefined;
+  readonly recordPauseForTestMs?: number | undefined;
+  readonly resendPauseForTestMs?: number | undefined;
+  readonly failLookupsForTest?: boolean | undefined;
+  readonly buildIdForTest?: string | undefined;
+  readonly pages?: AppsHostPages | undefined;
+  readonly refreshEveryMs?: number | undefined;
+  readonly checkDescription?:
+    | ((
+        description: AppDescription,
+      ) => Effect.Effect<string | undefined, StorageError | AppHostUnavailable>)
+    | undefined;
+  readonly hostLimits?: HostLimits | undefined;
+  readonly background?: ((work: Effect.Effect<void>) => Effect.Effect<void>) | undefined;
+  readonly backgroundOutlivesRequests?: boolean | undefined;
+  readonly storeGraceMs?: number | undefined;
+  readonly accountsUrl?: ((app: string) => Effect.Effect<string, StorageError>) | undefined;
+  readonly memberListLimits?: MemberListLimits | undefined;
+  readonly memberStorePauseForTest?: Duration.Duration | undefined;
+  readonly memberPointerPauseForTest?: Duration.Duration | undefined;
+  readonly memberRefreshPauseForTest?: Duration.Duration | undefined;
+  readonly memberRefreshEveryMs?: number | undefined;
+}) =>
+  Effect.gen(function* () {
+    const { sql } = options;
+    const memberRefreshMs = options.memberRefreshEveryMs ?? MEMBER_REFRESH_EVERY_MS;
+    const memberLimits = options.memberListLimits ?? defaultMemberListLimits;
+    const refreshPausedForTest = yield* Ref.make(false);
+    const pointerPausedForTest = yield* Ref.make(false);
+    const host = options.host.pipe(Effect.mapError(() => new StorageError()));
+    const migratedByDeadDeploy = (running: AppsHost, app: string, build: string) =>
+      running.records(app, { op: "health" }).pipe(
+        Effect.flatMap((answer) => {
+          if (!answer.ok) return Effect.fail("unread" as const);
+          const health = answer.value as RecordsHealth;
+          if (health.deploying === build) return Effect.fail("still deploying" as const);
+          return Effect.succeed(
+            health.unknownMigrations?.build === build ? health.unknownMigrations : undefined,
+          );
+        }),
+        Effect.retry({ schedule: Schedule.spaced("1 second"), times: 8 }),
+        Effect.orElseSucceed(() => undefined),
+      );
+    const hostFailed = (error: AppsHostUnavailable) =>
+      new AppHostUnavailable({ reason: error.message });
+    const hostForDeploy = options.host.pipe(Effect.mapError(hostFailed));
+    const index = yield* toolSearchIndex(options.toolSearch);
+    const indexAt = yield* toolSearchIndexAt(options.toolSearch);
+    const withSql = Effect.provideService(SqlClient.SqlClient, sql);
+    const storage = <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
+      effect.pipe(
+        withSql,
+        Effect.mapError(() => new StorageError()),
+      );
+    const methodOf = (body: unknown): string | undefined => {
+      const text =
+        typeof body === "string"
+          ? body
+          : body instanceof Uint8Array || body instanceof ArrayBuffer
+            ? new TextDecoder().decode(body)
+            : undefined;
+      if (text === undefined) return undefined;
+      try {
+        const message = JSON.parse(text) as { readonly method?: unknown };
+        return typeof message.method === "string" ? message.method : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+    const lookup = <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
+      options.failLookupsForTest === true ? Effect.fail(new StorageError()) : storage(effect);
+    const answerAwaited = (body: unknown): string | number | undefined => {
+      const text =
+        typeof body === "string"
+          ? body
+          : body instanceof Uint8Array || body instanceof ArrayBuffer
+            ? new TextDecoder().decode(body)
+            : undefined;
+      if (text === undefined) return undefined;
+      try {
+        const message = JSON.parse(text) as { readonly id?: unknown; readonly method?: unknown };
+        return typeof message.method === "string" &&
+          (typeof message.id === "string" || typeof message.id === "number")
+          ? message.id
+          : undefined;
+      } catch {
+        return undefined;
+      }
+    };
+    const answers = (
+      value: unknown,
+      id: string | number,
+    ): value is { readonly result?: unknown; readonly error?: unknown } =>
+      typeof value === "object" &&
+      value !== null &&
+      (value as { readonly id?: unknown }).id === id &&
+      ("result" in value || "error" in value);
+    const answeredOutcome = (message: { readonly result?: unknown; readonly error?: unknown }) =>
+      "result" in message
+        ? (message.result as { readonly isError?: unknown } | null)?.isError === true
+          ? ("tool_error" as const)
+          : ("ok" as const)
+        : undefined;
+    const mcp: ControlPlane["mcp"] = (
+      app,
+      path,
+      identity,
+      work,
+      observe,
+      extra,
+      source = { via: "agent" },
+      client,
+    ) =>
+      Effect.flatMap(host, (running) => {
+        const seen: { stop?: PlatformStopped | AppHostFailed; lost?: AnswerLost } = {};
+        const closingAnswers: Array<{
+          readonly invocation: string;
+          readonly outcome: "ok" | "tool_error";
+          readonly status: number;
+          readonly durationMs: number;
+        }> = [];
+        const base = (input: Parameters<typeof fetch>[0], init?: Parameters<typeof fetch>[1]) => {
+          const invocation =
+            source.invocation !== undefined && methodOf(init?.body) === "tools/call"
+              ? source.invocation
+              : crypto.randomUUID();
+          return {
+            invocation,
+            sent: running.fetchFor(app, identity, { ...source, from: "gateway", invocation })(
+              input,
+              init,
+            ),
+          };
+        };
+        const remember = (error: unknown) => {
+          if (error instanceof PlatformStopped) seen.stop = error;
+          else if (error instanceof AppHostFailed && seen.stop === undefined) seen.stop = error;
+          return error;
+        };
+        const watched = (
+          input: Parameters<typeof fetch>[0],
+          init?: Parameters<typeof fetch>[1],
+        ) => {
+          const startedAt = Date.now();
+          const { invocation, sent } = base(input, init);
+          const id = answerAwaited(init?.body);
+          return sent.then(
+            (response) => {
+              const answered = response.status >= 200 && response.status < 300;
+              const awaited = answered && id !== undefined;
+              const notArrived = (why: string) => {
+                seen.lost = new AnswerLost(response.status, invocation, why);
+              };
+              if (response.body === null) {
+                if (awaited) notArrived("the response had no body");
+                return response;
+              }
+              const reader = response.body.getReader();
+              const decoder = new TextDecoder();
+              const inspected = awaited || observe !== undefined;
+              const messages = mcpMessages(response.headers.get("content-type") ?? "");
+              let found = false;
+              const seenMessage = (message: unknown) => {
+                observe?.(message);
+                if (!awaited || found || id === undefined || !answers(message, id)) return;
+                found = true;
+                const outcome = answeredOutcome(message);
+                if (outcome !== undefined)
+                  closingAnswers.push({
+                    invocation,
+                    outcome,
+                    status: response.status,
+                    durationMs: Date.now() - startedAt,
+                  });
+              };
+              return new Response(
+                new ReadableStream<Uint8Array>({
+                  pull: (controller) =>
+                    reader.read().then(
+                      (chunk) => {
+                        if (chunk.done) {
+                          if (inspected) {
+                            for (const message of messages.push(decoder.decode()))
+                              seenMessage(message);
+                            for (const message of messages.end()) seenMessage(message);
+                          }
+                          if (awaited && !found)
+                            notArrived(
+                              messages.overflowed()
+                                ? `an MCP message in the response was longer than ${MCP_PENDING_TEXT_LIMIT} characters, so Executor stopped reading it`
+                                : "the response ended without a complete MCP message",
+                            );
+                          controller.close();
+                          return;
+                        }
+                        if (inspected)
+                          for (const message of messages.push(
+                            decoder.decode(chunk.value, { stream: true }),
+                          ))
+                            seenMessage(message);
+                        controller.enqueue(chunk.value);
+                      },
+                      (error: unknown) => {
+                        if (awaited && !found)
+                          notArrived(error instanceof Error ? error.message : String(error));
+                        controller.error(remember(error));
+                      },
+                    ),
+                  cancel: (reason) => reader.cancel(reason),
+                }),
+                response,
+              );
+            },
+            (error: unknown) => {
+              throw remember(error);
+            },
+          );
+        };
+        return Effect.flatMap(McpClient.McpClient, work).pipe(
+          Effect.provide(
+            McpClient.layerHttp({
+              name: "executor",
+              version: "1.0.0",
+              url: `http://app.internal${path}`,
+              protocol: McpProtocol.v2026_07_28,
+              discoveryLimits: { maxPages: memberListedPages, maxItems: memberListedTools },
+              maxMessageBytes: memberListedBytes,
+              ...(client?.skills === true ? { extensions: { skills: true } } : {}),
+            }).pipe(
+              Layer.provide(Layer.fresh(FetchHttpClient.layer)),
+              Layer.provide(
+                Layer.succeed(
+                  FetchHttpClient.Fetch,
+                  extra === undefined ? watched : withExtra(watched, extra),
+                ),
+              ),
+            ),
+          ),
+          Effect.mapError((error) => seen.lost ?? seen.stop ?? error),
+          Effect.ensuring(
+            Effect.suspend(() =>
+              closingAnswers.length === 0
+                ? Effect.void
+                : background(
+                    Effect.forEach(
+                      closingAnswers,
+                      (row) =>
+                        running.records(app, { op: "answered", ...row }).pipe(
+                          Effect.catch((error) =>
+                            Effect.logWarning("A call's row could not be closed from its answer", {
+                              app,
+                              invocation: row.invocation,
+                              reason: error.message,
+                            }),
+                          ),
+                        ),
+                      { discard: true },
+                    ),
+                  ),
+            ),
+          ),
+        );
+      });
+    const listFrom = (
+      app: string,
+      mcpPath: string,
+      declared: string | null,
+      caller: CallerIdentity | undefined,
+    ) => {
+      let ttlMs: number | null = null;
+      const listing = (via: string) =>
+        mcp(
+          app,
+          mcpPath,
+          caller,
+          (client) =>
+            Effect.map(client.listTools(), (listed) => ({
+              mcpPath,
+              ttlMs,
+              serverIcons: (client.serverInfo?.icons ?? []).map((icon) => ({
+                src: icon.src,
+                ...(icon.mimeType === undefined ? {} : { mimeType: icon.mimeType }),
+                ...(icon.sizes === undefined ? {} : { sizes: icon.sizes }),
+                ...(icon.theme === undefined ? {} : { theme: icon.theme }),
+              })),
+              listedIcons: listed
+                .filter((tool) => partMarker(tool) === undefined)
+                .map((tool) => ({
+                  tool: tool.name,
+                  icons: (tool.icons ?? []).map((icon) => ({
+                    src: icon.src,
+                    ...(icon.mimeType === undefined ? {} : { mimeType: icon.mimeType }),
+                    ...(icon.sizes === undefined ? {} : { sizes: icon.sizes }),
+                    ...(icon.theme === undefined ? {} : { theme: icon.theme }),
+                  })),
+                })),
+              instructions: client.instructions ?? declared,
+              unavailable: unavailableOf(listed),
+              tools: listed.filter((tool) => partMarker(tool) === undefined).map(storedToolOf),
+            })),
+          (message) => {
+            const result = recordOf(recordOf(message)?.result);
+            if (
+              result !== undefined &&
+              Array.isArray(result.tools) &&
+              typeof result.ttlMs === "number"
+            )
+              ttlMs = result.ttlMs;
+          },
+          undefined,
+          { via },
+        );
+      const afterListing = <A extends { readonly instructions: string | null }>(listed: A) =>
+        caller === undefined
+          ? Effect.succeed(listed)
+          : Effect.map(
+              mcp(
+                app,
+                mcpPath,
+                caller,
+                (client) => Effect.succeed(client.instructions ?? declared),
+                undefined,
+                undefined,
+                { via: "internal" },
+              ),
+              (instructions) => ({ ...listed, instructions }),
+            );
+      return listing("internal").pipe(
+        Effect.catchIf(
+          (error) =>
+            error instanceof AnswerLost ||
+            error instanceof AppHostUnanswered ||
+            error instanceof PlatformStopped,
+          () => listing("resent:internal"),
+        ),
+        Effect.flatMap(afterListing),
+        Effect.map((listed) => ({ ...listed, perMember: false })),
+        Effect.catchIf(
+          (error) => caller === undefined && callerRequired(error),
+          () =>
+            Effect.succeed({
+              mcpPath,
+              ttlMs: null,
+              listedIcons: [] as ReadonlyArray<ListedToolIcons>,
+              instructions: declared,
+              unavailable: null,
+              tools: [] as ReadonlyArray<McpTool>,
+              perMember: true,
+            }),
+        ),
+        Effect.mapError(
+          (error) =>
+            new ListingFailed({
+              message: `The app's MCP server did not list its tools: ${String(error)}`,
+            }),
+        ),
+      );
+    };
+    const listTools = (
+      app: string,
+      description: AppDescription,
+    ): Effect.Effect<
+      {
+        readonly mcpPath: string | null;
+        readonly ttlMs: number | null;
+        readonly listedIcons: ReadonlyArray<ListedToolIcons>;
+        readonly tools: ReadonlyArray<McpTool>;
+        readonly instructions: string | null;
+        readonly unavailable: ReadonlyArray<UnavailablePart> | null;
+        readonly perMember: boolean;
+      },
+      ListingFailed
+    > => {
+      const mcpPath = description.mcp === "unknown" ? "/mcp" : (description.mcp?.path ?? null);
+      const declared =
+        description.mcp === "unknown" ? null : (description.mcp?.instructions ?? null);
+      if (mcpPath === null)
+        return Effect.succeed({
+          mcpPath,
+          ttlMs: null,
+          listedIcons: [] as ReadonlyArray<ListedToolIcons>,
+          tools: [] as ReadonlyArray<McpTool>,
+          instructions: null,
+          unavailable: null,
+          perMember: false,
+        });
+      return listFrom(app, mcpPath, declared, undefined);
+    };
+    const builtIconOf = (app: string, build: string) =>
+      options.pages === undefined
+        ? Effect.succeed(undefined)
+        : options.pages.store.read(app, build, "icon.svg").pipe(
+            Effect.map(Option.getOrUndefined),
+            Effect.orElseSucceed(() => undefined),
+          );
+    const iconed = (
+      app: string,
+      build: string,
+      listed: {
+        readonly tools: ReadonlyArray<McpTool>;
+        readonly listedIcons: ReadonlyArray<ListedToolIcons>;
+        readonly serverIcons?: ReadonlyArray<ListedIcon> | undefined;
+      },
+    ) =>
+      Effect.gen(function* () {
+        const built = yield* builtIconOf(app, build);
+        let binary = "";
+        for (const byte of built ?? []) binary += String.fromCharCode(byte);
+        const builtIcons =
+          built === undefined ? [] : [{ src: `data:image/svg+xml;base64,${btoa(binary)}` }];
+        const appIcons: ReadonlyArray<ListedIcon> = [...builtIcons, ...(listed.serverIcons ?? [])];
+        const kept = yield* keptIcons(
+          [...appIcons, ...listed.listedIcons.flatMap((entry) => entry.icons)],
+          (src) =>
+            Effect.flatMap(host, (running) => running.icon(src)).pipe(
+              Effect.mapError(() => "the app host could not check it"),
+            ),
+          (reason: string) => reason,
+        );
+        for (const dropped of kept.dropped)
+          yield* Effect.logWarning("A tool's icon was left out", {
+            app,
+            ...droppedIconFields(dropped),
+          });
+        const tools = listed.tools.map((tool): McpTool => {
+          const icons = (
+            listed.listedIcons.find((entry) => entry.tool === tool.name)?.icons ?? []
+          ).flatMap((icon) => {
+            const found = kept.kept.get(icon.src);
+            return found === undefined
+              ? []
+              : [
+                  {
+                    hash: found.hash,
+                    mimeType: found.mimeType,
+                    ...(found.sizes === undefined ? {} : { sizes: found.sizes }),
+                    ...(icon.theme === undefined ? {} : { theme: icon.theme }),
+                  },
+                ];
+          });
+          return icons.length === 0 ? tool : { ...tool, icons };
+        });
+        const ordered = new Map<string, AppIconEntry>();
+        for (const icon of appIcons) {
+          const found = kept.kept.get(icon.src);
+          if (found === undefined) continue;
+          const seen = ordered.get(found.hash);
+          ordered.set(
+            found.hash,
+            seen === undefined
+              ? { hash: found.hash, ...(icon.theme === undefined ? {} : { theme: icon.theme }) }
+              : seen.theme === icon.theme
+                ? seen
+                : { hash: found.hash },
+          );
+        }
+        const appOrder = [...ordered.values()];
+        return { tools, stored: kept.stored, appOrder };
+      });
+    const writeIndex = (
+      row: { readonly app: string; readonly owner: string; readonly id: VersionId },
+      tools: ReadonlyArray<McpTool>,
+      at: number,
+    ) =>
+      index(
+        {
+          listing: row.id as unknown as ToolSearchListing,
+          owner: row.owner as OwnerId,
+          app: AppId.make(row.app),
+          version: row.id,
+          accounts: noAccounts,
+          at,
+        },
+        {
+          catalog: { version: row.id, accounts: noAccounts },
+          items: tools.map((tool) => ({
+            ...tool,
+            name: ToolName.make(tool.name),
+            app: AppId.make(row.app),
+            version: row.id,
+          })),
+          routers: [],
+        },
+      ).pipe(
+        Effect.provideService(SqlClient.SqlClient, sql),
+        Effect.mapError(() => new StorageError()),
+      );
+    const expired = (deployment: ActiveDeployment, now: number) =>
+      deployment.mcp_path !== null &&
+      (deployment.needs_setup !== null ||
+        deployment.unavailable !== null ||
+        deployment.listed_at === null ||
+        now >= deployment.listed_at.getTime() + (deployment.tools_ttl_ms ?? 0));
+    const freshen = (app: string, known?: ActiveDeployment) =>
+      Effect.gen(function* () {
+        const deployment =
+          known ?? (yield* storage(readActive([app])).pipe(Effect.map((rows) => rows[0])));
+        const now = yield* Clock.currentTimeMillis;
+        if (deployment === undefined || deployment.mcp_path === null || !expired(deployment, now))
+          return false;
+        const leaseMs = options.refreshEveryMs ?? REFRESH_EVERY_MS;
+        if (deployment.refreshed_at !== null && now < deployment.refreshed_at.getTime() + leaseMs)
+          return false;
+        if (
+          !(yield* storage(claimRefresh(deployment.id, options.refreshEveryMs ?? REFRESH_EVERY_MS)))
+        )
+          return false;
+        const fetched = yield* listFrom(
+          app,
+          deployment.mcp_path,
+          deployment.instructions,
+          undefined,
+        );
+        const withIcons = yield* iconed(app, deployment.build, fetched);
+        const listed = { ...fetched, tools: withIcons.tools };
+        yield* storage(storeIcons(deployment.id, withIcons.stored, withIcons.appOrder));
+        const listedAt = new Date(yield* Clock.currentTimeMillis);
+        yield* storage(
+          recordListing({
+            id: deployment.id,
+            tools: listed.tools,
+            instructions: listed.instructions,
+            unavailable: listed.unavailable,
+            ttlMs: listed.ttlMs,
+            listedAt,
+          }),
+        );
+        if (listed.perMember !== deployment.per_member)
+          if (listed.perMember !== deployment.per_member)
+            yield* storage(
+              listed.perMember ? markPerMember(deployment.id) : unmarkPerMember(deployment.id),
+            );
+        yield* writeIndex(
+          { app, owner: deployment.owner, id: VersionId.make(deployment.id) },
+          listed.tools,
+          listedAt.getTime(),
+        );
+        return true;
+      }).pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("A new-format app's tool listing could not be refreshed", {
+            app,
+            error: String(error),
+          }).pipe(Effect.as(false)),
+        ),
+        Effect.withSpan("apps-host.freshen", { attributes: { "executor.app.id": app } }),
+      );
+    const relisting = new Map<
+      string,
+      Deferred.Deferred<ActiveDeployment | undefined, ListingFailed>
+    >();
+    const relist = (app: string) =>
+      Effect.gen(function* () {
+        const shared = relisting.get(app);
+        if (shared !== undefined) return yield* Deferred.await(shared);
+        const done = yield* Deferred.make<ActiveDeployment | undefined, ListingFailed>();
+        relisting.set(app, done);
+        const work = Effect.gen(function* () {
+          const deployment = (yield* storage(readActive([app])))[0];
+          if (deployment === undefined || deployment.mcp_path === null) return deployment;
+          const fetched = yield* listFrom(
+            app,
+            deployment.mcp_path,
+            deployment.instructions,
+            undefined,
+          );
+          const withIcons = yield* iconed(app, deployment.build, fetched);
+          const listed = { ...fetched, tools: withIcons.tools };
+          yield* storage(storeIcons(deployment.id, withIcons.stored, withIcons.appOrder));
+          const listedAt = new Date(yield* Clock.currentTimeMillis);
+          yield* storage(
+            recordListing({
+              id: deployment.id,
+              tools: listed.tools,
+              instructions: listed.instructions,
+              unavailable: listed.unavailable,
+              ttlMs: listed.ttlMs,
+              listedAt,
+            }),
+          );
+          if (listed.perMember !== deployment.per_member)
+            yield* storage(
+              listed.perMember ? markPerMember(deployment.id) : unmarkPerMember(deployment.id),
+            );
+          yield* writeIndex(
+            { app, owner: deployment.owner, id: VersionId.make(deployment.id) },
+            listed.tools,
+            listedAt.getTime(),
+          );
+          return (yield* storage(readActive([app])))[0];
+        }).pipe(
+          Effect.mapError((error) =>
+            error instanceof ListingFailed ? error : new ListingFailed({ message: String(error) }),
+          ),
+          Effect.ensuring(Effect.sync(() => relisting.delete(app))),
+        );
+        yield* background(
+          Effect.asVoid(Deferred.complete(done, work)).pipe(
+            Effect.onInterrupt(() =>
+              Deferred.fail(
+                done,
+                new ListingFailed({ message: "the listing was stopped before it finished" }),
+              ),
+            ),
+          ),
+        );
+        return yield* Deferred.await(done);
+      }).pipe(Effect.withSpan("apps-host.relist", { attributes: { "executor.app.id": app } }));
+    const activationWrites = yield* Ref.make(0);
+    const activationWritesFailingSince = yield* Ref.make<number | undefined>(undefined);
+    const activate = (row: {
+      readonly app: string;
+      readonly owner: string;
+      readonly id: VersionId;
+      readonly build: string;
+      readonly description: AppDescription;
+      readonly createdAt: Date;
+      readonly failure: StartFailure | null;
+    }) =>
+      Effect.gen(function* () {
+        const unlisted = {
+          mcpPath: row.description.mcp === "unknown" ? "/mcp" : (row.description.mcp?.path ?? null),
+          ttlMs: null,
+          listedIcons: [] as ReadonlyArray<ListedToolIcons>,
+          tools: [] as ReadonlyArray<McpTool>,
+          instructions: null,
+          unavailable: null,
+          perMember: false,
+        };
+        const tried =
+          row.failure === null
+            ? yield* Effect.result(listTools(row.app, row.description))
+            : undefined;
+        const fetched = tried === undefined || tried._tag === "Failure" ? unlisted : tried.success;
+        const withIcons = yield* iconed(row.app, row.build, fetched);
+        const listed = { ...fetched, tools: withIcons.tools };
+        const setup: StartFailure | null =
+          row.failure !== null
+            ? row.failure
+            : tried?._tag === "Failure"
+              ? ({
+                  reason: "listing-failed",
+                  message: tried.failure.message,
+                  settings: [],
+                } as unknown as StartFailure)
+              : null;
+        const write = yield* Ref.updateAndGet(activationWrites, (count) => count + 1);
+        if (options.failActivationWrite !== undefined && write >= options.failActivationWrite) {
+          const now = yield* Clock.currentTimeMillis;
+          const since = yield* Ref.modify(activationWritesFailingSince, (at) => [
+            at ?? now,
+            at ?? now,
+          ]);
+          if (
+            options.failActivationWriteForMs === undefined ||
+            now - since < options.failActivationWriteForMs
+          )
+            return yield* new StorageError();
+        }
+        yield* recordActivation({
+          id: row.id,
+          app: row.app,
+          description: row.description,
+          mcpPath: listed.mcpPath,
+          tools: listed.tools,
+          instructions: listed.instructions,
+          unavailable: listed.unavailable,
+          ttlMs: listed.ttlMs,
+          listedAt: setup === null ? new Date(yield* Clock.currentTimeMillis) : null,
+          needsSetup: setup,
+        }).pipe(
+          withSql,
+          Effect.catchIf(
+            (error) => !Schema.is(FormatTaken)(error),
+            () => Effect.fail(new StorageError()),
+          ),
+        );
+        yield* storage(storeIcons(row.id, withIcons.stored, withIcons.appOrder));
+        if (listed.perMember) yield* storage(markPerMember(row.id));
+        yield* writeIndex(row, listed.tools, row.createdAt.getTime());
+        yield* (yield* host).deployed(row.app, row.build).pipe(
+          Effect.catch((error) =>
+            Effect.logWarning("The app host was not told a version was recorded", {
+              app: row.app,
+              build: row.build,
+              reason: error.message,
+            }),
+          ),
+        );
+        return listed.unavailable;
+      });
+    const recoveredPage = (app: string, build: string, publicPaths: ReadonlyArray<string>) => {
+      const store = options.pages?.store;
+      return store === undefined
+        ? Effect.void
+        : Effect.gen(function* () {
+            const manifest = yield* store.manifest(app, build);
+            if (Option.isNone(manifest)) return;
+            yield* store.activated(app, build, {
+              publicAssets: hasPublicPage({ files: new Set(manifest.value.files) }, publicPaths),
+            });
+          }).pipe(Effect.ignore);
+    };
+    const activateServing = (row: {
+      readonly app: string;
+      readonly owner: string;
+      readonly id: VersionId;
+      readonly build: string;
+      readonly createdAt: Date;
+    }) =>
+      Effect.gen(function* () {
+        const running = yield* host;
+        const serving = yield* running
+          .running(row.app)
+          .pipe(Effect.mapError(() => new StorageError()));
+        if (serving === null || serving.build !== row.build)
+          return yield* storage(markFailed(row.id));
+        yield* activate({
+          ...row,
+          description: serving.description,
+          failure: serving.description.startFailure ?? null,
+        });
+        yield* recoveredPage(row.app, row.build, serving.description.publicPaths);
+      });
+    const reconcile = (app: string | "all") =>
+      Effect.gen(function* () {
+        const pending = yield* storage(readPending(app));
+        if (pending.length === 0) return;
+        for (const row of pending) {
+          yield* activateServing({
+            app: row.app,
+            owner: row.owner,
+            id: VersionId.make(row.id),
+            build: row.build,
+            createdAt: row.created_at,
+          }).pipe(
+            Effect.catchTag("FormatTaken", () => storage(markFailed(row.id))),
+            Effect.catch((error) =>
+              Effect.logWarning("A new-format deployment is still pending after a check", {
+                app: row.app,
+                deployment: row.id,
+                error: String(error),
+              }),
+            ),
+          );
+        }
+      }).pipe(Effect.withSpan("apps-host.reconcile"));
+    const deploy: ControlPlane["deploy"] = ({ app, files, commit }) =>
+      Effect.gen(function* () {
+        const unportable = unportablePath(files.map((file) => file.path));
+        if (unportable !== undefined)
+          return yield* new VersionBuildFailed({
+            owner: app.owner,
+            name: app.name,
+            reason: unportable,
+            stage: "source",
+            message: `App build failed at the source stage: ${unportable}`,
+          });
+        yield* reconcile(app.id);
+        const running = yield* hostForDeploy;
+        const failed = (
+          stage: "source" | "dependencies" | "compile" | "migrate" | "declaration",
+          message: string,
+        ) =>
+          new VersionBuildFailed({
+            owner: app.owner,
+            name: app.name,
+            reason: message,
+            stage,
+            message: `App build failed at the ${stage} stage: ${message}`,
+          });
+        const builtInPage = takesBuiltInBuild(files.map((file) => file.path));
+        const source = textFiles(
+          builtInPage ? files : files.filter((file) => !file.path.startsWith("ui/")),
+        );
+        const pages = options.pages;
+        const [built, fromBuilder] = yield* Effect.all(
+          [
+            running.build(source, app.owner).pipe(
+              Effect.timeoutOrElse({
+                duration: BUILD_ANSWER_LIMIT,
+                orElse: () =>
+                  Effect.fail(
+                    new AppsHostUnavailable({
+                      message: `The app host did not answer the build within ${Duration.format(BUILD_ANSWER_LIMIT)}. The server's log, under the source "app host", names the build's last step.`,
+                    }),
+                  ),
+              }),
+              Effect.mapError(hostFailed),
+            ),
+            pages === undefined ||
+            !hasPage(Object.fromEntries(files.map((file) => [file.path, ""] as const))) ||
+            builtInPage
+              ? Effect.succeed(undefined)
+              : (
+                  prebuiltFromSource(app.code, files, pages.sourceBlob) ??
+                  pageSourceOf(
+                    app.code,
+                    files.filter((file) => file.path.startsWith("ui/") || !("object" in file)),
+                    pages.sourceBlob,
+                  ).pipe(Effect.flatMap(buildPage))
+                ).pipe(Effect.provideService(PageBuilder, pages.builder), Effect.result),
+          ],
+          { concurrency: 2 },
+        );
+        if (!built.ok) {
+          const tooLarge = built.error.tooLargeFile;
+          const refused =
+            tooLarge === undefined || source[tooLarge] === undefined
+              ? undefined
+              : compiledFileFailure(tooLarge, source[tooLarge]);
+          return yield* refused === undefined
+            ? failed("compile", built.error.message)
+            : versionBuildFailed(app.owner, app.name, refused);
+        }
+        let page = fromBuilder;
+        const builtIn = built.value.page;
+        if (builtIn !== undefined && pages !== undefined) {
+          const described = yield* describeBuiltPage(
+            [
+              ...builtIn.files.map((file) =>
+                pageFileOf(
+                  file.path,
+                  inlineBytes({ path: file.path, encoding: "base64", content: file.base64 }),
+                ),
+              ),
+              ...builtInPublicFiles(app.code, files, pages.sourceBlob),
+            ],
+            Object.fromEntries(files.map((file) => [file.path, ""] as const)),
+            { builtBy: "host", installMs: 0, buildMs: builtIn.buildMs },
+            builtIn.files.map((file) => file.path),
+          ).pipe(Effect.result);
+          if (described._tag === "Failure")
+            return yield* failed(
+              pageStage[described.failure.stage],
+              `The page (ui/): ${described.failure.message}`,
+            );
+          page = described;
+        }
+        if (page?._tag === "Failure")
+          return yield* failed(
+            pageStage[page.failure.stage],
+            `The page (ui/): ${page.failure.message}`,
+          );
+        const build = BuildId.make(options.buildIdForTest ?? `bld_${crypto.randomUUID()}`);
+        const notBuilt =
+          page?._tag === "Success" && page.success?.builtBy === "none" ? page.success : undefined;
+        if (notBuilt !== undefined)
+          yield* Effect.logWarning("The app's page was not built", {
+            app: app.id,
+            message: notBuilt.message,
+          });
+        let referenceFiles: ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }> =
+          [];
+        let publishedPage: BuiltPage | undefined;
+        if (
+          pages !== undefined &&
+          page?._tag === "Success" &&
+          page.success !== undefined &&
+          page.success.builtBy !== "none"
+        ) {
+          for (const warning of page.success.warnings)
+            yield* Effect.logWarning("The app's page built with a warning", {
+              app: app.id,
+              warning,
+            });
+          referenceFiles = yield* readsForReferences(page.success.files).pipe(
+            Effect.mapError((error) =>
+              failed(pageStage[error.stage], `The page (ui/): ${error.message}`),
+            ),
+          );
+          publishedPage = page.success;
+        }
+        yield* running
+          .storeBuild(build, { ...built.value, url: yield* options.appUrl(app) })
+          .pipe(Effect.mapError(hostFailed));
+        const described = yield* running.describe(app.id, build).pipe(Effect.mapError(hostFailed));
+        if (!described.ok) return yield* failed("declaration", described.error.message);
+        const startFailure = described.value.startFailure;
+        if (startFailure !== null && startFailure.reason === "start-failed")
+          return yield* failed("declaration", `The app could not start: ${startFailure.message}`);
+        const declarationRefused =
+          options.checkDescription === undefined
+            ? undefined
+            : yield* options.checkDescription(described.value);
+        if (declarationRefused !== undefined)
+          return yield* failed("declaration", declarationRefused);
+        const version = VersionId.make(`dpl_${crypto.randomUUID()}`);
+        const createdAt = new Date(yield* Clock.currentTimeMillis);
+        const previous = yield* running.running(app.id).pipe(Effect.mapError(hostFailed));
+        yield* storage(
+          recordPending({
+            id: version,
+            app: app.id,
+            owner: app.owner,
+            build,
+            sourceCommit: commit,
+            skills: skillsOf(source),
+            createdAt,
+          }),
+        );
+        if (pages !== undefined && publishedPage !== undefined)
+          yield* pages.store.put(app.id, build, publishedPage).pipe(
+            Effect.tapError(() => storage(markFailed(version)).pipe(Effect.ignore)),
+            Effect.mapError(() => new StorageError()),
+          );
+        const deployed = yield* running.deploy(app.id, build).pipe(
+          Effect.timeoutOrElse({
+            duration: DEPLOY_ANSWER_LIMIT,
+            orElse: () =>
+              Effect.fail(
+                new AppsHostUnavailable({
+                  message: `The app host did not answer the deploy within ${Duration.format(DEPLOY_ANSWER_LIMIT)}.`,
+                }),
+              ),
+          }),
+          Effect.catch((error) =>
+            Effect.gen(function* () {
+              const ahead = yield* migratedByDeadDeploy(running, app.id, build);
+              const nowRunning = yield* running
+                .running(app.id)
+                .pipe(Effect.orElseSucceed(() => null));
+              const oldBuildAnswers =
+                ahead === undefined &&
+                previous !== null &&
+                nowRunning !== null &&
+                nowRunning.build === previous.build;
+              if (nowRunning?.build === build || oldBuildAnswers) {
+                const again = yield* running.deploy(app.id, build).pipe(
+                  Effect.timeoutOrElse({
+                    duration: DEPLOY_ANSWER_LIMIT,
+                    orElse: () =>
+                      Effect.fail(
+                        new AppsHostUnavailable({
+                          message: `The app host did not answer the deploy within ${Duration.format(DEPLOY_ANSWER_LIMIT)}.`,
+                        }),
+                      ),
+                  }),
+                  Effect.result,
+                );
+                if (again._tag === "Success") return again.success;
+              }
+              yield* storage(markFailed(version)).pipe(Effect.ignore);
+              return yield* new AppHostUnavailable({
+                reason:
+                  ahead === undefined
+                    ? error.message
+                    : `${error.message} The new version was not activated, but its migrations had already run, so the app's database was changed by ${ahead.migrations
+                        .map(([id, name]) => `${String(id).padStart(4, "0")}_${name}`)
+                        .join(", ")}. The active version keeps running over the newer schema.`,
+              });
+            }),
+          ),
+        );
+        if (!deployed.ok) {
+          yield* storage(markFailed(version));
+          return yield* failed("migrate", deployed.error.message);
+        }
+        const recordPause = options.recordPauseForTestMs ?? 0;
+        if (recordPause > 0) yield* Effect.sleep(Duration.millis(recordPause));
+        const activation = activate({
+          app: app.id,
+          owner: app.owner,
+          id: version,
+          build,
+          description: deployed.value.description,
+          createdAt,
+          failure: deployed.value.failure,
+        });
+        const recorded = yield* activation.pipe(
+          Effect.retry({
+            schedule: Schedule.exponential("200 millis"),
+            times: 4,
+            while: (error) => !Schema.is(FormatTaken)(error),
+          }),
+          Effect.result,
+        );
+        if (recorded._tag === "Failure") {
+          if (Schema.is(FormatTaken)(recorded.failure))
+            return yield* failed("declaration", formatTakenMessage);
+          if (options.backgroundOutlivesRequests !== false)
+            yield* background(
+              activateServing({
+                app: app.id,
+                owner: app.owner,
+                id: version,
+                build,
+                createdAt,
+              }).pipe(
+                Effect.retry({
+                  schedule: Schedule.spaced("30 seconds"),
+                  while: (error) => !Schema.is(FormatTaken)(error),
+                }),
+                Effect.tap(() =>
+                  Effect.logInfo("A live version's activation was recorded", {
+                    app: app.id,
+                    version,
+                  }),
+                ),
+                Effect.ignore,
+              ),
+            );
+          return yield* new AppHostUnavailable({
+            reason: `The new version is live on the app host, but Executor could not record it yet (${String(recorded.failure)}); it keeps trying. Its tools are listed once it is recorded.`,
+          });
+        }
+        if (options.pages !== undefined) {
+          const store = options.pages.store;
+          const builtPage =
+            page?._tag === "Success" &&
+            page.success !== undefined &&
+            page.success.builtBy !== "none"
+              ? page.success
+              : undefined;
+          yield* storage(
+            retainPageBuilds(
+              app.id,
+              previous === null ? [build] : [build, previous.build],
+              new Date(createdAt.getTime() - Duration.toMillis(DEPLOY_IN_FLIGHT_LIMIT)),
+              (owner, builds) =>
+                Effect.andThen(
+                  builtPage === undefined
+                    ? Effect.void
+                    : store
+                        .activated(owner, build, {
+                          publicAssets: hasPublicPage(
+                            { files: new Set(builtPage.files.map((file) => file.path)) },
+                            deployed.value.description.publicPaths,
+                          ),
+                        })
+                        .pipe(Effect.ignore),
+                  store.retain(owner, builds),
+                ),
+            ),
+          ).pipe(Effect.ignore);
+        }
+        if (options.pages?.versions !== undefined)
+          yield* options.pages.versions
+            .record(app.id, {
+              id: version,
+              owner: app.owner,
+              build,
+              sourceCommit: commit,
+              createdAt: createdAt.getTime(),
+              files,
+            })
+            .pipe(Effect.ignore);
+        if (page?._tag === "Success" && page.success?.builtBy === "host")
+          yield* running
+            .records(app.id, {
+              op: "pageBuilt",
+              version,
+              build,
+              installMs: page.success.installMs,
+              buildMs: page.success.buildMs,
+              files: page.success.files.length,
+              bytes: page.success.files.reduce((total, file) => total + file.size, 0),
+              warnings: page.success.warnings,
+              ...(builtIn === undefined ? {} : { builtIn: true }),
+            })
+            .pipe(Effect.ignore);
+        yield* background(Effect.asVoid(prune));
+        const warnings = scheduledJobWarnings(
+          deployed.value.description,
+          options.hostLimits ?? defaultHostLimits,
+          yield* Clock.currentTimeMillis,
+        );
+        const unknownMigrations = deployed.value.migrated.unknown;
+        const allWarnings: ReadonlyArray<DeployWarning> = [
+          ...warnings,
+          ...(unknownMigrations.length === 0
+            ? []
+            : [
+                {
+                  code: "UnknownMigrations" as const,
+                  message: unknownMigrationsMessage(unknownMigrations),
+                },
+              ]),
+          ...(notBuilt === undefined
+            ? []
+            : [{ code: "PageNotBuilt" as const, message: notBuilt.message }]),
+          ...(page?._tag === "Success" &&
+          page.success !== undefined &&
+          page.success.builtBy !== "none"
+            ? page.success.warnings.map((message) => ({
+                code: "PageBuildWarning" as const,
+                message,
+              }))
+            : []),
+          ...(() => {
+            if (page?._tag !== "Success" || page.success === undefined) return [];
+            if (page.success.builtBy === "none") return [];
+            const unshared = unsharedReferences(
+              page.success.files.map((file) => file.path),
+              referenceFiles,
+              deployed.value.description.publicPaths,
+            );
+            return unshared.length === 0
+              ? []
+              : [
+                  {
+                    code: "PageFilesNotPublic" as const,
+                    message: unsharedReferencesMessage(unshared),
+                  },
+                ];
+          })(),
+          ...(() => {
+            const description = deployed.value.description;
+            const declaresUserAccount = description.accounts.some(
+              (account) => account.owner === "user",
+            );
+            const ownTools =
+              description.mcp !== null && description.mcp !== "unknown"
+                ? (description.mcp.ownTools ?? [])
+                : [];
+            return declaresUserAccount && ownTools.includes("connect")
+              ? [
+                  {
+                    code: "ConnectReserved" as const,
+                    message:
+                      "This app declares a member account and has its own tool named connect. While a member has not linked an account, Executor lists the app's connect tool, which answers the secure link to link it, in place of the app's own; the app's own connect is listed again once every account is linked.",
+                  },
+                ]
+              : [];
+          })(),
+          ...(recorded.success ?? []).map((part) => {
+            const said = part.message.trimEnd();
+            return {
+              code: "PartUnavailable" as const,
+              message: `${part.prefix === null ? "The app's own tools" : `The tools under “${part.prefix}”`} did not list at deploy: ${said}${/[.!?]$/u.test(said) ? "" : "."} The rest of the app's tools are listed.`,
+            };
+          }),
+        ];
+        const hooks = deployed.value.description.hooks;
+        return {
+          ...(allWarnings.length === 0 ? {} : { warnings: allWarnings }),
+          ...(hooks === undefined ? {} : { accountHooks: hooks }),
+          app: { ...app, activeVersion: version },
+          version: {
+            id: version,
+            code: app.code,
+            owner: app.owner,
+            sourceCommit: commit === null ? null : (commit as VersionMetadata["sourceCommit"]),
+            build,
+            createdAt,
+          },
+        };
+      }).pipe(Effect.withSpan("apps-host.deploy", { attributes: { "executor.app.id": app.id } }));
+    const listMember = (
+      deployment: ActiveDeployment,
+      caller: CallerIdentity,
+      member: string,
+      refresh = false,
+    ) =>
+      Effect.gen(function* () {
+        if (deployment.mcp_path === null)
+          return yield* new ListingFailed({ message: "The app has no MCP server to list." });
+        const links = stampOf(yield* storage(memberLinks(deployment.app, caller.user.id)));
+        const listStarted = yield* Clock.currentTimeMillis;
+        const listed = yield* listFrom(
+          deployment.app,
+          deployment.mcp_path,
+          deployment.instructions,
+          caller,
+        );
+        const listMs = (yield* Clock.currentTimeMillis) - listStarted;
+        const tools = listed.tools.slice(0, memberLimits.toolsPerList);
+        const listedTotal = listed.tools.length > tools.length ? listed.tools.length : null;
+        const content = memberListText({
+          tools,
+          instructions: listed.instructions,
+          listedTotal,
+          unavailable: listed.unavailable,
+        });
+        const bytes = new TextEncoder().encode(content).length;
+        if (bytes > memberLimits.bytesPerList)
+          return yield* new MemberListTooLarge({
+            tools: tools.length,
+            listed: listed.tools.length,
+            bytes,
+            toolsPerList: memberLimits.toolsPerList,
+            bytesPerList: memberLimits.bytesPerList,
+          });
+        const digest = yield* sha256Hex(content);
+        const listedAt = new Date(listStarted);
+        const listing = yield* memberListing(deployment.id, digest);
+        const indexStarted = listedAt.getTime();
+        const known = yield* storage(listContentsExist(deployment.id, digest));
+        const indexList = indexAt(
+          {
+            listing,
+            owner: deployment.owner as OwnerId,
+            app: AppId.make(deployment.app),
+            version: VersionId.make(deployment.id),
+            target: digest,
+            at: listedAt.getTime(),
+          },
+          {
+            catalog: { version: VersionId.make(deployment.id), accounts: noAccounts },
+            items: tools.map((tool) => ({
+              ...tool,
+              name: ToolName.make(tool.name),
+              app: AppId.make(deployment.app),
+              version: VersionId.make(deployment.id),
+            })),
+            routers: [],
+          },
+        ).pipe(
+          withSql,
+          Effect.mapError(() => new StorageError()),
+        );
+        if (!known) yield* indexList;
+        const indexMs = (yield* Clock.currentTimeMillis) - indexStarted;
+        if (options.memberStorePauseForTest !== undefined)
+          yield* Effect.sleep(options.memberStorePauseForTest);
+        if (
+          refresh &&
+          options.memberRefreshPauseForTest !== undefined &&
+          (yield* Ref.getAndSet(refreshPausedForTest, true)) === false
+        )
+          yield* Effect.sleep(options.memberRefreshPauseForTest);
+        const writeStarted = yield* Clock.currentTimeMillis;
+        const written = yield* storage(
+          writeMemberList({
+            deployment: deployment.id,
+            member,
+            digest,
+            tools,
+            instructions: listed.instructions,
+            unavailable: listed.unavailable,
+            listedTotal,
+            ttlMs: listed.ttlMs,
+            bytes,
+            listedAt,
+            links,
+            ...(options.memberPointerPauseForTest === undefined
+              ? {}
+              : {
+                  betweenForTest: Effect.flatMap(
+                    Ref.getAndSet(pointerPausedForTest, true),
+                    (paused) =>
+                      paused || options.memberPointerPauseForTest === undefined
+                        ? Effect.void
+                        : Effect.sleep(options.memberPointerPauseForTest),
+                  ),
+                }),
+          }),
+        );
+        if (known && written.newContents) {
+          yield* indexList;
+          if (!(yield* storage(listContentsExist(deployment.id, digest))))
+            yield* options.toolSearch.dropListings([listing]);
+        }
+        const writeMs = (yield* Clock.currentTimeMillis) - writeStarted;
+        yield* Effect.logInfo("A member's tool list was stored", {
+          app: deployment.app,
+          deployment: deployment.id,
+          digest,
+          tools: tools.length,
+          listed: listed.tools.length,
+          bytes,
+          newContents: written.newContents,
+          listMs,
+          writeMs,
+          indexMs,
+        });
+        const evicted = yield* storage(evictMemberLists(deployment.id, memberLimits));
+        if (evicted.digests.length > 0 || evicted.members > 0) {
+          yield* options.toolSearch.dropListings(
+            yield* Effect.forEach(evicted.digests, (gone) => memberListing(deployment.id, gone)),
+          );
+          yield* Effect.logInfo("Member tool lists were evicted", {
+            app: deployment.app,
+            deployment: deployment.id,
+            members: evicted.members,
+            lists: evicted.digests.length,
+          });
+        }
+        return {
+          digest,
+          listing,
+          tools,
+          instructions: listed.instructions,
+          listedTotal,
+          unavailable: listed.unavailable,
+        };
+      });
+    const memberListings = new Map<
+      string,
+      Deferred.Deferred<MemberList, ListingFailed | MemberListTooLarge | StorageError>
+    >();
+    const listMemberShared = (
+      deployment: ActiveDeployment,
+      caller: CallerIdentity,
+      member: string,
+    ) =>
+      Effect.gen(function* () {
+        const key = `${deployment.id}\u0000${member}`;
+        const shared = memberListings.get(key);
+        if (shared !== undefined) return yield* Deferred.await(shared);
+        const done = yield* Deferred.make<
+          MemberList,
+          ListingFailed | MemberListTooLarge | StorageError
+        >();
+        memberListings.set(key, done);
+        yield* background(
+          Effect.asVoid(
+            Deferred.complete(
+              done,
+              listMember(deployment, caller, member).pipe(
+                Effect.ensuring(Effect.sync(() => memberListings.delete(key))),
+              ),
+            ),
+          ).pipe(
+            Effect.onInterrupt(() =>
+              Deferred.fail(
+                done,
+                new ListingFailed({ message: "the listing was stopped before it finished" }),
+              ),
+            ),
+          ),
+        );
+        return yield* Deferred.await(done);
+      });
+    const memberList: ControlPlane["memberList"] = (deployment, caller) =>
+      Effect.gen(function* () {
+        const member = memberOf(caller);
+        const stored = yield* storage(readMemberList(deployment.id, member));
+        const links = yield* storage(memberLinks(deployment.app, caller.user.id));
+        const now = yield* Clock.currentTimeMillis;
+        if (
+          stored !== undefined &&
+          stored.links === stampOf(links) &&
+          stored.unavailable === null
+        ) {
+          yield* storage(touchMemberList(deployment.id, member, stored.digest));
+          const ttl = stored.ttl_ms ?? 0;
+          if (ttl <= 0 || now < stored.listed_at.getTime() + ttl) {
+            if (ttl <= 0)
+              yield* background(
+                Effect.gen(function* () {
+                  if (!(yield* storage(claimMemberRefresh(deployment.id, member, memberRefreshMs))))
+                    return;
+                  yield* listMember(deployment, caller, member, true);
+                }).pipe(
+                  Effect.catch((error) =>
+                    Effect.logWarning("A member's tool list could not be refreshed", {
+                      app: deployment.app,
+                      error: String(error),
+                    }),
+                  ),
+                ),
+              );
+            return {
+              digest: stored.digest,
+              listing: yield* memberListing(deployment.id, stored.digest),
+              tools: stored.tools,
+              instructions: stored.instructions,
+              listedTotal: stored.listed_total,
+              unavailable: stored.unavailable,
+            };
+          }
+        }
+        return yield* listMemberShared(deployment, caller, member);
+      }).pipe(
+        Effect.withSpan("apps-host.member_list", {
+          attributes: { "executor.app.id": deployment.app },
+        }),
+      );
+    const memberTools: ControlPlane["memberTools"] = (deployment, caller) =>
+      Effect.gen(function* () {
+        const member = memberOf(caller);
+        const row = yield* storage(readMemberList(deployment.id, member));
+        if (row === undefined) return undefined;
+        const links = yield* storage(memberLinks(deployment.app, caller.user.id));
+        if (row.links !== stampOf(links)) return undefined;
+        const ttl = row.ttl_ms ?? 0;
+        const window = ttl > 0 ? ttl : memberRefreshMs;
+        if (
+          row.unavailable === null &&
+          (yield* Clock.currentTimeMillis) <= row.listed_at.getTime() + window
+        )
+          return row.tools;
+        yield* background(
+          Effect.gen(function* () {
+            if (!(yield* storage(claimMemberRefresh(deployment.id, member, memberRefreshMs))))
+              return;
+            yield* listMember(deployment, caller, member, true);
+          }).pipe(Effect.ignore),
+        );
+        return row.tools.map((tool) => ({ ...tool, readOnly: false }));
+      });
+    const scope = yield* Effect.scope;
+    const background =
+      options.background ??
+      ((work: Effect.Effect<void>) => Effect.asVoid(Effect.forkIn(work, scope)));
+    const sweep = (vendorSets: boolean) =>
+      Effect.gen(function* () {
+        const running = yield* host;
+        const builds = yield* storage(liveBuilds);
+        if (vendorSets)
+          yield* running.pruneVendor(builds, options.storeGraceMs).pipe(
+            Effect.tap((pruned) =>
+              pruned.removed > 0
+                ? Effect.logInfo("Removed unused vendor sets", pruned)
+                : Effect.void,
+            ),
+            Effect.catch((error) =>
+              Effect.logWarning("Unused vendor sets could not be removed", {
+                error: String(error),
+              }),
+            ),
+          );
+        yield* running.pruneBuilds(builds, options.storeGraceMs ?? BUILD_GRACE_MS).pipe(
+          Effect.tap((retired) =>
+            retired.removed > 0
+              ? Effect.logInfo("Removed builds no deployment uses", retired)
+              : Effect.void,
+          ),
+          Effect.catch((error) =>
+            Effect.logWarning("Builds no deployment uses could not be removed", {
+              error: String(error),
+            }),
+          ),
+        );
+      }).pipe(
+        Effect.catch((error) =>
+          Effect.logWarning("Unused vendor sets and builds could not be looked for", {
+            error: String(error),
+          }),
+        ),
+      );
+    const prune = sweep(true);
+    const plane: ControlPlane = {
+      host,
+      reconcile,
+      freshen,
+      freshenLater: (app, known) => background(Effect.asVoid(freshen(app, known))),
+      relist,
+      resendPauseForTestMs: options.resendPauseForTestMs,
+      memberList,
+      memberTools,
+      approvals: {
+        record: (row) => storage(recordApproval(row)),
+        claim: (id) => storage(claimApproval(id)),
+        read: (id) => storage(readApproval(id)),
+      },
+      questions: {
+        record: (row) => storage(recordQuestion(row)),
+        read: (id) => storage(readQuestion(id)),
+        claim: (id) => storage(claimQuestion(id)),
+      },
+      prune,
+      active: (app) => lookup(readActive([app])).pipe(Effect.map((rows) => rows[0])),
+      activeAll: storage(readActive("all")),
+      activeFor: (apps) => (apps.length === 0 ? Effect.succeed([]) : lookup(readActive([...apps]))),
+      activeIdsFor: (apps) =>
+        apps !== "all" && apps.length === 0
+          ? Effect.succeed([])
+          : lookup(readActiveIds(apps === "all" ? "all" : [...apps])),
+      deploy,
+      remove: (app) =>
+        Effect.gen(function* () {
+          yield* (yield* host).remove(app).pipe(
+            Effect.tapError((error) =>
+              Effect.logWarning(
+                "An app could not be removed; it is kept for the removal to be tried again",
+                {
+                  app,
+                  reason: error.message,
+                },
+              ),
+            ),
+            Effect.mapError(() => new StorageError()),
+          );
+          yield* storage(forgetApp(app));
+          if (options.pages !== undefined)
+            yield* options.pages.store.retain(app, []).pipe(Effect.ignore);
+          if (options.pages?.versions !== undefined)
+            yield* options.pages.versions.forget(app).pipe(Effect.ignore);
+          yield* background(Effect.asVoid(sweep(false)));
+        }),
+      mcp,
+      identity: options.identity,
+      pages: options.pages,
+    };
+    return plane;
+  });
