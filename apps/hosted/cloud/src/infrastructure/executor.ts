@@ -16,6 +16,7 @@ import {
   httpEventSender,
   StorageError,
   makeExecutorStorage,
+  refusingNewFormat,
   type MarkdownReader,
 } from "@executor-js/sdk/core";
 import { hostedEventAuthority } from "@executor-js/hosted-server/events";
@@ -204,7 +205,10 @@ export const cloudExecutor = Effect.fn(function* (
           ),
           allowInsecureCallbacks: egress.policy.allowLoopbackHttp,
         },
-      }).pipe(Effect.provide([SecureRandom.layerWebCrypto, Digest.layerWebCrypto]));
+      }).pipe(
+        Effect.map(refusingNewFormat),
+        Effect.provide([SecureRandom.layerWebCrypto, Digest.layerWebCrypto]),
+      );
       yield* lifecycle.attach(executor);
       return executor;
     }).pipe(

@@ -19,10 +19,16 @@ const BuiltInBuildFailure = Schema.Union([
     message: Schema.String,
   }),
 ]);
+const NewFormatReferenceMissing = Schema.Struct({
+  _tag: Schema.Literal("NewFormatReferenceMissing"),
+  message: Schema.String,
+});
 const detailFrom = (error: unknown, depth = 0): string | undefined => {
   if (depth > 3) return undefined;
   const build = Schema.decodeUnknownOption(BuiltInBuildFailure)(error);
   if (Option.isSome(build)) return build.value.message;
+  const reference = Schema.decodeUnknownOption(NewFormatReferenceMissing)(error);
+  if (Option.isSome(reference)) return reference.value.message;
   const parsed = Schema.decodeUnknownOption(Diagnostic)(error);
   if (Option.isNone(parsed)) return undefined;
   return detailFrom(parsed.value.cause, depth + 1) ?? detailFrom(parsed.value.reason, depth + 1);

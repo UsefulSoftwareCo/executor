@@ -92,6 +92,7 @@ const errorMessage = Match.type<DashboardError>().pipe(
         "Account not connected",
         "Connecting this account for the app was refused, so nothing was saved. Start account setup again.",
       ),
+    AccountCheckRefused: (error) => message("Account check failed", error.appMessage),
     OAuthSetupFailed: (error) =>
       message(error.title, `${error.description} ${error.recovery.action}`),
     OAuthCompletionFailed: (error) =>
@@ -154,6 +155,11 @@ const errorMessage = Match.type<DashboardError>().pipe(
         "Managed by Executor",
         "This app is part of the local server, which links its account itself.",
       ),
+    NewFormatAppAccounts: () =>
+      message(
+        "This app links its accounts on its own Accounts page",
+        "It is built with apps 2 or later; link its accounts on the app's Accounts page.",
+      ),
     VersionNotFound: () => message("Version not found", "Choose another retained version."),
     AccountRequired: ({ scope }) =>
       scope === "app"
@@ -202,6 +208,16 @@ const errorMessage = Match.type<DashboardError>().pipe(
       message(
         "The app took too long",
         "Its tool catalog is still loading in the background. Try again shortly.",
+      ),
+    DeployLimitReached: () =>
+      message(
+        "Deploy limit reached",
+        "Executor allows a set number of deploys an hour. Try again later.",
+      ),
+    NewFormatAppsOff: () =>
+      message(
+        "New-format apps are switched off",
+        "This app was deployed while new-format apps were on. Turn them on with EXECUTOR_APPS_PLATFORM=true, then delete it.",
       ),
     AppWorkflowsActive: () =>
       message(
@@ -302,6 +318,8 @@ const errorMessage = Match.type<DashboardError>().pipe(
       message(error.title, `${error.description} ${error.recovery.action}`),
     MarkdownUnavailable: (error) =>
       message(error.title, `${error.description} ${error.recovery.action}`),
+    AppHostUnavailable: (error) =>
+      message(error.title, `${error.description} ${error.recovery.action} (${error.reason})`),
     CatalogImportFailed: (error) => message("App could not be imported", error.reason),
     HttpClientError: unavailable,
     SchemaError: () =>

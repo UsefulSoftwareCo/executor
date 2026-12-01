@@ -1,3 +1,4 @@
+import { isDeployed } from "@executor-js/sdk";
 import { LocalTime, shortMoment } from "../components/local-time.tsx";
 import { EmptyState, EmptyStatePanel } from "./empty-state.tsx";
 import { useState, type ReactNode, type ComponentType } from "react";
@@ -42,7 +43,7 @@ export function AppWorkflows<E>({
   readonly bindings: WorkflowBindings<E>;
   readonly Failure: ComponentType<FailureProps<E>>;
 }) {
-  if (app.activeVersion === null)
+  if (!isDeployed(app))
     return (
       <section aria-label="App workflows" className="min-h-full">
         <EmptyStatePanel title="No version yet">

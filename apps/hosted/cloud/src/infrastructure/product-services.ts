@@ -20,6 +20,8 @@ import type { AppSources } from "./source.ts";
 import { cloudOrigin } from "./stage.ts";
 import type { AppDataSupervisor } from "./app-data.ts";
 
+export const mcpAppsHost = false;
+
 export const cloudProductServices = Effect.fn(function* (
   databases: Cloudflare.DurableObject<AppDataSupervisor>,
   sources: AppSources,

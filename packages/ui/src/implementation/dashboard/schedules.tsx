@@ -11,6 +11,7 @@ import {
   type AppSchedule,
   type App,
   type ScheduleSettings,
+  isDeployed,
 } from "@executor-js/sdk";
 import { useState, type ComponentType, type ReactNode } from "react";
 import type { FailureProps } from "../../contracts/dashboard.ts";
@@ -61,7 +62,7 @@ export function AppSchedules<E>({
   readonly Failure: ComponentType<FailureProps<NoInfer<E>>>;
 }) {
   const { AppLink } = useDashboard();
-  if (app.activeVersion === null)
+  if (!isDeployed(app))
     return (
       <SchedulesLayout>
         <EmptyState
