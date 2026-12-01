@@ -7,6 +7,7 @@ import {
   type AccountConnectionState,
   type GetAccountConnection,
 } from "../contracts/account-connection.ts";
+import { OAuthAdditionalConnection } from "../contracts/oauth.ts";
 import type { Account } from "../contracts/account.ts";
 import type { AccountCheckWarning } from "../contracts/account-connection.ts";
 import type { ResourceLifecycle } from "../contracts/executor.ts";
@@ -52,7 +53,10 @@ export const readConnection = (db: Query, input: typeof GetAccountConnection.Typ
             ...(yield* recordedFailure(stored.failure)),
           }
         : stored;
-    return { ...row, target, state };
+    const additionalConnections = yield* Schema.decodeUnknownEffect(
+      Schema.Array(OAuthAdditionalConnection),
+    )(row.additionalTargets).pipe(Effect.mapError(() => new StorageError()));
+    return { ...row, target, state, additionalConnections };
   });
 export const lockConnection = (
   db: Query,
@@ -81,12 +85,9 @@ export const needsCheck: unique symbol = Symbol("needsCheck");
 export const wantsCheck = (newFormat: NewFormatAccounts | undefined, row: ConnectionRow) =>
   newFormat?.checkCredential !== undefined && row.target.format === "new";
 
-export const savedAfterCheck = <A, E, R, E2, R2>(
-  save: (
-    check: AccountCheckWarning | undefined,
-    checked: boolean,
-  ) => Effect.Effect<A | typeof needsCheck, E, R>,
-  check: Effect.Effect<AccountCheckWarning | undefined, E2, R2>,
+export const savedAfterCheck = <Check, A, E, R, E2, R2>(
+  save: (check: Check | undefined, checked: boolean) => Effect.Effect<A | typeof needsCheck, E, R>,
+  check: Effect.Effect<Check | undefined, E2, R2>,
 ): Effect.Effect<A, E | E2, R | R2> =>
   Effect.flatMap(save(undefined, false), (first) =>
     first !== needsCheck
