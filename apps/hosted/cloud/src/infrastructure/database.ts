@@ -24,6 +24,7 @@ import {
 } from "effect";
 import { developmentDatabase } from "./development.ts";
 import { cloudOrigin, roleHostsJobEnvironment, testStage, type TestStage } from "./stage.ts";
+import { testStageDatabaseFor } from "./apps-platform-setting.ts";
 import {
   postgresUrl,
   previewBranchSettings,
@@ -72,6 +73,7 @@ const preparedPreviewDatabase = (stage: TestStage) =>
           command: "node src/migrate.ts",
           env: {
             DATABASE_URL: preview.migrationUrl,
+            [testStageDatabaseFor]: stage.name,
             ...Option.match(settings, {
               onNone: () => ({}),
               onSome: (hash) => ({

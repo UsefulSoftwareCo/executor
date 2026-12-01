@@ -5,3 +5,4 @@ export {
   isBrowserAppImport,
   isServerUiImport,
 } from "./implementation/ui-build.ts";
+export { compileUiTailwind } from "./implementation/ui-tailwind.ts";

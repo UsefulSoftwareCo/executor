@@ -86,13 +86,15 @@ export const validateSelection = (
                 owner: account.owner,
               });
               if (reusable !== undefined) {
-                if (!bindingMatchesAccount(reusable, account)) return yield* invalid("app_bound");
+                if (!bindingMatchesAccount(reusable, account))
+                  return yield* new AccountNotFound({ account: account.id });
               } else {
                 const binding = yield* interactiveBinding(db, {
                   account: account.id,
                   owner: account.owner,
                 });
-                if (binding?.app !== app) return yield* invalid("app_bound");
+                if (binding?.app !== app)
+                  return yield* new AccountNotFound({ account: account.id });
               }
             }
             return account;

@@ -40,7 +40,11 @@ const Deployed = Schema.Struct({
   files: Schema.Array(Schema.Struct({ path: Schema.String, content: Schema.String })),
 });
 const Source = Schema.fromJsonString(
-  Schema.Struct({ files: Schema.Array(Schema.Struct({ path: Schema.String })) }),
+  Schema.Struct({
+    files: Schema.Array(
+      Schema.Struct({ path: Schema.String, content: Schema.optional(Schema.String) }),
+    ),
+  }),
 );
 const Committed = Schema.fromJsonString(
   Schema.Struct({
@@ -142,6 +146,9 @@ layer(TestLive, { excludeTestServices: true })("Local apps CLI", (it) => {
         yield* fs.writeFileString(`${source}/lib/label.ts`, 'export const label = "cli";\n');
         yield* fs.writeFileString(`${source}/node_modules/ignored/index.js`, "ignored\n");
         yield* fs.writeFileString(`${source}/.git/HEAD`, "ref: refs/heads/main\n");
+        const outside = yield* fs.makeTempDirectoryScoped({ prefix: "executor-apps-linked-" });
+        yield* fs.writeFileString(`${outside}/shared.ts`, 'export const shared = "linked";\n');
+        yield* fs.symlink(`${outside}/shared.ts`, `${source}/lib/shared.ts`);
         const created = yield* run(
           ["create", "--host", origin, "--name", "CLI directory source", "--files", source],
           true,
@@ -158,11 +165,16 @@ layer(TestLive, { excludeTestServices: true })("Local apps CLI", (it) => {
         );
         const read = yield* run(["source", "--host", origin, "--app", app.id], true);
         expect(read.code, read.stderr).toBe(0);
+        const readFiles = (yield* Schema.decodeUnknownEffect(Source)(read.stdout)).files;
+        expect(readFiles.map((file) => file.path).sort()).toEqual([
+          "index.ts",
+          "lib/label.ts",
+          "lib/shared.ts",
+        ]);
         expect(
-          (yield* Schema.decodeUnknownEffect(Source)(read.stdout)).files
-            .map((file) => file.path)
-            .sort(),
-        ).toEqual(["index.ts", "lib/label.ts"]);
+          readFiles.find((file) => file.path === "lib/shared.ts")?.content,
+          "a today's-format app's directory follows a link, as at the base",
+        ).toBe('export const shared = "linked";\n');
         const directory = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(Workspace))(
           read.stdout,
         );
@@ -297,6 +309,9 @@ layer(TestLive, { excludeTestServices: true })("Local apps CLI", (it) => {
         expect(withoutFiles.stderr).toContain("Missing required flag: --files");
         expect(withoutFiles.stdout).toContain(
           "a package.json whose dependencies.apps is the version executor apps framework prints",
+        );
+        expect(withoutFiles.stdout).toContain(
+          "for an app in the new format (apps 2 and later), the apps 2 version the app-authoring skill names",
         );
 
         const hello = yield* fs.makeTempDirectoryScoped({ prefix: "executor-apps-hello-" });

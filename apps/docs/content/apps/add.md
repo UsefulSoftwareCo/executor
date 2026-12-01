@@ -18,11 +18,15 @@ The dashboard **Add app** menu is the same on **Local**, **Self-host**, and **Cl
 ### 1. Browse app catalog
 
 1. On the **Apps** page, click **Add app** -> **Browse app catalog**.
-2. Filter with **Search apps…** and click **Add** on the app you want.
+2. Filter with **Search apps…** and click **Add** on the app you want. If you already have an app with that name, Executor opens the **Choose another name** dialog (*"You already have an app named \<name\>."*): enter a different **App name** and select **Add app**.
 3. Executor installs an editable copy of that app's source into your workspace (the button changes to **Open** once installed).
 4. If the app requires an account, follow account setup on **Local** or open the app's **Accounts** tab on **Self-host** and **Cloud** to connect it.
 
 By default, the catalog loads from `EXECUTOR_CATALOG_URL` (`https://catalog.executor.sh/index.json`). On **Local** and **Self-host**, operators can point `EXECUTOR_CATALOG_URL` at another catalog or disable it with `EXECUTOR_CATALOG_URL=off`.
+
+On Cloud or Self-host, use an MCP connection with the built-in [Executor app](/docs/apps/executor-app) and its linked managed API key to run the examples below. With an OAuth account, include `path: { organization: "<organization-id>" }` in both calls. Installing requires app-management access.
+
+Search the catalog with `tools.executor.organization.catalog({ query: { search: "gmail", limit: "20" } })` (pass `search` and `limit` to keep the result small), then install a matching entry ID with `tools.executor.apps.install({ body: { entry: "<entry-id>", name: "<app-name>" } })` and connect accounts through `appAccounts.userConnect` or `appAccounts.appConnect`. To add a remote MCP server not listed in the catalog, use `tools.executor.apps.importCustom`.
 
 ### 2. From an MCP server
 

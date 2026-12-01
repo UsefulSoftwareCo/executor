@@ -205,7 +205,7 @@ export const makeInteractiveAccounts = (
             row,
             account,
             lifecycle,
-            claimed.session.driver === undefined ? binding : undefined,
+            claimed.session.driver === undefined ? { interactive: binding } : undefined,
           );
           return { state: "connected" as const, account };
         }),

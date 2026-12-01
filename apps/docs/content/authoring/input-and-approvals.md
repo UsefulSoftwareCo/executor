@@ -17,7 +17,7 @@ Add `approval` to each operation that needs a rule, or wrap an imported router w
 Approval declarations and `ctx.elicit` code are identical across **Local**, **Self-host**, and **Cloud**. How an approval request is answered depends on where the tool runs:
 
 - **Dashboard Tools tab:** has its own before-run flow for tool approvals, such as `deleteArchive`.
-- **Interactive MCP connections:** handle both before-run approvals and mid-tool `ctx.elicit` forms according to the connection's approval mode (**In your browser**, **Through your agent** (`model`), **Native**, or **Automatic**; see [Choosing where approvals appear](/docs/mcp-clients#choosing-where-approvals-appear)).
+- **Interactive MCP connections:** handle both before-run approvals and mid-tool `ctx.elicit` forms according to the connection's approval mode (**In your browser**, **Through your agent** (`model`), **In your client** (`native`), or **Automatic**; see [Choosing where approvals appear](/docs/mcp-clients#choosing-where-approvals-appear)).
 - **Per-user schedules (`userCron`, `userInterval`):** can pause for before-run tool approvals on the [Approvals](/docs/approvals) page when configured for **Browser approvals**. The default **Skip approvals** accepts requests and preserves explicit denials.
 
 ### 1. Declare approval rules on queries and mutations
@@ -40,6 +40,14 @@ Call `ctx.elicit({ mode: "form", message, requestedSchema })` inside a tool hand
 - `requestedSchema` is a flat JSON Schema object (`type: "object"`) with `string` (including `enum`, `oneOf`, and `format: "email" | "uri" | "date" | "date-time"`), enumerated `array`, `number`, `integer`, or `boolean` properties.
 - Check `response.action`: `"accept"` carries validated values in `response.content`; if someone selects `"decline"` or `"cancel"`, the tool receives that action and your code decides how to finish.
 - Catch `ElicitationFailed` (exported from `apps`) when the host supplies no interactive delivery handler.
+
+### Interactive input in automations
+
+Schedules, webhooks, and workflows cannot prompt for input. The MCP adapter rejects valid upstream forms from these runs with `ElicitationFailed` (`reason: "unavailable"`).
+
+- A valid `ctx.elicit` request from a scheduled mutation rejects with `ElicitationFailed` (`reason: "unavailable"`), including under **Browser approvals**. That setting handles before-run approval. If the error escapes the mutation, the schedule run fails and its history records `ToolElicitationFailed`.
+- Webhook handlers `handle`, `register`, and `unregister` have no `ctx.elicit`.
+- The workflow body and `step.do` have no `ctx.elicit`. In a tool run through `step.runQuery` or `step.runMutation`, a valid call to `ctx.elicit` rejects as unavailable. If the error escapes the tool, the step reports an execution failure and can retry according to its retry policy.
 
 ## Example
 
@@ -155,7 +163,8 @@ Check `execution.value.error.message` for `ApprovalDenied`. You can also run `de
 - **MCP approval expiry:** MCP approval requests expire after 15 minutes.
 - **Mid-tool forms:** call `ctx.elicit` before or after a SQL transaction. A `ctx.sql.transaction` callback is synchronous. In **Automatic** mode, approval requests are accepted without a separate Executor prompt, while mid-tool forms still go through the agent.
 - **App-wide schedules:** mutations referenced by `appCron` or `appInterval` cannot declare an `approval` rule.
-- **Delivery modes and saved versions:** **Automatic** accepts app approval requests without a separate Executor prompt; **Through your agent** (`model`) accepts the decision from the client; **Native** sends forms to the client on `execute` and uses the client-approved path on `call` (Executor cannot verify a client confirmation happened); **In your browser** requires the credential owner's hosted browser session or a paired Local browser. A paused call can resume on its saved, retained version after a new deploy, and Executor rechecks the saved invocation and applicable access.
+- **Delivery modes.** **Automatic** accepts app approval requests without a separate Executor prompt. **Through your agent** (`model`) accepts the decision from the client. **In your client** requires an MCP client that supports form prompts. It sends prompts to the client on `execute` and uses the client-approved path on `call`. Executor cannot verify whether the client asked for confirmation. **In your browser** requires the credential owner's hosted browser session or a paired Local browser.
+- **Saved versions.** A paused call can resume on its saved version while that version is retained. Executor rechecks the saved invocation and applicable access.
 - **Declined tool approvals:** declining or cancelling a before-run approval prevents the tool call from running. An unhandled tool failure can end the program. Earlier external effects remain in place.
 - **Scope of approvals:** the app factory can run before the tool's approval rule. Skill `allowed-tools` metadata grants no permissions. Tool calls still use the connection's authorization and the tool's approval rule.
 - **App web UI calls:** a call from an app's own served web page fails if the tool's rule requests approval.

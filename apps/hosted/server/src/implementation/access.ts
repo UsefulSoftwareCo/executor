@@ -4,6 +4,7 @@ import {
   VersionNotFound,
   invocationAccounts,
   sameAccounts,
+  activeId,
 } from "@executor-js/sdk/core";
 import {
   requireAppAccess,
@@ -191,7 +192,7 @@ export const selectedVersion = (
 ) =>
   Effect.gen(function* () {
     const { app: current, linked } = yield* usableAppWithLinks(executor, owner, input.app);
-    if (input.version === undefined || input.version === current.activeVersion)
+    if (input.version === undefined || input.version === activeId(current))
       return yield* callerAccounts(current, linked);
     const retained = yield* executor.apps.version({
       owner,
@@ -209,10 +210,11 @@ export const pinnedActiveVersion = (
 ) =>
   Effect.gen(function* () {
     const { app, accounts } = selected;
-    if (version !== undefined && version !== app.activeVersion)
+    const active = activeId(app);
+    if (version !== undefined && version !== active)
       return yield* new VersionNotFound({ app: app.id, version });
-    if (app.activeVersion === null) return yield* new AppNotDeployed({ app: app.id });
-    return { version: app.activeVersion, accounts };
+    if (active === null) return yield* new AppNotDeployed({ app: app.id });
+    return { version: active, accounts };
   });
 export const selectedActiveVersion = (
   executor: Executor,
@@ -244,10 +246,11 @@ export const checkedToolCall = <E, R>(
 ) =>
   Effect.gen(function* () {
     const { app, accounts } = yield* selectedApp(executor, owner, input.app, read);
-    if (input.version !== undefined && input.version !== app.activeVersion)
+    const active = activeId(app);
+    if (input.version !== undefined && input.version !== active)
       return yield* new VersionNotFound({ app: app.id, version: input.version });
-    if (app.activeVersion === null) return yield* new AppNotDeployed({ app: app.id });
-    const version = app.activeVersion;
+    if (active === null) return yield* new AppNotDeployed({ app: app.id });
+    const version = active;
     const first = yield* check({ version, accounts });
     if (first.tool === undefined) return { version, accounts, kind: first.kind };
     const live = yield* callerAccounts(app);

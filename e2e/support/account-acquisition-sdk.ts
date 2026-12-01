@@ -66,7 +66,7 @@ Runtime.runMain(Effect.scoped(Effect.gen(function* () {
     accountRetiring: () => Ref.update(retireChecks, (n) => n + 1).pipe(Effect.andThen(Effect.fail(new StorageError()))),
   };
   const options: ExecutorOptions = {
-    database: storage, secret, blobs, git: nativeRepositories(path.join(directory, "repositories"), systemGit),
+    database: storage, secret, blobs, git: nativeRepositories(path.join(directory, "repositories"), systemGit, true),
     runtime: host.runtime, workflows: host.workflows, registry: memoryRegistry(), markdown: markdownRefusals, hooks,
   };
   const initial = yield* createExecutor(options).pipe(Effect.provide(NodeCrypto.layer));

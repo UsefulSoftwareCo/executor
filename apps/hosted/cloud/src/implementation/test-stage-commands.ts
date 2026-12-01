@@ -14,6 +14,10 @@ import {
 } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import {
+  appsPlatformRequested,
+  appsPlatformSetting,
+} from "../infrastructure/apps-platform-setting.ts";
 import { testStagePrefix } from "../infrastructure/stage.ts";
 import {
   canDeployTestStage,
@@ -47,6 +51,17 @@ const slug = Argument.String("slug").pipe(Argument.withSchema(TestStageSlug));
 const owner = Flag.String("owner").pipe(Flag.withSchema(Schema.NonEmptyString), Flag.optional);
 const json = Flag.Boolean("json").pipe(Flag.withDefault(false));
 const failure = (message: string) => new TestStageFailed({ message });
+const newFormatPlatformResources: ReadonlyArray<string> = [
+  "AppsBuilder",
+  "AppsCapabilities",
+  "AppsControl",
+  "AppsFiles",
+  "AppsHost",
+  "AppsHostAuth",
+  "AppsOutbound",
+  "AppsPlatform",
+  "AppsSettingsKey",
+];
 const revision = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   return yield* spawner.string(ChildProcess.make("git", ["rev-parse", "HEAD"])).pipe(
@@ -283,13 +298,32 @@ const operation = (name: "deploy" | "plan") =>
       noInput: Flag.Boolean("no-input").pipe(Flag.withDefault(false)),
       yes: Flag.Boolean("yes").pipe(Flag.withDefault(false)),
       ...(name === "deploy"
-        ? { noEvict: Flag.Boolean("no-evict").pipe(Flag.withDefault(false)) }
+        ? {
+            noEvict: Flag.Boolean("no-evict").pipe(Flag.withDefault(false)),
+            dropNewFormatApps: Flag.Boolean("drop-new-format-apps").pipe(Flag.withDefault(false)),
+          }
         : {}),
     },
     (input) =>
       withStageAdmin((admin) =>
         Effect.gen(function* () {
           yield* admin.lock(input.slug);
+          if (
+            name === "deploy" &&
+            !("dropNewFormatApps" in input && input.dropNewFormatApps === true) &&
+            !(yield* appsPlatformRequested.pipe(
+              Effect.mapError((rejected) => failure(rejected.message)),
+            ))
+          ) {
+            const records = yield* stageRecords(input.slug);
+            const held = records.fqns
+              .filter((fqn) => newFormatPlatformResources.includes(fqn))
+              .toSorted();
+            if (held.length > 0)
+              return yield* failure(
+                `test-${input.slug} holds new-format apps' platform (${held.join(", ")}): their databases, files, builds and the key their settings are encrypted under. Deploying it with ${appsPlatformSetting} off would delete all of that, so nothing was planned, reserved, deployed or destroyed. Deploy it with ${appsPlatformSetting}=true to keep them, or pass --drop-new-format-apps to delete them.`,
+              );
+          }
           if ((yield* admin.get(input.slug)) === undefined) {
             const existing = (yield* discoverTestStages).find((stage) => stage.slug === input.slug);
             if (existing !== undefined) yield* admin.observe(existing);
@@ -330,9 +364,18 @@ const operation = (name: "deploy" | "plan") =>
             evictions.length < needed
               ? `${input.slug} needs ${needed} test stage${needed === 1 ? "" : "s"} evicted to stay within ${testStageLimit}, but ${evictions.length === 0 ? "no other registered stage is" : `only ${evictions.length} other registered stage${evictions.length === 1 ? " is" : "s are"}`} a PR preview or temporary stage, and eviction keeps every other stage.`
               : undefined;
-          if ("noEvict" in input && input.noEvict === true && needed > 0)
+          const appsPlatform = yield* appsPlatformRequested.pipe(
+            Effect.mapError((rejected) => failure(rejected.message)),
+          );
+          const refusedBy =
+            "noEvict" in input && input.noEvict === true
+              ? "--no-evict refuses it"
+              : appsPlatform
+                ? `A deploy with ${appsPlatformSetting} on never evicts another stage`
+                : undefined;
+          if (refusedBy !== undefined && needed > 0)
             return yield* failure(
-              `Deploying ${input.slug} would evict ${evictions.length} test stage${evictions.length === 1 ? "" : "s"} ${kept === undefined ? `to stay within ${testStageLimit}` : `and still go past ${testStageLimit}`}${evictions.length === 0 ? "" : `: ${evictions.map((stage) => `${stage.slug} (${oneLine(stage.owner)})`).join(", ")}`}. --no-evict refuses it, so nothing was reserved, deployed or destroyed. Destroy test stages you own, then deploy again.`,
+              `Deploying ${input.slug} would evict ${evictions.length} test stage${evictions.length === 1 ? "" : "s"} ${kept === undefined ? `to stay within ${testStageLimit}` : `and still go past ${testStageLimit}`}${evictions.length === 0 ? "" : `: ${evictions.map((stage) => `${stage.slug} (${oneLine(stage.owner)})`).join(", ")}`}. ${refusedBy}, so nothing was reserved, deployed or destroyed. Destroy test stages you own, then deploy again.`,
             );
           const usage = existing === undefined ? yield* accountUsage : undefined;
           const limits = yield* accountLimits;
@@ -431,9 +474,22 @@ const operation = (name: "deploy" | "plan") =>
             const alchemy = (output: "inherit" | "pipe") =>
               ChildProcess.make(
                 "alchemy",
-                [name, ...(input.noInput ? ["--no-input"] : []), ...(input.yes ? ["--yes"] : [])],
+                [
+                  name,
+                  ...(input.noInput ? ["--no-input"] : []),
+                  ...(input.yes && name === "deploy" ? ["--yes"] : []),
+                ],
                 {
-                  env: { ...env, ...apps, [releaseRefusalReport]: report },
+                  env: {
+                    ...env,
+                    ...apps,
+                    ...(process.env.EXECUTOR_APPS_PLATFORM === "true"
+                      ? {
+                          NODE_OPTIONS: `--import=${path.resolve("scripts/apps-platform-loader.mjs")}`,
+                        }
+                      : {}),
+                    [releaseRefusalReport]: report,
+                  },
                   extendEnv: true,
                   stdin: "inherit",
                   stdout: output,

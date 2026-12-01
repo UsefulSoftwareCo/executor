@@ -42,6 +42,7 @@ import {
 } from "../support/desktop.ts";
 import { crashServer, type ServiceRegistration } from "../support/background-service.ts";
 import { scenarios } from "../test-plan.ts";
+import { readAppDirectory } from "../support/app-source.ts";
 
 const services = Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer);
 const onThisComputer = (name: string) => `${name} on this computer's Executor`;
@@ -2464,4 +2465,147 @@ it.live(scenarios.desktopAppDownloads.title, () =>
       ]);
     }),
   ).pipe(Effect.provide(services)),
+);
+
+const newFormatFiles = Effect.gen(function* () {
+  const files = yield* readAppDirectory("packages/apps-next/example");
+  const extra = [
+    {
+      path: "ui/vite.config.ts",
+      content:
+        'import react from "@vitejs/plugin-react"\nimport { defineConfig } from "vite"\n\nexport default defineConfig({ plugins: [react()], build: { rollupOptions: { input: ["index.html", "menubar.html"] } } })\n',
+    },
+    {
+      path: "ui/menubar.html",
+      content:
+        '<!doctype html><html><head><meta name="executor:menubar" content="width=360, height=240"><title>Menu</title></head><body><p id="menu">Notes menu</p></body></html>\n',
+    },
+    { path: "ui/public/icon.svg", content: icon },
+    {
+      path: "ui/src/desktop.ts",
+      content: [
+        'import { find } from "apps/desktop"',
+        'import { Effect, Option, Stream } from "effect"',
+        "",
+        "Effect.runFork(",
+        "  Effect.scoped(",
+        "    Effect.gen(function*() {",
+        "      const desktop = yield* find",
+        '      if (Option.isNone(desktop)) return void (document.body.dataset.desktop = "absent")',
+        '      const presses = yield* desktop.value.shortcut("CommandOrControl+Alt+N")',
+        '      document.body.dataset.desktop = "ready"',
+        "      yield* Stream.runForEach(presses, () =>",
+        "        Effect.sync(() => {",
+        "          document.body.dataset.pressed = String(Number(document.body.dataset.pressed ?? 0) + 1)",
+        "        })",
+        "      )",
+        "    })",
+        "  ).pipe(Effect.catch((error) => Effect.sync(() => { document.body.dataset.desktop = error._tag })))",
+        ")",
+        "",
+      ].join("\n"),
+    },
+  ];
+  return [
+    ...files
+      .filter((file) => !extra.some((replaced) => replaced.path === file.path))
+      .map((file) =>
+        file.path === "ui/src/main.tsx"
+          ? { ...file, content: `import "./desktop.ts"\n${file.content}` }
+          : file,
+      ),
+    ...extra,
+  ];
+});
+
+it.live(scenarios.desktopNewFormatApp.title, () =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const home = yield* desktopHome;
+      const files = yield* newFormatFiles;
+      const electron = yield* launchDesktop({ cwd: home.home, env: home.env, args: [] });
+      const dashboard = yield* dashboardOf(electron);
+      if (home.seen.length === 0) home.seen.push(yield* nextServer(home.data, []));
+      const name = appName();
+      const permissionTitle = `${name} permission`;
+      yield* watchDesktopShell(electron);
+      const response = yield* driver("deploy the new-format example with a menu bar and icon", () =>
+        dashboard.request.post(`${home.origin}/v1/apps/deploy`, {
+          headers: { authorization: `Bearer ${home.apiKey}` },
+          data: { owner: "local", name, files },
+          timeout: 180_000,
+        }),
+      );
+      expect(response.status(), yield* driver("deploy response", () => response.text())).toBe(200);
+      const { app: deployed } = yield* driver("read the deployed app", () => response.json()).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Deployed)),
+      );
+      const app = deployed.id;
+      const detail = yield* driver("read the app and its icon in the dashboard API", () =>
+        dashboard.evaluate(
+          (id) =>
+            Promise.all([
+              fetch(`/dashboard/api/apps/${id}`).then((reply) => reply.json()),
+              fetch(`/dashboard/api/apps/${id}/icon`).then((reply) =>
+                reply.text().then((text) => ({
+                  status: reply.status,
+                  type: reply.headers.get("content-type"),
+                  svg: text.startsWith("<svg"),
+                })),
+              ),
+            ]),
+          app,
+        ),
+      );
+      expect(detail[0]).toMatchObject({ uiMenuBar: true, uiIcon: true });
+      expect(detail[1]).toMatchObject({ status: 200, svg: true });
+      expect(detail[1].type).toContain("image/svg+xml");
+
+      yield* answerDialogs(electron, { [`Install ${name}`]: 0, [permissionTitle]: 0 });
+      expect((yield* host(dashboard, "install the app", "install", app)).ok).toBe(true);
+      expect(yield* host(dashboard, "open the app from the dashboard", "open", app)).toEqual({
+        ok: true,
+      });
+      const page = yield* appWindow(electron, app);
+      yield* driver("the app's own window shows its page", () =>
+        page.getByLabel("New note").waitFor({ timeout: 60_000 }),
+      );
+      expect(yield* nativeWindows(electron, app)).toMatchObject([{ title: name, path: "/" }]);
+      expect(yield* globals(page, "the app window has only the app bridge")).toEqual({
+        app: "object",
+        host: "undefined",
+      });
+
+      expect(
+        yield* eventually(
+          "the menu-bar item shows",
+          menuBarItems(electron),
+          (items) => items.length === 1,
+        ),
+      ).toEqual([name]);
+      yield* clickMenuBarItem(electron, name);
+      const popover = yield* appWindow(electron, app, "/_executor/menubar");
+      yield* driver("the popover shows the menu-bar page built at deploy", () =>
+        popover.locator("#menu").filter({ hasText: "Notes menu" }).waitFor({ timeout: 60_000 }),
+      );
+
+      yield* eventually(
+        "the page holds its shortcut through apps/desktop",
+        driver("read the page's desktop state", () =>
+          page.evaluate(() => document.body.dataset.desktop ?? ""),
+        ),
+        (state) => state !== "",
+      ).pipe(Effect.tap((state) => Effect.sync(() => expect(state).toBe("ready"))));
+      yield* pressShortcut(electron, "CommandOrControl+Alt+N");
+      expect(
+        yield* eventually(
+          "the press reaches the page's stream",
+          driver("read the presses", () =>
+            page.evaluate(() => document.body.dataset.pressed ?? ""),
+          ),
+          (pressed) => pressed !== "",
+        ),
+      ).toBe("1");
+    }).pipe(Effect.provide(services)),
+  ),
 );

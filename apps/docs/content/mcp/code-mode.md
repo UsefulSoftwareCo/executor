@@ -5,7 +5,7 @@ description: "Discover app tools with search and describe, invoke them directly 
 
 Executor's MCP endpoint gives agents four execution tools—`search`, `describe`, `call`, and `execute`—plus `skills` for app documentation and `resume` for paused approvals. Use `call` for one or a few direct tool invocations, and use **code mode** (`execute`) when one tool's output feeds the next call or when a large result needs to be filtered before entering the model's context window.
 
-- **Available on:** Local, Self-host, and Cloud (same tool semantics; on Cloud, the MCP session runs in a Cloudflare isolate with a shared 128 MB memory limit).
+- **Available on:** Local, Self-host, and Cloud.
 - **Prerequisites:** An active MCP connection, or the `executor` CLI (`npm i -g executor@2.0.0-beta.79`) targeting a server with at least one deployed app and its required accounts linked. With no `--host`, `EXECUTOR_HOST`, or remembered sign-in, CLI tool commands start and use Local; for Cloud run `executor login`, and for Self-host run `executor login --host "$EXECUTOR_ORIGIN"`.
 - **Main command (CLI):**
 
@@ -15,17 +15,33 @@ executor execute --code 'return await tools.search({ query: "apps" });'
 
 You'll know it worked when the JSON output has `status: "completed"` and `execution.ok: true`, with your program's return value in `execution.value` and call summaries in `execution.toolCalls`.
 
+## Code-mode limits at a glance
+
+`execute` runs in a JavaScript interpreter. It has no direct `fetch`, `process`, filesystem API, timers, or imports. Discover tools with `tools.search` and `tools.search.describe`, call authorized tools through `tools`, and return a value or log to the console. MCP clients cannot raise server budgets.
+
+| Limit | Default | Configurable / scope |
+| --- | --- | --- |
+| Program source size | 65,536 UTF-16 code units | Fixed (`execute` source) |
+| Tool calls per `execute` | 100 calls | Local via `EXECUTOR_MCP_MAX_TOOL_CALLS` |
+| Active execution timeout | 5 minutes (`300,000` ms) | Cooperative deadline for discovery and program work. Pauses for approval or input do not count. Local and Self-host can set `EXECUTOR_MCP_TIMEOUT_MS`. |
+| App Worker RPC value size | 32 MiB | Single value crossing app Worker RPC |
+| Cloud isolate memory | 128 MB shared | Shared Cloudflare isolate limit on Cloud |
+| MCP `search` and `tools.search` pages | Up to 10 matches by default, about 25,000 bytes per page | Set `limit` to request a different count. The first match can exceed the byte budget. Description previews use up to 200 UTF-16 code units and input-type previews use up to 1,000. |
+| MCP `describe` and `tools.search.describe` batches | 1–20 paths | Returns full descriptions and signatures for matching paths. |
+
+See [Limits](#limits) below for full overflow, cancellation, and restart behavior.
+
 ## Discovering tools with `search` and `describe`
 
 ### `search`
 
-`search` matches words against tool paths, descriptions, app names, account labels, router labels, and input names. Each page returns matching tools with their exact callable path (such as `tools.<app-slug>.<tool-name>` or bracket syntax like `tools["app-with-hyphens"].router.tool`), a description preview (up to 200 characters), and an input type preview (up to 1,000 characters, with `inputTruncated: true` when trimmed). Each app namespace and its linked user accounts appear once per page.
+`search` matches words against tool paths, descriptions, app names, account labels, router labels, and input names. Each page returns matching tools with their exact callable path (such as `tools.<app-slug>.<tool-name>` or bracket syntax like `tools["app-with-hyphens"].router.tool`), a description preview, and an input type preview (with `inputTruncated: true` when trimmed). Each app namespace and its linked user accounts appear once per page.
 
 Pass the returned `next` object as the entire input to fetch the next page; `next` is `null` on the final page. Search uses the current app versions and account scope and may reuse evaluated tool listings—run discovery again after a deploy or account-link change.
 
 ### `describe`
 
-Pass 1 to 20 exact tool paths from `search` to `describe` to retrieve complete descriptions, input types, and output types:
+Pass exact tool paths from `search` to `describe` to retrieve complete descriptions, input types, and output types:
 
 ```json
 { "paths": ["tools.executor.appManagement.list"] }
@@ -117,19 +133,8 @@ Check that the printed JSON has `status: "completed"`, `execution.ok: true`, and
 
 ## Limits
 
-MCP clients cannot raise server budgets. Local can configure `EXECUTOR_MCP_TIMEOUT_MS` and `EXECUTOR_MCP_MAX_TOOL_CALLS`; Self-host can configure `EXECUTOR_MCP_TIMEOUT_MS`:
+See the [limits table](#code-mode-limits-at-a-glance) for server budgets. The execution timeout keeps counting while any operation is still active, even when another operation is waiting for approval or input. Your client may time out earlier.
 
-| Limit | Default | Notes |
-| --- | --- | --- |
-| Program source size | 65,536 characters | Applies to `execute` source |
-| Tool calls per `execute` | 100 calls | Configurable on Local (`EXECUTOR_MCP_MAX_TOOL_CALLS`) |
-| Execution timeout | 5 minutes (`300,000` ms) of active work | Excludes time waiting for approval or input; configurable on Local and Self-host (`EXECUTOR_MCP_TIMEOUT_MS`); your client may give up earlier |
-| App Worker RPC value size | 32 MiB | Applies to a single value crossing app Worker RPC |
-| Cloud isolate memory | 128 MB shared | Cloudflare isolate limit (may be shared by Durable Objects); when Executor recognizes a reset due to that limit, it returns an error and the original result is lost |
-| `search` page budget | 10 matches / ~25,000 bytes | Approximate page budget excluding outer MCP envelope and `unavailableApps` (admits at least one match); descriptions trim to 200 chars and input types to 1,000 chars |
-| `describe` batch size | 1–20 paths | Extra paths must be split across calls |
-
-- **Interpreter boundary:** The `execute` JavaScript interpreter exposes no direct `fetch`, `process`, filesystem API, timers, or module loading. Programs can discover and invoke authorized app tools, return values, and capture console output; those tools can make external changes. The interpreter enforces source size and call count and uses a cooperative execution deadline inside the server process.
 - **No silent truncation on recognized overflows:** When Executor recognizes an RPC value-size or memory limit, it returns an error rather than a shortened tool value (separate from `search`'s explicit pagination and preview trimming).
 - **No restart recovery:** Restart loses an in-flight program. Error or cancellation leaves earlier external effects in place—check what earlier calls did before deciding whether to run the program again.
 

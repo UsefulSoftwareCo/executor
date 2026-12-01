@@ -1,3 +1,6 @@
+import { activeId } from "@executor-js/sdk";
+import type { ComponentType } from "react";
+import type { FailureProps, Query } from "@executor-js/ui/contracts/dashboard";
 import { AppResources } from "./app-resources.tsx";
 import { useState, type ReactNode } from "react";
 import { AppAccounts } from "./app-accounts.tsx";
@@ -42,7 +45,34 @@ import type { DashboardError } from "../../contracts/errors.ts";
 import { RenameApp } from "@executor-js/ui/dashboard/rename-app";
 import { CopyApp } from "@executor-js/ui/dashboard/copy-app";
 import { AppSettings } from "@executor-js/ui/dashboard/app-settings";
-import { AppDetailLayout } from "@executor-js/ui/dashboard/app-detail";
+import { AppSetupNotice } from "@executor-js/ui/dashboard/app-setup-notice";
+import { AppDetailLayout, newFormatSections } from "@executor-js/ui/dashboard/app-detail";
+import { AppRuns, AppRunsPreview, type RunDetailView } from "@executor-js/ui/dashboard/app-runs";
+import { AppCalls } from "@executor-js/ui/dashboard/app-calls";
+import {
+  AppHostAccounts,
+  AppHostOverviewAccounts,
+} from "@executor-js/ui/dashboard/app-host-accounts";
+import { AppHostSettings } from "@executor-js/ui/dashboard/app-host-settings";
+import {
+  callsAtom,
+  cancelRunAtom,
+  rerunRunAtom,
+  runAtom,
+  runControlKeys,
+  runsAtom,
+  traceAtom,
+  appAccountsAtom,
+  appPageKeys,
+  appSettingsAtom,
+  checkAccountAtom,
+  retryHookAtom,
+  checkSettingAtom,
+  connectAccountAtom,
+  linkAccountAtom,
+  setSettingAtom,
+  unlinkAccountAtom,
+} from "../../contracts/records.ts";
 import { DesktopAppActions, DesktopAppSection } from "@executor-js/ui/dashboard/desktop-app";
 import { AppTools } from "./app-tools.tsx";
 import { AppSource, AppVersions } from "./app-source.tsx";
@@ -66,7 +96,37 @@ const overviewToolsAtom = Atom.family((key: PreviewKey) =>
   ),
 );
 
-const appWideViews: ReadonlySet<AppView> = new Set(["settings", "versions", "source", "history"]);
+const appWideViews: ReadonlySet<AppView> = new Set([
+  "settings",
+  "versions",
+  "source",
+  "history",
+  "runs",
+  "calls",
+]);
+
+const RecordsFailure = Failure as unknown as ComponentType<FailureProps<unknown>>;
+
+function RunActions({ app, run }: { readonly app: AppId; readonly run: RunDetailView }) {
+  const cancel = useAtomSet(cancelRunAtom, { mode: "promise" });
+  const rerun = useAtomSet(rerunRunAtom, { mode: "promise" });
+  if (run.actions.length === 0) return null;
+  const params = { params: { app, run: run.run }, reactivityKeys: runControlKeys(app) };
+  return (
+    <div className="flex gap-2">
+      {run.actions.includes("cancel") && (
+        <Button variant="outline" size="sm" onClick={() => void cancel(params)}>
+          Cancel run
+        </Button>
+      )}
+      {run.actions.includes("rerun") && (
+        <Button variant="outline" size="sm" onClick={() => void rerun(params)}>
+          Run again
+        </Button>
+      )}
+    </div>
+  );
+}
 
 const withSummaries = (
   links: readonly AppAccountLink[],
@@ -84,9 +144,80 @@ const withSummaries = (
         ];
   });
 
+function NewFormatAccounts({ app }: { readonly app: AppId }) {
+  const navigate = useNavigate();
+  const connect = useAtomSet(connectAccountAtom, { mode: "promise" });
+  const link = useAtomSet(linkAccountAtom, { mode: "promise" });
+  const unlink = useAtomSet(unlinkAccountAtom, { mode: "promise" });
+  const check = useAtomSet(checkAccountAtom, { mode: "promise" });
+  const retryHook = useAtomSet(retryHookAtom, { mode: "promise" });
+  const keys = appPageKeys(app);
+  return (
+    <AppHostAccounts
+      accounts={appAccountsAtom(app)}
+      Failure={RecordsFailure}
+      canManage
+      manageReason=""
+      actions={{
+        connect: (name) =>
+          void connect({ params: { app, name }, reactivityKeys: keys }).then((started) =>
+            navigate({
+              to: "/connections/$connectionId",
+              params: { connectionId: started.connection },
+            }),
+          ),
+        link: (name, account) =>
+          link({ params: { app, name }, payload: { account }, reactivityKeys: keys }),
+        unlink: (name, userId, account) =>
+          unlink({
+            params: { app, name },
+            query: {
+              ...(userId === undefined ? {} : { userId }),
+              ...(account === undefined ? {} : { account }),
+            },
+            reactivityKeys: keys,
+          }),
+        check: (name, account) =>
+          check({ params: { app, name }, payload: { account }, reactivityKeys: keys }),
+        retryHook: (event) => retryHook({ params: { app, event }, reactivityKeys: keys }),
+      }}
+    />
+  );
+}
+
+function NewFormatSettings({ app }: { readonly app: AppId }) {
+  const save = useAtomSet(setSettingAtom, { mode: "promise" });
+  const check = useAtomSet(checkSettingAtom, { mode: "promise" });
+  const keys = appPageKeys(app);
+  return (
+    <AppHostSettings
+      settings={appSettingsAtom(app)}
+      Failure={RecordsFailure}
+      canManage
+      manageReason=""
+      actions={{
+        save: (name, value) =>
+          save({ params: { app, name }, payload: { value }, reactivityKeys: keys }),
+        check: (name) =>
+          check({ params: { app, name }, reactivityKeys: keys }).then((answer) =>
+            answer.ok ? answer.value : { status: "failed", message: "The app could not be asked." },
+          ),
+      }}
+    />
+  );
+}
+
+const noLinkRows = Atom.make(AsyncResult.success([]));
+const todaysLinks = <A extends ReadonlyArray<unknown>, E>(
+  atom: Query<A, E>,
+  newFormat: boolean,
+): Query<A, E> => (newFormat ? (noLinkRows as unknown as Query<A, E>) : atom);
+
+const newFormatViews: ReadonlySet<AppView> = new Set(["runs", "calls"]);
+
 export function AppDetailPage({
   id,
-  tab,
+  tab: requested,
   tool,
   overview,
 }: {
@@ -103,8 +234,14 @@ export function AppDetailPage({
   });
   usePreload(appAtom(id), appLinksAtom(id), userLinksAtom(id));
   const query = useQuery(appAtom(id));
-  const appLinks = useQuery(appLinksAtom(id));
-  const userLinks = useQuery(userLinksAtom(id));
+  const newFormat = Option.isSome(query.data) && query.data.value.format === "next";
+  const tab = newFormat || !newFormatViews.has(requested) ? requested : "overview";
+  const waitingForSetup =
+    Option.isSome(query.data) &&
+    query.data.value.needsSetup !== null &&
+    query.data.value.needsSetup !== undefined;
+  const appLinks = useQuery(todaysLinks(appLinksAtom(id), newFormat));
+  const userLinks = useQuery(todaysLinks(userLinksAtom(id), newFormat));
   const app = Option.isSome(query.data)
     ? query.data.value.app
     : overview.apps.find((item) => item.id === id);
@@ -128,6 +265,9 @@ export function AppDetailPage({
       key={id}
       app={app}
       view={tab}
+      {...(Option.isSome(query.data) && query.data.value.format === "next"
+        ? { shown: newFormatSections }
+        : {})}
       canInspectSource
       back={
         <Link to="/apps" aria-label="Back to apps">
@@ -164,6 +304,12 @@ export function AppDetailPage({
         )
       }
     >
+      {Option.isSome(query.data) && query.data.value.needsSetup && (
+        <AppSetupNotice
+          message={query.data.value.needsSetup.message}
+          settings={query.data.value.needsSetup.settings}
+        />
+      )}
       {appWideViews.has(tab) ? (
         <QueryResult
           result={query.result}
@@ -177,20 +323,22 @@ export function AppDetailPage({
                 <AppSettings
                   app={current.app}
                   copyAction={
-                    <CopyApp
-                      key={current.app.id}
-                      Failure={Failure}
-                      app={current.app}
-                      atoms={appManagement}
-                      onApp={acknowledgeApp}
-                      onCopied={(copy) =>
-                        navigate({
-                          to: "/apps/$appId",
-                          params: { appId: copy.id },
-                          search: { view: "source" },
-                        })
-                      }
-                    />
+                    current.format !== "next" && (
+                      <CopyApp
+                        key={current.app.id}
+                        Failure={Failure}
+                        app={current.app}
+                        atoms={appManagement}
+                        onApp={acknowledgeApp}
+                        onCopied={(copy) =>
+                          navigate({
+                            to: "/apps/$appId",
+                            params: { appId: copy.id },
+                            search: { view: "source" },
+                          })
+                        }
+                      />
+                    )
                   }
                   renameAction={current.canDelete && <AppRename app={current.app} />}
                   deleteAction={
@@ -203,12 +351,33 @@ export function AppDetailPage({
                     )
                   }
                   notice={
-                    !current.canDelete &&
-                    "This app is managed by Executor and cannot be renamed or deleted."
+                    !current.canDelete
+                      ? "This app is managed by Executor and cannot be renamed or deleted."
+                      : current.format === "next" &&
+                        "Copying an app built with apps 2 or later is not supported yet."
                   }
                 >
+                  {current.format === "next" && <NewFormatSettings app={id} />}
                   <DesktopAppSection app={current.app.id} uiReady={current.uiUrl !== null} />
                 </AppSettings>
+              );
+            if (tab === "runs")
+              return (
+                <AppRuns
+                  runs={runsAtom(id)}
+                  detail={(run) => runAtom(id, run)}
+                  actions={(run) => <RunActions app={id} run={run} />}
+                  Failure={RecordsFailure}
+                  people={{ nameOf: (user) => (user === "local" ? "You" : undefined) }}
+                />
+              );
+            if (tab === "calls")
+              return (
+                <AppCalls
+                  calls={callsAtom(id)}
+                  trace={(trace) => traceAtom(id, trace)}
+                  Failure={RecordsFailure}
+                />
               );
             if (tab === "versions") return <AppVersions data={current} />;
             return <AppSource data={current} view={tab === "history" ? "history" : "source"} />;
@@ -235,7 +404,7 @@ export function AppDetailPage({
               user: withSummaries(userRows, overview.accounts),
             };
             const requirements = requirementAccounts(current.app, linked);
-            const version = String(current.app.activeVersion);
+            const version = String(activeId(current.app));
             const ready = missingRequirements(requirements).length === 0;
             const gate = (children: ReactNode) =>
               ready
@@ -290,44 +459,66 @@ export function AppDetailPage({
                     <AppOverviewEntries
                       app={current.app}
                       bindings={appBrowserBindings(current.app)}
+                      {...(current.format === "next" ? { workflowsView: "runs" as const } : {})}
                       workflows={
-                        <AppWorkflowPreview
-                          empty={previewEmpty}
-                          Failure={Failure}
-                          sources={
-                            ready
-                              ? [
-                                  {
-                                    key: version,
-                                    query: appBrowserBindings(current.app).workflows,
-                                  },
-                                ]
-                              : []
-                          }
-                        />
+                        current.format === "next" ? (
+                          <AppRunsPreview runs={runsAtom(id)} Failure={RecordsFailure} />
+                        ) : (
+                          <AppWorkflowPreview
+                            empty={previewEmpty}
+                            Failure={Failure}
+                            sources={
+                              ready
+                                ? [
+                                    {
+                                      key: version,
+                                      query: appBrowserBindings(current.app).workflows,
+                                    },
+                                  ]
+                                : []
+                            }
+                          />
+                        )
                       }
                       Failure={Failure}
                     />
                   }
-                  accounts={<AppOverviewAccounts app={current.app} requirements={requirements} />}
+                  accounts={
+                    current.format === "next" ? (
+                      <AppHostOverviewAccounts
+                        accounts={appAccountsAtom(id)}
+                        Failure={RecordsFailure}
+                      />
+                    ) : (
+                      <AppOverviewAccounts app={current.app} requirements={requirements} />
+                    )
+                  }
                   tools={
                     <AppOverviewTools
                       app={current.app}
                       Failure={Failure}
-                      empty={previewEmpty}
+                      empty={
+                        waitingForSetup ? (
+                          <p className="py-5 text-sm text-muted-foreground">
+                            Its tools are listed once the settings it waits for are set.
+                          </p>
+                        ) : (
+                          previewEmpty
+                        )
+                      }
                       accountsNeeded={
                         emptyManyRequirements(requirements).length === requirements.length &&
                         requirements.length > 0
                       }
                       sources={
-                        ready
+                        ready && !waitingForSetup
                           ? [
                               {
                                 key: version,
                                 query: overviewToolsAtom(
                                   new PreviewKey({
                                     app: id,
-                                    version: current.app.activeVersion,
+                                    version: activeId(current.app),
                                   }),
                                 ),
                               },
@@ -347,6 +538,7 @@ export function AppDetailPage({
                   }
                 />
               );
+            if (current.format === "next") return <NewFormatAccounts app={id} />;
             return (
               <div className="max-w-3xl space-y-4 p-5 max-[740px]:p-4">
                 <AppAccounts

@@ -1,0 +1,50 @@
+/*
+ * apps/theme.css: Executor's look, as CSS custom properties, so an app's page
+ * sits beside Executor's own pages without effort. Tokens only: no reset, no
+ * classes, nothing that depends on a framework. Import it once in the page's
+ * entry (`import "apps/theme.css"`) and use the variables, or map them into
+ * your framework's theme (Tailwind's `@theme`, for one).
+ *
+ * The values follow Executor's dashboard (packages/ui globals.css), light and
+ * dark from the person's system setting.
+ */
+:root {
+  color-scheme: light;
+  --executor-font-sans: "Geist", ui-sans-serif, system-ui, sans-serif;
+  --executor-font-mono: "Geist Mono", ui-monospace, "SF Mono", Menlo, monospace;
+  --executor-radius-sm: 5px;
+  --executor-radius-md: 6px;
+  --executor-radius-lg: 8px;
+  --executor-background: #fff;
+  --executor-foreground: #111;
+  --executor-primary: #0a0a0a;
+  --executor-primary-foreground: #fff;
+  --executor-surface: #fafafa;
+  --executor-muted: #666;
+  --executor-accent: #0a0a0a;
+  --executor-hover: #f5f5f5;
+  --executor-destructive: #b4261a;
+  --executor-warning: #99651a;
+  --executor-border: #eaeaea;
+  --executor-input: #d4d4d4;
+  --executor-ring: #888;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --executor-background: #0a0a0a;
+    --executor-foreground: #ededed;
+    --executor-primary: #fff;
+    --executor-primary-foreground: #0a0a0a;
+    --executor-surface: #111;
+    --executor-muted: #9a9a9a;
+    --executor-accent: #fff;
+    --executor-hover: #1a1a1a;
+    --executor-destructive: #e0726a;
+    --executor-warning: #d6aa65;
+    --executor-border: #242424;
+    --executor-input: #333;
+    --executor-ring: #777;
+  }
+}

@@ -52,7 +52,16 @@ import {
   completeProductBootstrap,
 } from "./implementation/workerd/storage-migration.ts";
 import { endsWithRequest } from "./implementation/workerd/request-lifetime.ts";
+import { type AppsHostBindings, workerdAppsHost } from "./implementation/workerd/apps-host.ts";
+import {
+  selfHostAppAddress,
+  selfHostAppsHost,
+  selfHostMcpExtension,
+} from "./implementation/apps-host.ts";
+import { McpBackendExtension } from "@executor-js/hosted-server";
+import { SqlClient } from "effect/sql";
 import skills from "executor:skills";
+import newFormatReference from "executor:new-format-reference";
 import dashboard from "executor:dashboard";
 import pgliteWasmModule from "executor:pglite.wasm";
 import initdbWasmModule from "executor:initdb.wasm";
@@ -60,6 +69,7 @@ import pgliteData from "executor:pglite.data";
 
 interface ProductStub {
   fetch(request: Request): Promise<Response>;
+  appsHostControl(request: Request): Promise<Response>;
   workflow(request: Request): Promise<Response>;
   exportDatabase(): Promise<Response>;
 }
@@ -74,7 +84,24 @@ interface Environment {
   readonly COLLECTOR: HttpBinding;
   readonly SELF: HttpBinding;
   readonly APPS: Fetcher;
+  readonly APPS_HOST?: HttpBinding;
+  readonly APPS_HOST_DATA?: HttpBinding;
+  readonly APPS_HOST_SHIPPED?: HttpBinding;
+  readonly APPS_HOST_AUTH?: string;
 }
+
+const appsHostBindings = (env: Environment): AppsHostBindings | undefined =>
+  env.APPS_HOST === undefined ||
+  env.APPS_HOST_DATA === undefined ||
+  env.APPS_HOST_SHIPPED === undefined ||
+  env.APPS_HOST_AUTH === undefined
+    ? undefined
+    : {
+        APPS_HOST: env.APPS_HOST,
+        APPS_HOST_DATA: env.APPS_HOST_DATA,
+        APPS_HOST_SHIPPED: env.APPS_HOST_SHIPPED,
+        APPS_HOST_AUTH: env.APPS_HOST_AUTH,
+      };
 
 class HostConfigurationUnavailable extends Schema.TaggedError<HostConfigurationUnavailable>()(
   "HostConfigurationUnavailable",
@@ -127,6 +154,7 @@ const prepare = (state: DurableObjectState, env: Environment) =>
         fetch: async (_request: Request) => new Response(null, { status: 503 }),
         workflow: async (_request: Request) => new Response(null, { status: 503 }),
         exportDatabase,
+        appsHostControl: async (_request: Request) => new Response(null, { status: 503 }),
       };
     const telemetry = yield* telemetryConfig("executor-selfhost");
     const common = yield* Layer.build(
@@ -158,17 +186,36 @@ const prepare = (state: DurableObjectState, env: Environment) =>
         }),
       };
       const blobs = bindingBlobStore(env.BLOBS);
+      const bound = appsHostBindings(env);
+      const appsHost = bound === undefined ? undefined : yield* workerdAppsHost(bound);
       const directory = yield* Config.NonEmptyString("EXECUTOR_REPOSITORIES_DIR");
       const services = yield* Layer.build(
-        selfHostExecutorServices(egress, () =>
-          Effect.gen(function* () {
-            const host = yield* bindingWorkerdApps({
-              binding: env.APPS,
-              authorization: "service-binding",
-              blobs,
-            });
-            return { ...host, blobs, repositories: bindingRepositories(env.NATIVE, directory) };
-          }),
+        Layer.merge(
+          selfHostExecutorServices(
+            egress,
+            () =>
+              Effect.gen(function* () {
+                const host = yield* bindingWorkerdApps({
+                  binding: env.APPS,
+                  authorization: "service-binding",
+                  blobs,
+                });
+                return {
+                  ...host,
+                  blobs,
+                  repositories: bindingRepositories(env.NATIVE, directory, appsHost !== undefined),
+                };
+              }),
+            appsHost === undefined
+              ? undefined
+              : selfHostAppsHost(Effect.succeed(appsHost.platform)),
+          ),
+          appsHost === undefined
+            ? Layer.empty
+            : Layer.effect(
+                McpBackendExtension,
+                Effect.map(SqlClient.SqlClient, selfHostMcpExtension),
+              ),
         ),
       );
       const routes = yield* selfHostRouteMap({
@@ -176,6 +223,8 @@ const prepare = (state: DurableObjectState, env: Environment) =>
         egress,
         executorServices: Layer.succeedContext(services),
         dashboard: bindingDashboard(env.DASHBOARD, dashboard),
+        appsHost: appsHost === undefined ? undefined : selfHostAppAddress,
+        newFormatReference: appsHost === undefined ? undefined : newFormatReference,
         updateCheckStore: {
           location: `the product's storage under the data volume's product directory, key "${updateCheckKey}"`,
           read: Effect.promise(() => state.storage.get<string>(updateCheckKey)).pipe(
@@ -216,6 +265,10 @@ const prepare = (state: DurableObjectState, env: Environment) =>
           workflow,
         ),
         exportDatabase,
+        appsHostControl:
+          appsHost === undefined
+            ? async (_request: Request) => new Response(null, { status: 404 })
+            : appsHost.control,
       };
     }).pipe(Effect.provideContext(common));
   });
@@ -284,6 +337,9 @@ export class ExecutorProduct extends DurableObject<Environment> implements Produ
   async exportDatabase(): Promise<Response> {
     return (await this.#product()).exportDatabase();
   }
+  async appsHostControl(request: Request): Promise<Response> {
+    return (await this.#product()).appsHostControl(request);
+  }
   async alarm(): Promise<void> {
     await this.#product();
     await this.#state.storage.setAlarm(Date.now() + 30_000);
@@ -302,6 +358,12 @@ export class SelfOrigin extends WorkerEntrypoint<Environment> {
     internal.headers.set("x-executor-client-ip", "127.0.0.1");
     internal.headers.delete(hostProbeHeader);
     return this.env.PRODUCT.getByName("product").fetch(internal);
+  }
+}
+
+export class AppsHostControl extends WorkerEntrypoint<Environment> {
+  async fetch(request: Request): Promise<Response> {
+    return this.env.PRODUCT.getByName("product").appsHostControl(request);
   }
 }
 

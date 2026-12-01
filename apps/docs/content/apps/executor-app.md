@@ -18,17 +18,23 @@ The app exposes management tools and skills on all targets, while authentication
 ### Cloud and Self-host
 
 - **Managed API key:** on Cloud and Self-host, Executor automatically creates and links a managed API key named `Executor app (created automatically)` for eligible organization owners and admins (on Cloud, verified email is also required; Self-host does not require email verification). The key is scoped to that user and organization and checked against their role. With that account linked on the default **Executor** app, Executor injects the organization header and path parameter default automatically so callers do not need to pass the organization ID manually.
-- **Automatic key renewal:** after an upstream HTTP 401, Executor can replace a revoked managed API key if the account is still the caller's managed link on the default **Executor** app and the caller is still eligible. The failed tool call returns an `AppProviderFailed` error carrying `credentialsRenewed: true` if replacement succeeded. Review the failure before deciding whether to retry—Executor leaves the failed call for the caller to retry and never replays it automatically.
+- **Automatic key renewal.** After an HTTP `401`, Executor can replace an eligible managed key if the old key record is gone and the account still matches the managed link. If a failed call reports that access was restored, check for earlier effects before deciding whether to retry.
 - **Tools available:** covers `apps`, `appAccounts`, `accounts`, `skills`, `tools`, `schedules`, `webhooks`, `workflows`, `appData`, `organization`, `groups`, `oauthClients`, `mcpConnections`, `toolCalls`, `context.get` (returns your current `organization`, `slug`, `role`, and `gitOrigins`), and `feedback.submit`.
 
 ### Local
 
-- **Local API key link:** Local Executor installs the built-in app under its internal `executor-local` owner and links a local API key and `baseUrl` automatically so tools call the local management API without OAuth setup.
+- **Local API key link.** Local Executor links the built-in app to its Local API key automatically.
 - **Tools available:** covers `apps`, `appAccounts`, `accounts`, `accountConnections`, `skills`, `tools`, `schedules`, `webhooks`, `appWorkflows`, `appWorkflowRuns`, `webhookLinks`, `appManagement` (`create`, `deploy`, `source`, `history`, `git`, `commit`, `copy`, `catalog`), `framework.release`, and `feedback.submit`. To install from the official catalog on Local, use **Add app** -> **Browse app catalog**. For an app published in the public registry, use `executor apps install` with the published package name and commit.
 
 ### Sending feedback with `feedback.submit`
 
-`feedback.submit` sends your feedback text to Executor's product analytics pipeline and reports acceptance after ingestion. On Cloud, the event includes your user and organization IDs. Keep credentials, personal data, and private business data out of the message. The tool returns `FeedbackDisabled` when product analytics are off, or `FeedbackUnavailable` if ingestion fails.
+`feedback.submit` sends your feedback to Executor’s product analytics endpoint and reports acceptance when the endpoint returns success. On Cloud, the event includes your user and organization IDs. Keep credentials, personal data, and private business data out of the message.
+
+## What it can change, and approvals
+
+The built-in Executor app’s management tools run without their own Executor approval prompt. When the connection allows the tool and the linked Executor credential permits the action, an agent can deploy app code, delete apps or saved accounts, unlink accounts, remove webhooks, change schedules, and terminate workflow runs.
+
+Use a [scoped connection](/docs/mcp/scoped-connections) to omit the **Executor** app, choose **Read-only tools**, or select **Specific tools**. On Cloud and Self-host, leave `tools.call` out if the connection needs to limit which other apps or tools the agent can invoke. `tools.call` uses the linked Executor credential’s permissions for the target call and returns an error if the target tool requires approval.
 
 ## Example
 
@@ -49,16 +55,22 @@ const matches = await tools.executor.organization.catalog({
 return { organization: context.slug, role: context.role, matches };
 ```
 
+To install a match from `organization.catalog`, pass its entry `id` and desired app name to `tools.executor.apps.install({ body: { entry: "<entry-id>", name: "<app-name>" } })`, then connect any required account with `appAccounts.userConnect` or `appAccounts.appConnect`.
+
 ## Limits
 
+- **Browser actions.** Use the dashboard to answer browser approvals, including approvals for Local scheduled runs, and to create, edit, or revoke scoped MCP connections. Complete browser-based webhook setup in the browser. On Cloud, use the dashboard to start organization or user account deletion.
+- **Local protection.** The management API blocks deleting or renaming the built-in Executor app and editing or deleting its managed account.
+- **Deletion.** Stop the app’s webhooks and finish or terminate its queued or running workflows before deleting an app. Unlink a saved account from **App accounts** before deleting it. Webhooks that depend on the account and workflow runs that have it pinned can also block deletion.
+- **Account reads.** Account lists, details, and connection status omit saved credential fields and OAuth tokens.
 - **Managed key eligibility:** automatic provisioning and renewal of the managed API key apply only to organization owners and admins (with verified email required on Cloud).
-- **No automatic replay on key renewal:** when a revoked managed API key is automatically renewed after an upstream 401 on Cloud or Self-host, the failed call returns `AppProviderFailed` with `credentialsRenewed: true` and is not replayed automatically because earlier steps may have had side effects.
 - **Manual API keys are not auto-renewed:** if you linked a personal access token yourself, create its replacement on the **Tokens** page, then open the **Executor** app's **Accounts** tab and connect the replacement token for your organization.
-- **Feedback requires analytics:** `feedback.submit` returns `FeedbackDisabled` when product analytics are disabled on Local or Self-host (for example with `DO_NOT_TRACK=1` or `EXECUTOR_DISABLE_ANALYTICS=1` set before startup), and `FeedbackUnavailable` if ingestion is unavailable.
-- **Browser-only endpoints excluded from OAuth:** endpoints marked browser-session-only (such as `/api/viewer` and `/api/catalog`) are not callable with OAuth credentials; use `organization.catalog` for OAuth-accessible catalog lookups.
+- **Feedback requires analytics.** On Local or Self-host, you can turn analytics off by setting `DO_NOT_TRACK=1` or `EXECUTOR_DISABLE_ANALYTICS=1` before startup.
 
 ## Related
 
+- [Scoped connections](/docs/mcp/scoped-connections)
+- [Approvals](/docs/approvals)
 - [Skills](/docs/skills)
 - [Add an app](/docs/apps/add)
 - [Personal access tokens](/docs/api-keys)

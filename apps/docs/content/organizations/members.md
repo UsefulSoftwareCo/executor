@@ -19,9 +19,26 @@ Every member holds one role:
 | --- | --- |
 | **Member** (`member`) | Create apps, connect their own accounts, use apps they created or that are shared with them, and manage apps they created. |
 | **Admin** (`admin`) | Everything a member can do, plus invite and remove members, change member roles between **Member** and **Admin**, manage groups, manage OAuth clients, view organization-wide activity, manage app access and editable apps, publish apps on Cloud (when the app has editable source), and manage Cloud billing. |
-| **Owner** (`owner`) | Everything an admin can do, plus delete the organization on Cloud. |
+| **Owner** (`owner`) | Everything an admin can do, plus preview and start organization deletion on Cloud. |
 
-Roles control management access, not which tools someone can call or whose accounts they can use. Owners and admins can manage app access (including private apps), while whether they can run an app's tools depends on its audience. Personal account management checks who connected the account, including for admins. An app can also use app-scoped accounts linked by an editor.
+Roles control management access, not which tools someone can call or whose accounts they can use. Owners and admins can manage app access (including private apps), while whether they can run an app's tools depends on its audience.
+
+### Organization ownership cannot be transferred
+
+- On Cloud, you can’t transfer the **Owner** role to another member. The **Members** page prevents you from demoting or removing an owner.
+- Make a teammate an **Admin** to hand off day-to-day management and billing.
+- Only an **Owner** can preview organization deletion or start it directly. Starting it directly requires a signed-in browser.
+- If you’re the only owner of an organization with other members, start deleting that organization before deleting your Executor account. Deleting your Executor account also starts background deletion of any organization where you were the only member.
+
+If another person must own a Cloud organization, have them create one, invite the team, redeploy apps and reconnect accounts there.
+
+### Connected account visibility
+
+On Cloud and Self-host, the **Accounts** page and an app's **Your accounts** list show only accounts you own. Renaming, reconnecting, or disconnecting a saved account requires account ownership, even for organization owners and admins. In **Activity**, other members' accounts appear as **Personal account**, and search skips their account names. People with read access to an app can see metadata for its **App accounts** links through the API. People who can edit the app can remove those links.
+
+Owners and admins see organization-wide call metadata in **Activity**.
+
+Link metadata includes saved health when available. App editors can also see any saved provider identity. The dashboard's **Accounts** tab requires permission to use the app. Authorized tool calls can use app-wide linked accounts.
 
 ## Invite a member
 
@@ -71,7 +88,7 @@ On **Cloud**, organizations on the **Free** plan can have up to **3 members** (s
 Once an organization on the Free plan has 3 members:
 
 - Clicking **Add member** or **Resend** opens the **Member limit reached** dialog with an **Upgrade plan** button linking to **Billing** (`/org/<slug>/billing`).
-- At the Free limit, an owner or admin's direct invite request returns `403 ORGANIZATION_MEMBERSHIP_LIMIT_REACHED`. The invited person must use the matching email. Acceptance also checks the member limit.
+- At the Free limit, Executor rejects additional invites from owners and admins. The invited person must use the matching email. Acceptance also checks the member limit.
 
 Active or trialing **Team** and **Enterprise** plans lift the Free membership cap.
 
@@ -92,11 +109,10 @@ curl "$EXECUTOR_API_ORIGIN/api/organizations/$ORG_ID/access" \
 
 The response returns your `organization` ID, current `role` (`owner`, `admin`, or `member`), and `owner` (an internal Executor storage owner reference derived from the organization).
 
-After removing a member, Executor revokes their personal access tokens scoped to this organization: requests with a revoked token return `401`. Requests that target the organization with a still-valid browser session or **Full account** token return `403`. An MCP connection authorized for the organization also loses access.
+After removing a member, Executor revokes their personal access tokens scoped to this organization. The former member also loses access to the organization through browser sessions, **Full account** tokens, and MCP connections.
 
 ## Limits
 
-- **Owner rows cannot be edited here:** You cannot demote or remove an organization **owner** from the **Members** list.
 - **No self-removal:** Admins cannot remove themselves from the **Members** list (`You cannot remove yourself here.`).
 - **Pending invitations are tied to their inviter:** If an admin is demoted to **Member** or removed from the organization, Executor automatically cancels pending invitations currently attributed to them (resending an invitation can reassign its inviter).
 - **Invited email match:** Accepting an invitation checks that the email matches the invited address (case-insensitively). On Self-host, a new recipient can register and accept in one step through **Join with this invitation**.

@@ -1,4 +1,5 @@
 import { sourceDisplay, sourceDisplayFile } from "./implementation/source-display.ts";
+import { newFormatDeployFacts } from "@executor-js/sdk/core";
 import {
   AppAccessDenied,
   AppIdentity,
@@ -11,6 +12,7 @@ export {
   frameworkDocumentation,
   frameworkHandlers,
   frameworkRoutes,
+  newFormatFrameworkDocumentation,
 } from "./implementation/framework.ts";
 import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -278,6 +280,11 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
           return {
             app: yield* projectApp(host, deployed.app, identity),
             version: deployed.version,
+            ...(deployed.accountChanges === undefined
+              ? deployed.warnings === undefined
+                ? {}
+                : { warnings: deployed.warnings }
+              : newFormatDeployFacts(deployed)),
           };
         }),
       )

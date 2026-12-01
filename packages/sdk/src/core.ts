@@ -1,17 +1,22 @@
 export * from "./contracts/index.ts";
 export { createExecutor, createRemoteExecutor } from "./implementation/create.ts";
+export { compiledFileFailure } from "./implementation/worker-compiled-files.ts";
+export { versionBuildFailed } from "./implementation/apps.ts";
 export { httpEventSender } from "./implementation/event-sender.ts";
 export { makeDeclarationCache } from "./implementation/declarations.ts";
 export { declarationConfig } from "./implementation/declaration-config.ts";
 export { evaluatedDeclarations } from "./implementation/evaluated-declarations.ts";
 export { executorHandlers } from "./implementation/handlers.ts";
+export { DescribedAppList, shownApp } from "./implementation/shown-app.ts";
 export { rejectRequest, requestRejections } from "./implementation/request-rejection.ts";
 export { probeOAuthChallenge } from "./implementation/oauth-probe.ts";
+export { setupHelp, setupHelpProblems } from "./implementation/help-text.ts";
 export { withExecutorUserAgent } from "./implementation/user-agent.ts";
 export { discoverResourceOAuth } from "./implementation/oauth-protocol.ts";
 export { bearerChallenge, bearerResourceMetadata } from "./implementation/oauth-challenge.ts";
 export { subscribeAppQuery } from "./implementation/live.ts";
 export { toolCallSpan } from "./implementation/tool-call-overhead.ts";
+export { toolSearchIndex, toolSearchIndexAt } from "./implementation/tool-search.ts";
 export {
   plainAccount,
   invocationAccounts,
@@ -38,6 +43,7 @@ export {
 } from "./implementation/account-acquisition-adapter.ts";
 
 export { aesGcmCredentials } from "./implementation/credentials.ts";
+export { identifyProvider } from "./implementation/provider.ts";
 export { remoteRegistry } from "./implementation/remote-registry.ts";
 export {
   packageNameFromRevision,
