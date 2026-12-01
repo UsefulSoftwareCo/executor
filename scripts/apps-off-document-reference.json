@@ -28,6 +28,7 @@
         "get /v1/account-connections/{connection}",
         "get /v1/apps",
         "get /v1/apps/{app}",
+        "get /v1/providers",
         "patch /v1/apps/{app}/name",
         "post /account-connect/api/apps/{app}/accounts/app/{requirement}/connections",
         "post /account-connect/api/apps/{app}/accounts/user/{requirement}/connections",
@@ -46,7 +47,7 @@
         "put /dashboard/api/apps/{app}/accounts/user/{requirement}/{account}",
         "delete /v1/apps/{app}"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); get /v1/providers clarifies that provider display text belongs to the last deployed version while connect forms use each app version's wording",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -960,7 +961,7 @@
         "get /v1/account-health": "47af29391ce45172211e07e33af2a010778de702a3594d1ea8b3252acfaab523",
         "get /v1/accounts": "30b18ec8e12fc0e40d293f186820adfeb23ee06ecc13c0a8a3d75e3cb84e56d3",
         "get /v1/accounts/{account}/sign-in": "760cd29c72d32e2bcaf947fbd295b9ee0985c214d5ef8055a4454726041fac22",
-        "get /v1/providers": "111cb603fca00e20d36d3507ae1d97c9927ff74532f956c1453af522360cff13",
+        "get /v1/providers": "d712da6f9e921d2c62b7b56b96f83d393cf376ba83277d5924aa0feddfbac59f",
         "get /v1/apps/{app}/webhooks/{subscription}": "0f98207510105d2cfab172cf75e663911dd6881f1f5fc647bd08c77f4b47c304",
         "delete /v1/apps/{app}/webhooks/{subscription}": "1e947250c55e9a8c48700c50a16677c9caa2ab9a6a614bc1e6a887fa735263bf",
         "post /v1/apps/{app}/webhooks/{subscription}/confirm-removal": "31869f0432097fc7d26f02e411d14764c9bf3f05424bbf4d8b9e25f43d58c586",
