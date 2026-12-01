@@ -73,6 +73,8 @@ export const organizationDefaults = (
                   RegistryError: Effect.die,
                   VersionNotFound: Effect.die,
                   AppNotDeployed: Effect.die,
+                  AppHostUnavailable: Effect.die,
+                  DeployLimitReached: Effect.die,
                 }),
               );
           }

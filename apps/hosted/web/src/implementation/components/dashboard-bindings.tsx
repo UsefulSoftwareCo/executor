@@ -1,4 +1,4 @@
-import { type App, AppProviderFailed } from "@executor-js/sdk";
+import { type App, AppProviderFailed, activeId } from "@executor-js/sdk";
 import { Cause, Option, Schema } from "effect";
 import { ProviderErrorNotice } from "@executor-js/ui/dashboard/provider-error-notice";
 import { CompactFailure, ErrorNotice } from "@executor-js/ui/dashboard/error-notice";
@@ -115,7 +115,7 @@ export function HostedDashboard({ children }: { readonly children: ReactNode }) 
     (app: App) =>
       id === undefined
         ? undefined
-        : `/api/organizations/${encodeURIComponent(id)}/apps/${encodeURIComponent(app.id)}/icon?version=${encodeURIComponent(app.activeVersion ?? "")}`,
+        : `/api/organizations/${encodeURIComponent(id)}/apps/${encodeURIComponent(app.id)}/icon?version=${encodeURIComponent(activeId(app) ?? "")}`,
     [id],
   );
   return (

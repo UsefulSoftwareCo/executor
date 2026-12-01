@@ -1664,6 +1664,12 @@ const grantFields = {
   response: JsonObject,
   expiresAt: Schema.optional(Schema.Number),
   fields: JsonObject,
+  /**
+   * When a renewal last started because an app reported the token rejected, whether or not it
+   * succeeded. A new-format app's rejection inside the following 30 seconds is deferred rather
+   * than renewing again. Its own value: `updatedAt` also moves on sign-in, claims and heartbeats.
+   */
+  rejectionRenewalAt: Schema.optional(Schema.Number),
 };
 /**
  * The account's credential generation the grant belongs to. The grant is read with its fields, so
@@ -1722,6 +1728,7 @@ export const OAuthGrant = Schema.Union([
     response: JsonObject,
     expiresAt: Schema.optional(Schema.Number),
     fields: JsonObject,
+    rejectionRenewalAt: Schema.optional(Schema.Number),
     refreshToken: Schema.optional(Schema.NonEmptyString),
     /** The callback the sign-in sent, kept across host callback changes; see the grant above. */
     redirectUri: Schema.optional(HttpUrl),

@@ -264,6 +264,7 @@ export const createExecutor = (
           ),
       },
       managedAccounts: { add, replaceCredentials },
+      brokeredAccounts: oauth.brokeredAccounts,
       accountConnections: {
         ...connections,
         ...oauth.connections,
@@ -278,6 +279,14 @@ export const createExecutor = (
         deploy: (input) =>
           apps
             .deploy(input)
+            .pipe(
+              Effect.tap(({ app, version }) =>
+                app.activeVersion === version.id ? activated(app.id) : Effect.void,
+              ),
+            ),
+        deployChecked: (input, beforeWrite) =>
+          apps
+            .deployChecked(input, beforeWrite)
             .pipe(
               Effect.tap(({ app, version }) =>
                 app.activeVersion === version.id ? activated(app.id) : Effect.void,

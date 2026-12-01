@@ -1,0 +1,27 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "types": ["@cloudflare/workers-types", "node"],
+    "strict": true,
+    "exactOptionalPropertyTypes": true,
+    "noUncheckedIndexedAccess": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "verbatimModuleSyntax": true,
+    "isolatedModules": true,
+    "paths": {
+      "apps": ["../src/index.ts"],
+      "apps/page": ["../src/page/index.ts"],
+      "apps/desktop": ["../src/desktop/index.ts"],
+      "apps/theme.css": ["../src/theme.css"],
+      "apps/*": ["../src/*.ts"]
+    },
+    "jsx": "react-jsx"
+  },
+  "include": ["**/*.ts", "**/*.tsx", "../src/css-modules.d.ts"],
+  "exclude": ["**/node_modules", "**/ui/vite.config.ts", "**/ui/dist"]
+}

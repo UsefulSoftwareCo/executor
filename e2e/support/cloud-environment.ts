@@ -237,6 +237,12 @@ export const startCloudEnvironment = (input: {
       CLOUD_DEV_APP_UI_PORT: String(input.appPort),
       EXECUTOR_APP_UI_BASE_URL: `http://localhost:${input.appPort}`,
       ...(input.npmRegistry === undefined ? {} : { EXECUTOR_NPM_REGISTRY: input.npmRegistry }),
+      ...(process.env.EXECUTOR_APPS_PLATFORM === "true"
+        ? {
+            EXECUTOR_APPS_PLATFORM: "true",
+            NODE_OPTIONS: `--import=${path.join(cloud, "scripts/apps-platform-loader.mjs")}`,
+          }
+        : {}),
       ...(input.catalogs === undefined
         ? {}
         : { EXECUTOR_CATALOG_URL: `${input.catalogs}/catalog/index.json` }),

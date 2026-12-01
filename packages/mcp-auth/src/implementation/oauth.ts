@@ -31,6 +31,8 @@ import {
   grantScope,
   grantSettingsHeader,
   grantTarget,
+  appMcpOAuthResources,
+  type McpApp,
   mcpOAuthResources,
   OAuthResourceProvisioningFailed,
   recordedTarget,
@@ -188,6 +190,12 @@ export interface GrantOAuthOptions {
    * Only hosts that serve that page and a signed-in browser session enable it.
    */
   readonly deviceAuthorization: boolean;
+  readonly appResource?:
+    | ((
+        app: McpApp,
+        caller: string | undefined,
+      ) => Promise<{ readonly anywhere: boolean; readonly toCaller: boolean }>)
+    | undefined;
 }
 const accessTokenSeconds = 3600;
 const refreshTokenSeconds = 30 * 24 * 3600;
@@ -313,6 +321,70 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
       ...options,
       resources: mcpOAuthResources(resourceOrigins.mcp, connection),
     });
+  const seedAppResource = async (
+    context: AuthContext,
+    resource: unknown,
+    caller: string | undefined,
+  ): Promise<
+    | { readonly hidden: ReadonlySet<string> }
+    | { readonly shown: ReadonlyArray<ReturnType<typeof appMcpOAuthResources>[number]> }
+    | undefined
+  > => {
+    if (typeof resource !== "string") return undefined;
+    const target = grantTarget(resourceOrigins, [resource]);
+    if (target?.kind !== "mcp" || target.app === undefined) return undefined;
+    const resources = appMcpOAuthResources(resourceOrigins.mcp, target.app);
+    const served =
+      settings.appResource === undefined
+        ? { anywhere: false, toCaller: false }
+        : await settings.appResource(target.app, caller);
+    if (served.toCaller) await seedOAuthResources(context, { ...options, resources });
+    await context.adapter.updateMany({
+      model: "oauthResource",
+      where: [
+        {
+          field: "identifier",
+          operator: "in",
+          value: resources.map((item) => item.identifier),
+        },
+      ],
+      update: { disabled: !served.anywhere },
+    });
+    if (settings.appResource === undefined) return undefined;
+    if (caller === undefined) return { shown: resources };
+    return served.toCaller
+      ? undefined
+      : { hidden: new Set(resources.map((item) => item.identifier)) };
+  };
+  const scopedAdapter = (
+    context: AuthContext,
+    decision: NonNullable<Awaited<ReturnType<typeof seedAppResource>>>,
+  ) => {
+    const adapter = context.adapter;
+    const identifierOf = (where: unknown) =>
+      Array.isArray(where)
+        ? (where as ReadonlyArray<{ readonly field?: unknown; readonly value?: unknown }>).find(
+            (clause) => clause.field === "identifier",
+          )?.value
+        : undefined;
+    return {
+      ...adapter,
+      findOne: (async (input: { readonly model: string; readonly where?: unknown }) => {
+        const identifier = identifierOf(input.where);
+        if (input.model === "oauthResource" && typeof identifier === "string") {
+          if ("hidden" in decision && decision.hidden.has(identifier)) return null;
+          if ("shown" in decision) {
+            const shown = decision.shown.find((item) => item.identifier === identifier);
+            if (shown !== undefined) {
+              const stored = await adapter.findOne(input as Parameters<typeof adapter.findOne>[0]);
+              return stored ?? { id: identifier, ...shown, disabled: false };
+            }
+          }
+        }
+        return adapter.findOne(input as Parameters<typeof adapter.findOne>[0]);
+      }) as typeof adapter.findOne,
+    };
+  };
   const get = (context: GenericEndpointContext, id: GrantId) =>
     authCall(() =>
       context.context.adapter.findOne({ model: "mcpGrant", where: [{ field: "id", value: id }] }),
@@ -1106,10 +1178,34 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
       if (named.kind !== "mcp" && settingsHeader !== undefined)
         return yield* Effect.fail(new APIError("BAD_REQUEST"));
       if (named.kind === "desktop") yield* requireNativeClient(ctx, clientId);
+      const passThrough = named.kind === "mcp" ? named.app : undefined;
       const chosen =
         settingsHeader === undefined
           ? {}
           : yield* parse(Schema.fromJsonString(GrantSettings), settingsHeader);
+      if (
+        passThrough !== undefined &&
+        (chosen.access?.kind === "connection" || chosen.mode !== undefined)
+      )
+        return yield* Effect.fail(
+          new APIError("BAD_REQUEST", {
+            message: "An app's own MCP server takes no connection and no approval mode.",
+          }),
+        );
+      if (passThrough !== undefined) {
+        const appResource = settings.appResource;
+        const served =
+          appResource === undefined
+            ? undefined
+            : yield* authCall(() => appResource(passThrough, userId));
+        if (served?.toCaller !== true)
+          return yield* Effect.fail(
+            new APIError("BAD_REQUEST", {
+              error: "invalid_target",
+              error_description: "This app's MCP URL is not an Executor URL to authorize.",
+            }),
+          );
+      }
       const resource = resources[0];
       const legacy =
         resource === undefined ? undefined : legacyMcpTarget(resourceOrigins, resource)?.path;
@@ -1156,7 +1252,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
       if (connection !== undefined && policyHeader !== undefined)
         return yield* Effect.fail(new APIError("BAD_REQUEST"));
       const target: GrantTarget =
-        named.kind !== "mcp"
+        named.kind !== "mcp" || passThrough !== undefined
           ? named
           : connection === undefined
             ? { kind: "mcp", mode: chosen.mode ?? named.mode }
@@ -1207,7 +1303,11 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
     provider: options,
     accepts: (resource) => {
       const target = grantTarget(resourceOrigins, [resource]);
-      return target !== undefined && target.kind !== "desktop";
+      return (
+        target !== undefined &&
+        target.kind !== "desktop" &&
+        (target.kind !== "mcp" || target.app === undefined)
+      );
     },
     session: browserSession,
     approve: (ctx, request) =>
@@ -1685,6 +1785,16 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
           handler: createAuthMiddleware(async (ctx) => {
             const post = ctx.method === "POST";
             const input = Schema.decodeUnknownOption(AuthorizeRequest)(post ? ctx.body : ctx.query);
+            if (Option.isSome(input) && input.value.resource !== undefined) {
+              const session = await getSessionFromCtx(ctx).catch(() => null);
+              const decision = await seedAppResource(
+                ctx.context,
+                input.value.resource,
+                session?.user.id,
+              );
+              if (decision !== undefined)
+                return { context: { context: { adapter: scopedAdapter(ctx.context, decision) } } };
+            }
             if (
               Option.isNone(input) ||
               input.value.resource !== undefined ||
