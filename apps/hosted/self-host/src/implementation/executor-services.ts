@@ -150,6 +150,8 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
         blobs,
         runtime,
         workflows,
+        workflowInputUrl: ({ owner, app, id }) =>
+          `${origin}/org/${encodeURIComponent(owner)}/approvals/workflow/${encodeURIComponent(app)}/${encodeURIComponent(id)}`,
         registry,
         hooks:
           extension?.newFormatAccounts === undefined

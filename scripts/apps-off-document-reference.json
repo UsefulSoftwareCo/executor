@@ -44,9 +44,12 @@
         "post /v1/apps/{app}/activate",
         "put /dashboard/api/apps/{app}/accounts/app/{requirement}/{account}",
         "put /dashboard/api/apps/{app}/accounts/user/{requirement}/{account}",
-        "delete /v1/apps/{app}"
+        "delete /v1/apps/{app}",
+        "get /v1/workflow-inputs",
+        "post /v1/apps/{app}/workflow-inputs/{id}/withdraw",
+        "post /v1/apps/{app}/workflow-inputs/{id}/evidence"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base; workflow-input routes expose encrypted durable questions, answers, evidence, withdrawal, and pagination with current app and account access checks",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -125,9 +128,14 @@
         "put /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
         "put /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}",
         "put /api/organizations/{organization}/mcp-connections/{connection}",
-        "delete /api/organizations/{organization}/apps/{app}"
+        "delete /api/organizations/{organization}/apps/{app}",
+        "get /api/organizations/{organization}/workflow-inputs",
+        "get /api/organizations/{organization}/apps/{app}/workflow-inputs/{id}",
+        "post /api/organizations/{organization}/apps/{app}/workflow-inputs/{id}",
+        "post /api/organizations/{organization}/apps/{app}/workflow-inputs/{id}/evidence",
+        "post /api/organizations/{organization}/apps/{app}/workflow-inputs/{id}/withdraw"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base; workflow-input routes expose encrypted durable questions, answers, evidence, withdrawal, and pagination with current app and account access checks",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -205,9 +213,14 @@
         "post /api/organizations/{organization}/mcp-connections",
         "put /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
         "put /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}",
-        "put /api/organizations/{organization}/mcp-connections/{connection}"
+        "put /api/organizations/{organization}/mcp-connections/{connection}",
+        "get /api/organizations/{organization}/workflow-inputs",
+        "get /api/organizations/{organization}/apps/{app}/workflow-inputs/{id}",
+        "post /api/organizations/{organization}/apps/{app}/workflow-inputs/{id}",
+        "post /api/organizations/{organization}/apps/{app}/workflow-inputs/{id}/evidence",
+        "post /api/organizations/{organization}/apps/{app}/workflow-inputs/{id}/withdraw"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base; workflow-input routes expose encrypted durable questions, answers, evidence, withdrawal, and pagination with current app and account access checks",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -978,6 +991,9 @@
         "get /v1/apps/{app}/workflow-runs/{run}": "269fddf9cf433081c30c3a836b8ce23ec8f952b8e81e72f5e43dea5e76a2c59b",
         "get /v1/apps/{app}/workflow-runs/{run}/pinned": "9d5f45cf270913ced9a61897578a6f2a004aa55f935a39ff35481d97821dac0f",
         "post /v1/apps/{app}/workflow-runs/{run}/terminate": "164da98e63e9e9dc0fb55035109c256e8a29257060be549811f97a31f5dc25fb",
+        "get /v1/workflow-inputs": "29b8725c70c2d2bec6a7a7146f03e5a50f78c34c1ca805cbe8231f16fc6c87a9",
+        "post /v1/apps/{app}/workflow-inputs/{id}/withdraw": "984af7c7e4ef2654e0ef0e2b4ce41eb116d6b33718f6b08e5d87ef44b28ddb7c",
+        "post /v1/apps/{app}/workflow-inputs/{id}/evidence": "400df460222ba0d4f010dbd4e3c3fe9cbed5f9aff7a22e0248e941f549d7fe70",
         "get /dashboard/api/apps/{app}/schedules": "1255b32878c16a4cea32b15a66f5fa0cf546d02bb8ab5b5edc998e299523ac1b",
         "get /dashboard/api/apps/{app}/schedules/definitions": "b2bc46bed718a4b6112f81f79e1ea91032d04860f1196de8b6b28af0371dd014",
         "patch /dashboard/api/apps/{app}/schedules/{name}": "486c2615d034fbc95a6a294dc38810d859bdf69c1648582f05f2ec5476df103b",
@@ -1091,7 +1107,7 @@
         "AccountFieldsInvalidEncoded": "43712d84722136da98023e8d38a9e23ed5181d083682f6fddbf8d40c7c29adba",
         "AuthMethodInvalidEncoded": "535063bb051458d9d35936cffcb4ac5f1192270630868edb0d0a981c196e25b2"
       },
-      "rest": "de121bf44c5f933ce69cfe6732e5cb68b4450c67d5f2d19acb28c7fe5887c45d"
+      "rest": "9d594f6898bc25db9414a3e4534af6d43e8727640f1f758fc657e1160ae503cc"
     },
     "self-host": {
       "operations": {
@@ -1124,6 +1140,11 @@
         "post /api/organizations/{organization}/apps/{app}/workflow-runs": "db8a39d3ef6a2c0866701343b7436a1e9edc7d402c5878c43aaf417650f5cde9",
         "get /api/organizations/{organization}/apps/{app}/workflow-runs/{run}": "e6a581d082252f83410d227d37d6b51a83a296033294a27197e66eaff5f76528",
         "post /api/organizations/{organization}/apps/{app}/workflow-runs/{run}/terminate": "aeff0a55bf2a6935152ca7ea871a88a9f865c78e6ba8c91ebe208e6aee71f60f",
+        "get /api/organizations/{organization}/workflow-inputs": "a2bd19190db39563d403c2fa3ef421d8035f73a4cf6f8b31ecbe83221db7117f",
+        "get /api/organizations/{organization}/apps/{app}/workflow-inputs/{id}": "5cd98b69f68c169ead76591f951763fa6dd80bba929e8d567cd31b262ed7cbc5",
+        "post /api/organizations/{organization}/apps/{app}/workflow-inputs/{id}": "395628b00ead2add180394e1000e11f192041478754b0be8f61d7a5b9e19973f",
+        "post /api/organizations/{organization}/apps/{app}/workflow-inputs/{id}/evidence": "f6d4a28cd9c58984d4157b7d17d7e5cfb366970c7b4fab36b8aed18d9ce4fd00",
+        "post /api/organizations/{organization}/apps/{app}/workflow-inputs/{id}/withdraw": "40ea0f79d9bbad690ee84154cb07dc8900b8cc2bcc0d88d4e86701c482dfd68a",
         "post /api/organizations/{organization}/apps/install": "6ecd13b0476f7830b2ce798289e6c0311fdeac11e77840a8ab37818814fbeb3f",
         "post /api/organizations/{organization}/apps/import": "0a9d0e831b4b20ff2f4dd4c88d2d754c1f89ca37b950ac3c012035f5bbabb091",
         "post /api/organizations/{organization}/apps/deploy": "f721e54c8f46a138537835bd883a6aca5d3df55f20dace7838f336609e705e8c",
@@ -1354,7 +1375,7 @@
         "WebhookNotFoundEncoded": "a41d685cb4e8b6c0dffed62fb30a5b1ccd6cf0f6dc12ebed6a8f9d94105058f5",
         "RequirementMismatchEncoded": "fb7614761fbb97d9c71cbb8be411be687dc9daa403c9fd2d9b5ec37bb9db44f8"
       },
-      "rest": "f05ab1e22aa97107146564f0afcd8e6c63779788d2606ac8747d48b99fac4542"
+      "rest": "7793fc9059c744aa82e1293c7fe389c85c41aae98732f75aaed0bb95c4b7da8f"
     },
     "cloud": {
       "operations": {
@@ -1387,6 +1408,11 @@
         "post /api/organizations/{organization}/apps/{app}/workflow-runs": "db8a39d3ef6a2c0866701343b7436a1e9edc7d402c5878c43aaf417650f5cde9",
         "get /api/organizations/{organization}/apps/{app}/workflow-runs/{run}": "e6a581d082252f83410d227d37d6b51a83a296033294a27197e66eaff5f76528",
         "post /api/organizations/{organization}/apps/{app}/workflow-runs/{run}/terminate": "aeff0a55bf2a6935152ca7ea871a88a9f865c78e6ba8c91ebe208e6aee71f60f",
+        "get /api/organizations/{organization}/workflow-inputs": "a2bd19190db39563d403c2fa3ef421d8035f73a4cf6f8b31ecbe83221db7117f",
+        "get /api/organizations/{organization}/apps/{app}/workflow-inputs/{id}": "5cd98b69f68c169ead76591f951763fa6dd80bba929e8d567cd31b262ed7cbc5",
+        "post /api/organizations/{organization}/apps/{app}/workflow-inputs/{id}": "395628b00ead2add180394e1000e11f192041478754b0be8f61d7a5b9e19973f",
+        "post /api/organizations/{organization}/apps/{app}/workflow-inputs/{id}/evidence": "f6d4a28cd9c58984d4157b7d17d7e5cfb366970c7b4fab36b8aed18d9ce4fd00",
+        "post /api/organizations/{organization}/apps/{app}/workflow-inputs/{id}/withdraw": "40ea0f79d9bbad690ee84154cb07dc8900b8cc2bcc0d88d4e86701c482dfd68a",
         "post /api/organizations/{organization}/apps/install": "6ecd13b0476f7830b2ce798289e6c0311fdeac11e77840a8ab37818814fbeb3f",
         "post /api/organizations/{organization}/apps/import": "0a9d0e831b4b20ff2f4dd4c88d2d754c1f89ca37b950ac3c012035f5bbabb091",
         "post /api/organizations/{organization}/apps/deploy": "f721e54c8f46a138537835bd883a6aca5d3df55f20dace7838f336609e705e8c",
@@ -1636,7 +1662,7 @@
         "WebhookNotFoundEncoded": "a41d685cb4e8b6c0dffed62fb30a5b1ccd6cf0f6dc12ebed6a8f9d94105058f5",
         "RequirementMismatchEncoded": "fb7614761fbb97d9c71cbb8be411be687dc9daa403c9fd2d9b5ec37bb9db44f8"
       },
-      "rest": "a8dd6975090e53fb0bf81006bd81f2d6817d8eca1971cca36019f078793a3f13"
+      "rest": "cada3655b9a0e8af8bdb5eab28f4a87e34cad96c0cc2f2fa93d5082d24b3519c"
     }
   }
 }
