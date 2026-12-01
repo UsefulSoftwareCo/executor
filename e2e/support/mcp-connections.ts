@@ -122,6 +122,7 @@ export const consentTo = (
         consentResources: undefined,
         tokens: Effect.die("The authorization request was refused"),
         tokenPair: Effect.die("The authorization request was refused"),
+        exchanged: Effect.die("The authorization request was refused"),
       };
     const consentPage = next;
     const consented = yield* api.request(
@@ -131,11 +132,11 @@ export const consentTo = (
       { accept: true, oauth_query: consentPage.search.slice(1) },
       headers,
     );
-    const exchange = Effect.gen(function* () {
+    const exchanged = Effect.gen(function* () {
       const { url } = yield* body(Schema.Struct({ url: Schema.String }), consented);
       const code = new URL(url).searchParams.get("code");
       expect(code).not.toBeNull();
-      const exchanged = yield* Effect.scoped(
+      return yield* Effect.scoped(
         Effect.gen(function* () {
           const response = yield* http.execute(
             HttpClientRequest.post(`${origin}/api/auth/oauth2/token`).pipe(
@@ -149,11 +150,14 @@ export const consentTo = (
               }),
             ),
           );
-          expect(response.status).toBe(200);
-          return yield* response.json;
+          return { status: response.status, body: yield* response.json };
         }),
       );
-      return yield* Schema.decodeUnknownEffect(Tokens)(exchanged);
+    });
+    const exchange = Effect.gen(function* () {
+      const answer = yield* exchanged;
+      expect(answer.status).toBe(200);
+      return yield* Schema.decodeUnknownEffect(Tokens)(answer.body);
     });
     return {
       status: consented.status,
@@ -162,6 +166,7 @@ export const consentTo = (
       consentResources: consentPage.searchParams.getAll("resource"),
       tokens: Effect.map(exchange, (exchanged) => secret(exchanged.access_token)),
       tokenPair: Effect.map(exchange, tokenPair),
+      exchanged,
     };
   });
 

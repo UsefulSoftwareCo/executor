@@ -64,6 +64,10 @@ executor apps deploy --app "$APP_ID" --commit "$NEW_COMMIT"
 executor apps deploy --app "$APP_ID" --files ./app-snapshot --message "Deploy update"
 ```
 
+### Deploy from CI (Cloud and Self-host)
+
+Follow [Deploy from CI](/docs/api-keys#deploy-from-ci) to use an organization-scoped personal access token. Deploy a complete source snapshot with `--files`, or build an existing commit in the app's repository with `--commit`.
+
 ## Example
 
 On **Cloud**, run `executor apps login`. On **Self-host**, run `executor apps login --host https://executor.example.com` with your server's origin. Run `executor apps list` on that target and set `APP_ID` to the exact ID of the app you want to edit (for example, `APP_ID="$(executor apps list | jq -r '.[] | select(.name == "Hello") | .id')"`). Then clone the app over HTTP using the Executor credential helper, edit `index.ts`, push to `main`, and deploy the pushed commit:

@@ -97,4 +97,5 @@ export const driver = <A>(operation: string, run: (signal: AbortSignal) => Promi
 export interface Response {
   readonly status: number;
   readonly body: unknown;
+  readonly headers?: Readonly<Record<string, string>>;
 }

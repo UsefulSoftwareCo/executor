@@ -83,7 +83,7 @@ Expose the loopback container over HTTPS on your tailnet with `tailscale serve` 
 
 ## Serving app web pages
 
-Set `EXECUTOR_APP_UI_BASE_URL` with wildcard DNS and TLS to serve apps that ship a web UI. See [Deploy, proxy, and tune self-host](/docs/run/self-host/deploy#serving-app-web-pages).
+On a non-localhost Self-host deployment, configure a bare HTTPS domain origin as `EXECUTOR_APP_UI_BASE_URL` and set up wildcard DNS and TLS. Executor derives the app base automatically for a dashboard on `localhost` or `127.0.0.1`. The active deployed version needs `ui/index.html` to serve a web page. See [Deploy, proxy, and tune self-host](/docs/run/self-host/deploy#serving-app-web-pages) and [App UI and static files](/docs/build/ui).
 
 ## Connect an agent
 

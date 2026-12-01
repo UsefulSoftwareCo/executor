@@ -170,7 +170,8 @@ To test delivery on Local:
 ## Limits
 
 - **45-second timeout and 1 MiB body limit:** `handle`, `register`, and `unregister` each time out after 45 seconds. Requests over 1 MiB receive HTTP 413; stopping, disabled, and stopped subscriptions return HTTP 410; delivery failures return HTTP 503.
-- **Synchronous HTTP response, no `elicit`:** the callback HTTP request waits for `handle` to return a `Response`, and there is no live user session to answer `elicit`. Return quickly and start a [workflow](/docs/workflows) with `ctx.workflows.start` for longer work.
+- Webhook handlers cannot prompt for [interactive input](/docs/build/input-and-approvals#interactive-input-in-automations).
+- The callback HTTP request waits for `handle` to return a `Response`. Return quickly and start a [workflow](/docs/workflows) with `ctx.workflows.start` for longer work.
 - **No automatic deduplication or replay:** Executor forwards each delivery directly to `handle`. Implement idempotency checks (for example by provider event ID in SQLite) inside your handler.
 - **Reconciliation across versions and removal:** each subscription has a source account, and Executor reconciles account-linked subscriptions when the app version changes. A compatible managed manual subscription can keep the same callback URL and signing secret across versions. Before deleting an app or unlinking an account, finish any manual provider removal and resolve any failed cleanup.
 

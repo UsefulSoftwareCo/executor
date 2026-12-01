@@ -33,9 +33,12 @@ const Source = Schema.Struct({
 const Reason = Schema.fromJsonString(
   Schema.Struct({
     code: Schema.String,
+    status: Schema.Number,
     message: Schema.String,
     recovery: Schema.Struct({ action: Schema.String }),
     retryable: Schema.Boolean,
+    phase: Schema.String,
+    reference: Schema.String,
   }),
 );
 const CallFailure = Schema.Struct({
@@ -130,9 +133,12 @@ layer(HostedLive, { excludeTestServices: true })("Host API revision", (it) => {
         const reason = yield* Schema.decodeUnknownEffect(Reason)(refused.unavailable[0]?.reason);
         expect(reason).toEqual({
           code: "AppEvaluationFailed",
+          status: 502,
           message: changing,
           recovery: { action: "Retry shortly." },
           retryable: true,
+          phase: "discover",
+          reference: expect.stringMatching(/^[0-9a-f]{32}$/u),
         });
 
         yield* serve(false);

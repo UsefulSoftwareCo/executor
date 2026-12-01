@@ -19,6 +19,7 @@ import {
   AccountSelectionInvalid,
   AccountConnectionTargetChanged,
   AccountProvisioned,
+  AccountCheckRefused,
   AccountConnectionRefused,
   AccountNotFound,
   ProviderNotFound,
@@ -156,7 +157,13 @@ const accountConnectApi = HttpApi.make("account-connect").add(
       HttpApiEndpoint.post("submit", "/account-connect/api/submit", {
         payload: ConnectionSubmission,
         success: Account,
-        error: [...errors, AccountConnectionRefused, AccountFieldsInvalid, AuthMethodInvalid],
+        error: [
+          ...errors,
+          AccountConnectionRefused,
+          AccountCheckRefused,
+          AccountFieldsInvalid,
+          AuthMethodInvalid,
+        ],
       }),
     )
     .add(
@@ -173,6 +180,7 @@ const accountConnectApi = HttpApi.make("account-connect").add(
         error: [
           ...errors,
           AccountConnectionRefused,
+          AccountCheckRefused,
           AuthMethodInvalid,
           OAuthClientUnavailable,
           OAuthClientNotFound,
@@ -187,7 +195,7 @@ const accountConnectApi = HttpApi.make("account-connect").add(
           callbackUrl: Schema.RedactedFromValue(HttpUrl),
         }),
         success: Account,
-        error: [...errors, AccountConnectionRefused, OAuthCompletionFailed],
+        error: [...errors, AccountConnectionRefused, AccountCheckRefused, OAuthCompletionFailed],
       }),
     ),
 );

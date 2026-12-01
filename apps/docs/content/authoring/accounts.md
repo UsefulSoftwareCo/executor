@@ -35,7 +35,11 @@ Pass requirements as the first argument to `defineApp`:
 
 ### 3. Add a `health` check
 
-Add `health: async ({ account, fetch, signal, deadline }) => { ... }` to `defineProvider`. Make one safe authenticated read (never a write) that proves the account works. Returning marks the check healthy; throwing `ProviderError` or a status failure from `decodeJson` helps the connect form distinguish rejected credentials, insufficient access, and upstream failures. Keep secrets out of authored error messages. For MCP servers, use `mcpHealth` from `apps/mcp`.
+Add `health: async ({ account, fetch, signal, deadline }) => { ... }` to `defineProvider`. Make one safe authenticated read that verifies the account.
+
+Return `{ accountInfo: { displayName: name } }` to show **Signed in as** followed by the account name. The form chooses `displayName`, then `username`, then `email`. A passing check with no name shows **Valid credentials**.
+
+Throw a `ProviderError` or let `decodeJson` throw on a failed status. The form uses fixed messages for rejected credentials, missing permissions, and an unavailable service. A general failure shows **Couldn't verify these credentials** and may include more detail. Keep secrets out of error messages. For MCP servers, use `mcpHealth` from `apps/mcp`.
 
 ### 4. Write setup help
 

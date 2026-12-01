@@ -1,11 +1,23 @@
 ---
 title: Account settings
-description: "Update your Executor profile, change your Cloud email, add passkeys or change your Self-host password, manage active sessions, delete your Cloud account, or unsubscribe from optional emails."
+description: "Update your Executor profile, sign out from the sidebar, use Feedback and Cloud Get support channels, change your Cloud email, manage passkeys or sessions, or delete your Cloud account."
 ---
 
-On **Cloud** or **Self-host**, open your account menu in the sidebar footer and select **Account settings → Profile** (`/account/profile`). Edit **Name** and select **Save** — the updated name appears in the sidebar and **Saved** appears next to the button. Use **Security** for sign-in methods and active sessions, and **Tokens** for personal access tokens. Local Executor has no hosted user accounts.
+On **Cloud** or **Self-host**, open your account menu in the sidebar footer (showing your name and email) to select **Account settings → Profile** (`/account/profile`) or **Sign out**. Edit **Name** and select **Save** — the updated name appears in the sidebar and **Saved** appears next to the button. Use **Security** for sign-in methods and active sessions, and **Tokens** for personal access tokens. The sidebar footer also links to **Feedback** on all targets and opens **Get support** on **Cloud**. Local Executor has no hosted user accounts.
 
-Changing your email, managing passkeys, deleting your account, and unsubscribing from optional emails are **Cloud** only. Changing a password and linking an OIDC identity provider from Security are **Self-host** only.
+Changing your email, managing passkeys, deleting your account, unsubscribing from optional emails, and the **Get support** dialog are **Cloud** only. Changing a password and linking an OIDC identity provider from Security are **Self-host** only.
+
+## Sign out
+
+On **Cloud** and **Self-host**, open your account menu in the sidebar footer and select **Sign out** to end your current browser session. On hosted entry screens, select **Sign out** below the card. On organization setup screens, open the account menu and select **Sign out**. Signing out ends the current browser session. Personal access tokens and MCP OAuth grants follow their own expiry and revocation rules.
+
+To revoke other browser sessions, open **Account settings → Security** (`/account/security`) and select **Sign out** on an individual session or **Sign out other sessions**.
+
+## Feedback and support
+
+- **Sidebar footer (Local, Self-host, and Cloud):** The sidebar footer provides links to **Docs**, **Feedback** (GitHub Issues at [github.com/UsefulSoftwareCo/executor/issues](https://github.com/UsefulSoftwareCo/executor/issues)), and **Star on GitHub** ([github.com/UsefulSoftwareCo/executor](https://github.com/UsefulSoftwareCo/executor)). Agents can also submit feedback through the built-in Executor app's `feedback.submit` tool (see [The built-in Executor app](/docs/apps/executor-app#sending-feedback-with-feedbacksubmit)).
+- On **Cloud**, select **Get support** in the sidebar footer for **Discord** ([discord.gg/eF29HBHwM6](https://discord.gg/eF29HBHwM6)), [**GitHub Issues**](https://github.com/UsefulSoftwareCo/executor/issues), **Email**, and **Slack Connect**. The **Get support** dialog in Cloud lists the email address and Slack Connect details.
+- On Cloud, return to your [organization dashboard](/docs/where-to-run#cloud) to find **What's new**.
 
 ## Profile
 

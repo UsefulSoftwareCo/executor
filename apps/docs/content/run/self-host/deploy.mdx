@@ -74,13 +74,20 @@ List only addresses used by your proxies.
 
 ## Serving app web pages
 
-Apps that ship a web UI need `EXECUTOR_APP_UI_BASE_URL` set to an HTTPS origin with no trailing slash:
+Set `EXECUTOR_APP_UI_BASE_URL` to a bare HTTPS domain origin with no path, query string, fragment, trailing slash, or IP address. An invalid value prevents Self-host from starting. If you leave it unset on a non-localhost dashboard origin, `appUi.location` returns `no_app_domain` for a deployed app with a UI. A deployed version without a UI returns `no_ui`. See [App UI and static files](/docs/build/ui).
 
 ```bash
 EXECUTOR_APP_UI_BASE_URL=https://apps.example.net
 ```
 
 With `EXECUTOR_APP_UI_BASE_URL=https://apps.example.net`, Executor serves each app page at `<app-slug>.<organization-slug>.apps.example.net` (two labels before the configured base). For the default `executor` organization, configure wildcard DNS and a matching TLS certificate for `*.executor.apps.example.net` (a wildcard certificate for `*.apps.example.net` alone does not cover two subdomain levels). Preserve the requested `Host` header when forwarding to the container's configured `PORT` (default `4400`). Each slug can be at most 63 characters, and the whole hostname can be at most 253 characters. On `localhost` or `127.0.0.1`, a localhost app base is derived automatically.
+
+
+A page with its own `ui/vite.config.ts` is built on the server only by the Bun entry, in a sandbox that needs Linux 6.7 or later (Landlock ABI 4) to keep a build's network to the package registry. On an older kernel, and in the Docker image, nothing is built: the deploy answers `PageNotBuilt`, Executor's log says why, and the page must be deployed already built (the `executor` CLI builds it on your machine).
+
+## New-format apps and `EXECUTOR_APPS_PLATFORM`
+
+New-format apps (apps whose `package.json` depends on `apps` 2 or later) are off by default. Pass `-e EXECUTOR_APPS_PLATFORM=true` to the container (or set it in the environment of the Bun entry) to turn them on; any other value, or leaving it unset, keeps them off. With them off, Executor starts nothing for them: no app-host process, port, directory or database tables. A new-format deploy is refused with "New-format apps are switched off on this Executor. An administrator turns them on with EXECUTOR_APPS_PLATFORM=true." Turning them off does not delete or hide apps made while they were on: those apps stay listed with no deployed version, stop running, and refuse a redeploy with the same sentence. When new-format apps are on again, those apps come back with their data. Turning them on creates whatever is missing at the next start. With new-format apps off, nothing of the new format starts, and what today's apps and their users get is unchanged except for these differences: the published API document names fields and errors that only the new format produces (an app's `accounts` and `hostDeployment`, an app host's 503, and a new-format account's 409), so the built-in Executor app takes one new version the first time an install starts on this release; an OAuth client's refusal names both issuers when the client and the account's provider sign in at different ones; a connection that would link one owner's account to another owner's app is refused; the CLI checks a new-format source on your machine, and builds its page, before an Executor with them off refuses it; and what ships is the same either way, so the CLI package is about 9 MB larger to download (about 37 MB unpacked) and the image about 40 MB larger than before new-format apps existed.
 
 ## Private network fetch, Worker, and MCP client limits
 
