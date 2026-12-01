@@ -7,6 +7,8 @@ import {
   startupCatalogCopyRebuild,
 } from "@executor-js/app-management/data-steps";
 import { SelfHostAuth, selfHostAuth } from "../auth.ts";
+import { SelfHostMemberDeparted, type MemberDeparted } from "./member-departure.ts";
+import { endLinksAfterDeparture, newFormatDeclared } from "@executor-js/apps-host/portable";
 import type { HostEgress } from "@executor-js/utils/url-policy";
 import {
   createExecutor,
@@ -21,7 +23,10 @@ import {
   httpEventSender,
   type DurableDeclarations,
   type Executor,
+  type ExecutorDatabase,
   type RepositoryBackend,
+  appsHostHolds,
+  refusingNewFormat,
 } from "@executor-js/sdk/core";
 import {
   HostedBackground,
@@ -76,9 +81,23 @@ export class SelfHostRegistry extends Context.Service<SelfHostRegistry, Registry
   "self-host/Registry",
 ) {}
 
-export const selfHostExecutorServices = <E, R>(
+type ExecutorHooks = NonNullable<Parameters<typeof createExecutor>[0]["hooks"]>;
+
+export interface ExecutorExtension<E2, R2> {
+  readonly newFormatAccounts?: ExecutorHooks["newFormatAccounts"];
+  readonly memberDeparted?: (executor: Executor) => MemberDeparted;
+  readonly extend: (executor: Executor) => Effect.Effect<Executor, E2, R2>;
+}
+
+export type ExtendExecutor<E1, R1, E2, R2> = (
+  storage: ExecutorDatabase,
+  repositories: RepositoryBackend,
+) => Effect.Effect<ExecutorExtension<E2, R2>, E1, R1 | SecureRandom.SecureRandom | Digest.Digest>;
+
+export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = never, R2 = never>(
   egress: HostEgress,
   acquire: (executor: Effect.Effect<Executor>) => Effect.Effect<SelfHostPlatform, E, R>,
+  extend?: ExtendExecutor<E1, R1, E2, R2>,
 ) =>
   Layer.unwrap(
     Effect.gen(function* () {
@@ -109,10 +128,19 @@ export const selfHostExecutorServices = <E, R>(
         ),
       );
       const lifecycle = yield* hostedResourceLifecycle;
-      const api = lazyHostedApiDocument(() => executorSelfHostApiDocument(origin));
+      const api = lazyHostedApiDocument(() =>
+        executorSelfHostApiDocument(origin, extend !== undefined),
+      );
       const revision = yield* hostedApiRevision(yield* api.body).pipe(
         Effect.provide(Digest.layerWebCrypto),
       );
+      const extension =
+        extend === undefined
+          ? undefined
+          : yield* extend(storage, repositories).pipe(
+              Effect.provide([SecureRandom.layerWebCrypto, Digest.layerWebCrypto]),
+            );
+      const productSql = yield* SqlClient.SqlClient;
       const executor = yield* createExecutor({
         database: storage,
         secret: key,
@@ -125,7 +153,10 @@ export const selfHostExecutorServices = <E, R>(
         workflowInputUrl: ({ owner, app, id }) =>
           `${origin}/org/${encodeURIComponent(owner)}/approvals/workflow/${encodeURIComponent(app)}/${encodeURIComponent(id)}`,
         registry,
-        hooks: lifecycle.hooks,
+        hooks:
+          extension?.newFormatAccounts === undefined
+            ? lifecycle.hooks
+            : { ...lifecycle.hooks, newFormatAccounts: extension.newFormatAccounts },
         oauth: {
           httpClient: egress.client,
           clientName: hostedOAuthClientName,
@@ -150,14 +181,35 @@ export const selfHostExecutorServices = <E, R>(
         background,
         events: {
           sender: httpEventSender(egress),
-          authorize: hostedEventAuthority(Effect.succeed(yield* SqlClient.SqlClient)),
+          authorize: hostedEventAuthority(Effect.succeed(productSql)),
           allowInsecureCallbacks: egress.policy.allowLoopbackHttp,
+          ...Option.match(
+            yield* Config.Int("EXECUTOR_TEST_EVENT_RETENTION_MS").pipe(Config.option),
+            { onNone: () => ({}), onSome: (retentionMs) => ({ limits: { retentionMs } }) },
+          ),
+          ...(extension === undefined
+            ? {}
+            : { newFormatDeclared: newFormatDeclared(yield* SqlClient.SqlClient) }),
         },
-      }).pipe(Effect.provide([SecureRandom.layerWebCrypto, Digest.layerWebCrypto]));
+      }).pipe(
+        Effect.flatMap(
+          extension === undefined
+            ? (built) => Effect.succeed(refusingNewFormat(built, appsHostHolds(productSql)))
+            : extension.extend,
+        ),
+        Effect.provide([SecureRandom.layerWebCrypto, Digest.layerWebCrypto]),
+      );
       yield* lifecycle.attach(executor, { requireVerifiedEmail: false });
       yield* Deferred.succeed(ready, executor);
       yield* Effect.forkScoped(deliverEvents(executor));
-      const auth = yield* selfHostAuth;
+      const auth = yield* extension?.memberDeparted === undefined
+        ? selfHostAuth
+        : selfHostAuth.pipe(
+            Effect.provideService(
+              SelfHostMemberDeparted,
+              endLinksAfterDeparture(extension.memberDeparted(executor), background),
+            ),
+          );
       const catalogCopyRebuild = yield* startupCatalogCopyRebuild;
       yield* runStartupDataSteps(
         {

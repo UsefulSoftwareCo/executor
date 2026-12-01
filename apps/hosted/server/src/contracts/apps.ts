@@ -3,8 +3,14 @@ import {
   SourceDisplayFile,
   SourceDisplayFileQuery,
 } from "@executor-js/app-management/contracts/source-display";
+import { DeployedAppWithFacts } from "@executor-js/sdk/core";
 import { RequiredAction } from "./authorization.ts";
-import { AppWorkflowsActive } from "@executor-js/sdk/core";
+import {
+  ActivatedApp,
+  AppWorkflowsActive,
+  DeployLimitReached,
+  NewFormatAppsOff,
+} from "@executor-js/sdk/core";
 import { AppWebhooksActive } from "@executor-js/sdk/core";
 import {
   CatalogImport,
@@ -31,6 +37,7 @@ import {
   VersionBuildFailed,
   BuildMemoryExceeded,
   MarkdownUnavailable,
+  AppHostUnavailable,
   SkillDefinitionInvalid,
   SourceFiles,
   sourceErrors,
@@ -56,6 +63,8 @@ const deployErrors = [
   VersionBuildFailed,
   BuildMemoryExceeded,
   MarkdownUnavailable,
+  AppHostUnavailable,
+  DeployLimitReached,
   SkillDefinitionInvalid,
   ...sourceErrors,
   AppNameTaken,
@@ -117,7 +126,7 @@ export const HostedApps = HttpApiGroup.make("apps")
     HttpApiEndpoint.post("deploy", `${prefix}/deploy`, {
       params,
       payload: DeployApp,
-      success: DeployedApp,
+      success: DeployedAppWithFacts,
       error: deployErrors,
     }).annotate(RequiredAction, "manage"),
   )
@@ -132,7 +141,13 @@ export const HostedApps = HttpApiGroup.make("apps")
     HttpApiEndpoint.delete("remove", `${prefix}/:app`, {
       params: app,
       success: Schema.Struct({ app: AppId }),
-      error: [StorageError, AppWebhooksActive, AppWorkflowsActive, OrganizationForbidden],
+      error: [
+        StorageError,
+        AppWebhooksActive,
+        AppWorkflowsActive,
+        NewFormatAppsOff,
+        OrganizationForbidden,
+      ],
     }).annotate(RequiredAction, "manage"),
   )
   .add(
@@ -185,11 +200,17 @@ export const HostedApps = HttpApiGroup.make("apps")
         version: VersionId,
         expectedVersion: Schema.NullOr(VersionId),
       }).pipe(withLegacyKeys({ version: "deployment", expectedVersion: "expectedDeployment" })),
-      success: App,
+      success: ActivatedApp,
       error: [
         StorageError,
         AppNotFound,
         AppNotDeployed,
+        ...sourceErrors,
+        VersionBuildFailed,
+        BuildMemoryExceeded,
+        MarkdownUnavailable,
+        AppHostUnavailable,
+        DeployLimitReached,
         VersionNotFound,
         AppVersionChanged,
         AccountNotFound,

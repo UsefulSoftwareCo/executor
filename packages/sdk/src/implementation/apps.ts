@@ -1,5 +1,5 @@
-import type { ResourceLifecycle } from "../contracts/executor.ts";
-import { AppWorkflowsActive } from "../contracts/apps.ts";
+import type { AppBeforeWrite, ResourceLifecycle } from "../contracts/executor.ts";
+import { AppWorkflowsActive, type PlainApp } from "../contracts/apps.ts";
 import { AppWebhooksActive } from "../contracts/apps.ts";
 import { appSlug } from "../contracts/app-slug.ts";
 import { Clock, Effect, Schema, Struct } from "effect";
@@ -73,7 +73,7 @@ import {
 
 type DeployInput = NonNullable<Parameters<Executor["apps"]["deploy"]>[0]>;
 
-const versionBuildFailed = (owner: OwnerId, name: string, error: RuntimeBuildFailed) => {
+export const versionBuildFailed = (owner: OwnerId, name: string, error: RuntimeBuildFailed) => {
   const { stage, dependency, location } = error;
   const hint =
     dependency === undefined ? undefined : `Add ${dependency} to package.json dependencies.`;
@@ -177,7 +177,7 @@ const projectedApp = (row: { readonly app: unknown; readonly version: unknown })
       return Effect.succeed({
         ...Struct.omit(app, ["deploySequence", "activatedSequence"]),
         requirements: version === null ? { accounts: {} } : version.requirements,
-      });
+      } as PlainApp);
     }),
   );
 
@@ -409,8 +409,18 @@ export const makeApps = (
       ) => Effect.Effect<void, E>;
       readonly unanswered: (name: string) => U;
     },
+    beforeWrite?: (app: AppBeforeWrite, files: SourceFiles) => Effect.Effect<void, E>,
   ) =>
     Effect.gen(function* () {
+      const checkedFiles =
+        beforeWrite === undefined || input.app === undefined
+          ? undefined
+          : input.commit === undefined
+            ? input.files
+            : yield* sources.read({
+                code: (yield* storedApp(db, { app: input.app, owner: input.owner })).code,
+                commit: input.commit,
+              });
       const before =
         input.app === undefined
           ? null
@@ -418,6 +428,8 @@ export const makeApps = (
               Effect.gen(function* () {
                 const current = yield* lockApp(tx, { app: input.app, owner: input.owner });
                 if (replacing !== undefined) yield* replacing.guard(current, true);
+                if (beforeWrite !== undefined && checkedFiles !== undefined)
+                  yield* beforeWrite(current, checkedFiles);
                 const deploySequence = current.deploySequence + 1;
                 yield* query(() =>
                   tx.updateMany("apps", {
@@ -443,9 +455,10 @@ export const makeApps = (
         before === null ? AppCodeId.make(`code_${yield* crypto.random.uuidV4()}`) : before.code;
       const sequence = before === null ? 1 : before.deploySequence;
       const suppliedFiles =
-        input.commit === undefined
+        checkedFiles ??
+        (input.commit === undefined
           ? input.files
-          : yield* sources.read({ code, commit: input.commit });
+          : yield* sources.read({ code, commit: input.commit }));
       const { files, built, entries, requirements, codeFiles, split, invalidSource } =
         yield* buildSource(
           input.owner,
@@ -615,9 +628,113 @@ export const makeApps = (
         }),
       );
     }).pipe(Effect.withSpan("sdk.apps.deploy"));
-  const copy = (
+  const remove = <E = never>(
+    input: Parameters<Executor["apps"]["remove"]>[0],
+    beforeWrite?: (app: AppBeforeWrite) => Effect.Effect<void, E>,
+  ) =>
+    transaction(db, (tx) =>
+      Effect.gen(function* () {
+        const app = yield* query(() =>
+          tx.findFirst("apps", {
+            where: (b) =>
+              input.owner === undefined
+                ? b("id", "=", input.app)
+                : b.and(b("id", "=", input.app), b("owner", "=", input.owner)),
+          }),
+        );
+        if (app !== null) {
+          if (beforeWrite !== undefined)
+            yield* beforeWrite(
+              yield* Schema.decodeUnknownEffect(StoredApp)(app).pipe(
+                Effect.mapError(() => new StorageError()),
+              ),
+            );
+          yield* query(() =>
+            tx.updateMany("apps", {
+              where: (b) => b("id", "=", app.id),
+              set: { createdAt: app.createdAt },
+            }),
+          );
+          const live = yield* query(() =>
+            tx.findFirst("webhooks", {
+              where: (b) => b.and(b("app", "=", app.id), b("status", "!=", "stopped")),
+            }),
+          );
+          if (live !== null) return yield* new AppWebhooksActive({ app: app.id });
+          const run = yield* query(() =>
+            tx.findFirst("workflowRuns", {
+              where: (b) =>
+                b.and(
+                  b("app", "=", app.id),
+                  b.or(b("status", "=", "queued"), b("status", "=", "running")),
+                ),
+            }),
+          );
+          if (run !== null) return yield* new AppWorkflowsActive({ app: app.id });
+          if (lifecycle) yield* lifecycle.appRemoving(app.id);
+          yield* query(() =>
+            tx.deleteMany("workflowInputs", { where: (b) => b("app", "=", app.id) }),
+          );
+          yield* query(() =>
+            tx.deleteMany("workflowRuns", { where: (b) => b("app", "=", app.id) }),
+          );
+
+          yield* query(() => tx.deleteMany("webhooks", { where: (b) => b("app", "=", app.id) }));
+          const subscriptions = yield* query(() =>
+            tx.findMany("eventSubscriptions", {
+              select: ["id"],
+              where: (b) => b("app", "=", app.id),
+            }),
+          );
+          if (subscriptions.length > 0) {
+            yield* query(() =>
+              tx.deleteMany("eventDeliveries", {
+                where: (b) =>
+                  b(
+                    "subscription",
+                    "in",
+                    subscriptions.map((subscription) => subscription.id),
+                  ),
+              }),
+            );
+            yield* query(() =>
+              tx.deleteMany("eventSubscriptions", { where: (b) => b("app", "=", app.id) }),
+            );
+          }
+          yield* query(() => tx.deleteMany("events", { where: (b) => b("app", "=", app.id) }));
+          yield* query(() => tx.deleteMany("appRecords", { where: (b) => b("app", "=", app.id) }));
+          yield* query(() =>
+            tx.deleteMany("scheduledRuns", { where: (b) => b("app", "=", app.id) }),
+          );
+          yield* query(() => tx.deleteMany("schedules", { where: (b) => b("app", "=", app.id) }));
+          yield* query(() =>
+            tx.deleteMany("webhookSources", { where: (b) => b("app", "=", app.id) }),
+          );
+          yield* query(() =>
+            tx.deleteMany("accountChecks", { where: (b) => b("app", "=", app.id) }),
+          );
+          yield* removeToolSearch(tx, [app.id]);
+          yield* query(() => tx.deleteMany("apps", { where: (b) => b("id", "=", app.id) }));
+        }
+        return { app: input.app, code: app === null ? null : AppCodeId.make(app.code) };
+      }),
+    ).pipe(
+      Effect.tap(({ code }) =>
+        code === null
+          ? Effect.void
+          : releasePublicFiles(blobs, code).pipe(
+              Effect.catch(() =>
+                Effect.logWarning("Releasing a removed app's public files failed", { code }),
+              ),
+            ),
+      ),
+      Effect.map(({ app }) => ({ app })),
+      Effect.withSpan("sdk.apps.remove"),
+    );
+  const copy = <E = never>(
     input: Parameters<Executor["apps"]["copy"]>[0],
     reserved?: { readonly id: AppId; readonly save?: boolean | undefined },
+    beforeWrite?: (app: AppBeforeWrite) => Effect.Effect<void, E>,
   ) =>
     Effect.gen(function* () {
       const from = input.from;
@@ -639,6 +756,7 @@ export const makeApps = (
             : from
           : yield* Effect.gen(function* () {
               const parent = yield* storedApp(db, { app: from });
+              if (beforeWrite !== undefined) yield* beforeWrite(parent);
               if (parent.activeVersion !== null) {
                 const version = yield* storedVersion(db, parent, parent.activeVersion);
                 return {
@@ -767,102 +885,19 @@ export const makeApps = (
           return yield* project(tx, renamed);
         }),
       ).pipe(Effect.withSpan("sdk.apps.rename")),
-    remove: (input: Parameters<Executor["apps"]["remove"]>[0]) =>
-      transaction(db, (tx) =>
-        Effect.gen(function* () {
-          const app = yield* query(() =>
-            tx.findFirst("apps", {
-              where: (b) =>
-                input.owner === undefined
-                  ? b("id", "=", input.app)
-                  : b.and(b("id", "=", input.app), b("owner", "=", input.owner)),
-            }),
-          );
-          if (app !== null) {
-            yield* query(() =>
-              tx.updateMany("apps", {
-                where: (b) => b("id", "=", app.id),
-                set: { createdAt: app.createdAt },
-              }),
-            );
-            const live = yield* query(() =>
-              tx.findFirst("webhooks", {
-                where: (b) => b.and(b("app", "=", app.id), b("status", "!=", "stopped")),
-              }),
-            );
-            if (live !== null) return yield* new AppWebhooksActive({ app: app.id });
-            const run = yield* query(() =>
-              tx.findFirst("workflowRuns", {
-                where: (b) =>
-                  b.and(
-                    b("app", "=", app.id),
-                    b.or(b("status", "=", "queued"), b("status", "=", "running")),
-                  ),
-              }),
-            );
-            if (run !== null) return yield* new AppWorkflowsActive({ app: app.id });
-            if (lifecycle) yield* lifecycle.appRemoving(app.id);
-            yield* query(() =>
-              tx.deleteMany("workflowInputs", { where: (b) => b("app", "=", app.id) }),
-            );
-            yield* query(() =>
-              tx.deleteMany("workflowRuns", { where: (b) => b("app", "=", app.id) }),
-            );
-
-            yield* query(() => tx.deleteMany("webhooks", { where: (b) => b("app", "=", app.id) }));
-            const subscriptions = yield* query(() =>
-              tx.findMany("eventSubscriptions", {
-                select: ["id"],
-                where: (b) => b("app", "=", app.id),
-              }),
-            );
-            if (subscriptions.length > 0) {
-              yield* query(() =>
-                tx.deleteMany("eventDeliveries", {
-                  where: (b) =>
-                    b(
-                      "subscription",
-                      "in",
-                      subscriptions.map((subscription) => subscription.id),
-                    ),
-                }),
-              );
-              yield* query(() =>
-                tx.deleteMany("eventSubscriptions", { where: (b) => b("app", "=", app.id) }),
-              );
-            }
-            yield* query(() => tx.deleteMany("events", { where: (b) => b("app", "=", app.id) }));
-            yield* query(() =>
-              tx.deleteMany("appRecords", { where: (b) => b("app", "=", app.id) }),
-            );
-            yield* query(() =>
-              tx.deleteMany("scheduledRuns", { where: (b) => b("app", "=", app.id) }),
-            );
-            yield* query(() => tx.deleteMany("schedules", { where: (b) => b("app", "=", app.id) }));
-            yield* query(() =>
-              tx.deleteMany("webhookSources", { where: (b) => b("app", "=", app.id) }),
-            );
-            yield* query(() =>
-              tx.deleteMany("accountChecks", { where: (b) => b("app", "=", app.id) }),
-            );
-            yield* removeToolSearch(tx, [app.id]);
-            yield* query(() => tx.deleteMany("apps", { where: (b) => b("id", "=", app.id) }));
-          }
-          return { app: input.app, code: app === null ? null : AppCodeId.make(app.code) };
-        }),
-      ).pipe(
-        Effect.tap(({ code }) =>
-          code === null
-            ? Effect.void
-            : releasePublicFiles(blobs, code).pipe(
-                Effect.catch(() =>
-                  Effect.logWarning("Releasing a removed app's public files failed", { code }),
-                ),
-              ),
-        ),
-        Effect.map(({ app }) => ({ app })),
-        Effect.withSpan("sdk.apps.remove"),
-      ),
+    remove: (input: Parameters<Executor["apps"]["remove"]>[0]) => remove(input),
+    removeChecked: <E>(
+      input: Parameters<Executor["apps"]["remove"]>[0],
+      beforeWrite: (app: AppBeforeWrite) => Effect.Effect<void, E>,
+    ) => remove(input, beforeWrite),
+    deployChecked: <E>(
+      input: Parameters<Executor["apps"]["deployChecked"]>[0],
+      beforeWrite: (app: AppBeforeWrite, files: SourceFiles) => Effect.Effect<void, E>,
+    ) => deploy(input, null, undefined, undefined, undefined, beforeWrite),
+    copyChecked: <E>(
+      input: Parameters<Executor["apps"]["copy"]>[0],
+      beforeWrite: (app: AppBeforeWrite) => Effect.Effect<void, E>,
+    ) => copy(input, undefined, beforeWrite),
     activate: (input: Parameters<Executor["apps"]["activate"]>[0]) =>
       transaction(db, (tx) =>
         Effect.gen(function* () {

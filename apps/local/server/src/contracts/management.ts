@@ -1,10 +1,16 @@
 import { DashboardApi } from "./dashboard.ts";
 import { LocalAppManagementApi, LocalFrameworkApi } from "./app-management.ts";
-import { ExecutorApi, RequestRejection } from "@executor-js/sdk/core";
+import {
+  ExecutorApi,
+  RequestRejection,
+  withNewFormatDeployNote,
+  withoutAnswers,
+} from "@executor-js/sdk/core";
 import { HttpApi, HttpApiGroup, OpenApi } from "effect/http-api";
 import { AccountConnectApi } from "./account-connections.ts";
 import { LocalWebhookSetupApi } from "./webhook-setup.ts";
 import { LocalFeedbackApi } from "./feedback.ts";
+import { LocalRecordsApi } from "@executor-js/apps-host";
 
 export const LocalExecutorApi = HttpApi.make("executor").add(
   ExecutorApi.groups.accounts,
@@ -74,8 +80,12 @@ const api = HttpApi.make("local-management")
   .addHttpApi(LocalFrameworkApi)
   .addHttpApi(LocalFeedbackApi);
 
-export const localManagementDocument = (): OpenApi.OpenAPISpec => {
-  HttpApi.reflect(api, {
+const withRecords = api.addHttpApi(LocalRecordsApi);
+
+const documentOf = <Id extends string, Groups extends HttpApiGroup.Constraint>(
+  managed: HttpApi.HttpApi<Id, Groups>,
+): OpenApi.OpenAPISpec => {
+  HttpApi.reflect(managed, {
     onGroup: () => {},
     onEndpoint: ({ endpoint, group, middleware }) => {
       if (![...middleware].some((service) => service.key === RequestRejection.key))
@@ -84,7 +94,7 @@ export const localManagementDocument = (): OpenApi.OpenAPISpec => {
         );
     },
   });
-  const document = OpenApi.fromApi(api);
+  const document = OpenApi.fromApi(managed);
   return {
     ...document,
     components: {
@@ -108,3 +118,8 @@ export const localManagementDocument = (): OpenApi.OpenAPISpec => {
     ),
   };
 };
+
+export const localManagementDocument = (appsPlatform: boolean): OpenApi.OpenAPISpec =>
+  appsPlatform
+    ? withNewFormatDeployNote(documentOf(withRecords))
+    : withoutAnswers(documentOf(api), ["DeployLimitReached"]);

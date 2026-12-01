@@ -5,6 +5,7 @@ export * from "./account.ts";
 export * from "./account-connection.ts";
 export * from "./oauth.ts";
 export * from "./oauth-clients.ts";
+export * from "./new-format-accounts.ts";
 export * from "./version.ts";
 export * from "./skill-source.ts";
 export * from "./skills.ts";
@@ -32,3 +33,5 @@ export * from "./wire-revision.ts";
 export * from "./publications.ts";
 
 export * from "./workflow-inputs.ts";
+export * from "./apps-platform.ts";
+export { isNewFormatFailure, newFormatFailure } from "./new-format-failure.ts";

@@ -17,7 +17,9 @@
     "**/browser-scripts.gen.ts",
     "**/executor-intro.gen.ts",
     "**/executor-skill-digests.gen.ts",
+    "packages/app-templates/executor/apps-next-framework-reference.gen.json",
     "apps/docs/content",
+    "packages/apps-next/test-apps/gmail/LADDER.md",
     "packages/apps/protocols/[0-9]*.json"
   ]
 }

@@ -239,6 +239,71 @@ layer(TestLive, { excludeTestServices: true })("Local background service recover
   );
 
   it.effect(
+    scenarios.localServiceEarlierBootLock.title,
+    (context) =>
+      withCase(
+        context,
+        Effect.gen(function* () {
+          const windowsRecordsNoBoot = process.platform === "win32";
+          if (windowsRecordsNoBoot) return;
+          const fs = yield* FileSystem.FileSystem,
+            evidence = yield* Evidence;
+          const cli = yield* backgroundServiceCli();
+          const lock = yield* lockOf(cli.data);
+          const started = yield* cli.run(["service", "start"]);
+          expect(started.code, started.stderr).toBe(0);
+          const first = yield* cli.registered;
+
+          yield* crashServer(first.pid);
+          yield* eventually(cli.alive(first.pid), (alive) => !alive, "15 seconds");
+          yield* eventually(cli.refused(cli.port), (refused) => refused, "15 seconds");
+          const killed = yield* lock.owner;
+          if (Option.isNone(killed)) return yield* Effect.die("The killed server left no owner");
+          expect(killed.value).toMatchObject({ pid: first.pid, boot: expect.any(String) });
+          const earlierBoot = JSON.stringify({
+            ...killed.value,
+            boot: globalThis.crypto.randomUUID(),
+          });
+          yield* fs.writeFileString(lock.ownerFile, earlierBoot);
+          const clockBehindAfterRestart = (yield* Clock.currentTimeMillis) / 1_000 + 30 * 60;
+          yield* fs.utimes(lock.file, clockBehindAfterRestart, clockBehindAfterRestart);
+
+          const refusedWhileRefreshed = yield* Effect.scoped(
+            Effect.gen(function* () {
+              yield* Effect.forkScoped(
+                Effect.gen(function* () {
+                  let refreshedAt = clockBehindAfterRestart;
+                  while (true) {
+                    yield* Effect.sleep("5 seconds");
+                    refreshedAt += 5;
+                    yield* fs.utimes(lock.file, refreshedAt, refreshedAt);
+                  }
+                }),
+              );
+              return yield* cli.run(["service", "start"]);
+            }),
+          );
+          expect(refusedWhileRefreshed.code).toBe(1);
+          expect(refusedWhileRefreshed.stderr).toContain(
+            `Another Executor is using the data directory ${cli.data}`,
+          );
+          expect(yield* fs.readFileString(lock.ownerFile)).toBe(earlierBoot);
+
+          const begun = yield* Clock.currentTimeMillis;
+          const restarted = yield* cli.run(["service", "start"]);
+          const tookMs = (yield* Clock.currentTimeMillis) - begun;
+          expect(restarted.code, restarted.stderr).toBe(0);
+          const second = yield* cli.registered;
+          expect(second.id).not.toBe(first.id);
+          expect(yield* lock.holder).toEqual(Option.some({ pid: second.pid, port: cli.port }));
+          expect(tookMs).toBeLessThan(60_000);
+          yield* evidence.json("earlier-boot.json", { tookMs });
+        }),
+      ),
+    { timeout: 300_000 },
+  );
+
+  it.effect(
     scenarios.localServiceReusedPid.title,
     (context) =>
       withCase(

@@ -3,9 +3,9 @@ import { SourceFiles } from "@executor-js/sdk/core";
 import { Effect } from "effect";
 import { localManagementDocument } from "../contracts/management.ts";
 
-export const executorAppSource = () =>
+export const executorAppSource = (appsPlatform: boolean) =>
   Effect.sync(() => {
-    const document = localManagementDocument();
+    const document = localManagementDocument(appsPlatform);
     const configuration = {
       source: { document },
       allowedOrigin: "http://localhost",

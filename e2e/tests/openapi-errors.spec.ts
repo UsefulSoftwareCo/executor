@@ -216,6 +216,29 @@ layer(HostedLive, { excludeTestServices: true })("OpenAPI errors", (it) => {
             },
           },
         });
+        const httpConflict = yield* api.request(
+          actors.owner,
+          "POST",
+          `${prefix}/${app.id}/tools/call`,
+          {
+            tool: "failures.fail",
+            kind: "query",
+            input: { query: { mode: "conflict-recovery" } },
+          },
+        );
+        yield* evidence.json("openapi-conflict-recovery-http.json", httpConflict.body);
+        expect(
+          httpConflict.body,
+          "over the management HTTP API, a today's-format tool's declared upstream error keeps the recovery the API stated, as before the build",
+        ).toMatchObject({
+          response: {
+            code: "Conflict",
+            status: 422,
+            message: "Read the current revision before saving again.",
+            recovery: openapiConflictRecovery,
+          },
+          recovery: openapiConflictRecovery,
+        });
         const denied403 = yield* invoke("declared-forbidden");
         yield* evidence.json("openapi-declared-403.json", denied403);
         const deniedError = (yield* Schema.decodeUnknownEffect(Failure)(

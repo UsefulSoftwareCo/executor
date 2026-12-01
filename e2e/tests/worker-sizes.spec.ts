@@ -307,6 +307,101 @@ const lazyDashboard: Readonly<Record<string, Upload>> = {
   dashboard: { bytes: 3_900_000, budget: 4_300_000, staticBytes: 240_000 },
 };
 
+interface BundleRecord {
+  readonly bytes: number;
+  readonly modules?: Readonly<Record<string, string>>;
+}
+
+const compareBundles = (input: {
+  readonly base: Readonly<Record<string, BundleRecord>>;
+  readonly current: Readonly<Record<string, BundleRecord>>;
+}) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "executor-off-bundles-" });
+    const write = (target: string, records: Readonly<Record<string, BundleRecord>>) =>
+      Effect.gen(function* () {
+        yield* fs.makeDirectory(target, { recursive: true });
+        for (const [worker, record] of Object.entries(records))
+          yield* fs.writeFileString(
+            path.join(target, `${worker}.json`),
+            JSON.stringify({
+              worker,
+              bytes: record.bytes,
+              budget: 10_000_000,
+              staticBytes: record.bytes,
+              sources: { [`apps/hosted/cloud/src/${worker}.ts`]: record.bytes },
+              ...(record.modules === undefined ? {} : { modules: record.modules }),
+            }),
+          );
+      });
+    yield* write(path.join(directory, "base"), input.base);
+    yield* write(
+      path.join(directory, "checkout", "apps/hosted/cloud/.generated/worker-uploads"),
+      input.current,
+    );
+    const child = yield* processes.spawn(
+      ChildProcess.make(
+        "node",
+        [
+          "apps/hosted/cloud/scripts/apps-platform-bundles.ts",
+          path.join(directory, "base"),
+          path.join(directory, "checkout"),
+        ],
+        { extendEnv: true },
+      ),
+    );
+    const [log, exitCode] = yield* Effect.all(
+      [child.all.pipe(Stream.decodeText(), Stream.mkString), child.exitCode],
+      { concurrency: "unbounded" },
+    );
+    return { exitCode, log };
+  }).pipe(Effect.scoped);
+
+const digest = (character: string) => character.repeat(64);
+
+layer(NodeServices.layer, { excludeTestServices: true })(
+  "Today's Workers against the base",
+  (it) => {
+    it.effect(
+      "a Worker whose upload has the same size but one module with different contents differs from the base, naming that module",
+      () =>
+        Effect.gen(function* () {
+          const result = yield* compareBundles({
+            base: { authoring: { bytes: 687_066, modules: { "authoring.js": digest("a") } } },
+            current: { authoring: { bytes: 687_066, modules: { "authoring.js": digest("b") } } },
+          });
+          expect(result.exitCode, result.log).not.toBe(0);
+          expect(result.log).toContain("authoring: module authoring.js has sha256 bbbbbbbbbbbb");
+        }),
+    );
+    it.effect("a Worker whose every module has the base's digest is the same as the base", () =>
+      Effect.gen(function* () {
+        const result = yield* compareBundles({
+          base: { edge: { bytes: 256_419, modules: { "edge.js": digest("c") } } },
+          current: { edge: { bytes: 256_419, modules: { "edge.js": digest("c") } } },
+        });
+        expect(result.exitCode, result.log).toBe(0);
+        expect(result.log).toContain("edge 256419 bytes in 1 identical modules");
+      }),
+    );
+    it.effect(
+      "a base recorded without module digests is not taken as the same on sizes alone",
+      () =>
+        Effect.gen(function* () {
+          const result = yield* compareBundles({
+            base: { edge: { bytes: 256_419 } },
+            current: { edge: { bytes: 256_419, modules: { "edge.js": digest("c") } } },
+          });
+          expect(result.exitCode, result.log).not.toBe(0);
+          expect(result.log).toContain("edge: the base recorded no module digests");
+        }),
+    );
+  },
+);
+
 layer(NodeServices.layer, { excludeTestServices: true })("Worker static imports", (it) => {
   it.effect(
     "an entry that imports 50,001 more bytes statically fails though its upload is the same",

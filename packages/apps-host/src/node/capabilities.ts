@@ -1,0 +1,170 @@
+import { Effect, Schema } from "effect";
+import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import type { Broker } from "./accounts.ts";
+import type { Settings } from "./settings.ts";
+import type { AccountEvents } from "./account-events.ts";
+import { AppEventsCall, type RecordAppEvents } from "../contracts/app-events.ts";
+
+const Owner = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("user"), userId: Schema.String }),
+  Schema.Struct({ kind: Schema.Literal("app") }),
+]);
+const Ref = Schema.Struct({
+  name: Schema.String,
+  owner: Owner,
+  accountId: Schema.optionalKey(Schema.String),
+});
+const TokenCall = Schema.Struct({
+  account: Ref,
+  use: Schema.Struct({
+    caller: Schema.NullOr(Schema.String),
+    hostCaller: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    hostCall: Schema.optionalKey(Schema.String),
+    delivering: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    checking: Schema.optionalKey(Schema.Boolean),
+    pins: Schema.optionalKey(
+      Schema.NullOr(Schema.Struct({ by: Schema.String, accounts: Schema.Array(Schema.String) })),
+    ),
+  }),
+});
+const OwnersCall = Schema.Struct({ name: Schema.String });
+const ListCall = Schema.Struct({ name: Schema.String, owner: Owner });
+const RejectedCall = Schema.Struct({ account: Ref, token: Schema.String });
+const EventStart = Schema.Struct({ id: Schema.String });
+const Profile = Schema.Union([
+  Schema.Struct({
+    status: Schema.Literal("ok"),
+    info: Schema.Record(Schema.String, Schema.String),
+  }),
+  Schema.Struct({
+    status: Schema.Literal("failed"),
+    kind: Schema.Literals([
+      "unauthorized",
+      "forbidden",
+      "rate_limited",
+      "unavailable",
+      "rejected",
+      "unverified",
+    ]),
+    message: Schema.String,
+  }),
+  Schema.Struct({ status: Schema.Literal("unchecked") }),
+]);
+const EventResult = Schema.Struct({
+  id: Schema.String,
+  result: Schema.Union([
+    Schema.Struct({ ok: Schema.Literal(true), profile: Schema.optionalKey(Profile) }),
+    Schema.Struct({
+      ok: Schema.Literal(false),
+      error: Schema.Struct({ reason: Schema.String, message: Schema.String }),
+      profile: Schema.optionalKey(Profile),
+    }),
+  ]),
+});
+
+const route =
+  /^\/apps\/([^/]+)\/(accounts\/(token|owners|list|rejected)|settings\/read|events\/(due|start|result)|app-events\/(record))$/u;
+
+const notRecorded = (message: string) =>
+  HttpServerResponse.jsonUnsafe({ ok: false, error: { reason: "Unavailable", message } });
+
+const appEventsAnswer = (record: RecordAppEvents | undefined, app: string, body: unknown) =>
+  Effect.gen(function* () {
+    if (record === undefined) return notRecorded("This Executor does not record app events yet.");
+    const call = yield* Schema.decodeUnknownEffect(AppEventsCall)(body);
+    return yield* record(app, call.events).pipe(
+      Effect.map((recorded) => HttpServerResponse.jsonUnsafe({ ok: true, value: recorded })),
+      Effect.catchTag("AppEventsNotRecorded", (error) =>
+        Effect.succeed(notRecorded(error.message)),
+      ),
+    );
+  });
+
+export const capabilityRoute = (options: {
+  readonly broker: Broker;
+  readonly settings: Settings;
+  readonly events: AccountEvents;
+  readonly appEvents?: RecordAppEvents | undefined;
+}) =>
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const url = new URL(request.url, "http://control.internal");
+    const match = route.exec(url.pathname);
+    if (match === null || match[1] === undefined) return undefined;
+    const app = decodeURIComponent(match[1]);
+    const body = yield* request.json;
+    if (match[5] !== undefined)
+      return yield* appEventsAnswer(options.appEvents, app, body).pipe(
+        Effect.catchTag("SchemaError", () =>
+          Effect.succeed(HttpServerResponse.empty({ status: 400 })),
+        ),
+      );
+    const answer = yield* Effect.gen(function* () {
+      switch (match[3]) {
+        case "token": {
+          const call = yield* Schema.decodeUnknownEffect(TokenCall)(body);
+          return yield* options.broker.token(app, call.account, call.use);
+        }
+        case "owners": {
+          const call = yield* Schema.decodeUnknownEffect(OwnersCall)(body);
+          return yield* options.broker.owners(app, call.name);
+        }
+        case "list": {
+          const call = yield* Schema.decodeUnknownEffect(ListCall)(body);
+          return yield* options.broker.list(app, call.name, call.owner);
+        }
+        case "rejected": {
+          const call = yield* Schema.decodeUnknownEffect(RejectedCall)(body);
+          return yield* options.broker.rejected(app, call.account, call.token);
+        }
+        default:
+          if (match[4] === "due") return yield* options.events.due(app);
+          if (match[4] === "start") {
+            const call = yield* Schema.decodeUnknownEffect(EventStart)(body);
+            return yield* options.events.start(app, call.id);
+          }
+          if (match[4] === "result") {
+            const call = yield* Schema.decodeUnknownEffect(EventResult)(body);
+            return yield* options.events.result(app, call.id, call.result);
+          }
+          return yield* options.settings.read(app);
+      }
+    }).pipe(
+      Effect.map((result) => HttpServerResponse.jsonUnsafe(result)),
+      Effect.catchTag("SchemaError", () =>
+        Effect.succeed(HttpServerResponse.empty({ status: 400 })),
+      ),
+      Effect.catchTag("StorageError", () =>
+        Effect.succeed(
+          HttpServerResponse.jsonUnsafe({
+            ok: false,
+            error: { reason: "Unavailable", message: "Executor could not read its saved data" },
+          }),
+        ),
+      ),
+    );
+    return answer;
+  });
+
+const notHere = {
+  ok: false,
+  error: {
+    reason: "Unavailable",
+    message: "Accounts are not available on this Executor yet.",
+  },
+} as const;
+
+export const withoutAccountsRoute = Effect.gen(function* () {
+  const request = yield* HttpServerRequest.HttpServerRequest;
+  const match = route.exec(new URL(request.url, "http://control.internal").pathname);
+  if (match === null) return undefined;
+  if (match[5] !== undefined) return notRecorded("This Executor does not record app events yet.");
+  if (match[3] !== undefined) return HttpServerResponse.jsonUnsafe(notHere);
+  if (match[4] === "due") return HttpServerResponse.jsonUnsafe({ events: [], next: null });
+  if (match[4] === "start") return HttpServerResponse.jsonUnsafe({ deliver: false });
+  if (match[4] === "result") return HttpServerResponse.jsonUnsafe({ next: null });
+  return HttpServerResponse.jsonUnsafe({
+    ok: true,
+    value: { values: {}, version: "none", url: null },
+  });
+});

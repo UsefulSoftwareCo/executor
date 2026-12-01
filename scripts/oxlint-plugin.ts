@@ -680,6 +680,104 @@ const noSyncStdioWrite = defineRule({
   }),
 });
 
+const isImportMetaUrl = (node: ESTree.Node | undefined) =>
+  node !== undefined &&
+  node.type === "MemberExpression" &&
+  !node.computed &&
+  node.object.type === "MetaProperty" &&
+  node.property.type === "Identifier" &&
+  node.property.name === "url";
+
+const noFileUrlPathname = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description: "Turn a module's file URL into a path with fileURLToPath, never by hand.",
+    },
+    messages: {
+      pathname:
+        "A file URL's pathname is /C:/... on Windows, so a path made from it cannot be opened there; the app host once failed every deploy on Windows this way. Use fileURLToPath (node:url) or Path.fromFileUrl.",
+      template:
+        "A module's URL compared with `file://${path}` never matches on Windows (backslashes, a drive letter) or when the path needs escaping. Compare with pathToFileURL(path).href (node:url).",
+    },
+  },
+  create: (context) => {
+    const source = context.sourceCode;
+
+    const constInit = (node: ESTree.Node & { readonly name: string }) => {
+      for (
+        let scope: ReturnType<typeof source.getScope> | null = source.getScope(node);
+        scope;
+        scope = scope.upper
+      ) {
+        const variable = scope.set.get(node.name);
+        if (variable === undefined || variable.defs.length === 0) continue;
+        const [definition, ...others] = variable.defs;
+        if (definition === undefined || others.length > 0 || definition.type !== "Variable")
+          return undefined;
+        const declarator = definition.node;
+        const declaration = definition.parent;
+        if (
+          declarator.type !== "VariableDeclarator" ||
+          declaration?.type !== "VariableDeclaration" ||
+          declaration.kind !== "const" ||
+          declarator.id.type !== "Identifier" ||
+          declarator.init === null
+        )
+          return undefined;
+        return declarator.init;
+      }
+      return undefined;
+    };
+
+    const isFileUrl = (node: ESTree.Node, depth = 0): boolean => {
+      if (depth > aliasDepth) return false;
+      if (
+        node.type === "ParenthesizedExpression" ||
+        node.type === "TSNonNullExpression" ||
+        node.type === "TSAsExpression" ||
+        node.type === "TSSatisfiesExpression"
+      )
+        return isFileUrl(node.expression, depth);
+      if (isImportMetaUrl(node)) return true;
+      if (node.type === "NewExpression")
+        return (
+          node.callee.type === "Identifier" &&
+          node.callee.name === "URL" &&
+          node.arguments.some((argument) => isImportMetaUrl(argument as ESTree.Node))
+        );
+      if (node.type !== "Identifier") return false;
+      const init = constInit(node);
+      return init !== undefined && isFileUrl(init, depth + 1);
+    };
+
+    return {
+      MemberExpression(node) {
+        if (
+          node.computed ||
+          node.property.type !== "Identifier" ||
+          node.property.name !== "pathname"
+        )
+          return;
+        if (isFileUrl(node.object)) context.report({ node, messageId: "pathname" });
+      },
+      BinaryExpression(node) {
+        const fileTemplate = (side: ESTree.Node) =>
+          side.type === "TemplateLiteral" &&
+          side.expressions.length > 0 &&
+          side.quasis[0]?.value.raw === "file://";
+        const left = node.left as ESTree.Node;
+        const right = node.right as ESTree.Node;
+        if (
+          (isImportMetaUrl(left) && fileTemplate(right)) ||
+          (isImportMetaUrl(right) && fileTemplate(left))
+        )
+          context.report({ node, messageId: "template" });
+      },
+    };
+  },
+});
+
 const commentDirectivePattern =
   /^\s*(?:oxlint-(?:disable|enable)|eslint-(?:disable|enable)|@ts-(?:expect-error|ignore|nocheck|check)|prettier-ignore|oxfmt-ignore|biome-ignore|deno-lint-ignore|v8 ignore|c8 ignore|istanbul ignore|@__PURE__|@__NO_SIDE_EFFECTS__|\/ <reference|@jsx)/;
 
@@ -782,5 +880,6 @@ export default definePlugin({
     "no-secure-context-api": noSecureContextApi,
     "no-sync-stdio-write": noSyncStdioWrite,
     "no-comments": noComments,
+    "no-file-url-pathname": noFileUrlPathname,
   },
 });
