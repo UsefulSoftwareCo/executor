@@ -22,7 +22,7 @@ import type {
   ToolCallResult,
   ToolResumeResult,
 } from "@executor-js/sdk/core";
-import type { ToolIdentity } from "@executor-js/authorization";
+import { AuthorizationPolicy, type ToolIdentity } from "@executor-js/authorization";
 import { Context, Schema } from "effect";
 import type { Effect } from "effect";
 import { OrganizationAccess, type OrganizationReference } from "./organization.ts";
@@ -33,6 +33,7 @@ export const McpAccess = Schema.Struct({
   clientId: Schema.NonEmptyString,
   access: OrganizationAccess,
   grant: Grant,
+  policy: AuthorizationPolicy,
 });
 export type McpAccess = typeof McpAccess.Type;
 
