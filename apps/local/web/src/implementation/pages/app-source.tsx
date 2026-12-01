@@ -3,7 +3,7 @@ import { AppWorkspace } from "@executor-js/ui/dashboard/app-workspace";
 import { appManagement } from "../../contracts/app-management.ts";
 import { acknowledgeApp } from "../../contracts/apps.ts";
 import { toolsAtom } from "../../contracts/api.ts";
-import { VersionId } from "@executor-js/sdk";
+import { VersionId, activeId } from "@executor-js/sdk";
 import type { DashboardApp } from "@executor-js/local-server/contracts";
 import { useMemo, useState } from "react";
 import { sourceAtom, sourceFileAtom } from "../../contracts/api.ts";
@@ -12,7 +12,7 @@ import { Failure } from "../components/common.tsx";
 
 export function AppVersions({ data }: { readonly data: DashboardApp }) {
   const [selectedVersion, setSelectedVersion] = useState<VersionId | undefined>(undefined);
-  const version = selectedVersion ?? data.app.activeVersion;
+  const version = selectedVersion ?? activeId(data.app);
   const query = useMemo(
     () => (version === null ? undefined : sourceAtom({ app: data.app.id, version })),
     [data.app.id, version],
@@ -43,6 +43,7 @@ export function AppSource({
   readonly data: DashboardApp;
   readonly view: "source" | "history";
 }) {
+  const active = activeId(data.app);
   return (
     <AppWorkspace
       Failure={Failure}
@@ -53,11 +54,7 @@ export function AppSource({
         get.refresh(toolsAtom({ app: app.id }));
       }}
       view={view}
-      live={
-        data.app.activeVersion === null
-          ? undefined
-          : sourceAtom({ app: data.app.id, version: data.app.activeVersion })
-      }
+      live={active === null ? undefined : sourceAtom({ app: data.app.id, version: active })}
     />
   );
 }

@@ -20,6 +20,7 @@ const make = Effect.gen(function* () {
         readonly mode?: "model" | "native" | "browser" | "automatic";
         readonly connection?: string;
         readonly whileApproving?: Effect.Effect<void, unknown>;
+        readonly answer?: Readonly<Record<string, unknown>>;
         readonly origin?: string;
         readonly path?: string;
       } = {},
@@ -49,7 +50,9 @@ const make = Effect.gen(function* () {
             prompts.push(request.params.message);
             // oxlint-disable-next-line executor/no-manual-effect-runtime-in-tests -- the MCP SDK request handler returns a Promise
             return Effect.runPromise(
-              whileApproving.pipe(Effect.as({ action: "accept" as const, content: {} })),
+              whileApproving.pipe(
+                Effect.as({ action: "accept" as const, content: { ...options.answer } }),
+              ),
             );
           });
         const observedFetch: typeof fetch = (input, init) =>

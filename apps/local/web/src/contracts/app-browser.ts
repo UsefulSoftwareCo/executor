@@ -1,3 +1,4 @@
+import { activeId } from "@executor-js/sdk";
 import { hydrated } from "@executor-js/ui/contracts/http";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { workflowBindings } from "./resources.ts";
@@ -55,12 +56,12 @@ const bundle = Atom.family((key: AppKey) =>
 export function appBrowserBindings(
   app: App,
 ): SkillBindings<DashboardError> & WorkflowBindings<DashboardError> {
-  const key = new AppKey({ app: app.id, version: app.activeVersion });
+  const key = new AppKey({ app: app.id, version: activeId(app) });
   return {
     skills: skills(key),
     ...workflowBindings({
       app: app.id,
-      version: app.activeVersion ?? undefined,
+      version: activeId(app) ?? undefined,
     }),
     bundle: bundle(key),
   };

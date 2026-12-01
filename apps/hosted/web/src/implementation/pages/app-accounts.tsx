@@ -1,3 +1,4 @@
+import { isDeployed, activeId } from "@executor-js/sdk";
 import { use, useContext, useState } from "react";
 import { RegistryContext, useAtomSet, useAtomMount, useAtomValue } from "@effect/atom-react";
 import { AsyncResult, AtomRegistry } from "effect/reactivity";
@@ -61,7 +62,7 @@ export function AppAccounts({
   const { data } = useQuery(appAccessAtom({ organization, app: app.id }));
   const canUse = Option.isSome(data) && data.value.canUse;
   const viewer = Option.getOrUndefined(AsyncResult.value(useAtomValue(sessionAtom)))?.user.id;
-  const deployed = app.activeVersion !== null;
+  const deployed = isDeployed(app);
   const registry = useContext(RegistryContext);
   const revalidate = (account: AccountSummary["id"]) => {
     const check = checkAppAccountAtom({ organization, app: app.id, account });
@@ -93,7 +94,7 @@ export function AppAccounts({
   const target = (scope: AccountScope) => ({
     organization,
     app: app.id,
-    version: app.activeVersion,
+    version: activeId(app),
     scope,
   });
   const editing = (scope: AccountScope): LinkEditing<HostedError> => ({
@@ -325,7 +326,7 @@ function AppConnectionFields({
     appConnectionAtoms({
       organization,
       app,
-      version: current.activeVersion,
+      version: activeId(current),
       scope,
       requirement: slot,
       provider: form.provider.id,

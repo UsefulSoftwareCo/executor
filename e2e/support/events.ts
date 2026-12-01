@@ -2,7 +2,7 @@ import { expect } from "@effect/vitest";
 import { Clock, Effect, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { randomBytes, randomUUID } from "node:crypto";
-import { Api, body, RequestFailed } from "./api.ts";
+import { Api, body, RequestFailed, type Session } from "./api.ts";
 import { Actors } from "./actors.ts";
 import { connectionsPath, requirementPath } from "./app-accounts.ts";
 import { App, Resource } from "./contracts.ts";
@@ -203,217 +203,231 @@ export const meta = {
   "io.modelcontextprotocol/clientCapabilities": {},
 };
 
-export const eventFixtures = Effect.gen(function* () {
-  const api = yield* Api,
-    actors = yield* Actors,
-    target = yield* Target,
-    http = yield* HttpClient.HttpClient;
-  const prefix = `/api/organizations/${actors.organization.id}`;
-  const suffix = randomUUID().slice(0, 8);
-  const created: {
-    apps: string[];
-    account?: string;
-    key?: string | undefined;
-  } = {
-    apps: [],
-  };
-  yield* Effect.addFinalizer(() =>
-    Effect.gen(function* () {
-      if (created.key)
-        yield* api.request(actors.owner, "POST", "/api/auth/api-key/delete", {
-          keyId: created.key,
+export const eventFixturesFor = (options?: {
+  readonly organizationId?: string;
+  readonly actor?: (actors: Effect.Success<typeof Actors>) => Session;
+}) =>
+  Effect.gen(function* () {
+    const api = yield* Api,
+      actors = yield* Actors,
+      target = yield* Target,
+      http = yield* HttpClient.HttpClient;
+    const organizationId = options?.organizationId ?? actors.organization.id;
+    const actor: Session = options?.actor?.(actors) ?? actors.owner;
+    const prefix = `/api/organizations/${organizationId}`;
+    const suffix = randomUUID().slice(0, 8);
+    const created: {
+      apps: string[];
+      account?: string;
+      key?: string | undefined;
+    } = {
+      apps: [],
+    };
+    yield* Effect.addFinalizer(() =>
+      Effect.gen(function* () {
+        if (created.key)
+          yield* api.request(actor, "POST", "/api/auth/api-key/delete", {
+            keyId: created.key,
+          });
+        if (created.account && created.apps[0])
+          yield* api.request(
+            actor,
+            "DELETE",
+            `${requirementPath(`${prefix}/apps/${created.apps[0]}`, "user", "service")}/${created.account}`,
+          );
+        for (const app of created.apps) yield* removeAppWhenStopped(actor, `${prefix}/apps/${app}`);
+        if (created.account)
+          yield* api.request(actor, "DELETE", `${prefix}/accounts/${created.account}`);
+      }).pipe(Effect.orDie),
+    );
+    const deploy = (name: string, files: typeof receiverFiles) =>
+      Effect.gen(function* () {
+        const deployed = yield* api.request(actor, "POST", `${prefix}/apps/deploy`, {
+          name,
+          files,
         });
-      if (created.account && created.apps[0])
-        yield* api.request(
-          actors.owner,
-          "DELETE",
-          `${requirementPath(`${prefix}/apps/${created.apps[0]}`, "user", "service")}/${created.account}`,
-        );
-      for (const app of created.apps)
-        yield* removeAppWhenStopped(actors.owner, `${prefix}/apps/${app}`);
-      if (created.account)
-        yield* api.request(actors.owner, "DELETE", `${prefix}/accounts/${created.account}`);
-    }).pipe(Effect.orDie),
-  );
-  const deploy = (name: string, files: typeof receiverFiles) =>
-    Effect.gen(function* () {
-      const deployed = yield* api.request(actors.owner, "POST", `${prefix}/apps/deploy`, {
-        name,
-        files,
+        expect(deployed.status, JSON.stringify(deployed.body)).toBe(200);
+        const app = yield* body(App, deployed);
+        created.apps.push(app.id);
+        return app;
       });
-      expect(deployed.status, JSON.stringify(deployed.body)).toBe(200);
-      const app = yield* body(App, deployed);
-      created.apps.push(app.id);
-      return app;
-    });
 
-  const receiver = yield* deploy(`Event receiver ${suffix}`, receiverFiles);
-  const receiverPath = `${prefix}/apps/${receiver.id}`;
-  const connection = yield* api.request(
-    actors.owner,
-    "POST",
-    connectionsPath(receiverPath, "user", "service"),
-    {},
-  );
-  expect(connection.status).toBe(200);
-  const saved = yield* api.request(
-    actors.owner,
-    "POST",
-    `${prefix}/connections/${(yield* body(Resource, connection)).id}/submit`,
-    { method: "key", label: `Receiver ${suffix}`, fields: { token: "synthetic-events" } },
-  );
-  expect(saved.status).toBe(200);
-  const account = (yield* body(Resource, saved)).id;
-  created.account = account;
-  const [hook] = yield* settleWebhookSubscriptions(actors.owner, receiverPath, (hooks) =>
-    hooks.some((hook) => hook.sourceAccount === account && hook.status === "active"),
-  ).pipe(
-    Effect.map((hooks) =>
-      hooks.filter((hook) => hook.sourceAccount === account && hook.status === "active"),
-    ),
-  );
-  expect(hook?.status).toBe("active");
-  const callbackUrl = hook!.callbackUrl;
-  const callReceiver = (
-    tool: "deliveries" | "respond",
-    kind: "query" | "mutation",
-    input: unknown,
-  ) =>
-    api.request(actors.owner, "POST", `${receiverPath}/tools/call`, {
-      tool,
-      kind,
-      input,
-    });
-  const deliveries = callReceiver("deliveries", "query", {}).pipe(
-    Effect.flatMap((response) => body(Schema.Array(Delivery), response)),
-  );
-  const awaitDeliveries = (
-    ready: (all: ReadonlyArray<typeof Delivery.Type>) => boolean,
-    seconds = 30,
-  ) =>
-    Effect.gen(function* () {
-      const deadline = (yield* Clock.currentTimeMillis) + seconds * 1000;
-      for (;;) {
-        const all = yield* deliveries;
-        if (ready(all)) return all;
-        expect(yield* Clock.currentTimeMillis, JSON.stringify(all)).toBeLessThan(deadline);
-        yield* Effect.sleep("300 millis");
-      }
-    });
-  const events = (all: ReadonlyArray<typeof Delivery.Type>) =>
-    all.filter((delivery) => delivery.kind === "event");
-
-  const emitter = yield* deploy(`Issue events ${suffix}`, emitterFiles);
-  const emitFrom = (
-    app: { readonly id: string },
-    repo: string,
-    number: number,
-    id = randomUUID(),
-  ) =>
-    api
-      .request(actors.owner, "POST", `${prefix}/apps/${app.id}/tools/call`, {
-        tool: "open",
-        kind: "mutation",
-        input: { repo, title: `Issue ${number}`, number, id },
-      })
-      .pipe(
-        Effect.tap((response) =>
-          Effect.sync(() => expect(response.status, JSON.stringify(response.body)).toBe(200)),
-        ),
-        Effect.as(id),
-      );
-  const emit = (repo: string, number: number, id = randomUUID()) =>
-    emitFrom(emitter, repo, number, id);
-
-  const rpcAs = (
-    credential: Redacted.Redacted<string>,
-    method: string,
-    params: Readonly<Record<string, unknown>> = {},
-  ) =>
-    Effect.gen(function* () {
-      const request = HttpClientRequest.post(`${target.metadata.origin}/mcp`).pipe(
-        HttpClientRequest.bearerToken(reveal(credential)),
-        HttpClientRequest.setHeaders({
-          accept: "application/json, text/event-stream",
-          "content-type": "application/json",
-          "mcp-protocol-version": revision,
-          "mcp-method": method,
-          ...(method === "tools/call" && typeof params.name === "string"
-            ? { "mcp-name": params.name }
-            : {}),
-          "x-executor-organization": actors.organization.id,
-        }),
-      );
-      const { response, text, started } = yield* readResponse(
-        http.execute(
-          yield* HttpClientRequest.bodyJson(request, {
-            jsonrpc: "2.0",
-            id: 1,
-            method,
-            params: { ...params, _meta: meta },
-          }),
-        ),
-      );
-      return yield* parseJson(text, response.status, started, response.headers);
-    }).pipe(
-      Effect.scoped,
-      Effect.mapError((error) =>
-        error instanceof CallFailed
-          ? withCause(
-              new RequestFailed({
-                method: "POST",
-                path: "/mcp",
-                reason: "request",
-                failure: error.failure,
-                cause: error.cause,
-              }),
-            )
-          : error,
+    const receiver = yield* deploy(`Event receiver ${suffix}`, receiverFiles);
+    const receiverPath = `${prefix}/apps/${receiver.id}`;
+    const connection = yield* api.request(
+      actor,
+      "POST",
+      connectionsPath(receiverPath, "user", "service"),
+      {},
+    );
+    expect(connection.status).toBe(200);
+    const saved = yield* api.request(
+      actor,
+      "POST",
+      `${prefix}/connections/${(yield* body(Resource, connection)).id}/submit`,
+      { method: "key", label: `Receiver ${suffix}`, fields: { token: "synthetic-events" } },
+    );
+    expect(saved.status).toBe(200);
+    const account = (yield* body(Resource, saved)).id;
+    created.account = account;
+    const [hook] = yield* settleWebhookSubscriptions(actor, receiverPath, (hooks) =>
+      hooks.some((hook) => hook.sourceAccount === account && hook.status === "active"),
+    ).pipe(
+      Effect.map((hooks) =>
+        hooks.filter((hook) => hook.sourceAccount === account && hook.status === "active"),
       ),
     );
-  const ok = <A>(schema: Schema.Decoder<A>, value: unknown) =>
-    Schema.decodeUnknownEffect(RpcResult)(value).pipe(
-      Effect.flatMap(({ result }) => Schema.decodeUnknownEffect(schema)(result)),
-      Effect.tapError(() => Effect.sync(() => expect.fail(JSON.stringify(value)))),
+    expect(hook?.status).toBe("active");
+    const callbackUrl = hook!.callbackUrl;
+    const callReceiver = (
+      tool: "deliveries" | "respond",
+      kind: "query" | "mutation",
+      input: unknown,
+    ) =>
+      api.request(actor, "POST", `${receiverPath}/tools/call`, {
+        tool,
+        kind,
+        input,
+      });
+    const deliveries = callReceiver("deliveries", "query", {}).pipe(
+      Effect.flatMap((response) => body(Schema.Array(Delivery), response)),
     );
-  const refused = (value: unknown) =>
-    Schema.decodeUnknownEffect(RpcError)(value).pipe(
-      Effect.map(({ error }) => error),
-      Effect.tapError(() => Effect.sync(() => expect.fail(JSON.stringify(value)))),
-    );
-  const createKey = (name: string) =>
-    Effect.gen(function* () {
-      const key = yield* body(
-        Schema.Struct({
-          id: Schema.String,
-          key: heldValue(Schema.RedactedFromValue(Schema.String)),
-        }),
-        yield* api.request(actors.owner, "POST", "/api/auth/api-key/create", { name }),
+    const awaitDeliveries = (
+      ready: (all: ReadonlyArray<typeof Delivery.Type>) => boolean,
+      seconds = 30,
+    ) =>
+      Effect.gen(function* () {
+        const deadline = (yield* Clock.currentTimeMillis) + seconds * 1000;
+        for (;;) {
+          const all = yield* deliveries;
+          if (ready(all)) return all;
+          expect(yield* Clock.currentTimeMillis, JSON.stringify(all)).toBeLessThan(deadline);
+          yield* Effect.sleep("300 millis");
+        }
+      });
+    const events = (all: ReadonlyArray<typeof Delivery.Type>) =>
+      all.filter((delivery) => delivery.kind === "event");
+
+    const emitter = yield* deploy(`Issue events ${suffix}`, emitterFiles);
+    const emitFrom = (
+      app: { readonly id: string },
+      repo: string,
+      number: number,
+      id = randomUUID(),
+    ) =>
+      api
+        .request(actor, "POST", `${prefix}/apps/${app.id}/tools/call`, {
+          tool: "open",
+          kind: "mutation",
+          input: { repo, title: `Issue ${number}`, number, id },
+        })
+        .pipe(
+          Effect.tap((response) =>
+            Effect.sync(() => expect(response.status, JSON.stringify(response.body)).toBe(200)),
+          ),
+          Effect.as(id),
+        );
+    const emit = (repo: string, number: number, id = randomUUID()) =>
+      emitFrom(emitter, repo, number, id);
+
+    const rpcAt = (
+      path: string,
+      credential: Redacted.Redacted<string>,
+      method: string,
+      params: Readonly<Record<string, unknown>> = {},
+    ) =>
+      Effect.gen(function* () {
+        const request = HttpClientRequest.post(`${target.metadata.origin}${path}`).pipe(
+          HttpClientRequest.bearerToken(reveal(credential)),
+          HttpClientRequest.setHeaders({
+            accept: "application/json, text/event-stream",
+            "content-type": "application/json",
+            "mcp-protocol-version": revision,
+            "mcp-method": method,
+            ...(method === "tools/call" && typeof params.name === "string"
+              ? { "mcp-name": params.name }
+              : {}),
+            "x-executor-organization": organizationId,
+          }),
+        );
+        const { response, text, started } = yield* readResponse(
+          http.execute(
+            yield* HttpClientRequest.bodyJson(request, {
+              jsonrpc: "2.0",
+              id: 1,
+              method,
+              params: { ...params, _meta: meta },
+            }),
+          ),
+        );
+        return yield* parseJson(text, response.status, started, response.headers);
+      }).pipe(
+        Effect.scoped,
+        Effect.mapError((error) =>
+          error instanceof CallFailed
+            ? withCause(
+                new RequestFailed({
+                  method: "POST",
+                  path,
+                  reason: "request",
+                  failure: error.failure,
+                  cause: error.cause,
+                }),
+              )
+            : error,
+        ),
       );
-      yield* Effect.addFinalizer(() =>
-        api
-          .request(actors.owner, "POST", "/api/auth/api-key/delete", { keyId: key.id })
-          .pipe(Effect.ignore),
+    const rpcAs = (
+      credential: Redacted.Redacted<string>,
+      method: string,
+      params: Readonly<Record<string, unknown>> = {},
+    ) => rpcAt("/mcp", credential, method, params);
+    const ok = <A>(schema: Schema.Decoder<A>, value: unknown) =>
+      Schema.decodeUnknownEffect(RpcResult)(value).pipe(
+        Effect.flatMap(({ result }) => Schema.decodeUnknownEffect(schema)(result)),
+        Effect.tapError(() => Effect.sync(() => expect.fail(JSON.stringify(value)))),
       );
-      return key;
-    });
-  return {
-    prefix,
-    suffix,
-    receiver,
-    emitter,
-    callbackUrl,
-    callReceiver,
-    deliveries,
-    awaitDeliveries,
-    events,
-    emit,
-    emitFrom,
-    deploy,
-    rpcAs,
-    ok,
-    refused,
-    createKey,
-    name: `${emitter.slug}.issue.opened`,
-  };
-});
+    const refused = (value: unknown) =>
+      Schema.decodeUnknownEffect(RpcError)(value).pipe(
+        Effect.map(({ error }) => error),
+        Effect.tapError(() => Effect.sync(() => expect.fail(JSON.stringify(value)))),
+      );
+    const createKey = (name: string) =>
+      Effect.gen(function* () {
+        const key = yield* body(
+          Schema.Struct({
+            id: Schema.String,
+            key: heldValue(Schema.RedactedFromValue(Schema.String)),
+          }),
+          yield* api.request(actor, "POST", "/api/auth/api-key/create", { name }),
+        );
+        yield* Effect.addFinalizer(() =>
+          api
+            .request(actor, "POST", "/api/auth/api-key/delete", { keyId: key.id })
+            .pipe(Effect.ignore),
+        );
+        return key;
+      });
+    return {
+      prefix,
+      suffix,
+      receiver,
+      emitter,
+      callbackUrl,
+      callReceiver,
+      deliveries,
+      awaitDeliveries,
+      events,
+      emit,
+      emitFrom,
+      deploy,
+      rpcAs,
+      rpcAt,
+      ok,
+      refused,
+      createKey,
+      name: `${emitter.slug}.issue.opened`,
+    };
+  });
+
+export const eventFixtures = eventFixturesFor();
