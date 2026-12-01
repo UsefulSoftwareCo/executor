@@ -915,6 +915,17 @@ export const scenarios = plan({
       local: na("Local does not serve the marketing site."),
     },
   },
+  cloudSiteAppCard: {
+    fixtures: "actors",
+    file: "cloud-site-apps.spec.ts",
+    title:
+      "A published app page on the edge previews the app with a card drawn from its title and icon",
+    targets: {
+      cloud: { status: "scheduled", runtime: "attached" },
+      "self-host": na("Self-host does not serve the marketing site."),
+      local: na("Local does not serve the marketing site."),
+    },
+  },
   releasedClientPackageNames: {
     fixtures: "actors",
     file: "released-client-package-names.spec.ts",
@@ -15212,7 +15223,7 @@ export const scenarios = plan({
     file: "cloud-apps-events.spec.ts",
     newFormat: true,
     title:
-      "on Cloud a new-format app's event emitted twice with one id reaches its organisation's subscriber once, through the app host's sink, and nothing of one organisation's events reaches a subscriber in another organisation whose app has the same name, while that organisation still receives its own; within one organisation, an event emitted for one member reaches only that member's subscription, and one emitted for no member reaches each member's subscription once",
+      "on Cloud a new-format app's event emitted twice with one id reaches its organisation's subscriber once, sent within seconds of its emit, through the app host's sink, and nothing of one organisation's events reaches a subscriber in another organisation whose app has the same name, while that organisation still receives its own; within one organisation, an event emitted for one member reaches only that member's subscription, and one emitted for no member reaches each member's subscription once",
     targets: {
       cloud: appsPlatformCloud,
       local: na("Local has one organisation; localAppsEventOnce covers one row per id."),

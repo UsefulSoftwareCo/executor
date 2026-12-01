@@ -7,7 +7,7 @@ import { postHogBindings } from "./posthog.ts";
 import { cloudReleaseNotesInput } from "./release-notes.ts";
 import { sentryBindings } from "./sentry.ts";
 import { appsPlatformEnabled } from "./apps-platform-setting.ts";
-import { cloudHosts } from "./stage.ts";
+import { cloudApiOrigin, cloudHosts } from "./stage.ts";
 
 export const cloudSite = Effect.gen(function* () {
   const analytics = yield* postHogBindings;
@@ -30,10 +30,7 @@ export const cloudSite = Effect.gen(function* () {
       }),
       EXECUTOR_APP_ORIGIN: hosts.browser,
       EXECUTOR_MCP_ORIGIN: hosts.resourceOrigins.mcp[0],
-      EXECUTOR_API_ORIGIN: Option.match(hosts.roles, {
-        onNone: () => hosts.deployment,
-        onSome: (roles) => roles.origins.api,
-      }),
+      EXECUTOR_API_ORIGIN: yield* cloudApiOrigin.pipe(Effect.orDie),
       PUBLIC_EXECUTOR_COOKIE_DOMAIN: Option.getOrElse(hosts.sharedCookieDomain, () => ""),
       VITE_CHATGPT_SIGN_IN: String(Option.isSome(yield* chatGptSettings.pipe(Effect.orDie))),
       ...(appsPlatform ? { VITE_EXECUTOR_APPS_PLATFORM: "true" } : {}),

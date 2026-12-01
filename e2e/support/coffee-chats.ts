@@ -152,19 +152,25 @@ export const coffeeChats = (agent: AppsHost) =>
           .then(() => page.waitForURL((url) => !url.pathname.startsWith("/app-auth")))
           .then(() => page.url()),
     );
-    const replied = (reply: { status: () => number; text: () => Promise<string> }) =>
-      reply.text().then((text) => ({ status: reply.status(), text }));
-    const owner = yield* browser.use("The owner sends the same requests as the outsider", (page) =>
-      Promise.all([
-        page.request.get(`${appOrigin}/_executor/session`, { maxRedirects: 0 }).then(replied),
-        page.request
-          .get(`${appOrigin}${linkPath}`, { headers: navigation, maxRedirects: 0 })
-          .then((link) => ({
-            status: link.status(),
-            location: link.headers()["location"] ?? null,
-          })),
-      ]).then(([session, link]) => ({ signedIn, session, link })),
+    const ownerCookie = yield* browser.use(
+      "The owner's browser holds its session at the app",
+      (page) =>
+        page
+          .context()
+          .cookies(appOrigin)
+          .then((cookies) => cookies.map((cookie) => `${cookie.name}=${cookie.value}`).join("; ")),
     );
+    const ownerSession = yield* outside("/_executor/session", { headers: { cookie: ownerCookie } });
+    const ownerLink = yield* outside(linkPath, { headers: { ...navigation, cookie: ownerCookie } });
+    const owner = {
+      signedIn,
+      session: { status: ownerSession.status, text: ownerSession.text },
+      link: {
+        status: ownerLink.status,
+        location:
+          typeof ownerLink.headers["location"] === "string" ? ownerLink.headers["location"] : null,
+      },
+    };
     const outsiderMcp = yield* outside("/mcp", {
       method: "POST",
       headers: mcpHeaders,
@@ -229,6 +235,15 @@ export const coffeeChats = (agent: AppsHost) =>
       return yield* Effect.die(
         `No free time starts a minute after the slots were read: ${JSON.stringify(current.slots.slice(0, 3))}`,
       );
+    const leadSeconds = Math.round((Date.parse(chosen.start) - readAt - 20_000) / 1000);
+    const lead = yield* agent.send("PUT", `${pages}/${app.id}/settings/REMINDER_LEAD`, {
+      value: `${leadSeconds} seconds`,
+    });
+    expect(lead.status, JSON.stringify(lead.body)).toBe(200);
+    yield* agent.evidence.json("reminder-lead.json", {
+      leadSeconds,
+      dueAt: new Date(readAt + 20_000),
+    });
     const booking = (who: string) =>
       outside("/api/public/bookings", {
         method: "POST",

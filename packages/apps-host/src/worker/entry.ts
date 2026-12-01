@@ -1475,6 +1475,7 @@ export class AppHost extends DurableObject<Environment> {
     const refusedForTest =
       this.#countedForTest("tool", EVENTS_REFUSED, this.env.EVENTS_REFUSED_FOR_TEST ?? 0) ||
       this.#onFirstBuildForTest(active.build);
+    let unanswered = "the app host refused this hand-over, for this test";
     const answer = refusedForTest
       ? undefined
       : await within(
@@ -1486,19 +1487,30 @@ export class AppHost extends DurableObject<Environment> {
             body: JSON.stringify({ events }),
           }),
         ).then(
-          async (response) =>
-            response.ok
-              ? ((await response.json()) as Result<{
-                  readonly refused: ReadonlyArray<{
-                    readonly seq: number;
-                    readonly reason: string;
-                  }>;
-                }>)
-              : undefined,
-          () => undefined,
+          async (response) => {
+            if (response.ok)
+              return (await response.json()) as Result<{
+                readonly refused: ReadonlyArray<{
+                  readonly seq: number;
+                  readonly reason: string;
+                }>;
+              }>;
+            unanswered = `it answered HTTP ${response.status}`;
+            return undefined;
+          },
+          (error: unknown) => {
+            unanswered = `the request failed: ${describeError(error)}`;
+            return undefined;
+          },
         );
     if (answer === undefined || !answer.ok) {
-      this.#eventsNotHandedOver(events, build, "Executor's event store did not take them");
+      this.#eventsNotHandedOver(
+        events,
+        build,
+        `Executor's event store did not take them (${
+          answer === undefined ? unanswered : `it refused: ${answer.error.message}`
+        })`,
+      );
       return;
     }
     const now = Date.now();

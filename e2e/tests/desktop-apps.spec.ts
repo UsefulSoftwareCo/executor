@@ -6,7 +6,7 @@ import type { ElectronApplication, Page } from "playwright";
 import { createHash, randomBytes, randomUUID } from "node:crypto";
 import { createServer } from "node:http";
 import { driver } from "../support/platform.ts";
-import { localNpmRegistry } from "../support/npm-registry.ts";
+import { localNpmRegistry, mirroringNpmRegistry } from "../support/npm-registry.ts";
 import { freePort } from "../support/ports.ts";
 import { appsManifest } from "../support/apps-release.ts";
 import {
@@ -43,6 +43,9 @@ import {
 import { crashServer, type ServiceRegistration } from "../support/background-service.ts";
 import { scenarios } from "../test-plan.ts";
 import { readAppDirectory } from "../support/app-source.ts";
+import { withViteBuild } from "../support/vite-page.ts";
+import { deployerBuiltPages } from "../support/deployer-built-page.ts";
+import { expectPageNotBuilt, pageBuildsHere } from "../support/page-build-kernel.ts";
 
 const services = Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer);
 const onThisComputer = (name: string) => `${name} on this computer's Executor`;
@@ -111,7 +114,17 @@ const desktopHome = Effect.gen(function* () {
   };
   const seen: Array<ServiceRegistration> = [];
   yield* Effect.addFinalizer(() => stopBackgroundServers(data, () => seen));
-  return { home, data, profile, cacheHome, env, apiKey, origin: `http://127.0.0.1:${port}`, seen };
+  return {
+    home,
+    data,
+    profile,
+    cacheHome,
+    env,
+    apiKey,
+    origin: `http://127.0.0.1:${port}`,
+    seen,
+    registry: registry.url,
+  };
 });
 
 const Deployed = Schema.Struct({ app: Schema.Struct({ id: Schema.String }) });
@@ -2468,7 +2481,7 @@ it.live(scenarios.desktopAppDownloads.title, () =>
 );
 
 const newFormatFiles = Effect.gen(function* () {
-  const files = yield* readAppDirectory("packages/apps-next/example");
+  const files = withViteBuild(yield* readAppDirectory("packages/apps-next/example"));
   const extra = [
     {
       path: "ui/vite.config.ts",
@@ -2518,29 +2531,114 @@ const newFormatFiles = Effect.gen(function* () {
   ];
 });
 
+const appsPlatformOff =
+  "New-format apps are switched off on this Executor. An administrator turns them on with EXECUTOR_APPS_PLATFORM=true.";
+
+const DeployedWithWarnings = Schema.Struct({
+  app: Schema.Struct({ id: Schema.String }),
+  warnings: Schema.optional(
+    Schema.Array(Schema.Struct({ code: Schema.String, message: Schema.String })),
+  ),
+});
+
+const deployTo = (
+  dashboard: Page,
+  home: DesktopHome,
+  what: string,
+  data: Readonly<Record<string, unknown>>,
+) =>
+  Effect.gen(function* () {
+    const response = yield* driver(what, () =>
+      dashboard.request.post(`${home.origin}/v1/apps/deploy`, {
+        headers: { authorization: `Bearer ${home.apiKey}` },
+        data,
+        timeout: 180_000,
+      }),
+    );
+    return {
+      status: response.status(),
+      body: yield* driver(`${what}: answer`, () => response.json()),
+    };
+  });
+
 it.live(scenarios.desktopNewFormatApp.title, () =>
   Effect.scoped(
     Effect.gen(function* () {
-      const home = yield* desktopHome;
-      const files = yield* newFormatFiles;
-      const electron = yield* launchDesktop({ cwd: home.home, env: home.env, args: [] });
-      const dashboard = yield* dashboardOf(electron);
-      if (home.seen.length === 0) home.seen.push(yield* nextServer(home.data, []));
+      const path = yield* Path.Path;
+      const shared = yield* desktopHome;
+      const mirror = yield* mirroringNpmRegistry;
+      const home = {
+        ...shared,
+        env: { ...shared.env, EXECUTOR_NPM_REGISTRY: mirror.url },
+        registry: mirror.url,
+      };
+      const source = yield* newFormatFiles;
       const name = appName();
       const permissionTitle = `${name} permission`;
-      yield* watchDesktopShell(electron);
-      const response = yield* driver("deploy the new-format example with a menu bar and icon", () =>
-        dashboard.request.post(`${home.origin}/v1/apps/deploy`, {
-          headers: { authorization: `Bearer ${home.apiKey}` },
-          data: { owner: "local", name, files },
-          timeout: 180_000,
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const electron = yield* launchDesktop({ cwd: home.home, env: home.env, args: [] });
+          const dashboard = yield* dashboardOf(electron);
+          if (home.seen.length === 0) home.seen.push(yield* nextServer(home.data, []));
+          const off = yield* deployTo(
+            dashboard,
+            home,
+            "deploy the new-format example while new-format apps are off",
+            { owner: "local", name, files: source },
+          );
+          expect(off.status, JSON.stringify(off.body)).toBe(422);
+          expect(off.body).toMatchObject({ _tag: "VersionBuildFailed", message: appsPlatformOff });
         }),
       );
-      expect(response.status(), yield* driver("deploy response", () => response.text())).toBe(200);
-      const { app: deployed } = yield* driver("read the deployed app", () => response.json()).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Deployed)),
+      const cli = yield* desktopCli({
+        env: { ...home.env, EXECUTOR_DATA_DIR: home.data },
+        cwd: home.home,
+      });
+      const turnedOn = yield* cli.run(["service", "set", "env", "EXECUTOR_APPS_PLATFORM", "true"]);
+      expect(turnedOn.code, turnedOn.stderr).toBe(0);
+
+      const electron = yield* launchDesktop({ cwd: home.home, env: home.env, args: [] });
+      const dashboard = yield* dashboardOf(electron);
+      home.seen.push(yield* nextServer(home.data, home.seen));
+      yield* watchDesktopShell(electron);
+      const deployed = yield* deployTo(
+        dashboard,
+        home,
+        "deploy the new-format example with a menu bar and icon",
+        { owner: "local", name, files: source },
       );
-      const app = deployed.id;
+      expect(deployed.status, JSON.stringify(deployed.body)).toBe(200);
+      const first = yield* Schema.decodeUnknownEffect(DeployedWithWarnings)(deployed.body);
+      const app = first.app.id;
+      const packaged = yield* Config.option(
+        Config.NonEmptyString("EXECUTOR_E2E_DESKTOP_EXECUTABLE"),
+      );
+      const here = yield* pageBuildsHere({ sandboxed: Option.isSome(packaged), mode: undefined });
+      if (!here.builds) {
+        const page = yield* driver("ask for the page this host did not build", () =>
+          dashboard.request.get(
+            `http://${app.replace(/^app_/u, "app-")}.localhost:${new URL(home.origin).port}/`,
+            { maxRedirects: 0 },
+          ),
+        );
+        yield* expectPageNotBuilt(here, {
+          warnings: first.warnings,
+          pageStatus: page.status(),
+          serverLog: path.join(home.data, "diagnostics", "executor-local.jsonl"),
+        });
+        const build = yield* deployerBuiltPages(source, home.registry);
+        const rebuilt = yield* deployTo(
+          dashboard,
+          home,
+          "deploy the page the deployer built with the app's own Vite",
+          { owner: "local", app, files: yield* build(source) },
+        );
+        expect(rebuilt.status, JSON.stringify(rebuilt.body)).toBe(200);
+        expect(
+          (yield* Schema.decodeUnknownEffect(DeployedWithWarnings)(rebuilt.body)).warnings ?? [],
+        ).toEqual([]);
+      }
       const detail = yield* driver("read the app and its icon in the dashboard API", () =>
         dashboard.evaluate(
           (id) =>

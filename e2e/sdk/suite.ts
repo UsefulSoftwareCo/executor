@@ -116,7 +116,11 @@ export const runSuite = ({
       const preparedVendor = path.resolve(".local/test-runtime/apps-host/vendor");
       const shippedVendor =
         process.env.E2E_APPS_HOST_SHIPPED_VENDOR ??
-        ((yield* fs.exists(preparedVendor)) ? preparedVendor : undefined);
+        (Option.isSome(packagedEntry)
+          ? path.join(path.dirname(packagedEntry.value), "packages", "apps-host", "vendor")
+          : (yield* fs.exists(preparedVendor))
+            ? preparedVendor
+            : undefined);
       const targets =
         selected === "all"
           ? (["self-host", "local", "cloud"] as const)

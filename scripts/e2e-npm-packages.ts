@@ -82,12 +82,37 @@ const fail = (message: string): never => {
 
 const attempts = 3;
 
+const whileArriving = async (url: string, accept: string | undefined) => {
+  const stalled = new AbortController();
+  let timer = setTimeout(
+    () => stalled.abort(new Error(`no bytes for ${timeout / 1000} s`)),
+    timeout,
+  );
+  const arrived = () => {
+    clearTimeout(timer);
+    timer = setTimeout(() => stalled.abort(new Error(`no bytes for ${timeout / 1000} s`)), timeout);
+  };
+  try {
+    const response = await fetch(url, {
+      signal: stalled.signal,
+      ...(accept === undefined ? {} : { headers: { Accept: accept } }),
+    });
+    if (!response.ok || response.body === null) return response;
+    const chunks: Array<Uint8Array> = [];
+    const reader = response.body.getReader();
+    for (let read = await reader.read(); !read.done; read = await reader.read()) {
+      arrived();
+      chunks.push(read.value);
+    }
+    return new Response(Buffer.concat(chunks), { status: response.status });
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
 const get = async (url: string, accept?: string): Promise<Uint8Array> => {
   for (let attempt = 1; ; attempt++) {
-    const failure = await fetch(url, {
-      signal: AbortSignal.timeout(timeout),
-      ...(accept === undefined ? {} : { headers: { Accept: accept } }),
-    })
+    const failure = await whileArriving(url, accept)
       .then(async (response) =>
         response.ok
           ? new Uint8Array(await response.arrayBuffer())

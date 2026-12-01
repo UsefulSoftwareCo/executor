@@ -17,7 +17,7 @@ import { Effect, Layer, Schema, Scope } from "effect";
 import type { SqlClient } from "effect/sql";
 import { cloudAppUiBase } from "../contracts/app-ui.ts";
 import { cloudAddressStatus } from "./app-domain-status-apps.ts";
-import { accountCapabilitiesFetch } from "@executor-js/apps-host/account-capabilities";
+import { accountCapabilitiesAnswer } from "@executor-js/apps-host/account-capabilities";
 import {
   cloudAccountsPerExecution,
   cloudSettingsKey,
@@ -154,7 +154,7 @@ export const cloudProductServices = Effect.fn(function* (
       const sql = yield* today.sql;
       const made = yield* accountsIn(sql);
       const options = made.options(executor);
-      return accountCapabilitiesFetch({
+      return accountCapabilitiesAnswer({
         sql,
         executor,
         encryptionKey: settingsKey,

@@ -55,7 +55,7 @@ const jobs = [
   "cloud-feature-release-notes",
 ];
 const runnerOutputs = ["local-shards", "self-host-shards", "cloud-runners"];
-const laneOutputs = ["release-docker", "release-local"];
+const laneOutputs = ["release-docker", "release-local", "release-local-apps"];
 const cloudJobs = jobs.filter((job) => job.startsWith("cloud"));
 
 const shards = (outputs: Readonly<Record<string, string>>, job: string) =>
@@ -384,6 +384,7 @@ const startedBy = {
     "self-host-catalog",
     "cloud-runners",
     "release-local",
+    "release-local-apps",
     "node-suites",
   ],
   "e2e-build": [
@@ -401,6 +402,7 @@ const startedBy = {
   "release-docker": ["release-docker"],
   "release-local-cli": ["release-local"],
   "release-local-desktop": ["release-local"],
+  "release-local-apps": ["release-local-apps"],
   "e2e-desktop-servers": ["desktop-servers"],
   "e2e-page-builds": ["page-builds"],
   "e2e-node-suites": ["node-suites"],
@@ -3682,6 +3684,45 @@ layer(NodeServices.layer)("CI E2E selection", (it) => {
   );
 
   it.effect(
+    "a pull request runs the new-format local scenarios against the installed CLI only when it changes the new format, its local wiring or scenarios, or the release packaging",
+    () =>
+      Effect.gen(function* () {
+        const sources = yield* releaseSources;
+        const selected = (compared: ReadonlyArray<string>) =>
+          lanesFor(sources, compared)["release-local-apps"].length > 0;
+        const cases: ReadonlyArray<readonly [ReadonlyArray<string>, boolean]> = [
+          [["packages/apps-host/src/worker/entry.ts"], true],
+          [["packages/apps-next/src/runtime.ts"], true],
+          [["packages/apps/src/index.ts"], true],
+          [["apps/local/server/src/implementation/apps-host.ts"], true],
+          [["e2e/tests/local-apps-host-3.spec.ts"], true],
+          [["e2e/tests/local-apps-built-pages.spec.ts"], true],
+          [["e2e/support/page-build-kernel.ts"], true],
+          [["scripts/releases/package.ts"], true],
+          [["scripts/ci/runtime-path.ts"], true],
+          [["bun.lock"], true],
+          [[".github/workflows/checks.yml"], true],
+          [["apps/hosted/cloud/src/worker.ts"], false],
+          [["apps/local/web/src/main.tsx"], false],
+          [["e2e/tests/cloud-apps-accounts.spec.ts"], false],
+          [["apps/marketing/src/index.ts", "notes/readme.md"], false],
+        ];
+        for (const [compared, expected] of cases)
+          expect(selected(compared), JSON.stringify(compared)).toBe(expected);
+        const runs = yield* Effect.forEach(
+          [["packages/apps-host/src/worker/entry.ts"], ["apps/marketing/src/index.ts"]] as const,
+          (compared) => select({ body: block("none"), compared }),
+          { concurrency: "unbounded" },
+        );
+        for (const run of runs) expect(run.exitCode, run.log).toBe(0);
+        expect(runs.map((run) => run.outputs["release-local-apps"])).toEqual(["true", ""]);
+        expect(runs[1]!.summary).toContain(
+          "release-local-apps: skipped, no file it reads changed.",
+        );
+      }),
+  );
+
+  it.effect(
     "the release-docker lane runs the packaged engine's scenarios only for a change to what makes the image's engine differ",
     () =>
       Effect.gen(function* () {
@@ -5441,6 +5482,7 @@ layer(NodeServices.layer)("Release check after a push to main", (it) => {
                         "self-host-catalog": "x",
                         "cloud-runners": "[x]",
                         "release-local": "x",
+                        "release-local-apps": "x",
                         "release-docker": "x",
                         "desktop-servers": "true",
                         "page-builds": "true",

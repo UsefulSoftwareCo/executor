@@ -14,7 +14,9 @@ class HomepageUnavailable extends Schema.TaggedError<HomepageUnavailable>()(
   {},
 ) {}
 
-export const staticDocument = (entry?: string) =>
+const conditionalHeaders = ["if-none-match", "if-modified-since"];
+
+export const staticDocument = (entry?: string, { revalidated = true } = {}) =>
   Effect.gen(function* () {
     const env = yield* WorkerEnvironment;
     const assets = yield* Schema.decodeUnknownEffect(StaticAssets)(env.ASSETS).pipe(Effect.orDie);
@@ -23,8 +25,10 @@ export const staticDocument = (entry?: string) =>
       Effect.mapError(() => new HomepageUnavailable()),
     );
     const url = entry === undefined ? new URL(web.url) : new URL(entry, web.url);
+    const asset = new Request(url, web);
+    if (!revalidated) for (const header of conditionalHeaders) asset.headers.delete(header);
     const response = yield* Effect.tryPromise({
-      try: () => assets.fetch(new Request(url, web)),
+      try: () => assets.fetch(asset),
       catch: () => new HomepageUnavailable(),
     });
     return HttpServerResponse.fromWeb(response);

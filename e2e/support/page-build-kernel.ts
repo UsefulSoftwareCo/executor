@@ -1,5 +1,5 @@
 import { expect } from "@effect/vitest";
-import { Effect, FileSystem } from "effect";
+import { Config, Effect, FileSystem, Option } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
 export const unscopedSignalsWarning =
@@ -66,3 +66,61 @@ export const expectSandboxRefused = (refused: {
   });
 
 export const sandboxedPageBuildWait = "6 minutes";
+
+export const pageNotBuiltOnWindowsMessage =
+  "The app's page (ui/) was not built: Executor does not build an app's page on Windows. Deploy with executor apps deploy --files, which builds ui/ with your own Vite and uploads the result, or run vite build in ui/ yourself so ui/dist/index.html is part of what you deploy.";
+
+export type PageBuildsHere =
+  | { readonly builds: true }
+  | { readonly builds: false; readonly because: "kernel"; readonly abi: number }
+  | { readonly builds: false; readonly because: "windows" }
+  | { readonly builds: false; readonly because: "switched off" };
+
+export const pageBuildsHere = (server: {
+  readonly sandboxed: boolean;
+  readonly mode: string | undefined;
+}): Effect.Effect<PageBuildsHere, unknown, ChildProcessSpawner.ChildProcessSpawner> =>
+  Effect.gen(function* () {
+    if (server.mode === "none") return { builds: false, because: "switched off" } as const;
+    if (!server.sandboxed && server.mode !== "sandboxed") return { builds: true } as const;
+    if (process.platform === "win32") return { builds: false, because: "windows" } as const;
+    const sandbox = yield* pageBuildSandbox;
+    return sandbox.builds
+      ? ({ builds: true } as const)
+      : ({ builds: false, because: "kernel", abi: sandbox.abi ?? -1 } as const);
+  });
+
+export const localServerPageBuilds = (scenario: {
+  readonly serverEnvironment?: Readonly<Record<string, string>> | undefined;
+}) =>
+  Effect.flatMap(Config.option(Config.NonEmptyString("EXECUTOR_E2E_LOCAL_ENTRY")), (installed) =>
+    pageBuildsHere({
+      sandboxed: Option.isSome(installed),
+      mode: scenario.serverEnvironment?.EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS,
+    }),
+  );
+
+export const expectPageNotBuilt = (
+  why: Exclude<PageBuildsHere, { readonly builds: true }>,
+  refused: {
+    readonly warnings:
+      | ReadonlyArray<{ readonly code: string; readonly message: string }>
+      | undefined;
+    readonly pageStatus: number;
+    readonly serverLog: string;
+  },
+) =>
+  why.because === "kernel"
+    ? expectSandboxRefused({ abi: why.abi, ...refused })
+    : Effect.sync(() => {
+        expect(
+          refused.warnings,
+          `the deploy answers that the page was not built (${why.because})`,
+        ).toEqual([
+          {
+            code: "PageNotBuilt",
+            message: why.because === "windows" ? pageNotBuiltOnWindowsMessage : pageNotBuiltMessage,
+          },
+        ]);
+        expect(refused.pageStatus, "no page was built, so none is served").not.toBe(200);
+      });

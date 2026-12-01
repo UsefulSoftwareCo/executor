@@ -21,6 +21,7 @@ export type WorkerName =
   | "authoring"
   | "compiler"
   | "marketing"
+  | "app-cards"
   | "edge"
   | "apps-host"
   | "apps-builder"
@@ -41,6 +42,7 @@ const uploadBudgets: Record<WorkerName, number> = {
   authoring: 1_000_000,
   compiler: 1_700_000,
   marketing: 1_000_000,
+  "app-cards": 900_000,
   edge: 400_000,
   "apps-host": 1_000_000,
   "apps-builder": 2_000_000,

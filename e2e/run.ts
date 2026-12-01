@@ -16,16 +16,27 @@ const defaultWorkers = Math.max(1, Math.min(16, Math.floor(navigator.hardwareCon
 
 const Part = Schema.String.check(Schema.isPattern(/^[1-9]\d*\/[1-9]\d*$/u));
 
-const partPattern = (target: "local" | "self-host", name: string, part: string) =>
+const selectedTitles = (target: "local" | "self-host", name: string, newFormat: boolean) => {
+  const selected = new RegExp(name);
+  return scenariosForSuite("all")
+    .filter(
+      (scenario) =>
+        scenario.targets[target].status === "scheduled" &&
+        (!newFormat || scenario.newFormat === true) &&
+        selected.test(scenario.title),
+    )
+    .map((scenario) => scenario.title);
+};
+
+const partPattern = (
+  target: "local" | "self-host",
+  name: string,
+  part: string,
+  newFormat: boolean,
+) =>
   Effect.gen(function* () {
     const [index, count] = (yield* Schema.decodeUnknownEffect(Part)(part)).split("/").map(Number);
-    const selected = new RegExp(name);
-    const titles = scenariosForSuite("all")
-      .filter(
-        (scenario) =>
-          scenario.targets[target].status === "scheduled" && selected.test(scenario.title),
-      )
-      .map((scenario) => scenario.title);
+    const titles = selectedTitles(target, name, newFormat);
     const parts = split(titles, count!, target);
     if (index! > count! || parts.length !== count)
       return yield* Effect.die(
@@ -50,9 +61,10 @@ const command = Command.make(
     ),
     releaseNotes: Flag.Literals("release-notes", cloudNotesSources).pipe(Flag.optional),
     part: Flag.String("part").pipe(Flag.optional),
+    newFormat: Flag.Boolean("new-format").pipe(Flag.withDefault(false)),
     updateSnapshots: Flag.Boolean("update-snapshots").pipe(Flag.withDefault(false)),
   },
-  ({ part, ...flags }) =>
+  ({ part, newFormat, ...flags }) =>
     Effect.gen(function* () {
       if (flags.updateSnapshots && namesNoScenario(flags.name))
         return yield* Effect.die(new Error(unnamedRefusal));
@@ -62,11 +74,20 @@ const command = Command.make(
             "--update-snapshots records the scenarios --test-name names, not a part of a run: leave out --part.",
           ),
         );
-      const name = Option.isNone(part)
-        ? flags.name
-        : flags.target === "local" || flags.target === "self-host"
-          ? yield* partPattern(flags.target, flags.name, part.value)
-          : yield* Effect.die(new Error("--part splits only a local or self-host run."));
+      if (
+        (Option.isSome(part) || newFormat) &&
+        flags.target !== "local" &&
+        flags.target !== "self-host"
+      )
+        return yield* Effect.die(
+          new Error("--part and --new-format choose scenarios only for a local or self-host run."),
+        );
+      const target = flags.target === "self-host" ? "self-host" : "local";
+      const name = Option.isSome(part)
+        ? yield* partPattern(target, flags.name, part.value, newFormat)
+        : newFormat
+          ? exactly(selectedTitles(target, flags.name, true))
+          : flags.name;
       const available = yield* hostSlot(defaultWorkers);
       return yield* runSuite({
         ...flags,
