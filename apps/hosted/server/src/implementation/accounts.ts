@@ -25,6 +25,7 @@ import {
   visibleAccounts,
 } from "./resource-policy.ts";
 import {
+  accountNeeds,
   type AccountConnectionId,
   type AccountScope,
   type AccountHealth,
@@ -139,9 +140,7 @@ export const oauthSetup = (
       .list({ owner, ids: permittedAppIds(policy) })
       .pipe(Effect.flatMap(visibleApps));
     const installed = apps.some((app) =>
-      Object.values(app.requirements.accounts).some(
-        (requirement) => requirement.provider === input.provider,
-      ),
+      accountNeeds(app).some((need) => need.provider === input.provider),
     );
     if (
       !installed &&
@@ -203,9 +202,12 @@ export const connectAccount = (
     const executor = yield* Effect.flatten(HostedExecutor);
     yield* requireAppAccess(input.app, input.scope === "app" ? "manage" : "use");
     const app = yield* executor.apps.get({ owner, app: input.app });
-    const required = Object.hasOwn(app.requirements.accounts, input.requirement)
-      ? app.requirements.accounts[input.requirement]
-      : undefined;
+    const required =
+      app.accounts !== undefined || app.hostDeployment !== undefined
+        ? accountNeeds(app).find((need) => need.name === input.requirement)
+        : Object.hasOwn(app.requirements.accounts, input.requirement)
+          ? app.requirements.accounts[input.requirement]
+          : undefined;
     if (required === undefined || required.scope !== input.scope)
       return yield* new RequirementMismatch({
         app: input.app,
@@ -363,12 +365,12 @@ export const hostedAccountHandlers = HttpApiBuilder.group(HostedApi, "accounts",
           const app = yield* Effect.flatten(HostedExecutor).pipe(
             Effect.flatMap((executor) => executor.apps.get({ owner, app: target.app })),
           );
-          const requirement = app.requirements.accounts[target.requirement];
+          const need = accountNeeds(app).find((entry) => entry.name === target.requirement);
           return {
             ...connection,
             url: yield* connectionUrl(auth, api, connection.id),
             redirectUri,
-            checkable: requirement?.health === true,
+            checkable: need?.health === true,
           };
         }),
       )

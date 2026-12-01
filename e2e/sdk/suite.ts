@@ -14,6 +14,7 @@ import {
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { randomBytes } from "node:crypto";
 import { scenariosForSuite, type CloudMode, type TestPlan } from "../test-plan.ts";
+import { scheduledDigest, scheduledDigestVariable } from "../scheduled-digest.ts";
 import { readEvidence, combineEvidenceReports, reportRuntimeCrashes } from "../evidence-results.ts";
 import { type EvidenceReport, type RunMetadata } from "../report-model.ts";
 import { startCloudEnvironment } from "../support/cloud-environment.ts";
@@ -109,6 +110,13 @@ export const runSuite = ({
         Config.option,
       );
       const runtimePath = yield* Config.String("EXECUTOR_E2E_RUNTIME_PATH").pipe(Config.option);
+      const releasedSelfHost = yield* Config.NonEmptyString("EXECUTOR_E2E_SELF_HOST_RUNTIME").pipe(
+        Config.option,
+      );
+      const preparedVendor = path.resolve(".local/test-runtime/apps-host/vendor");
+      const shippedVendor =
+        process.env.E2E_APPS_HOST_SHIPPED_VENDOR ??
+        ((yield* fs.exists(preparedVendor)) ? preparedVendor : undefined);
       const targets =
         selected === "all"
           ? (["self-host", "local", "cloud"] as const)
@@ -274,7 +282,9 @@ export const runSuite = ({
                       : "Cloud endpoint"
                     : target === "local" && Option.isSome(packagedEntry)
                       ? "Installed npm CLI + PGlite per scenario"
-                      : "Node + PGlite per scenario",
+                      : target === "self-host" && Option.isSome(releasedSelfHost)
+                        ? "Released self-host runtime (executor-host + workerd) per scenario"
+                        : "Node + PGlite per scenario",
                 commit,
                 dirty,
                 startedAt,
@@ -409,6 +419,9 @@ export const runSuite = ({
                           ...(Option.isSome(packagedEntry)
                             ? { EXECUTOR_E2E_LOCAL_ENTRY: packagedEntry.value }
                             : {}),
+                          ...(Option.isSome(releasedSelfHost)
+                            ? { EXECUTOR_E2E_SELF_HOST_RUNTIME: releasedSelfHost.value }
+                            : {}),
                           ...(Option.isSome(runtimePath)
                             ? { EXECUTOR_E2E_RUNTIME_PATH: runtimePath.value }
                             : {}),
@@ -434,7 +447,19 @@ export const runSuite = ({
                           ...(process.env.E2E_COVERAGE === undefined
                             ? {}
                             : { E2E_COVERAGE: process.env.E2E_COVERAGE }),
+                          ...(process.env.E2E_APPS_PLATFORM === undefined
+                            ? {}
+                            : { E2E_APPS_PLATFORM: process.env.E2E_APPS_PLATFORM }),
+                          ...(shippedVendor === undefined
+                            ? {}
+                            : { E2E_APPS_HOST_SHIPPED_VENDOR: shippedVendor }),
                           E2E_TEST_NAME: name,
+                          [scheduledDigestVariable]: scheduledDigest(
+                            target,
+                            selected === "hosted" ? "hosted" : "all",
+                            cloudMode,
+                            name,
+                          ),
                           E2E_WORKERS: String(interactive || observeUI ? 1 : targetWorkers),
                           E2E_TARGET: target,
                           E2E_CLOUD_MODE: cloudMode,
@@ -471,6 +496,37 @@ export const runSuite = ({
                           E2E_INTERACTIVE: interactive ? "1" : "0",
                           E2E_UI_OBSERVE: observeUI ? "1" : "0",
                           E2E_RECORDING_PACE_MS: String(recordingPaceMs),
+                          ...(process.env.EXECUTOR_APPS_PLATFORM === "true"
+                            ? { EXECUTOR_APPS_PLATFORM: "true" }
+                            : {}),
+                          ...(process.env.EXECUTOR_APPS_VENDOR_ASSETS_HIDDEN_FOR_TEST === "true"
+                            ? { EXECUTOR_APPS_VENDOR_ASSETS_HIDDEN_FOR_TEST: "true" }
+                            : {}),
+                          ...(process.env.EXECUTOR_APPS_ABORT_CALL_FOR_TEST === undefined
+                            ? {}
+                            : {
+                                EXECUTOR_APPS_ABORT_CALL_FOR_TEST:
+                                  process.env.EXECUTOR_APPS_ABORT_CALL_FOR_TEST,
+                              }),
+                          ...(process.env.EXECUTOR_APPS_PURGE_REFUSED_FOR_TEST === "true"
+                            ? {
+                                EXECUTOR_APPS_PURGE_REFUSED_FOR_TEST: "true",
+                                CLOUDFLARE_ACCOUNT_ID: process.env.CLOUDFLARE_ACCOUNT_ID ?? "",
+                                CLOUDFLARE_API_TOKEN: process.env.CLOUDFLARE_API_TOKEN ?? "",
+                              }
+                            : {}),
+                          ...(process.env.EXECUTOR_APPS_ANSWERS_LOST_FOR_TEST === undefined
+                            ? {}
+                            : {
+                                EXECUTOR_APPS_ANSWERS_LOST_FOR_TEST:
+                                  process.env.EXECUTOR_APPS_ANSWERS_LOST_FOR_TEST,
+                              }),
+                          ...(process.env.EXECUTOR_APPS_RECHECK_AFTER_FOR_TEST_MS === undefined
+                            ? {}
+                            : {
+                                EXECUTOR_APPS_RECHECK_AFTER_FOR_TEST_MS:
+                                  process.env.EXECUTOR_APPS_RECHECK_AFTER_FOR_TEST_MS,
+                              }),
                           ...(updateSnapshots ? { [updateSnapshotsVariable]: "1" } : {}),
                         },
                         stdout: "inherit",

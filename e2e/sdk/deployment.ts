@@ -18,7 +18,8 @@ class DeployedTestFailed extends Schema.TaggedError<DeployedTestFailed>()("Deplo
 }) {}
 export const startDeployment = ({
   database = "neon",
-}: { readonly database?: "neon" | "planetscale" } = {}) =>
+  noEvict = false,
+}: { readonly database?: "neon" | "planetscale"; readonly noEvict?: boolean } = {}) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem,
       path = yield* Path.Path;
@@ -138,6 +139,7 @@ export const startDeployment = ({
         "export",
         "--owner",
         "Automated test run",
+        ...(noEvict ? ["--no-evict"] : []),
         "--no-input",
         "--yes",
       ],

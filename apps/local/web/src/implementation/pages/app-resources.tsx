@@ -1,3 +1,4 @@
+import { activeId } from "@executor-js/sdk";
 import { WorkflowStart, WorkflowTerminate } from "@executor-js/ui/dashboard/workflow-actions";
 import type { App } from "@executor-js/sdk";
 import { AppWorkflows } from "@executor-js/ui/dashboard/app-workflows";
@@ -15,11 +16,11 @@ export function AppResources({
   if (view === "workflows") {
     const bindings = workflowBindings({
       app: app.id,
-      version: app.activeVersion ?? undefined,
+      version: activeId(app) ?? undefined,
     });
     return (
       <AppWorkflows
-        key={String(app.activeVersion)}
+        key={String(activeId(app))}
         app={app}
         bindings={bindings}
         start={(definition, onStarted) => (

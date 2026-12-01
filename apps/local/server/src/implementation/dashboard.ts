@@ -1,4 +1,12 @@
+import { orNewFormatAccounts, refuseServedApp } from "@executor-js/apps-host";
 import { dashboardOAuthConnections } from "./dashboard-oauth-connections.ts";
+import {
+  newFormatLink,
+  newFormatLinks,
+  newFormatRequireRequirement,
+  newFormatRequirement,
+  newFormatUnlink,
+} from "./new-format-app-accounts.ts";
 import { sourceDisplay, sourceDisplayFile } from "@executor-js/app-management/source-display";
 import { connectOptions, connectionClient } from "./oauth-clients.ts";
 import { localResourceHandlers } from "./resources.ts";
@@ -26,11 +34,13 @@ import {
   ToolApprovalNotFound,
   invocationEntries,
   type App,
+  type AppAddress,
   type AppId,
   type ApprovalRequestId,
   type AccountId,
   type ExecutorDatabase,
   type Executor,
+  shownApp,
 } from "@executor-js/sdk/core";
 import { Effect, Layer, Result, Schema, Stream } from "effect";
 import type { SqlClient } from "effect/sql";
@@ -109,6 +119,7 @@ export const dashboard = (
     wakeWebhookSources,
     uiPages,
     uiIcon,
+    appsHost,
   }: {
     readonly catalogFeedUrl?: string | undefined;
     readonly managedApp?: AppId;
@@ -123,6 +134,33 @@ export const dashboard = (
       never,
       HttpServerRequest.HttpServerRequest
     >;
+    readonly appsHost?: {
+      readonly facts: (app: AppId) => Effect.Effect<
+        | {
+            readonly format: "next";
+            readonly needsSetup: {
+              readonly app: AppId;
+              readonly message: string;
+              readonly settings: ReadonlyArray<string>;
+            } | null;
+            readonly databaseFull: {
+              readonly bytes: number;
+              readonly limit: number;
+              readonly at: Date;
+              readonly message: string;
+            } | null;
+            readonly address: AppAddress;
+          }
+        | undefined
+      >;
+      readonly setup: Effect.Effect<
+        ReadonlyArray<{
+          readonly app: AppId;
+          readonly message: string;
+          readonly settings: ReadonlyArray<string>;
+        }>
+      >;
+    };
   },
 ) => {
   const appCatalog = createCatalog({
@@ -141,8 +179,14 @@ export const dashboard = (
     );
   const manage = <A, E, R>(account: AccountId, operation: Effect.Effect<A, E, R>) =>
     account === managedAccount ? Effect.fail(new AccountManagementBlocked({ account })) : operation;
-  const changeLinks = <A, E, R>(app: AppId, operation: Effect.Effect<A, E, R>) =>
-    app === managedApp ? Effect.fail(new AppAccountLinksBlocked({ app })) : operation;
+  const changeLinks = <A, E, R, A2, E2, R2>(
+    app: AppId,
+    operation: Effect.Effect<A, E, R>,
+    newFormat: Effect.Effect<A2, E2, R2>,
+  ) =>
+    app === managedApp
+      ? Effect.fail(new AppAccountLinksBlocked({ app }))
+      : orNewFormatAccounts(executor, app, newFormat)(operation);
   const appConnection = (
     params: { readonly app: AppId; readonly requirement: string },
     scope: AccountScope,
@@ -150,7 +194,11 @@ export const dashboard = (
   ) =>
     Effect.gen(function* () {
       if (params.app === managedApp) return yield* new AppAccountLinksBlocked({ app: params.app });
-      yield* requireScopedRequirement(executor, { ...params, scope });
+      yield* orNewFormatAccounts(
+        executor,
+        params.app,
+        newFormatRequireRequirement(executor, { ...params, scope }),
+      )(requireScopedRequirement(executor, { ...params, scope }));
       const connectionTarget = { app: params.app, requirement: params.requirement, scope };
       return yield* target.account === undefined
         ? connectForApp(executor, managedApp, { target: connectionTarget })
@@ -277,14 +325,22 @@ export const dashboard = (
         ...(health === undefined ? {} : { health }),
       });
     }
-    return { apps, links, appLinks, accounts: display };
+    const setup = appsHost === undefined ? [] : yield* appsHost.setup;
+    return {
+      apps,
+      links,
+      appLinks,
+      accounts: display,
+      ...(setup.length === 0 ? {} : { setup }),
+    };
   });
   const appDetail = (appId: AppId) =>
     Effect.gen(function* () {
-      const app = yield* executor.apps.get({ app: appId });
+      const app = yield* shownApp(executor, { app: appId });
       const versions = yield* executor.apps.versions({ app: appId });
       const pages = yield* uiPages(app).pipe(Effect.mapError(() => new StorageError()));
       const served = app.owner === owner;
+      const facts = appsHost === undefined ? undefined : yield* appsHost.facts(app.id);
       return {
         app,
         uiUrl: served && pages.main ? HttpUrl.make(appOrigin(app.id, config.port)) : null,
@@ -292,6 +348,17 @@ export const dashboard = (
         uiMenuBar: served && pages.menuBar,
         canDelete: app.id !== managedApp,
         versions,
+        ...(facts === undefined
+          ? {}
+          : {
+              format: facts.format,
+              address: facts.address,
+              needsSetup: facts.needsSetup,
+              databaseFull:
+                facts.databaseFull === null
+                  ? null
+                  : { ...facts.databaseFull, at: facts.databaseFull.at.toISOString() },
+            }),
       };
     });
   const linkedApps = (account: AccountId) =>
@@ -458,12 +525,20 @@ export const dashboard = (
         executor.apps.get({ app: params.app }).pipe(Effect.flatMap(uiIcon)),
       )
       .handle("appList", ({ params }) =>
-        executor.apps
-          .get(params)
-          .pipe(Effect.flatMap((app) => appAccountLinks(sql, executor, app, "app"))),
+        executor.apps.get(params).pipe(
+          Effect.tap((app) => refuseServedApp(executor, app)),
+          Effect.flatMap((app) => appAccountLinks(sql, executor, app, "app")),
+          Effect.catchTag("NewFormatAppAccounts", () =>
+            newFormatLinks(executor, params.app, "app"),
+          ),
+        ),
       )
       .handle("appGet", ({ params }) =>
-        appAccountRequirement(sql, executor, { ...params, scope: "app" }),
+        orNewFormatAccounts(
+          executor,
+          params.app,
+          newFormatRequirement(executor, { ...params, scope: "app" }),
+        )(appAccountRequirement(sql, executor, { ...params, scope: "app" })),
       )
       .handle("appLink", ({ params }) =>
         changeLinks(
@@ -471,6 +546,7 @@ export const dashboard = (
           linkAccount(sql, executor, { ...params, scope: "app" }).pipe(
             Effect.tap(() => wakeWebhookSources),
           ),
+          newFormatLink(executor, { ...params, scope: "app" }),
         ),
       )
       .handle("appUnlink", ({ params }) =>
@@ -479,6 +555,7 @@ export const dashboard = (
           unlinkAccount(sql, executor, { ...params, scope: "app" }).pipe(
             Effect.tap(() => wakeWebhookSources),
           ),
+          newFormatUnlink(executor, { ...params, scope: "app" }),
         ),
       )
       .handle("identifyAccount", ({ params }) =>
@@ -508,12 +585,20 @@ export const dashboard = (
       .handle("appConnect", ({ params, payload }) => connectWithFields(params, "app", payload))
       .handle("appConnectOAuth", ({ params, payload }) => connectWithOAuth(params, "app", payload))
       .handle("userList", ({ params }) =>
-        executor.apps
-          .get(params)
-          .pipe(Effect.flatMap((app) => appAccountLinks(sql, executor, app, "user"))),
+        executor.apps.get(params).pipe(
+          Effect.tap((app) => refuseServedApp(executor, app)),
+          Effect.flatMap((app) => appAccountLinks(sql, executor, app, "user")),
+          Effect.catchTag("NewFormatAppAccounts", () =>
+            newFormatLinks(executor, params.app, "user"),
+          ),
+        ),
       )
       .handle("userGet", ({ params }) =>
-        appAccountRequirement(sql, executor, { ...params, scope: "user" }),
+        orNewFormatAccounts(
+          executor,
+          params.app,
+          newFormatRequirement(executor, { ...params, scope: "user" }),
+        )(appAccountRequirement(sql, executor, { ...params, scope: "user" })),
       )
       .handle("userLink", ({ params }) =>
         changeLinks(
@@ -521,6 +606,7 @@ export const dashboard = (
           linkAccount(sql, executor, { ...params, scope: "user" }).pipe(
             Effect.tap(() => wakeWebhookSources),
           ),
+          newFormatLink(executor, { ...params, scope: "user" }),
         ),
       )
       .handle("userUnlink", ({ params }) =>
@@ -529,6 +615,7 @@ export const dashboard = (
           unlinkAccount(sql, executor, { ...params, scope: "user" }).pipe(
             Effect.tap(() => wakeWebhookSources),
           ),
+          newFormatUnlink(executor, { ...params, scope: "user" }),
         ),
       )
       .handle("userConnect", ({ params, payload }) => connectWithFields(params, "user", payload))

@@ -1,7 +1,11 @@
-import { SkillBrowserLoading, WorkflowBrowserLoading } from "./app-browser-loading.tsx";
+import {
+  SkillBrowserLoading,
+  WorkflowBrowserLoading,
+  WorkflowRunsLoading,
+} from "./app-browser-loading.tsx";
 import type { ReactElement, ReactNode } from "react";
 import { AppDetailLayout } from "./app-detail.tsx";
-import type { App } from "@executor-js/sdk";
+import { accountNeeds, hasDeclaredAccounts, type App, isDeployed } from "@executor-js/sdk";
 import type { AppView } from "../../contracts/dashboard.ts";
 import { Skeleton } from "../components/skeleton.tsx";
 import { AppSectionHeader, AppSectionTitle } from "./app-section-header.tsx";
@@ -52,11 +56,9 @@ export function AppOverviewLoading({ app }: { readonly app?: App | undefined }) 
               <Skeleton className="h-3 w-14" />
             </div>
             <div className="min-h-0 flex-1 overflow-auto">
-              {title === "Accounts" &&
-              app &&
-              Object.keys(app.requirements.accounts).length === 0 ? (
+              {title === "Accounts" && app && accountNeeds(app).length === 0 ? (
                 <p className="py-5 text-sm text-muted-foreground">
-                  {app.activeVersion === null
+                  {!isDeployed(app) && !hasDeclaredAccounts(app)
                     ? "Account requirements appear after deploying."
                     : "No accounts required."}
                 </p>
@@ -98,8 +100,8 @@ export function AppAccountsLoading({
         ) : (
           <div className="accounts-section space-y-8">
             {accountScopes.map(({ scope, title, description }) => {
-              const names = Object.values(app.requirements.accounts).flatMap((requirement) =>
-                requirement.scope === scope ? [requirement.definition.name] : [],
+              const names = accountNeeds(app).flatMap((need) =>
+                need.scope === scope ? [need.definition.name] : [],
               );
               return (
                 <AccountScopeSection key={scope} title={title} description={description}>
@@ -286,7 +288,7 @@ export function AppDetailLoading({
   readonly canEdit?: boolean | undefined;
   readonly accountAction?: ReactNode;
 }): ReactElement {
-  if (app?.activeVersion === null) {
+  if (app !== undefined && !isDeployed(app)) {
     if (view === "tools" || view === "accounts")
       return (
         <p className="p-5 text-sm text-muted-foreground">
@@ -326,6 +328,13 @@ export function AppDetailLoading({
       return <AppVersionsLoading />;
     case "settings":
       return <AppSettingsLoading app={app} />;
+    case "runs":
+    case "calls":
+      return (
+        <div className="p-5 min-[900px]:p-7">
+          <WorkflowRunsLoading />
+        </div>
+      );
   }
 }
 

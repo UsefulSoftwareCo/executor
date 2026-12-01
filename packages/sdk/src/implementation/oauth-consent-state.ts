@@ -1,5 +1,6 @@
 import { Clock, Effect, Redacted, Schema } from "effect";
 import { Base64 } from "effect/encoding";
+import type { AccountCheckWarning } from "../contracts/account-connection.ts";
 import { AccountConnectionRefused } from "../contracts/account-connection.ts";
 import type { ResourceLifecycle } from "../contracts/executor.ts";
 import {
@@ -151,6 +152,10 @@ export const completeOAuthConsent = (
     readonly attempt: typeof OAuthAttemptRecord.Type;
     readonly attemptId: string;
     readonly grant: OAuthGrant;
+    readonly checks?: ReadonlyArray<{
+      readonly connection: AccountConnectionId;
+      readonly warning: AccountCheckWarning | undefined;
+    }>;
   },
 ) =>
   Effect.gen(function* () {
@@ -296,6 +301,7 @@ export const completeOAuthConsent = (
           reconnectAccount: row.reconnectAccount,
           target: row.target,
         });
-      yield* finishConnection(db, row, account, lifecycle);
+      const check = input.checks?.find(({ connection }) => connection === selection.connection);
+      yield* finishConnection(db, row, account, lifecycle, check?.warning);
     }
   });

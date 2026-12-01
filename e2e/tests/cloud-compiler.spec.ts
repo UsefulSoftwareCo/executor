@@ -103,12 +103,13 @@ export default defineApp({}, {tools: router({
           page.getByRole("button", { name: "Deploy latest", exact: true }).click(),
         );
         yield* browser.use("Show the compiler memory failure and recovery", (page) =>
-          page
-            .getByText(
-              "This app's build needed more memory than Executor currently allows. No new version was activated. This is a current platform limit, and we plan to raise it. Until then, fewer or smaller dependencies can help the build fit.",
-              { exact: true },
-            )
-            .waitFor(),
+          Promise.all(
+            [
+              "App build hit the current memory limit",
+              "This app's build needed more memory than Executor currently allows. No new version was activated.",
+              "This is a current platform limit, and we plan to raise it. Until then, fewer or smaller dependencies can help the build fit.",
+            ].map((text) => page.getByText(text, { exact: true }).waitFor()),
+          ),
         );
         yield* browser.checkpoint("Compiler memory failure preserves saved source");
 

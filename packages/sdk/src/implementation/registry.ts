@@ -1,5 +1,5 @@
 import { Clock, Effect, Option, Result, Schema } from "effect";
-import type { Executor } from "../contracts/executor.ts";
+import type { AppBeforeWrite, Executor } from "../contracts/executor.ts";
 import {
   PackageManifest,
   PackageName,
@@ -179,6 +179,7 @@ export const makeRegistry = (
         status: () => Effect.succeed({ publishing: false, origin: reads.origin }),
         preview: () => Effect.fail(unsupported()),
         publish: () => Effect.fail(unsupported()),
+        publishChecked: () => Effect.fail(unsupported()),
         owned: () => Effect.succeed([]),
         unpublish: () => Effect.fail(unsupported()),
       },
@@ -204,6 +205,35 @@ export const makeRegistry = (
         return yield* new PublicationIssue({ reason: "name-taken", name: manifest.name });
       return manifest;
     });
+  const publish = <E = never>(
+    input: Parameters<Executor["publications"]["publish"]>[0],
+    beforeWrite?: (app: AppBeforeWrite) => Effect.Effect<void, E>,
+  ) =>
+    Effect.gen(function* () {
+      const app = yield* storedApp(db, input);
+      if (beforeWrite !== undefined) yield* beforeWrite(app);
+      const files = yield* sources
+        .read({ code: app.code, commit: input.commit })
+        .pipe(Effect.mapError(() => new RegistryError({ reason: "invalid-source" })));
+      const manifest = yield* validate({ ...input, files }).pipe(
+        Effect.catchTag("PublicationIssue", (issue) => Effect.fail(publicationFailure(issue))),
+      );
+      const source = yield* sources
+        .retain(app.code, files, input.commit)
+        .pipe(Effect.mapError(() => new RegistryError({ reason: "storage" })));
+      return yield* storage.publish({
+        name: manifest.name,
+        owner: input.owner,
+        app: app.id,
+        source,
+        publication: Publication.make({
+          name: manifest.name,
+          commit: input.commit,
+          description: manifest.description ?? "",
+          publishedAt: new Date(yield* Clock.currentTimeMillis).toISOString(),
+        }),
+      });
+    }).pipe(Effect.withSpan("sdk.publications.publish"));
   return {
     reads,
     registry,
@@ -245,31 +275,11 @@ export const makeRegistry = (
             suggestedName: Option.getOrNull(suggested),
           });
         }).pipe(Effect.withSpan("sdk.publications.preview")),
-      publish: (input) =>
-        Effect.gen(function* () {
-          const app = yield* storedApp(db, input);
-          const files = yield* sources
-            .read({ code: app.code, commit: input.commit })
-            .pipe(Effect.mapError(() => new RegistryError({ reason: "invalid-source" })));
-          const manifest = yield* validate({ ...input, files }).pipe(
-            Effect.catchTag("PublicationIssue", (issue) => Effect.fail(publicationFailure(issue))),
-          );
-          const source = yield* sources
-            .retain(app.code, files, input.commit)
-            .pipe(Effect.mapError(() => new RegistryError({ reason: "storage" })));
-          return yield* storage.publish({
-            name: manifest.name,
-            owner: input.owner,
-            app: app.id,
-            source,
-            publication: Publication.make({
-              name: manifest.name,
-              commit: input.commit,
-              description: manifest.description ?? "",
-              publishedAt: new Date(yield* Clock.currentTimeMillis).toISOString(),
-            }),
-          });
-        }).pipe(Effect.withSpan("sdk.publications.publish")),
+      publish: (input) => publish(input),
+      publishChecked: <E>(
+        input: Parameters<Executor["publications"]["publish"]>[0],
+        beforeWrite: (app: AppBeforeWrite) => Effect.Effect<void, E>,
+      ) => publish(input, beforeWrite),
       owned: (input) => storage.owned(input.owner),
       unpublish: (input) =>
         storage.unpublish(input.owner, input.package).pipe(Effect.as({ name: input.package })),

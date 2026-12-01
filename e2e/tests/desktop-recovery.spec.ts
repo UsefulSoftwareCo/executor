@@ -1450,24 +1450,51 @@ it.live(scenarios.desktopResetWithheld.title, () =>
         expect(Option.isNone(yield* registeredServer(data))).toBe(true);
       });
 
-    for (const held of [".server.lock", ".bootstrap.lock"])
-      yield* Effect.scoped(
-        Effect.gen(function* () {
-          const { home, data, env } = yield* desktopHome();
-          const lock = path.join(data, held);
-          yield* fs.makeDirectory(lock, { recursive: true });
-          const later = new Date(Date.now() + 60 * 60 * 1000);
-          yield* fs.utimes(lock, later, later);
-          const electron = yield* launchDesktop({ cwd: home, env });
-          const page = yield* driver("desktop window", () => electron.firstWindow());
-          yield* recoveryHeading(page, "Executor's data is in use");
-          expect(
-            yield* driver("recovery actions", () => page.getByRole("button").allTextContents()),
-          ).toEqual(noReset);
-          yield* refusedOnce(data, "locked");
-          expect(yield* fs.exists(lock)).toBe(true);
-        }),
-      );
+    const refusedWhileHeld = (
+      { home, data, env }: { home: string; data: string; env: Record<string, string> },
+      lock: string,
+    ) =>
+      Effect.gen(function* () {
+        const electron = yield* launchDesktop({ cwd: home, env });
+        const page = yield* driver("desktop window", () => electron.firstWindow());
+        yield* recoveryHeading(page, "Executor's data is in use");
+        expect(
+          yield* driver("recovery actions", () => page.getByRole("button").allTextContents()),
+        ).toEqual(noReset);
+        yield* refusedOnce(data, "locked");
+        expect(yield* fs.exists(lock)).toBe(true);
+      });
+
+    const serviceLockStaleInServiceFiles = 30_000;
+    // external: proper-lockfile refreshes a lock it holds every stale / 2 (its default `update`).
+    const runningOwnerRefreshSpacing = `${serviceLockStaleInServiceFiles / 2} millis` as const;
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const desktop = yield* desktopHome();
+        const lock = path.join(desktop.data, ".server.lock");
+        yield* fs.makeDirectory(lock, { recursive: true });
+        const refresh = Effect.suspend(() => {
+          const now = new Date();
+          return fs.utimes(lock, now, now);
+        });
+        yield* refresh;
+        yield* Effect.raceFirst(
+          refusedWhileHeld(desktop, lock),
+          refresh.pipe(Effect.delay(runningOwnerRefreshSpacing), Effect.forever),
+        );
+      }),
+    );
+
+    yield* Effect.scoped(
+      Effect.gen(function* () {
+        const desktop = yield* desktopHome();
+        const lock = path.join(desktop.data, ".bootstrap.lock");
+        yield* fs.makeDirectory(lock, { recursive: true });
+        const later = new Date(Date.now() + 60 * 60 * 1000);
+        yield* fs.utimes(lock, later, later);
+        yield* refusedWhileHeld(desktop, lock);
+      }),
+    );
 
     yield* Effect.scoped(
       Effect.gen(function* () {

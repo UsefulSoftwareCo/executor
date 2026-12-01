@@ -12,9 +12,15 @@ const findWorkspacePackages = (): string[] => {
   };
   const patterns = root.workspaces ?? [];
   const dirs = new Set<string>();
-  for (const pattern of patterns) {
+  const excluded = new Set(
+    patterns
+      .filter((pattern) => pattern.startsWith("!"))
+      .map((pattern) => resolve(repoRoot, pattern.slice(1))),
+  );
+  for (const pattern of patterns.filter((entry) => !entry.startsWith("!"))) {
     for (const match of new Bun.Glob(`${pattern}/package.json`).scanSync({ cwd: repoRoot })) {
-      dirs.add(dirname(resolve(repoRoot, match)));
+      const dir = dirname(resolve(repoRoot, match));
+      if (!excluded.has(dir)) dirs.add(dir);
     }
   }
   return [...dirs].sort();

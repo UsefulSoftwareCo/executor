@@ -73,6 +73,15 @@ const build = Effect.gen(function* () {
   yield* fs.makeDirectory(stage);
 
   const dependencies = yield* bundleLocalRuntime(root, stage);
+  yield* run(
+    process.execPath,
+    [
+      "--import=./packages/apps-host/scripts/esbuild-in-node.mjs",
+      "packages/apps-host/scripts/publish-vendor-sets.ts",
+      path.join(stage, "packages/apps-host"),
+    ],
+    root,
+  );
   yield* fs.copyFile(
     path.join(root, "scripts/releases/runtime-env.mjs"),
     path.join(stage, "runtime-env.mjs"),
