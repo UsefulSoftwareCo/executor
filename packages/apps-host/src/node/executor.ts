@@ -403,6 +403,7 @@ const accountsOf = (description: AppDescription | undefined) =>
         provider: identified.id,
         definition: identified.definition,
         cardinality: "one",
+        contributed: false,
         ...(checked === true ? { health: true as const } : {}),
       };
     }

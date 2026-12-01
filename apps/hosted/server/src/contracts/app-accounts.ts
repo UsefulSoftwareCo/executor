@@ -78,7 +78,9 @@ export const AppAccountLink = Schema.Struct({
   account: Account,
   createdAt: Schema.Date,
   signIn: LinkedAccountSignIn,
-  linkedBy: Schema.Struct({ id: Schema.String, name: Schema.NullOr(Schema.String) }),
+  linkedBy: Schema.optionalKey(
+    Schema.Struct({ id: Schema.String, name: Schema.NullOr(Schema.String) }),
+  ),
   canRemove: Schema.Boolean,
   health: Schema.optionalKey(AccountHealth),
   check: Schema.optionalKey(

@@ -55,6 +55,8 @@ const LinkRecord = Schema.Struct({
   linkedByName: Schema.NullOr(Schema.String),
 });
 type LinkRecord = typeof LinkRecord.Type;
+type LinkViewRecord = Pick<LinkRecord, "requirement" | "account" | "createdAt"> &
+  Partial<Pick<LinkRecord, "contributed" | "linkedBy" | "linkedByName">>;
 
 const signIn = (executor: Executor, owner: OwnerId, account: AccountId) =>
   executor.accounts
@@ -71,8 +73,9 @@ const linkViews = (
   executor: Executor,
   owner: OwnerId,
   app: AppId,
-  records: ReadonlyArray<LinkRecord>,
+  records: ReadonlyArray<LinkViewRecord>,
   identity: boolean,
+  canRemove = identity,
 ) =>
   Effect.gen(function* () {
     if (records.length === 0) return [];
@@ -102,13 +105,15 @@ const linkViews = (
               account,
               createdAt: record.createdAt,
               signIn: state,
-              linkedBy: { id: record.linkedBy, name: record.linkedByName },
-              canRemove: identity || (record.contributed && record.linkedBy === user),
+              ...(record.linkedBy === undefined
+                ? {}
+                : { linkedBy: { id: record.linkedBy, name: record.linkedByName ?? null } }),
+              canRemove: canRemove || (record.contributed === true && record.linkedBy === user),
               ...(checks === undefined
                 ? {}
                 : {
                     health:
-                      identity || (record.contributed && visible.has(account.id))
+                      identity || (record.contributed === true && visible.has(account.id))
                         ? checks
                         : redactAccountHealth(checks),
                   }),
@@ -241,8 +246,9 @@ const newFormatLinkViews = (
   owner: OwnerId,
   app: AppId,
   links: ReadonlyArray<AgentLink>,
+  canRemove = true,
 ) =>
-  Effect.map(linkViews(executor, owner, app, links, true), (views) =>
+  Effect.map(linkViews(executor, owner, app, links, true, canRemove), (views) =>
     views.map((view): AppAccountLink => {
       const check = links.find(
         (link) => link.requirement === view.requirement && link.account === view.account.id,
@@ -355,7 +361,7 @@ const newFormatLink = (
       owner: scope === "app" ? { kind: "app" } : { kind: "user", userId: user },
       requirement: params.requirement,
     })).filter((link) => link.account === params.account);
-    const [view] = yield* newFormatLinkViews(executor, owner, app.id, linked);
+    const [view] = yield* newFormatLinkViews(executor, owner, app.id, linked, true);
     if (view === undefined) return yield* new AccountNotFound({ account: params.account });
     return warning === undefined ? view : { ...view, check: warning };
   });
@@ -426,6 +432,7 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
               owner,
               params.app,
               yield* agentLinks(executor, app, { kind: "app" }),
+              access.canManage,
             );
           const records = yield* linkRecords(params.app, null);
           return yield* linkViews(executor, owner, params.app, records, access.canManage);
