@@ -16,6 +16,7 @@ import {
   StorageError,
 } from "./shared.ts";
 import { AccountCheckWarning, AccountConnectionDestination } from "./account-connection.ts";
+import { InteractiveBinding, InteractiveSession } from "./interactive-accounts.ts";
 import type { Redacted } from "effect";
 import type { OAuthClientId, OAuthAttemptId } from "./oauth.ts";
 
@@ -71,12 +72,17 @@ export type StoredApp = typeof StoredApp.Type;
  * connection. See notes/oauth.md, "Failure reasons".
  */
 export const StoredConnectionState = Schema.Union([
-  Schema.Struct({ status: Schema.Literal("pending"), failure: Schema.optional(Schema.Json) }),
+  Schema.Struct({
+    status: Schema.Literal("pending"),
+    failure: Schema.optional(Schema.Json),
+    interactive: Schema.optionalKey(InteractiveSession),
+  }),
   Schema.Struct({ status: Schema.Literal("cancelled") }),
   Schema.Struct({
     status: Schema.Literal("completed"),
     account: Account,
     check: Schema.optionalKey(AccountCheckWarning),
+    interactive: Schema.optionalKey(InteractiveBinding),
   }),
 ]);
 export type StoredConnectionState = typeof StoredConnectionState.Type;
