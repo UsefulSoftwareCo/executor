@@ -9,7 +9,12 @@ import { Actors } from "../support/actors.ts";
 import { Api, body } from "../support/api.ts";
 import { HostedLive, withHostedCase } from "../support/case.ts";
 import { App } from "../support/contracts.ts";
-import { appsManifest, withApps, mcpSdkVersion } from "../support/apps-release.ts";
+import {
+  appsEffectVersion,
+  appsManifest,
+  withApps,
+  mcpSdkVersion,
+} from "../support/apps-release.ts";
 
 const Rpc = Schema.Struct({
   id: Schema.optional(Schema.Union([Schema.Number, Schema.String])),
@@ -102,6 +107,13 @@ export const ping = query({ input: object({}), output: string() }, async () => {
 });
 export default defineApp({}, { tools: router({ ping }) });`;
 
+const effectSchema = `import { defineApp, query, router, string } from "apps";
+import { wrap } from "apps/effect";
+import { Schema } from "effect";
+const Greeting = wrap(Schema.Struct({ name: Schema.String }), false);
+export const greet = query({ input: Greeting, output: string() }, async (_ctx, { name }) => "effect " + name);
+export default defineApp({}, { tools: router({ greet }) });`;
+
 const entryApps = (origin: string) => [
   {
     entry: "mcp",
@@ -185,11 +197,11 @@ layer(HostedLive, { excludeTestServices: true })("App Worker modules", (it) => {
             );
             return path;
           });
-        const coldCall = (path: string, tool: string) =>
+        const coldCall = (path: string, tool: string, input: Record<string, unknown> = {}) =>
           Effect.gen(function* () {
             const response = yield* api.request(actors.owner, "POST", `${path}/tools/call`, {
               tool,
-              input: {},
+              input,
               kind: "query",
             });
             expect(response.status, JSON.stringify(response.body)).toBe(200);
@@ -226,6 +238,21 @@ layer(HostedLive, { excludeTestServices: true })("App Worker modules", (it) => {
           "ping",
         );
         expect(open, "The computed import loads the GraphQL entry").toBe("function");
+
+        const greeted = yield* coldCall(
+          yield* deploy("Effect schema", [
+            { path: "index.ts", content: effectSchema },
+            {
+              path: "package.json",
+              content: JSON.stringify({ dependencies: withApps({ effect: appsEffectVersion }) }),
+            },
+          ]),
+          "greet",
+          { name: "Ada" },
+        );
+        expect(greeted, "A tool whose input is an Effect Schema loads apps/effect").toBe(
+          "effect Ada",
+        );
       }),
     ),
   );

@@ -35,6 +35,7 @@ const frameworkExports = [
   "apps/host",
   "apps/storage/facet",
   "apps/contracts",
+  "apps/effect",
   "apps/mcp",
   "apps/graphql",
   "apps/openapi",

@@ -152,6 +152,7 @@ const serverEntries = [
   "host",
   "storage/facet",
   "contracts",
+  "effect",
   "mcp",
   "graphql",
   "openapi",

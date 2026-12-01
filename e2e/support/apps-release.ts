@@ -5,6 +5,8 @@ export const appsVersion: string = appsPackage.version;
 
 export const mcpSdkVersion: string = appsPackage.devDependencies["@modelcontextprotocol/sdk"];
 
+export const appsEffectVersion: string = appsPackage.dependencies.effect;
+
 export const appsManifest = {
   path: "package.json",
   content: `${JSON.stringify({ dependencies: { apps: appsVersion } }, null, 2)}\n`,
