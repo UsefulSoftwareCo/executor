@@ -120,7 +120,7 @@ const callerApp = (name: string) => [
       name,
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   {
@@ -229,7 +229,7 @@ const gmailDeclaringApp = [
       name: "declared-gmail",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   {
@@ -263,7 +263,7 @@ const checkedApp = [
       name: "checked-accounts",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   {
@@ -304,7 +304,7 @@ const oauthAccountApp = (issuer: string) => [
       name: "oauth-link-probe",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   {
@@ -334,7 +334,7 @@ const accountsApp = (keyScope: "user" | "app") => [
       name: "member-accounts",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   {
@@ -422,7 +422,7 @@ const departureApp = [
       name: "member-departure",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   {
@@ -519,7 +519,7 @@ const retryWakeApp = [
       name: "retry-wakes",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   {
@@ -630,7 +630,7 @@ const busyApp = [
       name: "busy",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   {
@@ -670,7 +670,7 @@ const neighbourApp = (version: string) => [
       name: "neighbour",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   { path: "version.txt", content: version },
@@ -1544,7 +1544,7 @@ layer(HostedLive, { excludeTestServices: true })("Self-host app host", (it) => {
               name: "egress-probe",
               private: true,
               type: "module",
-              dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+              dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
             }),
           }),
         );

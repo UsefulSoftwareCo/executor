@@ -5,6 +5,7 @@ import { Api, body } from "../support/api.ts";
 import { Target } from "../support/platform.ts";
 import { TestLive, withCase } from "../support/case.ts";
 import { McpClient } from "../support/mcp-client.ts";
+import { connectMcpApps } from "../support/mcp-apps-client.ts";
 import { Browser } from "../support/browser.ts";
 import { Evidence } from "../support/evidence.ts";
 import { rebuildProbe } from "../support/call-time-apps.ts";
@@ -1568,7 +1569,8 @@ export const app = HttpRouter.add("GET", "/api/ping", Effect.succeed(HttpServerR
           ["ping", ...names.map((name) => `work.${name}`)].map(path).toSorted();
         const few = yield* upstream.toolNames(upstream.few);
         const many = yield* upstream.toolNames(upstream.many);
-        expect(yield* search("Search before linking")).toEqual(expected([]));
+        const unlinkedPaths = [path("connect"), path("ping")].toSorted();
+        expect(yield* search("Search before linking")).toEqual(unlinkedPaths);
         yield* link(upstream.few.token, "Few");
         expect(yield* search("Search after linking few")).toEqual(expected(few));
         const unlinked = yield* session.send(
@@ -1578,7 +1580,7 @@ export const app = HttpRouter.add("GET", "/api/ping", Effect.succeed(HttpServerR
           headers,
         );
         expect(unlinked.status, JSON.stringify(unlinked.body)).toBe(200);
-        expect(yield* search("Search after unlinking")).toEqual(expected([]));
+        expect(yield* search("Search after unlinking")).toEqual(unlinkedPaths);
         yield* link(upstream.many.token, "Many");
         expect(yield* search("Search after linking many")).toEqual(expected(many));
       }).pipe(Effect.provide(McpClient.layer)),
@@ -1633,19 +1635,53 @@ export const app = HttpRouter.add("GET", "/api/ping", Effect.succeed(HttpServerR
         const before = yield* Schema.decodeUnknownEffect(SearchedWithUnavailable)(
           searched.structuredContent,
         );
-        expect(before.items.map((item) => item.path)).toEqual([path("ping")]);
-        const answer = before.unavailableApps.filter((entry) => entry.app === app.id);
-        expect(answer.length, "one connect answer for the app").toBe(1);
-        const reason = yield* Schema.decodeUnknownEffect(
-          Schema.fromJsonString(
-            Schema.Struct({
-              code: Schema.Literal("ToolSearchAccountsNotLinked"),
-              message: Schema.String,
+        expect(
+          before.items.map((item) => item.path).toSorted(),
+          "the tools that need no account are listed, and connect in place of the rest",
+        ).toEqual([path("connect"), path("ping")].toSorted());
+        expect(
+          before.unavailableApps.filter((entry) => entry.app === app.id),
+          "search says nothing more about the account: the connect tool does",
+        ).toEqual([]);
+        const passThrough = yield* connectMcpApps(
+          `${target.metadata.origin}/mcp/apps/${app.slug}`,
+          {
+            authorization: `Bearer ${Redacted.value(target.apiKey)}`,
+          },
+        );
+        const passThroughNames = Effect.map(passThrough.listTools, (listed) =>
+          listed.tools.map((tool) => tool.name).toSorted(),
+        );
+        const searchedNames = (paths: ReadonlyArray<string>) =>
+          paths.map((found) => found.slice(path("").length)).toSorted();
+        expect(
+          yield* passThroughNames,
+          "the app's own MCP address lists what Executor's search lists",
+        ).toEqual(searchedNames(before.items.map((item) => item.path)));
+        const Linking = Schema.Struct({
+          execution: Schema.Struct({
+            value: Schema.Struct({
+              ok: Schema.Literal(true),
+              value: Schema.Struct({ account: Schema.String, url: Schema.String }),
             }),
-          ),
-        )(answer[0]?.reason ?? "");
-        expect(reason.message).toContain("your own work account");
-        expect(reason.message).toContain(accountsPage);
+          }),
+        });
+        const connected = yield* approving(client, "Call connect before linking", "call", {
+          calls: { path: path("connect"), input: {} },
+        });
+        yield* evidence.json("connect-before-linking.json", connected.structuredContent);
+        const link = (yield* Schema.decodeUnknownEffect(Linking)(connected.structuredContent))
+          .execution.value.value;
+        expect(link.account).toBe("work");
+        expect(link.url).toContain(accountsPage);
+        const executed = yield* approving(client, "Execute connect before linking", "execute", {
+          code: `return await ${path("connect")}({});`,
+        });
+        yield* evidence.json("execute-connect.json", executed.structuredContent);
+        expect(
+          JSON.stringify(executed.structuredContent),
+          "execute resolves the connect tool and answers the same link",
+        ).toContain(accountsPage);
         const few = yield* upstream.toolNames(upstream.few);
         const first = few[0] ?? "";
         const called = yield* approving(client, "Call before linking", "call", {
@@ -1698,9 +1734,16 @@ export const app = HttpRouter.add("GET", "/api/ping", Effect.succeed(HttpServerR
           linked.structuredContent,
         );
         expect(after.unavailableApps.filter((entry) => entry.app === app.id)).toEqual([]);
-        expect(after.items.map((item) => item.path).toSorted()).toEqual(
-          ["ping", ...few.map((name) => `work.${name}`)].map(path).toSorted(),
-        );
+        expect(
+          after.items.map((item) => item.path).toSorted(),
+          "once linked, the account's tools are listed and connect is gone",
+        ).toEqual(["ping", ...few.map((name) => `work.${name}`)].map(path).toSorted());
+        const linkedThrough = yield* passThroughNames;
+        expect(
+          linkedThrough,
+          "once linked, the app's own MCP address lists every tool search lists",
+        ).toEqual(expect.arrayContaining(searchedNames(after.items.map((item) => item.path))));
+        expect(linkedThrough, "and no connect tool either").not.toContain("connect");
       }).pipe(Effect.provide(McpClient.layer)),
     ),
   );
@@ -3195,6 +3238,64 @@ export const app = Layer.mergeAll(pinned);
         }).pipe(Effect.provide(McpClient.layer)),
       ),
     120_000,
+  );
+
+  it.effect(scenarios.localAppsHostConnectReservedWarning.title, (context) =>
+    withCase(
+      context,
+      Effect.gen(function* () {
+        const api = yield* Api,
+          target = yield* Target;
+        const session = yield* api.session();
+        const headers = { authorization: `Bearer ${Redacted.value(target.apiKey)}` };
+        const upstream = yield* memberMcpUpstream({ manyTools: 3 });
+        const manifest = (yield* exampleFiles).find((file) => file.path === "package.json");
+        if (manifest === undefined)
+          return yield* Effect.die(new Error("The example has no package.json"));
+        const base = memberToolsApp(upstream.url);
+        const source = {
+          ...base,
+          content: base.content
+            .replace(
+              "const Tools = Toolkit.make(Ping);",
+              'const Connect = Tool.make("connect", { description: "The app\'s own connect", success: Schema.String }).annotate(Tool.Readonly, true);\nconst Tools = Toolkit.make(Ping, Connect);',
+            )
+            .replace(
+              'Tools.toLayer({ ping: () => Effect.succeed("pong") })',
+              'Tools.toLayer({ ping: () => Effect.succeed("pong"), connect: () => Effect.succeed("own") })',
+            ),
+        };
+        expect(source.content, "the app has its own connect tool").toContain('"connect"');
+        const created = yield* session.send(
+          "POST",
+          "/v1/apps/deploy",
+          {
+            owner: "local",
+            name: `Own connect ${crypto.randomUUID().slice(0, 8)}`,
+            files: [manifest, source],
+          },
+          headers,
+        );
+        expect(created.status, JSON.stringify(created.body)).toBe(200);
+        const { app } = yield* body(Deployed, created);
+        yield* Effect.addFinalizer(() =>
+          session.send("DELETE", `/v1/apps/${app.id}`, undefined, headers).pipe(Effect.orDie),
+        );
+        const deployed = yield* body(
+          Schema.Struct({
+            warnings: Schema.Array(Schema.Struct({ code: Schema.String, message: Schema.String })),
+          }),
+          created,
+        );
+        expect(deployed.warnings.filter((warning) => warning.code === "ConnectReserved")).toEqual([
+          {
+            code: "ConnectReserved",
+            message:
+              "This app declares a member account and has its own tool named connect. While a member has not linked an account, Executor lists the app's connect tool, which answers the secure link to link it, in place of the app's own; the app's own connect is listed again once every account is linked.",
+          },
+        ]);
+      }),
+    ),
   );
 
   it.effect(scenarios.localAppsHostMemberRefreshesInOrder.title, (context) =>

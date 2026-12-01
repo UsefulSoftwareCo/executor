@@ -31,7 +31,7 @@ const withDependency = (name: string, range: string) => ({
     name: "bounded",
     private: true,
     type: "module",
-    dependencies: { apps: "2.0.0-next.3", effect: "4.1.6", [name]: range },
+    dependencies: { apps: "2.0.0-next.4", effect: "4.1.6", [name]: range },
   }),
 });
 

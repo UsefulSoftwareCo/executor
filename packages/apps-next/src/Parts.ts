@@ -14,8 +14,9 @@
  * }
  * ```
  */
-import { Effect, Predicate } from "effect";
+import { Effect, Option, Predicate } from "effect";
 import { McpSchema } from "effect/ai";
+import * as Accounts from "./Accounts.ts";
 import type * as Session from "./Session.ts";
 
 /**
@@ -173,4 +174,31 @@ export const withProvided = <R>(
     );
     for (const [key, value] of Object.entries(provided)) kept[key] = yield* value;
     return kept;
+  });
+
+/**
+ * A part's tool listing, or none while the caller has not linked a member account the part's
+ * calls use, so the app lists its `connect` tool in their place. The accounts are the ones the
+ * listing reads through `http`; a part whose listing never calls through `http` (an OpenAPI
+ * document) says so with `listsThroughHttp: false`, and its `http` is run once to learn them,
+ * however the author composed the client. A part with no `http`, or one that reads no member
+ * account, lists as before.
+ */
+export const listedWhenLinked = <A, E, R, H, HE, HR>(
+  http: Effect.Effect<H, HE, HR> | undefined,
+  list: Effect.Effect<ReadonlyArray<A>, E, R>,
+  listsThroughHttp: boolean,
+): Effect.Effect<ReadonlyArray<A>, E, R | HR> =>
+  Effect.gen(function* () {
+    if (http === undefined) return yield* list;
+    const listed = yield* Accounts.accountsReadBy(list);
+    const accounts = listsThroughHttp
+      ? listed.accounts
+      : Option.match(yield* Effect.option(Accounts.accountsReadBy(http)), {
+          onNone: () => [],
+          onSome: (read) => read.accounts,
+        });
+    if (accounts.length === 0) return listed.value;
+    const unlinked = new Set((yield* Accounts.callerUnlinked).map((account) => account.name));
+    return accounts.some((name) => unlinked.has(name)) ? [] : listed.value;
   });

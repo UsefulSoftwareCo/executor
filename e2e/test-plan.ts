@@ -38,6 +38,7 @@ export const TestPlan = Schema.Struct({
   sdkScenarios: Schema.optional(Schema.Array(Schema.NonEmptyString)),
   serverEnvironment: Schema.optional(Schema.Record(Schema.String, Schema.String)),
   catalog: Schema.optional(Schema.Literal("new-format")),
+  newFormat: Schema.optional(Schema.Literal(true)),
   targets: Schema.Struct({
     "self-host": TargetPlan,
     local: TargetPlan,
@@ -131,6 +132,7 @@ export const scenarios = plan({
   cloudAppsAccounts: {
     fixtures: "actors",
     file: "cloud-apps-accounts.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud a member links a Google account by OAuth at the emulator, the app calls the service with that member's token, the link hook runs, the use records the member as the host's caller, a refused token is renewed and retried now and again later, and leaving the organisation runs the unlink hook, inside which the departed member's credential still works",
     targets: {
@@ -144,6 +146,7 @@ export const scenarios = plan({
   cloudAppsAccountsIsolation: {
     fixtures: "actors",
     file: "cloud-apps-accounts.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud nobody in one organisation is given another organisation's account, token or setting: not its app through the capability Worker with forged ids, not its owner through any account or settings route of the dashboard API, nor a request naming the other organisation's app or member",
     targets: {
@@ -157,6 +160,7 @@ export const scenarios = plan({
   cloudAppsSettingsPages: {
     fixtures: "actors",
     file: "cloud-apps-accounts.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud the dashboard API lists a new-format app's settings, an owner sets a text and a secret one, the secret is never returned, and a member is refused with a reason",
     targets: {
@@ -168,6 +172,7 @@ export const scenarios = plan({
   cloudAppsOverdueSweep: {
     fixtures: "actors",
     file: "cloud-apps-accounts.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud the minute cron runs the overdue account-event sweep with each repository-recovery it dispatches, so a hook whose ring was lost is rung again at the next tick Cloudflare delivers",
     targets: {
@@ -183,6 +188,7 @@ export const scenarios = plan({
   cloudAppsConnectReturnsToApp: {
     fixtures: "actors",
     file: "cloud-apps-accounts.spec.ts",
+    newFormat: true,
     appOrigin: true,
     title:
       "on Executor Cloud a member who starts linking an account from a new-format app's own address, by API key or by OAuth at the provider, is sent back to that app's page with the account linked once, without stopping at the naming dialog, and a full URL as the return address is refused; a member of another organisation starts no link at the app's address",
@@ -195,6 +201,7 @@ export const scenarios = plan({
   cloudAppsSettingsUnderLoad: {
     fixtures: "actors",
     file: "cloud-apps-accounts.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud one organisation writing several settings back to back, each restarting its app, leaves another organisation's dashboard and its own app answering, each request within 10 s",
     targets: {
@@ -206,6 +213,7 @@ export const scenarios = plan({
   cloudAppsSettings: {
     fixtures: "actors",
     file: "cloud-apps-accounts.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud a new-format app reads the settings an owner set through the dashboard API, and a changed one restarts it with the new value",
     targets: {
@@ -217,6 +225,7 @@ export const scenarios = plan({
   cloudAppsMcpPassThroughOrganizations: {
     fixtures: "actors",
     file: "cloud-apps-mcp-pass-through.spec.ts",
+    newFormat: true,
     title:
       "on Cloud, an organisation's key reaches its app's own MCP server, a key of a second organisation on the same stage is refused there and finds no such app in its own, and an OAuth token for the app opens it and nothing in the second organisation",
     targets: {
@@ -230,6 +239,7 @@ export const scenarios = plan({
   cloudAppsBuiltPage: {
     fixtures: "actors",
     file: "cloud-apps-pages.spec.ts",
+    newFormat: true,
     appOrigin: true,
     title:
       "on Cloud, a new-format app's page the deployer built is served at the app's own address, its public paths with no session and the rest refused without one",
@@ -242,6 +252,7 @@ export const scenarios = plan({
   cloudAppsPageFirstLoad: {
     fixtures: "actors",
     file: "cloud-apps-page-first-load.spec.ts",
+    newFormat: true,
     appOrigin: true,
     title:
       "on Cloud, the example app's page built by Executor and the same page as today's inlined build each load cold in Chromium at fast and slow 4G, and the requests, bytes and time until it is usable are kept as evidence",
@@ -256,6 +267,7 @@ export const scenarios = plan({
   cloudAppsBuiltInPageOverMcp: {
     fixtures: "actors",
     file: "cloud-apps-pages.spec.ts",
+    newFormat: true,
     appOrigin: true,
     title:
       "on Cloud, an app with a page and no build configuration of its own, deployed purely through Executor's MCP tools with nothing built beforehand, is built by Executor itself and served at the app's address: React, a Tailwind stylesheet, apps/theme.css and a file from ui/public/",
@@ -268,6 +280,7 @@ export const scenarios = plan({
   cloudAppsSignedInPerson: {
     fixtures: "actors",
     file: "cloud-apps-pages.spec.ts",
+    newFormat: true,
     appOrigin: true,
     title:
       "on Cloud, a member signed in at a new-format app's own address reaches it as themselves, the app sees no cookie or Authorization, the page reads its session, and without a session the app answers nobody",
@@ -281,6 +294,7 @@ export const scenarios = plan({
     fixtures: "actors",
     appOrigin: true,
     file: "cloud-apps-redeploy-after-idle.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, a redeploy after the app host has sat idle past Cloudflare's 70–140 s eviction of an idle object runs the new version: the route the new version adds answers and the route only the earlier version had is gone (404)",
     targets: {
@@ -297,6 +311,7 @@ export const scenarios = plan({
     fixtures: "actors",
     appOrigin: true,
     file: "cloud-apps-public-rate-limit.spec.ts",
+    newFormat: true,
     title:
       "on Cloud, Executor limits writes to an app's public path exactly, per app and address: of seventy-five writes sent at once from one address, sixty reach the app, the sixtieth included, and the rest past sixty and the second's refill are refused with 429, a retry-after and RateLimited",
     targets: {
@@ -308,6 +323,7 @@ export const scenarios = plan({
   cloudAppsPageForms: {
     fixtures: "actors",
     file: "cloud-apps-page-forms.spec.ts",
+    newFormat: true,
     appOrigin: true,
     title:
       "on Cloud, a plain HTML form on an app's page posts with the app's own origin and reaches the app, on a public page and on a member's page, while a form posted from another app's origin is refused before the app is called",
@@ -320,6 +336,7 @@ export const scenarios = plan({
   cloudAppsRecordsIsolation: {
     fixtures: "actors",
     file: "cloud-apps-records.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud nobody in one organisation reads, cancels or reruns another organisation's app runs, calls, traces or records by any id, through the records API under either organisation or through an agent's Executor tools",
     targets: {
@@ -333,6 +350,7 @@ export const scenarios = plan({
   cloudAppsRecordsScheduledUsage: {
     fixtures: "actors",
     file: "cloud-apps-records.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud a new-format app whose only work is a job every minute that computes shows that computing in its day's CPU sum, with no call made to it",
     targets: {
@@ -344,6 +362,7 @@ export const scenarios = plan({
   cloudAppsRecordsUsage: {
     fixtures: "actors",
     file: "cloud-apps-records.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud a new-format app's call keeps the CPU and wall time the platform measured, in proportion to its work, a call stopped for CPU keeps the platform's reason and its figure, and today's sum in health holds them",
     targets: {
@@ -359,6 +378,7 @@ export const scenarios = plan({
   cloudAppsRecords: {
     fixtures: "actors",
     file: "cloud-apps-records.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud a new-format app's calls, traces and runs are recorded, with whether each call or wake loaded the app and what a load cost, and its manager reads, queries, cancels and reruns them through the records API and through an agent's Executor tools",
     targets: {
@@ -370,6 +390,7 @@ export const scenarios = plan({
   cloudAppsDigest: {
     fixtures: "actors",
     file: "cloud-apps-digest.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, a Friday digest app posts two members' merged pull requests to Slack at the set time in each one's zone through two redeploys, each member reads only their own runs, and a manager finds one member's failed digest, reads why, deploys a fix and runs that digest again",
     targets: {
@@ -381,6 +402,7 @@ export const scenarios = plan({
   cloudAppsAddressSessions: {
     fixtures: "actors",
     file: "cloud-apps-pages.spec.ts",
+    newFormat: true,
     appOrigin: true,
     title:
       "on Cloud, a member's session made at one new-format app's own address opens nothing when replayed at another app's address in the same organisation, at an app of a second organisation the member belongs to, or at the product API as a cookie or a bearer token, with every answer kept",
@@ -393,6 +415,7 @@ export const scenarios = plan({
   cloudAppsAddressMethods: {
     fixtures: "actors",
     file: "cloud-apps-pages.spec.ts",
+    newFormat: true,
     appOrigin: true,
     title:
       "on Cloud, every method reaches a new-format app's public path with no session and its own status comes back, a path that is not public refuses every method with no session, a signed-in member's request of any method arrives, a 4 MB and a chunked body stream through, and the app's records hold exactly those requests; and the unsafe-method rows: a POST to a public path with no session and no Origin reaches the app, while a path that is not public refuses it with no session, with a member's session and another site's Origin, and with a session and no Origin, and the same from a second organisation's member",
@@ -405,6 +428,7 @@ export const scenarios = plan({
   cloudAppsIsolation: {
     fixtures: "actors",
     file: "cloud-apps-host.spec.ts",
+    newFormat: true,
     title:
       "an app in one organisation reaches nothing of another organisation's apps or the platform from its own code",
     targets: {
@@ -413,10 +437,26 @@ export const scenarios = plan({
       "self-host": na("Cloud is where organisations share machines."),
     },
   },
+  cloudAppsHostPanelsServerRendered: {
+    fixtures: "actors",
+    file: "cloud-apps-host-panels.spec.ts",
+    title:
+      "on Cloud, a new-format app's accounts, settings, runs, calls and overview each open on a fresh page load with the panel in the server's HTML, the panel's element never thrown away and rebuilt while the page hydrates, and no hydration error",
+    targets: {
+      cloud: appsPlatformCloud,
+      local: na(
+        "Local's app page is a separate file; this pins Cloud's server rendering of these panels.",
+      ),
+      "self-host": na(
+        "Self-host serves the same app page; selfHostAppsDigestDashboard and selfHostAppsAccountCheckFailures open its runs and accounts panels there.",
+      ),
+    },
+  },
   cloudAppsHostRedirectNotFollowed: {
     fixtures: "actors",
     appOrigin: true,
     file: "cloud-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on Cloud, a new-format app's redirect goes back to its caller as it is: the app host's service-binding hop does not follow it to another app or to the host's control routes",
     targets: {
@@ -428,6 +468,7 @@ export const scenarios = plan({
   cloudAppsConcurrentDeploys: {
     fixtures: "actors",
     file: "cloud-apps-concurrent-deploys.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, five new-format deploys sent at once, two with a page Executor builds, two with no page and one importing apps/openapi, all succeed: the two with a page serve it built, each with no page answers its tool and the OpenAPI app lists its tools",
     targets: {
@@ -443,6 +484,7 @@ export const scenarios = plan({
   cloudAppsHostDeployFacts: {
     fixtures: "actors",
     file: "cloud-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on Cloud a new-format app's deploy answers the same facts whichever way it is deployed: an unbuilt page, its account changes, its account hooks and the paths it makes public, through apps deploy and through the commits-and-deploy route",
     targets: {
@@ -454,6 +496,7 @@ export const scenarios = plan({
   cloudAppsRoutersAnswer: {
     fixtures: "actors",
     file: "cloud-apps-host.spec.ts",
+    newFormat: true,
     title:
       "with the new-format platform on, Cloud's Api answers today's routes, its internal app-domain routes and the new-format dashboard route, none failing for a missing service",
     targets: {
@@ -465,6 +508,7 @@ export const scenarios = plan({
   cloudAppsRequestsOwnTheirs: {
     fixtures: "actors",
     file: "cloud-apps-request-scope.spec.ts",
+    newFormat: true,
     title:
       "on Cloud two organisations asking in turn each get only their own app's answers, quickly, from the dashboard's settings, runs, the app UI address and the gateway",
     targets: {
@@ -476,6 +520,7 @@ export const scenarios = plan({
   cloudAppsNeighbourStopped: {
     fixtures: "actors",
     file: "cloud-apps-host.spec.ts",
+    newFormat: true,
     title:
       "while one organisation's app computes until the platform stops it, another organisation's app keeps answering in its normal time, its dashboard reads too, and every one of its calls runs once to an ok answer, none lost, repeated or stopped",
     targets: {
@@ -487,6 +532,7 @@ export const scenarios = plan({
   cloudAppsCpu: {
     fixtures: "actors",
     file: "cloud-apps-cpu.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud an app's own computation is counted where Cloudflare reports CPU, and a call that computes far past the limit is stopped and the app answers the next call",
     targets: {
@@ -498,6 +544,7 @@ export const scenarios = plan({
   cloudAppsLifecycle: {
     fixtures: "actors",
     file: "apps-lifecycle.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud a new-format notes app published by one organisation installs in another with its own empty notes, no setting values and no linked account, a copy in the publishing organisation starts empty with fresh history and its retained public files, and activating an earlier version deploys its kept source again with a warning that the later migration stays",
     targets: {
@@ -513,6 +560,7 @@ export const scenarios = plan({
   selfHostAppsHostLifecycle: {
     fixtures: "actors",
     file: "apps-lifecycle.spec.ts",
+    newFormat: true,
     title:
       "on self-host a copy of a new-format notes app starts empty with fresh history, no setting values and its retained public files while its parent keeps its rows, and activating an earlier version deploys its kept source again with a warning that the later migration stays",
     targets: {
@@ -524,6 +572,7 @@ export const scenarios = plan({
   cloudAppsFiles: {
     fixtures: "actors",
     file: "cloud-apps-files.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud an app's files take a sink, appends, ranges and a body of unknown length, and another organisation's app reaches neither them nor the platform's objects by any path",
     targets: {
@@ -537,6 +586,7 @@ export const scenarios = plan({
   cloudAppsVendorSetsKept: {
     fixtures: "actors",
     file: "cloud-apps-vendor-sets.spec.ts",
+    newFormat: true,
     title:
       "on Cloud, a new-format app started while the deploy no longer ships the vendor set its build names still loads that set, and so does its next build",
     targets: {
@@ -557,6 +607,7 @@ export const scenarios = plan({
   cloudAppsHostAmongVersioned: {
     fixtures: "actors",
     file: "cloud-apps-claims.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, while every app of an organization is in today's format a search asks the app host nothing and a call makes exactly one app-host read, of the called app's own deployment, though another organization on the stage serves a new-format app; once the organization has a new-format app the search asks the app host and finds it, and never the other organization's",
     targets: {
@@ -568,6 +619,7 @@ export const scenarios = plan({
   cloudAppsOAuthAppResourceOn: {
     fixtures: "actors",
     file: "cloud-apps-claims.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud OAuth authorization for the MCP URL of a slug that is no new-format app, or of a today's-format app, is refused as no resource, a deployed new-format app's reaches consent and its app grant reaches the app, another organization's app slug is answered exactly as an unknown slug, and a grant for it never reaches that organization's app",
     targets: {
@@ -579,6 +631,7 @@ export const scenarios = plan({
   cloudAppsToolCallStatements: {
     fixtures: "actors",
     file: "cloud-apps-tool-call-statements.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud a warm call of a new-format app's tool and of a today's-format app's tool, and the first new-format call after its deploy, each with its statements inside the call and for its whole request",
     targets: {
@@ -590,6 +643,7 @@ export const scenarios = plan({
   cloudAppsCallTime: {
     fixtures: "actors",
     file: "cloud-apps-call-time.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud a trivial tool of a new-format app and of a today's-format app, called warm, after idling and first after a redeploy, with every span of each call",
     targets: {
@@ -601,6 +655,7 @@ export const scenarios = plan({
   cloudAppsFilesLimits: {
     fixtures: "actors",
     file: "cloud-apps-files-limits.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud an app writes one file many times in a row and every write succeeds, and appends past one call's limit and is cut naming the limit, keeping the appends that finished and making no more",
     targets: {
@@ -609,10 +664,50 @@ export const scenarios = plan({
       "self-host": na("A measurement of Cloud's object storage."),
     },
   },
+  cloudAppsVersionsListed: {
+    fixtures: "actors",
+    file: "cloud-apps-versions-listed.spec.ts",
+    newFormat: true,
+    title:
+      "on Executor Cloud a new-format app deployed twice lists both kept versions, newest first, each with its owner, time and file count, and the earlier version's source is still read whole",
+    targets: {
+      cloud: appsPlatformCloud,
+      local: na("Local keeps versions on disk; this proves Cloud's object storage listing."),
+      "self-host": na(
+        "Self-host keeps versions on disk; this proves Cloud's object storage listing.",
+      ),
+    },
+  },
+  cloudAppsHostDeployLimit: {
+    fixtures: "actors",
+    file: "cloud-apps-host-deploy-limit.spec.ts",
+    newFormat: true,
+    title:
+      "on Executor Cloud an organisation's 61st new-format deploy inside the hour is refused with 429 DeployLimitReached and when to try again, every failed build before it counted, while another organisation deploys in the same minute",
+    targets: {
+      cloud: appsPlatformCloud,
+      local: na("Local proves the admission at a lowered limit in localAppsHostDeployLimit."),
+      "self-host": na("Self-host proves the admission in selfHostAppsDeployLimitRace."),
+    },
+  },
+  cloudAppsFirstResponseCeiling: {
+    fixtures: "actors",
+    appOrigin: true,
+    file: "cloud-apps-first-response-ceiling.spec.ts",
+    newFormat: true,
+    title:
+      "on Executor Cloud a new-format app's first response is held to the host's declared default and ceiling: one that declares nothing is cut at the default and told the ceiling it may declare, and one that declares 3 minutes answers after 150 s",
+    targets: {
+      cloud: appsPlatformCloud,
+      local: na("Local proves the declared limit in localAppsHostFirstResponseDeclared."),
+      "self-host": na("This proves Cloud's bindings of the host limits."),
+    },
+  },
   cloudAppsXDm: {
     fixtures: "actors",
     appOrigin: true,
     file: "cloud-apps-x-direct-messages.spec.ts",
+    newFormat: true,
     title:
       "on Cloud, where the app has a public https address, a member links their own X account and X's own challenge validates the app's webhook; reads come from the app's copy, a message arrives by X's own signed delivery with nobody playing X's part, a forged delivery is refused, the backfill stays within X's limit, and a 90 MiB attachment X sends over 30 seconds is downloaded inside the isolate's memory, the app's own count of bytes handed on above none and below the whole while X is still sending and the whole at the end",
     targets: {
@@ -626,6 +721,7 @@ export const scenarios = plan({
   cloudAppsXDmUnprepared: {
     fixtures: "actors",
     file: "cloud-apps-x-direct-messages.spec.ts",
+    newFormat: true,
     title:
       "on Cloud, where the app has a public https address its organisation did not prepare beforehand, a member links their own X account straight after the deploy and X's challenge validates the webhook, at once or when Executor retries the link hook; reads come from the app's copy, a message arrives by X's own signed delivery, a forged delivery is refused, the backfill stays within X's limit, and a 90 MiB attachment X sends over 30 seconds is downloaded inside the isolate's memory, the app's own count of bytes handed on above none and below the whole while X is still sending and the whole at the end",
     targets: {
@@ -640,6 +736,7 @@ export const scenarios = plan({
     fixtures: "actors",
     appOrigin: true,
     file: "cloud-apps-model-proxy.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud the model proxy app moves a call to the next linked key at a 429, spools 1, 8 and 24 MiB request bodies to its files and replays them whole to the next key, streams a ten-minute answer through from the hosted OpenAI emulator, and how a redeploy during a stream ends the response at the level of HTTP is recorded",
     targets: {
@@ -651,6 +748,7 @@ export const scenarios = plan({
   cloudAppsMcpAppsInbox: {
     fixtures: "actors",
     file: "cloud-apps-mcp-apps-inbox.spec.ts",
+    newFormat: true,
     title:
       "on Cloud, a member links Gmail at the Google emulator and an official MCP client reaches the MCP Apps inbox through the pass-through: the tool's _meta.ui, its ui:// page as text/html;profile=mcp-app with the page's _meta, and the member's messages",
     targets: {
@@ -662,6 +760,7 @@ export const scenarios = plan({
   cloudAppsMcpAppsAsAChatClientShowsIt: {
     fixtures: "actors",
     file: "cloud-apps-mcp-apps-chat-client.spec.ts",
+    newFormat: true,
     title:
       "on Cloud, a chat client shows the MCP Apps inbox: its page rendered in a sandboxed host frame with the member's messages, a client with no token signing in from the 401 by discovery, registration and PKCE, and a 2 MB ui:// resource and a paced tool's progress arriving whole and in time through the Worker",
     targets: {
@@ -677,6 +776,7 @@ export const scenarios = plan({
   cloudAppsBackground: {
     fixtures: "actors",
     file: "cloud-apps-background.spec.ts",
+    newFormat: true,
     title:
       "background work on Executor Cloud: a job runs on its schedule with nobody present, a workflow's sleep outlasts two redeploys and ends on the newest, and a failing step pauses and is tried again",
     targets: {
@@ -690,6 +790,7 @@ export const scenarios = plan({
   cloudAppsHost: {
     fixtures: "actors",
     file: "cloud-apps-host.spec.ts",
+    newFormat: true,
     title:
       "a new-format app deploys to Executor Cloud and an agent reaches it through search, describe, call, execute and skills",
     targets: {
@@ -2473,6 +2574,7 @@ export const scenarios = plan({
   },
   desktopInstalledApps: {
     file: "desktop-apps.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     title:
       "desktop installs a local app as its own app after one confirmation, writes its launcher, opens it signed in from its executor:// link with only the app bridge, follows a rename, and removes the app with its launcher",
     targets: {
@@ -2571,6 +2673,7 @@ export const scenarios = plan({
   },
   desktopNewFormatApp: {
     file: "desktop-apps.spec.ts",
+    newFormat: true,
     title:
       "desktop installs a new-format app: its own window opens on the page built at deploy, its menu-bar page and icon are found, and a shortcut held through apps/desktop fires",
     targets: {
@@ -2584,6 +2687,7 @@ export const scenarios = plan({
   },
   desktopAppPermissions: {
     file: "desktop-apps.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     title:
       "installed desktop app asks once for each capability and keeps the answer until changed, and runs its menu-bar item and popover, shortcuts, floating window and notifications only when allowed",
     targets: {
@@ -2598,6 +2702,7 @@ export const scenarios = plan({
   },
   desktopAppColdStart: {
     file: "desktop-apps.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     title:
       "installed desktop app opens signed in from its executor:// link when Executor was closed, and removing it leaves launcher files Executor did not write",
     targets: {
@@ -2612,6 +2717,7 @@ export const scenarios = plan({
   },
   desktopInstallLink: {
     file: "desktop-apps.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     title:
       "an executor://install link from a browser dashboard installs a local app only through the desktop's install dialog, ignores a repeat while it waits, and refuses malformed links and servers that are not this computer's Executor",
     targets: {
@@ -2668,6 +2774,7 @@ export const scenarios = plan({
   },
   desktopAppStates: {
     file: "desktop-apps.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     title:
       "an installed app whose server is stopped opens a page that names it unreachable and opens the app on Retry once the server runs again, and an app removed from its server opens a page that says so and uninstalls it",
     targets: {
@@ -2682,6 +2789,7 @@ export const scenarios = plan({
   },
   desktopInstallLinkColdStart: {
     file: "desktop-apps.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     title:
       "an executor://install link that starts Executor waits for its local server, then shows the install dialog and opens the installed app",
     targets: {
@@ -2696,6 +2804,7 @@ export const scenarios = plan({
   },
   desktopAppRevocation: {
     file: "desktop-apps.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     title:
       "installed desktop app keeps a newer revocation or removal over a late permission answer, so the answer never grants a shortcut, a menu-bar item or a reinstalled app's permission",
     targets: {
@@ -2710,6 +2819,7 @@ export const scenarios = plan({
   },
   desktopAppLifecycle: {
     file: "desktop-apps.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     title:
       "installed desktop app drops its shortcuts and floating after a renderer crash, ends after repeated crashes, and closes with its server then reopens signed in to the same server",
     targets: {
@@ -2724,6 +2834,7 @@ export const scenarios = plan({
   },
   desktopAppIsolation: {
     file: "desktop-apps.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     title:
       "installed desktop apps keep their bridge and permissions to themselves: a second app, a foreign iframe and a navigated-away page get nothing, a scripted notification click does nothing, and only a click sends a page to the system browser",
     targets: {
@@ -2738,6 +2849,7 @@ export const scenarios = plan({
   },
   desktopAppWindows: {
     file: "desktop-apps.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     title:
       "installed desktop app hides, shows, focuses and toggles the window its page is in, opens other windows at its own paths with the bridge and closes them with the app, and shows its badge count",
     targets: {
@@ -2752,6 +2864,7 @@ export const scenarios = plan({
   },
   desktopAppOpenAtPath: {
     file: "desktop-apps.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     title:
       "an executor://app link with a path opens the installed app at that path, moves a running app's window there, and refuses a link with a fragment",
     targets: {
@@ -2766,6 +2879,7 @@ export const scenarios = plan({
   },
   desktopAppCapture: {
     file: "desktop-apps.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     title:
       "installed desktop app records from the microphone and camera and reads the clipboard only after the person allows each, loses them when revoked, and hears system audio only where the computer can capture it",
     targets: {
@@ -2780,6 +2894,7 @@ export const scenarios = plan({
   },
   desktopAppStartAtLogin: {
     file: "desktop-apps.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     title:
       "installed desktop app asks to start at login, writes Executor's login item, opens hidden without the dashboard when Executor starts at login, and removing the permission removes the login item",
     targets: {
@@ -2794,6 +2909,7 @@ export const scenarios = plan({
   },
   desktopAppDownloads: {
     file: "desktop-apps.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     title:
       "installed desktop app windows and popovers ask where to save a link or blob download, save it there, and a cancelled save writes nothing",
     targets: {
@@ -2808,6 +2924,7 @@ export const scenarios = plan({
   },
   desktopAppStoreUnreadable: {
     file: "desktop-apps.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     title:
       "desktop leaves an installed-apps file it cannot read untouched and refuses to install or open apps until it is fixed",
     targets: {
@@ -4784,6 +4901,7 @@ export const scenarios = plan({
   selfHostAppsBuildRetirement: {
     fixtures: "actors",
     file: "self-host-apps-build-retirement.spec.ts",
+    newFormat: true,
     title:
       "on self-host, builds no deployment uses are removed after a redeploy, a rollback and a removal, so their bytes go down to nothing when the last app goes, while the active and rolled-back-to builds stay and keep answering, and the vendor set the apps share stays, a removal leaving it for the next deploy",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_STORE_GRACE_MS: "0" },
@@ -4798,6 +4916,7 @@ export const scenarios = plan({
   selfHostAppsHostCatalogInstall: {
     fixtures: "actors",
     file: "self-host-apps-catalog-install.spec.ts",
+    newFormat: true,
     catalog: "new-format",
     title:
       "on self-host installing a new-format catalog entry deploys it through the app host as a copy naming the catalog package, with fresh history and an empty database its own tools write to",
@@ -4811,6 +4930,7 @@ export const scenarios = plan({
   },
   localAppsHostCatalogInstall: {
     file: "local-apps-host-catalog-install.spec.ts",
+    newFormat: true,
     catalog: "new-format",
     title:
       "on local installing a new-format catalog entry deploys it through the app host as a copy naming the catalog package, with fresh history and an empty database its own tools write to",
@@ -5773,6 +5893,7 @@ export const scenarios = plan({
   },
   localAppsSource: {
     file: "local-apps-source.spec.ts",
+    newFormat: true,
     title:
       "an app that imports apps/source reads this version's own text files by a path chosen at run time and lists a folder, never a secret-named file or the skills folder, and reads the new version's text after a redeploy; an app that does not import it carries none of its text files in its loaded code",
     targets: {
@@ -5788,6 +5909,7 @@ export const scenarios = plan({
   selfHostAppsSource: {
     fixtures: "actors",
     file: "self-host-apps-source.spec.ts",
+    newFormat: true,
     title:
       "on self-host, an app that imports apps/source reads this version's own text files by a path chosen at run time and lists a folder, never a secret-named file or the skills folder, and reads the new version's text after a redeploy",
     targets: {
@@ -5798,6 +5920,7 @@ export const scenarios = plan({
   },
   localAppsFileLimit: {
     file: "local-apps-file-limit.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's own JavaScript or TypeScript file over 2,000,000 bytes that the build compiles, whether the server or only the page imports it, is refused at deploy with today's VersionBuildFailed answer, before esbuild compiles it and with no app left; a file of exactly 2,000,000 bytes, and one over the limit that nothing imports, deploy, as today, on local",
     targets: {
@@ -5811,6 +5934,7 @@ export const scenarios = plan({
   selfHostAppsFileLimit: {
     fixtures: "actors",
     file: "self-host-apps-file-limit.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's own JavaScript or TypeScript file over 2,000,000 bytes that the build compiles, whether the server or only the page imports it, is refused at deploy with today's VersionBuildFailed answer, before esbuild compiles it and with no app left; a file of exactly 2,000,000 bytes, and one over the limit that nothing imports, deploy, as today, on self-host",
     targets: {
@@ -7665,6 +7789,7 @@ export const scenarios = plan({
   frameworkDiscovery: {
     fixtures: "actors",
     file: "framework-discovery.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     managementApps: ["owner"],
     title: "framework discovery exposes pinned contracts and linked authoring topics",
     targets: {
@@ -7676,6 +7801,7 @@ export const scenarios = plan({
   frameworkReferenceCoverage: {
     fixtures: "actors",
     file: "framework-discovery.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     managementApps: ["owner"],
     title: "framework describe answers every symbol the apps package exports",
     targets: {
@@ -7687,6 +7813,7 @@ export const scenarios = plan({
   frameworkNewFormat: {
     fixtures: "actors",
     file: "framework-discovery.spec.ts",
+    newFormat: true,
     managementApps: ["owner"],
     title:
       "framework describe answers for apps 2 when new-format apps are on, and as today when they are off",
@@ -7892,6 +8019,7 @@ export const scenarios = plan({
   versionApiCompatibility: {
     fixtures: "actors",
     file: "version-api-compatibility.spec.ts",
+    serverEnvironment: { EXECUTOR_APPS_PLATFORM: "false" },
     title:
       "hosted API callers using the former deployment paths and field names keep listing, reading and activating versions",
     targets: {
@@ -7903,6 +8031,7 @@ export const scenarios = plan({
   hostedActivateMissingVersionStale: {
     fixtures: "actors",
     file: "version-api-compatibility.spec.ts",
+    newFormat: true,
     title:
       "activating a version a today's-format app does not have, with a stale expected version, answers 404 VersionNotFound as the base does, not that the version changed, and the app keeps its version",
     targets: {
@@ -7916,6 +8045,7 @@ export const scenarios = plan({
   hostedActivateMissingVersion: {
     fixtures: "actors",
     file: "version-api-compatibility.spec.ts",
+    newFormat: true,
     title:
       "activating a version an app does not have, made up or another app's, answers 404 VersionNotFound naming the app and the version, and the app keeps its version",
     targets: {
@@ -9514,6 +9644,7 @@ export const scenarios = plan({
   selfHostAppsTodayPageRequests: {
     fixtures: "actors",
     file: "self-host-apps-today-page-and-git.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a today's-format app's dashboard page makes the base's API requests and asks the app host nothing, and neither does a today's app saved but never deployed, nor the Apps page while the organization has only today's apps",
     targets: {
@@ -9529,6 +9660,7 @@ export const scenarios = plan({
   selfHostAppsTodayDistInGit: {
     fixtures: "actors",
     file: "self-host-apps-today-page-and-git.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a today's-format app that commits ui/dist/ to its Git source gets the base's answers to the commit and the deploy, with the same reads of its source, for text files and for a binary one",
     targets: {
@@ -9542,6 +9674,7 @@ export const scenarios = plan({
   selfHostAppsRemoveStaleClaim: {
     fixtures: "actors",
     file: "self-host-apps-remove-stale-claim.spec.ts",
+    newFormat: true,
     appOrigin: true,
     title:
       "on self-host, removing an app that has both a version in today's format and a running new-format deployment, as a rollback to the last release leaves it, rings its linked account's unlink hook, leaves nothing loaded or waking on the app host, and its address answers as one that names no app",
@@ -9557,6 +9690,7 @@ export const scenarios = plan({
   selfHostAppsTodayWithoutHost: {
     fixtures: "actors",
     file: "self-host-apps-today-without-host.spec.ts",
+    newFormat: true,
     appOrigin: true,
     title:
       "with the app host unreachable, a today's-format app with a version lists, opens, serves its page at its own address, takes a tool call and deploys a new version, asking nothing of the app host",
@@ -9571,6 +9705,7 @@ export const scenarios = plan({
   },
   localAppsToolCallStatements: {
     file: "local-apps-tool-call-statements.spec.ts",
+    newFormat: true,
     title:
       "on local, a warm call of a new-format app's tool and of a today's-format app's tool, and the first new-format call after its deploy, each with its statements inside the call and for its whole request",
     targets: {
@@ -9581,6 +9716,7 @@ export const scenarios = plan({
   },
   localAppsDeployedShown: {
     file: "apps-deployed-shown.spec.ts",
+    newFormat: true,
     title:
       "on local, every road that shows an app or a list of apps names a deployed new-format app's deployment in hostDeployment and leaves its activeVersion null, the deploy answer keeping its version, a today's app's entry is unchanged, and a new-format app's two account lists answer in today's shape while a today's app's answer as before",
     targets: {
@@ -9592,6 +9728,7 @@ export const scenarios = plan({
   selfHostAppsGraphqlMembers: {
     fixtures: "actors",
     file: "self-host-apps-graphql.spec.ts",
+    newFormat: true,
     title:
       "an app's GraphQl.tools part introspects as each member: two members of one organisation each find through search only the root fields their own key sees, a query and a mutation run with the caller's key and never introspect, and a member cannot call a field only the owner's key has",
     targets: {
@@ -9604,6 +9741,7 @@ export const scenarios = plan({
     fixtures: "actors",
     appOrigin: true,
     file: "cloud-apps-graphql.spec.ts",
+    newFormat: true,
     title:
       "on Cloud an app's GraphQl.tools part introspects as each member: two members of one organisation each find through search only the root fields their own key sees on an endpoint served by another app, a query and a mutation run with the caller's key and never introspect, and a member cannot call a field only the owner's key has",
     targets: {
@@ -9614,6 +9752,7 @@ export const scenarios = plan({
   },
   localAppsGraphqlTools: {
     file: "local-apps-graphql.spec.ts",
+    newFormat: true,
     title:
       "an app's GraphQl.tools part: the operator links a key, finds the endpoint's queries and mutations through search, and calls a query with a selection and a mutation, each sent with the linked key and neither introspecting; in automatic mode a query the app asks about is asked and reaches nothing before it is approved",
     targets: {
@@ -9625,6 +9764,7 @@ export const scenarios = plan({
   cloudAppsOpenapiTools: {
     fixtures: "actors",
     file: "cloud-apps-openapi.spec.ts",
+    newFormat: true,
     appOrigin: true,
     title:
       "on Executor Cloud a Stripe-shaped new-format app's OpenAPI document becomes its tools: the deploy fetches and stores the document once from a stand-in app, and a member's agent finds only the allowed operations and calls a GET and a POST with the app account's key, never fetching the document again, while a redirect to another app's origin reaches nothing there",
@@ -9637,6 +9777,7 @@ export const scenarios = plan({
   selfHostAppsOpenapiTools: {
     fixtures: "actors",
     file: "self-host-apps-openapi.spec.ts",
+    newFormat: true,
     title:
       "a Stripe-shaped new-format app's OpenAPI document becomes its tools on self-host: the deploy fetches and stores the document once, and a member's agent finds only the allowed operations and calls a GET and a POST with the app account's key, never fetching the document again, while a redirect to another origin reaches nothing there",
     targets: {
@@ -9648,6 +9789,7 @@ export const scenarios = plan({
   selfHostAppsMemberListsApart: {
     fixtures: "actors",
     file: "self-host-apps-member-lists.spec.ts",
+    newFormat: true,
     title:
       "two members of one organisation each reach only their own remote MCP tools through search, describe and call, and two members with the same list have it stored once",
     targets: {
@@ -9659,6 +9801,7 @@ export const scenarios = plan({
   cloudAppsMemberListShowsWhatFits: {
     fixtures: "actors",
     file: "cloud-apps-member-list-fits.spec.ts",
+    newFormat: true,
     title:
       "on Cloud, a member's list of 10,001 tools under the default caps shows 10,000 in search and says one is not shown, and the 10,001st, not found by search, is called by name and answers from the upstream",
     targets: {
@@ -9670,6 +9813,7 @@ export const scenarios = plan({
   cloudAppsMemberListsTwoOrganisations: {
     fixtures: "actors",
     file: "cloud-apps-member-lists.spec.ts",
+    newFormat: true,
     title:
       "members of two organisations whose apps front the same remote MCP server, kept in a third organisation, each search, describe and call only their own tools, and neither organisation's search finds the other's",
     targets: {
@@ -9683,6 +9827,7 @@ export const scenarios = plan({
   selfHostAppsPerCallApprovalEvicted: {
     fixtures: "actors",
     file: "self-host-apps-member-lists.spec.ts",
+    newFormat: true,
     title:
       "in automatic mode a remote tool the app asks about is asked when it is called by its exact name, through call and through execute, both before the member's tools are listed and after another member's list has evicted the member's, and nothing reaches the remote before it is approved",
     serverEnvironment: {
@@ -9707,6 +9852,7 @@ export const scenarios = plan({
   selfHostAppsMemberRowsEvicted: {
     fixtures: "actors",
     file: "self-host-apps-member-lists.spec.ts",
+    newFormat: true,
     title:
       "with one member row allowed per deployment, a second member's list evicts the least recently used member's row and its now unused list, and that member's next search lists their own tools again",
     serverEnvironment: {
@@ -9727,6 +9873,7 @@ export const scenarios = plan({
   selfHostAppsMemberListsEvicted: {
     fixtures: "actors",
     file: "self-host-apps-member-lists.spec.ts",
+    newFormat: true,
     title:
       "with one distinct list allowed per deployment, a second member's different list evicts the least recently used list and the member rows naming it, and that member's next search lists their own tools again",
     serverEnvironment: {
@@ -9747,6 +9894,7 @@ export const scenarios = plan({
   selfHostAppsPerCallApprovalLate: {
     fixtures: "actors",
     file: "self-host-apps-member-lists.spec.ts",
+    newFormat: true,
     title:
       "on the self-host image, where the app runs beside Executor, a listed read whose approval function answers allow only after the five seconds Executor waits is offered for approval in automatic mode, and nothing reaches the remote",
     targets: {
@@ -9758,6 +9906,7 @@ export const scenarios = plan({
   selfHostAppsMemberListWrittenWhileEvicting: {
     fixtures: "actors",
     file: "self-host-apps-member-lists.spec.ts",
+    newFormat: true,
     title:
       "a member's list stored while another member's list is stored and evicts keeps its contents: the first member's next search uses the stored list and does not list again",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_MEMBER_POINTER_PAUSE: "6 seconds" },
@@ -9772,6 +9921,7 @@ export const scenarios = plan({
   selfHostAppsMemberListIndexedAfterEviction: {
     fixtures: "actors",
     file: "self-host-apps-member-lists.spec.ts",
+    newFormat: true,
     title:
       "a member's refresh that finds its list already stored, while another member's list evicts that list before the refresh writes it again, leaves the list searchable: the first member's next search shows their tools",
     serverEnvironment: {
@@ -9796,6 +9946,7 @@ export const scenarios = plan({
   selfHostAppsMemberListShowsWhatFits: {
     fixtures: "actors",
     file: "self-host-apps-member-lists.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a member's list of 10,001 tools under the default caps shows 10,000 in search and says one is not shown, and the 10,001st, not found by search, is called by name and reaches the upstream",
     targets: {
@@ -9807,6 +9958,7 @@ export const scenarios = plan({
   selfHostAppsPerCallAllowCapped: {
     fixtures: "actors",
     file: "self-host-apps-member-lists.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a write a new-format app's per-call approval allows runs unasked for a caller whose approvals the model answers, and is still asked for a caller whose approvals must be answered in Executor, as a grant that requires approval in Executor makes them",
     targets: {
@@ -9820,6 +9972,7 @@ export const scenarios = plan({
   selfHostAppsMemberListsEvictedByBytes: {
     fixtures: "actors",
     file: "self-host-apps-member-lists.spec.ts",
+    newFormat: true,
     title:
       "with one byte of member lists allowed per deployment, a second member's list is kept and evicts the least recently used list and the member rows naming it, and that member's next search lists their own tools again",
     serverEnvironment: {
@@ -9840,6 +9993,7 @@ export const scenarios = plan({
   selfHostAppsRelinkedAccount: {
     fixtures: "actors",
     file: "self-host-apps-relinked.spec.ts",
+    newFormat: true,
     title:
       "once a member replaces their linked account, .of(userId) resolves the new one at once for a tool, a new workflow and a workflow rerun with appRuns.rerun, and a completed workflow asked again by its id answers the result it stored",
     targets: {
@@ -9851,6 +10005,7 @@ export const scenarios = plan({
   selfHostAppsDeployedShown: {
     fixtures: "actors",
     file: "apps-deployed-shown.spec.ts",
+    newFormat: true,
     title:
       "on self-host, every road that shows an app or a list of apps names a deployed new-format app's deployment in hostDeployment and leaves its activeVersion null, the deploy answer keeping its version, a today's app's entry is unchanged, and a new-format app's two account lists answer in today's shape while a today's app's answer as before",
     targets: {
@@ -9862,6 +10017,7 @@ export const scenarios = plan({
   selfHostAppsToolCallStatements: {
     fixtures: "actors",
     file: "self-host-apps-tool-call-statements.spec.ts",
+    newFormat: true,
     title:
       "a warm call of a new-format app's tool makes six statements, taking its deployment from its request's discovery, reads no row twice and writes only the key's last use and its own record, the same with twenty new-format apps in the organization as with one",
     targets: {
@@ -9875,6 +10031,7 @@ export const scenarios = plan({
   selfHostAppsToolCallRefusals: {
     fixtures: "actors",
     file: "self-host-apps-tool-call-statements.spec.ts",
+    newFormat: true,
     title:
       "a new-format app called by its name or its id by a member without access or through a grant that leaves it out gets exactly an unknown app's answer and statements, the call after access is removed is refused, answering an approval after access is removed gets a deleted app's answer and statements, a question as many statements and the same answer, with today's access read the one that differs, and a question answered after a restart an unknown app's answer, and a grant of only read-only tools takes the full check",
     targets: {
@@ -10668,6 +10825,7 @@ export const scenarios = plan({
   },
   accountConnectionOwnerRefusal: {
     file: "connection-owner-refusal.spec.ts",
+    newFormat: true,
     title:
       "an account connection that names another owner's app is refused at create, and a completion that would link one owner's account to another's app is refused",
     targets: {
@@ -10716,6 +10874,7 @@ export const scenarios = plan({
   },
   appsOffRefusalChangesNothing: {
     file: "off-refusal-sequence.spec.ts",
+    newFormat: true,
     title:
       "with new-format apps off, refusing a new-format redeploy of an existing app, by files or by a saved commit, changes nothing of the app: its deploy order is as before the refusal",
     targets: {
@@ -10729,6 +10888,7 @@ export const scenarios = plan({
   cloudAppsOAuthAppResourceOff: {
     fixtures: "actors",
     file: "cloud-apps-platform-off-pins.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud with new-format apps off, OAuth authorization for an app's MCP URL is refused as no resource, as before the build, while Executor's own MCP URL still reaches consent",
     targets: {
@@ -10742,6 +10902,7 @@ export const scenarios = plan({
   cloudAppsOffRefusalChangesNothing: {
     fixtures: "actors",
     file: "cloud-apps-platform-off-pins.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud with new-format apps off, refusing a new-format redeploy of an existing app, by files or by a saved commit, changes nothing of the app: its active version and its versions are as before the refusal",
     targets: {
@@ -10757,6 +10918,7 @@ export const scenarios = plan({
   cloudAppsOffSourceRule: {
     fixtures: "actors",
     file: "cloud-apps-platform-off-pins.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud with new-format apps off, creating or saving a source holds it to the base's rule: a binary file under ui/dist/ is refused as an invalid source and nothing is saved, even when its package.json names apps 2",
     targets: {
@@ -12578,6 +12740,7 @@ export const scenarios = plan({
   },
   localAppsHost: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title:
       "a new-format app deploys to local Executor and an agent reaches it through search, describe, call, execute and skills",
     targets: {
@@ -12589,6 +12752,7 @@ export const scenarios = plan({
   cloudAppsDeployRefusesBadSetupHelp: {
     fixtures: "actors",
     file: "cloud-apps-setup-help.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, a new-format deploy whose credential setup help the Formatter Worker refuses (a link that is not https, raw HTML, an image) or that is too long is refused in today's words, naming the requirement, provider, method and field, and leaves no app; good help deploys",
     targets: {
@@ -12600,6 +12764,7 @@ export const scenarios = plan({
   selfHostAppsDeployRefusesBadSetupHelp: {
     fixtures: "actors",
     file: "self-host-apps-provider-options.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a new-format deploy whose credential setup help has a link that is not https, raw HTML, an image, a guide or client guide over 4,000 characters or a field description over 1,000 is refused in today's words, naming the requirement, provider, method and field, and leaves no app; good help deploys",
     targets: {
@@ -12611,6 +12776,7 @@ export const scenarios = plan({
   selfHostAppsAccountsOAuthOptions: {
     fixtures: "actors",
     file: "self-host-apps-provider-options.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a member links a new-format app's provider declared with Provider.oauth2's tokenRequestFormat \"json\" through the organization's OAuth client, its token request goes as JSON, and the app reads the token",
     targets: {
@@ -12621,6 +12787,7 @@ export const scenarios = plan({
   },
   localAppsDeployRefusesBadSetupHelp: {
     file: "local-apps-setup-help.spec.ts",
+    newFormat: true,
     title:
       "a new-format deploy whose credential setup help has a link that is not https, raw HTML, an image, a guide or client guide over 4,000 characters or a field description over 1,000 is refused in today's words, naming the requirement, provider, method and field, and leaves no app; good help deploys",
     targets: {
@@ -12631,6 +12798,7 @@ export const scenarios = plan({
   },
   localAppsAccountsMachineInUserSlot: {
     file: "local-apps-oauth-options.spec.ts",
+    newFormat: true,
     title:
       "as in today's format, a new-format app whose user account is a client_credentials provider deploys, a member links it with their own client and no browser, and the app reads that member's token",
     targets: {
@@ -12645,6 +12813,7 @@ export const scenarios = plan({
   },
   localAppsAccountsOAuthOptions: {
     file: "local-apps-oauth-options.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's provider declared with Provider.oauth2's tokenRequestFormat \"json\" is linked through OAuth with its token request sent as JSON, and the app reads the token",
     targets: {
@@ -12657,6 +12826,7 @@ export const scenarios = plan({
   },
   localAppsAccounts: {
     file: "local-apps-accounts.spec.ts",
+    newFormat: true,
     title:
       "a new-format app declares accounts and settings, a person links them, and the app gets real tokens, owners, renewal on rejection and reconnection",
     targets: {
@@ -12668,6 +12838,7 @@ export const scenarios = plan({
   selfHostAppsHostReadFails: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, when the app host's read fails at an app's address, a today's app, deployed or never deployed, gets today's answer byte for byte",
     targets: {
@@ -12683,6 +12854,7 @@ export const scenarios = plan({
   selfHostAppsHostAmongVersioned: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, while every app has a version in today's format a search and a call ask the app host nothing; once a new-format app with none is deployed it is found and reached among them, a search lists the app host's apps in one narrow statement and reads the apps it searches in at most one more, and a call into an app in today's format makes only the narrow listing",
     targets: {
@@ -12696,6 +12868,7 @@ export const scenarios = plan({
   selfHostAppsHost: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "a new-format app deploys to self-host and a member's agent reaches it through search, describe, call, execute and skills, beside an app in today's format",
     targets: {
@@ -12707,6 +12880,7 @@ export const scenarios = plan({
   selfHostAppsRemoteQuestion: {
     fixtures: "actors",
     file: "self-host-apps-remote-question.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a member's remote MCP server that asks a question mid-call has it put to that member and their answer returned as one call, another member cannot answer it and the remote never hears from them, and a question answered after a redeploy is refused as a call on a version that changed and is not sent to the remote again",
     targets: {
@@ -12720,6 +12894,7 @@ export const scenarios = plan({
   selfHostAppsQuestionAnswered: {
     fixtures: "actors",
     file: "apps-question-answered.spec.ts",
+    newFormat: true,
     title:
       "two members each answer the question a new-format app asked them through the gateway's call, and each call gets its own answer",
     targets: {
@@ -12774,6 +12949,7 @@ export const scenarios = plan({
   },
   localAppsAccountCheckFailures: {
     file: "local-apps-account-check.spec.ts",
+    newFormat: true,
     title:
       "on local, an account whose provider's check fails is shown with the check's own kind and message, the credential it was handed replaced, and a check that does not finish in 10 s could not verify the account and asks nobody to reconnect",
     targets: {
@@ -12808,6 +12984,7 @@ export const scenarios = plan({
   },
   localAppsAccountCheckAtLink: {
     file: "local-apps-account-check-at-link.spec.ts",
+    newFormat: true,
     title:
       "on local, a new-format app's check runs on a key before it is saved: a key it calls unauthorized is refused with the app's own message, the key replaced, nothing saved and the connection still open, a rate-limited key saves with the warning, and a check that does not finish in 10 s saves as could not verify",
     targets: {
@@ -12840,6 +13017,7 @@ export const scenarios = plan({
   },
   localAppsOAuthConsentAfterOff: {
     file: "local-apps-oauth-app-resource.spec.ts",
+    newFormat: true,
     title:
       "on local, a consent page for a new-format app's MCP URL opened while new-format apps are on and submitted after a restart with them off is refused as no resource: no code or grant is made and the client's earlier grant is kept",
     targets: {
@@ -12913,6 +13091,7 @@ export const scenarios = plan({
   cloudAppsAppGrantBinding: {
     fixtures: "actors",
     file: "cloud-apps-app-grant-binding.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud with new-format apps on, an OAuth grant for an app's MCP URL is bound to that app at consent: it reaches the app and refreshes, after the app is removed or renamed and another app takes its slug the old grant is refused there and at refresh, and consent for another organization's app slug binds nothing and is refused",
     targets: {
@@ -12924,6 +13103,7 @@ export const scenarios = plan({
   selfHostAppsCallersApart: {
     fixtures: "actors",
     file: "apps-callers-apart.spec.ts",
+    newFormat: true,
     title:
       "two members calling one new-format app in turn and at once each get their own identity, and a member cannot answer another's question nor use it up",
     targets: {
@@ -12935,6 +13115,7 @@ export const scenarios = plan({
   selfHostAppsWorkflowChangedAsleep: {
     fixtures: "actors",
     file: "apps-changed-while-running.spec.ts",
+    newFormat: true,
     title:
       "a deploy while workflow runs sleep, changing each body a different way (an activity added after or before the point reached, one passed renamed, two passed reordered, the sleep made longer or shorter), with what each waking run did",
     targets: {
@@ -12948,6 +13129,7 @@ export const scenarios = plan({
   selfHostAppsRollbackAfterMigration: {
     fixtures: "actors",
     file: "apps-changed-while-running.spec.ts",
+    newFormat: true,
     title:
       "an earlier version activated again, or its source deployed again, after a later one's migrations ran, with what its queries meet, what the owner reads, and whether the later migrations run twice when the later one comes back",
     targets: {
@@ -12961,6 +13143,7 @@ export const scenarios = plan({
   selfHostAppsHostIdentity: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "two members of one organization each reach a new-format app as themselves, with their name, email and role",
     targets: {
@@ -12972,6 +13155,7 @@ export const scenarios = plan({
   selfHostAppsHostAudience: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "a new-format app restricted to a group refuses everyone else on its own address and in call, sends nobody signed in to sign in, and serves its public path with no identity",
     targets: {
@@ -12983,6 +13167,7 @@ export const scenarios = plan({
   selfHostAppsBuiltPage: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "a new-format app deployed with a built page in ui/dist is served as it is on self-host, binary files included, and nothing of the app's build runs",
     targets: {
@@ -12993,6 +13178,7 @@ export const scenarios = plan({
   },
   localAppsNoServiceWorker: {
     file: "local-apps-pages.spec.ts",
+    newFormat: true,
     title:
       "an app's page cannot register a service worker at the app's address, so nothing of it outlives the app in a browser",
     targets: {
@@ -13003,6 +13189,7 @@ export const scenarios = plan({
   },
   localAppsPublicPathRateLimit: {
     file: "local-apps-pages.spec.ts",
+    newFormat: true,
     title:
       "on local, Executor rate-limits writes to an app's public path: from one address ten a minute reach the app, and the next one past that, allowing for what the limit refills while they are sent, is refused with 429, a retry-after and RateLimited",
     targets: {
@@ -13014,6 +13201,7 @@ export const scenarios = plan({
   selfHostAppsPublicPathRateLimit: {
     fixtures: "actors",
     file: "self-host-apps-public-rate-limit.spec.ts",
+    newFormat: true,
     title:
       "on self-host, Executor rate-limits writes to an app's public path: from one address ten a minute reach the app, and the next one past that, allowing for what the limit refills while they are sent, is refused with 429, a retry-after and RateLimited",
     targets: {
@@ -13025,6 +13213,7 @@ export const scenarios = plan({
   selfHostAppsSessionCookieHeld: {
     fixtures: "actors",
     file: "self-host-apps-session-cookie.spec.ts",
+    newFormat: true,
     title:
       "on self-host, an app's own answer cannot set the host's app session cookie: a member whose browser is handed another person's session by the app is still served as the member",
     targets: {
@@ -13036,6 +13225,7 @@ export const scenarios = plan({
   selfHostAppsSiblingAppHeldOff: {
     fixtures: "actors",
     file: "self-host-apps-sibling-app.spec.ts",
+    newFormat: true,
     title:
       "on self-host, another app of the same organization cannot frame an app's page or make it run a signed-in member's request from its own page",
     targets: {
@@ -13049,6 +13239,7 @@ export const scenarios = plan({
   selfHostAppsPageForms: {
     fixtures: "actors",
     file: "self-host-apps-page-forms.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a plain HTML form on an app's page posts with the app's own origin and reaches the app, on a public page and on a member's page, while a form posted from another app's origin is refused before the app is called",
     targets: {
@@ -13060,6 +13251,7 @@ export const scenarios = plan({
   selfHostAppsBuiltInPageOverMcp: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, an app with a page and no build configuration of its own, deployed purely through Executor's MCP tools with nothing built beforehand, is built by Executor itself and served: React, a Tailwind stylesheet, apps/theme.css and a file from ui/public/",
     targets: {
@@ -13071,6 +13263,7 @@ export const scenarios = plan({
   selfHostAppsDashboard: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "the self-host dashboard shows a new-format app as deployed with its page, setup notice, runs, calls, versions and tools; an admin sees every member's runs and calls, and a member who only uses it sees their own and cannot control runs or read versions",
     targets: {
@@ -13082,6 +13275,7 @@ export const scenarios = plan({
   selfHostAppsRecordsReaders: {
     fixtures: "actors",
     file: "self-host-apps-records.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's records are read in full by a member who may manage the app, and only as far as their own calls by a member who may only use it",
     targets: {
@@ -13092,6 +13286,7 @@ export const scenarios = plan({
   },
   localAppsAccountsWakeBudget: {
     file: "local-apps-accounts.spec.ts",
+    newFormat: true,
     title:
       "a new-format app out of wakes for the hour still has its link hook delivered, not refused, and the delivery starts no wake for newly due work, only lets work already in flight continue",
     serverEnvironment: {
@@ -13108,6 +13303,7 @@ export const scenarios = plan({
   },
   localAppsAccountsRemovalOrder: {
     file: "local-apps-accounts.spec.ts",
+    newFormat: true,
     title:
       "removing an account that a today's-format app still uses is refused before any new-format app unlinks it",
     targets: {
@@ -13118,6 +13314,7 @@ export const scenarios = plan({
   },
   localAppsAccountsDeliveryResumes: {
     file: "local-apps-accounts.spec.ts",
+    newFormat: true,
     title:
       "a link hook cut off by an Executor restart in the middle is delivered again afterwards and runs to the end",
     targets: {
@@ -13128,6 +13325,7 @@ export const scenarios = plan({
   },
   localAppsAccountsControlCallHeld: {
     file: "local-apps-accounts.spec.ts",
+    newFormat: true,
     title:
       "a link hook whose first read of due account events gets no answer from the control plane is delivered after that read times out, not held until it answers",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_EVENTS_DUE_HOLD_MS: "120000" },
@@ -13139,6 +13337,7 @@ export const scenarios = plan({
   },
   localAppsAccountsNamedClient: {
     file: "local-apps-accounts.spec.ts",
+    newFormat: true,
     title:
       "a provider with no discovery links through the one OAuth client registered for it once the caller names that client, and is refused without one",
     targets: {
@@ -13150,6 +13349,7 @@ export const scenarios = plan({
   selfHostAppsSessionStaysWithApp: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host a member's session reaches a new-format app's code only as the host's identity: the app sees no cookie, Authorization or forged identity, and the member's app cookie is refused at another app's address and by the product's API",
     targets: {
@@ -13161,6 +13361,7 @@ export const scenarios = plan({
   selfHostAppsConnectOAuthFromApp: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, the owner of an organisation with its own OAuth client for the provider, starting an OAuth link from a new-format app's own address, gets the dashboard's connection dialog with its account setup loaded within seconds, not a lasting placeholder",
     targets: {
@@ -13174,6 +13375,7 @@ export const scenarios = plan({
   selfHostAppsConnectReturnsToApp: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host a member who starts linking an account from a new-format app's own address finishes on the dashboard's connection page and is sent back to that app's page, signed in, with the account linked",
     targets: {
@@ -13184,6 +13386,7 @@ export const scenarios = plan({
   },
   localAppsAccountsDescribed: {
     file: "local-apps-accounts.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's deploy answer, its read and the app list name the same declared accounts under accounts, with the Accounts page, while today's requirements.accounts stays empty, the SDK holds no version for it, and today's link endpoints link, read and connect it",
     targets: {
@@ -13194,6 +13397,7 @@ export const scenarios = plan({
   },
   localAppsAccountsModelAndSecrets: {
     file: "local-apps-accounts.spec.ts",
+    newFormat: true,
     title:
       "an app's model account reaches the fake upstream from a tool and a workflow step with the account's key and its uses name who called, and an app waiting for a secret starts once it is set",
     targets: {
@@ -13204,6 +13408,7 @@ export const scenarios = plan({
   },
   localAppsAccountsOutgrownLinks: {
     file: "local-apps-accounts-renewal.spec.ts",
+    newFormat: true,
     title:
       "a deploy whose account asks for a scope a link was neither granted nor asked for, or signs in somewhere else, names it as needing reconnection, and the Accounts page and the next call say so; one that asks for a scope granted in Google's, Slack's or GitHub's form, asks for less, or renames the provider leaves the link working",
     targets: {
@@ -13218,6 +13423,7 @@ export const scenarios = plan({
   },
   localAppsAccountsGrantKept: {
     file: "local-apps-accounts-renewal.spec.ts",
+    newFormat: true,
     title:
       "an OAuth link keeps the scopes the service says it granted: with the token answer naming more scopes than the provider asked for, the stored account holds that scope beside its access token",
     targets: {
@@ -13232,6 +13438,7 @@ export const scenarios = plan({
   },
   localAppsAccountsRenewalKeepsGrant: {
     file: "local-apps-accounts-renewal.spec.ts",
+    newFormat: true,
     title:
       "a token the service stops accepting is renewed with a reply that carries no new refresh token, as Google answers, and the call is retried and succeeds; the account keeps its link and its refresh token, and a later refusal of the renewed token is renewed again",
     targets: {
@@ -13242,6 +13449,7 @@ export const scenarios = plan({
   },
   localAppsAccountsRenewalRotatesThenRefused: {
     file: "local-apps-accounts-renewal.spec.ts",
+    newFormat: true,
     title:
       "a renewal that returns a new refresh token replaces the old one, and only a renewal the service refuses (invalid_grant) marks the account as needing reconnection",
     targets: {
@@ -13253,6 +13461,7 @@ export const scenarios = plan({
   cloudAppsAccountsRecheck: {
     fixtures: "actors",
     file: "cloud-apps-accounts-twins.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, opening the accounts panel re-checks stale accounts through waitUntil, once each with two panels together; a member's panel checks only the member's own account and none of the owner's; a Check pressed during a re-check runs at most one extra check",
     targets: {
@@ -13264,6 +13473,7 @@ export const scenarios = plan({
   cloudAppsAccountsUses: {
     fixtures: "actors",
     file: "cloud-apps-accounts-twins.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, an account's uses say what each call was (the link hook, a check Executor ran, a member's tool call, background work), and one organisation's uses are never listed to another, whose read of them is refused",
     targets: {
@@ -13287,6 +13497,7 @@ export const scenarios = plan({
   selfHostAppsAccountsUses: {
     fixtures: "actors",
     file: "self-host-apps-accounts-uses.spec.ts",
+    newFormat: true,
     title:
       "on self-host, an account's uses say what each call was: the link hook, a check Executor ran, a member's tool call with that member, and work the app starts on its own as outside any call, never blank",
     targets: {
@@ -13298,6 +13509,7 @@ export const scenarios = plan({
   selfHostAppsAccountsRecheck: {
     fixtures: "actors",
     file: "self-host-apps-accounts-recheck.spec.ts",
+    newFormat: true,
     title:
       "on self-host, opening the accounts panel re-checks stale accounts in the background, once each, even with two panels and a Check press together; a member's panel re-checks only the account the member may check and runs no check of another's",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_RECHECK_AFTER_MS: "15000" },
@@ -13309,6 +13521,7 @@ export const scenarios = plan({
   },
   localAppsAccountsUses: {
     file: "local-apps-accounts-uses.spec.ts",
+    newFormat: true,
     title:
       "an account's uses say what each call was: a link hook's use is recorded as the hook, a check Executor ran as the check, a member's tool call as that tool with the member, and work the app starts on its own as outside any call, never blank",
     targets: {
@@ -13319,6 +13532,7 @@ export const scenarios = plan({
   },
   localAppsAccountsRecheck: {
     file: "local-apps-accounts-recheck.spec.ts",
+    newFormat: true,
     title:
       "opening the accounts panel re-checks each linked account whose last check is older than the re-check window, in the background so the panel answers before the checks finish, in single and Provider.many slots alike, and two panels opened together, with Check pressed on one account meanwhile, check each account once, never twice at once",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_RECHECK_AFTER_MS: "15000" },
@@ -13330,6 +13544,7 @@ export const scenarios = plan({
   },
   localAppsAccountsMany: {
     file: "local-apps-accounts-many.spec.ts",
+    newFormat: true,
     title:
       "a Provider.many slot holds several accounts of one member: none linked lists as empty, a second link adds beside the first, each lists with Executor's id and label, pick reads each one's own token and answers NotLinked with the link for an id not theirs, all streams them, each link hook gets its own id, a single slot beside it still replaces, its panel lists each account with its own Unlink and offers Add another, unlinking one there or by id leaves the other with only that one's unlink hook run, four links racing into the single slot end with one, and a deploy that makes the slot single keeps the most recently linked account, unlinks the rest with their hook and warns with the count",
     targets: {
@@ -13344,6 +13559,7 @@ export const scenarios = plan({
   },
   localAppsAccountsRemovals: {
     file: "local-apps-accounts.spec.ts",
+    newFormat: true,
     title:
       "removing a new-format app runs its unlink hooks first and waits for a hook in flight, and ending a member's links in one app runs their unlink hook and keeps their other links",
     targets: {
@@ -13355,6 +13571,7 @@ export const scenarios = plan({
   selfHostAppsAddressMethods: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host every method reaches a new-format app's public path with no session, a path that is not public refuses every method with no session before the app sees it, a member's request of any method arrives, a 4 MB body and a chunked body stream through, and the app's records hold exactly those requests; and a POST to a public path with no session and no Origin reaches the app, while a path that is not public refuses it with no session, with a member's session and another site's Origin, and with a session and no Origin",
     targets: {
@@ -13366,6 +13583,7 @@ export const scenarios = plan({
   selfHostAppsBunEntryPageBuild: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on the self-host Bun entry only, a new-format app deployed with an unbuilt ui/ has its page built on the host and served (the released image builds none)",
     targets: {
@@ -13379,6 +13597,7 @@ export const scenarios = plan({
   selfHostAppsPageBuildConfined: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on the self-host Bun entry, a member's new-format page is built confined: a vite.config.ts that reads a file outside its directory, writes outside it or reads the server's environment is refused each time, and its page is still built and served",
     targets: {
@@ -13386,12 +13605,15 @@ export const scenarios = plan({
         "The released self-host image builds no pages, by ruling; this is the Bun entry's page builder.",
       ),
       local: na("localAppsSandboxedPageBuild is local's."),
-      cloud: na("Cloud builds no pages on its own machines."),
+      cloud: na(
+        "Cloud never runs an app's own Vite build or page install: it makes the page from the shipped page surface in its builder, which cloudAppsBuiltInPageOverMcp and cloudAppsPageSurfaceImports cover.",
+      ),
     },
   },
   selfHostAppsGitRetainedMemory: {
     fixtures: "actors",
     file: "self-host-apps-git-retained-memory.spec.ts",
+    newFormat: true,
     title:
       "on self-host from source, deploying a commit that retains 120 MB of public files beside a small prebuilt page grows the server by less than those files: the deploy reads only its page",
     targets: {
@@ -13405,6 +13627,7 @@ export const scenarios = plan({
   selfHostAppsHostRestart: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a new-format app's workflow asleep across a restart of the server wakes and finishes, and the app's files are still there",
     targets: {
@@ -13416,6 +13639,7 @@ export const scenarios = plan({
   selfHostAppsHostEgress: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "with private fetch off, a new-format app on self-host is refused loopback, a name for it, link-local, private and internal addresses, redirects to them from an origin the operator allowed, and the host's own ports, as local's expectEgressClosed checks, and this machine's private address; the allowed origin itself is reached",
     serverEnvironment: { EXECUTOR_APPS_ALLOW_PRIVATE_FETCH: "false" },
@@ -13428,6 +13652,7 @@ export const scenarios = plan({
   selfHostAppsHostApprovals: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a member approves a new-format tool that is not read-only through call, a batch and execute, each runs once, and each run is in the organization's tool-call log",
     targets: {
@@ -13439,6 +13664,7 @@ export const scenarios = plan({
   selfHostAppsHostQuestionRestart: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a question a new-format tool asked is answered after a restart of the server by the same caller",
     targets: {
@@ -13450,6 +13676,7 @@ export const scenarios = plan({
   selfHostAppsHostAccounts: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, members link only their own accounts to a new-format app, only a manager links the app's account or unlinks another member's, each sees only their own links and accounts, and a member's account used in another member's request shows that use to its owner only",
     targets: {
@@ -13460,6 +13687,7 @@ export const scenarios = plan({
   },
   localAppsAgentAccounts: {
     file: "local-apps-agent-accounts.spec.ts",
+    newFormat: true,
     title:
       "on local an agent asks for the link for a new-format app's account through today's tool, the person completes it, the agent sees it completed, lists it and unlinks it, running the app's unlink hook, and a saved account the app's check calls unauthorized is refused with the app's message while a good one links",
     targets: {
@@ -13470,6 +13698,7 @@ export const scenarios = plan({
   },
   localTodaysAccountAnswers: {
     file: "todays-account-answers.spec.ts",
+    newFormat: true,
     title:
       "on local a today's-format app's account lists, requirement read, links, unlinks and their refusals answer exactly as at the base",
     targets: {
@@ -13483,6 +13712,7 @@ export const scenarios = plan({
   selfHostTodaysAccountAnswers: {
     fixtures: "actors",
     file: "todays-account-answers.spec.ts",
+    newFormat: true,
     title:
       "on self-host a today's-format app's account lists, requirement read, links, unlinks and their refusals answer exactly as at the base",
     targets: {
@@ -13495,6 +13725,7 @@ export const scenarios = plan({
   },
   localAppsAgentAccountsPin: {
     file: "local-apps-agent-accounts.spec.ts",
+    newFormat: true,
     title:
       "on local an MCP connection that pins an account for a new-format app calls with exactly that account, and once the account is no longer linked answers not linked rather than the new link, as on self-host",
     targets: {
@@ -13506,6 +13737,7 @@ export const scenarios = plan({
   selfHostAppsAgentAccountsList: {
     fixtures: "actors",
     file: "self-host-apps-agent-accounts.spec.ts",
+    newFormat: true,
     title:
       "on self-host an agent lists a new-format app's linked accounts and reads its requirements through today's appAccounts tools, in today's shapes",
     targets: {
@@ -13517,6 +13749,7 @@ export const scenarios = plan({
   selfHostAppsAgentAccountsConnect: {
     fixtures: "actors",
     file: "self-host-apps-agent-accounts.spec.ts",
+    newFormat: true,
     title:
       "on self-host an agent asks for the link for a new-format app's account through today's tool, the person completes it, and the agent sees it completed, lists it and unlinks it and the app's account, each unlink running the app's unlink hook",
     targets: {
@@ -13528,6 +13761,7 @@ export const scenarios = plan({
   selfHostAppsAgentAccountsLinkChecked: {
     fixtures: "actors",
     file: "self-host-apps-agent-accounts.spec.ts",
+    newFormat: true,
     title:
       "on self-host an agent links a saved account to a new-format app through today's tool after the app's check on it: a key the check calls unauthorized is refused with the app's message and nothing linked, as the app's own panel refuses it, a busy one links with its warning, and a good one links",
     targets: {
@@ -13540,6 +13774,7 @@ export const scenarios = plan({
     fixtures: "actors",
     legacyStorage: true,
     file: "self-host-apps-agent-accounts.spec.ts",
+    newFormat: true,
     title:
       "on self-host today's userList leaves out a member's link to a new-format app once the member can no longer use its account, exactly as for a today's-format app",
     targets: {
@@ -13555,6 +13790,7 @@ export const scenarios = plan({
   selfHostAppsAgentAccountsPin: {
     fixtures: "actors",
     file: "self-host-apps-agent-accounts.spec.ts",
+    newFormat: true,
     title:
       "on self-host an MCP connection that pins a member's own saved account for a new-format app links it for them and their calls use exactly that account, and a pin to an account the member may not use is refused exactly as for a today's-format app",
     targets: {
@@ -13570,6 +13806,7 @@ export const scenarios = plan({
   selfHostAppsAgentAccountsPinHeld: {
     fixtures: "actors",
     file: "self-host-apps-agent-accounts.spec.ts",
+    newFormat: true,
     title:
       "on self-host a connection pinning an account for a new-format app keeps using exactly that account, and once it is no longer linked answers not linked rather than the member's new link, the uses record names the pin, and a pin header sent from outside the host is ignored",
     targets: {
@@ -13583,6 +13820,7 @@ export const scenarios = plan({
   selfHostAppsAgentAccountsUseOnly: {
     fixtures: "actors",
     file: "self-host-apps-agent-accounts.spec.ts",
+    newFormat: true,
     title:
       "on self-host a member who may only use a new-format app is refused reading, linking, unlinking and connecting its app account through today's routes exactly as for a today's-format app's app account",
     targets: {
@@ -13596,6 +13834,7 @@ export const scenarios = plan({
   cloudAppsAgentAccountsList: {
     fixtures: "actors",
     file: "cloud-apps-agent-accounts.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud an agent lists a new-format app's linked accounts and reads its requirements through today's appAccounts tools, in today's shapes",
     targets: {
@@ -13607,6 +13846,7 @@ export const scenarios = plan({
   cloudAppsAgentAccountsConnect: {
     fixtures: "actors",
     file: "cloud-apps-agent-accounts.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud an agent asks for the link for a new-format app's account through today's tool, the person completes it, and the agent sees it completed, lists it and unlinks it and the app's account, each unlink running the app's unlink hook",
     targets: {
@@ -13618,6 +13858,7 @@ export const scenarios = plan({
   cloudAppsAgentAccountsLinkChecked: {
     fixtures: "actors",
     file: "cloud-apps-agent-accounts.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud an agent links a saved account to a new-format app through today's tool after the app's check on it: a key the check calls unauthorized is refused with the app's message and nothing linked, as the app's own panel refuses it, a busy one links with its warning, and a good one links",
     targets: {
@@ -13630,6 +13871,7 @@ export const scenarios = plan({
     fixtures: "actors",
     appOrigin: true,
     file: "cloud-apps-agent-accounts.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud a connection pinning an account for a new-format app keeps using exactly that account, and once it is no longer linked answers not linked rather than the member's new link, the uses record names the pin, and a pin header sent from outside the host is ignored",
     targets: {
@@ -13641,6 +13883,7 @@ export const scenarios = plan({
   cloudAppsAgentAccountsPin: {
     fixtures: "actors",
     file: "cloud-apps-agent-accounts.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud an MCP connection that pins a member's own saved account for a new-format app links it for them and their calls use exactly that account, and a pin to an account the member may not use is refused exactly as for a today's-format app",
     targets: {
@@ -13654,6 +13897,7 @@ export const scenarios = plan({
   cloudAppsAgentAccountsUseOnly: {
     fixtures: "actors",
     file: "cloud-apps-agent-accounts.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud a member who may only use a new-format app is refused reading, linking, unlinking and connecting its app account through today's routes exactly as for a today's-format app's app account",
     targets: {
@@ -13665,6 +13909,7 @@ export const scenarios = plan({
   selfHostAppsMcpConnectionOwnAccounts: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host a new-format app's MCP connection runs as the app, using each member's own linked accounts, an account target pins the member's own account without writing to today's link tables, and today's requirement reads answer the app's requirements",
     targets: {
@@ -13676,6 +13921,7 @@ export const scenarios = plan({
   selfHostAppsConnectPageCheck: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host the connect page for a new-format app's account offers a check when its provider declares a profile, and not when it does not",
     targets: {
@@ -13687,6 +13933,7 @@ export const scenarios = plan({
   selfHostAppsOAuthDirectoryDeclared: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host the admin's OAuth-client directory lists a provider that only a new-format app declares",
     targets: {
@@ -13698,6 +13945,7 @@ export const scenarios = plan({
   selfHostAppsDeclaredAccountsShown: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host a new-format app's card and overview name the accounts it declares, the overview says which are missing for you until you link them, and its tools are not held back behind accounts",
     targets: {
@@ -13711,6 +13959,7 @@ export const scenarios = plan({
   selfHostAppsHostAccountPages: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, only a manager reads, writes and checks a new-format app's settings and no answer holds a secret, a member checks only their own account's health, and the app's link page signs a member in and opens the connection while refusing a return address off the app",
     targets: {
@@ -13722,6 +13971,7 @@ export const scenarios = plan({
   selfHostAppsHostMemberDeparture: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a member removed from the organization has every link they made to its new-format apps ended, each app's unlink hook runs for them, and the apps' next scheduled runs no longer see their accounts",
     targets: {
@@ -13787,6 +14037,7 @@ export const scenarios = plan({
   selfHostAppsCredentialMethod: {
     fixtures: "actors",
     file: "apps-credential-method.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a new-format app's provider with two sign-in methods hands each account the method it was linked by and the name it was given: oauth for one linked by signing in, key for one linked by a pasted key, and reading both from the caller's credential asks the host once",
     targets: {
@@ -13798,6 +14049,7 @@ export const scenarios = plan({
   cloudAppsCredentialMethod: {
     fixtures: "actors",
     file: "apps-credential-method.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, a new-format app's provider with two sign-in methods hands each account the method it was linked by and the name it was given: oauth for one linked by signing in, key for one linked by a pasted key, and reading both from the caller's credential asks the host once",
     targets: {
@@ -13836,6 +14088,7 @@ export const scenarios = plan({
   cloudAppsDepartureCleanup: {
     fixtures: "actors",
     file: "apps-departure-cleanup.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, when a member is removed from the organization, their unlink hook gets their credential and removes the watch it registered at the provider, while a tool call, a job and a second app asking for that member's credential in the same moments are each refused with NotLinked",
     targets: {
@@ -13849,6 +14102,7 @@ export const scenarios = plan({
   selfHostAppsMemberDepartureRetried: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_FAIL_MEMBER_DEPARTURES: "1" },
     title:
       "on self-host a member's removal answers as it does without the app platform even when ending their links to new-format apps fails at first, and their unlink hook runs later",
@@ -13863,6 +14117,7 @@ export const scenarios = plan({
   selfHostAppsDepartureAnswerUnchanged: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host a member removed from the organization, and a member who leaves it, get the same answer byte for byte, ids and times aside, whether ending their links to new-format apps works or fails",
     targets: {
@@ -13874,6 +14129,7 @@ export const scenarios = plan({
   selfHostAppsDepartedLinkUnused: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     serverEnvironment: {
       EXECUTOR_TEST_APPS_HOST_FAIL_MEMBER_DEPARTURES: "99",
       EXECUTOR_TEST_APPS_HOST_OVERDUE_MS: "90000",
@@ -13891,6 +14147,7 @@ export const scenarios = plan({
   selfHostAppsHostWakes: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a new-format workflow asleep on a durable clock wakes on time with no redeploy and through two redeploys during its sleep, and the app's scheduled job runs after them",
     targets: {
@@ -13902,6 +14159,7 @@ export const scenarios = plan({
   selfHostAppsHostRetryWakes: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, two workflows a scheduled job started, each asleep in a retry pause after a failed first attempt, wake and complete through two redeploys of new versions sent at once during the pause, three times over",
     targets: {
@@ -13913,6 +14171,7 @@ export const scenarios = plan({
   selfHostAppsHostWakesAfterHostRestart: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host from source, a new-format workflow asleep on a durable clock still wakes on time after the app host's own workerd is killed and restarted, with nothing reaching the app until after its wake time",
     targets: {
@@ -13926,6 +14185,7 @@ export const scenarios = plan({
   selfHostAppsHostShippedVendorSets: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a new-format app deployed under one library pair still starts after an upgrade that ships another pair, and a deploy whose pair the release ships builds nothing",
     targets: {
@@ -13937,6 +14197,7 @@ export const scenarios = plan({
   selfHostAppsHostBusyApp: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, while one new-format app computes without yielding, and then never returns, how long another app's tool call, its scheduled job, the app host's control and the product itself wait, and whether the busy app answers again after a restart",
     targets: {
@@ -13956,6 +14217,7 @@ export const scenarios = plan({
   selfHostAppsHostBusyTodaysApp: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, while one app in today's format computes without yielding, and then never returns, how long another app's tool call, its scheduled job, the app host's control and the product itself wait, and whether the busy app answers again after a restart",
     targets: {
@@ -13975,6 +14237,7 @@ export const scenarios = plan({
   selfHostAppsHostUnlistedTool: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a tool a new-format app adds while it runs can be called through call before its listing is refreshed",
     targets: {
@@ -13985,6 +14248,7 @@ export const scenarios = plan({
   },
   localAppsRecords: {
     file: "local-apps-records.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's calls, traces and runs are recorded on local Executor, and an agent reads them, cancels a run, runs one again and queries the app's database",
     targets: {
@@ -13996,6 +14260,7 @@ export const scenarios = plan({
   selfHostAppsDigest: {
     fixtures: "actors",
     file: "self-host-apps-digest.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a Friday digest app posts two members' merged pull requests to Slack at the set time in each one's zone through two redeploys, each member reads only their own runs, and a manager finds one member's failed digest, reads why, deploys a fix and runs that digest again",
     targets: {
@@ -14006,6 +14271,7 @@ export const scenarios = plan({
   },
   localAppsRecordsCap: {
     file: "local-apps-records-cap.spec.ts",
+    newFormat: true,
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_RECORDS_BYTES: "2000000" },
     title:
       "a new-format app's records past their size cap are trimmed back under it, ordinary successes before failures across calls, traces and ended runs, never anything still going, and a trimmed run or trace says it was trimmed for space",
@@ -14019,6 +14285,7 @@ export const scenarios = plan({
   },
   localAppsDigestOnSchedule: {
     file: "local-apps-digest.spec.ts",
+    newFormat: true,
     title:
       "with no Run Now, the Friday digest's own schedule, moved to the next minute in a copy of the app whose one cron line is the app's real Friday schedule, starts the job, which posts the member's digest once and is recorded as started by the schedule",
     targets: {
@@ -14030,6 +14297,7 @@ export const scenarios = plan({
   selfHostAppsDigestOnSchedule: {
     fixtures: "actors",
     file: "self-host-apps-digest.spec.ts",
+    newFormat: true,
     title:
       "on self-host, with no Run Now, the Friday digest's own schedule, moved to the next minute in a copy of the app whose one cron line is the app's real Friday schedule, starts the job, which posts one digest for each of two linked members and is recorded as started by the schedule",
     targets: {
@@ -14041,6 +14309,7 @@ export const scenarios = plan({
   selfHostAppsWebhookSubscriptions: {
     fixtures: "actors",
     file: "self-host-apps-pull-requests.spec.ts",
+    newFormat: true,
     title:
       "on self-host, Webhooks.make gives each member who links GitHub one webhook on their own repository, kept across two deploys; a signed pull_request delivery reaches only that member, a wrongly signed one is refused before it is parsed, and unlinking removes that member's hook and address and leaves the other's",
     targets: {
@@ -14054,6 +14323,7 @@ export const scenarios = plan({
   selfHostAppsWebhookRoute: {
     fixtures: "actors",
     file: "self-host-apps-x-webhook-route.spec.ts",
+    newFormat: true,
     title:
       "on self-host, Webhooks.make with route gives the app one X webhook for every member, answers X's CRC with the app's client secret, hands each direct message only to the member whose X account it names, refuses a delivery not signed with that secret, and unlinking unsubscribes that member alone",
     targets: {
@@ -14064,6 +14334,7 @@ export const scenarios = plan({
   },
   localAppsWebhookEvents: {
     file: "local-apps-pull-request-events.spec.ts",
+    newFormat: true,
     legacyStorage: true,
     title:
       "on local, an event a Webhooks.make delivery emits inside its transaction reaches Executor's event store once, though GitHub delivers it twice, and one whose transaction rolls back is answered 500 and reaches it not at all",
@@ -14076,6 +14347,7 @@ export const scenarios = plan({
   selfHostAppsWebhookEvents: {
     fixtures: "actors",
     file: "self-host-apps-pull-request-events.spec.ts",
+    newFormat: true,
     title:
       "on self-host, an event a Webhooks.make delivery emits inside its transaction is the linked member's: it reaches their subscription once, though GitHub delivers it twice, and not a colleague's on the same repository, and one whose transaction rolls back is answered 500 and reaches no one",
     targets: {
@@ -14091,6 +14363,7 @@ export const scenarios = plan({
   cloudAppsWebhookRoute: {
     fixtures: "actors",
     file: "cloud-apps-x-webhook-route.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, Webhooks.make with route gives the app one X webhook for every member, X's own CRC to the app's address is answered, X's deliveries reach only the member whose X account they name, a delivery not signed with the app's secret is refused, and the other member keeps receiving after one unlinks",
     targets: {
@@ -14102,6 +14375,7 @@ export const scenarios = plan({
   cloudAppsWebhookSubscriptions: {
     fixtures: "actors",
     file: "cloud-apps-pull-requests.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, Webhooks.make gives each member who links GitHub one webhook on their own repository, kept across two deploys; GitHub's signed pull_request deliveries reach only the member they are for, and unlinking removes that member's hook and leaves the other's",
     targets: {
@@ -14115,6 +14389,7 @@ export const scenarios = plan({
   cloudAppsDigestOnSchedule: {
     fixtures: "actors",
     file: "cloud-apps-digest.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, with no Run Now, the Friday digest's own schedule, moved to the next minute in a copy of the app whose one cron line is the app's real Friday schedule, starts the job, which posts one digest for each of two linked members and is recorded as started by the schedule",
     targets: {
@@ -14125,6 +14400,7 @@ export const scenarios = plan({
   },
   localAppsDigest: {
     file: "local-apps-digest.spec.ts",
+    newFormat: true,
     title:
       "a Friday digest app posts each member's merged pull requests to Slack at the set time in their zone through two redeploys, and an agent finds a member's failed digest, reads why, deploys a fix and runs that digest again",
     targets: {
@@ -14135,6 +14411,7 @@ export const scenarios = plan({
   },
   localAppsJobSettings: {
     file: "local-apps-job-settings.spec.ts",
+    newFormat: true,
     title:
       "a scheduled job reads a setting a person changed, whether it runs in a loaded app, in an app woken cold by its schedule, or by hand",
     serverEnvironment: {
@@ -14149,6 +14426,7 @@ export const scenarios = plan({
   },
   localAppsRecordsOutcomes: {
     file: "local-apps-records.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's calls that fail are recorded by how they ended: a tool's error result, a reply that broke, and a call cut off by a deploy",
     targets: {
@@ -14159,6 +14437,7 @@ export const scenarios = plan({
   },
   localAppsHostActivation: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title:
       "a new-format deploy whose last write fails is made to agree with the running version at start-up",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_FAIL_ACTIVATION_WRITE: "2" },
@@ -14170,6 +14449,7 @@ export const scenarios = plan({
   },
   localAppsHostFormatRace: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title: "a fresh app deployed in today's format and the new format at once ends in exactly one",
     targets: {
       local: scheduled,
@@ -14179,6 +14459,7 @@ export const scenarios = plan({
   },
   localAppsHostFiles: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title:
       "a new-format app keeps its own files: upload, download, isolation, contained paths, limits and removal",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_FILE_WRITE_BYTES: "1048576" },
@@ -14190,6 +14471,7 @@ export const scenarios = plan({
   },
   localAppsHostChangingTools: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title:
       "a new-format app whose tool list changes is reached through call and execute before its listing knows the new tool, and is listed again after the list's time-to-live",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_REFRESH_EVERY_MS: "500" },
@@ -14201,6 +14483,7 @@ export const scenarios = plan({
   },
   localAppsHostNeedsSetup: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title: "a new-format app that cannot start until a setting is set deploys as needing setup",
     targets: {
       local: scheduled,
@@ -14210,6 +14493,7 @@ export const scenarios = plan({
   },
   localAppsHostQuestions: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title:
       "a new-format tool that asks a question is paused through call and execute and resumed with the answer",
     targets: {
@@ -14220,6 +14504,7 @@ export const scenarios = plan({
   },
   localAppsHostWakeLimit: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a new-format app whose job always fails is woken at most the hourly limit, and the refused wake is recorded",
     serverEnvironment: {
@@ -14236,6 +14521,7 @@ export const scenarios = plan({
   },
   localAppsHostWakeDelayed: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a new-format app whose job asks for more wakes than the hourly limit is warned at deploy, and the run a refused wake held back runs later",
     serverEnvironment: {
@@ -14252,6 +14538,7 @@ export const scenarios = plan({
   },
   localAppsHostNewIsolateAfterRestart: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "when the app host itself restarts and starts the app's next copy in a different isolate, the app's records still say it started in a new isolate",
     serverEnvironment: {
@@ -14268,6 +14555,7 @@ export const scenarios = plan({
   },
   localAppsHostNewIsolateRecorded: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "when the app host starts a copy in a different isolate from the one its last copy ran in, the app's records say it started in a new isolate and name it",
     serverEnvironment: {
@@ -14285,6 +14573,7 @@ export const scenarios = plan({
   },
   localAppsHostSameIsolateNotRecorded: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "when the app host starts a copy in the same isolate its last copy ran in, nothing about the isolate is recorded",
     serverEnvironment: {
@@ -14299,6 +14588,7 @@ export const scenarios = plan({
   },
   localAppsHostStartsAtOnce: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "more new-format apps due in the same second than may start at once all run their slot, and no more than the bound start together",
     serverEnvironment: {
@@ -14314,6 +14604,7 @@ export const scenarios = plan({
   },
   localAppsHostStartsAtOnceHttp: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "with one new-format app allowed to start at a time, the start permit is held through the first app's first call until it answers or reaches its first-response deadline; the neighbour starts once it has answered, its two requests share one admitted start with no second start alongside, and its wait for the permit is not charged to its own first-response limit",
     serverEnvironment: {
@@ -14329,6 +14620,7 @@ export const scenarios = plan({
   },
   localAppsHostStartsAtOnceAfterFailure: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "with one new-format app allowed to start at a time, a call that fails after its start was admitted gives the start permit back, so another app's cold start does not wait",
     serverEnvironment: {
@@ -14345,6 +14637,7 @@ export const scenarios = plan({
   },
   localAppsBuildRegistryStall: {
     file: "local-apps-build-registry-stall.spec.ts",
+    newFormat: true,
     title:
       "a new-format build whose registry sends a dependency's metadata headers and then goes silent is refused once the registry has sent nothing for 45 seconds, saying so, and a small build queued behind it then runs. The installer's own registry reads, after this check, cannot be aborted from the build: a refusal ends the build and frees the queue, and the read itself is left to the installer's own limits",
     targets: {
@@ -14357,6 +14650,7 @@ export const scenarios = plan({
   },
   localAppsBuildRegistrySlow: {
     file: "local-apps-build-registry-stall.spec.ts",
+    newFormat: true,
     title:
       "a new-format build whose registry sends a dependency's metadata slowly but never falls silent for 45 seconds, finishing after more than 45 seconds, still builds",
     targets: {
@@ -14369,6 +14663,7 @@ export const scenarios = plan({
   },
   localAppsBuildRegistryEndless: {
     file: "local-apps-build-registry-stall.spec.ts",
+    newFormat: true,
     title:
       "a new-format build whose registry keeps sending a dependency's metadata without ever finishing is refused at the preflight's 120-second total deadline, saying so",
     targets: {
@@ -14381,6 +14676,7 @@ export const scenarios = plan({
   },
   localAppsBuildTarballStall: {
     file: "local-apps-build-registry-stall.spec.ts",
+    newFormat: true,
     title:
       "a new-format build whose dependency has valid metadata but a tarball that sends its headers and then stops is refused when the installer's own 60-second request timeout ends that read, saying so, and a small build queued behind it then runs",
     targets: {
@@ -14393,6 +14689,7 @@ export const scenarios = plan({
   },
   localAppsHostQueuedStartAfterRedeploy: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "with one new-format app allowed to start at a time, a cold start that waited for the permit while its app was redeployed is refused once it gets the permit, and the next request is answered by the new version",
     serverEnvironment: {
@@ -14408,6 +14705,7 @@ export const scenarios = plan({
   },
   localAppsHostQueuedStartAfterSettingsSave: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "with one new-format app allowed to start at a time, a cold start that waited for the permit while its app's settings were saved goes ahead once it has the permit, and the copy it starts reads the saved setting",
     serverEnvironment: {
@@ -14423,6 +14721,7 @@ export const scenarios = plan({
   },
   localAppsHostIdleHeld: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "with local's idle gap, twenty new-format apps called once answer after a 15 second pause from the copy that answered first, and the evidence records the app host's memory and each call's time",
     targets: {
@@ -14433,6 +14732,7 @@ export const scenarios = plan({
   },
   localAppsHostIdleLetGo: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "with Cloud's idle gap of 2 seconds and no quiet hold, twenty new-format apps called once answer after a 15 second pause from a new copy, and the evidence records the app host's memory and each call's time",
     serverEnvironment: {
@@ -14447,6 +14747,7 @@ export const scenarios = plan({
   },
   localAppsHostLoadedLimit: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "with more busy new-format apps than the loaded-apps limit, the least recently used idle one is let go and is reached again, and whenever the limit is passed an app is let go within seconds, to the end of the run",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_LOADED_APPS: "2" },
@@ -14458,6 +14759,7 @@ export const scenarios = plan({
   },
   localAppsHostCliDeploy: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "an author's new-format app directory with apps and effect installed in node_modules deploys through the CLI and nothing under node_modules is uploaded, and a link outside node_modules is refused with a plain message",
     targets: {
@@ -14468,6 +14770,7 @@ export const scenarios = plan({
   },
   localAppsHostApprovalPaths: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title:
       "a new-format tool that is not read-only is approved inside execute through resume, and runs without a prompt in automatic mode through call and execute",
     targets: {
@@ -14478,6 +14781,7 @@ export const scenarios = plan({
   },
   localAppsHostVendorPoison: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title:
       "a new-format app deployed with a doctored library cannot supply the shared library another app loads, and dependencies that are not registry ranges or uploaded node_modules are refused",
     targets: {
@@ -14488,6 +14792,7 @@ export const scenarios = plan({
   },
   localAppsHostToolFailures: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title:
       "a new-format tool that fails as it declares, or dies, is a failed call through call, a batch, execute and a call resumed after approval, with its declared fields and no advice, and one that dies is said to have maybe changed data only when it is not read-only",
     targets: {
@@ -14498,6 +14803,7 @@ export const scenarios = plan({
   },
   localAppsHostToolFailureNotAdvised: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title:
       "a new-format tool's failure with a field its author named recovery reaches the agent with its name and fields, that field shown like any other, and nothing of the app host's own: no recovery of Executor's and no advice",
     targets: {
@@ -14508,6 +14814,7 @@ export const scenarios = plan({
   },
   localAppsHostSlowBuild: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's first deploy through a registry that answers slowly still builds and deploys",
     targets: {
@@ -14518,6 +14825,7 @@ export const scenarios = plan({
   },
   localAppsHostUnreachable: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title:
       "a deploy whose app host does not answer is refused as AppHostUnavailable, retryable, with the request that failed",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_UNREACHABLE: "true" },
@@ -14530,6 +14838,7 @@ export const scenarios = plan({
   selfHostAppsNewFormatRest: {
     fixtures: "actors",
     file: "apps-new-format-rest.spec.ts",
+    newFormat: true,
     title:
       "on self-host a new-format app's REST tool call and skill reads answer as they do: a call, an unknown tool, a call that needs approval, an app never deployed, an unknown skill, and a member refused",
     targets: {
@@ -14541,6 +14850,7 @@ export const scenarios = plan({
   cloudAppsNewFormatRest: {
     fixtures: "actors",
     file: "apps-new-format-rest.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud a new-format app's REST tool call and skill reads answer as they do: a call, an unknown tool, a call that needs approval, an app never deployed, an unknown skill, and a member refused",
     targets: {
@@ -14590,6 +14900,7 @@ export const scenarios = plan({
   selfHostAppsPlatformOffAfterOn: {
     fixtures: "actors",
     file: "self-host-apps-platform-off.spec.ts",
+    newFormat: true,
     title:
       "on self-host, an app deployed in the new format while EXECUTOR_APPS_PLATFORM was on, with it then off, stays listed with no active version and answers its own read, lists and calls no tool, runs nothing, refuses a redeploy with the operator's sentence, and with it on again answers with the rows it had",
     targets: {
@@ -14619,6 +14930,7 @@ export const scenarios = plan({
   selfHostAppsFormatHeldAcrossTheSetting: {
     fixtures: "actors",
     file: "self-host-apps-platform-off.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a new-format app into which today's format is deployed while EXECUTOR_APPS_PLATFORM is off is today's format everywhere once it is on again: list and get name the same version, and MCP calls today's tool and no longer the new-format one",
     targets: {
@@ -14645,6 +14957,7 @@ export const scenarios = plan({
   },
   localAppsLinkReturnConfined: {
     file: "apps-link-return-confined.spec.ts",
+    newFormat: true,
     appOrigin: true,
     title:
       "on local a signed-out request for a today's app's account-link path is answered as every other host-owned path is, as before the app platform, and a new-format app's account-link page sends the member to sign in",
@@ -14657,6 +14970,7 @@ export const scenarios = plan({
   selfHostAppsLinkReturnConfined: {
     fixtures: "actors",
     file: "apps-link-return-confined.spec.ts",
+    newFormat: true,
     appOrigin: true,
     title:
       "on self-host a signed-out request for a today's app's account-link path is answered as every other host-owned path is, as before the app platform, and a new-format app's account-link page sends the member to sign in",
@@ -14668,6 +14982,7 @@ export const scenarios = plan({
   },
   localAppsEntryExport: {
     file: "local-apps-entry-export.spec.ts",
+    newFormat: true,
     title:
       "a new-format app whose index.ts still has a default export and no app is refused at deploy with a sentence that names the export to write, and runs nothing, while the same app exporting app deploys",
     targets: {
@@ -14678,6 +14993,7 @@ export const scenarios = plan({
   },
   localAppsHostLookupsFailed: {
     file: "local-apps-host-lookups-failed.spec.ts",
+    newFormat: true,
     title:
       "with every lookup of the app host failing, the API's app list and reads, the dashboard overview, an MCP search, a call of a today's app and a call of a today's app saved but never deployed answer byte for byte as they do with the lookups working",
     targets: {
@@ -14690,6 +15006,7 @@ export const scenarios = plan({
   },
   localAppsHostWakesAfterHostRestart: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title:
       "a new-format workflow asleep on a durable clock wakes on time after the app host's own workerd is killed, with no request reaching the app, and the restart leaves a line and a row",
     serverEnvironment: {
@@ -14704,6 +15021,7 @@ export const scenarios = plan({
   },
   localAppsHostWakeTouchRetried: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title:
       "after the app host's workerd restarts, a due wake whose touch fails is kept and tried again, so the sleeping workflow still wakes, and the failure leaves a row",
     serverEnvironment: {
@@ -14719,6 +15037,7 @@ export const scenarios = plan({
   },
   localAppsHostFailedPushKeepsSpans: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "a new-format call's spans reach its trace when the app's telemetry push to the app host fails, because the app keeps a batch it could not hand over",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_INGEST_FAILING: "1000" },
@@ -14730,6 +15049,7 @@ export const scenarios = plan({
   },
   localAppsHostLateWakeKeepsRecords: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "a workflow that ends inside a wake whose answer comes after the app host stopped waiting for it still shows completed in its runs, with the step that ran inside that wake",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_WAKE_LATE: "1" },
@@ -14741,6 +15061,7 @@ export const scenarios = plan({
   },
   localAppsHostLateSettleKeepsRecords: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "an app's status answer that comes after the app host stopped waiting for it is still recorded, so a workflow started by a call shows asleep in its runs before it wakes",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_SETTLE_LATE: "1" },
@@ -14752,6 +15073,7 @@ export const scenarios = plan({
   },
   localAppsHostWakeNotSet: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "a workflow asleep on a durable clock still wakes on time when every alarm write of the app host fails for ten seconds from the app's first request for a wake at least ten seconds ahead, with no request reaching the app, and the failures leave a row",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_ALARM_WRITES_FAILING_MS: "10000" },
@@ -14763,6 +15085,7 @@ export const scenarios = plan({
   },
   localAppsEventSubscribeRefusedAtAppAddress: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "an events/subscribe sent to a new-format app's own address, where its MCP server is public, is refused by Executor, naming its MCP endpoint, and never reaches the app",
     targets: {
@@ -14773,6 +15096,7 @@ export const scenarios = plan({
   },
   localAppsEventFromOutgoingBuildKept: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "an event a version declared and emitted, still in the outbox when a redeploy drops that event, is judged against the version that emitted it and kept, not refused for good against the version now active",
     legacyStorage: true,
@@ -14785,6 +15109,7 @@ export const scenarios = plan({
   },
   localAppsEventHeldPastEarlierRecord: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "an earlier redeploy recorded after a later one has started holds no sway over the later version's events: they stay held until the later version is recorded, and every one is kept",
     legacyStorage: true,
@@ -14801,6 +15126,7 @@ export const scenarios = plan({
   },
   localAppsEventFromFirstWakeKept: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "an event a redeployed version declares and emits in its first wakes, before Executor has recorded that version, is kept and judged against the version that emitted it, not the one before",
     legacyStorage: true,
@@ -14817,6 +15143,7 @@ export const scenarios = plan({
   },
   localAppsEventOnce: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "an event a new-format tool emits reaches Executor's event store once, and a second emit with the same id adds no row",
     legacyStorage: true,
@@ -14828,6 +15155,7 @@ export const scenarios = plan({
   },
   localAppsEventsDroppedRecorded: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "events an app drops from its outbox because Executor had not taken them three days after they were written are recorded once in the app's records, with how many and the oldest's time",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_EVENTS_DROPPED: "3" },
@@ -14839,6 +15167,7 @@ export const scenarios = plan({
   },
   localAppsEventsRefusedSentAgainWhileIdle: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "an event whose handoff to Executor is refused is handed over again by the app host within a minute even when the app is let go as idle at once, with no other call, wake or records read reaching the app",
     serverEnvironment: {
@@ -14855,6 +15184,7 @@ export const scenarios = plan({
   },
   localAppsEventsRefusedSentAgain: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "an event whose handoff from the app host to Executor is refused is handed over again by the app host within a minute, with no other call, wake or records read reaching the app",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_EVENTS_REFUSED: "1" },
@@ -14867,6 +15197,7 @@ export const scenarios = plan({
   cloudAppsEventsIsolated: {
     fixtures: "actors",
     file: "cloud-apps-events.spec.ts",
+    newFormat: true,
     title:
       "on Cloud a new-format app's event emitted twice with one id reaches its organisation's subscriber once, through the app host's sink, and nothing of one organisation's events reaches a subscriber in another organisation whose app has the same name, while that organisation still receives its own; within one organisation, an event emitted for one member reaches only that member's subscription, and one emitted for no member reaches each member's subscription once",
     targets: {
@@ -14880,6 +15211,7 @@ export const scenarios = plan({
   selfHostAppsEventSubscribedThroughPassThrough: {
     fixtures: "actors",
     file: "self-host-apps-events.spec.ts",
+    newFormat: true,
     title:
       "an event subscription made through an app's own MCP endpoint at /mcp/apps/<slug> is Executor's, for the connection's grant: it is the same subscription as one to <slug>.<event> on /mcp, its event is delivered, and unsubscribing there ends it",
     targets: {
@@ -14893,6 +15225,7 @@ export const scenarios = plan({
   selfHostAppsEventTypesListed: {
     fixtures: "actors",
     file: "self-host-apps-events.spec.ts",
+    newFormat: true,
     title:
       "with new-format apps on, Executor's events/list names each new-format app's event as <slug>.<event>, with its description, its filters as input, its payload, and webhook delivery, after executor.app_event",
     targets: {
@@ -14906,6 +15239,7 @@ export const scenarios = plan({
   selfHostAppsEventToEveryone: {
     fixtures: "actors",
     file: "self-host-apps-events.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's event emitted for no named member, from one member's call, reaches every matching subscription of everyone who may use the app, the colleague's as well as the caller's, as MCP events do",
     targets: {
@@ -14921,6 +15255,7 @@ export const scenarios = plan({
   selfHostAppsEventForMember: {
     fixtures: "actors",
     file: "self-host-apps-events.spec.ts",
+    newFormat: true,
     title:
       "in one app, an event emitted for a named member reaches only that member's subscription and an event emitted for no member reaches both members', each once",
     targets: {
@@ -14936,6 +15271,7 @@ export const scenarios = plan({
   selfHostAppsEventMemberOutsideRefused: {
     fixtures: "actors",
     file: "self-host-apps-events.spec.ts",
+    newFormat: true,
     title:
       "an event emitted for a member who is not in the app's organisation is refused, written to the app's records with its reason, and reaches no subscription",
     targets: {
@@ -14951,6 +15287,7 @@ export const scenarios = plan({
   selfHostAppsEventMemberLostAccess: {
     fixtures: "actors",
     file: "self-host-apps-events.spec.ts",
+    newFormat: true,
     title:
       "an event emitted for a member who loses access to the app before it is delivered reaches nobody, though it was recorded for them",
     targets: {
@@ -14966,6 +15303,7 @@ export const scenarios = plan({
   selfHostAppsEventRolledBackOrFiltered: {
     fixtures: "actors",
     file: "self-host-apps-events.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's event emitted in a transaction that rolls back reaches no one, an event for another repository does not reach a subscription filtered to one repository, and a kept matching event does",
     targets: {
@@ -14981,6 +15319,7 @@ export const scenarios = plan({
   selfHostAppsEventDeferredWhileOff: {
     fixtures: "actors",
     file: "self-host-apps-events.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's event whose delivery is waiting to be retried is not sent while new-format apps are switched off, and is delivered once they are on again; it is emitted for no named member, so its subscriber needs no linked account",
     targets: {
@@ -14994,6 +15333,7 @@ export const scenarios = plan({
   selfHostAppsEventDeferredPastRetention: {
     fixtures: "actors",
     file: "self-host-apps-events.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's event whose delivery is waiting to be retried, held while new-format apps are switched off for longer than events are kept, is delivered once they are on again, not dropped as expired",
     serverEnvironment: { EXECUTOR_TEST_EVENT_RETENTION_MS: "60000" },
@@ -15008,6 +15348,7 @@ export const scenarios = plan({
   selfHostAppsEventAccessLost: {
     fixtures: "actors",
     file: "self-host-apps-events.spec.ts",
+    newFormat: true,
     title:
       "a member who receives a new-format app's events through their subscription has its refresh refused as an unknown event once the app no longer lets them use it",
     targets: {
@@ -15021,6 +15362,7 @@ export const scenarios = plan({
   selfHostAppsEventNoAccountDelivered: {
     fixtures: "actors",
     file: "self-host-apps-events.spec.ts",
+    newFormat: true,
     title:
       "a member's event from a new-format app with no accounts, emitted for no named member, reaches the subscription, and the app's records hold no refusal of it",
     targets: {
@@ -15035,6 +15377,7 @@ export const scenarios = plan({
   },
   localAppsHostAnswerOnOpenStream: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title:
       "a new-format tool whose answer arrives on an event stream the app then keeps open is answered to the caller at once, not when the stream ends",
     targets: {
@@ -15045,6 +15388,7 @@ export const scenarios = plan({
   },
   localAppsHostStatusCheckBacksOff: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "when the app host's status check of an app keeps failing, the host asks again later and later, up to a ceiling, not every second, and each failure leaves a row",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_SETTLE_FAILING: "1" },
@@ -15056,6 +15400,7 @@ export const scenarios = plan({
   },
   localAppsHostWakeAfterDatabaseFull: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title:
       "a workflow whose wake falls due while its app's database is full stays asleep while nothing reaches the app, and wakes within seconds once a manager's look at its records finds the database under its limit again",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DATABASE_FULL_MS: "150000" },
@@ -15067,6 +15412,7 @@ export const scenarios = plan({
   },
   localAppsHostCleanupRetryNotHurried: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "while an app's database is full and the platform's cleanup is refused, other work reaching the app every few seconds does not bring the cleanup forward: it is tried again about every 30 s, and each refusal is recorded",
     serverEnvironment: {
@@ -15081,6 +15427,7 @@ export const scenarios = plan({
   },
   localAppsHostWakeAfterCleanupFailed: {
     file: "local-apps-host-1.spec.ts",
+    newFormat: true,
     title:
       "a workflow whose wake falls due while its app's database is full and the platform's cleanup is refused still wakes by itself once the database is under its limit, with no manager looking at its records",
     serverEnvironment: {
@@ -15095,6 +15442,7 @@ export const scenarios = plan({
   },
   localAppsHostShippedVendorSets: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "a new-format app deployed under one library pair still starts after an upgrade that ships another pair, and a deploy whose pair a release ships builds nothing",
     targets: {
@@ -15105,6 +15453,7 @@ export const scenarios = plan({
   },
   localAppsHostShippedShortcut: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "with no registry reachable, a new-format app whose versions the shipped set holds deploys and runs that effect, and one whose lockfile pins another version is refused with the shipped versions and the registry named; an app with other dependencies installs only those, and is refused before anything is fetched when one needs another effect or they are too large to build",
     targets: {
@@ -15115,6 +15464,7 @@ export const scenarios = plan({
   },
   localAppsHostShippedBothSubpaths: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "with no registry reachable, a new-format app that imports both apps/openapi and apps/graphql deploys from a shipped set that holds both subpaths: it lists its OpenAPI tools and a call to one reaches the API",
     targets: {
@@ -15127,6 +15477,7 @@ export const scenarios = plan({
   },
   localAppsHostShippedOpenapi: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "with no registry reachable, a new-format app that imports apps/openapi deploys from the shipped set for that subpath: it lists its OpenAPI tools from the fetched document and a call to one reaches the API",
     targets: {
@@ -15137,6 +15488,7 @@ export const scenarios = plan({
   },
   localAppsHostOutboundUpload: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's 100 MiB upload through its own fetch arrives whole and is not held in the app host's memory",
     targets: {
@@ -15147,6 +15499,7 @@ export const scenarios = plan({
   },
   localAppsHostControlBursts: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "changing a new-format app's setting and reading its records straight after, many times over, are all answered: no request to the app host is reset",
     targets: {
@@ -15157,6 +15510,7 @@ export const scenarios = plan({
   },
   localAppsHostRedeployAfterIdle: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "a new-format app redeployed after its host sat idle long enough to be put away runs the new version: the route the new version adds answers, not the earlier version's 404",
     targets: {
@@ -15169,6 +15523,7 @@ export const scenarios = plan({
   },
   localAppsHostUnreadBody: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PUBLIC_WRITES_PER_MINUTE: "1000" },
     title:
       "a new-format app route that answers a POST without reading its body leaves the next requests answered, not reset",
@@ -15180,6 +15535,7 @@ export const scenarios = plan({
   },
   localAppsHostSharedBuildId: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "two new-format apps deployed under one build id, with Workers loaded by name, each answer as themselves",
     serverEnvironment: {
@@ -15194,6 +15550,7 @@ export const scenarios = plan({
   },
   localAppsHostLockedEffectRefused: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "a new-format app whose lockfile pins an effect version apps does not work with is refused with a message that names the lockfile and its pin, not only package.json",
     targets: {
@@ -15204,6 +15561,7 @@ export const scenarios = plan({
   },
   localAppsHostRegistryReadLost: {
     file: "local-apps-host-2.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's build whose registry read loses its connection with no answer sends the read once more and deploys",
     targets: {
@@ -15214,6 +15572,7 @@ export const scenarios = plan({
   },
   localAppsHostStreamCutByDeploy: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's streamed response cut off by a redeploy ends as an abort the client sees, never as a complete answer",
     targets: {
@@ -15225,6 +15584,7 @@ export const scenarios = plan({
   cloudAppsDeployDrain: {
     fixtures: "actors",
     file: "cloud-apps-deploy-drain.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, a redeploy while a new-format app holds a short and a long stream open and a call in flight: the short stream arrives whole, the long one ends cleanly after the 5 s drain and before the redeploy answers with only the old version's lines, a call in flight answers from the old version or, still running when the drain ends, is cut off and recorded so, never answered by the new version, and the new version serves straight after",
     targets: {
@@ -15235,6 +15595,7 @@ export const scenarios = plan({
   },
   localAppsHostDeployDrain: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a redeploy waits 5 s for a new-format app's open responses: a stream that ends within that arrives whole, and one still open after it is cut as an abort no sooner",
     targets: {
@@ -15247,6 +15608,7 @@ export const scenarios = plan({
   },
   localAppsHostRichResults: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format tool's image reaches an agent through call as today's apps' images do, and its resource link arrives beside the value",
     targets: {
@@ -15257,6 +15619,7 @@ export const scenarios = plan({
   },
   localAppsHostCallCutByDeploy: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format tool call still running when a redeploy's drain ends is answered that the app was being deployed again and the call was cut off before the app answered, and its row is cut_off",
     targets: {
@@ -15269,6 +15632,7 @@ export const scenarios = plan({
   },
   localAppsHostCallFirstResponseStatus: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format tool call that takes longer than the first-response limit answers the agent with the stop's own 504, the status its row records",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_FIRST_RESPONSE_MS: "2000" },
@@ -15280,6 +15644,7 @@ export const scenarios = plan({
   },
   localAppsHostFirstResponseLimit: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format app that takes longer than the first-response limit to answer gets a 504 that names the limit and how to raise it, and its row says so",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_FIRST_RESPONSE_MS: "2000" },
@@ -15291,6 +15656,7 @@ export const scenarios = plan({
   },
   localAppsHostFirstResponseDeclared: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format app that declares a longer first-response limit is given it, and one that declares past the host's ceiling is held to the ceiling and told so",
     serverEnvironment: {
@@ -15305,6 +15671,7 @@ export const scenarios = plan({
   },
   localAppsHostAccountHooksAtDeploy: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's deploy answer says how many account hooks run when an account is linked or unlinked",
     targets: {
@@ -15316,6 +15683,7 @@ export const scenarios = plan({
   cloudAppsPageSurfaceImports: {
     fixtures: "actors",
     file: "cloud-apps-page-surface-imports.spec.ts",
+    newFormat: true,
     title:
       "on Cloud, a page within the page surface deploys, and each import outside it is refused by name: an inline module script importing what the surface lacks, a stylesheet of a surface package other than apps/theme.css, and a relative import that reaches a file of a surface package",
     targets: {
@@ -15328,6 +15696,7 @@ export const scenarios = plan({
   },
   localAppsPageSurfaceImports: {
     file: "local-apps-page-surface-imports.spec.ts",
+    newFormat: true,
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PAGE_MODE: "surface" },
     title:
       "building pages only against the page surface, as Executor Cloud does, a page within the surface deploys, and each import outside it is refused by name: an inline module script importing what the surface lacks, a stylesheet of a surface package other than apps/theme.css, and a relative import that reaches a file of a surface package",
@@ -15341,6 +15710,7 @@ export const scenarios = plan({
   },
   localAppsBuiltInPageInlineModule: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a page whose document holds an inline module script that imports a file of the page is built like a module script with a src: the document loads a built script from assets/ that holds what the inline module imported, and no import is left for the browser to resolve",
     targets: {
@@ -15351,6 +15721,7 @@ export const scenarios = plan({
   },
   localAppsBuiltPageThroughAppManagement: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "an agent with no shell deploys a page it wrote itself through appManagement.deploy: files under ui/dist, a binary image as base64, are served at the app's address as they are, and nothing is built",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "none" },
@@ -15366,6 +15737,7 @@ export const scenarios = plan({
   },
   localAppsPublicPageOnlyItsOwn: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "an app that declares a public page shares that page, its files under assets/ and the root files it declares, and nothing else: a private route under /assets/, a root file it did not declare and an HTML document not declared public, whatever its extension's case, are not reached anonymously",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "none" },
@@ -15377,6 +15749,7 @@ export const scenarios = plan({
   },
   localAppsPublicPageUndeclaredFile: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a public page that refers to a root file the app did not declare public deploys, the file is refused to an anonymous visitor, and the deploy's answer names it with the line that shares it",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "none" },
@@ -15388,6 +15761,7 @@ export const scenarios = plan({
   },
   localAppsAddressFailureWords: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "when the app host stops while a request to an app's public path waits, the anonymous caller is answered 502 AppUnreachable with a stable reason and fixed words, and nothing of the failure's cause",
     targets: {
@@ -15398,6 +15772,7 @@ export const scenarios = plan({
   },
   localAppsPageRevalidation: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a page file carries an ETag and answers a revalidation 304 with no body, a byte range 206 with just those bytes, a range past its end 416 and a stale If-Range with the whole file, and a redeploy changes its ETag, the ETag follows the file's bytes so a redeploy that keeps them keeps it, and a file the deployer named under assets/ is revalidated rather than cached for a year, even when its name looks content-hashed, so new bytes under that name reach a browser that had the old",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "none" },
@@ -15411,6 +15786,7 @@ export const scenarios = plan({
   },
   localAppsPageLeaveWhileWriting: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "on an app's page, leaving or reloading while a write the page sent through apps/page is still in flight asks the person first, and once the write is done it asks nothing",
     targets: {
@@ -15423,6 +15799,7 @@ export const scenarios = plan({
   },
   localAppsPageFallbackKeepsRoutes: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a page that imports something the page surface does not have is built on local from the shipped files instead, and after that deploy the app's own HTTP API route is still matched and answers an anonymous caller with the error it declares, not 404",
     targets: {
@@ -15436,6 +15813,7 @@ export const scenarios = plan({
   selfHostAppsPageFallbackKeepsRoutes: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a page that imports something the page surface does not have is built from the shipped files instead, and after that deploy the app's own HTTP API route is still matched and answers an anonymous caller with the error it declares, not 404",
     targets: {
@@ -15450,6 +15828,7 @@ export const scenarios = plan({
     fixtures: "actors",
     appOrigin: true,
     file: "cloud-apps-kept-assets.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud a file under assets/ from an earlier private page, or from a deploy that was refused, is not served to anyone outside the app once a later page is public, the active public page's own files still are, and after a further redeploy the previous public page's files are still served",
     targets: {
@@ -15462,6 +15841,7 @@ export const scenarios = plan({
   },
   localAppsKeptAssetUnderPublicRoute: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a file kept from an app's earlier private page is not served to someone outside the app when the current version declares a public HTTP route covering its address: the request reaches the current version, which answers it",
     targets: {
@@ -15474,6 +15854,7 @@ export const scenarios = plan({
     fixtures: "actors",
     appOrigin: true,
     file: "cloud-apps-kept-assets.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, a file kept from an app's earlier private page is not served to someone outside the app when the current version declares a public HTTP route covering its address: the request reaches the current version, which answers it",
     targets: {
@@ -15485,6 +15866,7 @@ export const scenarios = plan({
   selfHostAppsKeptAssetUnderPublicRoute: {
     fixtures: "actors",
     file: "self-host-apps-host.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a file kept from an app's earlier private page is not served to someone outside the app when the current version declares a public HTTP route covering its address: the request reaches the current version, which answers it",
     targets: {
@@ -15495,6 +15877,7 @@ export const scenarios = plan({
   },
   localAppsHostLateActivationKeepsNewer: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a new-format deploy whose activation write fails for a while, and whose retry keeps trying in the background, does not become the active version over a later deploy that went live meanwhile",
     serverEnvironment: {
@@ -15509,6 +15892,7 @@ export const scenarios = plan({
   },
   localAppsHostRecoveredActivationKeepsPage: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a new-format version with a public page that the start-up check makes active, because its deploy's last write failed, keeps its page's files served after the next deploy, as a version made active by its own deploy does",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_FAIL_ACTIVATION_WRITE: "2" },
@@ -15522,6 +15906,7 @@ export const scenarios = plan({
   },
   localAppsKeptAssetsStayTheirs: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a file under assets/ from an earlier private page, or from a deploy that was refused, is not served to anyone outside the app once a later page is public, the active public page's own files still are, and after a further redeploy the previous public page's files are still served to a page loaded from it",
     targets: {
@@ -15534,6 +15919,7 @@ export const scenarios = plan({
   },
   localAppsPageOutlivesItsSet: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a page Executor built against its shipped page vendor set keeps serving the same files under the same names after that set is replaced by another and the old one is gone, and a redeploy builds against the new set",
     targets: {
@@ -15548,6 +15934,7 @@ export const scenarios = plan({
   },
   localAppsPageFilesCollide: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a page whose ui/public/ holds a file at the same path as one of the page's built files is refused at deploy, naming the path, rather than one silently replacing the other",
     targets: {
@@ -15560,6 +15947,7 @@ export const scenarios = plan({
   },
   localAppsPageLeaveTwoClients: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "on an app's page with two apps/page clients, leaving while one client's write is still in flight asks the person first even after the other client's write has finished",
     targets: {
@@ -15572,6 +15960,7 @@ export const scenarios = plan({
   },
   localAppsPageEncodedName: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a page file whose name a browser percent-encodes, declared public by its own name, is served to anyone when requested in the encoded spelling, and an undeclared one is not",
     targets: {
@@ -15584,6 +15973,7 @@ export const scenarios = plan({
   },
   localAppsHostDeployFacts: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's deploy answers the same facts whichever way it is deployed: an unbuilt page, its account changes, its account hooks and the paths it makes public, through apps.deploy and through appManagement.deploy",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "none" },
@@ -15595,6 +15985,7 @@ export const scenarios = plan({
   },
   localAppsOpenapiDeclaredErrorNoAdvice: {
     file: "local-apps-openapi.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's OpenAPI tool whose API answers a declared error with its own recovery gives the agent the failure and its status over MCP with no advice: neither the recovery the API stated nor Executor's",
     targets: {
@@ -15605,6 +15996,7 @@ export const scenarios = plan({
   },
   localAppsHostOpenapiCancel: {
     file: "local-apps-openapi.spec.ts",
+    newFormat: true,
     title:
       "when an agent stops a call to an imported OpenAPI operation whose answer has sent its headers and is still arriving, the app host cancels the upstream request: the API sees its connection closed while its body is still held open",
     targets: {
@@ -15617,6 +16009,7 @@ export const scenarios = plan({
     fixtures: "actors",
     appOrigin: true,
     file: "cloud-apps-openapi-cancel.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, when a member's agent stops a call to an imported OpenAPI operation whose answer has sent its first part and is still arriving, the app's request ends at the stop; the upstream answer already streaming may run on until it ends or reaches its own deadline, since Cloud's outbound path hands the response on and the stop does not always reach it",
     targets: {
@@ -15628,6 +16021,7 @@ export const scenarios = plan({
   selfHostAppsOpenapiCancel: {
     fixtures: "actors",
     file: "self-host-apps-openapi.spec.ts",
+    newFormat: true,
     title:
       "on self-host, when a member's agent stops a call to an imported OpenAPI operation whose answer has sent its headers and is still arriving, the app host cancels the upstream request: the API sees its connection closed while its body is still held open",
     targets: {
@@ -15638,6 +16032,7 @@ export const scenarios = plan({
   },
   localAppsHostOpenapiTools: {
     file: "local-apps-openapi.spec.ts",
+    newFormat: true,
     title:
       "a Stripe-shaped new-format app's OpenAPI document becomes its tools: the deploy fetches and stores the document once and Executor stores summaries of them, only the allowed operations are found, search finds a summarised tool by its description and describe fills in its full schema, and a member's calls (a read-only GET that runs unasked and a POST that asks first) reach the API with the app account's key and never fetch the document again; in automatic mode a read the app asks about is asked and reaches nothing before it is approved, while a redirect to another origin reaches nothing there",
     targets: {
@@ -15649,6 +16044,7 @@ export const scenarios = plan({
   cloudAppsSkillCatalogMembersApart: {
     fixtures: "actors",
     file: "cloud-apps-skills.spec.ts",
+    newFormat: true,
     appOrigin: true,
     title:
       "on Executor Cloud two members of one organisation each read an app's skills from one private GitHub repository with their own token, through a stand-in GitHub app on the stage, and each sees only their own private skill: nothing of one member's reaches the other",
@@ -15661,6 +16057,7 @@ export const scenarios = plan({
   cloudAppsSkillCatalog: {
     fixtures: "actors",
     file: "cloud-apps-skills.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud a new-format app with no tools serves two skills through its own MCP server's skill catalog, and a member's agent finds both with Executor's skills tool and reads one, and a file of it",
     targets: {
@@ -15672,6 +16069,7 @@ export const scenarios = plan({
   selfHostAppsSkillCatalogMembersApart: {
     fixtures: "actors",
     file: "self-host-apps-skills.spec.ts",
+    newFormat: true,
     title:
       "on self-host two members of one organisation each read an app's skills from one private GitHub repository with their own token, and each sees only their own private skill: nothing of one member's reaches the other",
     targets: {
@@ -15683,6 +16081,7 @@ export const scenarios = plan({
   selfHostAppsSkillCatalog: {
     fixtures: "actors",
     file: "self-host-apps-skills.spec.ts",
+    newFormat: true,
     title:
       "on self-host a new-format app with no tools serves two skills through its own MCP server's skill catalog, and a member's agent finds both with Executor's skills tool and reads one, and a file of it",
     targets: {
@@ -15693,6 +16092,7 @@ export const scenarios = plan({
   },
   localAppsHostSkillCatalogFails: {
     file: "local-apps-host-skills.spec.ts",
+    newFormat: true,
     title:
       "while the GitHub a new-format app's skills come from fails, Executor's skills tool still lists the app's deployed skill and names the app's failing source with its reason, a read from that source answers the failure, and once GitHub answers the served skills list again",
     targets: {
@@ -15703,6 +16103,7 @@ export const scenarios = plan({
   },
   localAppsHostSkillReadAcrossRedeploy: {
     file: "local-apps-host-skills.spec.ts",
+    newFormat: true,
     title:
       "a skill read under way when its new-format app is redeployed answers one version whole: its description, its file and its version label all come from the same deployment",
     targets: {
@@ -15713,6 +16114,7 @@ export const scenarios = plan({
   },
   localAppsHostSkillCatalog: {
     file: "local-apps-host-skills.spec.ts",
+    newFormat: true,
     title:
       "a new-format app with no tools serves two skills through its own MCP server's skill catalog, and an agent finds both with Executor's skills tool and reads one, and a file of it, as the caller; the catalog's refunds replaces the app's packaged skills/refunds, which is listed once and read as the catalog's",
     targets: {
@@ -15723,6 +16125,7 @@ export const scenarios = plan({
   },
   localAppsHostMemberListOwn: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format app whose tool list needs a caller deploys, and its caller's search, describe and call reach the tools of that caller's own linked account, stored once under the list's digest",
     targets: {
@@ -15733,8 +16136,9 @@ export const scenarios = plan({
   },
   localAppsHostMemberListFollowsLinks: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
-      "a member's tool list follows their links at once: after linking an account its tools are found, after unlinking they are gone, and after linking another account that account's tools replace them, with no wait for a refresh",
+      "a member's tool list follows their links at once: after linking an account its tools are found, after unlinking they are gone and the app's connect tool is listed in their place, and after linking another account that account's tools replace them, with no wait for a refresh",
     targets: {
       local: scheduled,
       "self-host": na(
@@ -15745,6 +16149,7 @@ export const scenarios = plan({
   },
   localAppsHostIcons: {
     file: "local-apps-icons.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's tool icons, from data URIs and fetched from their URLs, are checked and kept by hash at listing and served from Executor's own origin at /dashboard/api/apps-host/icons/<hash> with fixed headers; an oversized icon, bytes that are not an image and an icon behind a redirect to another host are left out without failing the listing, the app's built icon.svg and then its MCP server's own icon reach the dashboard's icon field, in that order, inline from the stored bytes on local's http: origin, and the app's own address never answers that path with a stored icon; an SVG icon with a <script> element or an event handler, from a tool or from the MCP server, is left out, an SVG icon's answer carries a sandboxing Content-Security-Policy with no script source, and Executor's own page still shows it in an <img>; the MCP server's light and dark icons reach the dashboard's icon field with their themes, each is served, and the dashboard's app card shows the light one in the light theme and the dark one in the dark theme",
     targets: {
@@ -15756,6 +16161,7 @@ export const scenarios = plan({
   selfHostAppsHostIcons: {
     fixtures: "actors",
     file: "self-host-apps-icons.spec.ts",
+    newFormat: true,
     title:
       "on self-host a new-format app's icons, its tools' and its MCP server's own, from data URIs and fetched from their URLs, are kept by hash at listing and served from Executor's origin at /dashboard/api/apps-host/icons/<hash> with fixed headers, and an oversized icon, bytes that are not an image and an icon behind a redirect to another host are left out; the MCP server's light and dark icons are each kept and served",
     targets: {
@@ -15768,6 +16174,7 @@ export const scenarios = plan({
     fixtures: "actors",
     appOrigin: true,
     file: "cloud-apps-icons.spec.ts",
+    newFormat: true,
     title:
       "on Cloud a new-format app's icons are kept by hash and served only from Executor's own origin at /dashboard/api/apps-host/icons/<hash> with fixed headers, the bad ones left out; on Cloud's https: origin the dashboard's icon field lists those addresses, the built icon.svg first and the MCP server's light and dark icons with their themes, each serving its bytes, and the app's own address never answers that path with a stored icon",
     targets: {
@@ -15778,8 +16185,9 @@ export const scenarios = plan({
   },
   localAppsHostMemberConnectAnswer: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
-      "a member who has not linked an app's user account gets the connect answer: search shows the tools they can use and names the account and the page to link it, a call to one of its tools answers NotLinked carrying that page, and once linked the answer is gone",
+      "a member who has not linked an app's user account is listed the app's connect tool in place of that account's tools: search lists the tools they can use and connect, call and execute of connect answer the secure link to link it, a call by name to one of the account's tools still answers NotLinked carrying that link, and once linked the next search lists the account's tools and no connect",
     targets: {
       local: scheduled,
       "self-host": na(
@@ -15792,6 +16200,7 @@ export const scenarios = plan({
   },
   localAppsHostMemberListWithinCaps: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a member's list of 3,000 remote tools is within the caps: it is stored once, every tool is searchable, the last is found by name and described, and the evidence records the time and size",
     targets: {
@@ -15806,6 +16215,7 @@ export const scenarios = plan({
   },
   localAppsHostMemberListShowsWhatFits: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a member's list of 10,001 tools under the default caps shows 10,000 in search and says one is not shown, and the 10,001st, not found by search, is called by name and reaches the upstream",
     targets: {
@@ -15816,6 +16226,7 @@ export const scenarios = plan({
   },
   localAppsHostMemberListOutlastsWait: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a member's list whose remote answers after the search has stopped waiting is still listed and stored: the first search goes without it, and a later one shows every tool without listing the remote again",
     targets: {
@@ -15828,6 +16239,7 @@ export const scenarios = plan({
   },
   localAppsHostPartUnavailable: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's listing that marks one part as not listed stores the rest: its deploy succeeds and its warnings name the part and its message, search shows the other tools and not the marker, names the part that did not list and that the rest are listed, and a later search lists the app again",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_REFRESH_EVERY_MS: "1000" },
@@ -15843,6 +16255,7 @@ export const scenarios = plan({
   },
   localAppsHostMemberListOverCap: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a member's list over the bytes a list may hold is not stored: search shows none of its tools and says how many it has, its size, what the cap is, and that they can still be called by name, and a call by name reaches the upstream",
     serverEnvironment: {
@@ -15866,6 +16279,7 @@ export const scenarios = plan({
   },
   localAppsHostMemberListUpstreamChanges: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a tool the upstream adds is callable at once and found by search within the once-a-minute refresh, and a tool the upstream removes fails cleanly, naming it, and is gone from search within the same refresh",
     targets: {
@@ -15876,6 +16290,7 @@ export const scenarios = plan({
   },
   localAppsHostMemberListKeyRefused: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "when the remote server refuses a member's linked key, search names that part as unauthorized, with the remote's answer, and still lists the app's own tools",
     targets: {
@@ -15888,6 +16303,7 @@ export const scenarios = plan({
   },
   localAppsHostMemberListFailedSaysWhy: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "when a member's remote server refuses to list its tools, search says why for that app, and a call to one of its tools by name still reaches the upstream, as do a call and an execute made first while every listing is held",
     targets: {
@@ -15898,6 +16314,7 @@ export const scenarios = plan({
   },
   localAppsHostMemberListReadWhileStored: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a member's search while their list is still being stored finds the whole list, never a list whose search rows are missing",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_MEMBER_STORE_PAUSE: "6 seconds" },
@@ -15909,6 +16326,7 @@ export const scenarios = plan({
   },
   localAppsHostMemberReadOnlyGoesStale: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a member's stored read-only flag is trusted only while the member's list is fresh: after the remote turns a read into a write and the list is older than its window, a call asks first and nothing reaches the remote",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_MEMBER_REFRESH_MS: "2000" },
@@ -15924,6 +16342,7 @@ export const scenarios = plan({
   },
   localAppsHostPerCallApproval: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a remote tool with a per-call approval function is decided before its call: a write the function allows runs unasked, a read it asks about is asked, a failing function asks, a write it leaves alone is asked as today, and each check is recorded as a check on the same version as its call, and in automatic mode a tool the app asks about is still asked while a write left to the host runs",
     targets: {
@@ -15934,6 +16353,7 @@ export const scenarios = plan({
   },
   localAppsHostPerCallApprovalUnlisted: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "in automatic mode a remote tool the app asks about is still asked when it is called by its exact name before the member's tools are listed, through call and through execute, and nothing reaches the remote before it is approved",
     targets: {
@@ -15944,6 +16364,7 @@ export const scenarios = plan({
   },
   localAppsHostPerCallApprovalLate: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "in automatic mode a listed read whose approval function answers allow only after the five seconds Executor waits is offered for approval, and nothing reaches the remote",
     targets: {
@@ -15954,6 +16375,7 @@ export const scenarios = plan({
   },
   localAppsHostToolRevisionSent: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format tool listed with its revision of its definition is called with that revision in the call context, so a part can refuse a call to a definition that has changed since it was listed",
     targets: {
@@ -15964,6 +16386,7 @@ export const scenarios = plan({
   },
   localAppsHostMemberRelinkNotTrusted: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "after a member relinks to an account whose remote serves a write under the name a read had, a call by that name is not classified by the list stored for the old account: it is asked as a write, and nothing reaches the remote before it is approved",
     targets: {
@@ -15976,6 +16399,7 @@ export const scenarios = plan({
   },
   localAppsHostApprovalBoundToRevision: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "an approval is bound to the revision of the tool's definition it was given for: a call accepted after the tool's definition changed and was listed again does not run the new definition, and a call whose app decided on one revision is sent with that revision when the definition changes before it is sent",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_REFRESH_EVERY_MS: "1000" },
@@ -15985,8 +16409,24 @@ export const scenarios = plan({
       cloud: na("Approvals are the gateway's, shared by every host; local covers it."),
     },
   },
+  localAppsHostConnectReservedWarning: {
+    file: "local-apps-host-3.spec.ts",
+    newFormat: true,
+    title:
+      "a deploy of an app that declares a member account and has its own tool named connect warns that Executor lists its connect tool in place of the app's own while an account is unlinked",
+    targets: {
+      local: scheduled,
+      "self-host": na(
+        "Deploy warnings are the control plane's, shared by every host; local covers them.",
+      ),
+      cloud: na(
+        "Deploy warnings are the control plane's, shared by every host; local covers them.",
+      ),
+    },
+  },
   localAppsHostMemberRefreshesInOrder: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "two refreshes of one member's list that finish out of order keep the newer list: an earlier refresh finishing last does not put back an older one",
     serverEnvironment: {
@@ -16003,6 +16443,7 @@ export const scenarios = plan({
   },
   localAppsHostOrdinaryListedOnce: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format app whose tools are the same for every caller is listed once at deploy, with no caller, and searching and describing it list it no more",
     targets: {
@@ -16013,6 +16454,7 @@ export const scenarios = plan({
   },
   localAppsHostCopyReasons: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "each fresh copy of a new-format app is recorded with why it started: after the earlier copy was let go while idle, and after the app host's process was killed while a copy was loaded",
     serverEnvironment: {
@@ -16027,6 +16469,7 @@ export const scenarios = plan({
   },
   localAppsHostQuietHoldEnds: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's copy that stays quiet is let go once its idle hold has passed since its last call, though the app host looks at it again when the hold ends",
     serverEnvironment: {
@@ -16043,6 +16486,7 @@ export const scenarios = plan({
   },
   localAppsHostCallCutByRestart: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format tool call running when the app host's workerd dies tells the agent the app host restarted and the call may have partly run, and its row says the same from the moment it started",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_RESTART_SWEEP_DELAY: "15 seconds" },
@@ -16054,6 +16498,7 @@ export const scenarios = plan({
   },
   localAppsHostRefusedVersionChangesNothing: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a redeploy that is refused, for an export that is not the app's Layer or for an account declaration Executor does not accept, runs none of its migrations, and the running version keeps its data",
     targets: {
@@ -16064,6 +16509,7 @@ export const scenarios = plan({
   },
   localAppsHostRedirectNotFollowed: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's redirect goes back to its caller as it is: the host does not follow it to another app or to its own control routes",
     targets: {
@@ -16076,6 +16522,7 @@ export const scenarios = plan({
   },
   localAppsAddressRouteChangedDuringDeploy: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "an anonymous request admitted on the route a redeploy makes public, while the version where it is private still runs, never runs that version's handler: the running version refuses it 401 or the new version answers it, and once the redeploy lands the route answers anonymously",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DEPLOY_PAUSE_MS: "6000" },
@@ -16089,6 +16536,7 @@ export const scenarios = plan({
   },
   localAppsHostWrongBuildMigratesNothing: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a redeploy whose copy reports another build is refused before that copy migrates or wakes: its new migration never runs, no lifecycle row is added, and the version before keeps serving",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_WRONG_APP_BUILD: "2" },
@@ -16100,6 +16548,7 @@ export const scenarios = plan({
   },
   localAppsHostDeployRefusesWrongBuild: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a redeploy whose new copy reports a build other than the one Executor loaded is refused, naming both builds, and the version before keeps serving",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_WRONG_APP_BUILD: "2" },
@@ -16113,6 +16562,7 @@ export const scenarios = plan({
   },
   localAppsHostQueuedDeploysOneAtATime: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "two redeploys queued behind a third run one after the other, each migrating only once the one before it has finished, and the version Executor lists as active is the one the app host serves",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DEPLOY_PAUSE_MS: "6000" },
@@ -16124,6 +16574,7 @@ export const scenarios = plan({
   },
   localAppsHostListingFailsAfterMigration: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a redeploy whose migrations ran but whose tools cannot be listed stays live: the deploy is not refused, the earlier version is not put back over the migrated data, and search says why the tools are not listed",
     targets: {
@@ -16134,6 +16585,7 @@ export const scenarios = plan({
   },
   localAppsHostFailedMigrationAppliesNothing: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a redeploy whose last pending migration fails is refused with that migration's error, none of its earlier migrations stay applied, and the running version keeps its data",
     targets: {
@@ -16144,6 +16596,7 @@ export const scenarios = plan({
   },
   localAppsHostPublicViaOnlyFromAddress: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a request comes into a new-format app as public only when it arrived anonymously at the app's address: the host's own listing and an agent's call never do",
     targets: {
@@ -16156,6 +16609,7 @@ export const scenarios = plan({
   },
   localAppsHostApprovalBoundToVersion: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "an approval asked for one version of a new-format app's tool never runs another: approved after a redeploy, it is refused saying the app changed",
     targets: {
@@ -16168,6 +16622,7 @@ export const scenarios = plan({
   },
   localAppsHostCallBoundToVersion: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a call admitted as one version's read-only tool never runs a redeploy's write: it is refused, unrun, saying the app changed version",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DEPLOY_PAUSE_MS: "6000" },
@@ -16181,6 +16636,7 @@ export const scenarios = plan({
   },
   localAppsHostAppCannotImpersonateHost: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format app cannot answer as the host: a response carrying the host's platform-stop, host-failure or body-framing headers reaches its caller as the app's own answer, without them",
     targets: {
@@ -16193,6 +16649,7 @@ export const scenarios = plan({
   },
   localAppsHostWakeFailureIsNotSuccess: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format deploy whose first start fails after a clean description is live with that failure recorded, and search says the app could not start rather than that it did",
     targets: {
@@ -16205,6 +16662,7 @@ export const scenarios = plan({
   },
   localAppsHostDeadlineCancelsHandler: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "when a new-format app's first-response limit answers its caller, the handler it answered for is cancelled and writes nothing afterwards",
     targets: {
@@ -16215,6 +16673,7 @@ export const scenarios = plan({
   },
   localAppsHostRemovalKeepsAppWhenFilesStay: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "removing a new-format app whose files cannot be deleted yet is done at once: the app is gone, and its files go once they can, by the removal's own retry, though the app host restarted in between (decided on 2026-11-29: a removal recorded in the app's own object is no longer refused, and is finished by its retries)",
     targets: {
@@ -16229,6 +16688,7 @@ export const scenarios = plan({
   },
   localAppsHostRemovalInFlightCall: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "removing a new-format app while a call to it is still streaming is done: the call ends, and the app is gone",
     targets: {
@@ -16241,6 +16701,7 @@ export const scenarios = plan({
   },
   localAppsHostRemovalRefusedKeepsServing: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format app whose removal could not be recorded is refused and kept whole: its database still holds what it wrote, its files stay, and its copy is let go while idle as any other's (decided on 2026-11-29: a removal is refused only before it is recorded, and nothing of the app is touched before that)",
     serverEnvironment: {
@@ -16259,6 +16720,7 @@ export const scenarios = plan({
   selfHostAppsHostDeployDiesAfterMigrate: {
     fixtures: "actors",
     file: "self-host-apps-deploy-dies-after-migrate.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a new-format redeploy whose app host dies after the new version's migrate and before it is made active is refused saying which migrations changed the database, the old version still answers over them with health and the records warning of them, and a redeploy succeeds and clears the warning",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DEPLOY_PAUSE_MS: "20000" },
@@ -16274,6 +16736,7 @@ export const scenarios = plan({
   },
   localAppsHostRedeployKeepsLivePage: {
     file: "local-apps-host-page-race.spec.ts",
+    newFormat: true,
     title:
       "two redeploys of one new-format app, each held after its page is published and before it is made active, leave the version that ends up live serving its own page and its own asset. Not covered: a deploy whose activation write keeps failing for longer than the seven minutes its page is kept, while another deploy of the app records and retires normally; nothing shows that happening, so the background retry has no limit and does not publish the page again.",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DEPLOY_PAUSE_MS: "20000" },
@@ -16287,6 +16750,7 @@ export const scenarios = plan({
   },
   localAppsHostDeployDiesAfterMigrate: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format redeploy whose app host dies after the new version's migrate and before it is made active is refused saying which migrations changed the database, the old version still answers over them with health and the records warning of them, and a redeploy succeeds and clears the warning",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DEPLOY_PAUSE_MS: "20000" },
@@ -16300,6 +16764,7 @@ export const scenarios = plan({
   },
   localAppsHostRedeployWhileTicking: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "sixty redeploys of a new-format app whose workflow wakes it every second all succeed, and after each the version the deploy answered for is the one that answers",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DEPLOYS_PER_HOUR: "1000" },
@@ -16315,6 +16780,7 @@ export const scenarios = plan({
   },
   localAppsHostDeployAnswerLost: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format redeploy the app host finished but whose answer was lost says it succeeded, and its version is the one that answers",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DEPLOY_ANSWER_LOST: "2" },
@@ -16330,6 +16796,7 @@ export const scenarios = plan({
   },
   localAppsHostDeployRejectedRetried: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format redeploy whose request the app host rejects before it starts, with the old build still answering, is tried once more and succeeds, and its version is the one that answers",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DEPLOY_REJECTED: "2" },
@@ -16345,6 +16812,7 @@ export const scenarios = plan({
   },
   localAppsHostListingAbortedBeforeBegin: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "a new-format deploy whose tool listing meets the app host's reset before it begins lists the tools again and succeeds, and the app's tools answer",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_ABORT_CALL: "listing-before-begin" },
@@ -16360,6 +16828,7 @@ export const scenarios = plan({
   },
   localAppsHostActivateRefused: {
     file: "local-apps-host-3.spec.ts",
+    newFormat: true,
     title:
       "activating a version a new-format app never had answers that Executor could not find that version, not that the app has no active version, and changes nothing about the app",
     targets: {
@@ -16370,6 +16839,7 @@ export const scenarios = plan({
   },
   localAppsHostAmongVersioned: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "on local, a request to a today's app's own address never asks the app host; while every app has a version in today's format a search and a call ask it nothing, and once a new-format app with none is deployed, a search or a call into an app in today's format asks it in at most one statement",
     targets: {
@@ -16382,6 +16852,7 @@ export const scenarios = plan({
   },
   localAppsHostAlarmWaitsForOpenCall: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "an app host alarm that fires while a new-format call is open goes into the app only when a wake or account events are due, and records when it does: with nothing due it waits for the call",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_ALARM_DURING_CALLS_MS: "1000" },
@@ -16395,6 +16866,7 @@ export const scenarios = plan({
   },
   localAppsHostApprovedResend: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a read-only call the app asks about, approved, whose answer was lost is sent again under the same approval without asking again; if the app changes version before the resend, the resend is refused as a change of version and does not run under the old approval",
     serverEnvironment: {
@@ -16413,6 +16885,7 @@ export const scenarios = plan({
   },
   localAppsHostAnswerLost: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a new-format call the app answered but whose answer was lost on its way is sent again once when its tool is read-only, and otherwise told it ran and was not delivered, with its record saying the answer was not delivered",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_ANSWERS_LOST: "1" },
@@ -16430,6 +16903,7 @@ export const scenarios = plan({
     fixtures: "actors",
     appOrigin: true,
     file: "cloud-apps-removal-purge.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, removing a new-format app whose file purge is refused partway, after its first delete batch, is done at once: the app is gone and not served, its retry empties its files, and no attempt runs after that",
     targets: {
@@ -16451,6 +16925,7 @@ export const scenarios = plan({
   cloudAppsReadOnlyResend: {
     fixtures: "actors",
     file: "cloud-apps-read-only-resend.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, a read-only call whose app answered but whose answer was lost is sent again once and answered: its first row says the answer was not delivered, the resend is a row of its own, and the next call is sent once",
     targets: {
@@ -16469,6 +16944,7 @@ export const scenarios = plan({
 
   localAppsHostTodayReadFails: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "when local's read of today's app fails at an app's address, a new-format app answers 503 unavailable and a today's app's caller sees today's answer byte for byte; when the app host's read fails, every today's app, deployed or not, gets today's answer byte for byte",
     targets: {
@@ -16483,6 +16959,7 @@ export const scenarios = plan({
   },
   localAppsHostAnswerEmptied: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a new-format call answered 200 whose response ends without a complete MCP message is an answer that did not arrive: sent again once when its tool is read-only, otherwise told it ran and was not delivered, with its record saying so",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_ANSWERS_EMPTIED: "1" },
@@ -16498,6 +16975,7 @@ export const scenarios = plan({
   },
   localAppsHostRowsClosedFromAnswer: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a new-format call whose row the app host left running is closed from the answer the caller got: ok for an answer, tool_error for a tool's own failure, never left running",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_CLOSES_LOST: "2" },
@@ -16513,6 +16991,7 @@ export const scenarios = plan({
   },
   localAppsHostCallAbortedBeforeBegin: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a new-format call whose app host is aborted before the call's row is durably begun is sent once more under the same key, a tool that is not read-only included, and its effect is seen exactly once",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_ABORT_CALL: "before-begin" },
@@ -16526,6 +17005,7 @@ export const scenarios = plan({
   },
   localAppsPlatformOffAfterOn: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "an app deployed in the new format while EXECUTOR_APPS_PLATFORM was on, with it then off, stays listed with no active version and answers its own read, lists and calls no tool, runs nothing, refuses a redeploy with the operator's sentence, and with it on again answers with the rows it had",
     targets: {
@@ -16558,6 +17038,7 @@ export const scenarios = plan({
   },
   localAppsHostCallAbortedAfterBegin: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a new-format call whose app host is aborted after its row was durably begun keeps that row, is not sent again when its tool is not read-only, and is sent once more when it is",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_ABORT_CALL: "after-begin" },
@@ -16572,6 +17053,7 @@ export const scenarios = plan({
   cloudAppsCallAbortedBeforeBegin: {
     fixtures: "actors",
     file: "cloud-apps-call-abort.spec.ts",
+    newFormat: true,
     title:
       "on Cloud, a new-format call whose app host is aborted before the call's row is durably begun is sent once more under the same key, a tool that is not read-only included, and its effect is seen exactly once",
     targets: {
@@ -16590,6 +17072,7 @@ export const scenarios = plan({
   cloudAppsCallAbortedAfterBegin: {
     fixtures: "actors",
     file: "cloud-apps-call-abort.spec.ts",
+    newFormat: true,
     title:
       "on Cloud, a new-format call whose app host is aborted after its row was durably begun keeps that row, is not sent again when its tool is not read-only, and is sent once more when it is",
     targets: {
@@ -16607,6 +17090,7 @@ export const scenarios = plan({
   },
   localAppsHostBuildsItsOwnVendorSet: {
     file: "local-apps-host-own-vendor-set.spec.ts",
+    newFormat: true,
     title:
       "the one scenario handed no prepared vendor set: its first new-format deploy finds none stored, builds the vendor set itself and stores it, and its second deploy finds it stored, each deploy given as long as a slow machine's first build",
     serverEnvironment: {
@@ -16624,6 +17108,7 @@ export const scenarios = plan({
   },
   localAppsFormatHeldAcrossTheSetting: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a new-format app into which today's format is deployed while EXECUTOR_APPS_PLATFORM is off is today's format everywhere once it is on again: list and get name the same version, MCP calls today's tool and no longer the new-format one, and the app's address no longer serves the new-format version",
     targets: {
@@ -16634,6 +17119,7 @@ export const scenarios = plan({
   },
   localAppsHostSourceLimits: {
     file: "local-apps-host-source-limits.spec.ts",
+    newFormat: true,
     title:
       "a new-format deploy of more code files than the shared source limit allows is refused as over the limit before any app is created",
     targets: {
@@ -16644,6 +17130,7 @@ export const scenarios = plan({
   },
   localAppsHostLockfilesRead: {
     file: "local-apps-host-lockfiles.spec.ts",
+    newFormat: true,
     title:
       "a new-format deploy reads every lockfile it carries: a stale lock does not hide another lock's Effect pin, pnpm's root importer decides Effect's version, a lock that cannot be read is refused, and an apps version other than the host's is refused",
     targets: {
@@ -16654,6 +17141,7 @@ export const scenarios = plan({
   },
   localAppsHostInstallBounds: {
     file: "local-apps-host-install-bounds.spec.ts",
+    newFormat: true,
     title:
       "a new-format build's install is bounded: a dependency whose tarball holds too many entries or unpacks too large is refused, a registry that redirects a metadata read to another origin reaches nothing there, and a dependency name with path segments is refused",
     targets: {
@@ -16664,6 +17152,7 @@ export const scenarios = plan({
   },
   localAppsDeleteWhileOffRefused: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "with EXECUTOR_APPS_PLATFORM off, deleting an app the app host still holds is refused with 409 NewFormatAppsOff and the app stays, a today's app is deleted as before, and with the setting on again the held app is deleted",
     targets: {
@@ -16674,17 +17163,19 @@ export const scenarios = plan({
   },
   localAppsHostDeployLimit: {
     file: "local-apps-host-deploy-limit.spec.ts",
+    newFormat: true,
     title:
       "an organisation's new-format deploys are admitted against its hourly limit before anything is built: a failed build counts, the next deploy over the limit is refused with 429 DeployLimitReached and when to try again, and a today's-format deploy is not counted",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DEPLOYS_PER_HOUR: "2" },
     targets: {
       local: scheduled,
       "self-host": na("The admission is the app host's shared code; local proves it."),
-      cloud: na("Cloud's consumer of the limit has its own scenarios."),
+      cloud: na("Cloud proves its limit of 60 in cloudAppsHostDeployLimit."),
     },
   },
   localAppsHostDeployLimitRace: {
     file: "local-apps-host-deploy-limit.spec.ts",
+    newFormat: true,
     title:
       "two new-format deploys sent at once at the edge of an hourly limit of one: exactly one is admitted and the other answers 429, the stored count taken under its lock on local's database",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DEPLOYS_PER_HOUR: "1" },
@@ -16698,6 +17189,7 @@ export const scenarios = plan({
   },
   localAppsHostDeployLimitAfterRestart: {
     file: "local-apps-host-deploy-limit.spec.ts",
+    newFormat: true,
     title:
       "a new-format deploy counted against an hourly limit of one is still counted after the server restarts, so the next deploy answers 429",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DEPLOYS_PER_HOUR: "1" },
@@ -16714,6 +17206,7 @@ export const scenarios = plan({
   selfHostAppsDeployLimitRace: {
     fixtures: "actors",
     file: "self-host-apps-deploy-limit.spec.ts",
+    newFormat: true,
     title:
       "on self-host, two new-format deploys sent at once at the edge of an hourly limit of one: exactly one is admitted and the other answers 429",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DEPLOYS_PER_HOUR: "1" },
@@ -16729,6 +17222,7 @@ export const scenarios = plan({
   },
   localAppsHostCopy: {
     file: "local-apps-host-lifecycle.spec.ts",
+    newFormat: true,
     title:
       "copying a new-format app deploys the copy through the app host with fresh history and its parent named, an empty database, no setting values and its retained public files, and leaves the parent's rows as they were",
     targets: {
@@ -16739,6 +17233,7 @@ export const scenarios = plan({
   },
   localAppsHostSettingCheckDuringDeploy: {
     file: "local-apps-host-deploy-hold.spec.ts",
+    newFormat: true,
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DEPLOY_PAUSE_MS: "8000" },
     title:
       "on local, checking an app's setting while a deploy of a new version has migrated it but not yet made it active leaves the deploy to finish, and the new version starts",
@@ -16750,6 +17245,7 @@ export const scenarios = plan({
   },
   localAppsHostSettingSavedDuringDeploy: {
     file: "local-apps-host-deploy-hold.spec.ts",
+    newFormat: true,
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DEPLOY_PAUSE_MS: "8000" },
     title:
       "on local, saving an app's setting while a deploy of a new version has migrated it but not yet made it active leaves the deploy to finish, and the new version starts and reads the saved value",
@@ -16761,6 +17257,7 @@ export const scenarios = plan({
   },
   localAppsHostHealthDuringDeploy: {
     file: "local-apps-host-deploy-hold.spec.ts",
+    newFormat: true,
     serverEnvironment: {
       EXECUTOR_TEST_APPS_HOST_DEPLOY_PAUSE_MS: "8000",
       EXECUTOR_TEST_APPS_HOST_DATABASE_BYTES: "1",
@@ -16773,8 +17270,21 @@ export const scenarios = plan({
       cloud: na("Not yet run on Cloud."),
     },
   },
+  localAppsHostCheckAcrossTwoDeploys: {
+    file: "local-apps-host-deploy-hold.spec.ts",
+    newFormat: true,
+    serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DEPLOY_PAUSE_MS: "8000" },
+    title:
+      "on local, a settings check that waited behind one deploy while a second deploy queued behind it lets both deploys finish, and each new version starts",
+    targets: {
+      local: scheduled,
+      "self-host": na("Local and self-host share the app host; local proves it."),
+      cloud: na("Cloud's app host has its own deploy scenarios."),
+    },
+  },
   localAppsHostAlarmAcrossDeploy: {
     file: "local-apps-host-deploy-hold.spec.ts",
+    newFormat: true,
     title:
       "an app host alarm that was waiting on the app when a deploy made a new version active writes none of the earlier version's status or next wake over the new version's",
     targets: {
@@ -16791,6 +17301,7 @@ export const scenarios = plan({
   },
   localAppsHostActivateEarlier: {
     file: "local-apps-host-lifecycle.spec.ts",
+    newFormat: true,
     title:
       "activating an earlier new-format version deploys its kept source again: its tools answer with the rows the app had, the later version's tool is gone, the answer warns that the later migration stays, and activating the later version again answers with every migration and no warning",
     targets: {
@@ -16801,6 +17312,7 @@ export const scenarios = plan({
   },
   localAppsHostApprovalModes: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a new-format tool that needs approval is asked for it exactly as a today's-format tool is, on an API key at the plain MCP address, in model mode and in native elicitation",
     targets: {
@@ -16811,6 +17323,7 @@ export const scenarios = plan({
   },
   localAppsHostNamedLoaderCalls: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "with app Workers loaded by name, as Cloud loads them, every call into a freshly deployed new-format app is answered, the second as well as the first",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_NAMED_LOADER: "true" },
@@ -16824,6 +17337,7 @@ export const scenarios = plan({
   },
   localAppsHostDatabaseFullOwnData: {
     file: "local-apps-host-database-own-data.spec.ts",
+    newFormat: true,
     title:
       "a new-format app over its database limit with its own data stays stopped after the platform's cleanup, refuses running its code from run control while its owner can still read the database, is rechecked only on a deploy or when a manager opens its records, keeps one refusal row an hour, and its callers and owner are told the true reason until a deploy's migration deletes the rows",
     serverEnvironment: {
@@ -16837,6 +17351,7 @@ export const scenarios = plan({
   },
   localAppsBuiltInPageOverMcp: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "an app with a page and no build configuration of its own, deployed purely through Executor's MCP tools with nothing built beforehand, is built by Executor itself: React from the set Executor ships, a Tailwind stylesheet, apps/theme.css and a file from ui/public/ are served at the app's address, a browser draws the page, and a redeploy with another class serves its stylesheet under a new name",
     targets: {
@@ -16847,6 +17362,7 @@ export const scenarios = plan({
   },
   localAppsHostDatabaseFull: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a new-format app whose database grows past the host's limit is stopped, says why on its address, and leaves a database-full row",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_DATABASE_BYTES: "200000" },
@@ -16858,6 +17374,7 @@ export const scenarios = plan({
   },
   localAppsHostQuestionsRestart: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "a new-format tool's question asked through call survives an Executor restart, only its caller can answer it once, and a paused execute says its program was lost",
     targets: {
@@ -16868,6 +17385,7 @@ export const scenarios = plan({
   },
   localAppsAccountHookRetry: {
     file: "local-apps-account-hooks.spec.ts",
+    newFormat: true,
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_HOOK_RETRY_MS: "2000" },
     title:
       "when Executor has given up on a new-format app's link hook, the Accounts panel says it stopped trying and offers to run it again, and running it again once the app allows it leaves the panel clean",
@@ -16896,6 +17414,7 @@ export const scenarios = plan({
   },
   localAppsCredentialMethod: {
     file: "local-apps-credential-method.spec.ts",
+    newFormat: true,
     title:
       "on local, a new-format app's provider with two sign-in methods hands each account the method it was linked by and the name it was given: oauth for one linked by signing in, key for one linked by a pasted key, and reading both from the caller's credential asks the host once",
     targets: {
@@ -16906,6 +17425,7 @@ export const scenarios = plan({
   },
   localAppsAccountHookRingLost: {
     file: "local-apps-account-hooks.spec.ts",
+    newFormat: true,
     serverEnvironment: {
       EXECUTOR_TEST_APPS_HOST_DROP_RINGS: "3",
       EXECUTOR_TEST_APPS_HOST_OVERDUE_MS: "6000",
@@ -16924,6 +17444,7 @@ export const scenarios = plan({
   },
   localAppsAccountHookFailures: {
     file: "local-apps-account-hooks.spec.ts",
+    newFormat: true,
     title:
       "when a new-format app's link hook fails, the app's Accounts panel says which hook, for which account, the error's tag and the failed call's id (never the app's own error text) and when it will be tried again, while the link shows as linked; once the retried hook succeeds the panel is clean",
     targets: {
@@ -16936,6 +17457,7 @@ export const scenarios = plan({
   },
   localAppsDashboard: {
     file: "local-apps-dashboard.spec.ts",
+    newFormat: true,
     title:
       "the dashboard shows a new-format app as deployed with its page, an app waiting for setup says so, and copying is refused with a reason",
     targets: {
@@ -16946,6 +17468,7 @@ export const scenarios = plan({
   },
   localAppsHostEgressOpen: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "on local, where apps may reach the person's own machine, a new-format app reaches loopback and private addresses but none of the host's own listening ports answers it without their secret",
     targets: {
@@ -16956,6 +17479,7 @@ export const scenarios = plan({
   },
   localAppsHostEgressClosed: {
     file: "local-apps-host-4.spec.ts",
+    newFormat: true,
     title:
       "with private app egress off, a new-format app is refused loopback, link-local, private and internal addresses, redirects to them, and the host's own ports",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PRIVATE_FETCH: "false" },
@@ -16969,6 +17493,7 @@ export const scenarios = plan({
   },
   localAppsManyMailboxes: {
     file: "local-apps-many-mailboxes.spec.ts",
+    newFormat: true,
     title:
       "the many-mailboxes test app, beside the Gmail ladder and not counted under it: a member links two Gmail accounts at the emulator into one Provider.many slot, the second adding beside the first; a tool lists both with their ids, a tool reads each one's own mailbox by its id and refuses an id not theirs, Gmail's push for each mailbox reaches that mailbox's account, and unlinking one by id leaves the other, on local",
     targets: {
@@ -16980,6 +17505,7 @@ export const scenarios = plan({
   selfHostAppsManyMailboxes: {
     fixtures: "actors",
     file: "self-host-apps-many-mailboxes.spec.ts",
+    newFormat: true,
     title:
       "the many-mailboxes test app, beside the Gmail ladder and not counted under it: a member links two Gmail accounts at the emulator into one Provider.many slot, the second adding beside the first; a tool lists both with their ids, a tool reads each one's own mailbox by its id and refuses an id not theirs, Gmail's push for each mailbox reaches that mailbox's account, and unlinking one by id leaves the other, on self-host with a member of an organization",
     targets: {
@@ -16992,6 +17518,7 @@ export const scenarios = plan({
     fixtures: "actors",
     appOrigin: true,
     file: "cloud-apps-many-mailboxes.spec.ts",
+    newFormat: true,
     title:
       "the many-mailboxes test app, beside the Gmail ladder and not counted under it: a member links two Gmail accounts at the emulator into one Provider.many slot, the second adding beside the first; a tool lists both with their ids, a tool reads each one's own mailbox by its id and refuses an id not theirs, Gmail's push for each mailbox reaches that mailbox's account, and unlinking one by id leaves the other, on Executor Cloud with a member of an organization",
     targets: {
@@ -17003,6 +17530,7 @@ export const scenarios = plan({
   selfHostAppsGmailConnect: {
     fixtures: "actors",
     file: "self-host-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "an agent deploys the Gmail test app through MCP alone, the member links their own Gmail, and the agent searches, reads, labels and sends their mail, on self-host with a member of an organization",
     targets: {
@@ -17014,6 +17542,7 @@ export const scenarios = plan({
   selfHostAppsGmailHoldNotes: {
     fixtures: "actors",
     file: "self-host-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "steps 1 to 3 of the Gmail app: two sends held by step 2 survive the deploy of step 3, one is cancelled after it and the other is sent, and step 3 keeps a note in the app's own database, on self-host with a member of an organization",
     targets: {
@@ -17025,6 +17554,7 @@ export const scenarios = plan({
   selfHostAppsGmailLadder: {
     fixtures: "actors",
     file: "self-host-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "the Gmail app grows over five deploys keeping its data and running work: a send held in step 2 is cancelled or sent after step 3's deploy, step 3's notes are in step 5, step 4 archives a pushed newsletter with no agent and stops watching when unlinked, and step 5's page lists mail and obeys its shortcuts in a browser, on self-host with a member of an organization",
     targets: {
@@ -17036,6 +17566,7 @@ export const scenarios = plan({
   selfHostAppsGmailPoll: {
     fixtures: "actors",
     file: "self-host-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "with no Pub/Sub topic the Gmail app archives a newsletter by checking every minute, with no agent present, and the wakes that costs are recorded, on self-host with a member of an organization",
     serverEnvironment: {
@@ -17051,6 +17582,7 @@ export const scenarios = plan({
   selfHostAppsGmailPush: {
     fixtures: "actors",
     file: "self-host-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "with a Pub/Sub topic the Gmail app registers Gmail's watch for a member linked before it, stops waking on a schedule, and archives a pushed newsletter, with the wakes recorded, on self-host with a member of an organization",
     targets: {
@@ -17062,6 +17594,7 @@ export const scenarios = plan({
   selfHostAppsGmailPage: {
     fixtures: "actors",
     file: "self-host-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "build me an inbox on self-host: an agent with only Executor's tools deploys step 5 of the Gmail app, self-host run from source builds its page, and in a browser a signed-in member sees the inbox and its note and stars and archives by keyboard",
     targets: {
@@ -17075,6 +17608,7 @@ export const scenarios = plan({
   selfHostAppsCoffeeChats: {
     fixtures: "actors",
     file: "self-host-apps-coffee-chats.spec.ts",
+    newFormat: true,
     title:
       "an outsider with no account books a coffee chat on the owner's public page from free times only, and the app writes the owner's calendar, confirms and sends a reminder before the chat with nobody present, on self-host with a member of an organization",
     targets: {
@@ -17085,6 +17619,7 @@ export const scenarios = plan({
   },
   localAppsApprovalModes: {
     file: "local-apps-approval-modes.spec.ts",
+    newFormat: true,
     title:
       "what local Executor does, for an API key at each MCP address and a signed-in person's grant in each mode, when an agent calls a today's-format and a new-format app's read-only tool, a tool that is not read-only, and a tool that asks the person a question, kept as one table",
     targets: {
@@ -17096,6 +17631,7 @@ export const scenarios = plan({
   selfHostAppsApprovalModes: {
     fixtures: "actors",
     file: "self-host-apps-approval-modes.spec.ts",
+    newFormat: true,
     title:
       "what self-host does, for an API key at each MCP address and a signed-in member's grant in each mode, when an agent calls a today's-format and a new-format app's read-only tool, a tool that is not read-only, and a tool that asks the person a question, kept as one table",
     targets: {
@@ -17107,6 +17643,7 @@ export const scenarios = plan({
   cloudAppsGmailConnect: {
     fixtures: "actors",
     file: "cloud-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "an agent deploys the Gmail test app through MCP alone, the member links their own Gmail, and the agent searches, reads, labels and sends their mail, on Executor Cloud with a member of an organization",
     targets: {
@@ -17118,6 +17655,7 @@ export const scenarios = plan({
   cloudAppsGmailHoldNotes: {
     fixtures: "actors",
     file: "cloud-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "steps 1 to 3 of the Gmail app: two sends held by step 2 survive the deploy of step 3, one is cancelled after it and the other is sent, and step 3 keeps a note in the app's own database, on Executor Cloud with a member of an organization",
     targets: {
@@ -17129,6 +17667,7 @@ export const scenarios = plan({
   cloudAppsGmailLadder: {
     fixtures: "actors",
     file: "cloud-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "the Gmail app grows over five deploys keeping its data and running work: a send held in step 2 is cancelled or sent after step 3's deploy, step 3's notes are in step 5, step 4 archives a pushed newsletter with no agent and stops watching when unlinked, and step 5's page lists mail and obeys its shortcuts in a browser, on Executor Cloud with a member of an organization",
     targets: {
@@ -17140,6 +17679,7 @@ export const scenarios = plan({
   cloudAppsGmailPoll: {
     fixtures: "actors",
     file: "cloud-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "with no Pub/Sub topic the Gmail app archives a newsletter by checking every minute, with no agent present, and the wakes that costs are recorded, on Executor Cloud with a member of an organization",
     targets: {
@@ -17151,6 +17691,7 @@ export const scenarios = plan({
   cloudAppsGmailPush: {
     fixtures: "actors",
     file: "cloud-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "with a Pub/Sub topic the Gmail app registers Gmail's watch for a member linked before it, stops waking on a schedule, and archives a pushed newsletter, with the wakes recorded, on Executor Cloud with a member of an organization",
     targets: {
@@ -17162,6 +17703,7 @@ export const scenarios = plan({
   cloudAppsGmailPage: {
     fixtures: "actors",
     file: "cloud-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "step 5 of the Gmail app: deployed through MCP with no page builder, Executor's own build builds the page; the source is deployed again from the author's checkout and built the same way; and in a browser it lists the inbox, shows a note and stars and archives by keyboard, on Executor Cloud with a member of an organization",
     targets: {
@@ -17173,6 +17715,7 @@ export const scenarios = plan({
   cloudAppsCoffeeChats: {
     fixtures: "actors",
     file: "cloud-apps-coffee-chats.spec.ts",
+    newFormat: true,
     title:
       "an outsider with no account books a coffee chat on the owner's public page from free times only, and the app writes the owner's calendar, confirms and sends a reminder before the chat with nobody present, on Executor Cloud with a member of an organization",
     targets: {
@@ -17184,6 +17727,7 @@ export const scenarios = plan({
   cloudAppsApprovalModes: {
     fixtures: "actors",
     file: "cloud-apps-approval-modes.spec.ts",
+    newFormat: true,
     title:
       "what Executor Cloud does, for an API key at each MCP address and a signed-in member's grant in each mode, when an agent calls a today's-format and a new-format app's read-only tool, a tool that is not read-only, and a tool that asks the person a question, kept as one table",
     targets: {
@@ -17194,6 +17738,7 @@ export const scenarios = plan({
   },
   localAppsDigestDashboard: {
     file: "local-apps-digest-dashboard.spec.ts",
+    newFormat: true,
     title:
       "a person opens the Friday digest app's runs in the dashboard, finds a member's failed digest, reads on the page why it failed, and after a fix runs it again from the page, and the digest is posted",
     targets: {
@@ -17202,9 +17747,22 @@ export const scenarios = plan({
       cloud: na("cloudAppsDigestDashboard runs it on Cloud."),
     },
   },
+  selfHostAppsHostPanelsServerRendered: {
+    fixtures: "actors",
+    file: "self-host-apps-host-panels.spec.ts",
+    newFormat: true,
+    title:
+      "on self-host, a new-format app's accounts, settings, runs, calls and overview each open on a fresh page load with the panel in the server's HTML, the panel's element never thrown away and rebuilt while the page hydrates, and no hydration error",
+    targets: {
+      "self-host": scheduled,
+      local: na("Local's app page is a separate file with no server rendering of these panels."),
+      cloud: na("cloudAppsHostPanelsServerRendered runs it on Cloud."),
+    },
+  },
   selfHostAppsDigestDashboard: {
     fixtures: "actors",
     file: "self-host-apps-digest-dashboard.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a manager opens the Friday digest app's runs in the dashboard, finds a member's failed digest, reads on the page why it failed, and after a fix runs it again from the page, and only that digest runs again",
     targets: {
@@ -17216,6 +17774,7 @@ export const scenarios = plan({
   cloudAppsDigestDashboard: {
     fixtures: "actors",
     file: "cloud-apps-digest-dashboard.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, a manager opens the Friday digest app's runs in the dashboard, finds a member's failed digest, reads on the page why it failed, and after a fix runs it again from the page, and only that digest runs again",
     targets: {
@@ -17226,6 +17785,7 @@ export const scenarios = plan({
   },
   localAppsGmailConnect: {
     file: "local-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "an agent deploys the Gmail test app through MCP alone, the member links their own Gmail, and the agent searches, reads, labels and sends their mail",
     targets: {
@@ -17236,6 +17796,7 @@ export const scenarios = plan({
   },
   localAppsGmailLadder: {
     file: "local-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "the Gmail app grows over five deploys keeping its data and running work: a send held in step 2 is cancelled or sent after step 3's deploy, step 3's notes are in step 5, step 4 archives a pushed newsletter with no agent and stops watching when unlinked, and step 5's page lists mail and obeys its shortcuts in a browser",
     targets: {
@@ -17246,6 +17807,7 @@ export const scenarios = plan({
   },
   localAppsGmailPoll: {
     file: "local-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "with no Pub/Sub topic the Gmail app archives a newsletter by checking every minute, with no agent present, and the wakes that costs are recorded",
     serverEnvironment: {
@@ -17260,6 +17822,7 @@ export const scenarios = plan({
   },
   localAppsGmailPush: {
     file: "local-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "with a Pub/Sub topic the Gmail app registers Gmail's watch for a member linked before it, stops waking on a schedule, and archives a pushed newsletter, with the wakes recorded",
     targets: {
@@ -17270,6 +17833,7 @@ export const scenarios = plan({
   },
   localAppsGmailSendAcrossHostDeath: {
     file: "local-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "a held Gmail send that Gmail took just before local Executor died, before its answer came back, is sent once: after the restart the app finds its own message in Sent and records it as sent",
     targets: {
@@ -17283,6 +17847,7 @@ export const scenarios = plan({
   selfHostAppsGmailSendAcrossHostDeath: {
     fixtures: "actors",
     file: "self-host-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a held Gmail send that Gmail took just before the server died, before its answer came back, is sent once: after the restart the app finds its own message in Sent and records it as sent",
     targets: {
@@ -17297,6 +17862,7 @@ export const scenarios = plan({
   },
   localAppsGmailHoldNotes: {
     file: "local-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "steps 1 to 3 of the Gmail app: two sends held by step 2 survive the deploy of step 3, one is cancelled after it and the other is sent, and step 3 keeps a note in the app's own database",
     targets: {
@@ -17307,6 +17873,7 @@ export const scenarios = plan({
   },
   localAppsGmailPage: {
     file: "local-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "step 5 of the Gmail app: deployed through MCP with no page builder, Executor's own build builds the page; the author's CLI deploy sends the source and Executor builds it again; and in a browser it lists the inbox, shows a note and stars and archives by keyboard",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "none" },
@@ -17318,6 +17885,7 @@ export const scenarios = plan({
   },
   localAppsGmailPageMcp: {
     file: "local-apps-gmail.spec.ts",
+    newFormat: true,
     title:
       "build me an inbox: an agent with only Executor's tools deploys step 5 of the Gmail app, local Executor builds its page with its own build, and in a browser it lists the inbox and obeys its shortcuts",
     serverEnvironment: {
@@ -17337,6 +17905,7 @@ export const scenarios = plan({
   },
   localAppsCoffeeChats: {
     file: "local-apps-coffee-chats.spec.ts",
+    newFormat: true,
     title:
       "an outsider with no account books a coffee chat on the owner's public page from free times only, and the app writes the owner's calendar, confirms and sends a reminder before the chat with nobody present",
     targets: {
@@ -17347,6 +17916,7 @@ export const scenarios = plan({
   },
   localAppsMcpAppsLostThroughGateway: {
     file: "local-apps-mcp-apps-through-gateway.spec.ts",
+    newFormat: true,
     title:
       "today an app's MCP Apps tool reaches an agent through Executor's six tools without its UI: the call answers, but no tool, search or description carries the tool's _meta.ui or its ui:// resource, and the app's own MCP server is not reachable from outside",
     targets: {
@@ -17357,6 +17927,7 @@ export const scenarios = plan({
   },
   localAppsModelProxy: {
     file: "local-apps-model-proxy.spec.ts",
+    newFormat: true,
     title:
       "an OpenAI-compatible proxy app streams an upstream's answer through as it comes, moves a request to the next linked key at a 429, passes a 1 MiB request body whole, and how a redeploy during a stream ends the response at the level of HTTP is recorded",
     targets: {
@@ -17368,6 +17939,7 @@ export const scenarios = plan({
   selfHostAppsXDm: {
     fixtures: "actors",
     file: "self-host-apps-x-direct-messages.spec.ts",
+    newFormat: true,
     title:
       "X cannot reach this host, so the scenario plays X's challenge and delivery with the emulator's own bytes: on self-host, a member links their own X account to the direct-messages test app by OAuth after a manager registers the X client and links the app's token; reads come from the app's copy, X's signed delivery updates it, the backfill stays within X's limit, and while X is still sending a 90 MiB attachment over 30 seconds the app's own count of bytes handed on is above none and below the whole, ending at the whole",
     targets: {
@@ -17379,6 +17951,7 @@ export const scenarios = plan({
   selfHostAppsModelProxy: {
     fixtures: "actors",
     file: "self-host-apps-model-proxy.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a manager links three API keys to the model proxy app and sets its key; a member in its audience asks the model through the next key when one is rate limited, a member outside the audience is refused, an outside client streams through with the proxy's key, 1, 8 and 24 MiB request bodies are spooled and replayed whole after a 429, a ten-minute answer streams through, and a WebSocket is held at the hosted echo for five minutes with a minute of silence",
     targets: {
@@ -17389,6 +17962,7 @@ export const scenarios = plan({
   },
   localAppsXDmPolling: {
     file: "local-apps-x-direct-messages.spec.ts",
+    newFormat: true,
     title:
       "on a host X cannot reach, X refuses the direct-messages app's http webhook as X does (400, the url must use https), the member's link still completes, the app says it reads X every minute instead, and a new message arrives by that reading",
     targets: {
@@ -17399,6 +17973,7 @@ export const scenarios = plan({
   },
   localAppsXDmCache: {
     file: "local-apps-x-direct-messages.spec.ts",
+    newFormat: true,
     title:
       "a member links X to the direct-messages test app; reads come from the app's own copy so repeated reads ask X nothing, and a send waits for the person's approval",
     targets: {
@@ -17409,6 +17984,7 @@ export const scenarios = plan({
   },
   localAppsXDmWebhook: {
     file: "local-apps-x-direct-messages.spec.ts",
+    newFormat: true,
     title:
       "X cannot reach this host, so the scenario plays X's part with the emulator's own bytes: the direct-messages test app answers X's challenge and takes X's signed delivery with no agent present, refusing missing, wrong and altered signatures",
     targets: {
@@ -17419,6 +17995,7 @@ export const scenarios = plan({
   },
   localAppsXDmMedia: {
     file: "local-apps-x-direct-messages.spec.ts",
+    newFormat: true,
     title:
       "X cannot reach this host, so the scenario delivers X's own bytes: the direct-messages test app downloads a 90 MiB attachment that X sends over 30 seconds, once, into its files; while X is still sending, the app's own count of bytes handed on is above none and below the whole, and it ends at the whole",
     targets: {
@@ -17429,6 +18006,7 @@ export const scenarios = plan({
   },
   localAppsXDmBackfill: {
     file: "local-apps-x-direct-messages.spec.ts",
+    newFormat: true,
     title:
       "the direct-messages test app backfills the whole history within X's rate limit, sleeping on the durable clock, across a redeploy and a cancel, asking X for no page twice",
     targets: {
@@ -17439,6 +18017,7 @@ export const scenarios = plan({
   },
   localAppsXDmPageOverMcp: {
     file: "local-apps-x-direct-messages.spec.ts",
+    newFormat: true,
     title:
       "the direct-messages test app deployed through Executor's MCP tools alone, with nothing built beforehand and no build configuration of its own, warns of nothing, records the page built for that version, and the member's browser opens that build and lists the conversation",
     targets: {
@@ -17449,6 +18028,7 @@ export const scenarios = plan({
   },
   localAppsXDmPage: {
     file: "local-apps-x-direct-messages.spec.ts",
+    newFormat: true,
     title:
       "X cannot reach this host, so the scenario delivers X's own bytes: the direct-messages test app's own page lists conversations, shows a thread with its attachments, sends, and shows a delivered message without a reload",
     targets: {
@@ -17459,6 +18039,7 @@ export const scenarios = plan({
   },
   localAppsRequestNotStartedSentAgain: {
     file: "local-apps-not-started.spec.ts",
+    newFormat: true,
     title:
       "a public write whose app host is reset before the call begins is sent once more by the host, which held its small body, and runs exactly once",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_ABORT_CALL: "request-before-begin" },
@@ -17474,6 +18055,7 @@ export const scenarios = plan({
   },
   localAppsRequestNotStartedTwice: {
     file: "local-apps-not-started.spec.ts",
+    newFormat: true,
     title:
       "a public write whose app host is reset before the call begins on both sends is answered 503 with Retry-After, saying the call did not run, and the app's code never runs",
     serverEnvironment: {
@@ -17492,6 +18074,7 @@ export const scenarios = plan({
   },
   localAppsRequestNotStartedTooLarge: {
     file: "local-apps-not-started.spec.ts",
+    newFormat: true,
     title:
       "a public write over 64 KiB whose app host is reset before the call begins is not held to send again: it is answered 503 with Retry-After, saying the call did not run",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_ABORT_CALL: "request-before-begin" },
@@ -17507,6 +18090,7 @@ export const scenarios = plan({
   },
   localAppsRequestPrunedNotSentAgain: {
     file: "local-apps-not-started.spec.ts",
+    newFormat: true,
     title:
       "a public write whose call record is cleaned up while the call is still open, and whose app host is reset after the app ran it, is not sent again: it ran once",
     serverEnvironment: {
@@ -17523,6 +18107,7 @@ export const scenarios = plan({
   },
   localAppsRequestUnrecordedNotRun: {
     file: "local-apps-not-started.spec.ts",
+    newFormat: true,
     title:
       "a public write whose call record cannot be written is not handed to the app: it is answered 503 with Retry-After, saying the call did not run, so a reset of the app host after the app would have run it cannot send it again",
     serverEnvironment: {
@@ -17539,6 +18124,7 @@ export const scenarios = plan({
   },
   localAppsContentLength: {
     file: "local-apps-content-length.spec.ts",
+    newFormat: true,
     title:
       "on local, a request to a new-format app's public path that carries content-length reaches the app with that length, as on self-host and Cloud, and a request whose body stops short of its content-length is never answered to its caller and is not taken by the app as whole",
     targets: {
@@ -17553,6 +18139,7 @@ export const scenarios = plan({
   },
   localAppsPages: {
     file: "local-apps-pages.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's page is built at deploy, served from its address without waking the app, and refreshes when the app's data changes while the app is let go",
     serverEnvironment: {
@@ -17567,6 +18154,7 @@ export const scenarios = plan({
   },
   localAppsPageAccess: {
     file: "local-apps-pages.spec.ts",
+    newFormat: true,
     title:
       "an app with a public webhook keeps its page, built files, menu-bar page, icon and change stream behind sign-in, and an app with a public page shares only its page, files, icon and change stream",
     targets: {
@@ -17579,6 +18167,7 @@ export const scenarios = plan({
   },
   localAppsPageForms: {
     file: "local-apps-pages.spec.ts",
+    newFormat: true,
     title:
       "a plain HTML form on an app's page posts with the app's own origin and reaches the app, on a public page and on a member's page, while a form posted from another app's origin is refused before the app is called",
     targets: {
@@ -17589,6 +18178,7 @@ export const scenarios = plan({
   },
   localAppsPageBuildOnWindows: {
     file: "local-apps-built-pages.spec.ts",
+    newFormat: true,
     title:
       "on Windows, local Executor builds no app's page: a deploy with an unbuilt page answers PageNotBuilt saying Executor does not build pages on Windows and how to deploy one, and a page already built in ui/dist is deployed and served as it is",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "sandboxed" },
@@ -17597,11 +18187,14 @@ export const scenarios = plan({
         "Linux and macOS build pages in a sandbox; localAppsSandboxedPageBuild covers them.",
       ),
       "self-host": na("Self-host's image builds pages with its own helper."),
-      cloud: na("Cloud builds no pages yet."),
+      cloud: na(
+        "Cloud does not run on Windows; cloudAppsBuiltInPageOverMcp covers Cloud's page builds.",
+      ),
     },
   },
   localAppsBuiltPage: {
     file: "local-apps-built-pages.spec.ts",
+    newFormat: true,
     title:
       "on an Executor that builds no pages, a deploy carrying a built page in ui/dist is served as it is with its binary files and nothing of the app's build runs, a page without one deploys without a page and says how to get one, and ui/dist without an index.html is refused",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "none" },
@@ -17613,6 +18206,7 @@ export const scenarios = plan({
   },
   localAppsCliPageBuild: {
     file: "local-apps-built-pages.spec.ts",
+    newFormat: true,
     title:
       "executor apps deploy builds an app's page with the author's own Vite and the bun or node on their path, uploads it, and the page is served by an Executor that builds no pages; with neither on the path it says so and uploads nothing",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "none" },
@@ -17626,6 +18220,7 @@ export const scenarios = plan({
   },
   localAppsCliPageBuildRefusesLinks: {
     file: "local-apps-built-pages.spec.ts",
+    newFormat: true,
     title:
       "executor apps deploy refuses a page whose Vite build left a symbolic link or a hard link in its output, naming the entry, and uploads nothing, so a file outside the page is never shipped",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "none" },
@@ -17640,6 +18235,7 @@ export const scenarios = plan({
   selfHostAppsMemberInstructions: {
     fixtures: "actors",
     file: "self-host-apps-member-instructions.spec.ts",
+    newFormat: true,
     title:
       "on self-host, each member's tools skill for an app fronting a remote MCP server carries their own remote's instructions under the part's prefix and title, none of another member's, and a member who linked nothing gets no remote's section; each stored list has its own digest",
     targets: {
@@ -17653,6 +18249,7 @@ export const scenarios = plan({
   cloudAppsMemberInstructions: {
     fixtures: "actors",
     file: "cloud-apps-member-instructions.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, each member's tools skill for an app fronting a remote MCP server carries their own remote's instructions under the part's prefix, none of another member's, and a member who linked nothing gets no remote's section",
     targets: {
@@ -17666,8 +18263,9 @@ export const scenarios = plan({
   cloudAppsMemberToolsFullSize: {
     fixtures: "actors",
     file: "cloud-apps-member-tools-full-size.spec.ts",
+    newFormat: true,
     title:
-      "on Executor Cloud, a new-format app fronting a remote MCP server lists 3,000 tools to the member who linked that key and 12 to the member who linked another, and none to one who linked nothing; a tool near the end of the first list is called as its member, the second member's call of it is refused by the server for that member, and the unlinked member's is answered NotLinked",
+      "on Executor Cloud, a new-format app fronting a remote MCP server lists 3,000 tools to the member who linked that key and 12 to the member who linked another, and none to one who linked nothing, who is listed the app's connect tool in their place; a tool near the end of the first list is called as its member, the second member's call of it is refused by the server for that member, and the unlinked member's is answered NotLinked",
     targets: {
       cloud: appsPlatformCloud,
       local: na("Local has one member; its full-size proof is localAppsMemberToolsFullSize."),
@@ -17677,8 +18275,9 @@ export const scenarios = plan({
   selfHostAppsMemberToolsFullSize: {
     fixtures: "actors",
     file: "self-host-apps-member-tools-full-size.spec.ts",
+    newFormat: true,
     title:
-      "on self-host, a new-format app fronting a remote MCP server lists 3,000 tools to the member who linked that key and 12 to the member who linked another, and none to one who linked nothing; a tool near the end of the first list is called as its member, the second member's call of it is refused by the server for that member, and the unlinked member's is answered NotLinked without reaching the server",
+      "on self-host, a new-format app fronting a remote MCP server lists 3,000 tools to the member who linked that key and 12 to the member who linked another, and none to one who linked nothing, who is listed the app's connect tool in their place; a tool near the end of the first list is called as its member, the second member's call of it is refused by the server for that member, and the unlinked member's is answered NotLinked without reaching the server",
     targets: {
       "self-host": scheduled,
       local: na("Local has one member; its full-size proof is localAppsMemberToolsFullSize."),
@@ -17687,8 +18286,9 @@ export const scenarios = plan({
   },
   localAppsMemberToolsFullSize: {
     file: "local-apps-member-tools-full-size.spec.ts",
+    newFormat: true,
     title:
-      "a new-format app fronting a remote MCP server with 3,000 tools for the calling member shows none of them before the member links and answers a call NotLinked without reaching the server; once linked it lists them all, a tool near the end that search finds is called as that member with that member's own key, once, and a tool the server adds later is called by name at once",
+      "a new-format app fronting a remote MCP server with 3,000 tools for the calling member shows none of them before the member links, listing the app's connect tool in their place, and answers a call by name NotLinked without reaching the server; once linked it lists them all, a tool near the end that search finds is called as that member with that member's own key, once, and a tool the server adds later is called by name at once",
     targets: {
       local: scheduled,
       "self-host": na("Self-host's full-size proof is its own scenario, with two members."),
@@ -17697,6 +18297,7 @@ export const scenarios = plan({
   },
   localAppsDeployRefusesUnportablePaths: {
     file: "local-apps-portable-paths.spec.ts",
+    newFormat: true,
     title:
       "a deploy whose page paths are one file on a case-insensitive disk, have a name over 255 bytes, or use a character Windows refuses is refused before anything is written, naming the paths, and creates nothing; distinct names deploy and are served",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "none" },
@@ -17708,6 +18309,7 @@ export const scenarios = plan({
   },
   localAppsFilesTogether: {
     file: "local-apps-files-together.spec.ts",
+    newFormat: true,
     title:
       "ten appends to one file of a new-format app at once all arrive, and of five exclusive creates of one file at once exactly one succeeds",
     targets: {
@@ -17719,6 +18321,7 @@ export const scenarios = plan({
   selfHostAppsRecordsRedactCredentials: {
     fixtures: "actors",
     file: "self-host-apps-records-redaction.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a new-format tool that logs a member's own key, annotates its span with it, starts a workflow carrying it and dies with it leaves records where the key reads <redacted>: the call's error, the trace's log line and span attribute, and the run's payload and error never hold it",
     targets: {
@@ -17732,6 +18335,7 @@ export const scenarios = plan({
   cloudAppsRecordsRedactCredentials: {
     fixtures: "actors",
     file: "cloud-apps-records-redaction.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, a new-format tool that logs a member's own key and a secret setting, annotates its span with the key, starts a workflow carrying it, dies with both and answers a declared failure naming both leaves records where they read <redacted>, a rerun still gets the stored key, and from another organisation none of those records can be read",
     targets: {
@@ -17744,6 +18348,7 @@ export const scenarios = plan({
   },
   localAppsRecordsRedactCredentials: {
     file: "local-apps-records-redaction.spec.ts",
+    newFormat: true,
     title:
       "a new-format tool that logs its member's own key, annotates its span with it, starts a workflow carrying it and dies with it leaves records where the key reads <redacted>: the call's error, the trace's log line and span attribute, and the run's payload and error never hold it",
     targets: {
@@ -17756,6 +18361,7 @@ export const scenarios = plan({
   },
   localAppsRecordsRetryWake: {
     file: "local-apps-records-retry-wake.spec.ts",
+    newFormat: true,
     title:
       "while a new-format app's workflow pauses on the durable clock between attempts of a failing step, its run's wakeAt is the time it next wakes",
     targets: {
@@ -17766,6 +18372,7 @@ export const scenarios = plan({
   },
   localAppsRecordsApprovalRows: {
     file: "local-apps-records-approval.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's tool that asks before it runs, called in automatic mode, leaves one ok row under its approval and no waiting row, while in ask mode the wait is recorded and, once answered, ends as approved beside the call that ran or as one denied row",
     targets: {
@@ -17776,6 +18383,7 @@ export const scenarios = plan({
   },
   localAppsRecordsAuthorizationWithheld: {
     file: "local-apps-records-withheld.spec.ts",
+    newFormat: true,
     title:
       "when a client sends an Executor credential to a new-format app's public path, the app answers as if none came, the caller's answer is unchanged, and the call's record says the host withheld it without keeping any of the credential",
     targets: {
@@ -17786,6 +18394,7 @@ export const scenarios = plan({
   },
   localAppsRecordsDefect: {
     file: "local-apps-records-defect.spec.ts",
+    newFormat: true,
     title:
       "when a new-format app's call ends in a defect, the caller reads only the generic words and a manager reads the defect's name, message and place on the call's record",
     targets: {
@@ -17798,6 +18407,7 @@ export const scenarios = plan({
   },
   localAppsRecordsReference: {
     file: "local-apps-records-reference.spec.ts",
+    newFormat: true,
     title:
       "the reference a new-format call's failure prints finds the rows of that request alone and, with kind=tool, that call's record, a call that answers has its own reference that finds its record, and a reference no call has finds nothing",
     targets: {
@@ -17811,6 +18421,7 @@ export const scenarios = plan({
   selfHostAppsRecordsPageBuild: {
     fixtures: "actors",
     file: "self-host-apps-records-page-build.spec.ts",
+    newFormat: true,
     title:
       "when self-host builds a new-format app's page in its confined sandbox, the deploy leaves a page built row with how long the install and vite build took, which a manager reads",
     targets: {
@@ -17818,11 +18429,14 @@ export const scenarios = plan({
         "The released image does not build pages until its builder lands; the from-source Bun entry builds them confined.",
       ),
       local: na("localAppsRecordsPageBuild is the local twin."),
-      cloud: na("Cloud has no page builder."),
+      cloud: na(
+        "Cloud never runs an app's own Vite build or page install, so it records neither step's time; cloudAppsBuiltInPageOverMcp covers Cloud's page builds.",
+      ),
     },
   },
   localAppsRecordsPageBuild: {
     file: "local-apps-records-page-build.spec.ts",
+    newFormat: true,
     title:
       "when local Executor builds a new-format app's page in its sandbox, the deploy leaves a page built row with how long the install and vite build took, which a manager reads",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "sandboxed" },
@@ -17831,11 +18445,14 @@ export const scenarios = plan({
         "Executor does not build an app's page on Windows, so there is no page build to record; localAppsPageBuildOnWindows shows what it does instead.",
       ),
       "self-host": na("selfHostAppsRecordsPageBuild is the self-host twin."),
-      cloud: na("Cloud has no page builder."),
+      cloud: na(
+        "Cloud never runs an app's own Vite build or page install, so it records neither step's time; cloudAppsBuiltInPageOverMcp covers Cloud's page builds.",
+      ),
     },
   },
   localAppsPageBuildRegistryOnly: {
     file: "local-apps-built-pages.spec.ts",
+    newFormat: true,
     title:
       "a page's install reaches only the package registry, through a proxy Executor runs for that build: an ordinary page builds, a dependency named by an address elsewhere is not fetched and the deploy says why, the proxy refuses anything but the registry, and is gone once the build ends",
     serverEnvironment: {
@@ -17851,8 +18468,135 @@ export const scenarios = plan({
       cloud: na("Cloud's builder is a container, not built yet."),
     },
   },
+  localAppsPageBuildMeasuredWhileChanging: {
+    file: "local-apps-page-measured-while-changing.spec.ts",
+    newFormat: true,
+    title:
+      "on local, a sandboxed page build whose directory keeps changing while Executor measures it, deep directories made and moved away over and over as a package manager does while it unpacks, is measured each time and builds, not refused as impossible to measure; below Landlock ABI 4 the deploy answers that the page was not built",
+    serverEnvironment: {
+      EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "sandboxed",
+    },
+    targets: {
+      local: notOnWindows(
+        "Executor does not build an app's page on Windows; localAppsPageBuildOnWindows shows what it does instead.",
+      ),
+      "self-host": na("Self-host's builder is a builder container, not built yet."),
+      cloud: na(
+        "Cloud never runs an app's own Vite build or page install: it makes the page from the shipped page surface in its builder, which cloudAppsBuiltInPageOverMcp and cloudAppsPageSurfaceImports cover.",
+      ),
+    },
+  },
+  localAppsPageBuildHangHoldsOutput: {
+    file: "local-apps-page-build-hang.spec.ts",
+    newFormat: true,
+    title:
+      "on local, a sandboxed page build that never ends while a detached child holds its output open answers the deploy with the step's own time-limit refusal within the limit, leaves no process or user unit of the build running, lets the app be removed at once, and a good page then builds; below Landlock ABI 4 the deploy answers that the page was not built",
+    serverEnvironment: {
+      EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "sandboxed",
+      EXECUTOR_TEST_APPS_HOST_PAGE_BUILD_MEMORY_MB: "768",
+      EXECUTOR_TEST_APPS_HOST_PAGE_BUILD_SECONDS: "45",
+    },
+    targets: {
+      local: notOnWindows(
+        "Executor does not build an app's page on Windows; localAppsPageBuildOnWindows shows what it does instead.",
+      ),
+      "self-host": na("The self-host twin has its own key."),
+      cloud: na(
+        "Cloud never runs an app's own Vite build: it makes the page from the shipped page surface in its builder (cloudAppsBuiltInPageOverMcp); a build that never ends is refused at the shared builder's own deadline, which apps-host-builder-fairness.spec.ts proves on the builder's route.",
+      ),
+    },
+  },
+  localAppsPageBuildHangIgnoresStop: {
+    file: "local-apps-page-build-hang.spec.ts",
+    newFormat: true,
+    title:
+      "on local, a sandboxed page build that never ends and ignores the stop signal answers the deploy with the step's own time-limit refusal within the limit, leaves no process or user unit of the build running, lets the app be removed at once, and a good page then builds; below Landlock ABI 4 the deploy answers that the page was not built",
+    serverEnvironment: {
+      EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "sandboxed",
+      EXECUTOR_TEST_APPS_HOST_PAGE_BUILD_MEMORY_MB: "768",
+      EXECUTOR_TEST_APPS_HOST_PAGE_BUILD_SECONDS: "45",
+    },
+    targets: {
+      local: notOnWindows(
+        "Executor does not build an app's page on Windows; localAppsPageBuildOnWindows shows what it does instead.",
+      ),
+      "self-host": na("The self-host twin has its own key."),
+      cloud: na(
+        "Cloud never runs an app's own Vite build: it makes the page from the shipped page surface in its builder (cloudAppsBuiltInPageOverMcp); a build that never ends is refused at the shared builder's own deadline, which apps-host-builder-fairness.spec.ts proves on the builder's route.",
+      ),
+    },
+  },
+  localAppsPageInstallHang: {
+    file: "local-apps-page-build-hang.spec.ts",
+    newFormat: true,
+    title:
+      "on local, a sandboxed page install whose dependency's download never finishes answers the deploy with the step's own time-limit refusal within the limit, leaves no process or user unit of the build running, lets the app be removed at once, and a good page then builds; below Landlock ABI 4 the deploy answers that the page was not built",
+    serverEnvironment: {
+      EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "sandboxed",
+      EXECUTOR_TEST_APPS_HOST_PAGE_BUILD_MEMORY_MB: "768",
+      EXECUTOR_TEST_APPS_HOST_PAGE_BUILD_SECONDS: "45",
+    },
+    targets: {
+      local: notOnWindows(
+        "Executor does not build an app's page on Windows; localAppsPageBuildOnWindows shows what it does instead.",
+      ),
+      "self-host": na("The self-host twin has its own key."),
+      cloud: na(
+        "Cloud never runs an app's page install; the dependency install Cloud's builder does run is refused at the shared builder's own deadline when it never ends, which apps-host-builder-fairness.spec.ts proves on the builder's route.",
+      ),
+    },
+  },
+  selfHostAppsPageBuildHangHoldsOutput: {
+    fixtures: "actors",
+    file: "self-host-apps-page-build-hang.spec.ts",
+    newFormat: true,
+    title:
+      "on the self-host Bun entry, a confined page build that never ends while a detached child holds its output open answers the deploy with the step's own time-limit refusal within the limit, leaves no process or user unit of the build running, lets the app be removed at once, and a good page then builds; below Landlock ABI 4 the deploy answers that the page was not built",
+    targets: {
+      "self-host": fromSourceOnly(
+        "The released self-host image builds no pages, by ruling; this is the Bun entry's page builder.",
+      ),
+      local: na("The local twin has its own key."),
+      cloud: na(
+        "Cloud never runs an app's own Vite build: it makes the page from the shipped page surface in its builder (cloudAppsBuiltInPageOverMcp); a build that never ends is refused at the shared builder's own deadline, which apps-host-builder-fairness.spec.ts proves on the builder's route.",
+      ),
+    },
+  },
+  selfHostAppsPageBuildHangIgnoresStop: {
+    fixtures: "actors",
+    file: "self-host-apps-page-build-hang.spec.ts",
+    newFormat: true,
+    title:
+      "on the self-host Bun entry, a confined page build that never ends and ignores the stop signal answers the deploy with the step's own time-limit refusal within the limit, leaves no process or user unit of the build running, lets the app be removed at once, and a good page then builds; below Landlock ABI 4 the deploy answers that the page was not built",
+    targets: {
+      "self-host": fromSourceOnly(
+        "The released self-host image builds no pages, by ruling; this is the Bun entry's page builder.",
+      ),
+      local: na("The local twin has its own key."),
+      cloud: na(
+        "Cloud never runs an app's own Vite build: it makes the page from the shipped page surface in its builder (cloudAppsBuiltInPageOverMcp); a build that never ends is refused at the shared builder's own deadline, which apps-host-builder-fairness.spec.ts proves on the builder's route.",
+      ),
+    },
+  },
+  selfHostAppsPageInstallHang: {
+    fixtures: "actors",
+    file: "self-host-apps-page-build-hang.spec.ts",
+    newFormat: true,
+    title:
+      "on the self-host Bun entry, a confined page install whose dependency's download never finishes answers the deploy with the step's own time-limit refusal within the limit, leaves no process or user unit of the build running, lets the app be removed at once, and a good page then builds; below Landlock ABI 4 the deploy answers that the page was not built",
+    targets: {
+      "self-host": fromSourceOnly(
+        "The released self-host image builds no pages, by ruling; this is the Bun entry's page builder.",
+      ),
+      local: na("The local twin has its own key."),
+      cloud: na(
+        "Cloud never runs an app's page install; the dependency install Cloud's builder does run is refused at the shared builder's own deadline when it never ends, which apps-host-builder-fairness.spec.ts proves on the builder's route.",
+      ),
+    },
+  },
   localAppsSandboxedPageBuild: {
     file: "local-apps-built-pages.spec.ts",
+    newFormat: true,
     title:
       "local Executor builds an app's page in a sandbox: a normal page is served, a vite.config.ts that reads or writes outside its directory, opens sockets or reads Executor's environment is refused each time, it finds only standard input, output and error open from the host beside Bun's own descriptors and the launcher's Landlock ruleset, and a build over its memory or time limit is stopped; on Linux 6.12 or later a build cannot signal a process outside its sandbox, and below 6.12 it can and the deploy's warnings say so",
     serverEnvironment: {
@@ -17870,6 +18614,7 @@ export const scenarios = plan({
   },
   localAppsPageBuildOutputBounded: {
     file: "local-apps-built-pages.spec.ts",
+    newFormat: true,
     title:
       "a page build that prints 60 MB, under the limit on what a build may print, fails with its own reason, and once it is done Executor holds no more memory for what it printed",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "sandboxed" },
@@ -17878,11 +18623,14 @@ export const scenarios = plan({
         "Executor does not build an app's page on Windows; localAppsPageBuildOnWindows shows what it does instead.",
       ),
       "self-host": na("Self-host's image builds with its own helper."),
-      cloud: na("Cloud builds no pages yet."),
+      cloud: na(
+        "Cloud never runs an app's own Vite build or page install: it makes the page from the shipped page surface in its builder, which cloudAppsBuiltInPageOverMcp and cloudAppsPageSurfaceImports cover.",
+      ),
     },
   },
   localAppsPageBuildOutputCapped: {
     file: "local-apps-built-pages.spec.ts",
+    newFormat: true,
     title:
       "a page build that prints past 64 MB is stopped while it runs, and the deploy says the build printed more than a page's build may print",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "sandboxed" },
@@ -17891,11 +18639,14 @@ export const scenarios = plan({
         "Executor does not build an app's page on Windows; localAppsPageBuildOnWindows shows what it does instead.",
       ),
       "self-host": na("Self-host's image builds with its own helper."),
-      cloud: na("Cloud builds no pages yet."),
+      cloud: na(
+        "Cloud never runs an app's own Vite build or page install: it makes the page from the shipped page surface in its builder, which cloudAppsBuiltInPageOverMcp and cloudAppsPageSurfaceImports cover.",
+      ),
     },
   },
   localAppsPageInstallDiskLimit: {
     file: "local-apps-built-pages.spec.ts",
+    newFormat: true,
     title:
       "a page's install that unpacks past its disk budget is stopped while it runs, the deploy says why in the install's own words, and nothing of it is kept",
     serverEnvironment: {
@@ -17907,11 +18658,14 @@ export const scenarios = plan({
         "Executor does not build an app's page on Windows; localAppsPageBuildOnWindows shows what it does instead.",
       ),
       "self-host": na("Self-host's image builds with its own helper."),
-      cloud: na("Cloud builds no pages yet."),
+      cloud: na(
+        "Cloud never runs an app's own Vite build or page install: it makes the page from the shipped page surface in its builder, which cloudAppsBuiltInPageOverMcp and cloudAppsPageSurfaceImports cover.",
+      ),
     },
   },
   localAppsSandboxedPageBuildDiskLimit: {
     file: "local-apps-built-pages.spec.ts",
+    newFormat: true,
     title:
       "local Executor stops a sandboxed page build while it runs once it writes past the page limits: a vite.config.ts that fills the disk, with a writer that escaped its process group, is stopped with nothing left running, one that writes a single file over the limit is stopped, one that hides what it writes in a directory the host cannot read is stopped, one that makes endless empty files is stopped, the deploy says why, the build's directory is gone each time, and a build that ignores SIGTERM is gone at its time limit",
     serverEnvironment: {
@@ -17928,6 +18682,7 @@ export const scenarios = plan({
   },
   localAppsPageBuildSweepUnavailable: {
     file: "local-apps-built-pages.spec.ts",
+    newFormat: true,
     title:
       "on a Mac whose sandbox sweep fails its self-test, a page still builds, and the deploy's answer and the page built record both warn that processes leaving the build's process group are not stopped on this Mac",
     serverEnvironment: {
@@ -17939,11 +18694,14 @@ export const scenarios = plan({
         "The sweep and its self-test are macOS's; Linux holds a build's processes in one systemd scope, and Windows builds no pages.",
       ),
       "self-host": na("Self-host's image builds with its own helper."),
-      cloud: na("Cloud builds no pages yet."),
+      cloud: na(
+        "Cloud never runs an app's own Vite build or page install: it makes the page from the shipped page surface in its builder, which cloudAppsBuiltInPageOverMcp and cloudAppsPageSurfaceImports cover.",
+      ),
     },
   },
   localAppsSandboxedPageBuildDetachedMemory: {
     file: "local-apps-built-pages.spec.ts",
+    newFormat: true,
     title:
       "on a Mac, a page build whose detached child, in a process group of its own, grows past the build's memory limit is stopped while it runs with the memory limit's words, and the child is gone",
     serverEnvironment: {
@@ -17956,11 +18714,14 @@ export const scenarios = plan({
         "On Linux the build's systemd scope holds the memory of every process it starts; Windows builds no pages.",
       ),
       "self-host": na("Self-host's image builds with its own helper."),
-      cloud: na("Cloud builds no pages yet."),
+      cloud: na(
+        "Cloud never runs an app's own Vite build or page install: it makes the page from the shipped page surface in its builder, which cloudAppsBuiltInPageOverMcp and cloudAppsPageSurfaceImports cover.",
+      ),
     },
   },
   localAppsSessionStaysWithApp: {
     file: "local-apps-pages.spec.ts",
+    newFormat: true,
     title:
       "a member's session reaches a new-format app's code only as the host's identity: the app sees no cookie, Authorization or forged identity, and the app's session cookie is refused at another app's address and by the product's API",
     targets: {
@@ -17971,6 +18732,7 @@ export const scenarios = plan({
   },
   localAppsPageBuildIsolation: {
     file: "local-apps-built-pages.spec.ts",
+    newFormat: true,
     title:
       "one app's sandboxed page build cannot change what another app's build installs: the app's own registry settings are ignored, dependencies, overrides and lockfile entries from anywhere but the registry are refused, aliases stay in the app that wrote them, no install script of the app or a dependency runs, and every build installs into its own cache",
     serverEnvironment: { EXECUTOR_TEST_APPS_HOST_PAGE_BUILDS: "sandboxed" },
@@ -17984,6 +18746,7 @@ export const scenarios = plan({
   },
   localAppsAddressAccountStates: {
     file: "local-apps-address-account-states.spec.ts",
+    newFormat: true,
     title:
       "a signed-in page's requests to a new-format app's own routes get what the app answers when its user account is not linked, linked, and needs reconnecting after the app reports its key rejected, from a plain route and from an HttpApi route with declared errors, and an HttpApi route whose errors are one Schema.Union reaches the page with the app's own 500, as Effect answers it",
     targets: {
@@ -17996,6 +18759,7 @@ export const scenarios = plan({
   },
   localAppsAddressMethods: {
     file: "local-apps-pages.spec.ts",
+    newFormat: true,
     title:
       "every method reaches a new-format app's public path with no session and its own status comes back, a path that is not public refuses every method with no session before the app sees it, a signed-in member's request of any method arrives, a 4 MB body streams through, and the app's records hold exactly those requests",
     targets: {
@@ -18006,6 +18770,7 @@ export const scenarios = plan({
   },
   localAppsMcpAppsThroughPassThrough: {
     file: "local-apps-mcp-apps-pass-through.spec.ts",
+    newFormat: true,
     title:
       "through the MCP pass-through, an official MCP client gets an app's MCP Apps tool whole: the tool's _meta.ui, its ui:// page as text/html;profile=mcp-app with the page's _meta, and the messages the page renders, a client with no token signing in from the 401 by discovery, registration and PKCE in the browser and calling list_inbox with its token, while no credential, an unknown app and a today's-format app are refused",
     targets: {
@@ -18017,6 +18782,7 @@ export const scenarios = plan({
   selfHostAppsMcpPassThroughCredentials: {
     fixtures: "actors",
     file: "self-host-apps-mcp-pass-through-credentials.spec.ts",
+    newFormat: true,
     title:
       "on self-host, an OAuth token for one app's own MCP server opens that app and neither another app nor Executor's /mcp, a grant narrowed to some of the app's tools is refused with GrantNarrowed, and a key naming an organization it does not belong to opens nothing (self-host has one organization; two organizations are Cloud's)",
     targets: {
@@ -18030,6 +18796,7 @@ export const scenarios = plan({
   selfHostAppsPassThroughUnseen: {
     fixtures: "actors",
     file: "self-host-apps-pass-through-unseen.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a caller who cannot see an app gets at /mcp/apps/<slug> exactly what an unknown slug gets, for a new-format and a today's-format app, while a caller who can see a today's app is told it is not new-format",
     targets: {
@@ -18041,6 +18808,7 @@ export const scenarios = plan({
   selfHostAppsPassThroughMetadataUnseen: {
     fixtures: "actors",
     file: "self-host-apps-pass-through-unseen.spec.ts",
+    newFormat: true,
     title:
       "on self-host, the protected-resource metadata of /mcp/apps/<slug>, read before anyone signs in, is the same for an app that exists and a slug that does not, apart from the slug",
     targets: {
@@ -18052,6 +18820,7 @@ export const scenarios = plan({
   cloudAppsDashboardFormat: {
     fixtures: "actors",
     file: "cloud-apps-dashboard-format.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, the dashboard shows a new-format app's page in its own format from the app host's facts, while a today's-format app's page shows today's and asks the app host nothing",
     targets: {
@@ -18063,6 +18832,7 @@ export const scenarios = plan({
   cloudAppsTodayPageWithoutAppsPlatform: {
     fixtures: "actors",
     file: "cloud-apps-today-page-without-apps-platform.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud with the apps platform off, a member's today's-format app that is saved but never deployed opens its page asking the app host nothing, and nothing the page asks answers 404",
     targets: {
@@ -18076,6 +18846,7 @@ export const scenarios = plan({
   cloudAppsAddressTooLong: {
     fixtures: "actors",
     file: "cloud-apps-address-ready.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, an organisation whose app addresses would need a certificate name over 64 characters deploys a new-format app and is told its address failed, too long, with what to do, while a today's-format deploy's answer there carries no address",
     targets: {
@@ -18087,6 +18858,7 @@ export const scenarios = plan({
   selfHostAppsAddressReady: {
     fixtures: "actors",
     file: "self-host-apps-address-ready.spec.ts",
+    newFormat: true,
     appOrigin: true,
     title:
       "on self-host, a new-format app with no page is told its own address and that it is ready, in its deploy answer and in the app host's answer about it, the address answers, and a today's-format deploy's answer is unchanged",
@@ -18098,6 +18870,7 @@ export const scenarios = plan({
   },
   localAppsAddressReady: {
     file: "local-apps-address-ready.spec.ts",
+    newFormat: true,
     title:
       "on local, a new-format app with no page is told its own address and that it is ready, in its deploy answer and in the dashboard's answer about it, the address answers, and a today's-format deploy's answer is unchanged",
     targets: {
@@ -18109,6 +18882,7 @@ export const scenarios = plan({
   cloudAppsAddressReady: {
     fixtures: "actors",
     file: "cloud-apps-address-ready.spec.ts",
+    newFormat: true,
     title:
       "on Executor Cloud, five brand-new organisations each deploy a first app with no page: the deploy answer says pending or ready and is right, the app host's answer turns ready, and the address then answers from outside, timed from the deploy through DNS, TLS and the app's own answer",
     targets: {
@@ -18120,6 +18894,7 @@ export const scenarios = plan({
   selfHostAppsMcpAppsThroughPassThrough: {
     fixtures: "actors",
     file: "self-host-apps-mcp-apps-pass-through.spec.ts",
+    newFormat: true,
     title:
       "on self-host, a member in an app's audience who linked their Gmail reaches its MCP Apps tool, page and call through the pass-through, and the call returns the member's messages, by header or by organization path, while a member outside the audience, no credential and a today's-format app are refused",
     targets: {
@@ -18130,6 +18905,7 @@ export const scenarios = plan({
   },
   localAppsPageBuilds: {
     file: "local-apps-pages.spec.ts",
+    newFormat: true,
     title:
       "a new-format app's page build fails a deploy with Vite's own message, refuses a second package.json, and a page the deployer built is served as it is",
     targets: {
@@ -19429,6 +20205,7 @@ export const scenarios = plan({
   selfHostAccountRemovalStatements: {
     fixtures: "actors",
     file: "self-host-account-removal-statements.spec.ts",
+    newFormat: true,
     title:
       "on self-host removing an account no new-format app has linked makes the statements it made before the app platform, and one more: an indexed read of new-format links inside the removal's own transaction",
     targets: {

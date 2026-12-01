@@ -448,6 +448,11 @@ export interface McpDescription {
   readonly name: string;
   readonly version: string;
   readonly instructions: string | null;
+  /**
+   * The names of the tools the app registers itself (its toolkits), not those its parts list
+   * per member: a deploy warns when one of them is a name Executor lists for the app itself.
+   */
+  readonly ownTools?: ReadonlyArray<string> | undefined;
 }
 
 export interface ScheduledJobDescription {

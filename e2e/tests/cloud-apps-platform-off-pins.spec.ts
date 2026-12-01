@@ -13,7 +13,7 @@ import { authorizeAnswer } from "../support/authorize-answer.ts";
 import { Target } from "../support/platform.ts";
 import { targetHosts } from "../support/role-hosts.ts";
 
-const hostApps = "2.0.0-next.3";
+const hostApps = "2.0.0-next.4";
 
 const newFormatApp = [
   {

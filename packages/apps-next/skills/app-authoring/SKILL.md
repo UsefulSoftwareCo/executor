@@ -41,7 +41,7 @@ data.
 
 ```
 my-app/
-  package.json        dependencies: apps ("2.0.0-next.3"), effect ("4.1.6"), any other npm package
+  package.json        dependencies: apps ("2.0.0-next.4"), effect ("4.1.6"), any other npm package
   index.ts            exports the app's Layer: export const app = ...
   migrations/         0001_name.sql or 0001_name.ts, run in order at deploy
   skills/<name>/SKILL.md   optional skills the app's MCP server serves
@@ -50,12 +50,12 @@ my-app/
 
 Start from this skill's `samples/`: `package.json` is an app's manifest, and
 `tools.ts`, `data.ts`, `migrations/` and the rest are the pieces this guide
-quotes. Write `apps` as exactly `"2.0.0-next.3"`. `executor apps framework`
+quotes. Write `apps` as exactly `"2.0.0-next.4"`. `executor apps framework`
 prints the version for today's format (`defineApp`), not this one, and the
-deploy accepts `2.0.0-next.3`.
+deploy accepts `2.0.0-next.4`.
 
 `apps` 2 is on npm under the `next` tag. Install exactly this version:
-`npm install --save-exact apps@2.0.0-next.3 effect@4.1.6`. Never
+`npm install --save-exact apps@2.0.0-next.4 effect@4.1.6`. Never
 `apps@latest`, an unrelated earlier package, nor `beta`, today's format.
 
 The deploy installs and bundles the app and answers a build's errors, but it
@@ -132,7 +132,7 @@ does.
    workflow and lets the caller poll it. An app whose responses need longer
    to begin (a slow model behind it) declares its own limit,
    `Http.declare({ firstResponse: "5 minutes" })`, which the host holds to its
-   ceiling (10 minutes on a local or self-hosted Executor).
+   ceiling of 10 minutes.
 8. **A deploy ends open responses.** A deploy ends the app's calls still open
    5 seconds after it starts, so a long stream (a model's output, an export)
    is cut. Make it resumable (the client asks again from where it got to) or

@@ -527,7 +527,7 @@ const capabilities = (
               },
             ];
           }),
-          url: null,
+          url: `https://executor.test/accounts/${name}`,
         }),
       rejected: async (account) => {
         rejected.add(key(account));

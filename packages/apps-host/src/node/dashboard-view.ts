@@ -265,7 +265,7 @@ export const appsHostDashboard = (
                           code: app.code,
                           owner: version.owner,
                           createdAt: new Date(version.createdAt),
-                          fileCount: Math.max(1, version.files.length),
+                          fileCount: Math.max(1, version.fileCount),
                         }));
                       }),
                 ),

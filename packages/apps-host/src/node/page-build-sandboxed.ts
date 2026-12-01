@@ -78,6 +78,14 @@ type Platform = "linux" | "darwin";
 const KILLED = -9;
 
 const DISK_CHECK = "500 millis";
+const MEASURE_TRIES = 20;
+
+const cutShortByChange = (output: string) =>
+  output
+    .split("\n")
+    .some((line) =>
+      /(?:fts_read failed|failed to read file names).*No such file or directory$/u.test(line),
+    );
 
 interface DiskBudget {
   readonly stage: "install" | "build";
@@ -587,39 +595,63 @@ export const sandboxedPageBuilder = (
         );
       };
 
+      const measuredWhole = <A extends { readonly changed: boolean }>(
+        once: Effect.Effect<A>,
+        tries = MEASURE_TRIES,
+      ): Effect.Effect<A> =>
+        once.pipe(
+          Effect.flatMap((measured) =>
+            measured.changed && tries > 1
+              ? measuredWhole(once, tries - 1)
+              : Effect.succeed(measured),
+          ),
+        );
+
       const filesOf = (directory: string) =>
-        capture("/usr/bin/find", [directory, "-xdev", "-print0"], {
-          PATH: "/usr/bin:/bin",
-        }).pipe(Effect.map(Option.map(({ output }) => output.split("\0").length - 1)));
+        measuredWhole(
+          capture("/usr/bin/find", [directory, "-xdev", "-print0"], {
+            PATH: "/usr/bin:/bin",
+          }).pipe(
+            Effect.map((listed) => ({
+              changed: Option.isSome(listed) && cutShortByChange(listed.value.output),
+              listed,
+            })),
+          ),
+        ).pipe(
+          Effect.map(({ changed, listed }) =>
+            changed
+              ? Option.none<number>()
+              : Option.map(listed, ({ output }) => output.split("\0").length - 1),
+          ),
+        );
 
       const measuredOnce = (directory: string) =>
         capture("/usr/bin/du", ["-sk", directory], { PATH: "/usr/bin:/bin" }).pipe(
-          Effect.map((listed): { readonly kilobytes?: number; readonly why: string } => {
-            if (Option.isNone(listed)) return { why: "du did not answer" };
-            const output = listed.value.output;
-            const odd = output
-              .split("\n")
-              .find(
-                (line) =>
-                  line !== "" &&
-                  !/^\d+\s/u.test(line) &&
-                  !line.endsWith("No such file or directory"),
-              );
-            if (odd !== undefined) return { why: odd.trim() };
-            const kilobytes = /^(\d+)\s/mu.exec(output)?.[1];
-            return kilobytes === undefined
-              ? { why: "du printed no total" }
-              : { kilobytes: Number(kilobytes), why: "" };
-          }),
-        );
-      const kilobytesOf = (directory: string) =>
-        measuredOnce(directory).pipe(
-          Effect.flatMap((first) =>
-            first.kilobytes !== undefined
-              ? Effect.succeed(first)
-              : Effect.sleep("100 millis").pipe(Effect.andThen(measuredOnce(directory))),
+          Effect.map(
+            (
+              listed,
+            ): { readonly kilobytes?: number; readonly why: string; readonly changed: boolean } => {
+              if (Option.isNone(listed)) return { why: "du did not answer", changed: false };
+              const output = listed.value.output;
+              const odd = output
+                .split("\n")
+                .find(
+                  (line) =>
+                    line !== "" &&
+                    !/^\d+\s/u.test(line) &&
+                    !line.endsWith("No such file or directory"),
+                );
+              if (odd !== undefined) return { why: odd.trim(), changed: false };
+              const kilobytes = /^(\d+)\s/mu.exec(output)?.[1];
+              if (kilobytes !== undefined)
+                return { kilobytes: Number(kilobytes), why: "", changed: false };
+              return cutShortByChange(output)
+                ? { why: "the directory kept changing while du measured it", changed: true }
+                : { why: "du printed no total", changed: false };
+            },
           ),
         );
+      const kilobytesOf = (directory: string) => measuredWhole(measuredOnce(directory));
 
       const diskProblem = (root: string, disk: DiskBudget) =>
         Effect.gen(function* () {

@@ -9,6 +9,16 @@ export const sandboxedPageBuildScenarios = {
     "localAppsSandboxedPageBuildDiskLimit",
     "localAppsSandboxedPageBuildDetachedMemory",
     "localAppsPageBuildIsolation",
+    "localAppsPageBuildHangHoldsOutput",
+    "localAppsPageBuildHangIgnoresStop",
+    "localAppsPageInstallHang",
+    "localAppsPageBuildMeasuredWhileChanging",
   ],
-  "self-host": ["selfHostAppsRecordsPageBuild", "selfHostAppsPageBuildConfined"],
+  "self-host": [
+    "selfHostAppsRecordsPageBuild",
+    "selfHostAppsPageBuildConfined",
+    "selfHostAppsPageBuildHangHoldsOutput",
+    "selfHostAppsPageBuildHangIgnoresStop",
+    "selfHostAppsPageInstallHang",
+  ],
 } as const;

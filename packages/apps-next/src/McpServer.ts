@@ -20,6 +20,7 @@ import { McpSchema, McpServer as Base } from "effect/ai";
 import type { McpProtocol, Tool } from "effect/ai";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { CALL_HEADER } from "./contract.ts";
+import * as Accounts from "./Accounts.ts";
 import * as Parts from "./Parts.ts";
 import { residentContext } from "./internal/resident.ts";
 import * as Events from "./internal/events.ts";
@@ -541,7 +542,14 @@ const recorder = (recorded: Array<Recorded>): Service => {
     get tools() {
       return of("tool");
     },
-    addTool: (options: Parameters<Service["addTool"]>[0]) => record({ kind: "tool", options }),
+    addTool: (options: Parameters<Service["addTool"]>[0]) =>
+      Effect.andThen(
+        Effect.sync(() => {
+          if (!declarations.tools.includes(options.tool.name))
+            declarations.tools.push(options.tool.name);
+        }),
+        record({ kind: "tool", options }),
+      ),
     callTool: () => unsupported("callTool"),
     get resources() {
       return of("resource");
@@ -888,7 +896,73 @@ const neverServed = Effect.fail(new McpSchema.InternalError({ message: "Never se
 const hidden = (name: string) => new McpSchema.Tool({ name, inputSchema: { type: "object" } });
 
 /** Every path an MCP server in this bundle is mounted at, for `describe()`. */
-export const declarations: { readonly paths: Array<string> } = { paths: [] };
+export const declarations: { readonly paths: Array<string>; readonly tools: Array<string> } = {
+  paths: [],
+  tools: [],
+};
+
+/**
+ * The tool a member is listed in place of the tools an account they have not linked would
+ * give them. It answers the secure link where they link it, and goes away once they have.
+ */
+export const CONNECT_TOOL = "connect" as const;
+
+const accountsNamed = (unlinked: ReadonlyArray<Accounts.Unlinked>) =>
+  unlinked.map((account) => account.name).join(", ");
+
+const connectTool = (
+  unlinked: ReadonlyArray<Accounts.Unlinked>,
+  app: string,
+  about: string | undefined,
+) => {
+  const describedApp = about === undefined || about.trim() === "" ? "" : ` ${about.trim()}`;
+  const single = unlinked.length === 1 ? unlinked[0] : undefined;
+  return new McpSchema.Tool({
+    name: CONNECT_TOOL,
+    description:
+      single !== undefined
+        ? `Connect your own ${single.name} account to ${app}. Until you do, ${app}'s tools that act as you are not listed.${describedApp} Calling this returns a secure link where you connect the account yourself; no credential passes through this call.`
+        : `Connect one of your own accounts to ${app}: ${accountsNamed(unlinked)}. Until you do, ${app}'s tools that act as you through it are not listed.${describedApp} Calling this with the account's name returns a secure link where you connect it yourself; no credential passes through this call.`,
+    inputSchema: (single !== undefined
+      ? { type: "object", properties: {} }
+      : {
+          type: "object",
+          properties: {
+            account: { type: "string", enum: unlinked.map((account) => account.name) },
+          },
+          required: ["account"],
+        }) as McpSchema.Tool["inputSchema"],
+    annotations: { readOnlyHint: true },
+  });
+};
+
+const connectAnswer = (
+  unlinked: ReadonlyArray<Accounts.Unlinked>,
+  app: string,
+  args: Readonly<Record<string, unknown>>,
+) => {
+  const wanted =
+    unlinked.length === 1 ? unlinked[0] : unlinked.find((account) => account.name === args.account);
+  if (wanted === undefined)
+    return McpSchema.CallToolResult.make({
+      isError: true,
+      content: [
+        McpSchema.TextContent.make({
+          type: "text",
+          text: `${typeof args.account === "string" ? args.account : "That"} is not an account ${app} still needs connected`,
+        }),
+      ],
+    });
+  return McpSchema.CallToolResult.make({
+    content: [
+      McpSchema.TextContent.make({
+        type: "text",
+        text: `Open this link to connect your ${wanted.name} account to ${app}: ${wanted.url}. Once it is connected, this app's tools that act as you are listed.`,
+      }),
+    ],
+    structuredContent: { account: wanted.name, url: wanted.url },
+  });
+};
 
 /**
  * Effect's `layerHttpRequestScoped`, serving the catalogs registered with
@@ -960,7 +1034,17 @@ export const layerHttpRequestScoped = <
               entry.kind === "prompt" ? [entry.options.prompt.name] : [],
             ),
           );
-          const listsTools = entries.length > 0 && method === "tools/list";
+          const declaresUserAccounts = Accounts.declarations.some(
+            (declaration) => declaration.owner === "user",
+          );
+          const listsTools =
+            (entries.length > 0 || declaresUserAccounts) && method === "tools/list";
+          const connectingApp =
+            (options as { readonly title?: string | undefined }).title ?? options.name;
+          const connectNow =
+            declaresUserAccounts && method === "tools/call" && name === CONNECT_TOOL
+              ? yield* Accounts.callerUnlinked
+              : [];
           const callContext = decodeCallContext(request.headers[CALL_HEADER] ?? "");
           const executorListing = Option.match(callContext, {
             onNone: () => false,
@@ -993,11 +1077,13 @@ export const layerHttpRequestScoped = <
             templates?: ReadonlyArray<McpSchema.ResourceTemplate>;
             skills?: ReadonlyArray<Base.SkillOptions>;
             unavailable?: ReadonlyArray<UnavailablePart>;
+            unlinked?: ReadonlyArray<Accounts.Unlinked>;
           } = {};
           let skillRefusal: McpSchema.InternalError | undefined;
           const lister = Base.visibility(() =>
             Effect.gen(function* () {
               if (listsTools) {
+                if (declaresUserAccounts) found.unlinked = yield* Accounts.callerUnlinked;
                 const listed = yield* Effect.forEach(entries, (entry, index) =>
                   entry.list.pipe(
                     defectAsFailure("tool", entry.name ?? `catalog-${index + 1}`),
@@ -1077,8 +1163,19 @@ export const layerHttpRequestScoped = <
           ) =>
             Effect.gen(function* () {
               const server = yield* Base.McpServer;
-              yield* replay(server, replayed);
-              let served = replayed.some((entry) => entry.kind === "tool");
+              const connecting =
+                listing !== undefined && (found.unlinked?.length ?? 0) > 0
+                  ? (found.unlinked ?? [])
+                  : connectNow;
+              const shown =
+                connecting.length > 0
+                  ? replayed.filter(
+                      (entry) =>
+                        !(entry.kind === "tool" && entry.options.tool.name === CONNECT_TOOL),
+                    )
+                  : replayed;
+              yield* replay(server, shown);
+              let served = shown.some((entry) => entry.kind === "tool");
               const register = (options: Parameters<Service["addTool"]>[0]) =>
                 Effect.andThen(
                   server.addTool(options),
@@ -1096,7 +1193,11 @@ export const layerHttpRequestScoped = <
               const markers =
                 listing !== undefined && marksUnavailableParts ? (found.unavailable ?? []) : [];
               if (listing !== undefined) {
-                const taken = new Set([...recordedTools, ...markers.map(markerName)]);
+                const taken = new Set([
+                  ...recordedTools,
+                  ...markers.map(markerName),
+                  ...(connecting.length > 0 ? [CONNECT_TOOL] : []),
+                ]);
                 for (const listedTool of listing.tools) {
                   const tool = withoutUnavailableMeta(listedTool);
                   if (taken.has(tool.name)) {
@@ -1113,6 +1214,27 @@ export const layerHttpRequestScoped = <
                   });
                 }
               }
+              if (listing !== undefined && connecting.length > 0)
+                yield* register({
+                  tool: connectTool(connecting, connectingApp, options.instructions),
+                  annotations: Context.empty(),
+                  handle: () => neverServed,
+                });
+              if (connectNow.length > 0)
+                yield* register({
+                  tool: connectTool(connectNow, connectingApp, options.instructions),
+                  annotations: Context.empty(),
+                  handle: () =>
+                    Effect.succeed(
+                      connectAnswer(
+                        connectNow,
+                        connectingApp,
+                        Predicate.isReadonlyObject(params.arguments)
+                          ? (params.arguments as Readonly<Record<string, unknown>>)
+                          : {},
+                      ),
+                    ),
+                });
               for (const part of markers)
                 yield* register({
                   tool: new McpSchema.Tool({
@@ -1128,7 +1250,8 @@ export const layerHttpRequestScoped = <
                 entries.length > 0 &&
                 method === "tools/call" &&
                 name !== "" &&
-                !recordedTools.has(name)
+                !recordedTools.has(name) &&
+                connectNow.length === 0
               ) {
                 const args = Predicate.isReadonlyObject(params.arguments)
                   ? (params.arguments as Readonly<Record<string, unknown>>)

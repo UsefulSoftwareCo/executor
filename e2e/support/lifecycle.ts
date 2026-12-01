@@ -153,13 +153,17 @@ export const installScenarioLifecycle = () =>
             const catalogs = yield* Config.NonEmptyString("E2E_PUBLIC_CATALOGS").pipe(
               Config.option,
             );
+            const planned =
+              plan?.newFormat === true
+                ? { EXECUTOR_APPS_PLATFORM: "true", ...plan.serverEnvironment }
+                : plan?.serverEnvironment;
             const serverEnvironment =
               plan?.catalog === "new-format" && Option.isSome(catalogs)
                 ? {
-                    ...plan.serverEnvironment,
+                    ...planned,
                     EXECUTOR_CATALOG_URL: `${catalogs.value}/catalog/${newFormatCatalogIndex}`,
                   }
-                : plan?.serverEnvironment;
+                : planned;
             const target = yield* plan?.fixtures === "cli"
               ? prepareScenario(base, context.task.name)
               : startScenario(base, context.task.name, undefined, serverEnvironment);

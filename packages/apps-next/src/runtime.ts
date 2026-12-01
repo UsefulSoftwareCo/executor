@@ -592,7 +592,10 @@ const describeApp = async (appLayer: AppLayer, build: AppBuild): Promise<AppDesc
     return {
       ...base,
       events: Events.described(),
-      mcp,
+      mcp:
+        mcp === null || McpServer.declarations.tools.length === 0
+          ? mcp
+          : { ...mcp, ownTools: [...McpServer.declarations.tools] },
       scheduledJobs: jobs,
       workflows,
       unknownReason: null,

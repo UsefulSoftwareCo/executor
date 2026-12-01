@@ -11,6 +11,13 @@ export const KeptVersion = Schema.Struct({
 });
 export type KeptVersion = typeof KeptVersion.Type;
 
+export interface ListedVersion {
+  readonly id: string;
+  readonly owner: string;
+  readonly createdAt: number;
+  readonly fileCount: number;
+}
+
 export class VersionStoreError extends Schema.TaggedError<VersionStoreError>()(
   "VersionStoreError",
   { message: Schema.String },
@@ -22,7 +29,7 @@ export class VersionStore extends Context.Service<
   VersionStore,
   {
     readonly record: (app: string, version: KeptVersion) => Effect.Effect<void, VersionStoreError>;
-    readonly list: (app: string) => Effect.Effect<ReadonlyArray<KeptVersion>, VersionStoreError>;
+    readonly list: (app: string) => Effect.Effect<ReadonlyArray<ListedVersion>, VersionStoreError>;
     readonly read: (
       app: string,
       version: string,
@@ -50,7 +57,7 @@ export const localVersionStore = (
           : Effect.fail(new VersionStoreError({ message: `${id} is not an id.` }));
       const appDirectory = (app: string) =>
         Effect.map(checked(app), (id) => path.join(directory, id));
-      const list = (app: string) =>
+      const kept = (app: string) =>
         Effect.gen(function* () {
           const base = yield* appDirectory(app);
           if (!(yield* fs.exists(base))) return [];
@@ -72,11 +79,19 @@ export const localVersionStore = (
             const id = yield* checked(version.id);
             yield* fs.makeDirectory(base, { recursive: true });
             yield* fs.writeFileString(path.join(base, `${id}.json`), JSON.stringify(version));
-            const older = (yield* list(app)).slice(KEPT_VERSIONS);
+            const older = (yield* kept(app)).slice(KEPT_VERSIONS);
             for (const old of older)
               yield* fs.remove(path.join(base, `${old.id}.json`), { force: true });
           }).pipe(Effect.catchTag("PlatformError", (error) => Effect.fail(failed(error)))),
-        list,
+        list: (app) =>
+          Effect.map(kept(app), (versions) =>
+            versions.map((version) => ({
+              id: version.id,
+              owner: version.owner,
+              createdAt: version.createdAt,
+              fileCount: version.files.length,
+            })),
+          ),
         read: (app, version) =>
           Effect.gen(function* () {
             const target = path.join(yield* appDirectory(app), `${yield* checked(version)}.json`);

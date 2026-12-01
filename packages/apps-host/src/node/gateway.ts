@@ -700,7 +700,6 @@ export const appsHostBackend = <E extends Error>(
       readonly tools: ReadonlyArray<McpTool>;
       readonly listing: ToolSearchListing;
       readonly digest: string | undefined;
-      readonly unlinkedAccounts?: MemberList["unlinkedAccounts"];
       readonly listedTotal?: number | null;
       readonly unavailable?: MemberList["unavailable"];
       readonly instructions?: string | null;
@@ -1426,9 +1425,6 @@ export const appsHostBackend = <E extends Error>(
           version: VersionId.make(deployment.id),
           accounts: noAccounts,
           routers: [],
-          ...(listed.unlinkedAccounts === undefined
-            ? {}
-            : { unlinkedAccounts: listed.unlinkedAccounts }),
           ...(listed.listedTotal === undefined || listed.listedTotal === null
             ? {}
             : { partialList: { listed: listed.listedTotal, held: listed.tools.length } }),

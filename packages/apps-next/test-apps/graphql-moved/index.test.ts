@@ -48,6 +48,7 @@ it.effect("a part moved to another endpoint lists that endpoint's fields, not th
     });
     expect((yield* before.listTools({ as: "u1" })).map((tool) => tool.name)).toEqual([
       "library.query_oldBooks",
+      "connect",
     ]);
     const after = yield* Testing.make(appAt("https://new.example/graphql"), {
       database,
@@ -55,6 +56,7 @@ it.effect("a part moved to another endpoint lists that endpoint's fields, not th
     });
     expect((yield* after.listTools({ as: "u1" })).map((tool) => tool.name)).toEqual([
       "library.query_newBooks",
+      "connect",
     ]);
   }).pipe(Effect.scoped),
 );
@@ -102,7 +104,10 @@ it.effect(
       expect(
         [first, second],
         "each listing's fields are its own account's, whichever account the slot gave it",
-      ).toEqual([["flip.query_shelfA"], ["flip.query_shelfB"]]);
+      ).toEqual([
+        ["flip.query_shelfA", "connect"],
+        ["flip.query_shelfB", "connect"],
+      ]);
     }).pipe(Effect.scoped),
 );
 

@@ -30,7 +30,7 @@ export const skillsCatalogApp = () => [
       name: "skills-catalog",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   {
@@ -74,7 +74,7 @@ export const githubSkillsApp = (options: { readonly api: string; readonly perMem
       name: "github-skills",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   { path: "skills/house/SKILL.md", content: houseSkill },
@@ -117,7 +117,7 @@ export const heldSkillApp = (options: { readonly label: string; readonly gate?: 
       name: "held-skill",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   {

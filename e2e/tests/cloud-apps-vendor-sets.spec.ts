@@ -45,7 +45,7 @@ export const app = McpServer.toolkit(Tools).pipe(
         name: "vendor-sets",
         private: true,
         type: "module",
-        dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+        dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
       },
       null,
       2,

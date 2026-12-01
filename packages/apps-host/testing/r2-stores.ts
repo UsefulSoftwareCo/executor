@@ -27,6 +27,7 @@ const memoryBucket = () => {
     }
   >();
   let clock = 0;
+  let bodyBytesRead = 0;
   const bucket: R2BucketLike = {
     get: async (key) => {
       const found = objects.get(key);
@@ -35,8 +36,14 @@ const memoryBucket = () => {
         key,
         uploaded: found.uploaded,
         customMetadata: found.customMetadata,
-        text: async () => new TextDecoder().decode(found.bytes),
-        arrayBuffer: async () => found.bytes.slice().buffer,
+        text: async () => {
+          bodyBytesRead += found.bytes.byteLength;
+          return new TextDecoder().decode(found.bytes);
+        },
+        arrayBuffer: async () => {
+          bodyBytesRead += found.bytes.byteLength;
+          return found.bytes.slice().buffer;
+        },
       };
     },
     head: async (key) => {
@@ -56,7 +63,7 @@ const memoryBucket = () => {
     delete: async (keys) => {
       for (const key of typeof keys === "string" ? [keys] : keys) objects.delete(key);
     },
-    list: async ({ prefix, delimiter, cursor }) => {
+    list: async ({ prefix, delimiter, cursor, include }) => {
       const matching = [...objects.keys()].filter((key) => key.startsWith(prefix)).sort();
       const entries =
         delimiter === undefined
@@ -85,6 +92,9 @@ const memoryBucket = () => {
                   key: entry.object,
                   uploaded: objects.get(entry.object)?.uploaded ?? new Date(0),
                   size: objects.get(entry.object)?.bytes.byteLength ?? 0,
+                  ...(include?.includes("customMetadata") === true
+                    ? { customMetadata: objects.get(entry.object)?.customMetadata }
+                    : {}),
                 },
               ]
             : [],
@@ -97,7 +107,11 @@ const memoryBucket = () => {
       };
     },
   };
-  return { bucket, keys: () => [...objects.keys()].sort() };
+  return {
+    bucket,
+    keys: () => [...objects.keys()].sort(),
+    bodyBytesRead: () => bodyBytesRead,
+  };
 };
 
 const page = (
@@ -272,6 +286,46 @@ const versions = Effect.gen(function* () {
   };
 }).pipe(Effect.provide(r2VersionStore(memoryBucket().bucket)));
 
+const VERSION_SOURCE_BYTES = 256 * 1024;
+
+const versionReads = Effect.gen(function* () {
+  const { bucket, bodyBytesRead } = memoryBucket();
+  const store = r2VersionStore(bucket);
+  const version = (index: number): KeptVersion => ({
+    id: `v${index}`,
+    owner: "org_one",
+    build: `bld_v${index}`,
+    sourceCommit: null,
+    createdAt: index,
+    files: [{ path: "index.ts", content: "x".repeat(VERSION_SOURCE_BYTES) }],
+  });
+  const readByOneRecord = (index: number) =>
+    Effect.gen(function* () {
+      const before = bodyBytesRead();
+      const versions = yield* VersionStore;
+      yield* versions.record("app_one", version(index));
+      return bodyBytesRead() - before;
+    }).pipe(Effect.provide(store));
+  for (let index = 0; index < 10; index += 1) yield* readByOneRecord(index);
+  const withTenKept = yield* readByOneRecord(10);
+  for (let index = 11; index < 50; index += 1) yield* readByOneRecord(index);
+  const withFiftyKept = yield* readByOneRecord(50);
+  const beforeListing = bodyBytesRead();
+  const listed = yield* Effect.gen(function* () {
+    const versions = yield* VersionStore;
+    return yield* versions.list("app_one");
+  }).pipe(Effect.provide(store));
+  return {
+    withTenKept,
+    withFiftyKept,
+    listing: {
+      bytesRead: bodyBytesRead() - beforeListing,
+      kept: listed.length,
+      newest: listed[0] ?? null,
+    },
+  };
+});
+
 const control = Effect.gen(function* () {
   const { bucket } = memoryBucket();
   const vendor = r2VendorStore(bucket, platformVendorOwner);
@@ -347,6 +401,7 @@ const observed = await Effect.runPromise(
     pageRewritten,
     pagePaths,
     versions,
+    versionReads,
     control,
     platformSets,
   }),

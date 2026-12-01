@@ -126,7 +126,7 @@ layer(TestLive, { excludeTestServices: true })("Local records of a defect", (it)
                     name: "broken-route",
                     private: true,
                     type: "module",
-                    dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+                    dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
                   }),
                 },
                 { path: "index.ts", content: brokenApp },

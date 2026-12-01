@@ -8,7 +8,8 @@ export interface DeployWarning {
     | "PageBuildWarning"
     | "PageFilesNotPublic"
     | "UnknownMigrations"
-    | "PartUnavailable";
+    | "PartUnavailable"
+    | "ConnectReserved";
   readonly message: string;
 }
 

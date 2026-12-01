@@ -6,7 +6,7 @@ import { Evidence } from "../support/evidence.ts";
 import { Target } from "../support/platform.ts";
 import { scenarios } from "../test-plan.ts";
 
-const manifest = (apps = "2.0.0-next.3") => ({
+const manifest = (apps = "2.0.0-next.4") => ({
   path: "package.json",
   content: JSON.stringify({
     name: "locked",
@@ -41,7 +41,7 @@ const bunLockPinning = (version: string) => ({
   content: `{
   "lockfileVersion": 1,
   "workspaces": {
-    "": { "name": "locked", "dependencies": { "apps": "2.0.0-next.3", "effect": "4.1.6" } },
+    "": { "name": "locked", "dependencies": { "apps": "2.0.0-next.4", "effect": "4.1.6" } },
   },
   "packages": {
     "effect": ["effect@${version}", "", {}, "sha512-x"],

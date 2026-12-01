@@ -171,6 +171,8 @@ type Route =
 
 const segment = /^[A-Za-z0-9_-]+$/u;
 
+export const buildOwnerHeader = "x-executor-build-owner";
+
 export const HostPaths = {
   build: (build: string) => `/builds/${encodeURIComponent(build)}`,
   pageVendor: (file: string) => `/page-vendor/${file}`,

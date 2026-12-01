@@ -14,7 +14,7 @@ const manifest = (effect: boolean) => ({
     name: "limited",
     private: true,
     type: "module",
-    dependencies: effect ? { apps: "2.0.0-next.3", effect: "4.1.6" } : { apps: "2.0.0-next.3" },
+    dependencies: effect ? { apps: "2.0.0-next.4", effect: "4.1.6" } : { apps: "2.0.0-next.4" },
   }),
 });
 

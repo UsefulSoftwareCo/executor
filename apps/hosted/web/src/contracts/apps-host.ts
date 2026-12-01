@@ -1,5 +1,6 @@
 import { Data } from "effect";
 import { Atom, AtomHttpApi } from "effect/reactivity";
+import { hydrated } from "@executor-js/ui/contracts/http";
 import type { AppId } from "@executor-js/sdk";
 import type { OrganizationReference } from "@executor-js/hosted-server/organization";
 import {
@@ -46,9 +47,11 @@ class TraceKey extends Data.Class<{
 export const runControlKeys = (app: AppId) => ({ runs: [app] });
 
 const facts = Atom.family((key: AppKey) =>
-  AppsHostClient.query("appHost", "facts", {
-    params: { organization: key.organization, app: key.app },
-  }),
+  AppsHostClient.query(
+    "appHost",
+    "facts",
+    hydrated({ params: { organization: key.organization, app: key.app } }),
+  ),
 );
 export const appHostFactsAtom = (key: ConstructorParameters<typeof AppKey>[0]) =>
   facts(new AppKey(key));
@@ -59,11 +62,13 @@ export const appsWaitingForSetupAtom = Atom.family((organization: OrganizationRe
 
 const runs = Atom.family((key: RunsKey) =>
   RecordsClient.query("appRuns", "list", {
-    params: { organization: key.organization, app: key.app },
-    query: {
-      ...(key.caller === undefined ? {} : { caller: key.caller }),
-      ...(key.forUser === undefined ? {} : { forUser: key.forUser }),
-    },
+    ...hydrated({
+      params: { organization: key.organization, app: key.app },
+      query: {
+        ...(key.caller === undefined ? {} : { caller: key.caller }),
+        ...(key.forUser === undefined ? {} : { forUser: key.forUser }),
+      },
+    }),
     reactivityKeys: runControlKeys(key.app),
   }),
 );
@@ -86,10 +91,11 @@ export const hostedCancelRunAtom = RecordsClient.mutation("appRuns", "cancel");
 export const hostedRerunRunAtom = RecordsClient.mutation("appRuns", "rerun");
 
 const calls = Atom.family((key: AppKey) =>
-  RecordsClient.query("appRecords", "calls", {
-    params: { organization: key.organization, app: key.app },
-    query: {},
-  }),
+  RecordsClient.query(
+    "appRecords",
+    "calls",
+    hydrated({ params: { organization: key.organization, app: key.app }, query: {} }),
+  ),
 );
 export const hostedCallsAtom = (key: ConstructorParameters<typeof AppKey>[0]) =>
   calls(new AppKey(key));
@@ -112,13 +118,13 @@ export class AppPagesClient extends AtomHttpApi.Service<AppPagesClient>()("Hoste
 export const appPageKeys = (app: string) => ({ appPages: [app] });
 export const hostedAppAccountsAtom = Atom.family((app: AppId) =>
   AppPagesClient.query("appPages", "accounts", {
-    params: { app },
+    ...hydrated({ params: { app } }),
     reactivityKeys: appPageKeys(app),
   }),
 );
 export const hostedAppSettingsAtom = Atom.family((app: AppId) =>
   AppPagesClient.query("appPages", "settings", {
-    params: { app },
+    ...hydrated({ params: { app } }),
     reactivityKeys: appPageKeys(app),
   }),
 );

@@ -58,7 +58,7 @@ const burnApp = [
       name: "burns-cpu",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   {
@@ -114,7 +114,7 @@ const cronBurnApp = [
       name: "burns-on-a-schedule",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   {

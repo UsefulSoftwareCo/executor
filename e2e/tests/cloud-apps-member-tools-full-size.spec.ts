@@ -151,9 +151,9 @@ layer(HostedLive, { excludeTestServices: true })("Cloud member tools at full siz
             "A's tool is not in B's list",
           ).not.toContain(path);
           expect(
-            cAll.items.map((item) => item.path),
-            "C, unlinked: only the app's ping",
-          ).toEqual([pathOf("ping")]);
+            cAll.items.map((item) => item.path).toSorted(),
+            "C, unlinked: the app's ping, and connect in place of the account's tools",
+          ).toEqual([pathOf("connect"), pathOf("ping")].toSorted());
           expect(cAll.remaining).toBe(0);
 
           expect(

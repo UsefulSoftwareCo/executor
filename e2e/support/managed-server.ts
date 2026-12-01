@@ -178,7 +178,7 @@ export const startManagedServer = (
           }
         : {}),
       EXECUTOR_ENVIRONMENT: "e2e",
-      EXECUTOR_APPS_PLATFORM: process.env.E2E_APPS_PLATFORM === "off" ? "false" : "true",
+      EXECUTOR_APPS_PLATFORM: process.env.E2E_APPS_PLATFORM === "on" ? "true" : "false",
       EXECUTOR_BUILD_VERSION: target.metadata.commit,
       EXECUTOR_WORKER_BUNDLE: path.resolve(".local/test-runtime/host.json"),
       ...(Option.isSome(releasedSelfHost)

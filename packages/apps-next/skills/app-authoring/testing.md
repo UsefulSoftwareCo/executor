@@ -9,7 +9,7 @@ bun add -d @effect/vitest@4.1.6 vitest@5.0.1 @effect/sql-sqlite-node@4.1.6
 ```
 
 `apps/testing` comes with `apps` itself, installed as SKILL.md says
-(`npm install --save-exact apps@2.0.0-next.3 effect@4.1.6`).
+(`npm install --save-exact apps@2.0.0-next.4 effect@4.1.6`).
 
 <!-- sample: samples/testing.ts#testing -->
 

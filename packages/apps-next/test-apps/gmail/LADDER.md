@@ -276,7 +276,7 @@ export const Mcp = McpServer.toolkit(MailTools).pipe(
   "private": true,
   "type": "module",
   "dependencies": {
-    "apps": "2.0.0-next.3",
+    "apps": "2.0.0-next.4",
     "effect": "4.1.6"
   }
 }
@@ -2011,7 +2011,7 @@ export const commandFor = (event: KeyboardEvent): Command | undefined => {
    "type": "module",
    "dependencies": {
 +    "@effect/atom-react": "4.1.6",
-     "apps": "2.0.0-next.3",
+     "apps": "2.0.0-next.4",
 -    "effect": "4.1.6"
 +    "effect": "4.1.6",
 +    "react": "19.2.0",

@@ -86,21 +86,44 @@ layer(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer), { excludeTestSe
     );
 
     it.effect(
-      "a failing source fails the skills request alone, and the app's tools keep working",
+      "a failing source fails the skills request alone, and the app's tools keep working, beside connect for the github account the app declares and the member has not linked, which the failure does not add",
       () =>
         Effect.gen(function* () {
           const github = yield* githubStandIn();
           const app = yield* skillsApp(github, "with-tools");
           const ada = yield* app.as("ada");
+          const named = Effect.map(ada.tools, (listed) =>
+            listed.tools.map((tool) => tool.name).toSorted(),
+          );
+          expect(yield* named, "connect is listed before any source fails").toEqual([
+            "connect",
+            "note",
+          ]);
           yield* github.failWith(503);
           const failed = yield* Effect.result(ada.list);
           expect(failed._tag).toBe("Failure");
           expect(JSON.stringify(failed)).not.toContain("down");
-          expect((yield* ada.tools).tools.map((tool) => tool.name)).toEqual(["note"]);
+          expect(yield* named, "and the failure lists nothing more").toEqual(["connect", "note"]);
+          const linking = yield* ada.call("connect", {});
+          expect(
+            linking.structuredContent,
+            "connect names the declared account and the link where the member links it",
+          ).toMatchObject({ account: "github", url: expect.stringMatching(/^https?:\/\//u) });
           const noted = yield* ada.call("note", { text: "hi" });
           expect(noted.structuredContent).toBe("noted: hi");
           yield* github.failWith(null);
           expect((yield* ada.list).skills).toHaveLength(2);
+        }).pipe(Effect.scoped),
+    );
+    it.effect(
+      "a member who linked the app's github account is listed no connect, even while a source fails",
+      () =>
+        Effect.gen(function* () {
+          const github = yield* githubStandIn();
+          const app = yield* skillsApp(github, "with-tools", { "github:ada": "member-token" });
+          const ada = yield* app.as("ada");
+          yield* github.failWith(503);
+          expect((yield* ada.tools).tools.map((tool) => tool.name)).toEqual(["note"]);
         }).pipe(Effect.scoped),
     );
     it.effect("a request Effect refuses reads nothing from GitHub", () =>

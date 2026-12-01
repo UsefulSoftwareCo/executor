@@ -378,8 +378,9 @@ export const app = Layer.mergeAll(Linear).pipe(
   - An HTTP failure says only its kind (`unauthorized`, `forbidden`, `rate_limited`,
     `unavailable`, `rejected`).
   - A request that takes longer than 30 seconds is `unavailable`.
-  - A member who has not linked the account sees none of the part's tools, and a call answers
-    `NotLinked`, with the page where the account is linked.
+  - A member who has not linked the account sees none of the part's tools: the app lists its
+    `connect` tool in their place (accounts.md, "What an agent sees before a member links"), and
+    a call by name answers `NotLinked`, with the page where the account is linked.
   - A member whose account needs reconnecting sees the part as unavailable, with the kind
     `needs-reconnection`, rather than its kept tools.
 

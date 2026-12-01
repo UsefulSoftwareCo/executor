@@ -1,6 +1,6 @@
 {
- "version": "2.0.0-next.3",
- "digest": "1a0d8b82539c20661f33f289a2517ef498080b5f31d7cd19ee0bb204d9ec9dbb",
+ "version": "2.0.0-next.4",
+ "digest": "b53a53b2c0ff0810c80785096869aa3cde70f716bf122a5802c8db8bb3b6f894",
  "entries": [
   {
    "symbol": "apps.Access.AccessDeclaration",
@@ -99,6 +99,21 @@
    ]
   },
   {
+   "symbol": "apps.Accounts.accountsReadBy",
+   "kind": "function",
+   "summary": "The member accounts `effect` reads (a `user` slot's `mine`, `of` or `pick`), by declared name,\nwith what it answers. A part runs the `http` it is given through this to learn which accounts\nits calls use, however the author composed the client from them.",
+   "signatures": [
+    "<A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<{ readonly value: A; readonly accounts: ReadonlyArray<string>; }, E, R>"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
    "symbol": "apps.Accounts.AccountUnavailable",
    "kind": "class",
    "summary": "Executor could not answer: not running under Executor, or a host failure.",
@@ -123,6 +138,22 @@
    "source": "packages/apps-next/src/Accounts.ts",
    "related": [
     "apps.Accounts.Account"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.callerUnlinked",
+   "kind": "value",
+   "summary": "The `user` accounts the app declares that the current caller has not linked, each with the\nsecure link where they link it themselves: one question to Executor per account. None when\nnobody is signed in, the app declares none, or Executor cannot say.",
+   "signatures": [],
+   "definition": "const callerUnlinked: Effect.Effect<readonly Unlinked[], never, never>",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [
+    "apps.Accounts.Unlinked"
    ],
    "examples": [
     "template"
@@ -403,6 +434,20 @@
    ]
   },
   {
+   "symbol": "apps.Accounts.Unlinked",
+   "kind": "type",
+   "summary": "A member account the current caller has not linked, with Executor's link for linking it.",
+   "signatures": [],
+   "definition": "export interface Unlinked {\n  readonly name: string;\n  readonly url: string;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
    "symbol": "apps.Accounts.UserAccount",
    "kind": "type",
    "summary": "",
@@ -637,6 +682,20 @@
    ]
   },
   {
+   "symbol": "apps.McpServer.CONNECT_TOOL",
+   "kind": "value",
+   "summary": "The tool a member is listed in place of the tools an account they have not linked would\ngive them. It answers the secure link where they link it, and goes away once they have.",
+   "signatures": [],
+   "definition": "const CONNECT_TOOL: \"connect\"",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
    "symbol": "apps.McpServer.DecidedApproval",
    "kind": "type",
    "summary": "An approval answer bound to the revision of the tool's definition it was decided on.",
@@ -657,7 +716,7 @@
    "kind": "value",
    "summary": "Every path an MCP server in this bundle is mounted at, for `describe()`.",
    "signatures": [],
-   "definition": "const declarations: { readonly paths: Array<string>; }",
+   "definition": "const declarations: { readonly paths: Array<string>; readonly tools: Array<string>; }",
    "tags": [],
    "docs": "mcp.md",
    "source": "packages/apps-next/src/McpServer.ts",
@@ -1554,6 +1613,21 @@
     "apps.Parts.ApprovalAnswer",
     "apps.Parts.Approval"
    ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Parts.listedWhenLinked",
+   "kind": "function",
+   "summary": "A part's tool listing, or none while the caller has not linked a member account the part's\ncalls use, so the app lists its `connect` tool in their place. The accounts are the ones the\nlisting reads through `http`; a part whose listing never calls through `http` (an OpenAPI\ndocument) says so with `listsThroughHttp: false`, and its `http` is run once to learn them,\nhowever the author composed the client. A part with no `http`, or one that reads no member\naccount, lists as before.",
+   "signatures": [
+    "<A, E, R, H, HE, HR>(http: Effect.Effect<H, HE, HR> | undefined, list: Effect.Effect<ReadonlyArray<A>, E, R>, listsThroughHttp: boolean): Effect.Effect<ReadonlyArray<A>, E, R | HR>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Parts.ts",
+   "related": [],
    "examples": [
     "template"
    ]
@@ -4047,7 +4121,7 @@
     },
     {
      "path": "package.json",
-     "content": "{\n  \"name\": \"my-app\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"typecheck\": \"tsc --noEmit\"\n  },\n  \"dependencies\": {\n    \"apps\": \"2.0.0-next.3\",\n    \"effect\": \"4.1.6\"\n  },\n  \"devDependencies\": {\n    \"@effect/sql-sqlite-node\": \"4.1.6\",\n    \"@effect/vitest\": \"4.1.6\",\n    \"@types/node\": \"26.6.1\",\n    \"typescript\": \"7.0.2\",\n    \"vitest\": \"5.0.1\"\n  }\n}\n"
+     "content": "{\n  \"name\": \"my-app\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"typecheck\": \"tsc --noEmit\"\n  },\n  \"dependencies\": {\n    \"apps\": \"2.0.0-next.4\",\n    \"effect\": \"4.1.6\"\n  },\n  \"devDependencies\": {\n    \"@effect/sql-sqlite-node\": \"4.1.6\",\n    \"@effect/vitest\": \"4.1.6\",\n    \"@types/node\": \"26.6.1\",\n    \"typescript\": \"7.0.2\",\n    \"vitest\": \"5.0.1\"\n  }\n}\n"
     },
     {
      "path": "tsconfig.json",

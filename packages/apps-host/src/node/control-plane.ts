@@ -474,7 +474,6 @@ export interface MemberList {
   readonly instructions: string | null;
   readonly listedTotal: number | null;
   readonly unavailable: ReadonlyArray<UnavailablePart> | null;
-  readonly unlinkedAccounts?: { readonly names: ReadonlyArray<string>; readonly url: string };
 }
 
 const CALLER_REQUIRED = -32001;
@@ -1298,7 +1297,7 @@ export const makeControlPlane = (options: {
         const pages = options.pages;
         const [built, fromBuilder] = yield* Effect.all(
           [
-            running.build(source).pipe(
+            running.build(source, app.owner).pipe(
               Effect.timeoutOrElse({
                 duration: BUILD_ANSWER_LIMIT,
                 orElse: () =>
@@ -1626,6 +1625,25 @@ export const makeControlPlane = (options: {
                   },
                 ];
           })(),
+          ...(() => {
+            const description = deployed.value.description;
+            const declaresUserAccount = description.accounts.some(
+              (account) => account.owner === "user",
+            );
+            const ownTools =
+              description.mcp !== null && description.mcp !== "unknown"
+                ? (description.mcp.ownTools ?? [])
+                : [];
+            return declaresUserAccount && ownTools.includes("connect")
+              ? [
+                  {
+                    code: "ConnectReserved" as const,
+                    message:
+                      "This app declares a member account and has its own tool named connect. While a member has not linked an account, Executor lists the app's connect tool, which answers the secure link to link it, in place of the app's own; the app's own connect is listed again once every account is linked.",
+                  },
+                ]
+              : [];
+          })(),
           ...(recorded.success ?? []).map((part) => {
             const said = part.message.trimEnd();
             return {
@@ -1788,19 +1806,6 @@ export const makeControlPlane = (options: {
           unavailable: listed.unavailable,
         };
       });
-    const unlinkedOf = (
-      deployment: ActiveDeployment,
-      links: ReadonlyArray<{ readonly name: string }>,
-    ) =>
-      Effect.gen(function* () {
-        const declared = (deployment.description as AppDescription | null)?.accounts ?? [];
-        const linked = new Set(links.map((link) => link.name));
-        const names = declared
-          .filter((account) => account.owner === "user" && !linked.has(account.name))
-          .map((account) => account.name);
-        if (names.length === 0 || options.accountsUrl === undefined) return {};
-        return { unlinkedAccounts: { names, url: yield* options.accountsUrl(deployment.app) } };
-      });
     const memberListings = new Map<
       string,
       Deferred.Deferred<MemberList, ListingFailed | MemberListTooLarge | StorageError>
@@ -1843,7 +1848,6 @@ export const makeControlPlane = (options: {
         const member = memberOf(caller);
         const stored = yield* storage(readMemberList(deployment.id, member));
         const links = yield* storage(memberLinks(deployment.app, caller.user.id));
-        const unlinked = yield* unlinkedOf(deployment, links);
         const now = yield* Clock.currentTimeMillis;
         if (
           stored !== undefined &&
@@ -1875,11 +1879,10 @@ export const makeControlPlane = (options: {
               instructions: stored.instructions,
               listedTotal: stored.listed_total,
               unavailable: stored.unavailable,
-              ...unlinked,
             };
           }
         }
-        return { ...(yield* listMemberShared(deployment, caller, member)), ...unlinked };
+        return yield* listMemberShared(deployment, caller, member);
       }).pipe(
         Effect.withSpan("apps-host.member_list", {
           attributes: { "executor.app.id": deployment.app },

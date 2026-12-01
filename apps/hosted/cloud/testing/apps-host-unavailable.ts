@@ -42,7 +42,7 @@ const attempt = (mode: keyof typeof failures, which: "builder" | "host") =>
     );
     const outcome = yield* Effect.flip(
       which === "builder"
-        ? host.build({ "index.ts": "export default {}" })
+        ? host.build({ "index.ts": "export default {}" }, "org_test")
         : host.remove("app_test"),
     );
     const answered = new AppHostUnavailable({ reason: outcome.message });

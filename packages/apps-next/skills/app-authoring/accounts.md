@@ -25,6 +25,23 @@ from the terminal either. Today's-format account tools don't serve these apps:
 `NewFormatAppAccounts`. The app's own Accounts page shows its accounts. There's no way yet for an
 owner to see from a tool which members have linked theirs.
 
+**What an agent sees before a member links.** Until a member has linked a `user`
+account, the tools of every part whose `http` reads it (Remote MCP, OpenAPI,
+GraphQL) are not listed for that member. In their place the app lists one tool,
+`connect` (`tools.<slug>.connect`).
+
+- **Its description:** which account, what linking unlocks, and that it returns a
+  secure link. With several accounts unlinked it takes `{ account }`, limited to
+  the ones not yet linked.
+- **Calling it** answers the link. No credential passes through the call.
+- **Once the member links,** their next search lists the real tools and no
+  `connect`.
+- **Tools that need no account** are listed beside it as before.
+- **A call by exact name** to a tool that's hidden still answers `NotLinked` with
+  the link.
+- **The app's own tool named `connect`** is held back while a member has an
+  account unlinked, and a deploy warns about it (`ConnectReserved`).
+
 ## Declare them
 
 `user` accounts are each member's own; `app` accounts are linked once, by an

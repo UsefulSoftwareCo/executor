@@ -37,7 +37,7 @@ List what the page imports in `package.json` `dependencies`: `react` and
 ```json
 {
   "dependencies": {
-    "apps": "2.0.0-next.3",
+    "apps": "2.0.0-next.4",
     "effect": "4.1.6",
     "react": "19.2.0",
     "react-dom": "19.2.0"

@@ -1048,7 +1048,7 @@ export const app = McpServer.layerHttpRequestScoped({
           },
           {
             path: "package.json",
-            content: `${JSON.stringify({ dependencies: { apps: "2.0.0-next.3" } }, null, 2)}\n`,
+            content: `${JSON.stringify({ dependencies: { apps: "2.0.0-next.4" } }, null, 2)}\n`,
           },
         ];
         const page = { path: "ui/dist/logo.png", content: "iVBORw0KGgo=", encoding: "base64" };

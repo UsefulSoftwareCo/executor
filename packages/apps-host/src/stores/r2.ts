@@ -50,6 +50,7 @@ export interface R2BucketLike {
     readonly delimiter?: string;
     readonly cursor?: string;
     readonly limit?: number;
+    readonly include?: Array<"customMetadata">;
   }) => Promise<R2ListedLike>;
 }
 
@@ -85,12 +86,20 @@ export const R2Prefixes = {
 
 const DELETE_BATCH = 1_000;
 
-const listAll = (bucket: R2BucketLike, prefix: string) =>
+const listAll = (
+  bucket: R2BucketLike,
+  prefix: string,
+  include?: { readonly customMetadata: true },
+) =>
   Effect.tryPromise(async () => {
     const objects: Array<R2ObjectLike> = [];
     let cursor: string | undefined;
     do {
-      const page = await bucket.list({ prefix, ...(cursor === undefined ? {} : { cursor }) });
+      const page = await bucket.list({
+        prefix,
+        ...(include === undefined ? {} : { include: ["customMetadata" as const] }),
+        ...(cursor === undefined ? {} : { cursor }),
+      });
       objects.push(...page.objects);
       cursor = page.truncated ? page.cursor : undefined;
     } while (cursor !== undefined);
@@ -385,19 +394,31 @@ export const r2VersionStore = (bucket: R2BucketLike): Layer.Layer<VersionStore> 
           ? Effect.succeed(id)
           : Effect.fail(new VersionStoreError({ message: `${id} is not an id.` }));
       const decode = Schema.decodeUnknownEffect(Schema.fromJsonString(KeptVersion));
+      const listedOf = (prefix: string, object: R2ObjectLike) => {
+        const id = object.key.slice(prefix.length, -".json".length);
+        const owner = object.customMetadata?.owner;
+        const createdAt = Number(object.customMetadata?.createdAt);
+        const fileCount = Number(object.customMetadata?.fileCount);
+        return owner === undefined || !Number.isFinite(createdAt) || !Number.isInteger(fileCount)
+          ? Effect.fail(
+              new VersionStoreError({
+                message: `Version ${id} was kept without its owner, time and file count, so it cannot be listed.`,
+              }),
+            )
+          : Effect.succeed({ id, owner, createdAt, fileCount });
+      };
       const list = (app: string) =>
         Effect.gen(function* () {
           yield* checked(app);
-          const objects = yield* listAll(bucket, R2Prefixes.versions(app)).pipe(
+          const prefix = R2Prefixes.versions(app);
+          const objects = yield* listAll(bucket, prefix, { customMetadata: true }).pipe(
             Effect.mapError(failed),
           );
-          const kept: Array<KeptVersion> = [];
-          for (const object of objects) {
-            const text = yield* readText(bucket, object.key).pipe(Effect.mapError(failed));
-            if (Option.isSome(text))
-              kept.push(yield* decode(text.value).pipe(Effect.mapError(failed)));
-          }
-          return kept.sort((a, b) => b.createdAt - a.createdAt);
+          const listed = yield* Effect.forEach(
+            objects.filter((object) => object.key.endsWith(".json")),
+            (object) => listedOf(prefix, object),
+          );
+          return listed.sort((a, b) => b.createdAt - a.createdAt);
         });
       return VersionStore.of({
         record: (app, version) =>
@@ -405,9 +426,15 @@ export const r2VersionStore = (bucket: R2BucketLike): Layer.Layer<VersionStore> 
             yield* checked(app);
             const id = yield* checked(version.id);
             const prefix = R2Prefixes.versions(app);
-            yield* write(bucket, `${prefix}${id}.json`, JSON.stringify(version)).pipe(
-              Effect.mapError(failed),
-            );
+            yield* Effect.tryPromise(() =>
+              bucket.put(`${prefix}${id}.json`, JSON.stringify(version), {
+                customMetadata: {
+                  owner: version.owner,
+                  createdAt: String(version.createdAt),
+                  fileCount: String(version.files.length),
+                },
+              }),
+            ).pipe(Effect.mapError(failed));
             const older = (yield* list(app)).slice(KEPT_VERSIONS);
             yield* deleteAll(
               bucket,

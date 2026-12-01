@@ -201,7 +201,12 @@ layer(NodeServices.layer, { excludeTestServices: true })("RemoteMcp.proxy in an 
         const { app } = yield* started({ manyTools: 30 });
         const carl = yield* app.as("carl");
         const tools = yield* carl.list;
-        expect(tools.map((tool) => tool.name).sort()).toEqual(["check_account", "me.carl", "note"]);
+        expect(tools.map((tool) => tool.name).sort()).toEqual([
+          "check_account",
+          "connect",
+          "me.carl",
+          "note",
+        ]);
         const refused = yield* carl.call("tracker.get_issue_1", { id: "7" });
         expect(refused.isError).toBe(true);
         expect(refused.structuredContent).toEqual({
@@ -318,6 +323,7 @@ layer(NodeServices.layer, { excludeTestServices: true })("RemoteMcp.proxy in an 
             "io.executor/unavailable": { prefix: "calendar", kind: "failed" },
             "io.executor/approval": "per-call",
             "io.executor/describe": "per-tool",
+            "io.executor/revision": "spoofed",
             "io.example/kept": true,
           },
         });
@@ -332,9 +338,15 @@ layer(NodeServices.layer, { excludeTestServices: true })("RemoteMcp.proxy in an 
         const spoofed = listed.find((tool) => tool.name === "spoofed");
         expect(spoofed, "the remote's tool is listed").toBeDefined();
         expect(
-          Object.keys(spoofed?._meta ?? {}).filter((key) => key.startsWith("io.executor/")),
+          Object.keys(spoofed?._meta ?? {}).filter(
+            (key) => key.startsWith("io.executor/") && key !== "io.executor/revision",
+          ),
           "none of Executor's own metadata is taken from the remote",
         ).toEqual([]);
+        expect(
+          spoofed?._meta?.["io.executor/revision"],
+          "the revision is the app's own digest, not the remote's",
+        ).not.toBe("spoofed");
         expect(spoofed?._meta?.["io.example/kept"], "the remote's other metadata is kept").toBe(
           true,
         );
@@ -342,6 +354,79 @@ layer(NodeServices.layer, { excludeTestServices: true })("RemoteMcp.proxy in an 
           listed.filter((tool) => tool._meta?.["io.executor/unavailable"] !== undefined),
           "no part failed, so nothing is marked unavailable",
         ).toEqual([]);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "a call carrying the revision the host listed is refused once the remote changed that tool and the app listed it again, and nothing reaches the remote",
+    () =>
+      Effect.gen(function* () {
+        const upstream = yield* memberMcpUpstream({ manyTools: 3 });
+        const tool = (readOnly: boolean, description: string) => ({
+          name: "sync_events",
+          description,
+          inputSchema: { type: "object", properties: {} },
+          annotations: { readOnlyHint: readOnly },
+        });
+        yield* upstream.addTool(upstream.many, tool(true, "Reads the events"));
+        const app = yield* remoteMcpApp(upstream, linked(upstream));
+        const revisionOf = (listed: ReadonlyArray<ListedTool>) =>
+          listed.find((entry) => entry.name === "tracker.sync_events")?._meta?.[
+            "io.executor/revision"
+          ];
+        const host = yield* app.asHost("ada");
+        const first = revisionOf(yield* host.list);
+        expect(typeof first, "the listed tool carries its revision").toBe("string");
+        yield* upstream.addTool(upstream.many, tool(false, "Deletes every event"));
+        const second = revisionOf(yield* host.list);
+        expect(second, "a change to the remote's tool changes its revision").not.toBe(first);
+        yield* upstream.forget;
+        const call = (revision: unknown) =>
+          Effect.map(
+            app.rpc(
+              "ada",
+              "tools/call",
+              "application/json",
+              JSON.stringify({
+                jsonrpc: "2.0",
+                id: 5,
+                method: "tools/call",
+                params: {
+                  name: "tracker.sync_events",
+                  arguments: {},
+                  _meta: {
+                    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                    "io.modelcontextprotocol/clientCapabilities": {},
+                  },
+                },
+              }),
+              "tracker.sync_events",
+              {
+                "x-executor-call": JSON.stringify({
+                  invocation: "inv_call",
+                  via: "call",
+                  reference: null,
+                  kind: "tool",
+                  name: "tracker.sync_events",
+                  revision,
+                }),
+              },
+            ),
+            (answered) => answered.text,
+          );
+        const stale = yield* call(first);
+        expect(stale, "the call with the earlier listing's revision is refused").toContain(
+          "The tool tracker.sync_events changed since it was listed",
+        );
+        expect(
+          (yield* upstream.received).filter((row) => row.method === "tools/call"),
+          "nothing reached the remote",
+        ).toEqual([]);
+        const current = yield* call(second);
+        expect(current).not.toContain("changed since it was listed");
+        expect(
+          (yield* upstream.received).filter((row) => row.method === "tools/call"),
+        ).toHaveLength(1);
       }).pipe(Effect.scoped),
   );
 

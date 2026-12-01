@@ -154,7 +154,14 @@ const launch = (
       });
     return {
       started: true as const,
-      rpc: (member: string, method: string, contentType: string, body: string, name?: string) =>
+      rpc: (
+        member: string,
+        method: string,
+        contentType: string,
+        body: string,
+        name?: string,
+        headers: Readonly<Record<string, string>> = {},
+      ) =>
         Effect.gen(function* () {
           const client = yield* HttpClient.HttpClient;
           const response = yield* client.execute(
@@ -165,6 +172,7 @@ const launch = (
                 "mcp-protocol-version": "2026-07-28",
                 "mcp-method": method,
                 ...(name === undefined ? {} : { "mcp-name": name }),
+                ...headers,
               }),
               HttpClientRequest.bodyText(body, contentType),
             ),

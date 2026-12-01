@@ -614,6 +614,33 @@ const decodeCallBuild = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ build: Schema.optional(Schema.String) })),
 );
 
+const decodeCallRevision = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Struct({ revision: Schema.optional(Schema.String) })),
+);
+
+const ListedRevisions = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String));
+
+const definitionRevision = (tool: McpSchema.Tool) =>
+  CatalogStore.revisionOf(
+    JSON.stringify([
+      tool.name,
+      tool.inputSchema,
+      tool.outputSchema ?? null,
+      tool.annotations ?? null,
+    ]),
+  );
+
+const changedSinceListed = (name: string) =>
+  McpSchema.CallToolResult.make({
+    isError: true,
+    content: [
+      McpSchema.TextContent.make({
+        type: "text",
+        text: `The tool ${name} changed since it was listed`,
+      }),
+    ],
+  });
+
 const states = sealedStates("apps/remote-mcp/state-key");
 
 const AskedInput = Schema.Struct({
@@ -1046,6 +1073,38 @@ export const proxy = <R = never>(
     });
     return catalogs.prefixes;
   });
+  const revisionsKey = Effect.map(
+    Session.current,
+    (session) => `apps/remote-mcp/revisions/${url}/${prefix ?? ""}/${session.user.id}`,
+  );
+  const keepRevisions = (tools: ReadonlyArray<McpSchema.Tool>) =>
+    Effect.gen(function* () {
+      const revisions = yield* Effect.forEach(tools, (tool) =>
+        Effect.map(definitionRevision(tool), (revision) => [tool.name, revision] as const),
+      );
+      const store = yield* KeyValueStore.KeyValueStore;
+      const key = yield* revisionsKey;
+      yield* store.set(key, JSON.stringify(Object.fromEntries(revisions)));
+      return new Map(revisions);
+    });
+  const listedRevisionOf = (remote: string) =>
+    Effect.gen(function* () {
+      const store = yield* KeyValueStore.KeyValueStore;
+      const raw = yield* store.get(yield* revisionsKey);
+      if (raw === undefined) return undefined;
+      const kept = yield* Schema.decodeUnknownEffect(ListedRevisions)(raw);
+      return kept[remote];
+    }).pipe(Effect.orElseSucceed(() => undefined));
+  const calledRevision = Effect.map(
+    Effect.serviceOption(HttpServerRequest.HttpServerRequest),
+    (request) =>
+      Option.isNone(request)
+        ? undefined
+        : Option.match(decodeCallRevision(request.value.headers[CALL_HEADER] ?? ""), {
+            onNone: () => undefined,
+            onSome: (call) => call.revision,
+          }),
+  );
   const instructionsKey = Effect.map(
     Session.current,
     (session) => `apps/remote-mcp/instructions/${url}/${prefix ?? ""}/${session.user.id}`,
@@ -1197,21 +1256,37 @@ export const proxy = <R = never>(
               remoteName(name),
               Parts.withoutProvidedValues(options.provided, args),
             ),
-      list: remoteTools.pipe(
+      list: Parts.listedWhenLinked(options.http, remoteTools, true).pipe(
         Effect.map((tools) => tools.filter((tool) => Parts.serves(options.operations, tool.name))),
         Effect.tap(reportProvided),
-        Effect.map((tools) =>
-          tools
-            .map((tool) =>
-              listed(
-                prefix,
-                Parts.markedForApproval(
-                  options.approval,
-                  Parts.withoutProvided(options.provided, withoutExecutorMeta(tool)),
-                ),
-              ),
-            )
-            .filter((tool) => owns(prefixes, tool.name)),
+        Effect.flatMap((tools) =>
+          Effect.map(
+            keepRevisions(tools.map(withoutExecutorMeta)).pipe(
+              Effect.orElseSucceed(() => new Map<string, string>()),
+            ),
+            (revisions) =>
+              tools
+                .map((tool) => {
+                  const revision = revisions.get(tool.name);
+                  const kept = withoutExecutorMeta(tool);
+                  return listed(
+                    prefix,
+                    Parts.markedForApproval(
+                      options.approval,
+                      Parts.withoutProvided(
+                        options.provided,
+                        revision === undefined
+                          ? kept
+                          : new McpSchema.Tool({
+                              ...kept,
+                              _meta: { ...kept._meta, [Parts.REVISION_META]: revision },
+                            }),
+                      ),
+                    ),
+                  );
+                })
+                .filter((tool) => owns(prefixes, tool.name)),
+          ),
         ),
         Effect.tapError(warnUndecoded(label, "tools/list")),
         Effect.catch((error) =>
@@ -1253,9 +1328,15 @@ export const proxy = <R = never>(
       call: (name, args) =>
         !owns(prefixes, name) || !Parts.serves(options.operations, remoteName(name))
           ? Effect.succeed(undefined)
-          : Effect.flatMap(Parts.withProvided(options.provided, args), (sent) =>
-              remoteCall(remoteName(name), sent),
-            ).pipe(
+          : Effect.gen(function* () {
+              const called = yield* calledRevision;
+              const listedRevision =
+                called === undefined ? undefined : yield* listedRevisionOf(remoteName(name));
+              if (listedRevision !== undefined && listedRevision !== called)
+                return changedSinceListed(name);
+              const sent = yield* Parts.withProvided(options.provided, args);
+              return yield* remoteCall(remoteName(name), sent);
+            }).pipe(
               Effect.catch(
                 (
                   error,

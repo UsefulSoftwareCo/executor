@@ -1412,7 +1412,7 @@ export const app = Layer.mergeAll(Every, Mcp);
                     name: "shipped-openapi",
                     private: true,
                     type: "module",
-                    dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+                    dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
                   }),
                 },
                 openapiToolsApp(shop.url),
@@ -1506,7 +1506,7 @@ export const app = Layer.mergeAll(Every, Mcp);
                     name: "shipped-both-subpaths",
                     private: true,
                     type: "module",
-                    dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+                    dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
                   }),
                 },
                 {
@@ -1613,7 +1613,7 @@ export const graphqlTimeoutMs = GraphQl.TIMEOUT_MS;
           expect(locked.status).toBe(422);
           const refused = (yield* body(Refused, locked)).message;
           expect(refused).toContain(
-            "This host ships @effect/sql-sqlite-do 4.1.6 and effect 4.1.6 for apps 2.0.0-next.3",
+            "This host ships @effect/sql-sqlite-do 4.1.6 and effect 4.1.6 for apps 2.0.0-next.4",
           );
           expect(refused).toContain(
             "the app's bun.lock pins effect 4.1.6 and @effect/sql-sqlite-do 4.1.5",
@@ -2270,7 +2270,7 @@ export const app = HttpRouter.add("GET", "/who", Effect.succeed(HttpServerRespon
                   name: "shortcut",
                   lockfileVersion: 3,
                   packages: {
-                    "": { dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" } },
+                    "": { dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" } },
                     "node_modules/effect": { version: pinned },
                   },
                 }),

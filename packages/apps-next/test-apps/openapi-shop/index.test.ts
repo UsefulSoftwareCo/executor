@@ -224,9 +224,17 @@ it.effect(
         HttpClient.make((request) =>
           Effect.sync(() => HttpClientResponse.fromWeb(request, new Response(text))),
         );
-      const fine = yield* Testing.make(app, { http: answering(yamlDocument), print: "none" });
+      const fine = yield* Testing.make(app, {
+        http: answering(yamlDocument),
+        tokens: { "shop:ada": "t-ada" },
+        print: "none",
+      });
       expect(yield* listed(fine)).toEqual(["shop.GetCustomers"]);
-      const refused = yield* Testing.make(app, { http: answering(bomb), print: "none" });
+      const refused = yield* Testing.make(app, {
+        http: answering(bomb),
+        tokens: { "shop:ada": "t-ada" },
+        print: "none",
+      });
       expect((yield* listed(refused))[0]).toContain(
         "the YAML document expands past 100 MB through its aliases",
       );

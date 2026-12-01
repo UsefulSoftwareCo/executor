@@ -26,7 +26,7 @@ const settingsApp = [
       name: "cloud-settings",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   {
@@ -72,7 +72,7 @@ const mailboxApp = (emulator: GoogleEmulator) => [
       name: "cloud-mailbox",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   {
@@ -163,7 +163,7 @@ const keyReturnApp = [
       name: "cloud-return-key",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   {
@@ -231,7 +231,7 @@ const keyedApp = (name: string) => [
       name,
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   {

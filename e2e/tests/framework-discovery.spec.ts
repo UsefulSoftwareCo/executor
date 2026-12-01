@@ -448,7 +448,7 @@ return { found, described: await tools.search.describe({ paths: found.items.map(
       Effect.gen(function* () {
         const api = yield* Api,
           actors = yield* Actors;
-        const appsNext = { version: "2.0.0-next.3" };
+        const appsNext = { version: "2.0.0-next.4" };
         const describe = (query: Record<string, string>) =>
           api.request(
             actors.owner,

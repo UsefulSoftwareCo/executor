@@ -223,9 +223,17 @@ const SILENCE_MS = 45_000;
 const PREFLIGHT_MS = 120_000;
 const INSTALL_MS = 240_000;
 
-const inputDeadline = (silenceMs: number, preflightMs: number, installMs: number) => {
+const inputDeadline = (
+  silenceMs: number,
+  preflightMs: number,
+  installMs: number,
+  builder: AbortSignal | undefined,
+) => {
   const controller = new AbortController();
   const stop = (message: string) => controller.abort(new Error(message));
+  const builderStopped = () => controller.abort(builder?.reason);
+  if (builder?.aborted === true) builderStopped();
+  else builder?.addEventListener("abort", builderStopped, { once: true });
   let timer: ReturnType<typeof setTimeout> | undefined;
   const total = setTimeout(
     () =>
@@ -272,6 +280,7 @@ const inputDeadline = (silenceMs: number, preflightMs: number, installMs: number
     done: () => {
       clearTimeout(total);
       clearTimeout(timer);
+      builder?.removeEventListener("abort", builderStopped);
     },
   };
 };
@@ -513,6 +522,7 @@ export const buildApp = async (
     readonly readPageChunk?: ((path: string) => Promise<string>) | undefined;
     readonly builtInPages?: boolean | undefined;
     readonly pageMode?: "files" | "surface" | "surface-then-files" | undefined;
+    readonly signal?: AbortSignal | undefined;
   },
 ): Promise<Outcome> => {
   const started = Date.now();
@@ -669,7 +679,12 @@ export const buildApp = async (
       });
   for (const [path, content] of Object.entries(options.apps))
     input[`node_modules/apps/${path}`] = content;
-  const inputs = inputDeadline(options.silenceMs ?? SILENCE_MS, PREFLIGHT_MS, INSTALL_MS);
+  const inputs = inputDeadline(
+    options.silenceMs ?? SILENCE_MS,
+    PREFLIGHT_MS,
+    INSTALL_MS,
+    options.signal,
+  );
   inputs.heard();
   try {
     const fileSystem = new InMemoryFileSystem(input);

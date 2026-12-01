@@ -19,7 +19,7 @@
  * command-line tool or a socket, use `accessToken` and call `reportRejected`
  * when the service refuses it.
  */
-import { Duration, Effect, Option, Redacted, Schema, Stream } from "effect";
+import { Context, Duration, Effect, Option, Redacted, Schema, Stream } from "effect";
 import {
   FetchHttpClient,
   HttpBody,
@@ -438,8 +438,35 @@ const makeAccount = (
     } satisfies Account;
   });
 
+const AccountsRead = Context.Reference<Set<string> | undefined>("apps/Accounts/AccountsRead", {
+  defaultValue: () => undefined,
+});
+
+const noted = <A, E, R>(name: string, effect: Effect.Effect<A, E, R>) =>
+  Effect.andThen(
+    Effect.map(Effect.service(AccountsRead), (read) => void read?.add(name)),
+    effect,
+  );
+
+/**
+ * The member accounts `effect` reads (a `user` slot's `mine`, `of` or `pick`), by declared name,
+ * with what it answers. A part runs the `http` it is given through this to learn which accounts
+ * its calls use, however the author composed the client from them.
+ */
+export const accountsReadBy = <A, E, R>(
+  effect: Effect.Effect<A, E, R>,
+): Effect.Effect<{ readonly value: A; readonly accounts: ReadonlyArray<string> }, E, R> =>
+  Effect.suspend(() => {
+    const read = new Set<string>();
+    return Effect.map(Effect.provideService(effect, AccountsRead, read), (value) => ({
+      value,
+      accounts: [...read],
+    }));
+  });
+
 const userAccount = (name: string): UserAccount => {
-  const of = (userId: string) => makeAccount({ name, owner: { kind: "user", userId } });
+  const of = (userId: string) =>
+    noted(name, makeAccount({ name, owner: { kind: "user", userId } }));
   return {
     name,
     of,
@@ -494,6 +521,36 @@ const listed = (
         : Effect.fail(new AccountUnavailable({ account: name, message: result.error.message })),
   );
 
+/** A member account the current caller has not linked, with Executor's link for linking it. */
+export interface Unlinked {
+  readonly name: string;
+  readonly url: string;
+}
+
+/**
+ * The `user` accounts the app declares that the current caller has not linked, each with the
+ * secure link where they link it themselves: one question to Executor per account. None when
+ * nobody is signed in, the app declares none, or Executor cannot say.
+ */
+export const callerUnlinked: Effect.Effect<ReadonlyArray<Unlinked>> = Effect.gen(function* () {
+  const session = yield* Effect.option(Session.current);
+  if (Option.isNone(session)) return [];
+  const owner: AccountOwner = { kind: "user", userId: session.value.user.id };
+  const found = yield* Effect.forEach(
+    declarations.filter((declaration) => declaration.owner === "user"),
+    (declaration) =>
+      call(declaration.name, (host) => host.accounts.list(declaration.name, owner)).pipe(
+        Effect.map((result): ReadonlyArray<Unlinked> =>
+          result.ok && result.value.accounts.length === 0 && result.value.url !== null
+            ? [{ name: declaration.name, url: result.value.url }]
+            : [],
+        ),
+        Effect.orElseSucceed((): ReadonlyArray<Unlinked> => []),
+      ),
+  );
+  return found.flat();
+});
+
 /**
  * The account with this Executor id, if it is still linked under `name` for `owner`: one question
  * to Executor, which lists only live links. A single slot and a `many` slot answer alike.
@@ -509,7 +566,10 @@ export const linkedById = (
 
 const manyUserAccount = (name: string): ManyUserAccount => {
   const of = (userId: string) =>
-    Effect.map(listed(name, { kind: "user", userId }), (list) => list.accounts);
+    noted(
+      name,
+      Effect.map(listed(name, { kind: "user", userId }), (list) => list.accounts),
+    );
   const mine = Effect.flatMap(Session.current, (session) => of(session.user.id));
   return {
     name,
@@ -547,19 +607,22 @@ const manyUserAccount = (name: string): ManyUserAccount => {
       ),
     ),
     pick: (id) =>
-      Effect.gen(function* () {
-        const session = yield* Session.current;
-        const owner: AccountOwner = { kind: "user", userId: session.user.id };
-        const list = yield* listed(name, owner);
-        const found = list.accounts.find((account) => account.id === id);
-        if (found !== undefined) return found;
-        return yield* new NotLinked({
-          account: name,
-          owner: ownerLabel(owner),
-          message: `No ${name} account ${id} is linked for ${ownerLabel(owner)}.`,
-          ...(list.url === null ? {} : { url: list.url }),
-        });
-      }),
+      noted(
+        name,
+        Effect.gen(function* () {
+          const session = yield* Session.current;
+          const owner: AccountOwner = { kind: "user", userId: session.user.id };
+          const list = yield* listed(name, owner);
+          const found = list.accounts.find((account) => account.id === id);
+          if (found !== undefined) return found;
+          return yield* new NotLinked({
+            account: name,
+            owner: ownerLabel(owner),
+            message: `No ${name} account ${id} is linked for ${ownerLabel(owner)}.`,
+            ...(list.url === null ? {} : { url: list.url }),
+          });
+        }),
+      ),
   };
 };
 

@@ -30,7 +30,7 @@ const newFormatApp = [
       name: "switched-off",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   {
@@ -333,7 +333,7 @@ layer(HostedLive, { excludeTestServices: true })("Self-host with new-format apps
           },
           {
             path: "package.json",
-            content: `${JSON.stringify({ dependencies: { apps: "2.0.0-next.3" } }, null, 2)}\n`,
+            content: `${JSON.stringify({ dependencies: { apps: "2.0.0-next.4" } }, null, 2)}\n`,
           },
         ];
         const page = { path: "ui/dist/logo.png", content: "iVBORw0KGgo=", encoding: "base64" };

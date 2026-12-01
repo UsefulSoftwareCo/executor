@@ -39,7 +39,7 @@ const manifest = (major: string) => ({
   content: JSON.stringify({ type: "module", dependencies: { apps: major } }),
 });
 const today = [{ path: "index.ts", content: "export default {}" }, manifest("0.0.1")];
-const newFormat = [{ path: "index.ts", content: "export default {}" }, manifest("2.0.0-next.3")];
+const newFormat = [{ path: "index.ts", content: "export default {}" }, manifest("2.0.0-next.4")];
 
 const program = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;

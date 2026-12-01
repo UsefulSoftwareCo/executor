@@ -135,7 +135,7 @@ export const shortcutApp = (lockedSqlite?: string) => [
       name: "shortcut",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" },
     }),
   },
   { path: "index.ts", content: shortcutSource },
@@ -147,7 +147,7 @@ export const shortcutApp = (lockedSqlite?: string) => [
           content: JSON.stringify(
             {
               lockfileVersion: 1,
-              workspaces: { "": { dependencies: { apps: "2.0.0-next.3", effect: "4.1.6" } } },
+              workspaces: { "": { dependencies: { apps: "2.0.0-next.4", effect: "4.1.6" } } },
               packages: {
                 "@effect/sql-sqlite-do": [
                   `@effect/sql-sqlite-do@${lockedSqlite}`,
@@ -209,7 +209,7 @@ export const appWithDependencies = (extra: Record<string, string>, source = shor
       name: "with-dependencies",
       private: true,
       type: "module",
-      dependencies: { apps: "2.0.0-next.3", effect: "4.1.6", ...extra },
+      dependencies: { apps: "2.0.0-next.4", effect: "4.1.6", ...extra },
     }),
   },
   { path: "index.ts", content: source },

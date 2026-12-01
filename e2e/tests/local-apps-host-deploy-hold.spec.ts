@@ -63,14 +63,14 @@ const duringDeploy = (
       yield* send("POST", "/v1/apps/deploy", {
         owner: "local",
         name: `${name} ${crypto.randomUUID().slice(0, 8)}`,
-        files: settingApp(false),
+        files: settingApp(1),
       }),
     );
     const app = first.app.id;
     yield* Effect.addFinalizer(() => send("DELETE", `/v1/apps/${app}`).pipe(Effect.ignore));
     const began = Date.now();
     const deploying = yield* Effect.forkChild(
-      send("POST", "/v1/apps/deploy", { owner: "local", app, files: settingApp(true) }).pipe(
+      send("POST", "/v1/apps/deploy", { owner: "local", app, files: settingApp(2) }).pipe(
         Effect.map((answer) => ({ answer, endedAt: Date.now() })),
       ),
     );
@@ -133,6 +133,54 @@ const duringDeploy = (
     ).toBe(greeting);
   }).pipe(Effect.provide(McpClient.layer));
 
+const acrossTwoDeploys = Effect.gen(function* () {
+  const api = yield* Api,
+    target = yield* Target,
+    evidence = yield* Evidence;
+  const session = yield* api.session();
+  const headers = { authorization: `Bearer ${Redacted.value(target.apiKey)}` };
+  const send = (method: "GET" | "POST" | "DELETE", path: string, payload?: unknown) =>
+    session.send(method, path, payload, headers);
+  const first = yield* body(
+    Versioned,
+    yield* send("POST", "/v1/apps/deploy", {
+      owner: "local",
+      name: `Two deploys ${crypto.randomUUID().slice(0, 8)}`,
+      files: settingApp(1),
+    }),
+  );
+  const app = first.app.id;
+  yield* Effect.addFinalizer(() => send("DELETE", `/v1/apps/${app}`).pipe(Effect.ignore));
+  const deploy = (version: 2 | 3) =>
+    Effect.forkChild(
+      send("POST", "/v1/apps/deploy", { owner: "local", app, files: settingApp(version) }),
+    );
+  const second = yield* deploy(2);
+  yield* Effect.sleep("1 second");
+  const third = yield* deploy(3);
+  yield* Effect.sleep("1 second");
+  const checked = yield* send("POST", `${pages}/${app}/settings/GREETING/check`, {});
+  const answers = [yield* Fiber.join(second), yield* Fiber.join(third)];
+  const builds = [] as Array<string>;
+  for (const answer of answers) {
+    expect(answer.status, JSON.stringify(answer.body)).toBe(200);
+    builds.push((yield* body(Versioned, answer)).version.build);
+  }
+  const read = yield* send("GET", `/api/apps/${app}/records/calls`);
+  const health = yield* body(Health, read);
+  const failed = (yield* body(Calls, read)).calls.filter(
+    (call) =>
+      call.version !== null &&
+      builds.includes(call.version) &&
+      (call.outcome === "crashed" || call.outcome === "error"),
+  );
+  yield* evidence.json("two-deploys.json", { checked: checked.status, builds, health, failed });
+  expect(
+    { startFailure: health.health.startFailure, failed },
+    "a check that waited behind one deploy does not cut short the next deploy queued behind it",
+  ).toEqual({ startFailure: null, failed: [] });
+});
+
 layer(TestLive, { excludeTestServices: true })("Local app host, a deploy's hold", (it) => {
   it.effect(
     scenarios.localAppsHostSettingCheckDuringDeploy.title,
@@ -174,6 +222,12 @@ layer(TestLive, { excludeTestServices: true })("Local app host, a deploy's hold"
           "during",
         ),
       ),
+    120_000,
+  );
+
+  it.effect(
+    scenarios.localAppsHostCheckAcrossTwoDeploys.title,
+    (context) => withCase(context, acrossTwoDeploys),
     120_000,
   );
 });

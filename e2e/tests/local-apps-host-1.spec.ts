@@ -109,7 +109,7 @@ layer(TestLive, { excludeTestServices: true })("Local app host", (it) => {
         });
         expect(olderEffect.status).toBe(422);
         expect((yield* body(Refused, olderEffect)).message).toContain(
-          "installs effect 4.1.5, but apps 2.0.0-next.3 works with effect 4.1.6",
+          "installs effect 4.1.5, but apps 2.0.0-next.4 works with effect 4.1.6",
         );
 
         const backwards = yield* send({ owner: "local", app: app.id, files: todaysApp });

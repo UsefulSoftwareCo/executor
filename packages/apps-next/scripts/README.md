@@ -7,7 +7,7 @@ This prerelease is published under the `next` tag only. Install the exact
 version your Executor host runs:
 
 ```sh
-npm install --save-exact apps@2.0.0-next.3 effect@4.1.6
+npm install --save-exact apps@2.0.0-next.4 effect@4.1.6
 ```
 
 Do not install `apps@latest`: that tag is an unrelated, earlier package. The

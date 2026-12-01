@@ -82,7 +82,9 @@ import {
   platformStopFrame,
   platformStops,
   type PlatformStopReport,
+  buildOwnerHeader,
   HostPaths,
+  type BuildOutcome,
   type RecordsHealth,
   type RecordsRequest,
   type PreparedBuild,
@@ -131,10 +133,10 @@ export interface Environment {
   readonly APP_SUBREQUESTS?: number;
   readonly APP_FILE_WRITE_BYTES?: number;
   readonly APP_FILE_APP_BYTES?: number;
-  readonly FIRST_RESPONSE_MS?: number;
+  readonly FIRST_RESPONSE_MS: number;
   readonly IDLE_GAP_MS?: number;
   readonly IDLE_HOLD_MS?: number;
-  readonly DATABASE_BYTES_LIMIT?: number;
+  readonly DATABASE_BYTES_LIMIT: number;
   readonly RECORDS_BYTES_LIMIT?: number;
   readonly MEASURES_USAGE?: boolean;
   readonly FAILED_TOUCHES_FOR_TEST?: number;
@@ -170,7 +172,7 @@ export interface Environment {
   readonly EVENTS_DROPPED_FOR_TEST?: number;
   readonly EVENTS_REFUSED_ON_FIRST_BUILD_FOR_TEST?: number;
   readonly CLEANUP_FAILING_FOR_TEST?: number;
-  readonly FIRST_RESPONSE_CEILING_MS?: number;
+  readonly FIRST_RESPONSE_CEILING_MS: number;
   readonly PUBLIC_FETCH: Fetcher;
   readonly APPS_PRIVATE_FETCH?: boolean;
   readonly APPS_ALLOWED_ORIGINS?: ReadonlyArray<string>;
@@ -751,8 +753,6 @@ const CLEANUP_RETRY_AT = "database-cleanup-retry-at";
 const WAKE_MS = 15_000;
 const DESCRIBE_MS = 15_000;
 const MIGRATE_MS = 60_000;
-const FIRST_RESPONSE_MS = 60_000;
-const DATABASE_BYTES_LIMIT = 8 * 1024 ** 3;
 const DATABASE_RECHECK_THROTTLE_MS = 10_000;
 const DATABASE_FULL_REFUSALS = "database-full-refusals";
 const DATABASE_FULL = "database-full";
@@ -1079,7 +1079,7 @@ export class AppHost extends DurableObject<Environment> {
   }
 
   #databaseLimit() {
-    return this.env.DATABASE_BYTES_LIMIT ?? DATABASE_BYTES_LIMIT;
+    return this.env.DATABASE_BYTES_LIMIT;
   }
 
   #databaseFull(): DatabaseFull | undefined {
@@ -1101,6 +1101,9 @@ export class AppHost extends DurableObject<Environment> {
   async #cleanUpWhileFull(active: { readonly app: string; readonly build: string }) {
     let admitted: Admitted | undefined;
     let failed = false;
+    const hold = this.#hold;
+    const generation = this.#generation;
+    const superseded = () => this.#hold !== hold || this.#generation !== generation;
     try {
       if (
         (this.env.CLEANUP_FAILING_FOR_TEST ?? 0) > 0 &&
@@ -1125,6 +1128,7 @@ export class AppHost extends DurableObject<Environment> {
         settled.events,
         active.build,
       );
+      if (superseded()) return;
       this.#noteStatus(settled.status, active.build);
       const still = this.ctx.storage.kv.get<DatabaseFull>(DATABASE_FULL);
       if (still !== undefined) {
@@ -1159,6 +1163,7 @@ export class AppHost extends DurableObject<Environment> {
           });
       }
     } catch (error) {
+      if (superseded()) return;
       failed = true;
       this.#invocation({
         id: crypto.randomUUID(),
@@ -1180,13 +1185,16 @@ export class AppHost extends DurableObject<Environment> {
       });
     } finally {
       await admitted?.release();
-      const full = this.#databaseFull() !== undefined;
-      if (full && this.#open === 0 && this.#hold === undefined)
-        this.#stop("The app's database is full", "AfterDatabaseFull");
-      if (failed) this.ctx.storage.kv.put(CLEANUP_RETRY_AT, Date.now() + CLEANUP_RETRY_MS);
-      else this.ctx.storage.kv.delete(CLEANUP_RETRY_AT);
-      if (!full) this.#recheckSoon();
-      else if (failed) this.#recheckSoon(CLEANUP_RETRY_MS);
+      if (superseded()) this.ctx.storage.kv.delete(CLEANUP_RETRY_AT);
+      else {
+        const full = this.#databaseFull() !== undefined;
+        if (full && this.#open === 0 && this.#hold === undefined)
+          this.#stop("The app's database is full", "AfterDatabaseFull");
+        if (failed) this.ctx.storage.kv.put(CLEANUP_RETRY_AT, Date.now() + CLEANUP_RETRY_MS);
+        else this.ctx.storage.kv.delete(CLEANUP_RETRY_AT);
+        if (!full) this.#recheckSoon();
+        else if (failed) this.#recheckSoon(CLEANUP_RETRY_MS);
+      }
     }
   }
 
@@ -2165,8 +2173,7 @@ export class AppHost extends DurableObject<Environment> {
   }
 
   #closeUnanswered() {
-    const ceiling =
-      this.env.FIRST_RESPONSE_CEILING_MS ?? this.env.FIRST_RESPONSE_MS ?? FIRST_RESPONSE_MS;
+    const ceiling = this.env.FIRST_RESPONSE_CEILING_MS;
     this.#keep((records) => records.closeUnanswered(Date.now(), ceiling + UNANSWERED_GRACE_MS));
     this.#keep((records) =>
       records.closeExpiredApprovals(Date.now(), APPROVAL_LIFETIME_MS + UNANSWERED_GRACE_MS),
@@ -2174,8 +2181,8 @@ export class AppHost extends DurableObject<Environment> {
   }
 
   #firstResponseLimit(description: AppDescription | undefined) {
-    const hostDefault = this.env.FIRST_RESPONSE_MS ?? FIRST_RESPONSE_MS;
-    const ceiling = this.env.FIRST_RESPONSE_CEILING_MS ?? hostDefault;
+    const hostDefault = this.env.FIRST_RESPONSE_MS;
+    const ceiling = this.env.FIRST_RESPONSE_CEILING_MS;
     const declared = description?.http?.firstResponseMs ?? null;
     return declared === null
       ? { ms: hostDefault, declared: false, ceiling }
@@ -4372,7 +4379,7 @@ const UNANSWERED_GRACE_MS = 60_000;
 const limitsOf = (env: Environment) =>
   [
     env.APP_CPU_MS === undefined ? undefined : `CPU ${env.APP_CPU_MS} ms`,
-    `first response ${(env.FIRST_RESPONSE_MS ?? FIRST_RESPONSE_MS) / 1000} s`,
+    `first response ${env.FIRST_RESPONSE_MS / 1000} s`,
     "and the platform's own time and memory limits for one invocation",
   ]
     .filter((limit) => limit !== undefined)
@@ -4495,14 +4502,101 @@ export interface PreparedVendorSets {
   readonly pageVendor?: (() => Promise<PageVendorSet | undefined>) | undefined;
 }
 
-// oxlint-disable-next-line executor/no-module-level-mutable-state -- builds in one isolate run one at a time so their memory does not add up past the isolate's limit; Cloud builds this route per request, so the queue must outlive it
-let building: Promise<unknown> = Promise.resolve();
+const BUILD_DEADLINE_MS = 240_000;
 
-const oneAtATime = <A>(work: () => Promise<A>): Promise<A> => {
-  const turn = building.then(work);
-  building = turn.catch(() => undefined);
-  return turn;
+const buildRefused = (message: string): BuildOutcome => ({
+  ok: false,
+  error: { reason: "BuildFailed", message },
+});
+
+// oxlint-disable-next-line executor/no-module-level-mutable-state -- builds in one isolate run one at a time so their memory does not add up past the isolate's limit; Cloud builds this route per request, so the queue must outlive it. Each owner's builds wait in their own line and the owners take turns; a turn is a promise each build awaits in its own request, since a request's I/O cannot run in another's
+const waiting = new Map<string, Array<() => void>>();
+// oxlint-disable-next-line executor/no-module-level-mutable-state -- the running build's turn and when it began; a turn held past its deadline and a margin was abandoned by a request that was cancelled, and is taken back; see waiting
+let turn: { readonly holder: symbol; readonly since: number } | undefined;
+// oxlint-disable-next-line executor/no-module-level-mutable-state -- whose build ran last, so another owner waiting goes next; see waiting
+let lastOwner: string | undefined;
+// oxlint-disable-next-line executor/no-module-level-mutable-state -- a mark for this isolate in the build log, so the log shows which builds shared a queue; made at the first build, since a Worker may not make random values at load
+let isolateMark: string | undefined;
+
+const TURN_TAKEN_BACK_MS = BUILD_DEADLINE_MS + 15_000;
+
+const nextTurn = () => {
+  if (turn !== undefined) {
+    if (Date.now() - turn.since < TURN_TAKEN_BACK_MS) return;
+    console.log(
+      `[apps-host build] isolate ${isolateMark} took back a turn held ${Date.now() - turn.since} ms`,
+    );
+    turn = undefined;
+  }
+  const owners = [...waiting.keys()];
+  const owner = owners.find((waitingOwner) => waitingOwner !== lastOwner) ?? owners[0];
+  if (owner === undefined) return;
+  const line = waiting.get(owner) ?? [];
+  lastOwner = owner;
+  const start = line.shift();
+  waiting.delete(owner);
+  if (line.length > 0) waiting.set(owner, line);
+  start?.();
 };
+
+const turnEnded = (holder: symbol) => {
+  if (turn?.holder !== holder) return;
+  turn = undefined;
+  nextTurn();
+};
+
+const fairTurn = (
+  owner: string,
+  work: (signal: AbortSignal) => Promise<BuildOutcome>,
+): Promise<BuildOutcome> =>
+  new Promise<BuildOutcome>((resolve) => {
+    isolateMark ??= crypto.randomUUID().slice(0, 8);
+    const queuedAt = Date.now();
+    const holder = Symbol("build turn");
+    const stop = new AbortController();
+    let started = false;
+    let answered = false;
+    const recheck = setInterval(nextTurn, 5_000);
+    const answer = (outcome: BuildOutcome) => {
+      if (answered) return;
+      answered = true;
+      clearTimeout(deadline);
+      clearInterval(recheck);
+      resolve(outcome);
+    };
+    const deadline = setTimeout(() => {
+      const seconds = BUILD_DEADLINE_MS / 1000;
+      const message = started
+        ? `The build did not finish within ${seconds} seconds of reaching the builder. No new version was activated; deploy again.`
+        : `The build waited ${seconds} seconds for the builder, which was building other apps, and did not start. No new version was activated; deploy again.`;
+      stop.abort(new Error(message));
+      answer(buildRefused(message));
+    }, BUILD_DEADLINE_MS);
+    const line = waiting.get(owner) ?? [];
+    void new Promise<void>((given) => {
+      line.push(() => {
+        turn = { holder, since: Date.now() };
+        given();
+      });
+      waiting.set(owner, line);
+      console.log(
+        `[apps-host build] isolate ${isolateMark} queued for owner ${owner}; ${[...waiting.values()].reduce((sum, queued) => sum + queued.length, 0)} waiting${turn === undefined ? "" : ", one running"}`,
+      );
+      nextTurn();
+    }).then(() => {
+      clearInterval(recheck);
+      if (answered) return turnEnded(holder);
+      started = true;
+      console.log(
+        `[apps-host build] isolate ${isolateMark} started for owner ${owner} after ${Date.now() - queuedAt} ms in the queue`,
+      );
+      return work(stop.signal)
+        .then(answer, (cause: unknown) =>
+          answer(buildRefused(cause instanceof Error ? cause.message : String(cause))),
+        )
+        .finally(() => turnEnded(holder));
+    });
+  });
 
 export const buildRouteWith =
   (prepared: PreparedVendorSets | undefined): BuildRoute =>
@@ -4514,11 +4608,10 @@ export const buildRouteWith =
           method: "HEAD",
         })
       ).ok;
-    const queuedAt = Date.now();
-    console.log("[apps-host build] queued");
-    const outcome = await oneAtATime(() => {
-      console.log(`[apps-host build] started after ${Date.now() - queuedAt} ms in the queue`);
-      return buildApp(files, {
+    const owner = request.headers.get(buildOwnerHeader) ?? "";
+    const outcome = await fairTurn(owner, (signal) =>
+      buildApp(files, {
+        signal,
         registry: env.NPM_REGISTRY,
         apps: env.APPS_PACKAGE,
         vendor:
@@ -4549,8 +4642,8 @@ export const buildRouteWith =
         pageVendor: prepared?.pageVendor ?? (() => Promise.resolve(env.PAGE_VENDOR ?? undefined)),
         builtInPages: prepared?.builtInPages ?? true,
         pageMode: prepared?.pageMode ?? env.PAGE_MODE ?? "surface-then-files",
-      });
-    });
+      }),
+    );
     console.log(`[apps-host build] answering: ${outcome.ok ? "built" : "failed"}`);
     return json(outcome);
   };

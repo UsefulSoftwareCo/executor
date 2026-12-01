@@ -50,6 +50,15 @@ layer(NodeServices.layer, { excludeTestServices: true })("app host stores on R2"
             newest: "bld_v51",
             forgotten: 0,
           },
+          versionReads: {
+            withTenKept: 0,
+            withFiftyKept: 0,
+            listing: {
+              bytesRead: 0,
+              kept: 50,
+              newest: { id: "v50", owner: "org_one", createdAt: 50, fileCount: 1 },
+            },
+          },
           control: {
             buildRead: 200,
             buildMissing: 404,

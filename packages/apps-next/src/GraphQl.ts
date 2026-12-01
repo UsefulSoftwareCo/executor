@@ -602,7 +602,7 @@ export const tools = <R = never>(
       claimed,
       McpServer.toolCatalog<R | KeyValueStore.KeyValueStore | HttpClient.HttpClient>({
         name: prefix,
-        list: Effect.map(list, (tools) =>
+        list: Effect.map(Parts.listedWhenLinked(options.http, list, true), (tools) =>
           tools.map((tool) => Parts.markedForApproval(options.approval, tool)),
         ),
         call,

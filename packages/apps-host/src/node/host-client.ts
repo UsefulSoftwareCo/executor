@@ -7,6 +7,7 @@ import {
   APP_AUTHORIZATION_HEADER,
   PINS_HEADER,
   type CallPins,
+  buildOwnerHeader,
   HostPaths,
   PLATFORM_STOP_HEADER,
   HOST_FAILURE_HEADER,
@@ -39,6 +40,7 @@ import { AppsHostUnavailable } from "../contracts/errors.ts";
 export interface AppsHost {
   readonly build: (
     files: Readonly<Record<string, string>>,
+    owner: string,
   ) => Effect.Effect<BuildOutcome, AppsHostUnavailable>;
   readonly storeBuild: (
     build: string,
@@ -301,7 +303,7 @@ export const makeAppsHost = (transport: HostTransport, stores: HostStores): Apps
           ? `${String(cause)} (${String(cause.cause)})`
           : String(cause),
     });
-  const post = <A>(pathname: string, body: unknown) =>
+  const post = <A>(pathname: string, body: unknown, extra: Readonly<Record<string, string>> = {}) =>
     Effect.gen(function* () {
       const started = Date.now();
       const waited = () => `${Date.now() - started} ms`;
@@ -311,7 +313,7 @@ export const makeAppsHost = (transport: HostTransport, stores: HostStores): Apps
             new Request(new URL(pathname, transport.origin), {
               method: "POST",
               redirect: "manual",
-              headers: { ...headers, "content-type": "application/json" },
+              headers: { ...headers, ...extra, "content-type": "application/json" },
               body: JSON.stringify(body),
             }),
           ),
@@ -465,7 +467,8 @@ export const makeAppsHost = (transport: HostTransport, stores: HostStores): Apps
     );
   };
   return {
-    build: (files) => post<BuildOutcome>(HostPaths.compile, files),
+    build: (files, owner) =>
+      post<BuildOutcome>(HostPaths.compile, files, { [buildOwnerHeader]: owner }),
     storeBuild: (build, stored) =>
       Schema.encodeEffect(StoredBuildJson)(stored).pipe(
         Effect.flatMap((content) => stores.builds.put(build, content)),

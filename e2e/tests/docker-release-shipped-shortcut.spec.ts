@@ -33,7 +33,7 @@ const appWithDependencies = [
       private: true,
       type: "module",
       dependencies: {
-        apps: "2.0.0-next.3",
+        apps: "2.0.0-next.4",
         effect: "4.1.6",
         ms: "2.1.3",
         nanoid: "3.3.20",

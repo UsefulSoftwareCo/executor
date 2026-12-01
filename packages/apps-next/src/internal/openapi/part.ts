@@ -455,7 +455,7 @@ export const tools = <R = never>(
           Effect.orElseSucceed((): "ask" => "ask"),
         ),
       list: stored.pipe(
-        Effect.flatMap((part) => part.listed),
+        Effect.flatMap((part) => Parts.listedWhenLinked(options.http, part.listed, false)),
         Effect.tapError((error) =>
           error.detail === undefined
             ? Effect.void

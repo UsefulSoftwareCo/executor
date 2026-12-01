@@ -62,9 +62,9 @@ layer(TestLive, { excludeTestServices: true })("Local member tools at full size"
           reached: unlinkedReached,
         });
         expect(
-          unlinkedSearch.items.map((item) => item.path),
-          "only the app's own tool",
-        ).toEqual([pathOf("ping")]);
+          unlinkedSearch.items.map((item) => item.path).toSorted(),
+          "the app's own tool, and connect in place of the unlinked account's",
+        ).toEqual([pathOf("connect"), pathOf("ping")].toSorted());
         expect(unlinkedSearch.remaining).toBe(0);
         expect(unlinkedCall.execution.value.ok).toBe(false);
         const notLinked = JSON.stringify(unlinkedCall.execution.value.error);

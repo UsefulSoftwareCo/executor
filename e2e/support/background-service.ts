@@ -377,7 +377,7 @@ export const backgroundServiceCli = (options: { readonly port?: number } = {}) =
           USERPROFILE: home,
           DO_NOT_TRACK: "1",
           EXECUTOR_ENVIRONMENT: "e2e",
-          EXECUTOR_APPS_PLATFORM: process.env.E2E_APPS_PLATFORM === "off" ? "false" : "true",
+          EXECUTOR_APPS_PLATFORM: process.env.E2E_APPS_PLATFORM === "on" ? "true" : "false",
           EXECUTOR_KEY_STORAGE: "file",
           EXECUTOR_NO_UPDATE_CHECK: "1",
           ...(prepared ? { EXECUTOR_WORKER_BUNDLE: workerBundle } : {}),
