@@ -1,3 +1,4 @@
+import { withRequestLookups } from "@executor-js/apps-host/portable";
 import { CurrentPolicy } from "../contracts/authorization.ts";
 import { CurrentUsage } from "../contracts/product-analytics.ts";
 import { requiresToolMetadata } from "@executor-js/authorization";
@@ -43,6 +44,7 @@ import {
   CurrentMcpGrant,
   CurrentMcpSession,
   McpAuthentication,
+  McpBackendExtension,
   McpUnauthorized,
   type McpAccess,
 } from "../contracts/mcp.ts";
@@ -115,7 +117,7 @@ const requestMode = Effect.flatMap(RequestMode, (mode) =>
 const RequestApprovalUrl = Context.Reference<
   ((address: import("@executor-js/mcp/browser").BrowserApprovalAddress) => string) | undefined
 >("hosted/McpApprovalUrl", { defaultValue: () => undefined });
-const requestBackend: McpBackend<RequestError> = {
+const requestBackend = (appsHost: boolean): McpBackend<RequestError> => ({
   listSkills: (input, options) =>
     Effect.flatMap(RequestBackend, (backend) => backend.listSkills(input, options)),
   bundleSkills: (input, options) =>
@@ -132,6 +134,34 @@ const requestBackend: McpBackend<RequestError> = {
   searchTools: (input) => Effect.flatMap(RequestBackend, (backend) => backend.searchTools(input)),
   callTool: (input, options) =>
     Effect.flatMap(RequestBackend, (backend) => backend.callTool(input, options)),
+  ...(appsHost
+    ? {
+        eventDefinitions: () =>
+          Effect.flatMap(
+            RequestBackend,
+            (backend) => backend.eventDefinitions?.() ?? Effect.succeed([]),
+          ),
+        describeTool: (
+          input: Parameters<NonNullable<McpBackend<RequestError>["describeTool"]>>[0],
+        ) =>
+          Effect.flatMap(
+            RequestBackend,
+            (backend) => backend.describeTool?.(input) ?? Effect.succeed(undefined),
+          ),
+        acceptsUnlistedTools: (
+          app: Parameters<NonNullable<McpBackend<RequestError>["acceptsUnlistedTools"]>>[0],
+        ) =>
+          Effect.flatMap(
+            RequestBackend,
+            (backend) => backend.acceptsUnlistedTools?.(app) ?? Effect.succeed(false),
+          ),
+      }
+    : {}),
+  resumeLostQuestion: (caller, requestId) =>
+    Effect.flatMap(
+      RequestBackend,
+      (backend) => backend.resumeLostQuestion?.(caller, requestId) ?? Effect.succeed(undefined),
+    ),
   resumeInvocation: (request, response, options) =>
     Effect.flatMap(RequestBackend, (backend) =>
       backend.resumeInvocation(request, response, options),
@@ -142,9 +172,10 @@ const requestBackend: McpBackend<RequestError> = {
     Effect.flatMap(RequestBackend, (backend) => backend.subscribeEvent(input)),
   unsubscribeEvent: (input) =>
     Effect.flatMap(RequestBackend, (backend) => backend.unsubscribeEvent(input)),
-};
+});
 
 export const makeHostedMcp = (
+  appsHost: boolean,
   beforeExecute?: McpOptions["beforeExecute"],
   limits: McpOptions["limits"] = defaultMcpLimits,
   sessions?: McpOptions["sessions"],
@@ -154,7 +185,7 @@ export const makeHostedMcp = (
   Effect.flatMap(CurrentProductBrand, (brand) =>
     makeMcp({
       name: brand.name,
-      backend: requestBackend,
+      backend: requestBackend(appsHost),
       ...(beforeExecute === undefined ? {} : { beforeExecute }),
       ...(sessions === undefined ? {} : { sessions }),
       ...(interactions === undefined ? {} : { interactions }),
@@ -195,6 +226,7 @@ export const dispatchHostedMcp = <E, R>(
   access: McpAccess,
   address: McpAddress,
   handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
+  appsHost: boolean,
 ) =>
   Effect.gen(function* () {
     const authentication = yield* McpAuthentication;
@@ -219,6 +251,7 @@ export const dispatchHostedMcp = <E, R>(
     const services = yield* Effect.context<HostedExecutor | GroupDatabase>().pipe(
       Effect.map(Context.pick(HostedExecutor, GroupDatabase)),
       Effect.map(Context.add(HostedBackground, yield* HostedBackground)),
+      Effect.map(Context.add(McpBackendExtension, yield* McpBackendExtension)),
     );
     const headers = new Headers(request.headers);
     headers.delete("x-executor-organization");
@@ -383,6 +416,7 @@ export const dispatchHostedMcp = <E, R>(
         current.pipe(Effect.flatMap((fresh) => fresh.subscribeEvent(input))),
     };
     return yield* handler.pipe(
+      appsHost ? withRequestLookups : (effect) => effect,
       Effect.provideService(RequestBackend, authorized),
       Effect.provideService(RequestApprovalUrl, (address) => {
         const url = new URL(`/mcp/approve/${address.requestId}`, authentication.origin);

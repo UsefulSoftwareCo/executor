@@ -136,8 +136,15 @@ export const makeEvents = (input: {
   const declared = (app: AppId) =>
     Effect.gen(function* () {
       const row = yield* query(() => db.findFirst("apps", { where: (b) => b("id", "=", app) }));
-      if (row === null || row.activeDeployment === null)
-        return { owner: row?.owner, events: {} as DeclaredEvents };
+      if (row === null) return { owner: undefined, events: {} as DeclaredEvents };
+      if (row.activeDeployment === null)
+        return {
+          owner: row.owner,
+          events:
+            options?.newFormatDeclared === undefined
+              ? ({} as DeclaredEvents)
+              : yield* options.newFormatDeclared(AppId.make(app)),
+        };
       const version = yield* query(() =>
         db.findFirst("deployments", { where: (b) => b("id", "=", row.activeDeployment) }),
       );
@@ -460,7 +467,7 @@ export const makeEvents = (input: {
       Effect.map((found) => found?.metadata ?? null),
     );
 
-  const record: ExecutorEvents["record"] = ({ app, accounts, events }) =>
+  const record: ExecutorEvents["record"] = ({ app, accounts, events, member }) =>
     Effect.gen(function* () {
       if (events.length === 0) return;
       const time = yield* now;
@@ -497,6 +504,7 @@ export const makeEvents = (input: {
           );
           const matching = subscriptions.filter(
             (row) =>
+              (member === undefined || row.subject === member) &&
               (row.event === occurrence.name || row.event === null) &&
               Option.match(Schema.decodeUnknownOption(EventArguments)(row.arguments), {
                 onNone: () => false,
@@ -594,6 +602,7 @@ export const makeEvents = (input: {
       readonly attempts?: number;
       readonly nextAt?: Date;
       readonly lastError?: string | null;
+      readonly createdAt?: Date;
     },
     time: number,
   ) =>
@@ -635,6 +644,30 @@ export const makeEvents = (input: {
         found.metadata.expiresAt.getTime() <= time
       )
         return yield* finish(delivery, { status: "dropped" }, time);
+      if (options?.newFormatDeclared === undefined) {
+        const emitter = yield* query(() =>
+          db.findFirst("apps", { where: (b) => b("id", "=", occurrence.app) }),
+        );
+        if (emitter !== null && emitter.activeDeployment === null) {
+          yield* query(() =>
+            db.updateMany("events", {
+              where: (b) => b("id", "=", occurrence.id),
+              set: { createdAt: new Date(time) },
+            }),
+          );
+          return yield* finish(
+            delivery,
+            {
+              status: "pending",
+              attempts: delivery.attempts,
+              lastError: "new_format_off",
+              nextAt: new Date(time + limits.firstBackoffMs),
+              createdAt: new Date(time),
+            },
+            time,
+          );
+        }
+      }
       if (occurrence.createdAt.getTime() < time - limits.retentionMs)
         return yield* finish(delivery, { status: "dropped", lastError: "expired" }, time);
       const retry = (reason: string) =>

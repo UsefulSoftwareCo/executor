@@ -23,15 +23,45 @@ import { createAppListAtoms, resourceInventoryAtom } from "../../contracts/resou
 import { groupsAtom } from "../../contracts/groups.ts";
 import { usePreload } from "@executor-js/ui/dashboard/context";
 import { AddAppMenu } from "../components/add-app.tsx";
+import { appsWaitingForSetupAtom } from "../../contracts/apps-host.ts";
+import { Atom, AsyncResult } from "effect/reactivity";
+import { isNewFormat } from "@executor-js/sdk";
 
 export const appsPageReads: OrganizationPageReads = (organization) => [
   groupsAtom(organization),
   resourceInventoryAtom(organization),
 ];
 
-export function AppsPage() {
+export function AppsPage({ appsHost = false }: { readonly appsHost?: boolean } = {}) {
   const { organization, slug: organizationSlug } = useOrganizationRoute();
-  const atoms = useMemo(() => createAppListAtoms(organization), [organization]);
+  const listed = useMemo(() => createAppListAtoms(organization), [organization]);
+  const atoms = useMemo(
+    () =>
+      appsHost
+        ? {
+            ...listed,
+            query: Atom.readable(
+              (get) => {
+                const inventory = get(listed.query);
+                if (
+                  !AsyncResult.isSuccess(inventory) ||
+                  !inventory.value.apps.some((app) => isNewFormat(app))
+                )
+                  return inventory;
+                const waiting = get(appsWaitingForSetupAtom(organization));
+                return AsyncResult.map(inventory, (found) =>
+                  AsyncResult.isSuccess(waiting) ? { ...found, setup: waiting.value.apps } : found,
+                );
+              },
+              (refresh) => {
+                refresh(listed.query);
+                refresh(appsWaitingForSetupAtom(organization));
+              },
+            ),
+          }
+        : listed,
+    [appsHost, listed, organization],
+  );
   const [{ view, group }, setFilters] = useAtom(atoms.filters);
   usePreload(...appsPageReads(organization, {}), atoms.query);
   const groups = useQuery(groupsAtom(organization));

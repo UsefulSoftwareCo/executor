@@ -19,9 +19,14 @@ export const ConnectionId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]
   Schema.brand("McpConnectionId"),
 );
 export type ConnectionId = typeof ConnectionId.Type;
+export const McpApp = Schema.String.check(
+  Schema.isPattern(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u),
+);
+export type McpApp = typeof McpApp.Type;
 export const McpAddress = Schema.Struct({
   mode: ApprovalMode,
   connection: Schema.optionalKey(ConnectionId),
+  app: Schema.optionalKey(McpApp),
 });
 export type McpAddress = typeof McpAddress.Type;
 export const GrantTarget = Schema.Union([
@@ -80,6 +85,8 @@ export const recordedTarget = (
 ): GrantTarget | undefined => {
   const connection = record.connection ?? undefined;
   const mode = record.mode ?? undefined;
+  if (consented.kind === "mcp" && consented.app !== undefined)
+    return connection === undefined ? consented : undefined;
   if (consented.kind !== "mcp")
     return mode === undefined && connection === undefined ? consented : undefined;
   if (mode === undefined) return connection === consented.connection ? consented : undefined;
@@ -105,9 +112,23 @@ const mcpQuery = (address: McpAddress) => {
   const encoded = query.toString();
   return encoded === "" ? "" : `?${encoded}`;
 };
+export const appMcpPathname = (app: McpApp) => `/mcp/apps/${app}`;
+export const appMcpPath = (
+  pathname: string,
+): { readonly app: McpApp; readonly organization?: string } | undefined => {
+  const match = /^(?:\/org\/([^/]+))?\/mcp\/apps\/([^/]+)$/u.exec(pathname);
+  if (match === null) return undefined;
+  const app = match[2];
+  if (!Schema.is(McpApp)(app)) return undefined;
+  const organization = match[1];
+  return organization === undefined ? { app } : { app, organization };
+};
+export const appMcpAddress = (app: McpApp): McpAddress => ({ mode: "model", app });
 /** Canonical OAuth audience for each MCP address. Query parameters are valid RFC 8707 resource URIs. */
 export const mcpResource = (resourceOrigin: string, address: McpAddress) =>
-  `${resourceOrigin}/mcp${mcpQuery(address)}`;
+  address.app === undefined
+    ? `${resourceOrigin}/mcp${mcpQuery(address)}`
+    : `${resourceOrigin}${appMcpPathname(address.app)}`;
 
 export type OriginList = readonly [string, ...string[]];
 export interface ResourceOrigins {
@@ -121,6 +142,11 @@ export const singleResourceOrigin = (origin: string): ResourceOrigins => ({
 });
 export const requestResourceOrigin = (origins: OriginList, host: string | undefined) =>
   origins.find((origin) => new URL(origin).host === host) ?? origins[0];
+export const appMcpOAuthResources = (mcpOrigins: OriginList, app: McpApp) =>
+  mcpOrigins.map((origin) => ({
+    identifier: mcpResource(origin, appMcpAddress(app)),
+    allowedScopes: ["mcp", "offline_access"],
+  }));
 export const mcpOAuthResources = (mcpOrigins: OriginList, connection?: ConnectionId) =>
   mcpOrigins.flatMap((origin) =>
     ApprovalMode.literals.map((mode) => ({
@@ -152,7 +178,13 @@ export const grantTarget = (
     return { kind: "desktop" };
   const legacy = legacyMcpTarget(origins, resource);
   if (legacy !== undefined) return { kind: "mcp", mode: legacy.mode };
-  if (!origins.mcp.includes(url.origin) || url.pathname !== "/mcp") return undefined;
+  if (!origins.mcp.includes(url.origin)) return undefined;
+  const passThrough = appMcpPath(url.pathname);
+  if (passThrough !== undefined && passThrough.organization === undefined) {
+    const address = appMcpAddress(passThrough.app);
+    return mcpResource(url.origin, address) === resource ? { kind: "mcp", ...address } : undefined;
+  }
+  if (url.pathname !== "/mcp") return undefined;
   const address = requestedMcpAddress(url);
   return address !== undefined && mcpResource(url.origin, address) === resource
     ? { kind: "mcp", ...address }
@@ -216,6 +248,8 @@ export const legacyMcpTarget = (
 };
 
 export const mcpResourceMetadataUrl = (resourceOrigin: string, address: McpAddress) => {
+  if (address.app !== undefined)
+    return `${resourceOrigin}/.well-known/oauth-protected-resource${appMcpPathname(address.app)}`;
   const query = new URLSearchParams();
   if (address.connection !== undefined) query.set("connection", address.connection);
   query.set("elicitation_mode", address.mode);

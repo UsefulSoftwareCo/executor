@@ -75,6 +75,9 @@ function DeleteAppConfirmation({ id, data }: { readonly id: AppId; readonly data
           <h2>{app.name}</h2>
         </div>
         <p>This deletes this app. Saved accounts and other apps are kept.</p>
+        {data.format === "next" && (
+          <p>It is removed at once; its files and data are cleaned up shortly after.</p>
+        )}
         {error && <Failure cause={error} />}
         <div className="form-actions flex items-center gap-5 pt-1 text-[13px] [&_a]:text-muted-foreground max-[740px]:[&_>_a]:min-h-11 max-[740px]:[&_>_a]:inline-flex max-[740px]:[&_>_a]:items-center max-[740px]:flex-wrap max-[740px]:gap-[12px_20px]">
           <Button variant="destructive" loading={pending} onClick={confirm}>

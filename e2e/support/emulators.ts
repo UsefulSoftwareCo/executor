@@ -109,7 +109,17 @@ const decodeRay = Schema.decodeUnknownOption(
   Schema.String.check(Schema.isPattern(/^[0-9a-f]{16}(?:-[A-Z]{3})?$/u)),
 );
 
-const SERVICES = new Set(["autumn", "context", "github", "google", "mcp", "planetscale", "resend"]);
+const SERVICES = new Set([
+  "autumn",
+  "context",
+  "github",
+  "google",
+  "mcp",
+  "planetscale",
+  "openai",
+  "resend",
+  "x",
+]);
 const ERROR_CLASSES = new Set([
   "Error",
   "TypeError",

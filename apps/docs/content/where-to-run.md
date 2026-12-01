@@ -39,6 +39,8 @@ Use **Executor Cloud** when a team wants shared apps, group-based access, browse
 
 Executor Cloud Free supports up to three organization members. Team costs [$15 per active member per month](https://executor.sh/pricing) and includes verified domains. A 14-day, card-required trial is available when offered. Enterprise includes Team features and adds SAML and OIDC single sign-on. Enterprise owners and admins configure **Single sign-on** in **Settings** using a verified domain. Contact sales for Enterprise pricing. In a Cloud workspace, organization owners and admins with app edit access can publish apps.
 
+In the Cloud organization dashboard, select **What's new** above the sidebar footer to see recent Cloud changes grouped by date. On narrow screens, open **Menu** first. If the sidebar is collapsed, expand it. The card appears when the deployed build includes recent Cloud release notes. For CLI, desktop, and Self-host releases, see [Changelog](/docs/changelog).
+
 You'll know it worked when your organization dashboard opens at `https://app.executor.sh/org/<your-slug>/apps` and `executor whoami` reports `https://api.executor.sh` as `host` and `https://mcp.executor.sh/mcp` as `mcp` after `executor login`.
 
 ### Desktop app

@@ -1,9 +1,10 @@
 import { Effect, JsonPointer, Schema } from "effect";
-import type { HostCrypto } from "./host-crypto.ts";
+import { hostCrypto, type HostCrypto } from "./host-crypto.ts";
 import { Digest } from "effect/crypto";
 import { Hex } from "effect/encoding";
 import { type Json, JsonObject, StorageError } from "../contracts/shared.ts";
 import { invocationEntries, type AppAccounts } from "../contracts/apps.ts";
+import type { AppId, OwnerId, VersionId } from "../contracts/shared.ts";
 import {
   type Tool,
   type ToolSearchInput,
@@ -72,6 +73,15 @@ const toolTerms = (listing: ToolListing, tool: Tool) => {
   ].flatMap(words);
 };
 
+type ListingHead = {
+  readonly listing: ToolSearchListing;
+  readonly owner: OwnerId;
+  readonly app: AppId;
+  readonly version: VersionId;
+  readonly target: string;
+  readonly at: number;
+};
+
 export const makeToolSearch = (options: {
   readonly store: ToolSearchStore;
   readonly crypto: HostCrypto;
@@ -88,6 +98,27 @@ export const makeToolSearch = (options: {
   };
   const stateTarget = (state: InvocationSnapshot) =>
     target(scopedSelection(state.version.requirements.accounts, state.accounts, state.scope));
+  const writeListing = (head: ListingHead, listing: ToolListing) =>
+    Effect.gen(function* () {
+      const content = yield* rows(listing);
+      const digested = yield* digest(
+        [
+          JSON.stringify(listing.routers),
+          ...content.tools.flatMap((row) => [
+            row.name,
+            row.signature,
+            String(row.readOnly),
+            row.tool.title ?? "",
+            row.terms.join(" "),
+          ]),
+        ].join("\n"),
+      );
+      yield* store.write({ ...head, digest: digested, routers: listing.routers }, content);
+    }).pipe(
+      Effect.withSpan("sdk.tools.search.write", {
+        attributes: { "executor.app.id": head.app, "executor.tools": listing.items.length },
+      }),
+    );
   const definitionDigests = new WeakMap<object, string>();
   const signatures = new WeakMap<Tool, string>();
   const rows = (listing: ToolListing) =>
@@ -160,47 +191,41 @@ export const makeToolSearch = (options: {
       ).pipe(Effect.flatMap(store.listings)),
     revive: store.revive,
     write: (state: InvocationSnapshot, id: ToolSearchListing, listing: ToolListing, at: number) =>
-      Effect.gen(function* () {
-        const content = yield* rows(listing);
-        const digested = yield* digest(
-          [
-            JSON.stringify(listing.routers),
-            ...content.tools.flatMap((row) => [
-              row.name,
-              row.signature,
-              String(row.readOnly),
-              row.tool.title ?? "",
-              row.terms.join(" "),
-            ]),
-          ].join("\n"),
-        );
-        yield* store.write(
+      Effect.flatMap(stateTarget(state), (digested) =>
+        writeListing(
           {
             listing: id,
             owner: state.app.owner,
             app: state.app.id,
             version: state.version.id,
-            target: yield* stateTarget(state),
+            target: digested,
             at,
-            digest: digested,
-            routers: listing.routers,
           },
-          content,
-        );
-      }).pipe(
-        Effect.withSpan("sdk.tools.search.write", {
-          attributes: { "executor.app.id": state.app.id, "executor.tools": listing.items.length },
-        }),
+          listing,
+        ),
       ),
+    index: (
+      head: Omit<ListingHead, "target"> & { readonly accounts: AppAccounts },
+      listing: ToolListing,
+    ) =>
+      Effect.flatMap(target(head.accounts), (digested) =>
+        writeListing({ ...head, target: digested }, listing),
+      ),
+    indexAt: (head: ListingHead, listing: ToolListing) => writeListing(head, listing),
     page: (input: ToolSearchInput) =>
       Effect.gen(function* () {
         const terms = [...new Set(words(input.query))];
-        const targets = yield* Effect.forEach(input.targets, ({ accounts, ...rest }) =>
-          Effect.map(target(accounts), (digested) => ({
-            ...rest,
-            target: digested,
-            labels: rest.labels.flatMap(words),
-          })),
+        const targets = yield* Effect.forEach(
+          input.targets,
+          ({ accounts, target: given, ...rest }) =>
+            Effect.map(
+              given === undefined ? target(accounts) : Effect.succeed(given),
+              (digested) => ({
+                ...rest,
+                target: digested,
+                labels: rest.labels.flatMap(words),
+              }),
+            ),
         );
         const ranked = yield* store.page({
           terms,
@@ -242,3 +267,9 @@ export const makeToolSearch = (options: {
   };
 };
 export type ToolSearch = ReturnType<typeof makeToolSearch>;
+
+export const toolSearchIndex = (store: ToolSearchStore) =>
+  Effect.map(hostCrypto, (crypto) => makeToolSearch({ store, crypto }).index);
+
+export const toolSearchIndexAt = (store: ToolSearchStore) =>
+  Effect.map(hostCrypto, (crypto) => makeToolSearch({ store, crypto }).indexAt);

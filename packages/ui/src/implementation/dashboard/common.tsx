@@ -13,7 +13,7 @@ import {
   type CatalogIcons,
 } from "../../contracts/icons.ts";
 import { providerDisplayUrl } from "../../contracts/dashboard.ts";
-import type { App, ProviderDefinition } from "@executor-js/sdk";
+import { accountNeeds, type App, type ProviderDefinition, isDeployed } from "@executor-js/sdk";
 import type { CatalogIcon } from "@executor-js/catalog/contracts";
 import { Input } from "@executor-js/ui/components/input";
 import { cn } from "@executor-js/ui/lib/utils";
@@ -125,11 +125,11 @@ export function AppIcon({
   readonly name?: string;
   readonly large?: boolean;
 }) {
-  const provider = app && Object.values(app.requirements.accounts)[0]?.definition;
+  const provider = app && accountNeeds(app)[0]?.definition;
   const { sources, pending } = useAppIconSources(app);
   const dashboard = useOptionalDashboard();
   const retained =
-    sources === null && !pending && app !== undefined && app.activeVersion !== null
+    sources === null && !pending && app !== undefined && isDeployed(app)
       ? dashboard?.appIconUrl?.(app)
       : undefined;
   const [loaded, setLoaded] = useState<string | null>(null);
@@ -169,9 +169,7 @@ export function AppProviderIcon({
   readonly large?: boolean;
 }) {
   const { sources, pending } = useAppIconSources(app);
-  const single =
-    new Set(Object.values(app.requirements.accounts).map((slot) => slot.definition.name)).size ===
-    1;
+  const single = new Set(accountNeeds(app).map((need) => need.definition.name)).size === 1;
   return (
     <ProviderIcon
       name={provider.name}

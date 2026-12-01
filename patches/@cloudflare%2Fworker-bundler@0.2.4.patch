@@ -21,7 +21,7 @@ index fa559109c179700e47dd94029abea7d76a00fb50..aa562a81a15e168b321e063ce668d85f
    list(prefix?: string): string[];
    flush(): Promise<void>;
 diff --git a/dist/index.d.ts b/dist/index.d.ts
-index 53dd55f4cd0292a11050505c4824afe0cac15d33..6ccabb03b2982011b5ad2635f2f302a87d8c164f 100644
+index 53dd55f4cd0292a11050505c4824afe0cac15d33..1022f6dc22534117ec74a921f5728f078c8993c0 100644
 --- a/dist/index.d.ts
 +++ b/dist/index.d.ts
 @@ -331,6 +331,8 @@ declare function handleAssetRequest(
@@ -33,7 +33,7 @@ index 53dd55f4cd0292a11050505c4824afe0cac15d33..6ccabb03b2982011b5ad2635f2f302a8
    /**
     * Input files — keys are paths relative to project root, values are file contents.
     * Accepts a plain object (which is wrapped in an InMemoryFileSystem automatically)
-@@ -499,6 +501,16 @@ interface InstallResult {
+@@ -499,6 +501,29 @@ interface InstallResult {
  //#endregion
  //#region src/installer.d.ts
  interface InstallOptions {
@@ -47,6 +47,19 @@ index 53dd55f4cd0292a11050505c4824afe0cac15d33..6ccabb03b2982011b5ad2635f2f302a8
 +   * the host's network policy refuses. Default: the global fetch.
 +   */
 +  tarballFetch?: (input: string, init?: RequestInit) => Promise<Response>;
++  /**
++   * What one install may use: packages installed, bytes downloaded, bytes unpacked, entries in
++   * one tarball, and bytes of one package's metadata. A limit passed refuses the package that
++   * passed it, as a warning. Without `limits` an install is not counted, its package names are
++   * not checked and its metadata is read whole; with it, unset limits take the installer's defaults.
++   */
++  limits?: {
++    readonly packages?: number;
++    readonly downloadBytes?: number;
++    readonly unpackedBytes?: number;
++    readonly entriesPerTarball?: number;
++    readonly metadataBytes?: number;
++  };
    /**
     * Include devDependencies (default: false)
     */
@@ -125,7 +138,7 @@ index 9ddcbac086bbd60fece6571299c86f92d33412a6..2f2667088015a158ebd9f1d324137199
  		installWarnings.push(...installResult.warnings);
  	}
 diff --git a/dist/installer-DDvaMqav.js b/dist/installer-DDvaMqav.js
-index 5ed55da1726ab87d1c11932262f972cf39c3dd45..c50d0cf085a7dffd44af6558f56c5a627bc8e2ec 100644
+index 5ed55da1726ab87d1c11932262f972cf39c3dd45..2ade1ae15fc76e87303e09f0466c1d98627b699f 100644
 --- a/dist/installer-DDvaMqav.js
 +++ b/dist/installer-DDvaMqav.js
 @@ -49,21 +49,63 @@ function isTextFile(path) {
@@ -196,20 +209,84 @@ index 5ed55da1726ab87d1c11932262f972cf39c3dd45..c50d0cf085a7dffd44af6558f56c5a62
  //#endregion
  //#region src/installer-python.ts
  const PYODIDE_VERSION = "v0.27.5";
-@@ -381,7 +423,11 @@ const NPM_REGISTRY = "https://registry.npmjs.org";
+@@ -380,8 +422,75 @@ const NPM_REGISTRY = "https://registry.npmjs.org";
+ * @param options - Installation options
  * @returns Metadata about the installation
  */
++/** What one install may use: packages, downloaded bytes, unpacked bytes, entries in one tarball, and the bytes of one package's metadata. */
++const DEFAULT_INSTALL_LIMITS = {
++	packages: 1e3,
++	downloadBytes: 256 * 1024 * 1024,
++	unpackedBytes: 512 * 1024 * 1024,
++	entriesPerTarball: 5e4,
++	metadataBytes: 32 * 1024 * 1024
++};
++const PACKAGE_NAME = /^(?:@[a-z0-9-~][a-z0-9-._~]*\/)?[a-z0-9-~][a-z0-9-._~]*$/;
++/** An npm package name: lower case, at most 214 characters, no path segments beyond its scope. */
++function validPackageName(name) {
++	return typeof name === "string" && name.length > 0 && name.length <= 214 && PACKAGE_NAME.test(name);
++}
++function spend(budget, kind, amount, what) {
++	if (budget === void 0) return;
++	budget.used[kind] += amount;
++	if (budget.used[kind] > budget.limits[kind]) throw new InstallFailure(what);
++}
++/** A response body read whole, refused once it passes `limit` bytes. */
++async function boundedBody(response, limit, budget) {
++	if (response.body === null) return new Uint8Array();
++	const reader = response.body.getReader();
++	const chunks = [];
++	let length = 0;
++	try {
++		while (true) {
++			const { done, value } = await reader.read();
++			if (done) break;
++			length += value.length;
++			if (length > limit) throw new InstallFailure(`the registry's metadata is larger than ${limit} bytes`);
++			spend(budget, "downloadBytes", value.length, `the install downloads more than ${budget?.limits.downloadBytes} bytes`);
++			chunks.push(value);
++		}
++	} finally {
++		reader.cancel().catch(() => {});
++	}
++	const bytes = new Uint8Array(length);
++	let offset = 0;
++	for (const chunk of chunks) {
++		bytes.set(chunk, offset);
++		offset += chunk.length;
++	}
++	return bytes;
++}
++/** A download counted against the install's byte budget as it arrives. */
++function counted(body, budget) {
++	if (budget === void 0) return body;
++	return body.pipeThrough(new TransformStream({ transform(chunk, controller) {
++		spend(budget, "downloadBytes", chunk.length, `the install downloads more than ${budget.limits.downloadBytes} bytes`);
++		controller.enqueue(chunk);
++	} }));
++}
  async function installDependencies(fileSystem, options = {}) {
 -	const { dev = false, registry = NPM_REGISTRY } = options;
 +	const { dev = false, registry = NPM_REGISTRY, transitive = true, tarballFetch = fetch } = options;
 +	const network = {
 +		registryOrigin: URL.parse(registry)?.origin,
-+		elsewhere: tarballFetch
++		elsewhere: tarballFetch,
++		budget: options.limits === void 0 ? void 0 : {
++			limits: {
++				...DEFAULT_INSTALL_LIMITS,
++				...options.limits
++			},
++			used: {
++				packages: 0,
++				downloadBytes: 0,
++				unpackedBytes: 0
++			}
++		}
 +	};
  	const result = {
  		installed: [],
  		warnings: []
-@@ -407,14 +453,19 @@ async function installDependencies(fileSystem, options = {}) {
+@@ -407,14 +516,23 @@ async function installDependencies(fileSystem, options = {}) {
  		if (Object.keys(depsToInstall).length === 0) return result;
  		const installedPackages = /* @__PURE__ */ new Set();
  		const inProgress = /* @__PURE__ */ new Map();
@@ -228,10 +305,14 @@ index 5ed55da1726ab87d1c11932262f972cf39c3dd45..c50d0cf085a7dffd44af6558f56c5a62
  */
 -async function installPackage(name, versionRange, result, fileSystem, installedPackages, inProgress, registry) {
 +async function installPackage(name, versionRange, result, fileSystem, installedPackages, inProgress, registry, transitive, extract, network, root) {
++	if (network?.budget !== void 0 && !validPackageName(name)) {
++		result.warnings.push(root === void 0 ? `Failed to install ${JSON.stringify(name)}: it is not a valid npm package name` : `Failed to install a dependency of ${root}: ${JSON.stringify(name)} is not a valid npm package name`);
++		return;
++	}
  	if (installedPackages.has(name)) return;
  	if (fileSystem.read(`node_modules/${name}/package.json`) !== null) {
  		installedPackages.add(name);
-@@ -422,28 +473,43 @@ async function installPackage(name, versionRange, result, fileSystem, installedP
+@@ -422,28 +540,45 @@ async function installPackage(name, versionRange, result, fileSystem, installedP
  	}
  	const existing = inProgress.get(name);
  	if (existing) return existing;
@@ -245,6 +326,7 @@ index 5ed55da1726ab87d1c11932262f972cf39c3dd45..c50d0cf085a7dffd44af6558f56c5a62
 +			// npm permits HTTP tarballs, including pinned framework dependencies.
 +			// Read their manifest from the archive; do not execute package scripts.
 +			if (/^https?:\/\//.test(versionRange)) {
++				spend(network?.budget, "packages", 1, `the install needs more than ${network?.budget?.limits.packages} packages`);
 +				const packageFiles = await extract(versionRange);
 +				let manifest;
 +				try {
@@ -270,6 +352,7 @@ index 5ed55da1726ab87d1c11932262f972cf39c3dd45..c50d0cf085a7dffd44af6558f56c5a62
 -			}
 +			if (typeof versionMetadata !== "object" || versionMetadata === null || typeof versionMetadata.dist?.tarball !== "string") throw new InstallFailure("the registry's metadata names no tarball for the version it resolved");
 +			const deps = dependencyMap(versionMetadata.dependencies, "the registry's metadata lists invalid dependencies");
++			spend(network?.budget, "packages", 1, `the install needs more than ${network?.budget?.limits.packages} packages`);
  			installedPackages.add(name);
  			result.installed.push(`${name}@${version}`);
 -			const packageFiles = await fetchPackageFiles(name, versionMetadata);
@@ -288,7 +371,7 @@ index 5ed55da1726ab87d1c11932262f972cf39c3dd45..c50d0cf085a7dffd44af6558f56c5a62
  		}
  	})();
  	inProgress.set(name, installPromise);
-@@ -453,104 +519,128 @@ async function installPackage(name, versionRange, result, fileSystem, installedP
+@@ -453,104 +588,133 @@ async function installPackage(name, versionRange, result, fileSystem, installedP
  		inProgress.delete(name);
  	}
  }
@@ -311,9 +394,10 @@ index 5ed55da1726ab87d1c11932262f972cf39c3dd45..c50d0cf085a7dffd44af6558f56c5a62
 +	const response = await fetchFrom(url, { headers: { Accept: "application/vnd.npm.install-v1+json; q=1.0, application/json; q=0.8" } }, DEFAULT_TIMEOUT_MS, network);
 +	if (response.status === 404) throw new InstallFailure(`the registry at ${registry} has no such package (HTTP 404)`);
 +	if (!response.ok) throw new InstallFailure(`the registry at ${registry} answered HTTP ${response.status}`);
++	const body = network?.budget === void 0 ? void 0 : await boundedBody(response, network.budget.limits.metadataBytes, network.budget);
 +	let metadata;
 +	try {
-+		metadata = await response.json();
++		metadata = body === void 0 ? await response.json() : JSON.parse(new TextDecoder().decode(body));
 +	} catch {
 +		throw new InstallFailure("the registry's metadata is not valid JSON");
  	}
@@ -374,7 +458,7 @@ index 5ed55da1726ab87d1c11932262f972cf39c3dd45..c50d0cf085a7dffd44af6558f56c5a62
 +	if (!response.ok) throw new InstallFailure(`the tarball download answered HTTP ${response.status}`);
 +	if (response.body === null) throw new InstallFailure("the tarball download has no body");
 +	try {
-+		return await extractTarball(response.body, options.buildInputsOnly === true ? isBuildInput : isTextFile);
++		return await extractTarball(counted(response.body, options.network?.budget), options.buildInputsOnly === true ? isBuildInput : isTextFile, options.network?.budget);
 +	} catch (error) {
 +		if (error instanceof InstallFailure) throw error;
 +		throw new InstallFailure("the tarball is not a valid gzip tar archive");
@@ -401,7 +485,10 @@ index 5ed55da1726ab87d1c11932262f972cf39c3dd45..c50d0cf085a7dffd44af6558f56c5a62
 -}
 -/**
 -* Decompress gzip data using DecompressionStream.
--*/
++* removed so returned paths are relative to the package root. The archive is
++* read one entry at a time: neither the compressed nor the unpacked archive is
++* held whole, and skipped entries are discarded as they arrive.
+ */
 -async function decompress(data) {
 -	const ds = new DecompressionStream("gzip");
 -	const writer = ds.writable.getWriter();
@@ -431,12 +518,10 @@ index 5ed55da1726ab87d1c11932262f972cf39c3dd45..c50d0cf085a7dffd44af6558f56c5a62
 -* - 512-byte header blocks
 -* - File content (padded to 512 bytes)
 -* - Two empty blocks at the end
-+* removed so returned paths are relative to the package root. The archive is
-+* read one entry at a time: neither the compressed nor the unpacked archive is
-+* held whole, and skipped entries are discarded as they arrive.
- */
+-*/
 -function parseTar(data) {
-+async function extractTarball(body, keep) {
++async function extractTarball(body, keep, budget) {
++	let entries = 0;
 +	const reader = body.pipeThrough(new DecompressionStream("gzip")).getReader();
 +	const queue = new TarByteQueue(reader);
  	const textDecoder = new TextDecoder();
@@ -467,6 +552,9 @@ index 5ed55da1726ab87d1c11932262f972cf39c3dd45..c50d0cf085a7dffd44af6558f56c5a62
 +			const typeFlag = header[156];
 +			const size = parseInt(sizeStr.trim(), 8) || 0;
 +			const padded = Math.ceil(size / 512) * 512;
++			entries += 1;
++			if (budget !== void 0 && entries > budget.limits.entriesPerTarball) throw new InstallFailure(`a tarball holds more than ${budget.limits.entriesPerTarball} entries`);
++			spend(budget, "unpackedBytes", size, `the install unpacks more than ${budget?.limits.unpackedBytes} bytes`);
 +			const isRegularFile = typeFlag === 48 || typeFlag === 0;
 +			if (isRegularFile && filePath !== "") regularFilePaths.push(filePath);
 +			const wasm = isRegularFile && size > 0 && filePath.endsWith(".wasm");
@@ -487,7 +575,7 @@ index 5ed55da1726ab87d1c11932262f972cf39c3dd45..c50d0cf085a7dffd44af6558f56c5a62
  	}
  	const archiveRoot = findSharedTarRootDirectory(regularFilePaths);
  	const files = {};
-@@ -560,6 +650,70 @@ function parseTar(data) {
+@@ -560,6 +724,70 @@ function parseTar(data) {
  	}
  	return files;
  }

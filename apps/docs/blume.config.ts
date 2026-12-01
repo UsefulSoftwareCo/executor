@@ -219,6 +219,28 @@ export default defineConfig({
           "/run/usage-analytics",
         ],
       },
+      {
+        label: "Organizations, accounts and Cloud",
+        items: [
+          "/organizations/members",
+          "/organizations/groups",
+          "/organizations/settings",
+          "/cloud/billing",
+          "/account",
+          "/activity",
+          "/security/credentials",
+        ],
+      },
+      {
+        label: "Reference",
+        items: [
+          "/reference/cli",
+          "/reference/self-host-env",
+          "/reference/mcp",
+          "/reference/skills",
+          "/changelog",
+        ],
+      },
     ],
   },
 });

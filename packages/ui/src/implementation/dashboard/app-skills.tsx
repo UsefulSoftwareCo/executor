@@ -8,7 +8,13 @@ import {
 import { useState, type ComponentType, type ReactNode } from "react";
 import { BookOpen01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
-import { isTextFile, type App, type AppSkillBundle, type AppSkillDocument } from "@executor-js/sdk";
+import {
+  isTextFile,
+  type App,
+  type AppSkillBundle,
+  type AppSkillDocument,
+  isDeployed,
+} from "@executor-js/sdk";
 import type { SkillBindings } from "../../contracts/app-browser.ts";
 import type { FailureProps } from "../../contracts/dashboard.ts";
 import { Option } from "effect";
@@ -49,8 +55,11 @@ export function AppSkills<E>({
   readonly editing?: SkillEditing<E> | undefined;
 }) {
   const [committed, setCommitted] = useState<Committed>();
-  const catalog: Atom.Atom<AsyncResult.AsyncResult<AppSkillBundle | undefined, E>> =
-    app.activeVersion === null ? undeployedCatalog : bindings.bundle;
+  const catalog: Atom.Atom<AsyncResult.AsyncResult<AppSkillBundle | undefined, E>> = !isDeployed(
+    app,
+  )
+    ? undeployedCatalog
+    : bindings.bundle;
   const editable = editing !== undefined && canEdit;
   usePreload(...(editable ? [editing.atoms.workspace(app.id), catalog] : [catalog]));
   useAtomMount(catalog);
@@ -95,7 +104,7 @@ export function AppSkills<E>({
             />
           )}
         </QueryView>
-      ) : app.activeVersion === null ? (
+      ) : !isDeployed(app) ? (
         <EmptyStatePanel title="No version yet">
           The app owner needs to deploy this app before its skills are available.
         </EmptyStatePanel>
@@ -136,7 +145,7 @@ function EditableSkills<E>({
   readonly onCommitted: (result: Committed) => void;
 }) {
   const { result, data, refresh } = useQuery<AppSkillBundle | undefined, E>(
-    app.activeVersion === null ? undeployedCatalog : bindings.bundle,
+    !isDeployed(app) ? undeployedCatalog : bindings.bundle,
   );
   const loaded = AsyncResult.isInitial(result)
     ? undefined

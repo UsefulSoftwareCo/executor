@@ -27,6 +27,8 @@ On Cloud, use `https://mcp.executor.sh/mcp`—the dashboard origin `app.executor
 
 For a personal access token (PAT) on Cloud or Self-host, use the organization-specific MCP URL from **Connections** (`/org/<slug>/mcp`). If the token is pinned to one organization, you can also use the plain `/mcp` URL. A full-account PAT using plain `/mcp` requires the `X-Executor-Organization` header to select the organization.
 
+Migrated Cloud organizations can keep using [Executor v1 MCP URLs](/docs/run/cli/upgrade#executor-v1-mcp-urls-cloud). When moving a client from Executor v1, reconnect it through OAuth using the legacy URL.
+
 ## The tools
 
 The endpoint keeps a fixed `tools/list` surface no matter how many apps you add (the server also registers event and skill extensions). The MCP instructions direct clients to the built-in Executor app's `executor` skill. Reading it requires access to the app and any required linked account. The skill points to `code-mode` and `app-authoring`.

@@ -1,3 +1,4 @@
+import { appsPlatformOn } from "@executor-js/sdk/core";
 import {
   CallStateCache,
   type CallState,
@@ -44,8 +45,9 @@ export const selfHostMcp = Effect.gen(function* () {
   });
   const brand = yield* productBrandConfig;
   const bound = yield* mcpClientLimits;
+  const appsHost = yield* appsPlatformOn;
   const build = Effect.map(
-    makeHostedMcp(undefined, limits, undefined, undefined, maxSessions).pipe(
+    makeHostedMcp(appsHost, undefined, limits, undefined, undefined, maxSessions).pipe(
       Effect.provideService(CurrentProductBrand, brand),
     ),
     (handler) => ({ ...handler, calls: new Map<string, CallState>() }),
@@ -141,7 +143,7 @@ export const selfHostMcp = Effect.gen(function* () {
   const http = authenticatedMcp((access, address) =>
     Effect.gen(function* () {
       const handler = yield* handlerFor(mcpSessionKey(access), access.userId);
-      return yield* dispatchHostedMcp(access, address, handler.http).pipe(
+      return yield* dispatchHostedMcp(access, address, handler.http, appsHost).pipe(
         Effect.provideService(ConcurrentStatements, { group: (effect) => effect }),
         Effect.provideService(StatementBatch, (leaves, { outside }) =>
           PgliteClient.pipelined(leaves, { outside, begin: "ISOLATION LEVEL REPEATABLE READ" }),

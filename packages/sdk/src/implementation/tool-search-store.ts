@@ -198,6 +198,12 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
             ),
             failed,
           ),
+    dropListings: (listings: ReadonlyArray<ToolSearchListing>) =>
+      Effect.gen(function* () {
+        if (listings.length === 0) return;
+        yield* removeRows(listings);
+        yield* sql`delete from executor_tool_search_listings where listing in ${sql.in(listings)}`;
+      }).pipe(failed),
     revive: (listing: ToolSearchListing) =>
       sql`update executor_tool_search_listings set superseded = null
         where listing = ${listing} returning listing`.pipe(
