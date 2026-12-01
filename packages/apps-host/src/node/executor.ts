@@ -1152,7 +1152,10 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
               owner: input.owner,
               app: id,
               files: saved.files,
-            }).pipe(Effect.tapError(() => removeCopy))).app;
+            }).pipe(
+              Effect.catchTag("AppVersionChanged", Effect.die),
+              Effect.tapError(() => removeCopy),
+            )).app;
           }),
         activate: (input) =>
           executor.apps.activate(input).pipe(

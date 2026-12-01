@@ -46,7 +46,7 @@
         "put /dashboard/api/apps/{app}/accounts/user/{requirement}/{account}",
         "delete /v1/apps/{app}"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); POST /v1/apps/deploy also documents expectedVersion for a concurrent version check, which works with new-format apps on or off",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -80,7 +80,8 @@
         "ToolCallFailedEncoded": "the optional stopped field, the new-format platform's stop reasons (the same kind of addition as accounts and hostDeployment)",
         "ToolCallFailedWithReference": "the optional stopped field, the new-format platform's stop reasons (the same kind of addition as accounts and hostDeployment)",
         "AccountCheckRefusedEncoded": "the 422 AccountCheckRefused, raised only by the app's check of a new-format target (packages/apps-host/src/node/accounts.ts:186, checkOnce), reached through packages/sdk/src/implementation/connection-state.ts:87 before a connection saves and through packages/apps-host/src/node/check-saved.ts before a saved account links to a new-format app, which is how the link routes name it",
-        "NewFormatAppsOffEncoded": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer"
+        "NewFormatAppsOffEncoded": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
+        "CatalogUpdateUnavailableEncoded": "the 409 when no catalog offer exists, the workspace has undeployed edits, or the active version or source changed; legacy catalog offers can be applied with new-format apps off"
       },
       "operations": [
         "delete /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
@@ -125,9 +126,11 @@
         "put /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
         "put /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}",
         "put /api/organizations/{organization}/mcp-connections/{connection}",
-        "delete /api/organizations/{organization}/apps/{app}"
+        "delete /api/organizations/{organization}/apps/{app}",
+        "get /api/organizations/{organization}/apps/{app}/catalog-update",
+        "post /api/organizations/{organization}/apps/{app}/catalog-update"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); the app deploy operation documents expectedVersion, which works with new-format apps on or off; catalog-update GET and POST operate on legacy catalog copies and remain available when new-format apps are off",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -161,7 +164,8 @@
         "OAuthClientNotFoundEncoded": "the OAuth-client refusal names both issuers",
         "ToolCallFailedEncoded": "the optional stopped field, the new-format platform's stop reasons (the same kind of addition as accounts and hostDeployment)",
         "ToolCallFailedWithReference": "the optional stopped field, the new-format platform's stop reasons (the same kind of addition as accounts and hostDeployment)",
-        "AccountCheckRefusedEncoded": "the 422 AccountCheckRefused, raised only by the app's check of a new-format target (packages/apps-host/src/node/accounts.ts:186, checkOnce), reached through packages/sdk/src/implementation/connection-state.ts:87 before a connection saves and through packages/apps-host/src/node/check-saved.ts before a saved account links to a new-format app, which is how the link routes name it"
+        "AccountCheckRefusedEncoded": "the 422 AccountCheckRefused, raised only by the app's check of a new-format target (packages/apps-host/src/node/accounts.ts:186, checkOnce), reached through packages/sdk/src/implementation/connection-state.ts:87 before a connection saves and through packages/apps-host/src/node/check-saved.ts before a saved account links to a new-format app, which is how the link routes name it",
+        "CatalogUpdateUnavailableEncoded": "the 409 when no catalog offer exists, the workspace has undeployed edits, or the active version or source changed; legacy catalog offers can be applied with new-format apps off"
       },
       "operations": [
         "delete /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
@@ -205,9 +209,11 @@
         "post /api/organizations/{organization}/mcp-connections",
         "put /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
         "put /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}",
-        "put /api/organizations/{organization}/mcp-connections/{connection}"
+        "put /api/organizations/{organization}/mcp-connections/{connection}",
+        "get /api/organizations/{organization}/apps/{app}/catalog-update",
+        "post /api/organizations/{organization}/apps/{app}/catalog-update"
       ],
-      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
+      "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); the app deploy operation documents expectedVersion, which works with new-format apps on or off; catalog-update GET and POST operate on legacy catalog copies and remain available when new-format apps are off",
       "fields": [
         {
           "name": "check on a completed connection's state",
@@ -937,7 +943,7 @@
         "get /v1/apps/{app}/history": "8d3b89a785a6e9960387c620affda21b66eb2fa134fabf75cf25c7693ef2d44d",
         "get /v1/apps/{app}/revisions/{commit}": "7ca23ed12d731ff0579b7c2924e8b6fd68ece9add0c4bc4d18c9d5cbf502b0b0",
         "post /v1/apps/copies": "2525764e99fc23d5d209dd138ba0fd6dbdcf76b9da86822fa48e1a69df23bb23",
-        "post /v1/apps/deploy": "f926d45e1c24cc5dead32c0fa5cf1a190da141df0160e0a306017e4efacf6912",
+        "post /v1/apps/deploy": "a7a8ee7fac877ec9a3ffd29325003e7ca6b1a8e5b295c166792a4857456318d0",
         "get /v1/apps/{app}": "45543a4a7d9650bfb6410b0075340e5eed4ce1ef04a4b75fcdf65e2a4490aace",
         "delete /v1/apps/{app}": "989676a1fb341adc0eeb76284cb62738fed3ab6a7aa789e565c4b1b95e31bba1",
         "patch /v1/apps/{app}/name": "d7611ac22a6532c778be1894386b0220def2b4ce4ed16726db9a81f44d420bfe",
@@ -1135,6 +1141,8 @@
         "get /api/organizations/{organization}/apps/{app}/source/display": "b2b42fdce622e4d4fc1da1d5c0ea66bd0272ff97b29301d37fec3c02a50b0786",
         "get /api/organizations/{organization}/apps/{app}/versions/{version}/display/file": "d21f0e11ed1f8ce44bb4ee260dbe69966d5463d57841f8e545f8e5fabd5cfa5b",
         "get /api/organizations/{organization}/apps/{app}/deployments/{version}/display/file": "5ce60a348bd38f73ff76da7afa5c2098c88bbd08ce97b04cbbafdca847a834d9",
+        "get /api/organizations/{organization}/apps/{app}/catalog-update": "573985be15cfad238c2f5bc10aca35fa73d96cda4ba0ea140705537451411586",
+        "post /api/organizations/{organization}/apps/{app}/catalog-update": "bbd96c01429c4b61f3fb0e860d6929c6a570ea436e69b521063dbf4c68ae4b27",
         "post /api/organizations/{organization}/apps/{app}/activate": "72743210983d7b81026b2498d9a93e0ca65748dfc659caa6262abd2201735c78",
         "patch /api/organizations/{organization}/apps/{app}/name": "160ceebc829439b20745f9d4e42acc8ece062cb3defac589b99c44034122c83a",
         "get /api/organizations/{organization}/apps/{app}/skill-bundle": "6bdc2e471d8dce3d7d8fcb844271f5dffc92feeda23a0f5f8022d74617df95b6",
@@ -1344,10 +1352,11 @@
         "SkillDefinitionInvalidEncoded": "4f7926d5881cc421e4b37e0a99f8c4c42508f27d49522eb0ab2f0173b84e8356",
         "SkillRevisionChangedEncoded": "97908b4e307c708026eb13f7a75528eba1729e4c70f92b689f13d81b03ddb4a5",
         "AppSkillNotFoundEncoded": "e483d11f034cf58ce3d19d62b13f1d49f15c7c9a4bf116d2f7976fb38410b5c1",
+        "CatalogImportFailedEncoded": "908f638e9856c5c1055970216d1f455bd1b631c7a7fbcb7b51ca9a8ae0ba5636",
+        "CatalogUpdateUnavailableEncoded": "a228d434c163b04585249e036d6289b6a4c1fb343870de526e1a83062265cd29",
         "NewFormatAppsOffEncoded": "23c1db4c763ca468fc9bd8be75b8d4f4aeb8144fbc9ef77fad42a126197264d4",
         "AppWorkflowsActiveEncoded": "b073d7c6d2d9eb7634416d6b8450411db4a382e6ca2c3341d70bc40335cc4d36",
         "AppWebhooksActiveEncoded": "5a9d94876edeeb9518e5c3a5c4454e9acbdaa79f654a0203f66225964f2b5c4e",
-        "CatalogImportFailedEncoded": "908f638e9856c5c1055970216d1f455bd1b631c7a7fbcb7b51ca9a8ae0ba5636",
         "WorkflowFailureEncoded": "c1045f71c9bc193b5268aff55c8f8795c3885b3ccd5974daefde0abd2e2d62e4",
         "WebhookFailedEncoded": "f0692898d0ece22d5919fe670899327c061bdd45967f0c2c8ed2dab34b6d6362",
         "WebhookConflictEncoded": "d1a5dc7767542e309d391af3f3399d14ec5902baabac2fd1e4cc0dafa3149edd",
@@ -1398,6 +1407,8 @@
         "get /api/organizations/{organization}/apps/{app}/source/display": "b2b42fdce622e4d4fc1da1d5c0ea66bd0272ff97b29301d37fec3c02a50b0786",
         "get /api/organizations/{organization}/apps/{app}/versions/{version}/display/file": "d21f0e11ed1f8ce44bb4ee260dbe69966d5463d57841f8e545f8e5fabd5cfa5b",
         "get /api/organizations/{organization}/apps/{app}/deployments/{version}/display/file": "5ce60a348bd38f73ff76da7afa5c2098c88bbd08ce97b04cbbafdca847a834d9",
+        "get /api/organizations/{organization}/apps/{app}/catalog-update": "573985be15cfad238c2f5bc10aca35fa73d96cda4ba0ea140705537451411586",
+        "post /api/organizations/{organization}/apps/{app}/catalog-update": "bbd96c01429c4b61f3fb0e860d6929c6a570ea436e69b521063dbf4c68ae4b27",
         "post /api/organizations/{organization}/apps/{app}/activate": "72743210983d7b81026b2498d9a93e0ca65748dfc659caa6262abd2201735c78",
         "patch /api/organizations/{organization}/apps/{app}/name": "160ceebc829439b20745f9d4e42acc8ece062cb3defac589b99c44034122c83a",
         "get /api/organizations/{organization}/apps/{app}/skill-bundle": "6bdc2e471d8dce3d7d8fcb844271f5dffc92feeda23a0f5f8022d74617df95b6",
@@ -1628,8 +1639,9 @@
         "SkillDefinitionInvalidEncoded": "4f7926d5881cc421e4b37e0a99f8c4c42508f27d49522eb0ab2f0173b84e8356",
         "SkillRevisionChangedEncoded": "97908b4e307c708026eb13f7a75528eba1729e4c70f92b689f13d81b03ddb4a5",
         "AppSkillNotFoundEncoded": "e483d11f034cf58ce3d19d62b13f1d49f15c7c9a4bf116d2f7976fb38410b5c1",
-        "AppWebhooksActiveEncoded": "5a9d94876edeeb9518e5c3a5c4454e9acbdaa79f654a0203f66225964f2b5c4e",
         "CatalogImportFailedEncoded": "908f638e9856c5c1055970216d1f455bd1b631c7a7fbcb7b51ca9a8ae0ba5636",
+        "CatalogUpdateUnavailableEncoded": "a228d434c163b04585249e036d6289b6a4c1fb343870de526e1a83062265cd29",
+        "AppWebhooksActiveEncoded": "5a9d94876edeeb9518e5c3a5c4454e9acbdaa79f654a0203f66225964f2b5c4e",
         "WorkflowFailureEncoded": "c1045f71c9bc193b5268aff55c8f8795c3885b3ccd5974daefde0abd2e2d62e4",
         "WebhookFailedEncoded": "f0692898d0ece22d5919fe670899327c061bdd45967f0c2c8ed2dab34b6d6362",
         "WebhookConflictEncoded": "d1a5dc7767542e309d391af3f3399d14ec5902baabac2fd1e4cc0dafa3149edd",
