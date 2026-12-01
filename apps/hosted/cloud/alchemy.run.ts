@@ -27,6 +27,10 @@ import AppDomainControllerLive from "./src/app-domains.ts";
 import { AppDomainController } from "./src/infrastructure/app-domain-controller-worker.ts";
 import InvocationTelemetryLive from "./src/invocation-telemetry.ts";
 import { databaseInfrastructure } from "./src/infrastructure/database.ts";
+import AppsControlLive from "./src/apps-control.ts";
+import { AppsControl } from "./src/infrastructure/apps-control-worker.ts";
+import { appsPlatformEnabled } from "./src/infrastructure/apps-platform-setting.ts";
+import { bindAppsPlatform } from "./src/infrastructure/apps-platform-bindings.ts";
 import { developmentWeb } from "./src/infrastructure/development.ts";
 import { authEmailInfrastructure } from "./src/infrastructure/email.ts";
 import { uploadCloudSourceMaps } from "./src/infrastructure/sentry.ts";
@@ -61,6 +65,8 @@ export const cloudWorkers = Layer.mergeAll(
   MarketingLive,
 );
 
+const withAppsControl = Layer.merge(cloudWorkers, AppsControlLive);
+
 export default Alchemy.Stack(
   "executor-next-hosted",
   {
@@ -84,8 +90,14 @@ export default Alchemy.Stack(
   },
   Effect.gen(function* () {
     yield* productionOAuthProxyCheck.pipe(Effect.orDie);
+    yield* appsPlatformEnabled.pipe(Effect.orDie);
+    const deployedStage = yield* stageName;
+    yield* Effect.sync(() => {
+      if (deployedStage._tag === "Some") process.env.ALCHEMY_STAGE = deployedStage.value;
+    });
     yield* mcpSessionRetirementGate.pipe(Effect.orDie);
     yield* databaseInfrastructure;
+    if (yield* appsPlatformEnabled.pipe(Effect.orDie)) yield* AppsControl;
     yield* authEmailInfrastructure.pipe(Effect.orDie);
     const api = yield* Api;
     if (!(yield* AlchemyContext).dev) {
@@ -115,8 +127,27 @@ export default Alchemy.Stack(
         });
       }
     }
+    if (yield* appsPlatformEnabled.pipe(Effect.orDie))
+      yield* bindAppsPlatform({
+        controlPlane: [api, yield* McpServer],
+        accounts: api,
+        pages: appBase === undefined ? undefined : yield* AppPages,
+        addressStatus: [yield* McpServer, yield* AppsControl],
+        appsControl: yield* AppsControl,
+      });
     yield* uploadCloudSourceMaps("api", api.hash).pipe(Effect.orDie);
     yield* uploadCloudSourceMaps("mcp-server", (yield* McpServer).hash).pipe(Effect.orDie);
     return { url: (yield* AlchemyContext).dev ? yield* developmentWeb(api.url) : api.url };
-  }).pipe(Effect.provide(cloudWorkers)),
+  }).pipe(
+    Effect.provide(
+      Layer.unwrap(
+        appsPlatformEnabled.pipe(
+          Effect.orDie,
+          Effect.map((on) =>
+            on ? withAppsControl : (cloudWorkers as unknown as typeof withAppsControl),
+          ),
+        ),
+      ),
+    ),
+  ),
 );

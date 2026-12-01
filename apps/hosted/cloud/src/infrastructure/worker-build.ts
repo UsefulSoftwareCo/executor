@@ -1,6 +1,7 @@
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import type { WorkerProps } from "alchemy/Cloudflare";
 import { Effect, FileSystem, Path } from "effect";
+import { createHash } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import {
   attributeChunk,
@@ -20,7 +21,15 @@ export type WorkerName =
   | "authoring"
   | "compiler"
   | "marketing"
-  | "edge";
+  | "edge"
+  | "apps-host"
+  | "apps-builder"
+  | "apps-capabilities"
+  | "apps-control";
+
+const appsPlatformUploadBudgets: Partial<Record<WorkerName, number>> = {
+  "mcp-server": 3_800_000,
+};
 
 const uploadBudgets: Record<WorkerName, number> = {
   api: 6_000_000,
@@ -33,6 +42,10 @@ const uploadBudgets: Record<WorkerName, number> = {
   compiler: 1_700_000,
   marketing: 1_000_000,
   edge: 400_000,
+  "apps-host": 1_000_000,
+  "apps-builder": 2_000_000,
+  "apps-capabilities": 1_500_000,
+  "apps-control": 5_000_000,
 };
 
 type OutputBundle = Record<
@@ -77,10 +90,17 @@ const uploadedModules = (worker: WorkerName) => ({
     }
     let bytes = 0;
     const sources = new Map<string, number>();
+    const modules = new Map<string, string>();
+    const digest = (contents: string | Uint8Array) =>
+      createHash("sha256").update(contents).digest("hex");
     for (const [name, output] of Object.entries(bundle)) {
-      if (output.type !== "chunk") continue;
+      if (output.type !== "chunk") {
+        if (!name.endsWith(".map")) modules.set(name, digest(output.source));
+        continue;
+      }
       if (reachable.has(name)) {
         bytes += Buffer.byteLength(output.code);
+        modules.set(name, digest(output.code));
         const unmapped = `(no source map: ${name.replace(/-[\w-]{8}\.js$/, ".js")})`;
         if (output.map === null)
           sources.set(unmapped, (sources.get(unmapped) ?? 0) + Buffer.byteLength(output.code));
@@ -100,9 +120,11 @@ const uploadedModules = (worker: WorkerName) => ({
     const upload: WorkerUpload = {
       worker,
       bytes,
-      budget: uploadBudgets[worker],
+      budget:
+        (appsPlatformOn() ? appsPlatformUploadBudgets[worker] : undefined) ?? uploadBudgets[worker],
       staticBytes,
       sources: Object.fromEntries([...sources].toSorted((a, b) => b[1] - a[1])),
+      modules: Object.fromEntries([...modules].toSorted(([a], [b]) => a.localeCompare(b))),
     };
     await writeWorkerUpload(upload);
     if (bytes > upload.budget)
@@ -157,6 +179,44 @@ const localTestHooks = () => {
   );
 };
 
+export const appsPlatformSwaps: Partial<
+  Record<WorkerName, ReadonlyArray<readonly [original: string, variant: string]>>
+> = {
+  api: [
+    ["product-services.ts", "product-services-apps.ts"],
+    ["executor.ts", "executor-apps.ts"],
+    ["../implementation/api.ts", "../implementation/api-apps.ts"],
+    ["../main.ts", "../main-apps.ts"],
+    ["../contracts/api.ts", "../contracts/api-apps.ts"],
+    [
+      "../../../../../packages/app-source/src/implementation/cloudflare-git.ts",
+      "../../../../../packages/app-source/src/implementation/cloudflare-git-apps.ts",
+    ],
+  ],
+  "mcp-server": [
+    ["product-services.ts", "product-services-apps.ts"],
+    ["executor.ts", "executor-apps.ts"],
+    ["../contracts/api.ts", "../contracts/api-apps.ts"],
+  ],
+  "app-pages": [["served-request.ts", "served-request-apps.ts"]],
+  "apps-control": [["executor.ts", "executor-apps.ts"]],
+  authoring: [
+    ["../../.generated/executor-authoring.json", "../../.generated/executor-authoring-apps.json"],
+  ],
+};
+
+const appsPlatformOn = () => process.env.EXECUTOR_APPS_PLATFORM === "true";
+
+const appsPlatformAliases = (worker: WorkerName) => {
+  const directory = new URL(".", import.meta.url);
+  return Object.fromEntries(
+    (appsPlatformSwaps[worker] ?? []).map(([original, variant]) => [
+      fileURLToPath(new URL(original, directory)),
+      fileURLToPath(new URL(variant, directory)),
+    ]),
+  );
+};
+
 export const workerBuild = (
   worker: WorkerName,
   options: { readonly localTestHooks?: boolean } = {},
@@ -164,8 +224,18 @@ export const workerBuild = (
   worker === "compiler"
     ? { output: { plugins: [uploadedModules(worker)] } }
     : {
-        ...(options.localTestHooks === true
-          ? { input: { resolve: { alias: localTestHooks() } } }
+        ...(options.localTestHooks === true ||
+        (appsPlatformOn() && appsPlatformSwaps[worker] !== undefined)
+          ? {
+              input: {
+                resolve: {
+                  alias: {
+                    ...(options.localTestHooks === true ? localTestHooks() : {}),
+                    ...(appsPlatformOn() ? appsPlatformAliases(worker) : {}),
+                  },
+                },
+              },
+            }
           : {}),
         output: {
           entryFileNames: `${worker}-[name].js`,

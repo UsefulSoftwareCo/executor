@@ -1,6 +1,7 @@
 /** How the failure of an operation that may have written is recorded and presented. */
 import type { ErrorPresentation } from "@executor-js/utils/user-facing-error";
 import { Schema } from "effect";
+import { isNewFormatFailure } from "./new-format-failure.ts";
 
 /**
  * Present on the failure of an operation that may change data, such as a mutation or a tool of
@@ -64,8 +65,14 @@ export const callPresentation =
         : forWrite === true
           ? advice
           : `For a call that only reads, the advice for this failure is: ${quotation(advice)}`;
+    const said = presented.description.trimEnd();
     return {
       ...presented,
+      ...(isNewFormatFailure(fields)
+        ? {
+            description: `${said}${/[.!?]$/u.test(said) ? "" : "."} This call may have changed data.`,
+          }
+        : {}),
       recovery: {
         action: unknownOutcome.action,
         instructions: `${unknownOutcome.instructions} ${cause} Repairing the cause does not establish whether the earlier call completed.`,

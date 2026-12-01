@@ -53,6 +53,7 @@
     "apps/hosted/self-host/web",
     "apps/marketing",
     "apps/docs",
+    "packages/apps-next",
     "**/dist",
     "**/.blume"
   ],

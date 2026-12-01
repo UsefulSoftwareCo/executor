@@ -483,10 +483,25 @@ index beb1f94bcbba212a524df23f9dae4062820da9be..cfb0075b80b77e1f90eaba7e39994185
  		yield* Effect.never;
  	});
 diff --git a/dist/core/node/workerd/Workerd.mjs b/dist/core/node/workerd/Workerd.mjs
-index 3c74fb382403ee1a908216dfd7915c97e27725c7..c48e1561f42961dbeffd9616e798c4b7f8bb9ea6 100644
+index 3c74fb382403ee1a908216dfd7915c97e27725c7..2dd536eb8987f0b78ed33c200b865a9d8faaed94 100644
 --- a/dist/core/node/workerd/Workerd.mjs
 +++ b/dist/core/node/workerd/Workerd.mjs
-@@ -145,7 +145,8 @@ const makeBun = () => make((command, args, config, configuredAddresses) => Effec
+@@ -71,9 +71,13 @@ const make = (spawn) => Workerd.of({
+ 			"-"
+ 		], Buffer.from(serializeConfig(config)), configuredAddresses);
+ 		let killed = false;
+-		yield* Effect.addFinalizer(() => Effect.sync(() => {
++		yield* Effect.addFinalizer(() => Effect.suspend(() => {
+ 			killed = true;
+ 			handle.kill();
++			return handle.exited().pipe(Effect.asVoid, Effect.timeoutOrElse({
++				duration: "5 seconds",
++				orElse: () => Effect.logWarning("workerd was stopped but had not exited 5 s later; its files may still be open")
++			}), Effect.ignore);
+ 		}));
+ 		if (handle.configure) yield* handle.configure();
+ 		const count = (config.sockets?.length ?? 0) + (typeof args?.["debug-port"] !== "undefined" ? 1 : 0) + (typeof args?.["inspector-addr"] !== "undefined" ? 1 : 0);
+@@ -145,7 +149,8 @@ const makeBun = () => make((command, args, config, configuredAddresses) => Effec
  		"pipe",
  		"pipe"
  	],
@@ -496,7 +511,7 @@ index 3c74fb382403ee1a908216dfd7915c97e27725c7..c48e1561f42961dbeffd9616e798c4b7
  })).pipe(Effect.map((child) => {
  	const stdout = makeStreamPump(child.stdout, (chunk) => {
  		process.stdout.write(chunk);
-@@ -203,7 +204,8 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
+@@ -203,7 +208,8 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
  				"pipe",
  				"pipe"
  			],

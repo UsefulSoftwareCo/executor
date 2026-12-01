@@ -49,6 +49,10 @@ const startupLinesQuoted = 20;
 
 const maxClockOffset = 40 * 86_400_000;
 export const OperatorSettings = Schema.Struct({
+  EXECUTOR_APPS_PLATFORM: Schema.optionalKey(Schema.Literals(["true", "false"])),
+  EXECUTOR_TEST_APPS_HOST_FAIL_ACTIVATION_WRITE: Schema.optionalKey(Schema.String),
+  EXECUTOR_TEST_APPS_HOST_FAIL_LOOKUPS: Schema.optionalKey(Schema.String),
+  EXECUTOR_TEST_APPS_HOST_FAIL_MEMBER_DEPARTURES: Schema.optionalKey(Schema.String),
   EXECUTOR_URL_ALLOW_LOOPBACK_HTTP: Schema.optionalKey(Schema.String),
   EXECUTOR_URL_ALLOW_HTTP_ORIGINS: Schema.optionalKey(Schema.String),
   NODE_EXTRA_CA_CERTS: Schema.optionalKey(Schema.NonEmptyString),
@@ -59,6 +63,7 @@ export const OperatorSettings = Schema.Struct({
   EXECUTOR_OAUTH_CLIENT_METADATA_URL: Schema.optionalKey(Schema.NonEmptyString),
   EXECUTOR_BUILD_VERSION: Schema.optionalKey(Schema.NonEmptyString),
   EXECUTOR_NPM_REGISTRY: Schema.optionalKey(Schema.NonEmptyString),
+  EXECUTOR_TEST_APPS_HOST_SHIPPED_VENDOR: Schema.optionalKey(Schema.NonEmptyString),
   EXECUTOR_TEST_COMPILER_UNAVAILABLE: Schema.optionalKey(Schema.Literals(["all", "retained", ""])),
   EXECUTOR_CATALOG_COPY_REBUILD_SCOPE: Schema.optionalKey(Schema.String),
   EXECUTOR_TEST_CATALOG_COPY_REBUILD_PACE: Schema.optionalKey(Schema.NonEmptyString),
@@ -105,21 +110,33 @@ export const startManagedServer = (
     const packagedEntry = yield* Config.NonEmptyString("EXECUTOR_E2E_LOCAL_ENTRY").pipe(
       Config.option,
     );
+    const releasedSelfHost =
+      target.metadata.target === "self-host"
+        ? yield* Config.NonEmptyString("EXECUTOR_E2E_SELF_HOST_RUNTIME").pipe(Config.option)
+        : Option.none<string>();
     const npmRegistry = yield* Config.NonEmptyString("E2E_NPM_REGISTRY").pipe(Config.option);
     const catalogs = yield* Config.NonEmptyString("E2E_PUBLIC_CATALOGS").pipe(Config.option);
+    const shippedVendor = yield* Config.NonEmptyString("E2E_APPS_HOST_SHIPPED_VENDOR").pipe(
+      Config.option,
+    );
     const entry =
       target.metadata.target === "local" && Option.isSome(packagedEntry)
         ? { command: [packagedEntry.value, "serve"], cwd: path.dirname(packagedEntry.value) }
-        : {
-            command: [
-              target.metadata.target === "local"
-                ? "apps/local/server/src/bin.ts"
-                : mode === "development"
-                  ? "apps/hosted/testing/self-host.ts"
-                  : "apps/hosted/self-host/src/main.ts",
-              ...(target.metadata.target === "local" ? ["serve"] : []),
-            ],
-          };
+        : Option.isSome(releasedSelfHost)
+          ? {
+              command: [path.join(releasedSelfHost.value, "executor-host"), "serve"],
+              cwd: releasedSelfHost.value,
+            }
+          : {
+              command: [
+                target.metadata.target === "local"
+                  ? "apps/local/server/src/bin.ts"
+                  : mode === "development"
+                    ? "apps/hosted/testing/self-host.ts"
+                    : "apps/hosted/self-host/src/main.ts",
+                ...(target.metadata.target === "local" ? ["serve"] : []),
+              ],
+            };
 
     const analyticsPort = yield* startAnalyticsCollector(target.directory);
     const gate = yield* Semaphore.make(1);
@@ -161,9 +178,22 @@ export const startManagedServer = (
           }
         : {}),
       EXECUTOR_ENVIRONMENT: "e2e",
+      EXECUTOR_APPS_PLATFORM: process.env.E2E_APPS_PLATFORM === "on" ? "true" : "false",
       EXECUTOR_BUILD_VERSION: target.metadata.commit,
       EXECUTOR_WORKER_BUNDLE: path.resolve(".local/test-runtime/host.json"),
+      ...(Option.isSome(releasedSelfHost)
+        ? {
+            BETTER_AUTH_URL: origin,
+            EXECUTOR_RUNTIME_DIR: releasedSelfHost.value,
+            EXECUTOR_MOTEL_DATA_DIR: `${target.directory}/motel-data`,
+          }
+        : {}),
       ...(Option.isSome(npmRegistry) ? { EXECUTOR_NPM_REGISTRY: npmRegistry.value } : {}),
+      ...(Option.isSome(shippedVendor) &&
+      Option.isNone(packagedEntry) &&
+      Option.isNone(releasedSelfHost)
+        ? { EXECUTOR_TEST_APPS_HOST_SHIPPED_VENDOR: shippedVendor.value }
+        : {}),
       ...(Option.isSome(catalogs)
         ? {
             EXECUTOR_CATALOG_URL: `${catalogs.value}/catalog/index.json`,
@@ -203,6 +233,15 @@ export const startManagedServer = (
       });
     });
     const stopProduct = (child: ChildProcessSpawner.ChildProcessHandle) => {
+      if (Option.isSome(releasedSelfHost))
+        return child.kill({ killSignal: "SIGTERM" }).pipe(
+          Effect.andThen(child.exitCode),
+          Effect.timeoutOption("15 seconds"),
+          Effect.flatMap((exited) =>
+            Option.isSome(exited) ? Effect.void : child.kill({ killSignal: "SIGKILL" }),
+          ),
+          Effect.ignore,
+        );
       const request = Stream.run(Stream.make(new Uint8Array([1])), child.getInputFd(3)).pipe(
         Effect.ignore,
         Effect.andThen(Effect.never),
@@ -248,23 +287,25 @@ export const startManagedServer = (
         const launch =
           target.metadata.target === "local"
             ? localEntryCommand(program, programArgs)
-            : {
-                command: "bun",
-                args:
-                  coverage !== undefined && mode === "product"
-                    ? [
-                        "test",
-                        "--coverage",
-                        "--coverage-reporter=lcov",
-                        `--coverage-dir=${coverage}`,
-                        "--timeout=0",
-                        ...(yield* Effect.forEach(preloads, path.fromFileUrl).pipe(
-                          Effect.orDie,
-                        )).flatMap((file) => ["--preload", file]),
-                        "./apps/hosted/self-host/scripts/coverage-main.ts",
-                      ]
-                    : [...preloads.flatMap((url) => ["--import", url.href]), ...entry.command],
-              };
+            : Option.isSome(releasedSelfHost)
+              ? { command: program, args: programArgs }
+              : {
+                  command: "bun",
+                  args:
+                    coverage !== undefined && mode === "product"
+                      ? [
+                          "test",
+                          "--coverage",
+                          "--coverage-reporter=lcov",
+                          `--coverage-dir=${coverage}`,
+                          "--timeout=0",
+                          ...(yield* Effect.forEach(preloads, path.fromFileUrl).pipe(
+                            Effect.orDie,
+                          )).flatMap((file) => ["--preload", file]),
+                          "./apps/hosted/self-host/scripts/coverage-main.ts",
+                        ]
+                      : [...preloads.flatMap((url) => ["--import", url.href]), ...entry.command],
+                };
         const child = yield* processes.spawn(
           ChildProcess.make(launch.command, launch.args, {
             extendEnv: false,
@@ -348,10 +389,11 @@ export const startManagedServer = (
           Effect.forkScoped,
         );
         const check =
-          target.metadata.target === "local" || mode === "product"
+          (target.metadata.target === "local" || mode === "product") &&
+          Option.isNone(releasedSelfHost)
             ? Deferred.await(ready)
             : Effect.scoped(
-                http.get(`${target.metadata.origin}/health`).pipe(
+                http.get(`${origin}/health`).pipe(
                   Effect.flatMap((response) =>
                     Effect.gen(function* () {
                       if (response.status !== 200)

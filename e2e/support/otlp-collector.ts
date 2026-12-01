@@ -312,13 +312,6 @@ export const serveShardedOtlpCollector = (directory: string, shards: number) =>
       if (path === "/v1/traces") {
         const decoded = Schema.decodeUnknownOption(TraceExport)(text);
         if (decoded._tag === "None") return yield* unchanged;
-        for (const resource of decoded.value.resourceSpans)
-          for (const scope of resource.scopeSpans)
-            for (const span of scope.spans) {
-              const id = `${span.traceId ?? ""}:${String(span["spanId"] ?? "")}`;
-              for (const seen of [watched.get(span.traceId ?? ""), watched.get("*")])
-                seen?.set(id, (seen.get(id) ?? 0) + 1);
-            }
         const parts = split(
           decoded.value.resourceSpans,
           (resource) => resource.scopeSpans,
@@ -326,10 +319,19 @@ export const serveShardedOtlpCollector = (directory: string, shards: number) =>
           (resource, scopeSpans) => ({ ...resource, scopeSpans }),
           (scope, spans) => ({ ...scope, spans }),
         );
-        return yield* ingest(
+        const answer = yield* ingest(
           new Map([...parts].map(([shard, resourceSpans]) => [shard, { resourceSpans }])),
           path,
         );
+        if (answer.status === 200)
+          for (const resource of decoded.value.resourceSpans)
+            for (const scope of resource.scopeSpans)
+              for (const span of scope.spans) {
+                const id = `${span.traceId ?? ""}:${String(span["spanId"] ?? "")}`;
+                for (const seen of [watched.get(span.traceId ?? ""), watched.get("*")])
+                  seen?.set(id, (seen.get(id) ?? 0) + 1);
+              }
+        return answer;
       }
       if (path === "/v1/logs") {
         const decoded = Schema.decodeUnknownOption(LogExport)(text);

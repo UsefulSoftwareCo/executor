@@ -109,6 +109,7 @@ export interface AccountCredential {
   readonly fields: Redacted.Redacted<JsonObject>;
   readonly firstParty: FirstPartyOAuthClientId | undefined;
   readonly generation: number;
+  readonly expiresAt?: number;
 }
 
 export const invocationAccount = (
