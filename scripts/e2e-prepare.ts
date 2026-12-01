@@ -51,10 +51,10 @@ const steps: ReadonlyArray<Step> = [
   {
     name: "e2e:apps",
     command: ["bun", "run", "e2e:apps"],
-    packages: [],
+    packages: ["packages/apps-next"],
     files: ["scripts/pack-test-apps.ts"],
     after: ["apps:build"],
-    outputs: [".local/test-runtime/apps.tgz"],
+    outputs: [".local/test-runtime/apps.tgz", ".local/test-runtime/apps-next.tgz"],
   },
   {
     name: "hosted:self-host:web:build",
@@ -71,6 +71,14 @@ const steps: ReadonlyArray<Step> = [
     files: [],
     after: [],
     outputs: ["apps/local/web/dist"],
+  },
+  {
+    name: "e2e:vendor",
+    command: ["bun", "run", "e2e:vendor"],
+    packages: ["packages/apps-host", "packages/apps-next"],
+    files: [],
+    after: [],
+    outputs: [".local/test-runtime/apps-host/vendor"],
   },
   {
     name: "e2e:npm",
@@ -132,7 +140,13 @@ const readManifest = (directory: string): Manifest =>
   JSON.parse(fs.readFileSync(path.join(directory, "package.json"), "utf8"));
 
 const workspaces = new Map<string, string>();
-for (const entry of readManifest(".").workspaces ?? []) {
+const workspacePatterns = readManifest(".").workspaces ?? [];
+const excludedWorkspaces = new Set(
+  workspacePatterns
+    .filter((entry) => entry.startsWith("!"))
+    .map((entry) => path.normalize(entry.slice(1))),
+);
+for (const entry of workspacePatterns.filter((pattern) => !pattern.startsWith("!"))) {
   const directories = entry.endsWith("/*")
     ? fs
         .readdirSync(entry.slice(0, -2), { withFileTypes: true })
@@ -140,7 +154,10 @@ for (const entry of readManifest(".").workspaces ?? []) {
         .map((dirent) => path.join(entry.slice(0, -2), dirent.name))
     : [entry];
   for (const directory of directories)
-    if (fs.existsSync(path.join(directory, "package.json")))
+    if (
+      !excludedWorkspaces.has(path.normalize(directory)) &&
+      fs.existsSync(path.join(directory, "package.json"))
+    )
       workspaces.set(readManifest(directory).name, directory);
 }
 

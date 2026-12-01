@@ -17,9 +17,9 @@ Tokens belong to your account, not to an organization. They live under **Account
 2. Enter **Name**, choose **Scope** (one organization or **Full account**), and set **Expiry (optional)** if needed.
 3. Select **Create token**, then **Copy token**. Save it in your script's secret manager. Executor shows the value once.
 
-To verify the token, run the [inventory request](/docs/api-keys#use-a-token) below. Look for HTTP 200 with the available apps, accounts, and links.
+To verify the token, run the [inventory request](/docs/api-keys#use-a-token) below. Look for the available apps, accounts, and links in the response.
 
-A token limited to one organization only works there. Requests that target another organization return `403`, even if you belong to it. A **Full account** token works in every organization you belong to, including ones you join later, when you select the organization on each request. Choose the narrowest option the script needs. The organization cannot be changed after creation; create a new token instead.
+A token limited to one organization only works there. Executor refuses requests targeting another organization, even if you belong to it. A **Full account** token works in every organization you belong to, including ones you join later, when you select the organization on each request. Choose the narrowest option the script needs. The organization cannot be changed after creation; create a new token instead.
 
 Use a separate token for each script so you can revoke access independently. Keep tokens out of browser code and source control.
 
@@ -32,7 +32,7 @@ curl -i "$EXECUTOR_API_ORIGIN/api/organizations/$ORG_ID/inventory" \
   --header "Authorization: Bearer $EXECUTOR_API_KEY"
 ```
 
-A successful request returns HTTP 200 and JSON with `apps`, `accounts`, `links`, `appLinks`, and `accountSetup`.
+A successful request returns JSON with `apps`, `accounts`, `links`, `appLinks`, and `accountSetup`.
 
 A **Full account** token can access your other organizations. Each request checks your current membership and role. Changing the organization URL does not grant access to an organization you do not belong to.
 
@@ -44,7 +44,7 @@ curl "$EXECUTOR_API_ORIGIN/api/context" \
   --header "X-Executor-Organization: $ORG_ID"
 ```
 
-A token pinned to one organization can omit the `X-Executor-Organization` header. Invalid, expired, or revoked tokens return `401`. Insufficient access returns `403`.
+A token pinned to one organization can omit the `X-Executor-Organization` header. The token must be valid and its owner must have access to the requested resource.
 
 ## Tools-only clients
 
@@ -62,11 +62,11 @@ permissions you granted them; review those before giving a client tool access.
 
 ## Expiry and revocation
 
-Signing out does not revoke tokens. Removing an organization membership deletes tokens pinned to that organization (subsequent requests return `401`) and stops **Full account** tokens from accessing that organization (`403`, while remaining usable in other organizations you belong to). Role changes apply to subsequent requests.
+Signing out does not revoke tokens. Removing an organization membership deletes tokens pinned to that organization and stops **Full account** tokens from accessing that organization. **Full account** tokens still work in the other organizations you belong to. Role changes apply to subsequent requests.
 
 To replace a token, create another, update your script, then revoke the old one. Revocation blocks later requests using that token. Requests already running may finish.
 
-The saved Executor app credential uses the same key system and appears as **Executor app (created automatically)** (with the badge **In use by the Executor app** where applicable). Executor can issue a replacement for an eligible automatically managed key after an upstream HTTP `401` if the old key record is absent and the recorded default app, linked account, and credential generation still match. Retry the failed call after renewal.
+The managed Executor app token appears as **Executor app (created automatically)**. When it is linked, it can show the **In use by the Executor app** badge. See [automatic key renewal](/docs/apps/executor-app#cloud-and-self-host).
 
 ## Connect an MCP client
 
@@ -99,8 +99,31 @@ Revocation or expiry stops new MCP calls and continuations, including on already
 
 PATs do not require an OAuth sign-in flow. The existing [browser OAuth flow](/docs/mcp-clients) remains available. PATs do not create browser sessions; manage them from your signed-in browser. PATs and OAuth both check current organization membership and role. Scoped OAuth connections also enforce their current app, tool, and account policy.
 
+## Deploy from CI
+
+Use a personal access token to deploy to an existing app on **Cloud** or **Self-host** from CI. Create it from an account that can edit the target app.
+
+1. In a signed-in browser, open **Account settings → Tokens** and select **Create token**.
+2. Enter **Name**, select the target organization under **Scope**, and set **Expiry (optional)** if needed. Select **Create token**, then **Copy token**.
+3. Map the token from your CI secret store to the deploy step's `EXECUTOR_ACCESS_TOKEN` environment variable. Set `EXECUTOR_ORGANIZATION` to the target organization ID or slug and `EXECUTOR_APP_ID` to the app's `app_…` ID.
+4. Run this from your CI checkout with the [Executor CLI](/docs/run/cli) installed. Use the path to your complete app source, including its root `index.ts`, in place of `./my-app` if needed.
+
+```bash
+: "${EXECUTOR_ACCESS_TOKEN:?Set EXECUTOR_ACCESS_TOKEN from your CI secret store}"
+executor apps deploy \
+  --host "${EXECUTOR_HOST:-https://api.executor.sh}" \
+  --organization "${EXECUTOR_ORGANIZATION:?Set the organization ID or slug}" \
+  --app "${EXECUTOR_APP_ID:?Set the app ID}" \
+  --files ./my-app
+```
+
+On **Self-host**, set `EXECUTOR_HOST` to your server's HTTPS origin, for example `https://executor.example.com`. The CLI also accepts HTTP on loopback development origins.
+
+`--files` saves the full snapshot as the next commit on the app's `main` branch, then builds and activates it. Files omitted from the snapshot are removed from that commit. If the build fails, the commit remains on `main` and the active version stays unchanged. Use `--message` to name the commit, or replace `--files ./my-app` with `--commit <40-character-sha>` to deploy an existing commit from the app's repository.
+
 ## Related
 
+- [App source and Git](/docs/apps/source-and-git)
 - [Add an MCP client](/docs/mcp-clients)
 - [Scoped connections](/docs/mcp-clients#scoped-connections)
 - [Tools and approvals](/docs/concepts/tools-and-approvals)

@@ -75,6 +75,8 @@ const errorMessage = Match.type<HostedError>().pipe(
       "The app could not be built. Check its source or try a different catalog entry.",
     BuildMemoryExceeded: (error) => `${error.description} ${error.recovery.action}`,
     MarkdownUnavailable: (error) => `${error.description} ${error.recovery.action}`,
+    AppHostUnavailable: (error) =>
+      `${error.description} ${error.recovery.action} (${error.reason})`,
     CatalogImportFailed: ({ reason }) => `The app could not be imported. ${reason}`,
     AccountRequired: ({ scope }) =>
       scope === "app"
@@ -82,6 +84,8 @@ const errorMessage = Match.type<HostedError>().pipe(
         : "Link an account to load this app’s tools.",
     AccountChoiceUnsupported: () =>
       "Accounts are no longer chosen per call. Change the accounts this app uses in its Accounts tab.",
+    NewFormatAppAccounts: () =>
+      "This app is built with apps 2 or later and links its accounts on its own Accounts page.",
     RequirementMismatch: ({ reason }) =>
       reason === "provider"
         ? "This requirement uses another kind of account. Link an account of the kind it names."
@@ -100,6 +104,7 @@ const errorMessage = Match.type<HostedError>().pipe(
       "The app’s account setup changed. Close this form and try again.",
     AccountConnectionRefused: () =>
       "Your access doesn’t allow connecting this account for the app. Check your access to the app, then start account setup again.",
+    AccountCheckRefused: (error) => error.appMessage,
     ProviderNotFound: () => "This provider is no longer available. Reload the app and try again.",
     OAuthReconnectRequired: ({ appRequirement }) =>
       appRequirement === undefined
@@ -170,6 +175,9 @@ const errorMessage = Match.type<HostedError>().pipe(
     Unauthorized: () => "Your session has ended. Sign in again.",
     Forbidden: () => "You do not have permission to make this request.",
     AuthenticationUnavailable: () => "Sign-in is unavailable. Try again shortly.",
+    NewFormatAppsOff: ({ message }) => message,
+    DeployLimitReached: ({ retryAfterSeconds }) =>
+      `This organisation has deployed as often this hour as Executor allows. Try again in ${Math.ceil(retryAfterSeconds / 60)} minutes.`,
     AppWorkflowsActive: () =>
       "Wait for this app’s workflows to finish or terminate them before deleting it.",
     AccountWorkflowsActive: () =>

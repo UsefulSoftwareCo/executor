@@ -1,0 +1,17 @@
+# This package is its own Bun project, outside the root workspace (see the root
+# package.json's "!packages/apps-next"), so the root's Effect 4.1.4 override and
+# patch do not reach it. Apps bring their own Effect; this is the one they build
+# against. Effect 4.1.6 was published on 2026-11-26, inside the root's one-day
+# release-age window, so Effect's packages are excluded from that window here.
+[install]
+minimumReleaseAge = 86400
+minimumReleaseAgeExcludes = [
+  "effect",
+  "@effect/atom-react",
+  "@effect/ai-openai",
+  "@effect/sql-sqlite-do",
+  "@effect/sql-sqlite-node",
+  "@effect/vitest",
+  "workerd",
+  "@cloudflare/workers-types",
+]

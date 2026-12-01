@@ -1,4 +1,9 @@
-import { StorageError, sourceFilesEqual, type Executor } from "@executor-js/sdk/core";
+import {
+  StorageError,
+  appsPlatformOn,
+  sourceFilesEqual,
+  type Executor,
+} from "@executor-js/sdk/core";
 import { Effect, Redacted } from "effect";
 import type { SqlClient } from "effect/sql";
 import { linkAccount } from "./app-accounts.ts";
@@ -12,7 +17,7 @@ export const installExecutorApp = (
   config: ServerConfig,
 ) =>
   Effect.gen(function* () {
-    const files = yield* executorAppSource();
+    const files = yield* executorAppSource(yield* appsPlatformOn);
     const existing = (yield* executor.apps.list({ owner, name: "Executor" }))[0];
     const current =
       existing === undefined ? undefined : yield* executor.apps.source({ owner, app: existing.id });

@@ -39,6 +39,7 @@ export const releasedServerWith = (options: ReleasedServerOptions = {}) =>
     const encryptionKey = randomBytes(32).toString("hex");
     const environment: Record<string, string> = {
       DO_NOT_TRACK: "1",
+      EXECUTOR_APPS_PLATFORM: process.env.E2E_APPS_PLATFORM === "on" ? "true" : "false",
       PORT: "8080",
       BETTER_AUTH_URL: origin,
       BETTER_AUTH_SECRET: randomBytes(32).toString("hex"),

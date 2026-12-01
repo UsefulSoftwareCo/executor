@@ -14,7 +14,15 @@ import type {
 } from "@executor-js/mcp-auth/connections";
 import type { ConnectedAgent, ConnectedAgentNotFound } from "@executor-js/mcp-auth/agents";
 import { UserFacingError, type ErrorPresentation } from "@executor-js/utils/user-facing-error";
-import { AuthorizationPolicy } from "@executor-js/authorization";
+import type { McpBackend } from "@executor-js/mcp";
+import type {
+  AppId,
+  ApprovalRequestId,
+  Executor,
+  ToolCallResult,
+  ToolResumeResult,
+} from "@executor-js/sdk/core";
+import { AuthorizationPolicy, type ToolIdentity } from "@executor-js/authorization";
 import { Context, Schema } from "effect";
 import type { Effect } from "effect";
 import { OrganizationAccess, type OrganizationReference } from "./organization.ts";
@@ -162,3 +170,41 @@ export class McpAuthentication extends Context.Service<
     readonly connections: McpConnectionStore;
   }
 >()("hosted/McpAuthentication") {}
+
+export interface HostedMcpCaller {
+  readonly user: { readonly id: string };
+  readonly organization: { readonly id: string };
+  readonly role: typeof OrganizationAccess.Type.role;
+}
+
+export interface McpBackendExtender {
+  <B extends McpBackend<Error>>(
+    backend: B,
+    request: {
+      readonly executor: Effect.Effect<Executor, Error>;
+      readonly caller: Effect.Effect<HostedMcpCaller, Error>;
+      readonly pins: (
+        app: AppId,
+      ) => Effect.Effect<
+        { readonly by: string; readonly accounts: ReadonlyArray<string> } | undefined,
+        Error
+      >;
+      readonly admit: (app: AppId) => Effect.Effect<void, Error>;
+      readonly unversioned: (app: AppId) => Effect.Effect<boolean | undefined>;
+      readonly authorizeCall: (app: AppId, tool: ToolIdentity) => Effect.Effect<void, Error>;
+      readonly recordCall: (
+        input: Parameters<McpBackend<Error>["callTool"]>[0],
+        work: Effect.Effect<ToolCallResult, Error>,
+      ) => Effect.Effect<ToolCallResult, Error>;
+      readonly recordResume: (
+        requestId: ApprovalRequestId,
+        work: Effect.Effect<ToolResumeResult, Error>,
+      ) => Effect.Effect<ToolResumeResult, Error>;
+    },
+  ): B;
+}
+
+export const McpBackendExtension = Context.Reference<McpBackendExtender | undefined>(
+  "hosted/McpBackendExtension",
+  { defaultValue: () => undefined },
+);

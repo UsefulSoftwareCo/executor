@@ -18,7 +18,7 @@ There are two kinds of credential, and the provider decides which it accepts:
 ## From the dashboard
 
 Every account is connected for a deployed app. Choose **Connect new account** at the end of a provider's list on the app's
-**Accounts** tab, then choose **Connect \<provider\>** (or **Reconnect \<provider\>** when replacing credentials, or **Continue to \<provider\>** for an intermediate step) to start browser sign-in. For a new secrets account, enter the fields in the dialog and select **Connect account**.
+**Accounts** tab, then choose **Connect \<provider\>** (or **Reconnect \<provider\>** when replacing credentials, or **Continue to \<provider\>** for an intermediate step) to start browser sign-in. For a new account that uses pasted credentials, enter the fields. If the form offers **Validate**, choose it first. Without a check, choose **Add account** on Local or **Connect account** on Cloud and Self-host.
 
 The dialog uses the provider fields already loaded with the app. Opening it does
 not create a connection or fetch the fields again. A connection is created when
@@ -26,6 +26,14 @@ you submit; retries in that dialog reuse the same request.
 
 If the app explains where to get its credentials, the dialog shows its steps
 above the fields and each field's description under its input.
+
+For pasted credentials, an app with a health check can verify them before you save.
+
+A successful check shows **Signed in as** followed by the account name, or **Valid credentials** if the check reports no name. Choose **Continue** to save.
+
+A failed check shows `<provider> rejected these credentials`, `These credentials are missing a permission the app needs`, or `Couldn't reach <provider> to check it`. Other failures show **Couldn't verify these credentials**, sometimes followed by more detail.
+
+Choose **Continue anyway** to save after a failed check. For rejected credentials, missing permissions, and general check failures, the form also offers **Copy fix prompt** to ask your agent to fix the app's check.
 
 OAuth setup is checked in the background and reused across forms. If Executor can
 use a saved client or register one automatically, the dialog can connect without
@@ -70,22 +78,36 @@ links it and replaces the account linked before, which stays saved in
 **Accounts**. A `.many()` requirement shows checkboxes: checking one links it,
 unchecking one unlinks it, and the app uses every checked account. **Connect new
 account** at the end of the list adds an account and links it. Each change is
-saved immediately. Members who can view an app but not use it cannot change its
-links.
+saved immediately.
 
-People who can edit the app (organization owners and admins, and the app's
-creator; on Local, the owner) can link accounts they own to **App accounts** and
-can remove any link from **App accounts**. Managing an app does not transfer
-ownership of another member's account. People who can use the app can see its
-shared link labels and health; provider identity checks are visible to editors.
-The same account may be linked in both sections.
+People who can edit the app can add accounts they own to **App accounts** and remove app-wide links. On Cloud and Self-host, the dashboard's **Accounts** tab requires permission to use the app. The same account can be linked under **App accounts** and **Your accounts**.
 
-Unlinking keeps the saved account available to other apps. When no app uses it
-any more, Executor offers to delete it. The global **Accounts** page lists saved
-accounts and the apps that use them; it does not connect accounts or change
-their credentials.
+On Cloud and Self-host, the **Accounts** page and an app's **Your accounts** list show only accounts you own. Renaming, reconnecting, or disconnecting a saved account requires account ownership, even for organization owners and admins. See [Members and roles](/docs/organizations/members#connected-account-visibility) for what others can see in Activity and through the app API.
 
-Local has the same Accounts tab. See "Which accounts a call uses" below.
+To remove an app's link, see [Unlink or delete an account](#unlink-or-delete-an-account). The global **Accounts** page lists your saved
+accounts with **Account**, **Added** (the date and time the account was created,
+hidden on narrow viewports below 1000 px), and **Apps**. **Apps** shows health
+dots next to linked apps with a saved check result. The page does not connect
+accounts or change their credentials.
+
+Local has the same Accounts tab and global Accounts page. See "Checking account
+health" and "Which accounts a call uses" below.
+
+## Checking account health
+
+On **Local**, **Self-host**, and **Cloud**, open the global **Accounts** page,
+open an account's actions menu, and select **Check health** to open the
+**Account health** dialog.
+
+- Opening **Account health** runs the account’s checks if a linked app has a
+  missing or outdated result.
+- Select **Check now** to run the checks again. **Check now** is disabled if no
+  linked app defines a health check (*"No app that uses this account defines a
+  check."*).
+- Each linked app reports one of **Working**, **Credentials not working**,
+  **Missing permission**, **Service unavailable**, **Check failed**, **Not
+  checked**, or **No check**. While a check is in progress the dialog can show
+  **Checking…**. An outdated saved result ends in **· outdated**.
 
 ## From an agent
 
@@ -163,8 +185,8 @@ without `organization`:
 - `userConnect` / `appConnect` (`{ path: { organization, app, requirement }, body: {} }`)
   connects a new account, as above.
 
-Linking fails with `RequirementMismatch` when the app has no such requirement in
-that scope or the account's provider differs. Changing app links needs edit
+Linking requires an app requirement in the chosen scope and an account from the
+provider that requirement uses. Changing app links needs edit
 access to the app.
 
 ## Which accounts a call uses
@@ -174,21 +196,20 @@ Calls never choose accounts. A call uses the links for the scope it runs in:
 - **User calls** use **Your accounts** (the one account linked to each single-account requirement and all accounts linked to each `.many()` requirement) plus **App accounts** as required.
 - **App-scope background work** (such as schedules and webhooks) uses **App accounts**.
 
-A tool that needs an unlinked account cannot run. It may be absent from tool discovery, or a directly addressed call may return `AccountRequired`. In MCP `execute`, passing `$accounts` to a discovered tool that does not declare that field returns `AccountChoiceUnsupported`.
+If a single-account requirement has no linked account, the app's tools can disappear from discovery and a direct call can report that an account is required. Executor uses your links to select accounts and waits for you to link a replacement. In MCP `execute`, pass `$accounts` only to a tool that declares that field.
 
 To use a different account, link it on the app's **Accounts** tab. To use two
 accounts of one provider side by side, copy the app and link one to each copy.
 
-## Changing and removing an account
+## Unlink or delete an account
 
-You can rename an account, replace its credentials, and remove it. Replace credentials
-from an app that uses the account: open its menu on the app's **Accounts** tab and choose
-**Reconnect** or **Update credentials**. A **Needs sign-in** account also has a
-**Reconnect** button there. Reconnecting to the same provider keeps the account ID, name, and compatible links across apps.
+To keep an account saved and remove one link, open the app's **Accounts** tab. Open the linked account's `Manage <account name>` menu (`⋯`) and choose **Unlink**. This works for radio-button requirements and for requirements that accept multiple accounts. You can also uncheck a linked account in a checkbox list. If **Delete unused account?** opens, choose **Keep account**.
 
-Removing an account removes your links to it. An account linked to an app for
-everyone cannot be removed until someone who can edit the app unlinks it
-(`AccountLinkedToApp`). Link or connect another account to restore any tools that need the unfilled requirement.
+To remove the saved account and its personal links across apps, open the main **Accounts** page. In the account’s menu, choose **Disconnect account** on Local or **Delete account** on Cloud and Self-host. Unlink the account from **App accounts** first. Webhooks and workflow runs can also block deletion. On Cloud and Self-host, only the account owner can delete it.
+
+If no remaining link can drive a webhook source for that app and account, Executor marks the source for removal and reconciles it in the background. Link or connect a replacement account to restore tools that need the missing account.
+
+To replace credentials for an account you manage, open its menu on the app's **Accounts** tab and choose **Reconnect** or **Update credentials**. An account you manage marked **Needs sign-in** may also offer **Reconnect** beside the status. Reconnecting to the same provider keeps the account ID, name, and compatible links.
 
 ## Related
 
