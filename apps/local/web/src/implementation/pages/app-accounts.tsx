@@ -1,3 +1,4 @@
+import { activeId } from "@executor-js/sdk";
 import { useContext, useState } from "react";
 import { RegistryContext } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
@@ -84,7 +85,7 @@ export function AppAccounts({
     replacing.requirement.definition.auth[replacing.account.method]?.type === "oauth2";
   const target = (scope: AccountScope) => ({
     app: app.id,
-    version: app.activeVersion,
+    version: activeId(app),
     scope,
   });
   const scopeAccounts = (
@@ -155,7 +156,7 @@ export function AppAccounts({
           {connection && (
             <AppAccountForm
               app={app.id}
-              version={app.activeVersion}
+              version={activeId(app)}
               scope={connection.scope}
               requirement={connection.slot}
               provider={{

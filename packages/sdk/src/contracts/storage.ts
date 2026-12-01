@@ -1,4 +1,3 @@
-import { InteractiveSession, InteractiveBinding } from "./interactive-accounts.ts";
 import type { WorkflowRunId } from "apps/contracts";
 import { appSlug } from "./app-slug.ts";
 /** Persisted records. Decode database results with these schemas before use. */
@@ -16,7 +15,8 @@ import {
   CredentialsError,
   StorageError,
 } from "./shared.ts";
-import { AccountConnectionDestination } from "./account-connection.ts";
+import { AccountCheckWarning, AccountConnectionDestination } from "./account-connection.ts";
+import { InteractiveBinding, InteractiveSession } from "./interactive-accounts.ts";
 import type { Redacted } from "effect";
 import type { OAuthClientId, OAuthAttemptId } from "./oauth.ts";
 
@@ -81,6 +81,7 @@ export const StoredConnectionState = Schema.Union([
   Schema.Struct({
     status: Schema.Literal("completed"),
     account: Account,
+    check: Schema.optionalKey(AccountCheckWarning),
     interactive: Schema.optionalKey(InteractiveBinding),
   }),
 ]);
@@ -95,6 +96,8 @@ export const StoredConnectionTarget = Schema.Struct({
   ...AccountConnectionDestination.fields,
   owner: OwnerId,
   scope: AccountScope.pipe(Schema.withDecodingDefaultKey(Effect.succeed("user" as const))),
+  /** Captured for a new-format app; absent for any other. Completion requires the same format. */
+  format: Schema.optionalKey(Schema.Literal("new")),
 });
 export type StoredConnectionTarget = typeof StoredConnectionTarget.Type;
 

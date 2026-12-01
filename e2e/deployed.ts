@@ -13,6 +13,7 @@ const command = Command.make(
     database: Flag.Literals("database", ["neon", "planetscale"]).pipe(Flag.withDefault("neon")),
     name: Flag.String("test-name").pipe(Flag.withDefault(deployedSuitePattern)),
     workers: Flag.Int("workers").pipe(Flag.withDefault(16)),
+    noEvict: Flag.Boolean("no-evict").pipe(Flag.withDefault(false)),
   },
   runDeployedSuite,
 );

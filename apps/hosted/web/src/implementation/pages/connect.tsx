@@ -1,3 +1,4 @@
+import { activeId } from "@executor-js/sdk";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { Button } from "@executor-js/ui/components/button";
 import { Code } from "@executor-js/ui/dashboard/code";
@@ -178,7 +179,7 @@ export function ConnectionPage({ connectionId }: { readonly connectionId: string
           query={connectionToolListAtom({
             organization,
             app: app.id,
-            version: app.activeVersion ?? undefined,
+            version: activeId(app) ?? undefined,
           })}
           Failure={HostedFailure}
           names={names}

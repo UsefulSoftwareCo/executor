@@ -18,6 +18,7 @@ const Health = Schema.Struct({
     }),
   ),
 });
+const AccountDetail = Schema.Struct({ health: Health });
 layer(HostedLive, { excludeTestServices: true })("Status confidentiality", (it) => {
   it.effect(scenarios.accountStatusPrivacy.title, (context) =>
     withHostedCase(
@@ -63,10 +64,12 @@ layer(HostedLive, { excludeTestServices: true })("Status confidentiality", (it) 
         for (const status of [...leaks("xy"), hiddenTone]) {
           yield* fixture.statusBackend.answer({ status: 200, body: { status } });
           const response = yield* fixture.check();
-          expect((yield* body(Health, response)).apps[0]?.check?.status).toBe("healthy");
+          const health = yield* body(Health, response);
+          expect(health.apps[0]?.check?.status).toBe("healthy");
           const hidden = status === hiddenTone ? "warning" : "xy";
-          expect(JSON.stringify(response.body)).not.toContain(hidden);
-          expect(JSON.stringify((yield* fixture.read()).body)).not.toContain(hidden);
+          expect(JSON.stringify(health)).not.toContain(hidden);
+          const detail = yield* body(AccountDetail, yield* fixture.read());
+          expect(JSON.stringify(detail.health)).not.toContain(hidden);
         }
         yield* fixture.statusBackend.answer({
           status: 200,

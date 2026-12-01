@@ -1052,6 +1052,7 @@ describe("Removing a test stage by name, with its registry", () => {
       workers = 0,
       env = {},
       command = ["deploy", "new-stage", "--owner", "Deployer"],
+      newStageState,
     }: {
       readonly readable?: boolean;
       readonly command?: ReadonlyArray<string>;
@@ -1059,6 +1060,7 @@ describe("Removing a test stage by name, with its registry", () => {
       readonly namespacesUnlisted?: number;
       readonly workers?: number;
       readonly env?: Record<string, string>;
+      readonly newStageState?: Record<string, "readable">;
     } = {},
   ) =>
     Effect.gen(function* () {
@@ -1066,6 +1068,7 @@ describe("Removing a test stage by name, with its registry", () => {
       const path = yield* Path.Path;
       const { url, psql } = yield* registry;
       const world = pr2994World();
+      if (newStageState !== undefined) world.state["test-new-stage"] = newStageState;
       world.namespaces = namespaces;
       world.namespacesUnlisted = namespacesUnlisted;
       for (let index = 0; index < workers; index += 1)
@@ -1089,11 +1092,13 @@ describe("Removing a test stage by name, with its registry", () => {
       const directory = yield* fs.makeTempDirectoryScoped({ prefix: "executor-stage-no-evict-" });
       const bin = path.join(directory, "bin");
       const built = path.join(directory, "built");
+      const planned = path.join(directory, "planned");
       yield* fs.makeDirectory(bin);
+      const planOnly = `if [ "$1" = plan ]; then for argument in "$@"; do if [ "$argument" = --yes ]; then echo "alchemy plan: unknown flag --yes" >&2; exit 2; fi; done; touch '${planned}'; exit 0; fi\n`;
       for (const tool of ["bun", "alchemy"]) {
         yield* fs.writeFileString(
           path.join(bin, tool),
-          `#!/bin/sh\n${tool === "alchemy" ? 'if [ "$1" = destroy ]; then exit 0; fi\n' : ""}touch '${built}'\nexit 1\n`,
+          `#!/bin/sh\n${tool === "alchemy" ? `if [ "$1" = destroy ]; then exit 0; fi\n${planOnly}` : ""}touch '${built}'\nexit 1\n`,
         );
         yield* fs.chmod(path.join(bin, tool), 0o755);
       }
@@ -1104,6 +1109,7 @@ describe("Removing a test stage by name, with its registry", () => {
       return {
         result,
         built: yield* fs.exists(built),
+        planned: yield* fs.exists(planned),
         deletes: deletes(world),
         leases: (yield* psql("select count(*) from executor_test_stage_leases")).trim(),
         oldest: (yield* psql(
@@ -1148,6 +1154,107 @@ describe("Removing a test stage by name, with its registry", () => {
         );
         expect(result.output).not.toContain("would evict");
         expect(built).toBe(true);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    180_000,
+  );
+
+  it.live(
+    "with the new-format apps setting on, a deploy that would evict a stage refuses before it reserves, builds or destroys anything, even without --no-evict",
+    () =>
+      Effect.gen(function* () {
+        const { result, built, deletes, leases, oldest } = yield* deployAmong(80, [], {
+          readable: true,
+          env: { EXECUTOR_APPS_PLATFORM: "true" },
+        });
+        expect(result.code).not.toBe(0);
+        expect(result.output).toContain("Deploying new-stage would evict 1 test stage");
+        expect(result.output).toContain(`pr-2994 (${previewOwner(2994)})`);
+        expect(result.output).toContain("EXECUTOR_APPS_PLATFORM");
+        expect(result.output).not.toContain("Evicting the oldest");
+        expect([built, deletes, leases, oldest]).toEqual([false, [], "80", "1"]);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    180_000,
+  );
+
+  const platformState = {
+    Api: "readable",
+    AppsHost: "readable",
+    AppsPlatform: "readable",
+    AppsFiles: "readable",
+    AppsSettingsKey: "readable",
+  } as const;
+
+  it.live(
+    "with new-format apps off, a deploy of a stage that holds the new-format platform is refused before anything is built, naming what it holds",
+    () =>
+      Effect.gen(function* () {
+        const { result, built, deletes } = yield* deployAmong(1, [], {
+          newStageState: platformState,
+        });
+        expect(result.code).not.toBe(0);
+        expect(result.output).toContain(
+          "test-new-stage holds new-format apps' platform (AppsFiles, AppsHost, AppsPlatform, AppsSettingsKey)",
+        );
+        expect(result.output).toContain("--drop-new-format-apps");
+        expect([built, deletes]).toEqual([false, []]);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    180_000,
+  );
+
+  it.live(
+    "with new-format apps off and --drop-new-format-apps, a deploy of such a stage goes on",
+    () =>
+      Effect.gen(function* () {
+        const { result, built } = yield* deployAmong(1, ["--drop-new-format-apps"], {
+          newStageState: platformState,
+        });
+        expect(result.output).not.toContain("holds new-format apps' platform");
+        expect(built).toBe(true);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    180_000,
+  );
+
+  it.live(
+    "a stage without the new-format platform deploys with new-format apps off as before, and one that has it deploys with them on",
+    () =>
+      Effect.gen(function* () {
+        const plain = yield* deployAmong(1, [], { newStageState: { Api: "readable" } });
+        expect(plain.result.output).not.toContain("holds new-format apps' platform");
+        expect(plain.built).toBe(true);
+        const on = yield* deployAmong(1, [], {
+          newStageState: platformState,
+          env: { EXECUTOR_APPS_PLATFORM: "true" },
+        });
+        expect(on.result.output).not.toContain("holds new-format apps' platform");
+        expect(on.built).toBe(true);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    180_000,
+  );
+
+  it.live(
+    "a stage's plan can be read: the stage command passes alchemy plan only the flags it takes, never --yes, and changes nothing",
+    () =>
+      Effect.gen(function* () {
+        const { result, planned, built, deletes, leases } = yield* deployAmong(1, [], {
+          command: ["plan", "new-stage", "--owner", "Deployer"],
+        });
+        expect(result.code, result.output).toBe(0);
+        expect(result.output).not.toContain("unknown flag --yes");
+        expect([planned, built, deletes, leases]).toEqual([true, false, [], "1"]);
+      }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
+    180_000,
+  );
+
+  it.live(
+    "with the new-format apps setting on, a deploy that evicts nothing goes on as before",
+    () =>
+      Effect.gen(function* () {
+        const { result, built, deletes, oldest } = yield* deployAmong(79, [], {
+          env: { EXECUTOR_APPS_PLATFORM: "true" },
+        });
+        expect(result.output).not.toContain("would evict");
+        expect(result.output).not.toContain("Evicting the oldest");
+        expect([built, deletes, oldest]).toEqual([true, [], "1"]);
       }).pipe(Effect.scoped, Effect.provide(NodeServices.layer)),
     180_000,
   );

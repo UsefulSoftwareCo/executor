@@ -47,11 +47,13 @@ Switching organizations in the dashboard is a display preference only. It never 
 2. Enter **Name** (up to 100 characters) and **Handle** (slug, up to 45 characters — prefilled from the name until you edit it).
 3. Select **Create organization** to create the organization as its owner.
 
-Self-host first-run setup creates a single organization named by the installer with initial slug `executor`. Organization creation and deletion endpoints are disabled on Self-host.
+Self-host first-run setup creates a single organization named by the installer with initial slug `executor`, then opens organization setup (**Connect your assistant** and **Connect your accounts**), where each step offers **Skip for now**. Organization creation and deletion endpoints are disabled on Self-host.
+
+On Cloud, creating your first team opens **Connect your assistant**, followed by **Connect your accounts**.
 
 ## Delete an organization (Cloud)
 
-Only an organization **owner** can delete an organization, and only from a signed-in browser session on **Cloud**.
+On Cloud, only an organization **Owner** can preview deletion. To start deletion directly, the owner must also be signed in through a browser.
 
 1. Open **Settings** (`/org/<slug>/organization`) and scroll to the **Delete organization** card. Review the app and account counts shown there.
 2. Click **Delete organization**.
@@ -78,7 +80,7 @@ When you rename `acme` to `acme-ops`, open `/org/acme-ops/apps` to confirm it lo
 - **Icon format and size:** `image/png`, `image/jpeg`, or `image/webp` only, maximum **2 MiB** (`2 * 1024 * 1024` bytes).
 - **Desktop pinned windows:** A desktop window authorized for a single pinned organization cannot switch to or create another organization; use the browser to create another.
 - **Self-host restrictions:** Self-hosted servers have one organization (initial slug `executor`) and disable organization creation and deletion.
-- **Browser session required for deletion:** Deleting an organization on Cloud requires a signed-in browser session; API keys and MCP clients cannot delete an organization. Queued or running workflows can block deletion until they finish.
+- For management and billing handoff, see [Organization ownership cannot be transferred](/docs/organizations/members#organization-ownership-cannot-be-transferred).
 
 ## Related
 

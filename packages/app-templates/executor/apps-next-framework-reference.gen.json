@@ -1,0 +1,4133 @@
+{
+ "version": "2.0.0-next.4",
+ "digest": "b53a53b2c0ff0810c80785096869aa3cde70f716bf122a5802c8db8bb3b6f894",
+ "entries": [
+  {
+   "symbol": "apps.Access.AccessDeclaration",
+   "kind": "type",
+   "summary": "Who may reach the app's routes. By default only signed-in members of the\norganization reach the app; Executor refuses anyone else before the app\nwakes. A path declared public is reachable by anyone (an inbound webhook, a\npublic page). The name `Access` is provisional.\n\n```ts\nexport const access = Access.declare({ public: [\"/webhooks/gmail\"] })\n```\n\nA pattern is an exact path, or a prefix ending in `/*`.",
+   "signatures": [],
+   "definition": "export interface AccessDeclaration {\n  readonly public: ReadonlyArray<string>;\n}",
+   "tags": [],
+   "docs": "identity.md",
+   "source": "packages/apps-next/src/Access.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Access.declarations",
+   "kind": "value",
+   "summary": "Every declaration in this bundle, for `describe()`.",
+   "signatures": [],
+   "definition": "const declarations: { readonly public: Array<string>; }",
+   "tags": [],
+   "docs": "identity.md",
+   "source": "packages/apps-next/src/Access.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Access.declare",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "(spec: { readonly public?: ReadonlyArray<string>; }): AccessDeclaration"
+   ],
+   "tags": [],
+   "docs": "identity.md",
+   "source": "packages/apps-next/src/Access.ts",
+   "related": [
+    "apps.Access.AccessDeclaration"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Access.isPublic",
+   "kind": "function",
+   "summary": "Whether `pathname` matches one of `patterns`. The host uses the same rule.",
+   "signatures": [
+    "(patterns: ReadonlyArray<string>, pathname: string): boolean"
+   ],
+   "tags": [],
+   "docs": "identity.md",
+   "source": "packages/apps-next/src/Access.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.Account",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface Account {\n  readonly name: string;\n  /**\n   * Executor's id for this account, stable while it stays linked, where known: a slot that holds\n   * several, `.all` and a hook know it; a single slot's `.mine` and `.of` do not, as they ask the\n   * host nothing until a token is needed.\n   */\n  readonly id: string | undefined;\n  readonly owner: AccountOwner;\n  /** The member who owns it, for a `user` account. */\n  readonly userId: string | undefined;\n  /**\n   * The account's name in Executor (\"Work\"), where known: `.all` knows it, `.mine` and `.of` do not,\n   * as they ask the host nothing until a token is needed. Read it from `credential.label`, which\n   * comes with the credential at no extra cost.\n   */\n  readonly label: string | undefined;\n  /** A fresh token. */\n  readonly accessToken: Effect.Effect<Redacted.Redacted<string>, AccountError>;\n  /** A fresh credential, with every field. */\n  readonly credential: Effect.Effect<Credential, AccountError>;\n  /** Effect's `HttpClient` with the token attached. On a 401 it reports the token and retries once. */\n  readonly http: HttpClient.HttpClient.With<HttpClientError.HttpClientError | AccountError>;\n  /** For non-HTTP uses (a CLI, a socket): tell Executor the provider rejected this token. */\n  readonly reportRejected: (\n    token: Redacted.Redacted<string>,\n  ) => Effect.Effect<void, AccountUnavailable>;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [
+    "apps.Accounts.AccountError",
+    "apps.Accounts.AccountUnavailable",
+    "apps.Accounts.Credential"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.AccountError",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type AccountError = NotLinked | NeedsReconnection | AccountUnavailable;",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [
+    "apps.Accounts.AccountUnavailable",
+    "apps.Accounts.NeedsReconnection",
+    "apps.Accounts.NotLinked"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.accountsReadBy",
+   "kind": "function",
+   "summary": "The member accounts `effect` reads (a `user` slot's `mine`, `of` or `pick`), by declared name,\nwith what it answers. A part runs the `http` it is given through this to learn which accounts\nits calls use, however the author composed the client from them.",
+   "signatures": [
+    "<A, E, R>(effect: Effect.Effect<A, E, R>): Effect.Effect<{ readonly value: A; readonly accounts: ReadonlyArray<string>; }, E, R>"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.AccountUnavailable",
+   "kind": "class",
+   "summary": "Executor could not answer: not running under Executor, or a host failure.",
+   "signatures": [],
+   "definition": "export class AccountUnavailable extends Schema.TaggedError<AccountUnavailable>()(\n  \"AccountUnavailable\",\n  {\n    account: Schema.String,\n    message: Schema.String,\n    /** For a refusal that ends by itself: how many milliseconds until it does. */\n    retryAfterMs: Schema.optional(Schema.Number),\n  },\n) {}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.AppAccount",
+   "kind": "type",
+   "summary": "The app's own account: an effect of it, carrying the name the app declared it under.",
+   "signatures": [],
+   "definition": "export type AppAccount = Effect.Effect<Account, never, HttpClient.HttpClient> & {\n  readonly name: string;\n};",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [
+    "apps.Accounts.Account"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.callerUnlinked",
+   "kind": "value",
+   "summary": "The `user` accounts the app declares that the current caller has not linked, each with the\nsecure link where they link it themselves: one question to Executor per account. None when\nnobody is signed in, the app declares none, or Executor cannot say.",
+   "signatures": [],
+   "definition": "const callerUnlinked: Effect.Effect<readonly Unlinked[], never, never>",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [
+    "apps.Accounts.Unlinked"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.Credential",
+   "kind": "type",
+   "summary": "The account's credential: the token, and every value it holds (several for a multi-field API key).",
+   "signatures": [],
+   "definition": "export interface Credential {\n  /** The provider's `auth` key the member signed in with, e.g. `\"oauth\"` or `\"key\"`, so an app can place the secret the way that method needs. */\n  readonly method: string;\n  /** The account's name in Executor, e.g. \"Work\": a member can name each account they link. */\n  readonly label: string;\n  readonly token: Redacted.Redacted<string>;\n  readonly fields: Readonly<Record<string, Redacted.Redacted<string>>>;\n  /** Epoch milliseconds, when known. */\n  readonly expiresAt: number | null;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.declarations",
+   "kind": "value",
+   "summary": "Every declaration in this bundle, for `describe()`.",
+   "signatures": [],
+   "definition": "const declarations: AccountDeclaration[]",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.declare",
+   "kind": "function",
+   "summary": "Declare the accounts the app uses: `user` accounts each member links, `app` accounts an admin\nlinks once. `Provider.many(provider)` makes a slot that holds several accounts of one provider.",
+   "signatures": [
+    "<const U extends Record<string, Slot> = {}, const A extends Record<string, Slot> = {}>(spec: { readonly user?: U; readonly app?: A; }): Declared<U, A>"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [
+    "apps.Accounts.Declared"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.Declared",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface Declared<U extends Record<string, Slot>, A extends Record<string, Slot>> {\n  readonly user: { readonly [K in keyof U]: U[K] extends Many ? ManyUserAccount : UserAccount };\n  readonly app: { readonly [K in keyof A]: A[K] extends Many ? ManyAppAccount : AppAccount };\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [
+    "apps.Accounts.AppAccount",
+    "apps.Accounts.ManyAppAccount",
+    "apps.Accounts.ManyUserAccount",
+    "apps.Accounts.UserAccount",
+    "apps.Provider.Many"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.hookCounts",
+   "kind": "function",
+   "summary": "How many link and unlink hooks this bundle registered, for `describe()`.",
+   "signatures": [
+    "(): { readonly onLink: number; readonly onUnlink: number; }"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.HookEvent",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface HookEvent {\n  /** Stable for one delivery, so a retried delivery can be recognised. */\n  readonly id: string;\n  /**\n   * Why it runs. `link`/`unlink`: a person linked or unlinked the account. `deploy`: a new version\n   * was activated and every linked account is offered to the link hook again, so a hook added later\n   * runs for accounts linked before it existed. `removed`: the account, or the app itself, is being removed from Executor.\n   */\n  readonly cause: AccountEvent[\"cause\"];\n  readonly account: Linked;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [
+    "apps.Accounts.Linked"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.HookHandlers",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface HookHandlers<R> {\n  /** After an account is linked to the app. */\n  readonly onLink?: (event: HookEvent) => Effect.Effect<void, unknown, R>;\n  /**\n   * Before an account is unlinked, while its token still works, for a member removed from the\n   * organization too (within 10 minutes of the removal).\n   */\n  readonly onUnlink?: (event: HookEvent) => Effect.Effect<void, unknown, R>;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [
+    "apps.Accounts.HookEvent"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.hooks",
+   "kind": "function",
+   "summary": "Hooks on linking and unlinking, e.g. to register a webhook at the provider\nand remove it again. The link hook runs more than once for the same account:\nafter every deploy (`cause: \"deploy\"`), and again when a delivery is retried\nafter a failure (same `id`). Make it safe to repeat: check what is already\nregistered before registering. An `onUnlink` that fails or takes longer than\nabout 30 seconds does not stop the unlink; the failure is shown on the app's\npage. A failing `onLink` is retried a few times, then shown there too.\n\nUnlinking stops Executor handing out new tokens for the account. A token\nalready handed to the app stays usable until the provider expires it:\nunlinking does not revoke it at the provider.",
+   "signatures": [
+    "<R>(_accounts: Declared<Record<string, Slot>, Record<string, Slot>>, handlers: HookHandlers<R>): HookHandlers<R>"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [
+    "apps.Accounts.Declared",
+    "apps.Accounts.HookHandlers"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.Linked",
+   "kind": "type",
+   "summary": "The account a hook runs for. Its token works in both hooks, in an unlink hook for a member who\nleft the organization too, within 10 minutes of their departure.",
+   "signatures": [],
+   "definition": "export interface Linked extends Account {\n  /** Executor's id for this account: stable while it stays linked, new only when a different account is linked. */\n  readonly id: string;\n  /** The account's id at the provider, when its check returned one (e.g. a Slack team id). */\n  readonly externalId: string | null;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [
+    "apps.Accounts.Account"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.linkedById",
+   "kind": "function",
+   "summary": "The account with this Executor id, if it is still linked under `name` for `owner`: one question\nto Executor, which lists only live links. A single slot and a `many` slot answer alike.",
+   "signatures": [
+    "(name: string, owner: AccountOwner, accountId: string): Effect.Effect<Option.Option<Listed>, AccountUnavailable, HttpClient.HttpClient>"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [
+    "apps.Accounts.AccountUnavailable",
+    "apps.Accounts.Listed"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.Listed",
+   "kind": "type",
+   "summary": "One of several accounts under a `many` slot, with Executor's id for it and its name there.",
+   "signatures": [],
+   "definition": "export interface Listed extends Account {\n  readonly id: string;\n  readonly label: string;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [
+    "apps.Accounts.Account"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.ManyAppAccount",
+   "kind": "type",
+   "summary": "A `many` slot of app accounts: every account an admin linked, oldest first.",
+   "signatures": [],
+   "definition": "export type ManyAppAccount = Effect.Effect<\n  ReadonlyArray<Listed>,\n  AccountUnavailable,\n  HttpClient.HttpClient\n> & {\n  readonly name: string;\n};",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [
+    "apps.Accounts.AccountUnavailable",
+    "apps.Accounts.Listed"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.ManyUserAccount",
+   "kind": "type",
+   "summary": "A `many` slot of member accounts. Each member may link several; none yet is an empty array.",
+   "signatures": [],
+   "definition": "export interface ManyUserAccount {\n  /** The name the app declared it under, e.g. `mail`. */\n  readonly name: string;\n  /** The current caller's accounts, oldest linked first. */\n  readonly mine: Effect.Effect<\n    ReadonlyArray<Listed>,\n    Session.NoSession | AccountUnavailable,\n    HttpClient.HttpClient\n  >;\n  /** The accounts of the member with this id, oldest linked first. */\n  readonly of: (\n    userId: string,\n  ) => Effect.Effect<ReadonlyArray<Listed>, AccountUnavailable, HttpClient.HttpClient>;\n  /** Every account every member has linked. */\n  readonly all: Stream.Stream<Listed, AccountUnavailable, HttpClient.HttpClient>;\n  /** One of the caller's own accounts by its id, e.g. the one a tool's input names. */\n  readonly pick: (\n    id: string,\n  ) => Effect.Effect<\n    Listed,\n    Session.NoSession | NotLinked | AccountUnavailable,\n    HttpClient.HttpClient\n  >;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [
+    "apps.Accounts.AccountUnavailable",
+    "apps.Accounts.Listed",
+    "apps.Accounts.NotLinked",
+    "apps.Session.NoSession"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.NeedsReconnection",
+   "kind": "class",
+   "summary": "The account's credential no longer works (the provider refused a renewed\ntoken, or the person revoked access). `url` is where they reconnect it.",
+   "signatures": [],
+   "definition": "export class NeedsReconnection extends Schema.TaggedError<NeedsReconnection>()(\n  \"NeedsReconnection\",\n  {\n    account: Schema.String,\n    owner: Schema.String,\n    url: Schema.optionalKey(Schema.String),\n    message: Schema.String,\n  },\n) {}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.NotLinked",
+   "kind": "class",
+   "summary": "The owner has not linked this account to the app. `url` is the page where\nthey link it: an agent shows it to the person.",
+   "signatures": [],
+   "definition": "export class NotLinked extends Schema.TaggedError<NotLinked>()(\"NotLinked\", {\n  account: Schema.String,\n  owner: Schema.String,\n  url: Schema.optionalKey(Schema.String),\n  message: Schema.String,\n}) {}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.runCheck",
+   "kind": "function",
+   "summary": "Run a linked account's check, here in the app, bounded to 10 s: its provider's `check`, given\nthe account. A failure says its kind; one that is no {@link CheckFailure } could not verify it.",
+   "signatures": [
+    "(ref: AccountRef, given?: AccountCredential): Effect.Effect<AccountProfile, never, HttpClient.HttpClient>"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.runHooks",
+   "kind": "function",
+   "summary": "Runs the registered hooks for one event, in the app's own context. `externalId` is what the\ncheck run just before returned, when it returned one.",
+   "signatures": [
+    "(event: AccountEvent, externalId?: string | null): Effect.Effect<void, unknown, HttpClient.HttpClient>"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.Unlinked",
+   "kind": "type",
+   "summary": "A member account the current caller has not linked, with Executor's link for linking it.",
+   "signatures": [],
+   "definition": "export interface Unlinked {\n  readonly name: string;\n  readonly url: string;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Accounts.UserAccount",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface UserAccount {\n  /** The name the app declared it under, e.g. `github`. */\n  readonly name: string;\n  /** The account of the member with this id. */\n  readonly of: (userId: string) => Effect.Effect<Account, never, HttpClient.HttpClient>;\n  /** The current caller's account. */\n  readonly mine: Effect.Effect<Account, Session.NoSession, HttpClient.HttpClient>;\n  /** Every member who has linked it. */\n  readonly all: Stream.Stream<Account, AccountUnavailable, HttpClient.HttpClient>;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Accounts.ts",
+   "related": [
+    "apps.Accounts.Account",
+    "apps.Accounts.AccountUnavailable",
+    "apps.Session.NoSession"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.App.id",
+   "kind": "value",
+   "summary": "The installed app's id.",
+   "signatures": [],
+   "definition": "const id: Effect.Effect<string, never, never>",
+   "tags": [],
+   "docs": "SKILL.md",
+   "source": "packages/apps-next/src/App.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.App.url",
+   "kind": "value",
+   "summary": "The app's public address, e.g. `https://my-app.example.com`, with no trailing slash.",
+   "signatures": [],
+   "definition": "const url: Effect.Effect<string, never, never>",
+   "tags": [],
+   "docs": "SKILL.md",
+   "source": "packages/apps-next/src/App.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Ask.ask",
+   "kind": "function",
+   "summary": "Asks the person a question. The same arguments as `McpServer.elicit`.\nFails with `ElicitationDeclined` when they decline; a cancel stops the call.\nAn answer counts only for the question it was given to: if the call asks\nsomething else in that place on a later round, it is asked again.",
+   "signatures": [
+    "<S extends Schema.ConstraintEncoder<Record<string, unknown>, unknown>>(options: { readonly message: string; readonly schema: S; }): Effect.Effect<S[\"Type\"], McpSchema.ElicitationDeclined, S[\"DecodingServices\"]>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Ask.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Ask.layer",
+   "kind": "value",
+   "summary": "The global MCP middleware that makes `ask` work. Needs `KeyValueStore` (the app's database).",
+   "signatures": [],
+   "definition": "const layer: MiddlewareLayer<{ provides: never; error: McpSchema.McpErrorBase; requires: never; layerError: never; layerRequires: KeyValueStore.KeyValueStore; }, McpServer>",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Ask.ts",
+   "related": [
+    "apps.McpServer.McpServer"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Changes.notify",
+   "kind": "value",
+   "summary": "Tell the app's open pages that its data changed, so they fetch again. Does nothing outside Executor.",
+   "signatures": [],
+   "definition": "const notify: Effect.Effect<void, never, never>",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/Changes.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Http.declarations",
+   "kind": "value",
+   "summary": "What this bundle declared, for `describe()`.",
+   "signatures": [],
+   "definition": "const declarations: { firstResponseMs: number | null; }",
+   "tags": [],
+   "docs": "identity.md",
+   "source": "packages/apps-next/src/Http.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Http.declare",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "(spec: HttpDeclaration): HttpDeclaration"
+   ],
+   "tags": [],
+   "docs": "identity.md",
+   "source": "packages/apps-next/src/Http.ts",
+   "related": [
+    "apps.Http.HttpDeclaration"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Http.HttpDeclaration",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface HttpDeclaration {\n  readonly firstResponse?: Duration.Input;\n}",
+   "tags": [],
+   "docs": "identity.md",
+   "source": "packages/apps-next/src/Http.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.APPROVAL_META",
+   "kind": "value",
+   "summary": "",
+   "signatures": [],
+   "definition": "const APPROVAL_META: \"io.executor/approval\"",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.APPROVAL_METHOD",
+   "kind": "value",
+   "summary": "",
+   "signatures": [],
+   "definition": "const APPROVAL_METHOD: \"executor/approval\"",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.ApprovalAnswer",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type ApprovalAnswer = Parts.ApprovalAnswer;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.CacheHint",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type CacheHint = Base.CacheHint;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.CacheHints",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type CacheHints = Base.CacheHints;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.clientCapabilities",
+   "kind": "value",
+   "summary": "",
+   "signatures": [],
+   "definition": "const clientCapabilities: Effect.Effect<McpSchema.ClientCapabilities, never, McpSchema.McpRequestContext>",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.CompletionServices",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type CompletionServices<Completions> = Base.CompletionServices<Completions>;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.CONNECT_TOOL",
+   "kind": "value",
+   "summary": "The tool a member is listed in place of the tools an account they have not linked would\ngive them. It answers the secure link where they link it, and goes away once they have.",
+   "signatures": [],
+   "definition": "const CONNECT_TOOL: \"connect\"",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.DecidedApproval",
+   "kind": "type",
+   "summary": "An approval answer bound to the revision of the tool's definition it was decided on.",
+   "signatures": [],
+   "definition": "export interface DecidedApproval {\n  readonly approval: ApprovalAnswer | null;\n  readonly revision: string;\n}",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.ApprovalAnswer"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.declarations",
+   "kind": "value",
+   "summary": "Every path an MCP server in this bundle is mounted at, for `describe()`.",
+   "signatures": [],
+   "definition": "const declarations: { readonly paths: Array<string>; readonly tools: Array<string>; }",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.decodeNameHeader",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "(value: string): string | undefined"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.DESCRIBE_META",
+   "kind": "value",
+   "summary": "The listed `_meta` key that marks a summary whose schemas `executor/describe` answers.",
+   "signatures": [],
+   "definition": "const DESCRIBE_META: \"io.executor/describe\"",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.DESCRIBE_METHOD",
+   "kind": "value",
+   "summary": "The method Executor asks for one tool's full record, as the caller, never running it.",
+   "signatures": [],
+   "definition": "const DESCRIBE_METHOD: \"executor/describe\"",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.elicit",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "<S extends Schema.ConstraintEncoder<Record<string, unknown>, unknown>>(options: { readonly message: string; readonly schema: S; }): Effect.Effect<S[\"Type\"], McpSchema.ElicitationDeclined, McpSchema.McpServerClient | S[\"DecodingServices\"]>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.event",
+   "kind": "function",
+   "summary": "Declare an event the app may announce: a dotted lower-case `name` (such as `issue.opened`, at\nmost 64 characters), a `description`, the `payload` schema, and the payload fields (strings,\nnumbers or booleans) a subscriber may filter on. Declare it once, at module level, and register\nit on the server with {@link events}. Its `emit` writes the event to the app's own database on\nthe current connection, so inside `sql.withTransaction` it commits or rolls back with it. An\nevent is identified by its name and `id`: two emits of one event with one `id` are one event,\nand two different events with one `id` are two. Executor stores and delivers it to subscribers of\n`executor.app_event`.",
+   "signatures": [
+    "<const Name extends string, A>(name: Name, options: { readonly description: string; readonly payload: Schema.Codec<A, unknown>; readonly filters?: ReadonlyArray<ScalarKeys<A>>; }): Events.Event<Name, A>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.Event"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.Event",
+   "kind": "type",
+   "summary": "An event the app may emit: see {@link event}.",
+   "signatures": [],
+   "definition": "export type Event<Name extends string, A> = Events.Event<Name, A>;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.EventNotRegistered",
+   "kind": "type",
+   "summary": "An emit of an event the server does not register with {@link events}.",
+   "signatures": [],
+   "definition": "EventNotRegistered = Events.EventNotRegistered",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.EventRefused",
+   "kind": "type",
+   "summary": "An emit the event's limits refuse: data too large, or an id too long.",
+   "signatures": [],
+   "definition": "EventRefused = Events.EventRefused",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.events",
+   "kind": "function",
+   "summary": "Register events on the server, beside its toolkits: the server lists them (`events/list`) and\nExecutor learns them at deploy. Emitting an event no server registers fails with\n{@link EventNotRegistered}.",
+   "signatures": [
+    "(...registered: ReadonlyArray<Events.Declared>): Layer.Layer<never, never, ToolCatalogs>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.ToolCatalogs"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.layer",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "<const Protocols extends NonEmptyReadonlyArray<McpProtocol.ProtocolAdapter>, RA = never, RE = never, RR = never>(options: { readonly name: string; readonly version: string; readonly instructions?: string | undefined; readonly description?: string | undefined; readonly websiteUrl?: string | undefined; readonly icons?: ReadonlyArray<McpSchema.Icon> | undefined; readonly protocols: Protocols; readonly extensions?: { readonly [x: `${string}/${string}`]: unknown; } | undefined; readonly cacheHints?: Base.CacheHints | undefined; readonly registrations?: Layer.Layer<RA, RE, RR> | undefined; }): Layer.Layer<Base.McpServer | Base.McpRequest<Kind extends string, T>.From<\"Requires\", Base.ProvidedServices<Protocols>>, Cause.IllegalArgumentError | RE, Protocol | Exclude<Base.McpRequest.Without<RR>, Base.McpServer> | Base.McpRequest.From<\"Requires\", Exclude<Base.McpRequest.Only<\"Requires\", RR>, Base.ProvidedServices<Protocols, false>>>>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.CacheHints",
+    "apps.McpServer.McpRequest",
+    "apps.McpServer.McpServer",
+    "apps.McpServer.ProvidedServices"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.layerHttp",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "<const Protocols extends NonEmptyReadonlyArray<McpProtocol.ProtocolAdapter>, RA = never, RE = never, RR = never>(options: { readonly name: string; readonly version: string; readonly instructions?: string | undefined; readonly description?: string | undefined; readonly websiteUrl?: string | undefined; readonly icons?: ReadonlyArray<McpSchema.Icon> | undefined; readonly path: HttpRouter.PathInput; readonly protocols: Protocols; readonly extensions?: { readonly [x: `${string}/${string}`]: unknown; } | undefined; readonly cacheHints?: Base.CacheHints | undefined; readonly allowedOrigins?: ReadonlyArray<string> | undefined; readonly allowSessionTermination?: boolean | undefined; readonly allowSubscriptions?: boolean | undefined; readonly registrations?: Layer.Layer<RA, RE, RR> | undefined; }): Layer.Layer<Base.McpServer | Base.McpRequest<Kind extends string, T>.From<\"Requires\", Base.ProvidedServices<Protocols, true>>, Cause.IllegalArgumentError | RE, HttpRouter.HttpRouter | Exclude<Base.McpRequest.Without<RR>, Base.McpServer> | HttpRouter.Request.From<\"Requires\", Exclude<Base.McpRequest.Only<\"Requires\", RR>, Base.ProvidedServices<Protocols, true>>>>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.CacheHints",
+    "apps.McpServer.McpRequest",
+    "apps.McpServer.McpServer",
+    "apps.McpServer.ProvidedServices"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.layerHttpRequestScoped",
+   "kind": "function",
+   "summary": "Effect's `layerHttpRequestScoped`, serving the catalogs registered with\n{@link toolCatalog} as well. It accepts the same options. The app's\nregistrations are recorded once; each request gets Effect's own server,\nbuilt for it, with the registrations that request's method needs replayed\nand the caller's catalog items added, so Effect writes every answer and runs\nevery handler with its request context and middleware.",
+   "signatures": [
+    "<const Protocols extends readonly [McpProtocol.ProtocolAdapter<McpProtocol.ProtocolVersion, McpProtocol.StatelessRuntimeDescriptor>, ...Array<McpProtocol.ProtocolAdapter<McpProtocol.ProtocolVersion, McpProtocol.StatelessRuntimeDescriptor>>]>(options: Omit<Parameters<typeof Base.layerHttpRequestScoped<Protocols>>[0], \"registrations\">): Layer.Layer<Base.McpServer | ToolCatalogs, never, HttpRouter.HttpRouter | HttpRouter.Request<\"Error\", unknown>>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.McpServer",
+    "apps.McpServer.ToolCatalogs"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.layerStdio",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "<const Protocols extends NonEmptyReadonlyArray<McpProtocol.ProtocolAdapter>, RA = never, RE = never, RR = never>(options: { readonly name: string; readonly version: string; readonly instructions?: string | undefined; readonly description?: string | undefined; readonly websiteUrl?: string | undefined; readonly icons?: ReadonlyArray<McpSchema.Icon> | undefined; readonly protocols: Protocols; readonly extensions?: { readonly [x: `${string}/${string}`]: unknown; } | undefined; readonly cacheHints?: Base.CacheHints | undefined; readonly registrations?: Layer.Layer<RA, RE, RR> | undefined; }): Layer.Layer<Base.McpServer | Base.McpRequest<Kind extends string, T>.From<\"Requires\", Base.ProvidedServices<Protocols>>, Cause.IllegalArgumentError | RE, Stdio | Exclude<Base.McpRequest.Without<RR>, Base.McpServer> | Base.McpRequest.From<\"Requires\", Exclude<Base.McpRequest.Only<\"Requires\", RR>, Base.ProvidedServices<Protocols, false>>>>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.CacheHints",
+    "apps.McpServer.McpRequest",
+    "apps.McpServer.McpServer",
+    "apps.McpServer.ProvidedServices"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.McpRequest",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type McpRequest<Kind extends string, T> = Base.McpRequest<Kind, T>;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.McpServer",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "McpServer = Base.McpServer",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.middleware",
+   "kind": "function",
+   "summary": "Effect's `McpServer.middleware`. A global middleware is replayed on each\nrequest's server under `apps`' `layerHttpRequestScoped`, and registered as\nEffect registers it otherwise.",
+   "signatures": [
+    "<E extends McpSchema.McpErrorBase, R, EX, RX, const Global extends boolean = false>(middleware: Effect.Effect<Base.middleware.Fn<never, E, R>, EX, RX>, options?: { readonly global?: Global | undefined; } | undefined): Made<Global, { provides: never; error: E; requires: Exclude<R, McpSchema.McpRequestContext>; layerError: EX; layerRequires: Exclude<RX, Scope.Scope>; }>",
+    "<E extends McpSchema.McpErrorBase, R, const Global extends boolean = false>(middleware: Base.middleware.Fn<never, E, R>, options?: { readonly global?: Global | undefined; } | undefined): Made<Global, { provides: never; error: E; requires: Exclude<R, McpSchema.McpRequestContext>; layerError: never; layerRequires: never; }>",
+    "<Config extends { provides?: any; } = {}>(): Base.middleware.Make<Config extends { provides: infer P; } ? P : never>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.Middleware",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type Middleware<\n  Config extends {\n    provides: unknown;\n    error: McpSchema.McpErrorBase;\n    requires: unknown;\n    layerError: unknown;\n    layerRequires: unknown;\n  },\n> = Base.Middleware<Config>;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.MiddlewareMethod",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type MiddlewareMethod = Base.MiddlewareMethod;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.MiddlewareOptions",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type MiddlewareOptions = Base.MiddlewareOptions;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.MiddlewareSuccess",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type MiddlewareSuccess = Base.MiddlewareSuccess;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.PART_INSTRUCTIONS_LIMIT",
+   "kind": "value",
+   "summary": "The longest text one part's instructions may add; a longer text is cut and says so.",
+   "signatures": [],
+   "definition": "const PART_INSTRUCTIONS_LIMIT: 8000",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.prompt",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "<E, R, Params extends Schema.Struct.Fields = {}, const Completions extends { readonly [K in keyof Params]?: (input: string, context: { readonly arguments?: { readonly [x: string]: string; }; } | undefined) => Effect.Effect<Array<Params[K][\"Type\"]>, any, any>; } = {}>(options: { readonly name: string; readonly title?: string | undefined; readonly description?: string | undefined; readonly parameters?: Params | undefined; readonly completion?: Base.ValidateCompletions<Completions, Extract<keyof Params, string>> | undefined; readonly content: (params: Schema.Struct.Type<Params>) => Effect.Effect<Array<McpSchema.PromptMessage> | string, E, R>; readonly annotations?: Context.Context<never> | undefined; }): Layer.Layer<never, never, Base.PromptRequirements<Params, R, Completions>>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.PromptRequirements",
+    "apps.McpServer.ValidateCompletions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.promptCatalog",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "<R>(catalog: PromptCatalog<R>): Layer.Layer<never, never, ToolCatalogs | Exclude<R, RequestServices>>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.PromptCatalog",
+    "apps.McpServer.ToolCatalogs"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.PromptCatalog",
+   "kind": "type",
+   "summary": "Prompts a server reads on each request, for {@link promptCatalog}. `list`\nreturns the prompts the current request is served. `get` builds the named\nprompt with its arguments, and `complete` offers values for one of its\narguments; each returns `undefined` for a prompt the request is not served,\nand neither lists first.",
+   "signatures": [],
+   "definition": "export interface PromptCatalog<R = never> {\n  readonly list: Effect.Effect<ReadonlyArray<McpSchema.Prompt>, McpSchema.McpErrorBase, R>;\n  readonly get: (\n    name: string,\n    args: Readonly<Record<string, string>>,\n  ) => Effect.Effect<\n    McpSchema.GetPromptResult | undefined,\n    McpSchema.InternalError | McpSchema.InvalidParams,\n    R\n  >;\n  readonly complete: (\n    name: string,\n    argument: { readonly name: string; readonly value: string },\n    context: { readonly arguments?: Readonly<Record<string, string>> | undefined } | undefined,\n  ) => Effect.Effect<McpSchema.CompleteResult | undefined, McpSchema.InternalError, R>;\n}",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.PromptRequirements",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type PromptRequirements<\n  Params extends Schema.Struct.Fields,\n  R,\n  Completions,\n> = Base.PromptRequirements<Params, R, Completions>;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.ProvidedServices",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type ProvidedServices<\n  Protocols extends ReadonlyArray<McpProtocol.ProtocolAdapter>,\n  Http extends boolean = false,\n> = Base.ProvidedServices<Protocols, Http>;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.registerPrompt",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "<E, R, Params extends Schema.Struct.Fields = {}, const Completions extends { readonly [K in keyof Params]?: (input: string, context: { readonly arguments?: { readonly [x: string]: string; }; } | undefined) => Effect.Effect<Array<Params[K][\"Type\"]>, any, any>; } = {}>(options: { readonly name: string; readonly title?: string | undefined; readonly description?: string | undefined; readonly parameters?: Params | undefined; readonly completion?: Base.ValidateCompletions<Completions, Extract<keyof Params, string>> | undefined; readonly content: (params: Schema.Struct.Type<Params>) => Effect.Effect<Array<McpSchema.PromptMessage> | string, E, R>; readonly annotations?: Context.Context<never> | undefined; }): Effect.Effect<void, never, Base.PromptRequirements<Params, R, Completions>>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.PromptRequirements",
+    "apps.McpServer.ValidateCompletions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.registerResource",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "<E, R>(options: { readonly uri: string; readonly name: string; readonly description?: string | undefined; readonly mimeType?: string | undefined; readonly audience?: ReadonlyArray<\"user\" | \"assistant\"> | undefined; readonly priority?: number | undefined; readonly content: Effect.Effect<McpSchema.ReadResourceResult | string | Uint8Array, E, R>; readonly annotations?: Context.Context<never> | undefined; }): Effect.Effect<void, never, Base.ResourceRequirements<R>>",
+    "<const Schemas extends ReadonlyArray<Schema.Constraint>>(segments: TemplateStringsArray, ...schemas: Schemas): <E, R, const Completions extends Partial<Base.ResourceCompletions<Schemas>> = {}>(options: { readonly name: string; readonly description?: string | undefined; readonly mimeType?: string | undefined; readonly audience?: ReadonlyArray<\"user\" | \"assistant\"> | undefined; readonly priority?: number | undefined; readonly completion?: Base.ValidateCompletions<Completions, keyof Base.ResourceCompletions<Schemas>> | undefined; readonly content: (uri: string, ...params: { readonly [K in keyof Schemas]: Schemas[K][\"Type\"]; }) => Effect.Effect<McpSchema.ReadResourceResult | string | Uint8Array, E, R>; readonly annotations?: Context.Context<never> | undefined; }) => Effect.Effect<void, never, Base.ResourceTemplateRequirements<Schemas, R, Completions>>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.ResourceCompletions",
+    "apps.McpServer.ResourceRequirements",
+    "apps.McpServer.ResourceTemplateRequirements",
+    "apps.McpServer.ValidateCompletions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.registerSkill",
+   "kind": "function",
+   "summary": "Effect's `McpServer.registerSkill`; under `apps`' server it is replayed on each request's server.",
+   "signatures": [
+    "(skill: Skill, options: Base.SkillRegistration): Effect.Effect<void, Cause.IllegalArgumentError, Base.McpServer>",
+    "(options: Base.SkillOptions): Effect.Effect<void, Cause.IllegalArgumentError, Base.McpServer>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.McpServer",
+    "apps.McpServer.SkillOptions",
+    "apps.McpServer.SkillRegistration"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.registerToolkit",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "<Tools extends Record<string, Tool.Any>, Names extends keyof Tools = keyof Tools>(toolkit: Toolkit<Tools>, options?: ToolkitOptions<Tools, Names>): Effect.Effect<void, never, Base.ToolkitRequirements<Tools>>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.ToolkitRequirements"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.resource",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "<E, R>(options: { readonly uri: string; readonly name: string; readonly description?: string | undefined; readonly mimeType?: string | undefined; readonly audience?: ReadonlyArray<\"user\" | \"assistant\"> | undefined; readonly priority?: number | undefined; readonly content: Effect.Effect<McpSchema.ReadResourceResult | string | Uint8Array, E, R>; }): Layer.Layer<never, never, Base.ResourceRequirements<R>>",
+    "<const Schemas extends ReadonlyArray<Schema.Constraint>>(segments: TemplateStringsArray, ...schemas: Schemas): <E, R, const Completions extends Partial<Base.ResourceCompletions<Schemas>> = {}>(options: { readonly name: string; readonly description?: string | undefined; readonly mimeType?: string | undefined; readonly audience?: ReadonlyArray<\"user\" | \"assistant\"> | undefined; readonly priority?: number | undefined; readonly completion?: Base.ValidateCompletions<Completions, keyof Base.ResourceCompletions<Schemas>> | undefined; readonly content: (uri: string, ...params: { readonly [K in keyof Schemas]: Schemas[K][\"Type\"]; }) => Effect.Effect<McpSchema.ReadResourceResult | string | Uint8Array, E, R>; }) => Layer.Layer<never, never, Base.ResourceTemplateRequirements<Schemas, R, Completions>>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.ResourceCompletions",
+    "apps.McpServer.ResourceRequirements",
+    "apps.McpServer.ResourceTemplateRequirements",
+    "apps.McpServer.ValidateCompletions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.resourceCatalog",
+   "kind": "function",
+   "summary": "Serve resources and resource templates the server reads on each request, beside those\nregistered the ordinary way, with the rules of {@link toolCatalog}: registered ones come\nfirst and keep their URIs, catalogs are asked in order, a `resources/read` never lists, and\nall run in the request, after Effect has admitted it.",
+   "signatures": [
+    "<R>(catalog: ResourceCatalog<R>): Layer.Layer<never, never, ToolCatalogs | Exclude<R, RequestServices>>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.ResourceCatalog",
+    "apps.McpServer.ToolCatalogs"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.ResourceCatalog",
+   "kind": "type",
+   "summary": "Resources a server reads on each request, for {@link resourceCatalog}. `list` and\n`templates` return what the current request is served; `read` reads one resource by its\nURI, or returns `undefined` when the request is served none at that URI, without listing.",
+   "signatures": [],
+   "definition": "export interface ResourceCatalog<R = never> {\n  /** How this catalog is named when a read is refused because another catalog also claims its URI. */\n  readonly name?: string | undefined;\n  /**\n   * Whether this catalog serves the URI, without reading it. When given, a read goes only to the\n   * catalog that claims the URI, and a URI two catalogs claim is refused, naming both.\n   */\n  readonly owns?: ((uri: string, fresh: boolean) => Effect.Effect<boolean, never, R>) | undefined;\n  readonly list: Effect.Effect<ReadonlyArray<McpSchema.Resource>, McpSchema.McpErrorBase, R>;\n  readonly templates: Effect.Effect<\n    ReadonlyArray<McpSchema.ResourceTemplate>,\n    McpSchema.McpErrorBase,\n    R\n  >;\n  readonly read: (\n    uri: string,\n  ) => Effect.Effect<McpSchema.ReadResourceResult | undefined, McpSchema.InternalError, R>;\n}",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.ResourceCompletions",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type ResourceCompletions<Schemas extends ReadonlyArray<Schema.Constraint>> =\n  Base.ResourceCompletions<Schemas>;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.ResourceRequirements",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type ResourceRequirements<R> = Base.ResourceRequirements<R>;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.ResourceTemplateRequirements",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type ResourceTemplateRequirements<\n  Schemas extends ReadonlyArray<Schema.Constraint>,\n  R,\n  Completions,\n> = Base.ResourceTemplateRequirements<Schemas, R, Completions>;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.run",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "(options: { readonly name: string; readonly version: string; readonly instructions?: string | undefined; readonly description?: string | undefined; readonly websiteUrl?: string | undefined; readonly icons?: ReadonlyArray<McpSchema.Icon> | undefined; readonly protocols: NonEmptyReadonlyArray<McpProtocol.ProtocolAdapter>; readonly extensions?: { readonly [x: `${string}/${string}`]: unknown; } | undefined; readonly cacheHints?: Base.CacheHints | undefined; }): Effect.Effect<never, Cause.IllegalArgumentError, Base.McpServer | Protocol>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.CacheHints",
+    "apps.McpServer.McpServer"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.skill",
+   "kind": "function",
+   "summary": "Effect's `McpServer.skill`; under `apps`' server it is replayed on each request's server.",
+   "signatures": [
+    "(skill: Skill, options: Base.SkillRegistration): Layer.Layer<never, Cause.IllegalArgumentError, Base.McpServer>",
+    "(options: Base.SkillOptions): Layer.Layer<never, Cause.IllegalArgumentError, Base.McpServer>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.McpServer",
+    "apps.McpServer.SkillOptions",
+    "apps.McpServer.SkillRegistration"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.skillCatalog",
+   "kind": "function",
+   "summary": "Serve skills the server reads on each request, beside those registered with `skill`, with the\nrules of {@link toolCatalog}: registered skills come first and keep their URIs (a catalog\nskill that overlaps one is left out with a warning), catalogs are asked in order, a\n`skills/get` or a read of a skill's file never lists, and all run in the request, after\nEffect has admitted it. A skill Effect refuses (no frontmatter, a name that is not its\ndirectory's, too many files) is left out with a warning.",
+   "signatures": [
+    "<R>(catalog: SkillCatalog<R>): Layer.Layer<never, never, ToolCatalogs | Exclude<R, RequestServices>>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.SkillCatalog",
+    "apps.McpServer.ToolCatalogs"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.SkillCatalog",
+   "kind": "type",
+   "summary": "Skills a server reads on each request, for {@link skillCatalog}. `list` returns every skill\nthe current request is served, each with all its files. `read` returns the one skill whose\n`SKILL.md` or other file is at `uri`, or `undefined` when the request is served none there,\nwithout listing.",
+   "signatures": [],
+   "definition": "export interface SkillCatalog<R = never> {\n  readonly list: Effect.Effect<ReadonlyArray<Base.SkillOptions>, McpSchema.McpErrorBase, R>;\n  readonly read: (\n    uri: string,\n  ) => Effect.Effect<Base.SkillOptions | undefined, McpSchema.InternalError, R>;\n}",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.SkillOptions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.SkillFile",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type SkillFile = Base.SkillFile;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.SkillOptions",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type SkillOptions = Base.SkillOptions;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.SkillRegistration",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type SkillRegistration = Base.SkillRegistration;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.toolCatalog",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "<R>(catalog: ToolCatalog<R>): Layer.Layer<never, never, ToolCatalogs | Exclude<R, RequestServices>>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.ToolCatalog",
+    "apps.McpServer.ToolCatalogs"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.ToolCatalog",
+   "kind": "type",
+   "summary": "Tools a server reads on each request, for {@link toolCatalog}.\n\n`list` returns the tools the current request is served. `call` runs the\nnamed tool with its arguments, or returns `undefined` when the request is\nserved no tool of that name; it does not depend on `list`.",
+   "signatures": [],
+   "definition": "export interface ToolCatalog<R = never> {\n  /**\n   * How a failed listing names this catalog to Executor, beside the tools the others listed.\n   * Default: `catalog-<n>`, its position among the server's catalogs. A part's own failure\n   * data (`data.prefix`) names it first.\n   */\n  readonly name?: string | undefined;\n  readonly list: Effect.Effect<ReadonlyArray<McpSchema.Tool>, McpSchema.McpErrorBase, R>;\n  readonly call: (\n    name: string,\n    args: Readonly<Record<string, unknown>>,\n  ) => Effect.Effect<\n    McpSchema.CallToolResult | McpSchema.InputRequired | undefined,\n    McpSchema.InternalError | McpSchema.InvalidParams,\n    R\n  >;\n  /**\n   * Whether a person is asked before the named tool runs with these arguments:\n   * `\"ask\"`, `\"allow\"`, or `null` for the host's default; `undefined` when the\n   * request is served no tool of that name. Answers Executor's\n   * `executor/approval`, asked before the call, as the caller; it never runs\n   * the tool. Either the plain answer or a {@link DecidedApproval} is\n   * accepted: a catalog that lists `io.executor/revision` answers the latter,\n   * naming the revision it decided on, so Executor calls exactly that\n   * revision, now or once a person approves.\n   */\n  readonly approval?:\n    | ((\n        name: string,\n        args: Readonly<Record<string, unknown>>,\n      ) => Effect.Effect<ApprovalAnswer | DecidedApproval | null | undefined, never, R>)\n    | undefined;\n  /**\n   * One tool's full record without listing, or `undefined` when the request is\n   * served no tool of that name. With it, Executor's own listings carry this\n   * catalog's tools as summaries (name, title, description, annotations, an\n   * object input schema and `_meta[\"io.executor/describe\"]: \"per-tool\"`), and\n   * Executor asks `executor/describe` for a tool's schemas when it needs them.\n   * Other clients still list every tool whole.\n   */\n  readonly describe?:\n    | ((name: string) => Effect.Effect<McpSchema.Tool | undefined, McpSchema.InternalError, R>)\n    | undefined;\n}",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.ApprovalAnswer",
+    "apps.McpServer.DecidedApproval"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.ToolCatalogs",
+   "kind": "class",
+   "summary": "The catalogs of one server. Only `layerHttpRequestScoped` from `apps` provides it.",
+   "signatures": [],
+   "definition": "export class ToolCatalogs extends Context.Service<\n  ToolCatalogs,\n  {\n    readonly entries: Array<RegisteredCatalog>;\n    readonly prompts: Array<RegisteredPromptCatalog>;\n    readonly instructions: Array<RegisteredInstructions>;\n    readonly resources: Array<RegisteredResourceCatalog>;\n    readonly skills: Array<RegisteredSkillCatalog>;\n    readonly prefixes: Array<string | null>;\n    readonly events: Array<Events.Declared>;\n  }\n>()(\"apps/McpServer/ToolCatalogs (provided by McpServer.layerHttpRequestScoped from apps)\") {}",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.McpServer"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.toolkit",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "<Tools extends Record<string, Tool.Any>, Names extends keyof Tools = keyof Tools>(toolkit: Toolkit<Tools>, options?: ToolkitOptions<Tools, Names>): Layer.Layer<never, never, Base.ToolkitRequirements<Tools>>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [
+    "apps.McpServer.ToolkitRequirements"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.ToolkitRequirements",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type ToolkitRequirements<Tools extends Record<string, Tool.Any>> =\n  Base.ToolkitRequirements<Tools>;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.UNAVAILABLE_META",
+   "kind": "value",
+   "summary": "The listed `_meta` key of a marker tool, `<prefix>.unavailable`, that names a part whose\nlisting failed for this caller, with its kind. Only Executor's own listings get one; it is\nnever stored, searchable or callable.",
+   "signatures": [],
+   "definition": "const UNAVAILABLE_META: \"io.executor/unavailable\"",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.ValidateCompletions",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type ValidateCompletions<Completions, Keys extends string> = Base.ValidateCompletions<\n  Completions,\n  Keys\n>;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.McpServer.visibility",
+   "kind": "function",
+   "summary": "Effect's `McpServer.visibility`, with a global check replayed as `middleware` is.",
+   "signatures": [
+    "<E extends McpSchema.McpErrorBase, R, EX, RX, const Global extends boolean = false>(check: Effect.Effect<Base.visibility.Check<E, R>, EX, RX>, options?: { readonly global?: Global | undefined; }): Made<Global, { provides: never; error: E; requires: Exclude<R, McpSchema.McpRequestContext>; layerError: EX; layerRequires: Exclude<RX, Scope.Scope>; }>",
+    "<E extends McpSchema.McpErrorBase, R, const Global extends boolean = false>(check: Base.visibility.Check<E, R>, options?: { readonly global?: Global | undefined; }): Made<Global, { provides: never; error: E; requires: Exclude<R, McpSchema.McpRequestContext>; layerError: never; layerRequires: never; }>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/McpServer.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Parts.Approval",
+   "kind": "type",
+   "summary": "Whether a person is asked before a tool runs, decided only on its name (as in\n{@link Operations}) and the input it is given: `\"ask\"`, `\"allow\"` (skip the ask a write\nwould get; the tool stays a write), or `undefined` for the host's default. It runs before the\ncall, in its own request from Executor, and must not read state that can change before the\ncall. `input` never holds a {@link Provided} argument: the caller's value is dropped, since\nthe call sends the app's own in its place.",
+   "signatures": [],
+   "definition": "export type Approval = (call: {\n  readonly tool: string;\n  readonly input: unknown;\n}) => ApprovalAnswer | undefined;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Parts.ts",
+   "related": [
+    "apps.Parts.ApprovalAnswer"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Parts.APPROVAL_META",
+   "kind": "value",
+   "summary": "The listed `_meta` key that tells Executor to ask {@link APPROVAL_METHOD} before a call.",
+   "signatures": [],
+   "definition": "const APPROVAL_META: \"io.executor/approval\"",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Parts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Parts.APPROVAL_METHOD",
+   "kind": "value",
+   "summary": "The method Executor asks before calling a tool marked `per-call` under {@link APPROVAL_META}.",
+   "signatures": [],
+   "definition": "const APPROVAL_METHOD: \"executor/approval\"",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Parts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Parts.ApprovalAnswer",
+   "kind": "type",
+   "summary": "What an approval function answers: ask the person, or do not ask.",
+   "signatures": [],
+   "definition": "export type ApprovalAnswer = \"ask\" | \"allow\";",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Parts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Parts.approvalOf",
+   "kind": "function",
+   "summary": "The answer to `executor/approval` for a tool the part serves: the function's, `null` for the\nhost's default when there is none, and `\"ask\"` when it throws.",
+   "signatures": [
+    "(approval: Approval | undefined, tool: string, input: unknown): Effect.Effect<ApprovalAnswer | null>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Parts.ts",
+   "related": [
+    "apps.Parts.ApprovalAnswer",
+    "apps.Parts.Approval"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Parts.listedWhenLinked",
+   "kind": "function",
+   "summary": "A part's tool listing, or none while the caller has not linked a member account the part's\ncalls use, so the app lists its `connect` tool in their place. The accounts are the ones the\nlisting reads through `http`; a part whose listing never calls through `http` (an OpenAPI\ndocument) says so with `listsThroughHttp: false`, and its `http` is run once to learn them,\nhowever the author composed the client. A part with no `http`, or one that reads no member\naccount, lists as before.",
+   "signatures": [
+    "<A, E, R, H, HE, HR>(http: Effect.Effect<H, HE, HR> | undefined, list: Effect.Effect<ReadonlyArray<A>, E, R>, listsThroughHttp: boolean): Effect.Effect<ReadonlyArray<A>, E, R | HR>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Parts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Parts.markedForApproval",
+   "kind": "function",
+   "summary": "The tool as listed by a part with an approval function: marked `per-call`.",
+   "signatures": [
+    "(approval: Approval | undefined, tool: McpSchema.Tool): McpSchema.Tool"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Parts.ts",
+   "related": [
+    "apps.Parts.Approval"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Parts.Operations",
+   "kind": "type",
+   "summary": "Which of a part's tools it serves: exactly one of `allow` or `block`, by the tool's own\nname in its source (the remote's tool name, an OpenAPI operationId or generated name, a\nGraphQL field's tool name), before the part's prefix. A tool left out is neither listed nor\ncallable.",
+   "signatures": [],
+   "definition": "export type Operations =\n  | { readonly allow: ReadonlyArray<string>; readonly block?: never }\n  | { readonly block: ReadonlyArray<string>; readonly allow?: never };",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Parts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Parts.PartOptions",
+   "kind": "type",
+   "summary": "The options every part takes.",
+   "signatures": [],
+   "definition": "export interface PartOptions<R = never> {\n  /** Which tools the part serves; see {@link Operations}. Default: all. */\n  readonly operations?: Operations | undefined;\n  /** Whether a person is asked before a tool runs; see {@link Approval}. */\n  readonly approval?: Approval | undefined;\n  /**\n   * Arguments the app supplies; see {@link Provided}. Each is removed from every listed tool's\n   * input schema, and filled on each call, dropping a value the model sent under that name.\n   */\n  readonly provided?: Provided<R> | undefined;\n  /** Heads the part's instructions. */\n  readonly description?: string | undefined;\n}",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Parts.ts",
+   "related": [
+    "apps.Parts.Approval",
+    "apps.Parts.Operations",
+    "apps.Parts.Provided"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Parts.Provided",
+   "kind": "type",
+   "summary": "Arguments the app supplies and the model never sees, by input property name, each run as\nthe caller on every call.",
+   "signatures": [],
+   "definition": "export type Provided<R> = Readonly<Record<string, Effect.Effect<unknown, Session.NoSession, R>>>;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Parts.ts",
+   "related": [
+    "apps.Session.NoSession"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Parts.REVISION_META",
+   "kind": "value",
+   "summary": "The listed `_meta` key a part sets to its own revision of a tool's definition. Executor sends\nit back with every call to that tool, in the call context's `revision`, and a part whose tool\nhas another revision now refuses the call, so a call never runs a definition other than the\none Executor listed and classified.",
+   "signatures": [],
+   "definition": "const REVISION_META: \"io.executor/revision\"",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Parts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Parts.serves",
+   "kind": "function",
+   "summary": "Whether a part serves the tool of this name, by its {@link Operations}.",
+   "signatures": [
+    "(operations: Operations | undefined, name: string): boolean"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Parts.ts",
+   "related": [
+    "apps.Parts.Operations"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Parts.unusedProvided",
+   "kind": "function",
+   "summary": "The provided names that no tool in this listing takes, for a part to report.",
+   "signatures": [
+    "<R>(provided: Provided<R> | undefined, tools: ReadonlyArray<McpSchema.Tool>): ReadonlyArray<string>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Parts.ts",
+   "related": [
+    "apps.Parts.Provided"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Parts.withoutProvided",
+   "kind": "function",
+   "summary": "The tool as listed, with every provided argument removed from its input schema.",
+   "signatures": [
+    "<R>(provided: Provided<R> | undefined, tool: McpSchema.Tool): McpSchema.Tool"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Parts.ts",
+   "related": [
+    "apps.Parts.Provided"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Parts.withoutProvidedValues",
+   "kind": "function",
+   "summary": "A call's arguments without any argument the app provides, as an approval function sees them.",
+   "signatures": [
+    "<R>(provided: Provided<R> | undefined, args: Readonly<Record<string, unknown>>): Readonly<Record<string, unknown>>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Parts.ts",
+   "related": [
+    "apps.Parts.Provided"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Parts.withProvided",
+   "kind": "function",
+   "summary": "A call's arguments with every provided argument filled as the caller, over the model's value.",
+   "signatures": [
+    "<R>(provided: Provided<R> | undefined, args: Readonly<Record<string, unknown>>): Effect.Effect<Readonly<Record<string, unknown>>, Session.NoSession, R>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Parts.ts",
+   "related": [
+    "apps.Parts.Provided",
+    "apps.Session.NoSession"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Provider.apiKey",
+   "kind": "function",
+   "summary": "A provider people link by pasting an API key (or several values).",
+   "signatures": [
+    "(options: ApiKeyOptions): Provider"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Provider.ts",
+   "related": [
+    "apps.Provider.ApiKeyOptions",
+    "apps.Provider.Provider"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Provider.ApiKeyField",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface ApiKeyField {\n  /** Shown to people: \"API key\". */\n  readonly label: string;\n  readonly description?: string;\n  /** Not secret: forms show it. Default `false`. */\n  readonly plain?: boolean;\n  /** May be left empty. Default `false`. */\n  readonly optional?: boolean;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Provider.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Provider.ApiKeyOptions",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface ApiKeyOptions {\n  readonly name: string;\n  /** Shown to people: \"API key\". */\n  readonly label: string;\n  /** Markdown shown above the fields: where to create the key. */\n  readonly guide?: string;\n  /** The values a person enters. Default: one secret field, `api_key`. */\n  readonly fields?: Readonly<Record<string, ApiKeyField>>;\n  readonly hosts?: ReadonlyArray<string>;\n  readonly check?: Check;\n  /** The sign-in method's name. Default `key`. */\n  readonly method?: string;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Provider.ts",
+   "related": [
+    "apps.Provider.ApiKeyField",
+    "apps.Provider.Check"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Provider.Check",
+   "kind": "type",
+   "summary": "An account's check: given the linked account, succeed with who it is, or fail with a\n{@link CheckFailure}. {@link Unverified}, and any other failure (an HTTP or decoding error),\nmeans the account could not be verified, not that its credential is bad.",
+   "signatures": [],
+   "definition": "export type Check = (\n  account: Account,\n) => Effect.Effect<\n  Identity,\n  CheckFailure | Unverified | HttpClientError.HttpClientError | Schema.SchemaError | AccountError,\n  HttpClient.HttpClient\n>;",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Provider.ts",
+   "related": [
+    "apps.Accounts.Account",
+    "apps.Accounts.AccountError",
+    "apps.Provider.CheckFailure",
+    "apps.Provider.Identity",
+    "apps.Provider.Unverified"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Provider.CheckFailure",
+   "kind": "type",
+   "summary": "A check's failure: its kind, and a message the person reads where they link and on the app's page.",
+   "signatures": [],
+   "definition": "export interface CheckFailure {\n  readonly kind: CheckKind;\n  readonly message: string;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Provider.ts",
+   "related": [
+    "apps.Provider.CheckKind"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Provider.CheckKind",
+   "kind": "type",
+   "summary": "Why a check found the account not working. `unauthorized`: the credential was refused.\n`forbidden`: it works but may not do what the app needs. `rate_limited`: the service is limiting\nrequests. `unavailable`: the service did not answer, or answered 408 or 5xx. `rejected`: the\nservice refused it for another reason.",
+   "signatures": [],
+   "definition": "export type CheckKind = Exclude<AccountCheckKind, \"unverified\">;",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Provider.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Provider.checkStatus",
+   "kind": "function",
+   "summary": "Pass a 2xx reply on; fail any other with {@link statusKind}'s kind, \"The service answered N.\".",
+   "signatures": [
+    "(response: HttpClientResponse.HttpClientResponse): Effect.Effect<HttpClientResponse.HttpClientResponse, CheckFailure>"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Provider.ts",
+   "related": [
+    "apps.Provider.CheckFailure"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Provider.fail",
+   "kind": "function",
+   "summary": "Fail a check with a kind and the message a person reads.",
+   "signatures": [
+    "(kind: CheckKind, message: string): Effect.Effect<never, CheckFailure>"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Provider.ts",
+   "related": [
+    "apps.Provider.CheckFailure",
+    "apps.Provider.CheckKind"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Provider.Identity",
+   "kind": "type",
+   "summary": "Who the account is at the service. `externalId` is what link hooks and webhooks match the account by.",
+   "signatures": [],
+   "definition": "export interface Identity {\n  readonly externalId?: string | undefined;\n  readonly displayName?: string | undefined;\n  readonly username?: string | undefined;\n  readonly email?: string | undefined;\n  readonly avatarUrl?: string | undefined;\n  readonly profileUrl?: string | undefined;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Provider.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Provider.make",
+   "kind": "function",
+   "summary": "A provider with any number of sign-in methods, by name. `oauth2` and `apiKey` cover one method each.",
+   "signatures": [
+    "(options: { readonly name: string; readonly auth: Readonly<Record<string, ProviderAuthMethod>>; readonly hosts?: ReadonlyArray<string>; readonly check?: Check; }): Provider"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Provider.ts",
+   "related": [
+    "apps.Provider.Check",
+    "apps.Provider.Provider"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Provider.many",
+   "kind": "function",
+   "summary": "Let a member (or the app) link several accounts of this provider under one name.",
+   "signatures": [
+    "<P extends Provider>(provider: P): Many<P>"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Provider.ts",
+   "related": [
+    "apps.Provider.Many",
+    "apps.Provider.Provider"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Provider.Many",
+   "kind": "type",
+   "summary": "A slot that holds several accounts of one provider: linking another adds it, never replaces one.",
+   "signatures": [],
+   "definition": "export interface Many<P extends Provider = Provider> {\n  readonly many: P;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Provider.ts",
+   "related": [
+    "apps.Provider.Provider"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Provider.oauth2",
+   "kind": "function",
+   "summary": "A provider people link by signing in with OAuth 2.",
+   "signatures": [
+    "(options: OAuth2Options): Provider"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Provider.ts",
+   "related": [
+    "apps.Provider.OAuth2Options",
+    "apps.Provider.Provider"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Provider.OAuth2Options",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface OAuth2Options {\n  readonly name: string;\n  /** An issuer whose endpoints Executor discovers (RFC 8414), registering its own client where the service allows. */\n  readonly discover?: string;\n  readonly authorizationUrl?: string;\n  readonly tokenUrl?: string;\n  readonly revocationUrl?: string;\n  readonly scopes?: ReadonlyArray<string>;\n  /** Service-defined parameters for the authorization request, e.g. Google's `{ access_type: \"offline\" }`. */\n  readonly authorizationParams?: Readonly<Record<string, string>>;\n  /** `false` for a service that refuses PKCE. Requires a secret `tokenEndpointAuthMethod`. */\n  readonly pkce?: false;\n  /** How the client authenticates at the token endpoint. Default `none` (a public client with PKCE). */\n  readonly tokenEndpointAuthMethod?:\n    | \"none\"\n    | \"client_secret_post\"\n    | \"client_secret_basic\"\n    | \"client_secret_basic_raw\";\n  /** The RFC 8707 resource indicator. Omitted uses discovery; `null` sends none. */\n  readonly resource?: string | null;\n  /** Joins requested scopes, e.g. Linear's `\",\"`. Default a space. */\n  readonly scopeSeparator?: string;\n  /** How token requests are encoded. Default `\"form\"`; Atlassian, ClickUp and Notion need `\"json\"`. */\n  readonly tokenRequestFormat?: \"form\" | \"json\";\n  /** Where the grant sits in the token response, e.g. Slack's user token under `{ path: \"authed_user\" }`. */\n  readonly tokenResponse?: { readonly path: string };\n  /** With declared endpoints: the RFC 8414 issuer, checked against the callback's `iss`. */\n  readonly issuer?: string;\n  /** With `discover`: fetch this exact metadata document and check its issuer. */\n  readonly authorizationServerMetadataUrl?: string;\n  /**\n   * `\"client_credentials\"` for a machine credential: no person signs in, the app's client gets a\n   * token itself. Needs a secret `tokenEndpointAuthMethod`. Default the authorization code grant.\n   */\n  readonly grant?: \"authorization_code\" | \"client_credentials\";\n  /** Markdown the connect form shows where a person enters an OAuth client: where to create one, what to choose. */\n  readonly clientGuide?: string;\n  readonly hosts?: ReadonlyArray<string>;\n  readonly check?: Check;\n  /** The sign-in method's name. Default `oauth`. */\n  readonly method?: string;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Provider.ts",
+   "related": [
+    "apps.Provider.Check"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Provider.Provider",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface Provider {\n  readonly description: ProviderDescription;\n  readonly check?: Check | undefined;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Provider.ts",
+   "related": [
+    "apps.Provider.Check"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Provider.statusKind",
+   "kind": "function",
+   "summary": "The kind a reply's status says, or `undefined` for a 2xx: 401 `unauthorized`; 429, or a 403\nwith `retry-after` or `x-ratelimit-remaining: 0`, `rate_limited`; a 403 whose\n`www-authenticate` names `insufficient_scope`, `forbidden`; any other 403 `rejected`; 408 and\n5xx `unavailable`; anything else `rejected`.",
+   "signatures": [
+    "(response: HttpClientResponse.HttpClientResponse): CheckKind | undefined"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Provider.ts",
+   "related": [
+    "apps.Provider.CheckKind"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Provider.Unverified",
+   "kind": "class",
+   "summary": "The check could not tell whether the account works, e.g. the service answers without\ncredentials. Shown with its message; it is not counted as a bad credential.",
+   "signatures": [],
+   "definition": "export class Unverified extends Schema.TaggedError<Unverified>()(\"Unverified\", {\n  message: Schema.String,\n}) {}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Provider.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.RemoteMcp.CALLER_REQUIRED_CODE",
+   "kind": "value",
+   "summary": "The JSON-RPC error code a listing fails with when it needs a caller or an account.",
+   "signatures": [],
+   "definition": "const CALLER_REQUIRED_CODE: -32001",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/RemoteMcp.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.RemoteMcp.check",
+   "kind": "function",
+   "summary": "A provider's `check` for an account used with a remote MCP server, as today's `mcpHealth`\ndoes it: `Provider.oauth2({ name, discover: url, hosts, check: RemoteMcp.check({ url }) })`.\n\n**Details**\n\n- With the account, it initializes and reads the remote server's tools; no tool runs. A\n  refusal fails with the kind its status maps to ({@link Provider.statusKind}), a token the\n  account's own `http` could not renew past a refusal with `unauthorized`, and a server that\n  cannot be reached with `unavailable`.\n- It then does the same at the same `url` with no credential and nothing else changed. The\n  check passes only when the server refuses that attempt (401 or 403). A server that also\n  answers without credentials, or answers that attempt otherwise, fails with\n  {@link Provider.Unverified}: the account could not be verified, not that it was refused.\n- Both attempts go through the part's own client code, so its redirect rule applies.\n- It succeeds with the server's title, or name, as the account's `displayName`.",
+   "signatures": [
+    "(options: CheckOptions): Provider.Check"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/RemoteMcp.ts",
+   "related": [
+    "apps.Provider.Provider",
+    "apps.RemoteMcp.CheckOptions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.RemoteMcp.CheckOptions",
+   "kind": "type",
+   "summary": "Options for {@link check}: the remote server's endpoint, and how the check signs its request.",
+   "signatures": [],
+   "definition": "export interface CheckOptions {\n  /** The same `url` the part proxies. */\n  readonly url: string;\n  /**\n   * How a request is signed for `account`, the same signing the part's `http` uses: give the\n   * part `http: Effect.flatMap(accounts.user.x.mine, sign)` and the check `http: sign`, so the\n   * check sends exactly the request the part sends. Default: the account's own `http`.\n   */\n  readonly http?:\n    | ((\n        account: Accounts.Account,\n      ) => Effect.Effect<RemoteHttp, Accounts.AccountError, HttpClient.HttpClient>)\n    | undefined;\n}",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/RemoteMcp.ts",
+   "related": [
+    "apps.Accounts.Account",
+    "apps.Accounts.AccountError",
+    "apps.RemoteMcp.RemoteHttp"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.RemoteMcp.Options",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface Options<R = never> extends Parts.PartOptions<R> {\n  /**\n   * The first segment of every tool's name: `linear` lists `linear.create_issue`. Leave it\n   * out to pass the remote server's names through unchanged, so an MCP App's page can call\n   * back by its own names. One server may have one part without a prefix.\n   */\n  readonly prefix?: string | undefined;\n  /** The remote server's MCP endpoint, which speaks the 2025-11-25 revision. */\n  readonly url: string;\n  /**\n   * How to reach the remote server, run on each request so it is the caller's:\n   * `Effect.map(accounts.user.x.mine, (account) => account.http)` for each member's own\n   * account. `NoSession` (nobody signed in), `NotLinked` and `NeedsReconnection`, from this\n   * effect or from the client's requests, are answered as the details below say. Default:\n   * the app's own `HttpClient`, for an open server.\n   */\n  readonly http?:\n    | Effect.Effect<RemoteHttp, Session.NoSession | Accounts.AccountError, R>\n    | undefined;\n}",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/RemoteMcp.ts",
+   "related": [
+    "apps.Accounts.AccountError",
+    "apps.Accounts.NeedsReconnection",
+    "apps.Accounts.NotLinked",
+    "apps.Parts.PartOptions",
+    "apps.RemoteMcp.RemoteHttp",
+    "apps.Session.NoSession"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.RemoteMcp.proxy",
+   "kind": "function",
+   "summary": "A part of the app's MCP server that proxies a remote MCP server, read on each\nrequest as the caller. It forwards tools today; other kinds follow.\n\n**Details**\n\n- `tools/list` lists the remote server's tools under `prefix`. With no caller\n  (a member's account and nobody signed in), the listing fails with code\n  {@link CALLER_REQUIRED_CODE} and `data.reason` `\"caller-required\"`, which\n  tells Executor the app's tools differ per member. A caller who has not\n  linked the account, or whose account needs reconnecting, sees none of this\n  part's tools, and the other parts still list.\n- `tools/call` forwards a name under `prefix` to the remote server without\n  listing. With no linked account it answers an error result whose\n  `structuredContent` is `{ _tag: \"NotLinked\" | \"NeedsReconnection\",\n  account, owner, url }`, `url` being the page to link or reconnect the\n  account when Executor gives one.\n- A tool is read-only exactly when the remote server says `readOnlyHint: true`,\n  as in today's format and the MCP specification; `destructiveHint` never\n  makes a tool read-only or not. A tool without a description is described by\n  its title, then its name.\n- Credentials: the part sends what `http` puts on the request. An account's\n  `http` attaches its token and, on a 401, reports it and sends once more\n  with a renewed one. A secret the author places on requests themselves (a\n  header or a query parameter from `account.credential`) gets no such retry:\n  report a refused one with `account.reportRejected(token)`.\n- Redirects: the part follows a 301, 302, 307 or 308 itself, keeping the\n  method and body, when it stays on `url`'s origin, up to three times. One\n  to another origin is not followed: the request fails, and the app's log\n  names the origin it pointed to, so the author can correct `url`. Every\n  request asks Effect's fetch client for `redirect: \"manual\"`, so a member's\n  credential is never sent to another origin. An author's own `http` that\n  does not use Effect's fetch client must keep to that origin itself.\n- Failures: a remote server's failure reaches the caller as a fixed text\n  naming the part and a {@link RemoteFailureKind} read from the HTTP status\n  (`unauthorized`, `forbidden`, `rate_limited`, `unavailable`, `failed`); a\n  failed listing's `data` carries the same `kind`. A JSON-RPC error the\n  remote server answered follows it, as the remote server's own answer to\n  the caller; the HTTP and transport text never does, as it can carry\n  request details.\n- Discovery carries the remote server's instructions, as the caller, after\n  the app's own and only once Effect has answered the discovery: under a\n  `## <prefix>: <title>` heading (`## <prefix>` without a title, `## <title>`\n  or nothing for a part without a prefix). A caller who has not linked the\n  account, or nobody signed in, gets none of them; a remote with no\n  instructions adds nothing. Each part adds at most\n  `McpServer.PART_INSTRUCTIONS_LIMIT` characters, and says what was left out.\n- Revisions: the part asks a remote server for 2026-07-28 first and falls\n  back to 2025-11-25, and remembers which it speaks by its address in the\n  app's `KeyValueStore` for {@link REVISION_LIFETIME_MS}. A handshake that\n  fails as a mismatch (see `mismatched`: Effect refusing the answered version,\n  a JSON-RPC -32022 or -32601, or an HTTP 400, 404, 405, 406 or 415) forgets\n  it and asks again, once; nothing that already reached a tool is sent again.\n- Names: tools registered the ordinary way (`McpServer.toolkit`) come first\n  and keep their names. A name under a part's prefix belongs to that part. A\n  part without a prefix takes every other name. Two parts without a prefix in\n  one server, or two with the same prefix, cannot be told apart at call\n  time, so the app fails to start, saying so.",
+   "signatures": [
+    "<R = never>(options: Options<R>): Layer.Layer<never, never, McpServer.ToolCatalogs | HttpClient.HttpClient | KeyValueStore.KeyValueStore | R>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/RemoteMcp.ts",
+   "related": [
+    "apps.McpServer.McpServer",
+    "apps.McpServer.ToolCatalogs",
+    "apps.RemoteMcp.Options"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.RemoteMcp.RemoteFailureKind",
+   "kind": "type",
+   "summary": "What kind of failure the remote server's answer was, from its HTTP status\nalone, as today's format classifies a service's failure. Nothing the remote\nserver or the transport wrote reaches the caller.",
+   "signatures": [],
+   "definition": "export type RemoteFailureKind = Provider.CheckKind | \"failed\";",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/RemoteMcp.ts",
+   "related": [
+    "apps.Provider.CheckKind",
+    "apps.Provider.Provider"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.RemoteMcp.RemoteHttp",
+   "kind": "type",
+   "summary": "The HTTP client a part sends its requests with: the caller's account's, or one the author composes.",
+   "signatures": [],
+   "definition": "export type RemoteHttp =\n  | HttpClient.HttpClient\n  | HttpClient.HttpClient.With<HttpClientError.HttpClientError | Accounts.AccountError>;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/RemoteMcp.ts",
+   "related": [
+    "apps.Accounts.AccountError"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.RemoteMcp.RemoteRevision",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type RemoteRevision = (typeof remoteRevisions)[number];",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/RemoteMcp.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.RemoteMcp.remoteRevisions",
+   "kind": "value",
+   "summary": "The MCP revisions a part speaks to a remote server, newest first.",
+   "signatures": [],
+   "definition": "const remoteRevisions: readonly [\"2026-07-28\", \"2025-11-25\"]",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/RemoteMcp.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.RemoteMcp.REVISION_LIFETIME_MS",
+   "kind": "value",
+   "summary": "How long a remote server's revision is remembered before it is asked again.",
+   "signatures": [],
+   "definition": "const REVISION_LIFETIME_MS: number",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/RemoteMcp.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Session.current",
+   "kind": "value",
+   "summary": "The caller of the current request, from the request's identity header.",
+   "signatures": [],
+   "definition": "const current: Effect.Effect<Session, NoSession, never>",
+   "tags": [],
+   "docs": "identity.md",
+   "source": "packages/apps-next/src/Session.ts",
+   "related": [
+    "apps.Session.NoSession",
+    "apps.Session.Session"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Session.fromHeader",
+   "kind": "function",
+   "summary": "The caller an identity header names, by the same rule as `current`, or none.",
+   "signatures": [
+    "(header: string | null | undefined): Option.Option<Session>"
+   ],
+   "tags": [],
+   "docs": "identity.md",
+   "source": "packages/apps-next/src/Session.ts",
+   "related": [
+    "apps.Session.Session"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Session.NoSession",
+   "kind": "class",
+   "summary": "Nobody is signed in: there is no request, or the request has no caller.",
+   "signatures": [],
+   "definition": "export class NoSession extends Schema.TaggedError<NoSession>()(\"NoSession\", {\n  message: Schema.String,\n}) {}",
+   "tags": [],
+   "docs": "identity.md",
+   "source": "packages/apps-next/src/Session.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Session.Organization",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "Organization = Schema.Struct({ id: Schema.String })",
+   "tags": [],
+   "docs": "identity.md",
+   "source": "packages/apps-next/src/Session.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Session.RunsFor",
+   "kind": "value",
+   "summary": "Names the payload field that holds the member a workflow's runs are for:\n`Workflow.make(\"Digest\", { payload: { userId: Schema.String, ... } }).annotate(Session.RunsFor, \"userId\")`.\nEvery start of the workflow is recorded for that member, apart from who called it. A run started\nfrom another run, or from an account hook, is recorded for that run's member or the hook account's\nmember without it. It labels the run's record only: `current` and an account's `mine` do not change.",
+   "signatures": [],
+   "definition": "const RunsFor: Context.Reference<string | undefined>",
+   "tags": [],
+   "docs": "identity.md",
+   "source": "packages/apps-next/src/Session.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Session.Session",
+   "kind": "class",
+   "summary": "The signed-in caller of the current request.",
+   "signatures": [],
+   "definition": "export class Session extends Schema.Class<Session>(\"apps/Session\")({\n  user: User,\n  organization: Organization,\n  /** The caller's role in the organization, where the host knows one. */\n  role: Schema.optionalKey(Schema.Literals([\"owner\", \"admin\", \"member\"])),\n}) {}",
+   "tags": [],
+   "docs": "identity.md",
+   "source": "packages/apps-next/src/Session.ts",
+   "related": [
+    "apps.Session.Organization",
+    "apps.Session.User"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Session.User",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "User = Schema.Struct({\n  id: Schema.String,\n  name: Schema.optionalKey(Schema.String),\n  email: Schema.optionalKey(Schema.String),\n})",
+   "tags": [],
+   "docs": "identity.md",
+   "source": "packages/apps-next/src/Session.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Settings.Check",
+   "kind": "type",
+   "summary": "A setting's own check, run when a person asks on the app's page. Fail with a message a person can act on.",
+   "signatures": [],
+   "definition": "export type Check = Effect.Effect<void, { readonly message: string }>;",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Settings.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Settings.configProvider",
+   "kind": "function",
+   "summary": "The app's `Config` source: the values Executor holds, then each declared setting's default,\nso `Config.String(\"X\")` and `settings.X` read the same. A declared\nsetting nobody has filled in fails where it is read, with a `ConfigError` that\nnames it and the page where a person sets it, so an app starts before its\nsettings are filled in and only the work that needs the value fails.",
+   "signatures": [
+    "(values: Readonly<Record<string, string>>, url: string | null): ConfigProvider.ConfigProvider"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Settings.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Settings.CurrentMissing",
+   "kind": "value",
+   "summary": "Where the declared settings with no value that one piece of work read are collected: each\nrequest and each start provides its own, so one never names another's settings.",
+   "signatures": [],
+   "definition": "const CurrentMissing: Context.Reference<Set<string> | undefined>",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Settings.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Settings.declarations",
+   "kind": "value",
+   "summary": "Every declaration in this bundle, for `describe()`.",
+   "signatures": [],
+   "definition": "const declarations: SettingDeclaration[]",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Settings.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Settings.declare",
+   "kind": "function",
+   "summary": "Declare the app's settings and secrets. Each entry is also a `Config` for reading it.",
+   "signatures": [
+    "<const S extends Record<string, Spec<unknown>>>(spec: S): Declared<S>"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Settings.ts",
+   "related": [
+    "apps.Settings.Declared"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Settings.Declared",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type Declared<S extends Record<string, Spec<unknown>>> = {\n  readonly [K in keyof S]: S[K] extends Spec<infer A> ? Config.Config<A> : never;\n};",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Settings.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Settings.generated",
+   "kind": "function",
+   "summary": "A random secret Executor makes once, e.g. to sign webhooks.",
+   "signatures": [
+    "(options?: { readonly description?: string; }): Spec<Redacted.Redacted<string>>"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Settings.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Settings.runCheck",
+   "kind": "function",
+   "summary": "Runs a setting's own check, in the app's own context.",
+   "signatures": [
+    "(setting: string): Effect.Effect<CheckResult>"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Settings.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Settings.secret",
+   "kind": "function",
+   "summary": "A secret a person pastes on the app's page. It is never shown again.",
+   "signatures": [
+    "(label: string, options?: SecretOptions): Spec<Redacted.Redacted<string>>"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Settings.ts",
+   "related": [
+    "apps.Settings.SecretOptions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Settings.SecretOptions",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface SecretOptions {\n  readonly description?: string;\n  readonly check?: Check;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Settings.ts",
+   "related": [
+    "apps.Settings.Check"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Settings.text",
+   "kind": "function",
+   "summary": "A value a person types on the app's page.",
+   "signatures": [
+    "(label: string, options?: TextOptions): Spec<string>"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Settings.ts",
+   "related": [
+    "apps.Settings.TextOptions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Settings.TextOptions",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface TextOptions {\n  readonly default?: string;\n  readonly description?: string;\n  readonly check?: Check;\n}",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/Settings.ts",
+   "related": [
+    "apps.Settings.Check"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Webhooks.Delivery",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface Delivery {\n  readonly headers: Headers;\n  readonly body: Uint8Array;\n}",
+   "tags": [],
+   "docs": "webhooks.md",
+   "source": "packages/apps-next/src/Webhooks.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Webhooks.Handshake",
+   "kind": "type",
+   "summary": "A provider's check of the address, answered before `handle`.",
+   "signatures": [],
+   "definition": "export interface Handshake {\n  /** `GET`: answered without a body or a signature (X's CRC). `POST`: answered only after the signature checks (Slack's challenge). */\n  readonly method: \"GET\" | \"POST\";\n  readonly answer: (input: {\n    readonly url: URL;\n    readonly headers: Headers;\n    readonly body: Uint8Array;\n    readonly secret: Redacted.Redacted<string> | undefined;\n  }) => Effect.Effect<Option.Option<HttpServerResponse.HttpServerResponse>>;\n}",
+   "tags": [],
+   "docs": "webhooks.md",
+   "source": "packages/apps-next/src/Webhooks.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Webhooks.hmacSha256",
+   "kind": "function",
+   "summary": "An HMAC-SHA256 under the secret, in a header (GitHub's `x-hub-signature-256: sha256=<hex>`,\nX's `x-twitter-webhooks-signature: sha256=<base64>`). `signed` says which bytes it covers:\nthe raw body unless the provider says otherwise. Checked with `crypto.subtle.verify`, which\ncompares in constant time.",
+   "signatures": [
+    "(options: { readonly header: string; readonly prefix?: string; readonly encoding?: \"hex\" | \"base64\"; readonly signed?: (input: { readonly headers: Headers; readonly body: Uint8Array; }) => Uint8Array | undefined; }): Signature"
+   ],
+   "tags": [],
+   "docs": "webhooks.md",
+   "source": "packages/apps-next/src/Webhooks.ts",
+   "related": [
+    "apps.Webhooks.Signature"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Webhooks.make",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "<S, I, RR, RU, RH, RS = never, RG = never, RN = never>(options: RoutedOptions<S, I, RR, RU, RH, RS, RG, RN>): ReturnType<typeof shared<S, I, RR, RU, RH, RS, RG, RN>>",
+    "<S, I, RR, RU, RH, RS = never, RG = never, RN = never>(options: PerAccountOptions<S, I, RR, RU, RH, RS, RG, RN>): ReturnType<typeof perAccount<S, I, RR, RU, RH, RS, RG, RN>>"
+   ],
+   "tags": [],
+   "docs": "webhooks.md",
+   "source": "packages/apps-next/src/Webhooks.ts",
+   "related": [
+    "apps.Webhooks.PerAccountOptions",
+    "apps.Webhooks.RoutedOptions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Webhooks.Options",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type Options<S, I, RR, RU, RH, RS, RG, RN> =\n  | PerAccountOptions<S, I, RR, RU, RH, RS, RG, RN>\n  | RoutedOptions<S, I, RR, RU, RH, RS, RG, RN>;",
+   "tags": [],
+   "docs": "webhooks.md",
+   "source": "packages/apps-next/src/Webhooks.ts",
+   "related": [
+    "apps.Webhooks.PerAccountOptions",
+    "apps.Webhooks.RoutedOptions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Webhooks.PerAccountOptions",
+   "kind": "type",
+   "summary": "One address and one secret per account: the default, for a provider with a registration API (GitHub).",
+   "signatures": [],
+   "definition": "export interface PerAccountOptions<S, I, RR, RU, RH, RS, RG, RN> extends Common<\n  S,\n  I,\n  RU,\n  RH,\n  RS,\n  RG,\n  RN\n> {\n  readonly route?: undefined;\n  /** `secret` is the app's own secret when given, otherwise one made for this subscription. */\n  readonly register: (input: {\n    readonly account: Accounts.Linked;\n    readonly callbackUrl: string;\n    readonly secret: Redacted.Redacted<string>;\n  }) => Effect.Effect<S, unknown, RR>;\n}",
+   "tags": [],
+   "docs": "webhooks.md",
+   "source": "packages/apps-next/src/Webhooks.ts",
+   "related": [
+    "apps.Accounts.Linked"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Webhooks.RoutedOptions",
+   "kind": "type",
+   "summary": "One address for the app (`<path>`), for a provider that sends every account's events to the\napp's one webhook (X, Slack, Pub/Sub). `route` returns the provider's ids of the accounts a\ndelivery is for (X's `filter.user_id`, Slack's `team_id`); each linked account whose\n`externalId` is one of them gets it.",
+   "signatures": [],
+   "definition": "export interface RoutedOptions<S, I, RR, RU, RH, RS, RG, RN> extends Common<\n  S,\n  I,\n  RU,\n  RH,\n  RS,\n  RG,\n  RN\n> {\n  readonly route: (delivery: Delivery) => Effect.Effect<ReadonlyArray<string>, unknown>;\n  readonly register: (input: {\n    readonly account: Accounts.Linked;\n    readonly callbackUrl: string;\n  }) => Effect.Effect<S, unknown, RR>;\n}",
+   "tags": [],
+   "docs": "webhooks.md",
+   "source": "packages/apps-next/src/Webhooks.ts",
+   "related": [
+    "apps.Accounts.Linked",
+    "apps.Webhooks.Delivery"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Webhooks.Signature",
+   "kind": "type",
+   "summary": "How a provider signs a delivery.",
+   "signatures": [],
+   "definition": "export interface Signature<R = never> {\n  readonly verify: (input: {\n    readonly headers: Headers;\n    readonly body: Uint8Array;\n    readonly secret: Redacted.Redacted<string> | undefined;\n  }) => Effect.Effect<boolean, never, R>;\n}",
+   "tags": [],
+   "docs": "webhooks.md",
+   "source": "packages/apps-next/src/Webhooks.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Webhooks.slackChallenge",
+   "kind": "value",
+   "summary": "Slack's `url_verification`: a signed POST whose body names a `challenge`, answered with it.",
+   "signatures": [],
+   "definition": "const slackChallenge: Handshake",
+   "tags": [],
+   "docs": "webhooks.md",
+   "source": "packages/apps-next/src/Webhooks.ts",
+   "related": [
+    "apps.Webhooks.Handshake"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Webhooks.slackSignature",
+   "kind": "value",
+   "summary": "Slack's signature: `x-slack-signature: v0=<hex>` over `v0:<timestamp>:<body>`, refused when\n`x-slack-request-timestamp` is more than five minutes from now.",
+   "signatures": [],
+   "definition": "const slackSignature: Signature<never>",
+   "tags": [],
+   "docs": "webhooks.md",
+   "source": "packages/apps-next/src/Webhooks.ts",
+   "related": [
+    "apps.Webhooks.Signature"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps.Webhooks.xCrc",
+   "kind": "value",
+   "summary": "X's challenge-response check: `GET ?crc_token=<t>` answers `{ response_token: \"sha256=<base64 HMAC of t>\" }`.",
+   "signatures": [],
+   "definition": "const xCrc: Handshake",
+   "tags": [],
+   "docs": "webhooks.md",
+   "source": "packages/apps-next/src/Webhooks.ts",
+   "related": [
+    "apps.Webhooks.Handshake"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/desktop.Desktop",
+   "kind": "class",
+   "summary": "",
+   "signatures": [],
+   "definition": "export class Desktop extends Context.Service<Desktop, DesktopShape>()(\"apps/desktop/Desktop\") {}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/desktop/Desktop.ts",
+   "related": [
+    "apps/desktop.DesktopShape"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/desktop.DesktopError",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type DesktopError =\n  | DesktopPermissionDenied\n  | ShortcutTaken\n  | DesktopInvalidInput\n  | DesktopUnsupported\n  | SystemAudioBlocked;",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/desktop/errors.ts",
+   "related": [
+    "apps/desktop.DesktopInvalidInput",
+    "apps/desktop.DesktopPermissionDenied",
+    "apps/desktop.DesktopUnsupported",
+    "apps/desktop.ShortcutTaken",
+    "apps/desktop.SystemAudioBlocked"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/desktop.DesktopInvalidInput",
+   "kind": "class",
+   "summary": "The desktop does not accept the input, such as a title that is too long.",
+   "signatures": [],
+   "definition": "export class DesktopInvalidInput extends Schema.TaggedError<DesktopInvalidInput>()(\n  \"DesktopInvalidInput\",\n  {\n    message: Schema.String,\n  },\n) {}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/desktop/errors.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/desktop.DesktopPermissionDenied",
+   "kind": "class",
+   "summary": "The person did not allow this capability for the app.",
+   "signatures": [],
+   "definition": "export class DesktopPermissionDenied extends Schema.TaggedError<DesktopPermissionDenied>()(\n  \"DesktopPermissionDenied\",\n  { permission: PermissionName },\n) {}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/desktop/errors.ts",
+   "related": [
+    "apps/desktop.PermissionName"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/desktop.DesktopShape",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface DesktopShape {\n  /** Whether the person allowed `name`, without asking. */\n  readonly permission: (name: PermissionName) => Effect.Effect<PermissionState, DesktopError>;\n  /** Ask now, if the person has not answered yet, and return their answer. */\n  readonly requestPermission: (\n    name: PermissionName,\n  ) => Effect.Effect<PermissionState, DesktopError>;\n  /**\n   * Hold a global shortcut, in Electron's accelerator syntax, while the scope\n   * is open; its presses are the stream. Closing the scope gives it back.\n   */\n  readonly shortcut: (\n    accelerator: string,\n  ) => Effect.Effect<\n    Stream.Stream<void>,\n    ShortcutTaken | DesktopPermissionDenied | DesktopInvalidInput | DesktopUnsupported,\n    Scope.Scope\n  >;\n  readonly menuBar: {\n    /** Up to 24 characters beside the app's menu-bar icon; `null` shows the app's name. */\n    readonly setTitle: (text: string | null) => Effect.Effect<void, DesktopError>;\n  };\n  readonly window: {\n    readonly show: Effect.Effect<void, DesktopError>;\n    readonly hide: Effect.Effect<void, DesktopError>;\n    readonly focus: Effect.Effect<void, DesktopError>;\n    readonly toggle: Effect.Effect<void, DesktopError>;\n    /** Keep the window above others. Needs the `floating` permission. */\n    readonly setFloating: (on: boolean) => Effect.Effect<void, DesktopError>;\n    /** Open another window of the app at a path on its own address, or focus the one that shows it. */\n    readonly open: (path: string, options?: WindowOptions) => Effect.Effect<void, DesktopError>;\n    /** The page's window gaining and losing focus. */\n    readonly events: Stream.Stream<\"focus\" | \"blur\">;\n  };\n  readonly badge: {\n    /** A count on the app's icon; `null` or 0 removes it. */\n    readonly set: (count: number | null) => Effect.Effect<void, DesktopError>;\n  };\n  /** Ask for system audio; afterwards `getDisplayMedia` in this page captures what the computer plays. */\n  readonly systemAudio: Effect.Effect<void, DesktopError>;\n}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/desktop/Desktop.ts",
+   "related": [
+    "apps/desktop.DesktopError",
+    "apps/desktop.DesktopInvalidInput",
+    "apps/desktop.DesktopPermissionDenied",
+    "apps/desktop.DesktopUnsupported",
+    "apps/desktop.PermissionName",
+    "apps/desktop.PermissionState",
+    "apps/desktop.ShortcutTaken",
+    "apps/desktop.WindowOptions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/desktop.DesktopUnsupported",
+   "kind": "class",
+   "summary": "The page is in the desktop app, but this computer cannot do this (system\naudio on Linux, for one), or the desktop closed the bridge.",
+   "signatures": [],
+   "definition": "export class DesktopUnsupported extends Schema.TaggedError<DesktopUnsupported>()(\n  \"DesktopUnsupported\",\n  {},\n) {}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/desktop/errors.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/desktop.DesktopWindow",
+   "kind": "value",
+   "summary": "Where the bridge and its events are: the page's `window`. Set it only in tests.",
+   "signatures": [],
+   "definition": "const DesktopWindow: Context.Reference<unknown>",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/desktop/Desktop.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/desktop.find",
+   "kind": "value",
+   "summary": "The desktop, when there is one: a provided {@link Desktop} first (a test or\na stand-in), then the window's own bridge.",
+   "signatures": [],
+   "definition": "const find: Effect.Effect<Option.Option<DesktopShape>, never, never>",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/desktop/Desktop.ts",
+   "related": [
+    "apps/desktop.DesktopShape"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/desktop.fromWindow",
+   "kind": "value",
+   "summary": "The desktop service if the page is in the desktop app, from the window itself.",
+   "signatures": [],
+   "definition": "const fromWindow: Effect.Effect<Option.Option<DesktopShape>, never, never>",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/desktop/Desktop.ts",
+   "related": [
+    "apps/desktop.DesktopShape"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/desktop.layer",
+   "kind": "value",
+   "summary": "Provides {@link Desktop} in the desktop app and nothing in a browser tab, so\ncode below it reads it with `Effect.serviceOption(Desktop)`.",
+   "signatures": [],
+   "definition": "const layer: Layer.Layer<never, never, never>",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/desktop/Desktop.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/desktop.make",
+   "kind": "function",
+   "summary": "The service over a bridge, with presses and window events from `target`.",
+   "signatures": [
+    "(bridge: Bridge, target: Target): DesktopShape"
+   ],
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/desktop/Desktop.ts",
+   "related": [
+    "apps/desktop.DesktopShape"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/desktop.PermissionName",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "PermissionName = Schema.Literals([\n  \"menuBar\",\n  \"shortcuts\",\n  \"floating\",\n  \"startAtLogin\",\n  \"microphone\",\n  \"camera\",\n  \"systemAudio\",\n  \"clipboardRead\",\n  \"notifications\",\n])",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/desktop/errors.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/desktop.PermissionState",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type PermissionState = \"granted\" | \"denied\" | \"prompt\" | \"unavailable\";",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/desktop/bridge.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/desktop.ShortcutTaken",
+   "kind": "class",
+   "summary": "Another app or program already holds this global shortcut.",
+   "signatures": [],
+   "definition": "export class ShortcutTaken extends Schema.TaggedError<ShortcutTaken>()(\"ShortcutTaken\", {\n  accelerator: Schema.String,\n}) {}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/desktop/errors.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/desktop.SystemAudioBlocked",
+   "kind": "class",
+   "summary": "The app may hear system audio, but macOS has not allowed Executor to record it. Try again after System Settings.",
+   "signatures": [],
+   "definition": "export class SystemAudioBlocked extends Schema.TaggedError<SystemAudioBlocked>()(\n  \"SystemAudioBlocked\",\n  {},\n) {}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/desktop/errors.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/desktop.WindowOptions",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface WindowOptions {\n  readonly width?: number;\n  readonly height?: number;\n  readonly floating?: boolean;\n}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/desktop/bridge.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/entry.EntryOptions",
+   "kind": "type",
+   "summary": "The source of a new-format app's bundle entry: the one module the build\nstep bundles. The platform's build and `testing/build.ts` both call this, so\nthe entry cannot drift from the runtime. No runtime imports: callable from\nNode and from inside workerd.\n\nThe app's module is read for its `app` export alone (`appFrom`). The entry\nexports what the contract names: `App` (the Durable Object class) and a\ndefault `WorkerEntrypoint` (`describe()`).",
+   "signatures": [],
+   "definition": "export interface EntryOptions {\n  /** File names in the app's `migrations/` folder (`0001_name.sql` or `.ts`); others are ignored. */\n  readonly migrations: ReadonlyArray<string>;\n  /** The version of `apps` the app is built with. */\n  readonly appsVersion: string;\n  /** The version of `effect` bundled with the app. */\n  readonly effectVersion: string;\n  /** The app's server module, relative to the app's root. Default `./index.ts`. */\n  readonly appModule?: string | undefined;\n  /** Where `apps/runtime` resolves from. Default `apps/runtime`. */\n  readonly runtimeModule?: string | undefined;\n  /** Runtime options passed to `makeApp`, as JSON. */\n  readonly runtimeOptions?: Readonly<Record<string, unknown>> | undefined;\n}",
+   "tags": [],
+   "docs": "deploy.md",
+   "source": "packages/apps-next/src/entry.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/entry.entrySource",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "(options: EntryOptions): string"
+   ],
+   "tags": [],
+   "docs": "deploy.md",
+   "source": "packages/apps-next/src/entry.ts",
+   "related": [
+    "apps/entry.EntryOptions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/graphql.GraphQl.CALLER_REQUIRED_CODE",
+   "kind": "value",
+   "summary": "The JSON-RPC error code a listing fails with when it needs a caller or an account.",
+   "signatures": [],
+   "definition": "const CALLER_REQUIRED_CODE: -32001",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/GraphQl.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/graphql.GraphQl.FRESH_FOR_MS",
+   "kind": "value",
+   "summary": "How long an introspected catalog is listed without introspecting again.",
+   "signatures": [],
+   "definition": "const FRESH_FOR_MS: number",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/GraphQl.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/graphql.GraphQl.Options",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface Options<R = never> extends Parts.PartOptions<R> {\n  /** The first segment of every tool's name: `linear` lists `linear.query_issues`. */\n  readonly prefix: string;\n  /** What the endpoint is for, in a line: it heads the part's instructions. */\n  readonly description: string;\n  /** The GraphQL endpoint, which takes a POST of `{ query, variables }`. */\n  readonly url: string;\n  /**\n   * How to reach the endpoint, run on each request so it is the caller's:\n   * `Effect.map(accounts.user.x.mine, (account) => account.http)` for each\n   * member's own account. Default: the app's own `HttpClient`, for an open\n   * endpoint.\n   */\n  readonly http?: Effect.Effect<PartHttp, Session.NoSession | Accounts.AccountError, R> | undefined;\n}",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/GraphQl.ts",
+   "related": [
+    "apps.Accounts.AccountError",
+    "apps.Parts.PartOptions",
+    "apps.Session.NoSession"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/graphql.GraphQl.STALE_FOR_MS",
+   "kind": "value",
+   "summary": "How long past that a kept catalog is still listed when introspecting again fails.",
+   "signatures": [],
+   "definition": "const STALE_FOR_MS: number",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/GraphQl.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/graphql.GraphQl.TIMEOUT_MS",
+   "kind": "value",
+   "summary": "How long one request to the endpoint may take, as in today's format.",
+   "signatures": [],
+   "definition": "const TIMEOUT_MS: 30000",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/GraphQl.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/graphql.GraphQl.tools",
+   "kind": "function",
+   "summary": "A part of the app's MCP server serving a GraphQL endpoint's root fields as\ntools, read as the caller. Merge it beside the app's toolkits under\n`McpServer.layerHttpRequestScoped`.\n\n**Details**\n\n- A tool's input is `{ arguments, select? }`: `arguments` are the field's\n  arguments, and `select` the fields to return for an object result (by\n  default its scalar fields). A query is read-only and a mutation is not.\n- The endpoint is introspected at a listing, as the caller, and its catalog\n  kept in the app's `KeyValueStore`: per member when `http` gives the\n  caller's client, once for the app otherwise. A listing within\n  {@link FRESH_FOR_MS} of the last introspection reads the kept catalog;\n  after that it introspects again, and when that fails a catalog under\n  {@link STALE_FOR_MS} older still lists.\n- A call never introspects: it reads its field from the kept catalog, so a\n  caller whose catalog has not been listed is told so.\n- With no caller (a member's account and nobody signed in), a listing fails\n  with code {@link CALLER_REQUIRED_CODE}. A caller who has not linked the\n  account sees none of this part's tools, and a call answers `NotLinked`, with the page where the account is linked.\n- Redirects: a 301, 302, 307 or 308 on `url`'s origin is followed, keeping\n  method and body, up to three times. One to another origin is not\n  followed, so a member's credential never leaves `url`'s origin; the app's\n  log names the origin it pointed to.\n- Failures: an HTTP failure reaches the caller as a fixed text naming the\n  part and a kind read from the status (`unauthorized`, `forbidden`,\n  `rate_limited`, `unavailable`, `rejected`, or `failed` with no status). The `errors` the endpoint\n  answered are its answer to the caller, and reach them bounded: an error\n  result whose `structuredContent` holds `errors` and any partial `data`.",
+   "signatures": [
+    "<R = never>(options: Options<R>): Layer.Layer<never, never, McpServer.ToolCatalogs | HttpClient.HttpClient | KeyValueStore.KeyValueStore | R>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/GraphQl.ts",
+   "related": [
+    "apps.McpServer.McpServer",
+    "apps.McpServer.ToolCatalogs",
+    "apps/graphql.GraphQl.Options"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/openapi.OpenApi.FailureKind",
+   "kind": "type",
+   "summary": "What kind of failure an operation's answer was, from its HTTP status, as `RemoteMcp`'s are.",
+   "signatures": [],
+   "definition": "export type FailureKind = \"unauthorized\" | \"forbidden\" | \"rate_limited\" | \"unavailable\" | \"failed\";",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/internal/openapi/part.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/openapi.OpenApi.isReadOnlyMethod",
+   "kind": "function",
+   "summary": "GET, HEAD and OPTIONS read; every other method writes.",
+   "signatures": [
+    "(method: string): method is \"GET\" | \"OPTIONS\" | \"HEAD\""
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/internal/openapi/part.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/openapi.OpenApi.Options",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface Options<R = never> extends Parts.PartOptions<R> {\n  /**\n   * The first segment of every tool's name: `stripe` lists `stripe.GetCustomers`. Leave it\n   * out to list operations under their own names. One server may have one part without a\n   * prefix.\n   */\n  readonly prefix?: string | undefined;\n  /** What these tools are for, in a sentence. It heads the part where tools are listed. */\n  readonly description: string;\n  readonly source: Source;\n  /**\n   * The origin, or origins, every request goes to: `https://api.stripe.com`. Operations whose\n   * server is elsewhere are left out, and nothing is ever sent anywhere else.\n   */\n  readonly allowedOrigin: string | ReadonlyArray<string>;\n  /**\n   * How to reach the API, run on each request so it is the caller's:\n   * `Effect.map(accounts.user.x.mine, (account) => account.http)` for each member's own\n   * account. Default: the app's own `HttpClient`, for an open API.\n   */\n  readonly http?:\n    | Effect.Effect<RemoteHttp, Session.NoSession | Accounts.AccountError, R>\n    | undefined;\n  /** JSON Pointer edits applied to the document before it is compiled, to fix a poor one. */\n  readonly patches?: ReadonlyArray<Patch> | undefined;\n  /** Put between every operation's server and its path. */\n  readonly pathPrefix?: string | undefined;\n  /** The server every operation is called on, in place of the document's own `servers`. */\n  readonly baseUrl?: string | undefined;\n  /**\n   * How long a `{ url }` document is used before a listing fetches it again, inside that\n   * listing's request. A call uses the stored copy whatever its age. Default 5 minutes.\n   */\n  readonly freshFor?: Duration.Input | undefined;\n  /**\n   * How long after that the stored copy is still listed when fetching it again fails, with a\n   * warning in the app's log. Default 1 day.\n   */\n  readonly staleFor?: Duration.Input | undefined;\n}",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/internal/openapi/part.ts",
+   "related": [
+    "apps.Accounts.AccountError",
+    "apps.Parts.Operations",
+    "apps.Parts.PartOptions",
+    "apps.RemoteMcp.RemoteHttp",
+    "apps.Session.NoSession",
+    "apps/openapi.OpenApi.Patch",
+    "apps/openapi.OpenApi.Source"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/openapi.OpenApi.Patch",
+   "kind": "type",
+   "summary": "One JSON Pointer edit to a document, applied before it is compiled, as in today's format.",
+   "signatures": [],
+   "definition": "export interface Patch {\n  readonly op: \"add\" | \"remove\" | \"replace\";\n  readonly path: string;\n  readonly value?: JsonValue | undefined;\n}",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/internal/openapi/patches.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/openapi.OpenApi.Source",
+   "kind": "type",
+   "summary": "Where the document comes from: an address, or the document itself (parsed JSON).",
+   "signatures": [],
+   "definition": "export type Source = { readonly url: string } | { readonly document: unknown };",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/internal/openapi/part.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/openapi.OpenApi.tools",
+   "kind": "function",
+   "summary": "A part of the app's MCP server that turns an OpenAPI document into tools.\n\n**Details**\n\n- Names: each operation is listed as `<prefix>.<operationId>`, or under the\n  name today's format generates when it has no usable operationId. The\n  naming rule between parts is `RemoteMcp.proxy`'s: a name under a part's\n  prefix belongs to that part, one part may go without a prefix, and two\n  parts with one prefix fail the app at start.\n- Read-only: a GET, HEAD or OPTIONS operation is read-only; every other is\n  not.\n- Credentials: the part sends what `http` puts on the request, and nothing\n  from the document's security schemes. A call with no linked account\n  answers an error result whose `structuredContent` is `{ _tag: \"NotLinked\"\n  | \"NeedsReconnection\", account, owner, url }`.\n- Redirects: a 301, 302, 307 or 308 is followed by hand within the request's\n  own origin, up to three times. One to another origin is not followed: the\n  call fails, and the app's log names the origin, so a member's credential\n  never leaves `allowedOrigin`.\n- Options (`Parts.PartOptions`): `operations` allows or blocks operations by\n  operationId or by the name today's format generates; one left out is\n  neither listed nor callable. `approval` marks every listed tool for\n  Executor to ask the part before a call. `provided` fills a path, query or\n  header parameter, or a top-level body property, of that name as the\n  caller, and takes it out of the listed schema; a provided name no\n  operation takes fails the listing, so the deploy that lists it says so.\n- Failures: an operation's failure is an error result naming the part and a\n  {@link FailureKind} read from the HTTP status. An error the document\n  declares for that status follows, as the API's own answer.",
+   "signatures": [
+    "<R = never>(options: Options<R>): Layer.Layer<never, never, McpServer.ToolCatalogs | Stored.StoredRequirements | R>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/internal/openapi/part.ts",
+   "related": [
+    "apps.McpServer.McpServer",
+    "apps.McpServer.ToolCatalogs",
+    "apps/openapi.OpenApi.Options"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.Accounts.link",
+   "kind": "function",
+   "summary": "Leave the page to link the account the app declared as `name`, then come back.",
+   "signatures": [
+    "(name: string, options?: { readonly returnTo?: string; }): Effect.Effect<void>"
+   ],
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/Accounts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.Accounts.linkUrl",
+   "kind": "function",
+   "summary": "The address that starts linking the account the app declared as `name`.",
+   "signatures": [
+    "(name: string, returnTo?: string): string"
+   ],
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/Accounts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.Accounts.Navigate",
+   "kind": "value",
+   "summary": "Where the page goes. Set it only in tests.",
+   "signatures": [],
+   "definition": "const Navigate: Context.Reference<(url: string) => void>",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/Accounts.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.CHANGE_EVENT",
+   "kind": "value",
+   "summary": "The event names on {@link CHANGES_PATH}.",
+   "signatures": [],
+   "definition": "const CHANGE_EVENT: \"change\"",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/paths.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.CHANGES_PATH",
+   "kind": "value",
+   "summary": "`GET`, `text/event-stream`: one `change` event each time the app's data\nchanged, and one `deployed` event when a new version takes traffic. The\nevents say only that something happened, never what.",
+   "signatures": [],
+   "definition": "const CHANGES_PATH: \"/_executor/changes\"",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/paths.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.Changes.ChangeEvent",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type ChangeEvent =\n  | { readonly _tag: \"Changed\" }\n  | { readonly _tag: \"Deployed\" }\n  | { readonly _tag: \"Reconnected\" };",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/Changes.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.Changes.changes",
+   "kind": "value",
+   "summary": "Mounted by every query from `client(Api)`. While anything on screen is\nmounted, one change stream is open; when nothing is, it closes.",
+   "signatures": [],
+   "definition": "const changes: Atom.Atom<unknown>",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/Changes.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.Changes.dataKey",
+   "kind": "value",
+   "summary": "The reactivity key every query from `client(Api)` carries. Invalidate it to refresh everything on screen.",
+   "signatures": [],
+   "definition": "const dataKey: \"apps/page/data\"",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/Changes.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.Changes.events",
+   "kind": "value",
+   "summary": "The events on `/_executor/changes`, while the stream is consumed. The\nbrowser reconnects by itself after a dropped connection; the stream fails\nonly when Executor refuses it for good (the connection is closed).",
+   "signatures": [],
+   "definition": "const events: Stream.Stream<ChangeEvent, PageRequestFailed, never>",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/Changes.ts",
+   "related": [
+    "apps/page.Changes.ChangeEvent",
+    "apps/page.PageRequestFailed"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.Changes.EventSourceConstructor",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export type EventSourceConstructor = new (url: string) => EventSourceLike;",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/Changes.ts",
+   "related": [
+    "apps/page.Changes.EventSourceLike"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.Changes.EventSourceImpl",
+   "kind": "value",
+   "summary": "The browser's `EventSource`. Set it only in tests.",
+   "signatures": [],
+   "definition": "const EventSourceImpl: Context.Reference<EventSourceConstructor | undefined>",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/Changes.ts",
+   "related": [
+    "apps/page.Changes.EventSourceConstructor"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.Changes.EventSourceLike",
+   "kind": "type",
+   "summary": "The part of the browser's `EventSource` this module uses.",
+   "signatures": [],
+   "definition": "export interface EventSourceLike {\n  readonly readyState: number;\n  addEventListener(type: string, listener: (event: unknown) => void): void;\n  close(): void;\n}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/Changes.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.Changes.follow",
+   "kind": "value",
+   "summary": "Follows {@link events} for as long as it is in use: invalidates\n{@link dataKey} on a change or a reconnect, and runs {@link OnDeployed} on a\ndeploy. A page that cannot follow changes still works; it just does not\nrefresh by itself, so a failure is logged, not raised.",
+   "signatures": [],
+   "definition": "const follow: Effect.Effect<void, never, Reactivity.Reactivity>",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/Changes.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.Changes.layer",
+   "kind": "value",
+   "summary": "{@link follow} in the background, for as long as the layer is in use.",
+   "signatures": [],
+   "definition": "const layer: Layer.Layer<never, never, Reactivity.Reactivity>",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/Changes.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.Changes.OnDeployed",
+   "kind": "value",
+   "summary": "What the page does when a new version takes traffic: reload. Set it only in tests.",
+   "signatures": [],
+   "definition": "const OnDeployed: Context.Reference<Effect.Effect<void, never, never>>",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/Changes.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.client",
+   "kind": "function",
+   "summary": "The typed client for an `HttpApi`:\n\n```ts\nconst notes = client(Api)\nconst list = notes.query(\"notes\", \"list\", {})\nconst add = notes.mutation(\"notes\", \"add\")\n```",
+   "signatures": [
+    "<const ApiId extends string, Groups extends HttpApiGroup.Constraint>(api: HttpApi.HttpApi<ApiId, Groups>): { service: typeof Client; runtime: Atom.AtomRuntime<Client, never>; query: <GroupIdentifier extends HttpApiGroup.Identifier<Groups>, EndpointIdentifier extends Identifier<HttpApiGroup.Endpoints<Group>>, Group extends HttpApiGroup.Constraint = Extract<Groups, { readonly identifier: GroupIdentifier; }>, Endpoint extends Constraint = Extract<HttpApiGroup.Endpoints<Group>, { readonly identifier: EndpointIdentifier; }>, const ResponseMode extends ClientResponseMode = \"decoded-only\">(group: GroupIdentifier, endpoint: EndpointIdentifier, request: [Endpoint] extends [HttpApiEndpoint<infer _Identifier extends string, infer _Method extends HttpMethod, infer _Path extends string, infer _Params extends Top, infer _Query extends Top, infer _Payload extends Top, infer _Headers extends Top, infer _Success extends Top, infer _Error extends Top, infer _R, infer _RE>] ? ClientRequest<_Params, _Query, _Payload, _Headers, ResponseMode, never> & { readonly reactivityKeys?: Reactivity.KeysInput | undefined; readonly staleTime?: Input | undefined; readonly timeToLive?: Input | undefined; readonly serializationKey?: string | undefined; } : never) => [Endpoint] extends [HttpApiEndpoint<infer _Identifier extends string, infer _Method extends HttpMethod, infer _Path extends string, infer _Params extends Top, infer _Query extends Top, infer _Payload extends Top, infer _Headers extends Top, infer _Success extends Top, infer _Error extends Top, infer _Middleware, infer _RE>] ? Atom.Atom<AsyncResult<Client<Groups extends HttpApiGroup.Constraint, E = never, R = never>.Response<SuccessType<Extract<Endpoint, ConstraintRequest>[\"~Success\"]>, ResponseMode>, ErrorByMode<_Error, _Middleware, ResponseMode>>> : never; mutation: <GroupIdentifier extends HttpApiGroup.Identifier<Groups>, EndpointIdentifier extends Identifier<HttpApiGroup.Endpoints<Group>>, Group extends HttpApiGroup.Constraint = Extract<Groups, { readonly identifier: GroupIdentifier; }>, Endpoint extends Constraint = Extract<HttpApiGroup.Endpoints<Group>, { readonly identifier: EndpointIdentifier; }>, const ResponseMode extends ClientResponseMode = \"decoded-only\">(group: GroupIdentifier, endpoint: EndpointIdentifier, options?: { readonly responseMode?: ResponseMode | undefined; } | undefined) => [Endpoint] extends [HttpApiEndpoint<infer _Identifier extends string, infer _Method extends HttpMethod, infer _Path extends string, infer _Params extends Top, infer _Query extends Top, infer _Payload extends Top, infer _Headers extends Top, infer _Success extends Top, infer _Error extends Top, infer _Middleware, infer _RE>] ? Atom.AtomResultFn<Simplify<ClientRequest<_Params, _Query, _Payload, _Headers, \"decoded-only\", never> & { readonly reactivityKeys?: Reactivity.KeysInput | undefined; }>, Client<Groups extends HttpApiGroup.Constraint, E = never, R = never>.Response<SuccessType<Extract<Endpoint, ConstraintRequest>[\"~Success\"]>, ResponseMode>, ErrorByMode<_Error, _Middleware, ResponseMode>> : never; }"
+   ],
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/client.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.dataKey",
+   "kind": "value",
+   "summary": "The reactivity key every query from `client(Api)` carries. Invalidate it to refresh everything on screen.",
+   "signatures": [],
+   "definition": "const dataKey: \"apps/page/data\"",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/Changes.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.DEPLOYED_EVENT",
+   "kind": "value",
+   "summary": "",
+   "signatures": [],
+   "definition": "const DEPLOYED_EVENT: \"deployed\"",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/paths.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.HOST_PATH_PREFIX",
+   "kind": "value",
+   "summary": "Paths on an app's own address that Executor answers itself. A request for\none never reaches the app.",
+   "signatures": [],
+   "definition": "const HOST_PATH_PREFIX: \"/_executor/\"",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/paths.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.LINK_ACCOUNT_PATH",
+   "kind": "value",
+   "summary": "`GET ?name=<account>&return=<path>`: starts linking the named account, then returns to `return`.",
+   "signatures": [],
+   "definition": "const LINK_ACCOUNT_PATH: \"/_executor/accounts/link\"",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/paths.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.NotSignedIn",
+   "kind": "class",
+   "summary": "Nobody is signed in on this page: an outsider on a public path, or a session that ended.",
+   "signatures": [],
+   "definition": "export class NotSignedIn extends Schema.TaggedError<NotSignedIn>()(\"NotSignedIn\", {\n  message: Schema.String,\n}) {}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/errors.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.pageHttpClient",
+   "kind": "value",
+   "summary": "Effect's fetch client, aimed at the app's own address. The browser sends the\napp's session cookie with every same-origin request, and the `Origin` header\nExecutor checks on anything but a `GET`.\n\nWhile a write the page sent (anything but a `GET` or a `HEAD`) is still in\nflight, leaving or reloading the page asks the person first, as the browser\ndoes for an unsaved form.",
+   "signatures": [],
+   "definition": "const pageHttpClient: Layer.Layer<HttpClient.HttpClient, never, never>",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/http.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.PageOrigin",
+   "kind": "value",
+   "summary": "The page's own origin: the app's address. Set it only in tests.",
+   "signatures": [],
+   "definition": "const PageOrigin: Context.Reference<string>",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/http.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.PageRequestFailed",
+   "kind": "class",
+   "summary": "Executor could not be reached from the page, or answered with something the page could not read.",
+   "signatures": [],
+   "definition": "export class PageRequestFailed extends Schema.TaggedError<PageRequestFailed>()(\n  \"PageRequestFailed\",\n  {\n    message: Schema.String,\n    status: Schema.optionalKey(Schema.Number),\n  },\n) {}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/errors.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.session",
+   "kind": "value",
+   "summary": "{@link current} as an atom, for a component: `useAtomValue(session)`.",
+   "signatures": [],
+   "definition": "const session: Atom.Atom<AsyncResult<Session, NotSignedIn | PageRequestFailed>>",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/Session.ts",
+   "related": [
+    "apps/page.NotSignedIn",
+    "apps/page.PageRequestFailed"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.SESSION_PATH",
+   "kind": "value",
+   "summary": "`GET`: the signed-in caller as JSON, or 401 when nobody is signed in.",
+   "signatures": [],
+   "definition": "const SESSION_PATH: \"/_executor/session\"",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/paths.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.Session.current",
+   "kind": "value",
+   "summary": "The signed-in caller, or `NotSignedIn`.",
+   "signatures": [],
+   "definition": "const current: Effect.Effect<Session, NotSignedIn | PageRequestFailed, HttpClient.HttpClient>",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/Session.ts",
+   "related": [
+    "apps/page.Session.Session",
+    "apps/page.NotSignedIn",
+    "apps/page.PageRequestFailed"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.Session.session",
+   "kind": "value",
+   "summary": "{@link current} as an atom, for a component: `useAtomValue(session)`.",
+   "signatures": [],
+   "definition": "const session: Atom.Atom<AsyncResult<Session, NotSignedIn | PageRequestFailed>>",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/Session.ts",
+   "related": [
+    "apps/page.Session.Session",
+    "apps/page.NotSignedIn",
+    "apps/page.PageRequestFailed"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.Session.Session",
+   "kind": "class",
+   "summary": "The signed-in caller of the current request.",
+   "signatures": [],
+   "definition": "export class Session extends Schema.Class<Session>(\"apps/Session\")({\n  user: User,\n  organization: Organization,\n  /** The caller's role in the organization, where the host knows one. */\n  role: Schema.optionalKey(Schema.Literals([\"owner\", \"admin\", \"member\"])),\n}) {}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/Session.ts",
+   "related": [
+    "apps.Session.Organization",
+    "apps.Session.User"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/page.withDataKey",
+   "kind": "function",
+   "summary": "Adds {@link dataKey} to whatever keys the caller gave.",
+   "signatures": [
+    "(keys: Reactivity.KeysInput | undefined): Reactivity.KeysInput"
+   ],
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/page/client.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/providers/anthropic.Anthropic",
+   "kind": "value",
+   "summary": "Anthropic: the same definition as today's catalog, so its id is `prv_15813b8671beed5b03d5c8809f8a4d074707fe02dfac21218dbaf472b6d1ec50`.",
+   "signatures": [],
+   "definition": "const Anthropic: Provider.Provider",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/providers/anthropic.ts",
+   "related": [
+    "apps.Provider.Provider"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/providers/github.GitHub",
+   "kind": "value",
+   "summary": "GitHub: the same definition as today's catalog, so its id is `prv_acf5b11676e3d9560deddc4fbb0508bbc81f6873be4bf8b1b55d89327e238635`.",
+   "signatures": [],
+   "definition": "const GitHub: Provider.Provider",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/providers/github.ts",
+   "related": [
+    "apps.Provider.Provider"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/providers/google.Gmail",
+   "kind": "value",
+   "summary": "Gmail: the same definition as today's catalog, so its id is `prv_b570538340e0aac99cec141d53dc5258d2e8e4f929860ce795683d93172e18ff`.",
+   "signatures": [],
+   "definition": "const Gmail: Provider.Provider",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/providers/google.ts",
+   "related": [
+    "apps.Provider.Provider"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/providers/google.GoogleCalendar",
+   "kind": "value",
+   "summary": "Google Calendar: the same definition as today's catalog, so its id is `prv_0af167f65698340b50870a052d73a117e62fb1de458c954206c05b99ee880b32`.",
+   "signatures": [],
+   "definition": "const GoogleCalendar: Provider.Provider",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/providers/google.ts",
+   "related": [
+    "apps.Provider.Provider"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/providers/openai.OpenAI",
+   "kind": "value",
+   "summary": "OpenAI: the same definition as today's catalog, so its id is `prv_172d105ccd003723b202b2200320286309c76897936f1413eda3e55b089ef869`.",
+   "signatures": [],
+   "definition": "const OpenAI: Provider.Provider",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/providers/openai.ts",
+   "related": [
+    "apps.Provider.Provider"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/providers/openai.signedIn",
+   "kind": "function",
+   "summary": "The HTTP client Effect's own `OpenAiClient` builds on, signed in as this\naccount: the token goes on every request and a rejected one is reported and\nretried once. The app never sees the token.\n\n```ts\nconst model = OpenAiLanguageModel.layer({ model: \"gpt-5-mini\" }).pipe(\n  Layer.provide(OpenAiClient.layer({})),\n  Layer.provide(signedIn(yield* accounts.app.openai))\n)\n```",
+   "signatures": [
+    "(account: Account): Layer.Layer<HttpClient.HttpClient>"
+   ],
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/providers/openai.ts",
+   "related": [
+    "apps.Accounts.Account"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/providers/slack.Slack",
+   "kind": "value",
+   "summary": "Slack: the same definition as today's catalog, so its id is `prv_332097ba3d781b4a83f9ac4aee1c7c27d64f40c47190ed8d6dd94df731e56a5f`.",
+   "signatures": [],
+   "definition": "const Slack: Provider.Provider",
+   "tags": [],
+   "docs": "accounts.md",
+   "source": "packages/apps-next/src/providers/slack.ts",
+   "related": [
+    "apps.Provider.Provider"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/skills.Skills.github",
+   "kind": "function",
+   "summary": "Serve the skills of a GitHub repository: every directory under `path` that holds a\n`SKILL.md` is a skill, served as `skill://<its directory under path>/SKILL.md` with all its\nfiles.\n\n**Details**\n\n- Each request resolves `ref` to a commit once and reads every file from that commit. What a\n  commit holds is kept in the app's `KeyValueStore`, so a request on an unchanged commit\n  reads GitHub once, to resolve the ref.\n- A skill Effect refuses (no frontmatter, a name that is not its directory's) is left out,\n  and the app's log says why. So is one past today's limits: a file over 2 MB, more than 512\n  files or 16 MiB in a skill, or the repository's skills past 1,000 files or 20 MB in all.\n- A failure to reach GitHub fails the skills request alone, with a fixed text naming the\n  repository; tools and other parts keep working.",
+   "signatures": [
+    "<R = never>(options: GithubOptions<R>): SourceLayer<R>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Skills.ts",
+   "related": [
+    "apps/skills.Skills.GithubOptions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/skills.Skills.GithubOptions",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface GithubOptions<R = never> {\n  /** The repository, `owner/name`. */\n  readonly repo: string;\n  /** The directory the skills are under, each a directory holding a `SKILL.md`. Default: the root. */\n  readonly path?: string | undefined;\n  /** The branch, tag or commit to read. Default: the repository's default branch. */\n  readonly ref?: string | undefined;\n  /**\n   * How to reach GitHub, run on each request: an account's `http` for a private repository.\n   * Default: the app's own `HttpClient`, for a public one.\n   */\n  readonly http?: SourceHttpOption<R>;\n  /** GitHub's API address. Default: `https://api.github.com`. */\n  readonly api?: string | undefined;\n}",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Skills.ts",
+   "related": [
+    "apps/skills.Skills.SourceHttpOption"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/skills.Skills.SourceHttp",
+   "kind": "type",
+   "summary": "The HTTP client a source reads with: an account's, or one the author composes.",
+   "signatures": [],
+   "definition": "export type SourceHttp =\n  | HttpClient.HttpClient\n  | HttpClient.HttpClient.With<HttpClientError.HttpClientError | Accounts.AccountError>;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Skills.ts",
+   "related": [
+    "apps.Accounts.AccountError"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/skills.Skills.SourceHttpOption",
+   "kind": "type",
+   "summary": "How a source reaches its files, run on each request so it is the caller's.",
+   "signatures": [],
+   "definition": "export type SourceHttpOption<R> =\n  | Effect.Effect<SourceHttp, Session.NoSession | Accounts.AccountError, R>\n  | undefined;",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Skills.ts",
+   "related": [
+    "apps.Accounts.AccountError",
+    "apps.Session.NoSession",
+    "apps/skills.Skills.SourceHttp"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/skills.Skills.wellKnown",
+   "kind": "function",
+   "summary": "Serve the skills of a published index (`/.well-known/agent-skills/index.json`): each entry\nnames a skill and its files, read from `<the index's directory>/<name>/<file>` and served as\n`skill://<name>/SKILL.md`.\n\n**Details**\n\n- When every entry has a `version`, the index names its publication, which is read once and\n  kept in the app's `KeyValueStore` until an entry's name, version or files change. Without\n  versions only the files can show a change, so every request reads them.\n- A publication whose index changes while its files are read is refused, as today's format\n  does, so a skill is never served from two publications at once.\n- A file path that leaves its skill fails the source. The limits and failures are those of\n  {@link github}.",
+   "signatures": [
+    "<R = never>(options: WellKnownOptions<R>): SourceLayer<R>"
+   ],
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Skills.ts",
+   "related": [
+    "apps/skills.Skills.WellKnownOptions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/skills.Skills.WellKnownOptions",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface WellKnownOptions<R = never> {\n  /**\n   * The publication: a site (its `/.well-known/agent-skills/index.json` is read), a\n   * directory (its `index.json`), or the index itself.\n   */\n  readonly url: string;\n  /** How to reach the site, run on each request. Default: the app's own `HttpClient`. */\n  readonly http?: SourceHttpOption<R>;\n}",
+   "tags": [],
+   "docs": "mcp.md",
+   "source": "packages/apps-next/src/Skills.ts",
+   "related": [
+    "apps/skills.Skills.SourceHttpOption"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/source.list",
+   "kind": "function",
+   "summary": "The names directly inside a folder of this version, sorted: files by name, folders with a\ntrailing `/`. `\"\"` lists the app's root. A folder with nothing served lists as empty.",
+   "signatures": [
+    "(dir: string): Effect.Effect<ReadonlyArray<string>>"
+   ],
+   "tags": [],
+   "docs": "data.md",
+   "source": "packages/apps-next/src/source.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/source.read",
+   "kind": "function",
+   "summary": "The text of one of this version's files, by its path from the app's root, e.g. `guides/setup.md`.",
+   "signatures": [
+    "(path: string): Effect.Effect<string, SourceFileNotFound>"
+   ],
+   "tags": [],
+   "docs": "data.md",
+   "source": "packages/apps-next/src/source.ts",
+   "related": [
+    "apps/source.SourceFileNotFound"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/source.SourceFileNotFound",
+   "kind": "class",
+   "summary": "No file of this version at that path, or the path is not one this view serves.",
+   "signatures": [],
+   "definition": "export class SourceFileNotFound extends Schema.TaggedError<SourceFileNotFound>()(\n  \"SourceFileNotFound\",\n  { path: Schema.String, message: Schema.String },\n) {}",
+   "tags": [],
+   "docs": "data.md",
+   "source": "packages/apps-next/src/source.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/source.textExtensions",
+   "kind": "value",
+   "summary": "The extensions of the files the host's build bundles for `apps/source`.",
+   "signatures": [],
+   "definition": "const textExtensions: readonly [\".md\", \".txt\", \".json\", \".yaml\", \".yml\", \".csv\", \".tsv\", \".sql\", \".html\", \".xml\", \".toml\"]",
+   "tags": [],
+   "docs": "data.md",
+   "source": "packages/apps-next/src/internal/source-rule.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/testing.AccountCheckRefused",
+   "kind": "class",
+   "summary": "`link` refused the account, as Executor does when its check says the credential is refused.",
+   "signatures": [],
+   "definition": "export class AccountCheckRefused extends Schema.TaggedError<AccountCheckRefused>()(\n  \"AccountCheckRefused\",\n  { account: Schema.String, kind: Schema.String, message: Schema.String },\n) {}",
+   "tags": [],
+   "docs": "testing.md",
+   "source": "packages/apps-next/src/testing.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/testing.CallOptions",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface CallOptions {\n  /**\n   * The member making the call (their user id). Default: nobody signed in, who reaches only the\n   * paths the app declares public (`Access.declare`), as on Executor; anything else answers 401.\n   */\n  readonly as?: string | undefined;\n}",
+   "tags": [],
+   "docs": "testing.md",
+   "source": "packages/apps-next/src/testing.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/testing.EmittedTestEvent",
+   "kind": "type",
+   "summary": "One event the app emitted.",
+   "signatures": [],
+   "definition": "export interface EmittedTestEvent {\n  readonly name: string;\n  readonly id: string;\n  /** Epoch milliseconds. */\n  readonly occurredAt: number;\n  readonly data: unknown;\n  /** The member the emit named with `member`, `null` for anyone who may use the app. */\n  readonly member: string | null;\n}",
+   "tags": [],
+   "docs": "testing.md",
+   "source": "packages/apps-next/src/testing.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/testing.HookOptions",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface HookOptions {\n  /** Why the hook fires. Default: `link` for `link`, `unlink` for `unlink`. */\n  readonly cause?: \"link\" | \"deploy\" | \"unlink\" | \"removed\" | undefined;\n  /** The account's id at the provider, as its check would return. Default: none. */\n  readonly externalId?: string | undefined;\n  /** The delivery's id; repeat one to stand for a retried delivery. Default: a fresh one. */\n  readonly id?: string | undefined;\n}",
+   "tags": [],
+   "docs": "testing.md",
+   "source": "packages/apps-next/src/testing.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/testing.ListedSkill",
+   "kind": "type",
+   "summary": "One skill as the app's MCP server lists it (`skills/list`).",
+   "signatures": [],
+   "definition": "export interface ListedSkill {\n  /** The skill's `SKILL.md` URI, such as `skill://refunds/SKILL.md`. */\n  readonly uri: string;\n  /** The frontmatter of its `SKILL.md`, `name` and `description` among it. */\n  readonly frontmatter: Readonly<Record<string, unknown>>;\n  /** Each of its files, with its URI, size in bytes and digest. */\n  readonly files: ReadonlyArray<{\n    readonly uri: string;\n    readonly size: number;\n    readonly digest: string;\n  }>;\n}",
+   "tags": [],
+   "docs": "testing.md",
+   "source": "packages/apps-next/src/testing.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/testing.ListedTool",
+   "kind": "type",
+   "summary": "One tool as the app's MCP server lists it (`tools/list`).",
+   "signatures": [],
+   "definition": "export interface ListedTool {\n  readonly name: string;\n  readonly description: string | undefined;\n  readonly inputSchema: unknown;\n  readonly outputSchema: unknown;\n  /** The tool's annotations, such as `readOnlyHint`. */\n  readonly annotations: Readonly<Record<string, unknown>>;\n  /** The tool's `_meta`, such as an MCP App's `ui`. */\n  readonly meta: Readonly<Record<string, unknown>>;\n}",
+   "tags": [],
+   "docs": "testing.md",
+   "source": "packages/apps-next/src/testing.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/testing.LogLine",
+   "kind": "type",
+   "summary": "One line the app logged.",
+   "signatures": [],
+   "definition": "export interface LogLine {\n  readonly time: number;\n  readonly level: string;\n  readonly message: string;\n  /** The cause, rendered with `Cause.pretty`, when the line carries one. */\n  readonly cause: string | undefined;\n}",
+   "tags": [],
+   "docs": "testing.md",
+   "source": "packages/apps-next/src/testing.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/testing.make",
+   "kind": "function",
+   "summary": "Build the app for a test. Its resources close with the surrounding scope.",
+   "signatures": [
+    "(app: Layer.Layer<never, unknown, unknown>, options?: Options): Effect.Effect<TestApp, never, Scope.Scope>"
+   ],
+   "tags": [],
+   "docs": "testing.md",
+   "source": "packages/apps-next/src/testing.ts",
+   "related": [
+    "apps/testing.Options",
+    "apps/testing.TestApp"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/testing.Options",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface Options {\n  /** The app's `migrations/` folder. */\n  readonly migrations?: URL | string | undefined;\n  /**\n   * The app's root folder, e.g. `new URL(\"..\", import.meta.url)`: `apps/source` serves its text\n   * files, chosen as the host's build chooses them. Without it `apps/source` serves no file.\n   */\n  readonly source?: URL | string | undefined;\n  /** Settings and secrets, as `Config` reads them. */\n  readonly settings?: Readonly<Record<string, string>> | undefined;\n  /**\n   * Linked accounts: `\"<account>\"` for an `app` account, `\"<account>:<userId>\"` for a member's\n   * (split at the first colon). Under a `Provider.many` slot each of an owner's accounts ends in\n   * `#<id>`, its id: `\"mail:u1#work\"`, `\"mail:u1#home\"`. Each value is the token, or the credential with its fields,\n   * expiry, scopes and the account's label. Anything else is not linked. A token the app reports\n   * as rejected is not renewed: the next request for it says the account needs reconnecting.\n   */\n  readonly tokens?: Readonly<Record<string, string | TestCredential>> | undefined;\n  /**\n   * The HTTP client the app gets, in place of `fetch`: its own requests and every linked\n   * account's `http` go through it, so a test can answer as the service would. Default: `fetch`.\n   */\n  readonly http?: HttpClient.HttpClient | undefined;\n  /**\n   * Which of the app's log lines are also printed, with their cause: `\"errors\"` (the default)\n   * prints what it logs at `Error` and above, `\"all\"` everything, `\"none\"` nothing. Every line is\n   * kept for `logs` either way.\n   */\n  readonly print?: \"errors\" | \"all\" | \"none\" | undefined;\n  /**\n   * Where the test clock starts, in epoch milliseconds or as a `Date`. Default: the real time\n   * when the test starts, so what the app writes sorts after data seeded from today.\n   */\n  readonly now?: number | Date | undefined;\n  /** A SQLite file, to keep the data between runs. Default: in memory. */\n  readonly database?: string | undefined;\n  readonly appUrl?: string | undefined;\n}",
+   "tags": [],
+   "docs": "testing.md",
+   "source": "packages/apps-next/src/testing.ts",
+   "related": [
+    "apps.Accounts.Linked",
+    "apps.Provider.Provider",
+    "apps/testing.TestCredential"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/testing.SkillFile",
+   "kind": "type",
+   "summary": "One file of a skill as the app's MCP server serves it (`resources/read`).",
+   "signatures": [],
+   "definition": "export interface SkillFile {\n  readonly uri: string;\n  readonly mimeType: string | undefined;\n  /** The file's text, for a text file. */\n  readonly text: string | undefined;\n  /** The file's bytes, for any other file. */\n  readonly bytes: Uint8Array | undefined;\n}",
+   "tags": [],
+   "docs": "testing.md",
+   "source": "packages/apps-next/src/testing.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/testing.TestApp",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface TestApp {\n  /** An HTTP request to the app, as `as`. */\n  readonly fetch: (\n    input: string | Request,\n    options?: CallOptions & { readonly init?: RequestInit | undefined },\n  ) => Effect.Effect<Response>;\n  /**\n   * The tools the app's MCP server lists to `as`, every page of them, as an agent sees them. A\n   * part whose tools are read from the catalog a listing kept (GraphQL, OpenAPI) needs one listing\n   * before its first call, as on Executor.\n   */\n  readonly listTools: (options?: CallOptions) => Effect.Effect<ReadonlyArray<ListedTool>>;\n  /**\n   * What Executor would be told before calling the tool `name` with `args` for `as`: `\"ask\"` (ask\n   * the person first), `\"allow\"` (no ask), or `null` (Executor's default), from the approval\n   * function of the part that serves it. Nothing is called.\n   */\n  readonly approval: (\n    name: string,\n    args: unknown,\n    options?: CallOptions,\n  ) => Effect.Effect<\"ask\" | \"allow\" | null>;\n  /** The skills the app's MCP server lists to `as`, every page of them, as an agent sees them. */\n  readonly listSkills: (options?: CallOptions) => Effect.Effect<ReadonlyArray<ListedSkill>>;\n  /** Read one file of a served skill by its URI, such as `skill://refunds/SKILL.md`, as `as`. */\n  readonly readSkill: (uri: string, options?: CallOptions) => Effect.Effect<SkillFile>;\n  /** Call one of the app's tools over its MCP server. Answers questions with `answers`. */\n  readonly callTool: (\n    name: string,\n    args: unknown,\n    options?: CallOptions & {\n      readonly answers?: Readonly<Record<string, unknown>> | undefined;\n      readonly requestState?: string | undefined;\n    },\n  ) => Effect.Effect<ToolCall>;\n  /** Move the clock forward and run everything that came due, until the app is quiet. */\n  readonly advance: (duration: Duration.Input) => Effect.Effect<void>;\n  /** Run everything due now, until the app is quiet. */\n  readonly settle: Effect.Effect<void>;\n  /** The app's database. */\n  readonly sql: SqlClient.SqlClient;\n  /** Everything the app has logged so far, oldest first. */\n  readonly logs: Effect.Effect<ReadonlyArray<LogLine>>;\n  /**\n   * Every event the app has emitted (`Events`), oldest first, as Executor would take them: a\n   * test takes none, so they stay. An emit rolled back with its transaction is not here.\n   */\n  readonly events: Effect.Effect<ReadonlyArray<EmittedTestEvent>>;\n  /**\n   * Fire the app's account hooks as Executor does. `link` runs the account's check (through\n   * `http`) and runs `onLink` with the external id it returned. `unlink` runs `onUnlink` while the\n   * token still works, then ends the link: the account answers `NotLinked` after it. `account` is\n   * `\"<account>\"` for an `app` account or `\"<account>:<userId>\"` for a member's, and must be in\n   * `tokens`; the hook sees its `label` there (default \"Default\"). A hook has 30 seconds, as on\n   * Executor. Fails as the hook failed. As on Executor, a check that answers `unauthorized` or\n   * `forbidden` refuses the link with {@link AccountCheckRefused}, runs no hook and leaves the\n   * account unlinked; any other answer links, and `link` returns it.\n   */\n  readonly link: (account: string, options?: HookOptions) => Effect.Effect<AccountProfile, unknown>;\n  readonly unlink: (account: string, options?: HookOptions) => Effect.Effect<void, unknown>;\n  /**\n   * Ends the link as Executor does the moment a person unlinks or replaces it, before its\n   * `onUnlink` has run: the account is no longer listed, by `.all`, `.of` or a many slot. Its hook\n   * still runs with `unlink`, later, as on Executor.\n   */\n  readonly endLink: (account: string) => Effect.Effect<void>;\n  /** As after a deploy: `onLink` with `cause: \"deploy\"` for every linked account. */\n  readonly redeploy: Effect.Effect<void, unknown>;\n  /** As when a member leaves: every account they linked is unlinked, hook first. */\n  readonly leave: (userId: string) => Effect.Effect<void, unknown>;\n}",
+   "tags": [],
+   "docs": "testing.md",
+   "source": "packages/apps-next/src/testing.ts",
+   "related": [
+    "apps.Accounts.NotLinked",
+    "apps/testing.SkillFile",
+    "apps/testing.AccountCheckRefused",
+    "apps/testing.CallOptions",
+    "apps/testing.EmittedTestEvent",
+    "apps/testing.HookOptions",
+    "apps/testing.ListedSkill",
+    "apps/testing.ListedTool",
+    "apps/testing.LogLine",
+    "apps/testing.ToolCall"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/testing.TestCredential",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface TestCredential {\n  /** The provider's `auth` key the member signed in with. Defaults to the first method the provider declares. */\n  readonly method?: string | undefined;\n  readonly token: string;\n  readonly fields?: Readonly<Record<string, string>> | undefined;\n  readonly expiresAt?: number | null | undefined;\n  readonly scopes?: ReadonlyArray<string> | undefined;\n  readonly label?: string | undefined;\n}",
+   "tags": [],
+   "docs": "testing.md",
+   "source": "packages/apps-next/src/testing.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/testing.ToolCall",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface ToolCall {\n  readonly resultType: string;\n  readonly isError: boolean;\n  /** The tool's result, decoded from `structuredContent`. */\n  readonly structured: unknown;\n  /** The first text block. */\n  readonly text: string | undefined;\n  /** For `input_required`: each question, by key. */\n  readonly questions: Readonly<Record<string, { readonly message: string }>>;\n  /** For `input_required`: hand back with the answers. */\n  readonly requestState: string | undefined;\n  /**\n   * What the app logged as an error while the call ran, each with its cause in full: a tool that\n   * died answers the agent only \"internal server error\", and its defect is here.\n   */\n  readonly errors: ReadonlyArray<string>;\n}",
+   "tags": [],
+   "docs": "testing.md",
+   "source": "packages/apps-next/src/testing.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  }
+ ],
+ "examples": [
+  {
+   "id": "template",
+   "title": "The starting app",
+   "files": [
+    {
+     "path": "css.d.ts",
+     "content": "/** A page imports stylesheets for their effect (`import \"apps/theme.css\"`); Vite bundles them. */\ndeclare module \"*.css\" {}\n"
+    },
+    {
+     "path": "index.ts",
+     "content": "/**\n * A starting point for an Executor app: one tool on the app's own MCP server,\n * over one table. The app is its `app` export: an Effect Layer.\n */\nimport { McpServer, Session } from \"apps\";\nimport { Effect, Layer, Schema } from \"effect\";\nimport { McpProtocol, Tool, Toolkit } from \"effect/ai\";\nimport { SqlClient } from \"effect/sql\";\n\nconst Remember = Tool.make(\"remember\", {\n  description: \"Remember a note for the caller, and return how many they have\",\n  parameters: Schema.Struct({ text: Schema.String }),\n  success: Schema.Struct({ notes: Schema.Finite }),\n  failure: Session.NoSession,\n});\n\nconst Tools = Toolkit.make(Remember);\n\nconst ToolsLive = Tools.toLayer(\n  Effect.gen(function* () {\n    const sql = yield* SqlClient.SqlClient;\n    return {\n      remember: ({ text }) =>\n        Effect.gen(function* () {\n          const { user } = yield* Session.current;\n          yield* sql`INSERT INTO notes (user_id, text, created_at) VALUES (${user.id}, ${text}, ${Date.now()})`.pipe(\n            Effect.orDie,\n          );\n          const rows = yield* sql<{\n            n: number;\n          }>`SELECT count(*) AS n FROM notes WHERE user_id = ${user.id}`.pipe(Effect.orDie);\n          return { notes: rows[0]?.n ?? 0 };\n        }),\n    };\n  }),\n);\n\nconst Mcp = McpServer.toolkit(Tools).pipe(\n  Layer.provide(ToolsLive),\n  Layer.provide(\n    McpServer.layerHttpRequestScoped({\n      name: \"my-app\",\n      version: \"1.0.0\",\n      instructions: \"remember stores a note for the person calling.\",\n      path: \"/mcp\",\n      protocols: [McpProtocol.v2026_07_28],\n    }),\n  ),\n);\n\nexport const app = Layer.mergeAll(Mcp);\n"
+    },
+    {
+     "path": "migrations/0001_create_notes.sql",
+     "content": "CREATE TABLE notes (\n  id INTEGER PRIMARY KEY AUTOINCREMENT,\n  user_id TEXT NOT NULL,\n  text TEXT NOT NULL,\n  created_at INTEGER NOT NULL\n);\n"
+    },
+    {
+     "path": "package.json",
+     "content": "{\n  \"name\": \"my-app\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"scripts\": {\n    \"test\": \"vitest run\",\n    \"typecheck\": \"tsc --noEmit\"\n  },\n  \"dependencies\": {\n    \"apps\": \"2.0.0-next.4\",\n    \"effect\": \"4.1.6\"\n  },\n  \"devDependencies\": {\n    \"@effect/sql-sqlite-node\": \"4.1.6\",\n    \"@effect/vitest\": \"4.1.6\",\n    \"@types/node\": \"26.6.1\",\n    \"typescript\": \"7.0.2\",\n    \"vitest\": \"5.0.1\"\n  }\n}\n"
+    },
+    {
+     "path": "tsconfig.json",
+     "content": "{\n  \"compilerOptions\": {\n    \"target\": \"ES2023\",\n    \"module\": \"ESNext\",\n    \"moduleResolution\": \"Bundler\",\n    \"lib\": [\"ES2023\", \"DOM\", \"DOM.Iterable\"],\n    \"strict\": true,\n    \"exactOptionalPropertyTypes\": true,\n    \"noUncheckedIndexedAccess\": true,\n    \"verbatimModuleSyntax\": true,\n    \"allowImportingTsExtensions\": true,\n    \"skipLibCheck\": true,\n    \"noEmit\": true,\n    \"types\": [\"node\"],\n    \"jsx\": \"react-jsx\"\n  },\n  \"include\": [\"*.ts\", \"migrations\", \"ui/src\"],\n  \"exclude\": [\"ui/vite.config.ts\", \"ui/dist\"]\n}\n"
+    }
+   ]
+  }
+ ]
+}

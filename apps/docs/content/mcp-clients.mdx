@@ -153,6 +153,35 @@ or the client's connection is refused.
 
 Use **Connections** to manage named MCP connections with their own app, tool and account policy. A scoped URL uses OAuth. Scoped edits apply on later authorization checks, including for agents with an existing grant. Revoking a grant or connection blocks subsequent requests that use it.
 
+## Multiple Cloud organizations
+
+Add one named MCP server entry for each Cloud organization you want to use.
+
+With OAuth, point each entry at `https://mcp.executor.sh/mcp` and choose its organization when you approve the entry in your browser. For app, tool, or account limits, use that organization's [scoped connection URL](/docs/mcp/scoped-connections) instead.
+
+For a client that can send bearer headers, you can reuse one [personal access token](/docs/api-keys#connect-an-mcp-client) with **Scope** set to **Full account**. Each entry sends the token to `https://mcp.executor.sh/org/<organization-id-or-slug>/mcp`. You can also use `https://mcp.executor.sh/mcp` and set `X-Executor-Organization` to that entry's organization ID or slug.
+
+For example, in Claude Code's `.mcp.json`, replace `acme` and `ops` with your organization slugs. Set `EXECUTOR_MCP_TOKEN` in Claude Code's environment before starting it.
+
+```json
+{
+  "mcpServers": {
+    "executor-acme": {
+      "type": "http",
+      "url": "https://mcp.executor.sh/org/acme/mcp",
+      "headers": { "Authorization": "Bearer ${EXECUTOR_MCP_TOKEN}" }
+    },
+    "executor-ops": {
+      "type": "http",
+      "url": "https://mcp.executor.sh/org/ops/mcp",
+      "headers": { "Authorization": "Bearer ${EXECUTOR_MCP_TOKEN}" }
+    }
+  }
+}
+```
+
+A **Full account** token uses your current permissions in each organization, including organizations you join later. Use separate organization-scoped tokens to limit each token to one organization. App and tool limits are configured on scoped OAuth connections.
+
 ## Choosing where approvals appear
 
 The browser OAuth consent screen preselects **Automatic** for the default MCP URL,

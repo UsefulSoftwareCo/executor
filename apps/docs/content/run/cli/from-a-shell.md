@@ -76,7 +76,7 @@ Tool and app-management operations select a host in this order:
 
 The CLI tries your operating system's credential store first: tool sign-ins use service `Executor Tools`, app sign-ins use `Executor Registry`, and host mappings use `Executor Registry Git`. If writing to the OS credential store fails (even when an OS store exists), the CLI can save the session under `~/.local/state/executor/auth`. New session files request POSIX mode `0600` and the fallback directory requests `0700`. The CLI attempts to refresh saved sessions when it uses them within 60 seconds of expiry.
 
-Tool and app commands resolve their hosted credentials separately. When supplying `EXECUTOR_ACCESS_TOKEN` for a named `executor apps` target, also pass `--organization`.
+Tool and app commands resolve their hosted credentials separately. To run hosted app commands with a personal access token, set `EXECUTOR_ACCESS_TOKEN` and pass `--organization`. In CI, set `EXECUTOR_HOST` or pass `--host` to select the server explicitly. See [Deploy from CI](/docs/api-keys#deploy-from-ci).
 
 ## Call tools and skills from a shell
 
@@ -105,7 +105,7 @@ claude mcp add executor -- executor mcp
 
 Pass `--host <origin>` (or rely on `EXECUTOR_HOST` or your saved sign-in) to bridge a **Self-host** or **Cloud** host; with no host flag, `EXECUTOR_HOST`, or remembered host, `executor mcp` bridges Local, using the background server by default.
 
-`executor mcp` forwards MCP requests and interactive messages (including approvals and questions from the host) and adds CLI instructions informing the agent that the `executor` command is available in its shell. If a request receives a missing-session (`404`) response after initialize, `executor mcp` tries to open a new MCP session and retry that request once.
+`executor mcp` forwards MCP requests and interactive messages (including approvals and questions from the host) and adds CLI instructions informing the agent that the `executor` command is available in its shell. After initialization, if a request sent with a session ID gets HTTP `404`, `executor mcp` tries to open a fresh session and retry the request once.
 
 ## Example
 

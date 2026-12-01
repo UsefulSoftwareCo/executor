@@ -7,6 +7,7 @@ import {
 import { RequiredAction } from "./authorization.ts";
 import {
   Account,
+  AccountCheckRefused,
   AccountHealth,
   AccountConnectionNotFound,
   AccountConnectionTargetChanged,
@@ -92,6 +93,9 @@ export const AppAccountLink = Schema.Struct({
   signIn: LinkedAccountSignIn,
   canReconnect: Schema.Boolean,
   health: Schema.optionalKey(AccountHealth),
+  check: Schema.optionalKey(
+    Schema.Struct({ kind: Schema.String, message: Schema.NullOr(Schema.String) }),
+  ),
 });
 export type AppAccountLink = typeof AppAccountLink.Type;
 
@@ -171,7 +175,7 @@ const scopeEndpoints = <const S extends AccountScope>(scope: S) => {
     HttpApiEndpoint.put(`${scope}Link`, `${path}/:requirement/:account`, {
       params: link,
       success: AppAccountLink,
-      error: errors,
+      error: [...errors, AccountCheckRefused],
     })
       .annotate(RequiredAction, forEveryone ? "manage" : "run")
       .annotate(

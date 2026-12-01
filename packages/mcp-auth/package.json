@@ -10,6 +10,7 @@
     "./agents": "./src/contracts/agents.ts",
     "./device": "./src/contracts/device.ts",
     "./oauth": "./src/implementation/oauth.ts",
+    "./app-grants": "./src/implementation/app-grants.ts",
     "./node-database": "./src/implementation/node-database.ts"
   },
   "dependencies": {

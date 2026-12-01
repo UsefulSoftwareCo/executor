@@ -8,6 +8,9 @@ import {
   approvalRequired,
   ToolListingTimedOut,
   ToolSearchStale,
+  ToolSearchAccountsNotLinked,
+  ToolSearchListPartial,
+  ToolSearchPartUnavailable,
   ToolSearchUnavailable,
   resolveLinkedAccounts,
   AccountChoiceUnsupported,
@@ -38,7 +41,7 @@ import {
 import { nearest } from "./suggestions.ts";
 import { withOperationSpan } from "./telemetry.ts";
 import type { McpAppAccounts } from "../contracts/targets.ts";
-import { ToolCallRecorded, type McpBackend } from "../contracts/backend.ts";
+import { ToolCallRecorded, type McpBackend, type PerTool } from "../contracts/backend.ts";
 import { accountSummary, accountsKey, discoveryAccounts } from "./accounts.ts";
 import {
   AppAccountRequired,
@@ -248,10 +251,12 @@ type Entry = {
   readonly path: string;
   readonly tool: AppTool;
   readonly target: Target;
+  readonly exact?: true;
 };
 type SearchTarget = Place & {
   readonly listing: ToolSearchListing;
   readonly listed: AppAccounts;
+  readonly indexedAt?: string | undefined;
 };
 
 const signatureOf = (
@@ -419,6 +424,7 @@ const rank = <E extends Error>(
         listing: target.listing,
         app: target.id,
         accounts: target.listed,
+        ...(target.indexedAt === undefined ? {} : { target: target.indexedAt }),
         labels: [target.app, target.slug, target.accounts ?? ""],
         scopes: scope(target),
         ...(below === undefined ? {} : { below }),
@@ -568,7 +574,11 @@ const globalSearchPage = <E extends Error>(
     return { items, remaining, next: remaining > 0 ? { offset: offset + items.length } : null };
   });
 
-const describeTools = <E>(described: Described<E>, paths: ReadonlyArray<string>) =>
+const describeTools = <E>(
+  described: Described<E>,
+  full: (entry: Entry) => Effect.Effect<Entry>,
+  paths: ReadonlyArray<string>,
+) =>
   Effect.gen(function* () {
     const named = paths.map(canonical);
     const entries = yield* described(named.filter((path) => path !== ""));
@@ -576,6 +586,17 @@ const describeTools = <E>(described: Described<E>, paths: ReadonlyArray<string>)
     const items: Array<(typeof DescribeResult.Type.items)[number]> = [];
     const namespaces = new Map<string, SearchNamespace>();
     const missing: Array<(typeof DescribeResult.Type.missing)[number]> = [];
+    const requested = [...new Set(named)].flatMap((name) => {
+      const entry = byPath.get(name);
+      return entry === undefined ? [] : [entry];
+    });
+    const wholes = new Map(
+      yield* Effect.forEach(
+        requested,
+        (entry) => Effect.map(full(entry), (whole) => [entry.path, whole] as const),
+        { concurrency: 8 },
+      ),
+    );
     for (const [index, path] of paths.entries()) {
       const name = named[index] ?? "";
       const entry = byPath.get(name);
@@ -590,10 +611,11 @@ const describeTools = <E>(described: Described<E>, paths: ReadonlyArray<string>)
         missing.push({ path, matches: closest.map((match) => CodeMode.toolExpression(match)) });
         continue;
       }
+      const whole = wholes.get(entry.path) ?? entry;
       items.push({
-        path: CodeMode.toolExpression(entry.path),
-        description: entry.tool.description,
-        signature: yield* signature(yield* renderSchemas(entry.tool)),
+        path: CodeMode.toolExpression(whole.path),
+        description: whole.tool.description,
+        signature: yield* signature(yield* renderSchemas(whole.tool)),
       });
       for (const space of namespacesOf(entry.target, routerOf(entry)))
         namespaces.set(space.path, space);
@@ -603,9 +625,12 @@ const describeTools = <E>(described: Described<E>, paths: ReadonlyArray<string>)
 
 export type Reach = {
   readonly apps: ReadonlySet<string>;
+  readonly named: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly called: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly opaque: ReadonlySet<string>;
   readonly reason: "static" | "search" | "dynamic" | "parse";
 };
-export const programReach = (code: string) =>
+export const programReach = (code: string, names = true) =>
   Effect.try({
     try: () =>
       Array.from(
@@ -631,6 +656,52 @@ export const programReach = (code: string) =>
       const member = (index: number) =>
         at(index).type === tokTypes.dot || at(index).type === tokTypes.questionDot;
       const apps = new Set<string>();
+      const named = new Map<string, Set<string>>();
+      const called = new Map<string, Set<string>>();
+      const opaque = new Set<string>();
+      const chainAfter = (app: string, index: number) => {
+        const segments: Array<string> = [];
+        let cursor = index;
+        for (;;) {
+          const next = at(cursor + 1);
+          if (member(cursor) && (next.type === tokTypes.name || next.type.keyword !== undefined)) {
+            if (next.value === undefined) break;
+            segments.push(next.value);
+            cursor += 2;
+            continue;
+          }
+          if (
+            at(cursor).type === tokTypes.bracketL &&
+            next.type === tokTypes.string &&
+            next.value !== undefined &&
+            at(cursor + 2).type === tokTypes.bracketR
+          ) {
+            segments.push(next.value);
+            cursor += 3;
+            continue;
+          }
+          break;
+        }
+        if (segments.length > 0 && at(cursor).type === tokTypes.parenL)
+          called.set(app, (called.get(app) ?? new Set()).add(segments.join(".")));
+        else opaque.add(app);
+      };
+      const nameAfter = (app: string, index: number) => {
+        if (!names) return;
+        chainAfter(app, index);
+        const dotted = at(index + 1);
+        const bracketed = at(index + 2);
+        const name =
+          member(index) && (dotted.type === tokTypes.name || dotted.type.keyword !== undefined)
+            ? dotted.value
+            : at(index).type === tokTypes.bracketL &&
+                bracketed.type !== tokTypes.eof &&
+                at(index + 1).type === tokTypes.string &&
+                bracketed.type === tokTypes.bracketR
+              ? at(index + 1).value
+              : undefined;
+        if (name !== undefined) named.set(app, (named.get(app) ?? new Set()).add(name));
+      };
       let searched = false;
       let dynamic = false;
       for (const [index, token] of tokens.entries()) {
@@ -644,6 +715,7 @@ export const programReach = (code: string) =>
           (name.type === tokTypes.name || name.type.keyword !== undefined)
         ) {
           apps.add(name.value);
+          nameAfter(name.value, index + 3);
           continue;
         }
         const open = at(index + 1).type === tokTypes.questionDot ? index + 2 : index + 1;
@@ -655,13 +727,26 @@ export const programReach = (code: string) =>
           at(open + 2).type === tokTypes.bracketR
         ) {
           apps.add(key.value);
+          nameAfter(key.value, open + 3);
           continue;
         }
         dynamic = true;
       }
-      return { apps, reason: dynamic ? "dynamic" : searched ? "search" : "static" };
+      return {
+        apps,
+        named,
+        called,
+        opaque,
+        reason: dynamic ? "dynamic" : searched ? "search" : "static",
+      };
     }),
-    Effect.orElseSucceed((): Reach => ({ apps: new Set(), reason: "parse" })),
+    Effect.orElseSucceed((): Reach => ({
+      apps: new Set(),
+      named: new Map(),
+      called: new Map(),
+      opaque: new Set(),
+      reason: "parse",
+    })),
   );
 
 type ListedApp = Pick<App, "id" | "name" | "slug">;
@@ -674,6 +759,7 @@ function catalog(
   backend: McpBackend<Error>,
   progress: ExecutionProgress,
   programDeadline: Effect.Effect<void>,
+  programNames: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
 ) {
   return Effect.gen(function* () {
     const {
@@ -779,6 +865,7 @@ function catalog(
         progress.unavailableApps = unavailableApps();
       });
     const listed = new Map<string, ReadonlyArray<Entry>>();
+    const loadedTargets = new Map<string, Target>();
     const indexed = new Map<string, ReadonlyArray<SearchTarget>>();
     const call =
       (entry: Entry) =>
@@ -805,7 +892,9 @@ function catalog(
                     app: entry.target.id,
                     accounts,
                     tool: entry.tool.name,
-                    kind: entry.tool.readOnly === true ? "query" : "mutation",
+                    ...(entry.exact === true
+                      ? {}
+                      : { kind: entry.tool.readOnly === true ? "query" : "mutation" }),
                     input,
                   })
                   .pipe(Effect.provideService(ToolCallRecorded, recorded.record));
@@ -953,6 +1042,7 @@ function catalog(
           version: catalog.version,
           linked,
         };
+        loadedTargets.set(app.slug, described);
         listed.set(
           app.slug,
           catalog.tools.map((tool) => ({
@@ -989,10 +1079,51 @@ function catalog(
                 site("discover"),
               ),
             });
+          if (searchable.unlinkedAccounts !== undefined)
+            failed.push({
+              app: app.id,
+              name: app.name,
+              reason: diagnostic(
+                new ToolSearchAccountsNotLinked({
+                  app: app.id,
+                  names: searchable.unlinkedAccounts.names,
+                  url: searchable.unlinkedAccounts.url,
+                }),
+                site("discover"),
+              ),
+            });
+          for (const part of searchable.unavailableParts ?? [])
+            failed.push({
+              app: app.id,
+              name: app.name,
+              reason: diagnostic(
+                new ToolSearchPartUnavailable({
+                  app: app.id,
+                  prefix: part.prefix,
+                  kind: part.kind,
+                  cause: part.message,
+                }),
+                site("discover"),
+              ),
+            });
+          if (searchable.partialList !== undefined)
+            failed.push({
+              app: app.id,
+              name: app.name,
+              reason: diagnostic(
+                new ToolSearchListPartial({
+                  app: app.id,
+                  listed: searchable.partialList.listed,
+                  held: searchable.partialList.held,
+                }),
+                site("discover"),
+              ),
+            });
           found.push({
             ...placeOf(app, linked),
             listing: searchable.listing,
             listed: searchable.accounts,
+            ...(searchable.target === undefined ? {} : { indexedAt: searchable.target }),
           });
         }
         const whole = failed[0];
@@ -1152,9 +1283,40 @@ function catalog(
         selected,
         ({ app }) =>
           Effect.gen(function* () {
-            const found = listed.get(app.slug);
-            if (!unique(app) || found === undefined || app.slug in tools) return;
+            const listedEntries = listed.get(app.slug);
+            if (!unique(app) || listedEntries === undefined || app.slug in tools) return;
             const prefix = app.slug.length + 1;
+            const target = loadedTargets.get(app.slug);
+            const wanted = [...(programNames.get(app.slug) ?? [])].filter(
+              (name) => !listedEntries.some((entry) => entry.path === `${app.slug}.${name}`),
+            );
+            const unlistedEntries =
+              target === undefined ||
+              wanted.length === 0 ||
+              backend.acceptsUnlistedTools === undefined ||
+              !(yield* backend
+                .acceptsUnlistedTools(target.id)
+                .pipe(Effect.orElseSucceed(() => false)))
+                ? []
+                : wanted.flatMap((name): Array<Entry> => {
+                    const tool = toolName(name);
+                    return Schema.is(ToolName)(tool)
+                      ? [
+                          {
+                            path: `${app.slug}.${name}`,
+                            tool: {
+                              name: tool,
+                              description: "",
+                              inputSchema: {},
+                              app: target.id,
+                              version: target.version,
+                            },
+                            target,
+                          },
+                        ]
+                      : [];
+                  });
+            const found = [...listedEntries, ...unlistedEntries];
             tools[app.slug] = Object.fromEntries(
               yield* Effect.forEach(found, (entry) =>
                 program(entry).pipe(
@@ -1187,19 +1349,109 @@ function catalog(
             : [],
         ),
       );
+    const exactEntry = (path: string) =>
+      Effect.gen(function* () {
+        if (backend.acceptsUnlistedTools === undefined) return undefined;
+        const app = apps.find(
+          (candidate) => unique(candidate) && path.startsWith(`${candidate.slug}.`),
+        );
+        if (app === undefined || app.activeVersion === null) return undefined;
+        if (!(yield* backend.acceptsUnlistedTools(app.id))) return undefined;
+        const name = toolName(path.slice(app.slug.length + 1));
+        if (!Schema.is(ToolName)(name)) return undefined;
+        const accounts = accountsOf.get(app.id);
+        if (accounts === undefined) return undefined;
+        const linked = yield* Effect.option(accounts);
+        if (Option.isNone(linked)) return undefined;
+        const version = app.activeVersion;
+        const target: Target = {
+          ...placeOf(app, linked.value),
+          routers: new Map(),
+          version,
+          linked: linked.value,
+        };
+        const tool: AppTool = { name, description: "", inputSchema: {}, app: app.id, version };
+        const entry: Entry = { path, tool, target, exact: true };
+        return entry;
+      });
+    const direct = (selected: ReadonlyArray<(typeof discovered)[number]>, reach: Reach) =>
+      Effect.gen(function* () {
+        if (backend.acceptsUnlistedTools === undefined) return new Set<AppId>();
+        if (reach.reason === "dynamic" || reach.reason === "parse") return new Set<AppId>();
+        const served = new Set<AppId>();
+        for (const { app } of selected) {
+          const wanted = reach.called.get(app.slug);
+          if (!unique(app) || reach.opaque.has(app.slug) || wanted === undefined) continue;
+          if (wanted.size === 0 || app.slug in tools) continue;
+          const entries: Array<Entry> = [];
+          for (const name of wanted) {
+            const entry = yield* exactEntry(`${app.slug}.${name}`);
+            if (entry === undefined) break;
+            entries.push(entry);
+          }
+          if (entries.length !== wanted.size) continue;
+          const prefix = app.slug.length + 1;
+          tools[app.slug] = Object.fromEntries(
+            yield* Effect.forEach(entries, (entry) =>
+              program(entry).pipe(Effect.map((tool) => [entry.path.slice(prefix), tool] as const)),
+            ),
+          );
+          namespaces.set(app.slug, "available");
+          served.add(app.id);
+        }
+        return served;
+      });
+    const full = (entry: Entry): Effect.Effect<Entry> => {
+      const describeTool = backend.describeTool;
+      if (describeTool === undefined || (entry.tool as AppTool & PerTool).perTool !== true)
+        return Effect.succeed(entry);
+      return describeTool({
+        app: entry.tool.app,
+        version: entry.tool.version,
+        tool: entry.tool.name,
+      }).pipe(
+        Effect.map((tool) =>
+          tool === undefined ? entry : { ...entry, tool: { ...tool, app: entry.tool.app } },
+        ),
+        Effect.orElseSucceed(() => entry),
+      );
+    };
     return {
       tools,
       namespaces,
       namespacesOnUse,
+      direct,
       load,
       callable,
       reachable,
       call,
       described,
+      full,
       searchable,
       lost,
       unavailableApps,
       unknownTool: (error: CodeMode.Diagnostic) => unknownTool(error, loadedFrom, slugs),
+      exact: exactEntry,
+      unlisted: (path: string) =>
+        Effect.gen(function* () {
+          if (backend.acceptsUnlistedTools === undefined) return undefined;
+          const target = [...loadedTargets.values()].find((candidate) =>
+            path.startsWith(`${candidate.path}.`),
+          );
+          if (target === undefined) return undefined;
+          if (!(yield* backend.acceptsUnlistedTools(target.id))) return undefined;
+          const name = toolName(path.slice(target.path.length + 1));
+          if (!Schema.is(ToolName)(name)) return undefined;
+          const tool: AppTool = {
+            name,
+            description: "",
+            inputSchema: {},
+            app: target.id,
+            version: target.version,
+          };
+          const entry: Entry = { path, tool, target };
+          return entry;
+        }),
       recheck: (error: CodeMode.Diagnostic) => {
         const loaded = loadedWith.get(unknownPath(error)?.split(".")[0] ?? "");
         return loaded === undefined
@@ -1400,10 +1652,12 @@ function runProgram(
         callTool: (input, options) =>
           backend.callTool(input, options).pipe(Effect.provideService(Clock.Clock, clock)),
       };
-      const reach = yield* programReach(code);
+      const reach = yield* programReach(code, backend.acceptsUnlistedTools !== undefined);
       const loaded = yield* Effect.gen(function* () {
-        const discovered = yield* catalog(tools, progress, deadline);
-        const reachable = discovered.reachable(reach.apps);
+        const discovered = yield* catalog(tools, progress, deadline, reach.named);
+        const reached = discovered.reachable(reach.apps);
+        const served = yield* discovered.direct(reached, reach);
+        const reachable = reached.filter(({ app }) => !served.has(app.id));
         yield* Effect.annotateCurrentSpan({
           "executor.discovery.reachable": reachable.length,
           "executor.discovery.reach_reason": reach.reason,
@@ -1445,7 +1699,7 @@ function runProgram(
           "Read the whole description and TypeScript signature, with input and output types, of tools at exact paths from tools.search.",
         input: DescribeInput,
         output: DescribeResult,
-        execute: ({ paths }) => real(describeTools(prepared.described, paths)),
+        execute: ({ paths }) => real(describeTools(prepared.described, prepared.full, paths)),
       });
       const runtime = CodeMode.make({
         tools: {
@@ -1595,8 +1849,17 @@ export function callTools(input: typeof CallInput.Type): Program {
       return Effect.gen(function* () {
         const loaded = yield* Effect.gen(function* () {
           const discovered = yield* catalog(backend, progress, deadline);
-          const entries = yield* discovered.described(named.filter((path) => path !== ""));
-          return { discovered, entries };
+          const exact = yield* Effect.forEach(named, (path) =>
+            path === "" ? Effect.succeed(undefined) : discovered.exact(path),
+          );
+          const listedNames = named.filter(
+            (path, index) => path !== "" && exact[index] === undefined,
+          );
+          const entries =
+            listedNames.length === 0 && named.some((path) => path !== "")
+              ? []
+              : yield* discovered.described(listedNames);
+          return { discovered, entries, exact };
         }).pipe(
           withOperationSpan("mcp.catalog"),
           Effect.map(Option.some),
@@ -1606,13 +1869,13 @@ export function callTools(input: typeof CallInput.Type): Program {
           yield* Effect.annotateCurrentSpan("executor.timeout.phase", "discovery");
           return failure("TimeoutExceeded", timeoutMessage(limits.timeoutMs, "discovery"));
         }
-        const { discovered, entries } = loaded.value;
+        const { discovered, entries, exact } = loaded.value;
         const byPath = new Map(entries.map((entry) => [entry.path, entry]));
         progress.phase = "program";
         const run = (request: typeof CallRequest.Type, index: number) =>
           Effect.gen(function* () {
             const path = named[index] ?? "";
-            const entry = byPath.get(path);
+            const entry = exact[index] ?? byPath.get(path) ?? (yield* discovered.unlisted(path));
             if (entry === undefined) {
               const unavailable = unavailableAt(path, discovered.namespaces);
               if (unavailable !== undefined)
@@ -1752,6 +2015,6 @@ export const searchCatalog = (backend: McpBackend<Error>, input: typeof SearchIn
   );
 
 export const describeCatalog = (backend: McpBackend<Error>, input: typeof DescribeInput.Type) =>
-  readCatalog(backend, (discovered) => describeTools(discovered.described, input.paths)).pipe(
-    Effect.map(({ value }) => value),
-  );
+  readCatalog(backend, (discovered) =>
+    describeTools(discovered.described, discovered.full, input.paths),
+  ).pipe(Effect.map(({ value }) => value));
