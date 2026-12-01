@@ -5,6 +5,7 @@ import {
 } from "@executor-js/apps-host/portable";
 import { HostedExecutor, requestServices } from "@executor-js/hosted-server";
 import { appAddresses, hostedAppUi, type AppAddressRead } from "@executor-js/hosted-server/app-ui";
+import { appUiAddressScheme, appUiEmbedded } from "@executor-js/hosted-server/app-ui/contracts";
 import { GroupDatabase } from "@executor-js/hosted-server/groups";
 import * as Cloudflare from "alchemy/Cloudflare";
 import { HostPaths } from "@executor-js/apps-host/contracts/host-api";
@@ -123,7 +124,12 @@ export default AppsControl.make(
   Effect.gen(function* () {
     const appSessions = yield* cloudAppSessions;
     const base = yield* cloudAppUiBase.pipe(Effect.orDie);
-    const addresses = appAddresses((yield* cloudHosts.pipe(Effect.orDie)).browser, base);
+    const addresses = appAddresses(
+      (yield* cloudHosts.pipe(Effect.orDie)).browser,
+      base,
+      yield* appUiAddressScheme.pipe(Effect.orDie),
+      yield* appUiEmbedded.pipe(Effect.orDie),
+    );
     const environment = yield* Cloudflare.WorkerEnvironment;
     const accounts = globalThis.__ALCHEMY_RUNTIME__
       ? cloudAccountsPerExecution({
@@ -209,14 +215,24 @@ export default AppsControl.make(
       const target = addresses.fromHost(host);
       if (target._tag === "None") return HttpServerResponse.jsonUnsafe({ format: null });
       const sql = yield* Effect.flatten(GroupDatabase);
-      const rows = yield* sql<{
-        readonly today: boolean;
-        readonly hosted: boolean;
-      }>`select a.active_deployment is not null as today,
-          exists (select 1 from apps_host_active h where h.app = a.id) as hosted
-        from executor_apps a
-        join organization o on a.owner = o.id or a.owner = 'organization:' || o.id
-        where a.slug = ${target.value.find.slug} and o.slug = ${target.value.slug}`;
+      const rows =
+        target.value.kind === "opaque"
+          ? yield* sql<{
+              readonly today: boolean;
+              readonly hosted: boolean;
+            }>`select a.active_deployment is not null as today,
+                exists (select 1 from apps_host_active h where h.app = a.id) as hosted
+              from executor_apps a
+              join organization o on a.owner = o.id or a.owner = 'organization:' || o.id
+              where a.id = ${target.value.app}`
+          : yield* sql<{
+              readonly today: boolean;
+              readonly hosted: boolean;
+            }>`select a.active_deployment is not null as today,
+                exists (select 1 from apps_host_active h where h.app = a.id) as hosted
+              from executor_apps a
+              join organization o on a.owner = o.id or a.owner = 'organization:' || o.id
+              where a.slug = ${target.value.find.slug} and o.slug = ${target.value.slug}`;
       const row = rows[0];
       return HttpServerResponse.jsonUnsafe({
         format: row?.hosted === true ? "apps-host" : row?.today === true ? "today" : null,

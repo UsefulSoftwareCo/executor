@@ -43,6 +43,7 @@ import {
   type HostedAppsHostUi,
   type hostedAppUi,
 } from "@executor-js/hosted-server/app-ui";
+import { appUiAddressScheme, appUiEmbedded } from "@executor-js/hosted-server/app-ui/contracts";
 import {
   HostedAppsHostApi,
   hostedAppHostAccess,
@@ -174,7 +175,12 @@ export const selfHostAppsHost =
     Effect.gen(function* () {
       const sql = yield* SqlClient.SqlClient;
       const origin = (yield* authSettings).url;
-      const addresses = appAddresses(origin, yield* appUiBaseUrl(origin));
+      const addresses = appAddresses(
+        origin,
+        yield* appUiBaseUrl(origin),
+        yield* appUiAddressScheme,
+        yield* appUiEmbedded,
+      );
       const rules = hostedAppsHostAccountRules(sql);
       const e2e =
         (yield* Config.String("EXECUTOR_ENVIRONMENT").pipe(Config.withDefault(""))) === "e2e";
