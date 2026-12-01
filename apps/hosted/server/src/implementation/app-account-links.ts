@@ -494,16 +494,13 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
           const app = yield* executor.apps.get({ owner, app: params.app });
           if (isNewFormat(executor, app))
             return yield* newFormatUnlink(executor, app, { kind: "app" }, params);
-          const removed = yield* lockedChange(
-            executor,
-            { ...params, access: "remove" },
-            (sql) =>
-              removeLink(sql, executor.webhooks, {
-                app: params.app,
-                requirement: params.requirement,
-                account: params.account,
-                subject: null,
-              }),
+          const removed = yield* lockedChange(executor, { ...params, access: "remove" }, (sql) =>
+            removeLink(sql, executor.webhooks, {
+              app: params.app,
+              requirement: params.requirement,
+              account: params.account,
+              subject: null,
+            }),
           );
           if (!removed) return yield* new AccountNotFound({ account: params.account });
           yield* wake;
