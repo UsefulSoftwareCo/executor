@@ -1,5 +1,5 @@
 import { SourceTextFile as SourceFile } from "@executor-js/sdk/core";
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Path, Schema } from "effect";
 import type { PlatformError } from "effect/PlatformError";
 import { TemplateError } from "../contracts/templates.ts";
 
@@ -89,6 +89,34 @@ export const readExecutorSkills = Effect.gen(function* () {
       new TemplateError({
         code: "authoring_reference",
         reason: "Build apps before loading the Executor authoring reference.",
+      }),
+    ),
+  ),
+);
+
+export class NewFormatReferenceMissing extends Schema.TaggedError<NewFormatReferenceMissing>()(
+  "NewFormatReferenceMissing",
+  { message: Schema.String },
+) {}
+
+export const readNewFormatReference = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const skill = yield* path.fromFileUrl(
+    new URL(import.meta.resolve("@executor-js/app-templates/executor/skills/executor/SKILL.md")),
+  );
+  return yield* fs.readFileString(
+    path.join(
+      path.dirname(path.dirname(path.dirname(skill))),
+      "apps-next-framework-reference.gen.json",
+    ),
+  );
+}).pipe(
+  Effect.catchTag("PlatformError", () =>
+    Effect.fail(
+      new NewFormatReferenceMissing({
+        message:
+          "The new-format framework reference, @executor-js/app-templates/executor/apps-next-framework-reference.gen.json, is missing from this install.",
       }),
     ),
   ),

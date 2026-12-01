@@ -1,3 +1,5 @@
+import { LocalRecordsApi } from "@executor-js/local-server/records";
+import { LocalAppPagesApi } from "@executor-js/local-server/app-pages";
 import { dashboardHttpClient, hydrated, requestKey } from "@executor-js/ui/contracts/http";
 import { observeBrowserTransport, observeBrowserResponse } from "@executor-js/telemetry/browser";
 import { observeBuild } from "@executor-js/dashboard-start/build-change";
@@ -19,7 +21,9 @@ import { acknowledgedQuery, currentQuery } from "@executor-js/ui/contracts/mutat
 import { refreshedOnFocus } from "@executor-js/ui/contracts/refresh";
 
 export class DashboardClient extends AtomHttpApi.Service<DashboardClient>()("DashboardClient", {
-  api: DashboardApi.addHttpApi(LocalAppManagementApi),
+  api: DashboardApi.addHttpApi(LocalAppManagementApi)
+    .addHttpApi(LocalRecordsApi)
+    .addHttpApi(LocalAppPagesApi),
   httpClient: dashboardHttpClient,
   runtime: DashboardRuntime,
   transformClient: (client) => observeBrowserTransport(observeBuild(client)),

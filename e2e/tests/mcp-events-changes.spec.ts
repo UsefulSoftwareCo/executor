@@ -99,4 +99,64 @@ layer(HostedLive, { excludeTestServices: true })("MCP event changes", (it) => {
       ),
     { timeout: 240_000 },
   );
+
+  it.effect(
+    scenarios.mcpEventExpiresAfterRetention.title,
+    (context) =>
+      withHostedCase(
+        context,
+        Effect.gen(function* () {
+          const {
+            suffix,
+            callbackUrl,
+            awaitDeliveries,
+            deliveries,
+            emit,
+            rpcAs,
+            ok,
+            createKey,
+            name,
+            callReceiver,
+          } = yield* eventFixtures;
+          const key = yield* createKey(`Event retention ${suffix}`);
+          const subscription = yield* ok(
+            Granted,
+            yield* rpcAs(key.key, "events/subscribe", {
+              name,
+              arguments: {},
+              delivery: { mode: "webhook", url: callbackUrl, secret: secrets[0] },
+              ttlMs: 60 * 60_000,
+            }),
+          );
+          const answered = yield* callReceiver("respond", "mutation", {
+            statuses: { list: "503,503,503,503" },
+          });
+          expect(answered.status, JSON.stringify(answered.body)).toBe(200);
+          const opened = yield* emit("acme/widgets", 7);
+          const ofEvent = (
+            all: ReadonlyArray<{
+              readonly kind: string;
+              readonly body: string;
+              readonly status: number;
+              readonly subscription?: string;
+            }>,
+          ) =>
+            all.filter(
+              (delivery) =>
+                delivery.kind === "event" &&
+                delivery.body.includes(opened) &&
+                delivery.subscription === subscription.id,
+            );
+          yield* awaitDeliveries((all) => ofEvent(all).length >= 1);
+          yield* Effect.sleep("110 seconds");
+          const all = ofEvent(yield* deliveries);
+          expect(
+            all.map((delivery) => delivery.status),
+            "a today's app's event still pending when it is older than events are kept is dropped as before: its later retries are refused and nothing is delivered after",
+          ).not.toContain(200);
+          expect(all.length).toBeGreaterThan(0);
+        }),
+      ),
+    { timeout: 300_000 },
+  );
 });

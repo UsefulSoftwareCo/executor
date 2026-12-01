@@ -11,6 +11,7 @@ import { Terminal } from "./terminal.ts";
 import { processCoverageLayer } from "./process-coverage.ts";
 import { holdSecret } from "./failure-text.ts";
 import { ScenarioDeadline } from "./scenario-deadline.ts";
+import { preparedVendorSetUsed } from "./prepared-vendor.ts";
 
 export const withCase = <A, E, R>(context: TestContext, program: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
@@ -43,11 +44,13 @@ export const withCase = <A, E, R>(context: TestContext, program: Effect.Effect<A
           Effect.onError((cause) => Context.get(services, Evidence).failed(cause)),
         ),
       );
-      return yield* program.pipe(
+      const result = yield* program.pipe(
         Effect.provideContext(services),
         Effect.provideService(ScenarioDeadline, deadline),
         Scope.provide(tests),
       );
+      yield* preparedVendorSetUsed(`${target.directory}/server.log`);
+      return result;
     }).pipe(Effect.onExit((exit) => Effect.sync(() => lifetime.completed(exit))));
   });
 

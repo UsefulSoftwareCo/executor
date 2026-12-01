@@ -8,6 +8,8 @@
     "./node": "./src/node.ts",
     "./node/build": "./src/node-build.ts",
     "./core": "./src/core.ts",
+    "./page-route": "./src/contracts/page-route.ts",
+    "./compiled-file": "./src/contracts/compiled-file.ts",
     "./markdown": "./src/markdown.ts",
     "./blobs": "./src/blobs.ts",
     "./ui-build": "./src/ui-build.ts",

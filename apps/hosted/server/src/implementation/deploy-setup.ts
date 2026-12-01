@@ -23,6 +23,12 @@ export const withDeploySetupWake = (executor: Executor): Executor => ({
             input.app !== undefined && app.activeVersion === version.id ? wake : Effect.void,
           ),
         ),
+    deployChecked: (input, beforeWrite) =>
+      executor.apps
+        .deployChecked(input, beforeWrite)
+        .pipe(
+          Effect.tap(({ app, version }) => (app.activeVersion === version.id ? wake : Effect.void)),
+        ),
     activate: (input) => executor.apps.activate(input).pipe(Effect.tap(() => wake)),
   },
 });

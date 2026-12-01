@@ -15,6 +15,7 @@ import {
   AccountConnectionId,
   AccountConnectionNotFound,
   AccountConnectionClosed,
+  AccountCheckRefused,
   AccountConnectionRefused,
   AccountConnectionTargetChanged,
   AccountFieldsInput,
@@ -120,6 +121,7 @@ const completionErrors = [
   AccountConnectionClosed,
   AccountConnectionTargetChanged,
   AccountConnectionRefused,
+  AccountCheckRefused,
   CredentialsError,
 ] as const;
 const prefix = "/api/organizations/:organization";

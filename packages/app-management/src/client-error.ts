@@ -68,3 +68,11 @@ export class WhoamiUnavailable extends Schema.TaggedError<WhoamiUnavailable>()(
   "WhoamiUnavailable",
   { host: Schema.String },
 ) {}
+
+export class PageNotBuiltLocally extends Schema.TaggedError<PageNotBuiltLocally>()(
+  "PageNotBuiltLocally",
+  {
+    reason: Schema.Literals(["runner", "dependencies", "build"]),
+    detail: Schema.String,
+  },
+) {}

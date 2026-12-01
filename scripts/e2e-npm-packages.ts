@@ -3,6 +3,7 @@ import fs from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import apps from "../packages/apps/package.json" with { type: "json" };
+import appsNext from "../packages/apps-next/package.json" with { type: "json" };
 import tailwind from "../packages/sdk/node_modules/tailwindcss/package.json" with { type: "json" };
 
 type Root = { readonly name: string; readonly range: string; readonly transitive: boolean };
@@ -10,7 +11,26 @@ type Version = {
   readonly tarball: string;
   readonly integrity: string;
   readonly dependencies?: Readonly<Record<string, string>>;
+  readonly optionalDependencies?: Readonly<Record<string, string>>;
+  readonly os?: ReadonlyArray<string>;
+  readonly cpu?: ReadonlyArray<string>;
+  readonly libc?: ReadonlyArray<string>;
 };
+
+const platforms = [
+  { os: "linux", cpu: "x64", libc: "glibc" },
+  { os: "darwin", cpu: "arm64", libc: undefined },
+  { os: "win32", cpu: "x64", libc: undefined },
+] as const;
+const runsOn = (manifest: Pick<Version, "os" | "cpu" | "libc">) =>
+  platforms.some(
+    (platform) =>
+      (manifest.os === undefined || manifest.os.includes(platform.os)) &&
+      (manifest.cpu === undefined || manifest.cpu.includes(platform.cpu)) &&
+      (manifest.libc === undefined ||
+        platform.libc === undefined ||
+        manifest.libc.includes(platform.libc)),
+  );
 type Lock = {
   readonly roots: ReadonlyArray<Root>;
   readonly packages: Record<
@@ -37,6 +57,15 @@ const roots: ReadonlyArray<Root> = [
   ...[0, 1, 2, 4, 5, 9, 10, 14, 22, 33, 59, 84, 88, 95, 100, 140].map((beta) =>
     alone("apps", `0.0.1-beta.${beta}`),
   ),
+  dependency("effect", "4.1.6"),
+  ...Object.entries(appsNext.dependencies).map(([name, range]) => dependency(name, range)),
+  dependency("@effect/ai-openai", "4.1.6"),
+  dependency("@effect/sql-sqlite-node", "4.1.6"),
+  dependency("@effect/atom-react", "4.1.6"),
+  dependency("vite", "8.4.0"),
+  dependency("@vitejs/plugin-react", "6.3.0"),
+  alone("effector", "23.5.2"),
+  alone("effect", "4.1.5"),
 ];
 
 const lockFile = path.resolve("e2e/npm-packages.json");
@@ -87,6 +116,10 @@ const update = async () => {
       string,
       {
         dependencies?: Record<string, string>;
+        optionalDependencies?: Record<string, string>;
+        os?: ReadonlyArray<string>;
+        cpu?: ReadonlyArray<string>;
+        libc?: ReadonlyArray<string>;
         dist: { tarball: string; integrity: string };
       }
     >;
@@ -119,15 +152,34 @@ const update = async () => {
     const manifest = version === undefined ? undefined : metadata.versions[version];
     if (version === undefined || manifest === undefined)
       return fail(`${name}@${range} does not resolve on ${upstream}`);
+    const optional = transitive
+      ? (
+          await Promise.all(
+            Object.entries(manifest.optionalDependencies ?? {}).map(async ([child, childRange]) => {
+              const childMetadata = await packument(child);
+              const childVersion = resolve(childRange, childMetadata);
+              const childManifest =
+                childVersion === undefined ? undefined : childMetadata.versions[childVersion];
+              return childManifest !== undefined && runsOn(childManifest)
+                ? [[child, childRange] as const]
+                : [];
+            }),
+          )
+        ).flat()
+      : [];
     const entry = (packages[name] ??= { distTags: {}, versions: {} });
     entry.versions[version] = {
       tarball: manifest.dist.tarball,
       integrity: manifest.dist.integrity,
       ...(manifest.dependencies === undefined ? {} : { dependencies: manifest.dependencies }),
+      ...(optional.length === 0 ? {} : { optionalDependencies: Object.fromEntries(optional) }),
+      ...(manifest.os === undefined ? {} : { os: manifest.os }),
+      ...(manifest.cpu === undefined ? {} : { cpu: manifest.cpu }),
+      ...(manifest.libc === undefined ? {} : { libc: manifest.libc }),
     };
     if (transitive)
       await Promise.all(
-        Object.entries(manifest.dependencies ?? {}).map(([child, childRange]) =>
+        [...Object.entries(manifest.dependencies ?? {}), ...optional].map(([child, childRange]) =>
           visit(dependency(child, childRange)),
         ),
       );
