@@ -151,7 +151,7 @@ const WindowsHolders = Schema.Array(
   }),
 );
 
-const openFilesFromWindows = (files: ReadonlyArray<string>) =>
+export const openFilesFromWindows = (files: ReadonlyArray<string>) =>
   Effect.gen(function* () {
     const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
     const result = yield* Effect.scoped(

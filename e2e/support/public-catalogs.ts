@@ -10,6 +10,7 @@ import {
 } from "effect/http";
 import { createServer } from "node:http";
 import { appsVersion } from "./apps-release.ts";
+import { versionedApp } from "./lifecycle-apps.ts";
 import snapshots from "./catalog-snapshots.json" with { type: "json" };
 
 const icon = (fill: string) =>
@@ -109,6 +110,18 @@ export default defineApp({ user: { accounts: { tracker: tracker.many() } } }, as
 }));
 `;
 
+export const newFormatCatalogIndex = "new-format/index.json";
+
+export const newFormatCatalogApp = {
+  id: "notebook-next",
+  package: "@executor.sh/notebook-next",
+  name: "Notebook",
+  description: "Keep items in an app built with apps 2.",
+  auth: [],
+  icons: [],
+  source: "apps/notebook-next.json",
+} as const;
+
 type SnapshotFile = { readonly path: string; readonly content: string };
 
 export const catalogSnapshots = {
@@ -166,6 +179,23 @@ const catalogSources: Readonly<Record<string, unknown>> = {
       ),
     ],
   },
+  [`new-format/${newFormatCatalogApp.source}`]: {
+    package: newFormatCatalogApp.package,
+    files: versionedApp(false).map((file) =>
+      file.path === "package.json"
+        ? {
+            ...file,
+            content: JSON.stringify({
+              ...(JSON.parse(file.content) as Record<string, unknown>),
+              name: newFormatCatalogApp.package,
+              description: newFormatCatalogApp.description,
+              executor: { title: newFormatCatalogApp.name },
+            }),
+          }
+        : file,
+    ),
+  },
+  [newFormatCatalogIndex]: { version: 1, apps: [newFormatCatalogApp] },
   [officialApps.mismatched.source]: {
     package: officialApps.mismatched.package,
     files: [

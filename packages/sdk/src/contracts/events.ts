@@ -8,7 +8,13 @@
  * subscribe and keep receiving. These operations are host-only and not mounted on the SDK HTTP API.
  */
 import { Effect, Redacted, Schema } from "effect";
-import { DeclaredEvent, EventName, EventFilterValue, type EmittedEvent } from "apps/contracts";
+import {
+  DeclaredEvent,
+  EventName,
+  EventFilterValue,
+  type DeclaredEvents,
+  type EmittedEvent,
+} from "apps/contracts";
 import { AccountId, AppId, OwnerId, StorageError, CredentialsError } from "./shared.ts";
 
 /** Deterministic subscription identity: a digest of who subscribed, where to and to what. */
@@ -287,6 +293,11 @@ export interface EventOptions {
    * the sender still decides which addresses it reaches.
    */
   readonly allowInsecureCallbacks?: boolean;
+  /**
+   * The events an app built with apps 2 or later declares, read from its app host's active
+   * deployment. Only a host with such apps on provides it; an app of today's format never reaches it.
+   */
+  readonly newFormatDeclared?: (app: AppId) => Effect.Effect<DeclaredEvents, StorageError>;
 }
 
 /** Host-only event operations. */
@@ -332,6 +343,8 @@ export interface ExecutorEvents {
     /** Every account bound to the emitting invocation. */
     readonly accounts: readonly string[];
     readonly events: readonly EmittedEvent[];
+    /** The one member these events are for: only that member's subscriptions receive them. */
+    readonly member?: string | undefined;
   }) => Effect.Effect<void, StorageError | CredentialsError>;
   /**
    * Attempt up to `maxDeliveries` due deliveries, expire lapsed subscriptions and delete finished

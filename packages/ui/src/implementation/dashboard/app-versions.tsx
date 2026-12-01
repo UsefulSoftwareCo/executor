@@ -1,3 +1,4 @@
+import { activeId } from "@executor-js/sdk";
 import { LocalTime, shortMoment } from "../components/local-time.tsx";
 import { QueryResult, useQuery } from "./context.tsx";
 import type { AppVersionsProps } from "../../contracts/dashboard.ts";
@@ -17,7 +18,7 @@ export function AppVersions<E>({
   notice,
 }: AppVersionsProps<E>) {
   const { result, refresh } = useQuery(query);
-  const isActive = version === app.activeVersion;
+  const isActive = version === activeId(app);
   return (
     <section aria-label="App versions" className="flex min-h-0 flex-1 flex-col">
       {notice}
@@ -31,7 +32,7 @@ export function AppVersions<E>({
               key={item.id}
               type="button"
               aria-pressed={item.id === version}
-              onClick={() => onVersionChange(item.id === app.activeVersion ? undefined : item.id)}
+              onClick={() => onVersionChange(item.id === activeId(app) ? undefined : item.id)}
               className={cn(
                 "block w-full rounded-md px-3 py-3 text-left transition-colors hover:bg-muted focus-visible:outline-ring",
                 item.id === version && "bg-muted",
@@ -39,7 +40,7 @@ export function AppVersions<E>({
             >
               <span className="flex items-center justify-between gap-3 text-sm font-medium">
                 Version {versions.length - index}
-                {item.id === app.activeVersion && (
+                {item.id === activeId(app) && (
                   <span className="rounded border px-1.5 py-0.5 text-[10px] font-normal">
                     Active
                   </span>

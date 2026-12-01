@@ -181,16 +181,23 @@ const workspaceClosure = (root: string, roots: ReadonlyArray<string>) =>
         .readFileString(path.join(root, directory, "package.json"))
         .pipe(Effect.flatMap(Schema.decodeUnknownEffect(Manifest)));
     const directories: Array<string> = [];
-    for (const pattern of (yield* fs
+    const workspaces = (yield* fs
       .readFileString(path.join(root, "package.json"))
-      .pipe(Effect.flatMap(Schema.decodeUnknownEffect(Workspaces)))).workspaces) {
+      .pipe(Effect.flatMap(Schema.decodeUnknownEffect(Workspaces)))).workspaces;
+    const excluded = new Set(
+      workspaces.filter((pattern) => pattern.startsWith("!")).map((pattern) => pattern.slice(1)),
+    );
+    for (const pattern of workspaces.filter((entry) => !entry.startsWith("!"))) {
       const candidates = pattern.endsWith("/*")
         ? (yield* fs.readDirectory(path.join(root, pattern.slice(0, -2)))).map(
             (name) => `${pattern.slice(0, -2)}/${name}`,
           )
         : [pattern];
       for (const directory of candidates)
-        if (yield* fs.exists(path.join(root, directory, "package.json")))
+        if (
+          !excluded.has(directory) &&
+          (yield* fs.exists(path.join(root, directory, "package.json")))
+        )
           directories.push(directory);
     }
     const byName = new Map<string, string>();

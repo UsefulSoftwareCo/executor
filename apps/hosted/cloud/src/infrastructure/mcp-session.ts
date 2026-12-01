@@ -41,6 +41,7 @@ import { ObjectRequests, objectRequest } from "./served-request.ts";
 import { interactionFaults } from "./mcp-interaction-faults.ts";
 import { mcpInteractionStore } from "./mcp-interaction-store.ts";
 import { mcpSessionStore } from "./mcp-session-store.ts";
+import { mcpAppsHost } from "./product-services.ts";
 
 const holdMillis = 30_000;
 
@@ -78,6 +79,7 @@ export const makeMcpSession = Effect.fn(function* ({
     const faults = interactionFaults(state.storage.kv);
     const firstUse = makeMcpFirstUse(state.storage);
     const handler = yield* makeHostedMcp(
+      mcpAppsHost,
       undefined,
       undefined,
       mcpSessionStore(state.storage),
@@ -124,7 +126,7 @@ export const makeMcpSession = Effect.fn(function* ({
     const http = authenticatedMcp((access, address) =>
       bound(
         access,
-        firstUse(access, dispatchHostedMcp(access, address, handler.http)).pipe(
+        firstUse(access, dispatchHostedMcp(access, address, handler.http, mcpAppsHost)).pipe(
           Effect.provideService(CurrentUserId, access.userId),
           Effect.provideService(ConcurrentStatements, { group: PgPool.grouped }),
           Effect.provideService(StatementBatch, (leaves, { outside }) =>

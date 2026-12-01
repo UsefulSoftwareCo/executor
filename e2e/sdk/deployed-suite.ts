@@ -7,10 +7,14 @@ export const runDeployedSuite = (input: {
   readonly database: "neon" | "planetscale";
   readonly name: string;
   readonly workers: number;
+  readonly noEvict: boolean;
 }) =>
   Effect.scoped(
     Effect.gen(function* () {
-      const environment = yield* startDeployment({ database: input.database });
+      const environment = yield* startDeployment({
+        database: input.database,
+        noEvict: input.noEvict,
+      });
       return yield* runSuite({
         target: "cloud",
         name: input.name,

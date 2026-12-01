@@ -120,10 +120,15 @@ const httpBackend = (
     );
   }).pipe(Effect.mapError(() => new SourceError({ reason: "git" })));
 
-export const nativeRepositories = (directory: string, git: NativeGit): RepositoryBackend => {
+export const nativeRepositories = (
+  directory: string,
+  git: NativeGit,
+  newFormat: boolean,
+): RepositoryBackend => {
   const provide = Effect.provide(NodeServices.layer);
   return gitRepositories({
     directory,
+    newFormat,
     git: (args, input, environment) => run(git, args, input, environment).pipe(provide),
     httpBackend: (environment, body) => httpBackend(git, environment, body).pipe(provide),
     createDirectory: (path) =>

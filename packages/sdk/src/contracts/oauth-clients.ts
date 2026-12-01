@@ -94,12 +94,18 @@ export type OAuthConnectOptions = typeof OAuthConnectOptions.Type;
  * Unknown clients, another owner's, and another authorization server's have the same result, as do clients
  * the host no longer lets the caller use. `client` is the ID the caller named; a client a sign-in
  * found by itself, from a grant's copy or entered credentials, is refused without its ID, so a
- * refusal never reveals a client the caller cannot list.
+ * refusal never reveals a client the caller cannot list. `clientIssuer` and `serviceIssuer` are
+ * set only when a new-format app's link names a client of the caller's own that is registered for
+ * another issuer than the provider's; the description then names both.
  */
-export const OAuthClientNotFound = UserFacingError.define({
+const OAuthClientNotFoundDefined = UserFacingError.define({
   tag: "OAuthClientNotFound",
   status: 404,
-  fields: { client: Schema.optional(OAuthClientId) },
+  fields: {
+    client: Schema.optional(OAuthClientId),
+    clientIssuer: Schema.optional(Schema.String),
+    serviceIssuer: Schema.optional(Schema.String),
+  },
   title: "OAuth client no longer available",
   description: "This OAuth client is not available for this service.",
   recovery: {
@@ -108,8 +114,30 @@ export const OAuthClientNotFound = UserFacingError.define({
       "List the OAuth clients registered for this service's authorization server (its issuer) and select one that exists. Do not reuse a removed client's ID or substitute a client registered for another authorization server.",
   },
 });
-/** Parsed OAuthClientNotFound failure. */
-export type OAuthClientNotFound = typeof OAuthClientNotFound.Type;
+const issuersDiffer = (
+  error: {
+    readonly clientIssuer?: string | undefined;
+    readonly serviceIssuer?: string | undefined;
+  },
+  otherwise: string,
+) =>
+  error.clientIssuer === undefined || error.serviceIssuer === undefined
+    ? otherwise
+    : `This OAuth client is registered for ${error.clientIssuer}, but this account's provider signs in at ${error.serviceIssuer}; they differ.`;
+const notFoundDescription = "This OAuth client is not available for this service.";
+export class OAuthClientNotFound extends OAuthClientNotFoundDefined {}
+Object.defineProperties(OAuthClientNotFound.prototype, {
+  description: {
+    get(this: OAuthClientNotFound) {
+      return issuersDiffer(this, notFoundDescription);
+    },
+  },
+  message: {
+    get(this: OAuthClientNotFound) {
+      return issuersDiffer(this, notFoundDescription);
+    },
+  },
+});
 
 /** Only clients entered by a person change; automatic ones keep what the service issued. */
 export const OAuthClientNotEditable = UserFacingError.define({

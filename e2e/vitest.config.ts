@@ -3,6 +3,7 @@ import { snapshotUpdate } from "./snapshot-updates.ts";
 import { Schema } from "effect";
 import { Target } from "./report-model.ts";
 import { filesForTarget, patternForTarget } from "./test-plan.ts";
+import { checkScheduledDigest, scheduledDigestVariable } from "./scheduled-digest.ts";
 import { hookTimeoutMs, scenarioTimeoutMs } from "./timeouts.ts";
 
 const directory = process.env.EXECUTOR_E2E_RUN;
@@ -22,6 +23,13 @@ const cloudMode = Schema.decodeUnknownSync(
     "feature-release-notes",
   ]),
 )(process.env.E2E_CLOUD_MODE);
+checkScheduledDigest(
+  process.env[scheduledDigestVariable],
+  target,
+  suite,
+  cloudMode,
+  process.env.E2E_TEST_NAME ?? "",
+);
 export default defineConfig({
   test: {
     update: snapshotUpdate(),
