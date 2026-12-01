@@ -1,3 +1,4 @@
+import { visibleAccountStatuses } from "./account-identity.ts";
 import { CurrentPolicy } from "../contracts/authorization.ts";
 import { NewFormatReturnPath } from "@executor-js/apps-host/contracts/return-path";
 import { CurrentUsage, recordUsage } from "../contracts/product-analytics.ts";
@@ -681,7 +682,14 @@ export const hostedAppUi = <R = never>(
             Effect.mapError(unavailable),
           ),
         );
-        const problems = accountProblems(current.app, resolution.accounts, new Map(found.flat()));
+        const statuses = yield* visibleAccountStatuses(found.flat().map(([, entry]) => entry)).pipe(
+          asCaller,
+        );
+        const problems = accountProblems(
+          current.app,
+          resolution.accounts,
+          new Map(statuses.map((entry) => [entry.account.id, entry])),
+        );
         return {
           accounts: resolution.accounts,
           notice:

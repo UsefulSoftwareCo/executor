@@ -1,3 +1,5 @@
+import { identityAccounts, redactAccountHealth } from "./account-identity.ts";
+import { requireRequirementAccess } from "./contributed-account-policy.ts";
 import { appsHostAgentAccounts, type AgentLink } from "@executor-js/apps-host/portable";
 import { policyPins } from "@executor-js/mcp-auth";
 import { CurrentPolicy } from "../contracts/authorization.ts";
@@ -27,7 +29,7 @@ import { BearerAuthentication, SessionAuthentication, CurrentUserId } from "../c
 import { HostedExecutor } from "../contracts/executor.ts";
 import { OrganizationForbidden } from "../contracts/organization.ts";
 import { ScheduleWakeup } from "../contracts/schedules.ts";
-import { appManagerOwner, currentOwner, usableApp } from "./access.ts";
+import { currentOwner, usableApp } from "./access.ts";
 import { connectAccount, connectionUrl } from "./accounts.ts";
 import { accountOAuthRedirectUri } from "./auth.ts";
 import { addLink, callerLinkedAccounts, lockedChange, removeLink } from "./app-accounts.ts";
@@ -48,8 +50,13 @@ const LinkRecord = Schema.Struct({
   requirement: Schema.NonEmptyString,
   account: Schema.String,
   createdAt: Schema.Date,
+  contributed: Schema.Boolean,
+  linkedBy: Schema.String,
+  linkedByName: Schema.NullOr(Schema.String),
 });
 type LinkRecord = typeof LinkRecord.Type;
+type LinkViewRecord = Pick<LinkRecord, "requirement" | "account" | "createdAt"> &
+  Partial<Pick<LinkRecord, "contributed" | "linkedBy" | "linkedByName">>;
 
 const signIn = (executor: Executor, owner: OwnerId, account: AccountId) =>
   executor.accounts
@@ -66,8 +73,9 @@ const linkViews = (
   executor: Executor,
   owner: OwnerId,
   app: AppId,
-  records: ReadonlyArray<LinkRecord>,
+  records: ReadonlyArray<LinkViewRecord>,
   identity: boolean,
+  canRemove = identity,
 ) =>
   Effect.gen(function* () {
     if (records.length === 0) return [];
@@ -78,6 +86,8 @@ const linkViews = (
       const account = accounts.get(record.account);
       return account === undefined ? [] : [{ record, account }];
     });
+    const user = yield* CurrentUserId;
+    const visible = yield* identityAccounts(present.map(({ account }) => account.id));
     const health = new Map(
       (yield* executor.accounts.listHealth({
         owner,
@@ -95,10 +105,17 @@ const linkViews = (
               account,
               createdAt: record.createdAt,
               signIn: state,
+              ...(record.linkedBy === undefined
+                ? {}
+                : { linkedBy: { id: record.linkedBy, name: record.linkedByName ?? null } }),
+              canRemove: canRemove || (record.contributed === true && record.linkedBy === user),
               ...(checks === undefined
                 ? {}
                 : {
-                    health: identity ? checks : { ...checks, info: null, infoCheckedAt: null },
+                    health:
+                      identity || (record.contributed === true && visible.has(account.id))
+                        ? checks
+                        : redactAccountHealth(checks),
                   }),
             },
           ]),
@@ -113,8 +130,13 @@ const linkViews = (
 const linkRecords = (app: AppId, subject: string | null, requirement?: string) =>
   Effect.gen(function* () {
     const sql = yield* policyDatabase;
-    return yield* sql`select l.requirement, l.account, l.created_at as "createdAt"
-      from hosted_app_account_links l
+    return yield* sql`select l.requirement, l.account, l.created_at as "createdAt",
+        l.linked_by as "linkedBy", u.name as "linkedByName",
+        coalesce(d.requirements::jsonb -> 'accounts' -> l.requirement ->> 'scope' = 'app'
+          and d.requirements::jsonb -> 'accounts' -> l.requirement ->> 'contributed' = 'true', false) as contributed
+      from hosted_app_account_links l left join "user" u on u.id = l.linked_by
+      join executor_apps a on a.id = l.app
+      left join executor_deployments d on d.id = a.active_deployment
       where l.app = ${app}
         and ${subject === null ? sql`l.subject is null` : sql`l.subject = ${subject}`}
         and ${requirement === undefined ? sql`true` : sql`l.requirement = ${requirement}`}
@@ -156,6 +178,9 @@ const requirementView = (
 ) =>
   Effect.gen(function* () {
     const required = yield* scopedRequirement(app, scope, requirement);
+    const { access } = yield* requireCurrentAppAccess(app.id, "read");
+    const canContribute =
+      scope === "user" || (required.contributed ? access.canUse : access.canManage);
     const all = yield* executor.accounts.list({ owner, provider: required.provider });
     const byId = new Map(all.map((account) => [account.id as string, account]));
     const linkedAccounts = linked.flatMap((record) => {
@@ -169,6 +194,7 @@ const requirementView = (
       scope,
       provider: required.provider,
       cardinality: required.cardinality,
+      canContribute,
       accounts: [
         ...linkedAccounts.map((account: Account) => ({ account, linked: true })),
         ...usable.map((account: Account) => ({ account, linked: false })),
@@ -220,8 +246,9 @@ const newFormatLinkViews = (
   owner: OwnerId,
   app: AppId,
   links: ReadonlyArray<AgentLink>,
+  canRemove = true,
 ) =>
-  Effect.map(linkViews(executor, owner, app, links, true), (views) =>
+  Effect.map(linkViews(executor, owner, app, links, true, canRemove), (views) =>
     views.map((view): AppAccountLink => {
       const check = links.find(
         (link) => link.requirement === view.requirement && link.account === view.account.id,
@@ -237,6 +264,7 @@ const newFormatRequirementView = (
   scope: AccountScope,
   requirement: string,
   linked: ReadonlyArray<AgentLink>,
+  canContribute: boolean,
 ) =>
   Effect.gen(function* () {
     const need = accountNeeds(app).find(
@@ -262,6 +290,7 @@ const newFormatRequirementView = (
       scope,
       provider: need.provider,
       cardinality: need.cardinality,
+      canContribute,
       accounts: [
         ...linkedAccounts.map((account: Account) => ({ account, linked: true })),
         ...usable.map((account: Account) => ({ account, linked: false })),
@@ -332,7 +361,7 @@ const newFormatLink = (
       owner: scope === "app" ? { kind: "app" } : { kind: "user", userId: user },
       requirement: params.requirement,
     })).filter((link) => link.account === params.account);
-    const [view] = yield* newFormatLinkViews(executor, owner, app.id, linked);
+    const [view] = yield* newFormatLinkViews(executor, owner, app.id, linked, true);
     if (view === undefined) return yield* new AccountNotFound({ account: params.account });
     return warning === undefined ? view : { ...view, check: warning };
   });
@@ -351,7 +380,14 @@ const savedLink = (
     const records = (yield* linkRecords(app, subject, requirement)).filter(
       (record) => record.account === account,
     );
-    const [view] = yield* linkViews(executor, owner, app, records, true);
+    const { access } = yield* requireCurrentAppAccess(app, "read");
+    const [view] = yield* linkViews(
+      executor,
+      owner,
+      app,
+      records,
+      subject !== null || access.canManage,
+    );
     if (view === undefined) return yield* new AccountNotFound({ account });
     return view;
   });
@@ -396,6 +432,7 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
               owner,
               params.app,
               yield* agentLinks(executor, app, { kind: "app" }),
+              access.canManage,
             );
           const records = yield* linkRecords(params.app, null);
           return yield* linkViews(executor, owner, params.app, records, access.canManage);
@@ -403,8 +440,9 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
       )
       .handle("appGet", ({ params }) =>
         Effect.gen(function* () {
-          const owner = yield* appManagerOwner(params.app);
+          const owner = yield* currentOwner;
           const executor = yield* Effect.flatten(HostedExecutor);
+          const { access } = yield* requireCurrentAppAccess(params.app, "read");
           const app = yield* executor.apps.get({ owner, app: params.app });
           if (isNewFormat(executor, app))
             return yield* newFormatRequirementView(
@@ -414,7 +452,10 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
               "app",
               params.requirement,
               yield* agentLinks(executor, app, { kind: "app" }, params.requirement),
+              access.canManage,
             );
+          if (!app.requirements.accounts[params.requirement]?.contributed)
+            yield* requireCurrentAppAccess(params.app, "manage");
           const linked = yield* linkRecords(params.app, null, params.requirement);
           return yield* requirementView(executor, owner, app, "app", params.requirement, linked);
         }),
@@ -422,16 +463,17 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
       .handle("appLink", ({ params }) =>
         Effect.gen(function* () {
           const user = yield* caller;
-          const owner = yield* appManagerOwner(params.app);
+          const owner = yield* currentOwner;
           const executor = yield* Effect.flatten(HostedExecutor);
           const app = yield* executor.apps.get({ owner, app: params.app });
-          yield* requireAccountOwner(params.account);
           if (isNewFormat(executor, app))
             return yield* newFormatLink(executor, owner, app, "app", user, params);
+          yield* requireRequirementAccess({ ...params, scope: "app" });
+          yield* requireAccountOwner(params.account);
           yield* executor.accounts.get({ owner, account: params.account });
           const changed = yield* lockedChange(
             executor,
-            { app: params.app, access: "manage", account: params.account },
+            { ...params, access: "contribute" },
             (sql) =>
               addLink(sql, executor.webhooks, {
                 app: params.app,
@@ -454,21 +496,18 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
       )
       .handle("appUnlink", ({ params }) =>
         Effect.gen(function* () {
-          const owner = yield* appManagerOwner(params.app);
+          const owner = yield* currentOwner;
           const executor = yield* Effect.flatten(HostedExecutor);
           const app = yield* executor.apps.get({ owner, app: params.app });
           if (isNewFormat(executor, app))
             return yield* newFormatUnlink(executor, app, { kind: "app" }, params);
-          const removed = yield* lockedChange(
-            executor,
-            { app: params.app, access: "manage" },
-            (sql) =>
-              removeLink(sql, executor.webhooks, {
-                app: params.app,
-                requirement: params.requirement,
-                account: params.account,
-                subject: null,
-              }),
+          const removed = yield* lockedChange(executor, { ...params, access: "remove" }, (sql) =>
+            removeLink(sql, executor.webhooks, {
+              app: params.app,
+              requirement: params.requirement,
+              account: params.account,
+              subject: null,
+            }),
           );
           if (!removed) return yield* new AccountNotFound({ account: params.account });
           yield* wake;
@@ -520,6 +559,7 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
                   params.requirement,
                 ),
               ),
+              true,
             );
           const linked = yield* userLinkRecords(params.app, params.requirement);
           return yield* requirementView(executor, owner, app, "user", params.requirement, linked);
