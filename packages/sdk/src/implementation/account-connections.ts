@@ -8,6 +8,7 @@ import {
 } from "../contracts/account-connection.ts";
 import { Account } from "../contracts/account.ts";
 import { AccountSelectionInvalid } from "../contracts/apps.ts";
+import { InteractiveReconnectUnsupported } from "../contracts/interactive-errors.ts";
 import { AuthMethodInvalid, Provider, ProviderNotFound } from "../contracts/provider.ts";
 import { StorageError, AccountConnectionId } from "../contracts/shared.ts";
 import { StoredConnectionTarget, type Credentials } from "../contracts/storage.ts";
@@ -22,7 +23,9 @@ import {
   savedAfterCheck,
   wantsCheck,
   lockConnection,
+  savingConnection,
 } from "./connection-state.ts";
+import { interactiveBinding } from "./interactive-state.ts";
 import {
   captureConnectionTarget,
   requireTargetProvider,
@@ -92,11 +95,21 @@ export const makeAccountConnections = (
     get,
     create: (input: typeof CreateAccountConnection.Type) =>
       Effect.gen(function* () {
+        const reconnect =
+          input.account === undefined
+            ? undefined
+            : yield* ownedAccount(db, { account: input.account, owner: input.owner });
+        if (
+          reconnect !== undefined &&
+          (yield* interactiveBinding(db, { account: reconnect.id, owner: reconnect.owner })) !==
+            undefined
+        )
+          return yield* new InteractiveReconnectUnsupported({ account: reconnect.id });
         const destination = yield* captureConnectionTarget(db, input, lifecycle?.newFormatAccounts);
         const resolved = yield* provider(destination.provider);
         let reconnectAccount: Account | null = null;
-        if (input.account !== undefined) {
-          const account = yield* ownedAccount(db, { account: input.account, owner: input.owner });
+        if (reconnect !== undefined) {
+          const account = reconnect;
           if (account.provider !== resolved.id)
             return yield* new AccountSelectionInvalid({
               app: input.target.app,
@@ -156,48 +169,52 @@ export const makeAccountConnections = (
     submit: (input: typeof SubmitAccountConnection.Type) =>
       savedAfterCheck(
         (check, checked) =>
-          transaction(db, (tx) =>
-            Effect.gen(function* () {
-              const saved = yield* lockConnection(tx, input, crypto);
-              if (saved.state.status === "completed") return saved.state.account;
-              const row = yield* requireOpen(input, saved);
-              if (!checked && wantsCheck(lifecycle?.newFormatAccounts, row)) return needsCheck;
-              yield* requireTargetProvider(tx, row, lifecycle?.newFormatAccounts);
-              const accounts = makeAccounts(tx, credentials, crypto, lifecycle);
-              let account;
-              if (row.reconnectAccount !== null) {
-                const existing = yield* accounts.get({
-                  account: row.reconnectAccount,
-                  owner: row.owner,
-                });
-                if (existing.method !== input.method)
-                  return yield* new AuthMethodInvalid({
+          savingConnection(
+            lifecycle,
+            input.connection,
+            transaction(db, (tx) =>
+              Effect.gen(function* () {
+                const saved = yield* lockConnection(tx, input, crypto);
+                if (saved.state.status === "completed") return saved.state.account;
+                const row = yield* requireOpen(input, saved);
+                if (!checked && wantsCheck(lifecycle?.newFormatAccounts, row)) return needsCheck;
+                yield* requireTargetProvider(tx, row, lifecycle?.newFormatAccounts);
+                const accounts = makeAccounts(tx, credentials, crypto, lifecycle);
+                let account;
+                if (row.reconnectAccount !== null) {
+                  const existing = yield* accounts.get({
+                    account: row.reconnectAccount,
+                    owner: row.owner,
+                  });
+                  if (existing.method !== input.method)
+                    return yield* new AuthMethodInvalid({
+                      provider: row.provider,
+                      method: input.method,
+                    });
+                  account = yield* accounts.replaceCredentials({
+                    account: existing.id,
+                    owner: row.owner,
+                    fields: input.fields,
+                  });
+                } else
+                  account = yield* accounts.add({
+                    owner: row.owner,
                     provider: row.provider,
                     method: input.method,
+                    ...(input.label === undefined ? {} : { label: input.label }),
+                    fields: input.fields,
                   });
-                account = yield* accounts.replaceCredentials({
-                  account: existing.id,
-                  owner: row.owner,
-                  fields: input.fields,
-                });
-              } else
-                account = yield* accounts.add({
-                  owner: row.owner,
-                  provider: row.provider,
-                  method: input.method,
-                  ...(input.label === undefined ? {} : { label: input.label }),
-                  fields: input.fields,
-                });
-              if (lifecycle)
-                yield* lifecycle.connectionCompleting({
-                  id: row.id,
-                  owner: row.owner,
-                  reconnectAccount: row.reconnectAccount,
-                  target: { app: row.target.app, requirement: row.target.requirement },
-                });
-              yield* finishConnection(tx, row, account, lifecycle, check);
-              return account;
-            }),
+                if (lifecycle)
+                  yield* lifecycle.connectionCompleting({
+                    id: row.id,
+                    owner: row.owner,
+                    reconnectAccount: row.reconnectAccount,
+                    target: { app: row.target.app, requirement: row.target.requirement },
+                  });
+                yield* finishConnection(tx, row, account, lifecycle, { check });
+                return account;
+              }),
+            ),
           ),
         checkBeforeLink(
           db,

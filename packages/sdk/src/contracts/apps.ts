@@ -25,6 +25,7 @@ import {
 } from "./source.ts";
 import { PublicationReference, RegistryError } from "./registry.ts";
 import { MarkdownUnavailable } from "./markdown.ts";
+import { InteractiveRetirementBusy, InteractiveRetirementFailed } from "./interactive-errors.ts";
 import {
   AppVersionChanged,
   Version,
@@ -1069,7 +1070,14 @@ export const AppsGroup = HttpApiGroup.make("apps")
       params: appParams,
       query: ownerQuery,
       success: Schema.Struct({ app: AppId }),
-      error: [StorageError, AppWebhooksActive, AppWorkflowsActive, NewFormatAppsOff],
+      error: [
+        StorageError,
+        InteractiveRetirementBusy,
+        InteractiveRetirementFailed,
+        AppWebhooksActive,
+        AppWorkflowsActive,
+        NewFormatAppsOff,
+      ],
     }).annotate(
       OpenApi.Description,
       "Delete one app, its schedules and its webhook sources. Saved accounts, retained versions and other copies are kept. Repeating removal is safe.",

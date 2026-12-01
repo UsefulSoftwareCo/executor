@@ -9,6 +9,8 @@ import {
   ActivatedApp,
   AppWorkflowsActive,
   DeployLimitReached,
+  InteractiveRetirementBusy,
+  InteractiveRetirementFailed,
   NewFormatAppsOff,
 } from "@executor-js/sdk/core";
 import { AppWebhooksActive } from "@executor-js/sdk/core";
@@ -143,6 +145,8 @@ export const HostedApps = HttpApiGroup.make("apps")
       success: Schema.Struct({ app: AppId }),
       error: [
         StorageError,
+        InteractiveRetirementBusy,
+        InteractiveRetirementFailed,
         AppWebhooksActive,
         AppWorkflowsActive,
         NewFormatAppsOff,

@@ -15,6 +15,9 @@ import { AccountChoiceUnsupported, ToolKind, ToolKindMismatch } from "@executor-
 import {
   AppWorkflowsActive,
   AccountWorkflowsActive,
+  InteractiveReconnectUnsupported,
+  InteractiveRetirementBusy,
+  InteractiveRetirementFailed,
   NewFormatAppsOff,
 } from "@executor-js/sdk/core";
 import { DashboardSchedules } from "./schedules.ts";
@@ -234,12 +237,20 @@ export const AppAccountRequirement = Schema.Struct({
 });
 export type AppAccountRequirement = typeof AppAccountRequirement.Type;
 const linkErrors = [StorageError, AppNotFound, AccountNotFound, RequirementMismatch] as const;
-const linkChangeErrors = [...linkErrors, AppAccountLinksBlocked] as const;
+const linkChangeErrors = [
+  ...linkErrors,
+  AppAccountLinksBlocked,
+  InteractiveRetirementBusy,
+  InteractiveRetirementFailed,
+] as const;
 
 export const AppAccountTarget = Schema.Struct({
   account: Schema.optional(AccountId),
 });
 const appConnectionErrors = [
+  InteractiveRetirementBusy,
+  InteractiveRetirementFailed,
+  InteractiveReconnectUnsupported,
   StorageError,
   CredentialsError,
   ProviderNotFound,
@@ -566,6 +577,9 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
         params: { app: AppId },
         success: Schema.Struct({ app: AppId }),
         error: [
+          InteractiveRetirementBusy,
+          InteractiveRetirementFailed,
+          InteractiveReconnectUnsupported,
           StorageError,
           AppWebhooksActive,
           AppWorkflowsActive,
@@ -789,6 +803,8 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
           AccountWebhooksActive,
           AccountWorkflowsActive,
           AccountManagementBlocked,
+          InteractiveRetirementBusy,
+          InteractiveRetirementFailed,
         ],
       }),
     )
@@ -811,6 +827,8 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
         success: Account,
         error: [
           StorageError,
+          InteractiveRetirementBusy,
+          InteractiveRetirementFailed,
           CredentialsError,
           ProviderNotFound,
           AccountNotFound,

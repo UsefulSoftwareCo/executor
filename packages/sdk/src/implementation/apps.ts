@@ -2,7 +2,7 @@ import type { AppBeforeWrite, ResourceLifecycle } from "../contracts/executor.ts
 import { AppWorkflowsActive, type PlainApp } from "../contracts/apps.ts";
 import { AppWebhooksActive } from "../contracts/apps.ts";
 import { appSlug } from "../contracts/app-slug.ts";
-import { Clock, Effect, Schema, Struct } from "effect";
+import { Clock, Context, Effect, Schema, Struct } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import { SqlError } from "effect/sql";
 import {
@@ -72,6 +72,49 @@ import {
 } from "./public-files.ts";
 
 type DeployInput = NonNullable<Parameters<Executor["apps"]["deploy"]>[0]>;
+
+export const AppFileReleaseDeferred = Context.Reference<boolean>(
+  "executor/AppFileReleaseDeferred",
+  { defaultValue: () => false },
+);
+
+export const releaseRemovedAppFiles = (blobs: BlobStorage, code: AppCodeId) =>
+  releasePublicFiles(blobs, code).pipe(
+    Effect.catch(() =>
+      Effect.logWarning("Releasing a removed app's public files failed", { code }),
+    ),
+  );
+
+const assertAppRemovalAllowed = (tx: Query, app: AppId) =>
+  Effect.gen(function* () {
+    const live = yield* query(() =>
+      tx.findFirst("webhooks", {
+        where: (b) => b.and(b("app", "=", app), b("status", "!=", "stopped")),
+      }),
+    );
+    if (live !== null) return yield* new AppWebhooksActive({ app });
+    const run = yield* query(() =>
+      tx.findFirst("workflowRuns", {
+        where: (b) =>
+          b.and(b("app", "=", app), b.or(b("status", "=", "queued"), b("status", "=", "running"))),
+      }),
+    );
+    if (run !== null) return yield* new AppWorkflowsActive({ app });
+  });
+
+export const checkAppRemoval = (db: Query, input: Parameters<Executor["apps"]["remove"]>[0]) =>
+  transaction(db, (tx) =>
+    Effect.gen(function* () {
+      const app = yield* storedApp(tx, input).pipe(
+        Effect.catchTag("AppNotFound", () => Effect.succeed(undefined)),
+      );
+      if (app !== undefined) {
+        yield* lockApp(tx, input);
+        yield* assertAppRemovalAllowed(tx, app.id);
+      }
+      return app;
+    }),
+  ).pipe(Effect.catchTag("AppNotFound", () => Effect.succeed(undefined)));
 
 export const versionBuildFailed = (owner: OwnerId, name: string, error: RuntimeBuildFailed) => {
   const { stage, dependency, location } = error;
@@ -719,10 +762,8 @@ export const makeApps = (
       Effect.tap(({ code }) =>
         code === null
           ? Effect.void
-          : releasePublicFiles(blobs, code).pipe(
-              Effect.catch(() =>
-                Effect.logWarning("Releasing a removed app's public files failed", { code }),
-              ),
+          : Effect.flatMap(AppFileReleaseDeferred, (deferred) =>
+              deferred ? Effect.void : releaseRemovedAppFiles(blobs, code),
             ),
       ),
       Effect.map(({ app }) => ({ app })),
