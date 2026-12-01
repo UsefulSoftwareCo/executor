@@ -1,6 +1,9 @@
 import * as Cloudflare from "alchemy/Cloudflare";
 import { RuntimeContext } from "alchemy";
-import { AppUiAddressInvalid } from "@executor-js/hosted-server/app-ui/contracts";
+import {
+  appUiAddressScheme,
+  AppUiAddressInvalid,
+} from "@executor-js/hosted-server/app-ui/contracts";
 import { OrganizationId, OrganizationSlug } from "@executor-js/hosted-server/organization";
 import { UiFailed } from "apps/ui/contracts";
 import { Cause, Clock, Effect, Predicate, Redacted, Schema } from "effect";
@@ -84,6 +87,13 @@ export const appDomainControl =
     );
 
 export const cloudAppDomains = Effect.gen(function* () {
+  if ((yield* appUiAddressScheme.pipe(Effect.orDie)) === "opaque")
+    return {
+      status: (_team: typeof Team.Type) => Effect.succeed("ready" as const),
+      control: (_operation: "resume" | "drain") =>
+        Effect.succeed(HttpServerResponse.empty({ status: 404 })),
+      heartbeat: Effect.succeed(jobCompleted),
+    };
   const coordinator = yield* AppDomainCoordinator.from(AppDomainController);
   const base = yield* cloudAppUiBase.pipe(Effect.orDie);
   const suffix =

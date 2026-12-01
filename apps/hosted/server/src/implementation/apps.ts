@@ -2,6 +2,7 @@ import { sourceDisplay, sourceDisplayFile } from "@executor-js/app-management/so
 import { newFormatDeployFacts, shownApp } from "@executor-js/sdk/core";
 import { requireAppAccess } from "./resource-policy.ts";
 import { CatalogImportFailed, deployedCopy, type CustomAppInput } from "@executor-js/catalog";
+import { appUiIndicator } from "./app-ui.ts";
 import {
   scopeGeneratedPackage,
   type AppId,
@@ -83,7 +84,8 @@ export const getApp = (owner: OwnerId, input: { readonly app: AppId }) =>
   Effect.gen(function* () {
     const executor = yield* Effect.flatten(HostedExecutor);
     yield* requireAppAccess(input.app, "read");
-    return yield* shownApp(executor, { ...input, owner });
+    const app = yield* shownApp(executor, { ...input, owner });
+    return yield* appUiIndicator(app);
   });
 export const appVersions = (owner: OwnerId, app: AppId) =>
   Effect.gen(function* () {

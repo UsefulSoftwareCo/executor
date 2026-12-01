@@ -43,7 +43,12 @@ import {
   ProductAnalytics,
 } from "@executor-js/hosted-server";
 import { recordRequestRejections, requestTiming } from "@executor-js/telemetry/http";
-import { appAddresses, hostedAppUi } from "@executor-js/hosted-server/app-ui";
+import {
+  appUiAddressScheme,
+  appUiEmbedded,
+  appAddresses,
+  hostedAppUi,
+} from "@executor-js/hosted-server/app-ui";
 import { appSignInCallbackPath } from "apps/ui/auth";
 import {
   AppUiApi,
@@ -133,7 +138,12 @@ export const selfHostRouteMap = <DashboardE, DashboardR>(options: {
       origin: auth.origin,
       oauthRedirectUri: Option.getOrUndefined((yield* authSettings).oauthRedirectUri),
     });
-    const addresses = appAddresses(auth.origin, yield* appUiBaseUrl(auth.origin));
+    const addresses = appAddresses(
+      auth.origin,
+      yield* appUiBaseUrl(auth.origin),
+      yield* appUiAddressScheme,
+      yield* appUiEmbedded,
+    );
     const executor = yield* Effect.flatten(HostedExecutor).pipe(Effect.provide(executorServices));
     const appUi = hostedAppUi(addresses, undefined, options.appsHost?.ui(executor));
     const appView = Layer.succeed(
@@ -321,7 +331,7 @@ export const selfHostRouteMap = <DashboardE, DashboardR>(options: {
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest;
           if (Option.isSome(addresses.fromHost(request.headers.host)))
-            return yield* observed(apps.pipe(requestTiming));
+            return yield* observed(appUi.frameResponse(apps).pipe(requestTiming));
           if (addresses.ownsHost(request.headers.host)) return notFound;
           return yield* observed(product);
         }).pipe(recordRequestRejections),

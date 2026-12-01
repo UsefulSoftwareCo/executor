@@ -57,7 +57,12 @@ import { RenameApp } from "@executor-js/ui/dashboard/rename-app";
 import { CopyApp } from "@executor-js/ui/dashboard/copy-app";
 import { PublishApp } from "@executor-js/ui/dashboard/publish-app";
 import { AppSettings } from "@executor-js/ui/dashboard/app-settings";
-import { AppDetailLayout, newFormatSections } from "@executor-js/ui/dashboard/app-detail";
+import { AppScreen, NoAppScreen } from "./app-screen.tsx";
+import {
+  AppDetailLayout,
+  appScreenTab,
+  newFormatSections,
+} from "@executor-js/ui/dashboard/app-detail";
 import { AppRuns, AppRunsPreview, type RunDetailView } from "@executor-js/ui/dashboard/app-runs";
 import { AppCalls } from "@executor-js/ui/dashboard/app-calls";
 import { AppSetupNotice } from "@executor-js/ui/dashboard/app-setup-notice";
@@ -372,7 +377,7 @@ export function AppDetailPage({
     appsHost && newFormat ? appHostFactsAtom({ organization, app: appId }) : todaysFormat,
   );
   const nextFormat = Option.isSome(facts.data) && facts.data.value.format === "next";
-  const selectedView =
+  const defaultView =
     nextFormat || (requestedView !== "runs" && requestedView !== "calls")
       ? requestedView
       : "overview";
@@ -380,6 +385,19 @@ export function AppDetailPage({
   const access = Option.getOrUndefined(authority.data);
   const canManage = access?.canManage === true,
     canUse = access?.canUse === true;
+  const screenTab = appScreenTab(app, access, {
+    app: AsyncResult.isFailure(query.result),
+    access: AsyncResult.isFailure(authority.result),
+  });
+  const screenApp = screenTab === "present" ? app : undefined;
+  const selectedView: AppView | undefined =
+    view === undefined && tool === undefined
+      ? screenTab === "present"
+        ? "app"
+        : screenTab === "pending"
+          ? undefined
+          : defaultView
+      : defaultView;
   const accessPendingReason = AsyncResult.isFailure(authority.result)
     ? "App access could not be checked. Retry the access request."
     : "Checking app access…";
@@ -430,6 +448,7 @@ export function AppDetailPage({
       view={selectedView}
       {...(nextFormat ? { shown: newFormatSections } : {})}
       canInspectSource={canManage}
+      appScreen={screenTab}
       sourceDisabledReason={sourceReason}
       back={
         <Link
@@ -468,10 +487,37 @@ export function AppDetailPage({
         )
       }
     >
+      <div className={selectedView === "app" ? "flex min-h-0 flex-1" : "hidden"}>
+        {screenApp !== undefined ? (
+          <AppScreen app={screenApp} active={selectedView === "app"} />
+        ) : selectedView === "app" ? (
+          <QueryResult
+            result={allResults({ access: authority.result, current: query.result })}
+            Failure={HostedFailure}
+            retry={() => {
+              authority.refresh();
+              query.refresh();
+            }}
+            pending={pending}
+          >
+            {() =>
+              canUse ? (
+                <NoAppScreen />
+              ) : (
+                <p className="p-5 text-sm text-muted-foreground">
+                  This app is not shared with you. You can manage its settings.
+                </p>
+              )
+            }
+          </QueryResult>
+        ) : null}
+      </div>
       {needsSetup !== null && (
         <AppSetupNotice message={needsSetup.message} settings={needsSetup.settings} />
       )}
-      {appWideViews.has(selectedView) || !canUse ? (
+      {selectedView === undefined ? (
+        pending
+      ) : selectedView !== "app" && (appWideViews.has(selectedView) || !canUse) ? (
         <QueryResult
           result={allResults({ access: authority.result, current: query.result })}
           Failure={HostedFailure}
@@ -569,7 +615,7 @@ export function AppDetailPage({
             );
           }}
         </QueryResult>
-      ) : (
+      ) : selectedView !== "app" ? (
         <QueryResult
           result={allResults({
             access: authority.result,
@@ -761,7 +807,7 @@ export function AppDetailPage({
             );
           }}
         </QueryResult>
-      )}
+      ) : null}
     </AppDetailLayout>
   );
 }

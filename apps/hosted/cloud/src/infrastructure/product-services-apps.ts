@@ -8,6 +8,7 @@ import {
   type McpBackendExtender,
 } from "@executor-js/hosted-server";
 import { appAddresses } from "@executor-js/hosted-server/app-ui";
+import { appUiAddressScheme, appUiEmbedded } from "@executor-js/hosted-server/app-ui/contracts";
 import { AppId, StorageError, type MarkdownReader, type VersionId } from "@executor-js/sdk/core";
 import { Digest, SecureRandom } from "effect/crypto";
 import { RuntimeContext } from "alchemy";
@@ -105,7 +106,12 @@ export const cloudProductServices = Effect.fn(function* (
     return yield* todaysProductServices(databases, sources, markdown);
   const bindings = yield* appsHostBindings;
   const base = yield* cloudAppUiBase.pipe(Effect.orDie);
-  const addresses = appAddresses((yield* cloudHosts.pipe(Effect.orDie)).browser, base);
+  const addresses = appAddresses(
+    (yield* cloudHosts.pipe(Effect.orDie)).browser,
+    base,
+    yield* appUiAddressScheme.pipe(Effect.orDie),
+    yield* appUiEmbedded.pipe(Effect.orDie),
+  );
   const addressStatusOf = yield* cloudAddressStatus(environment.AppDomainCoordinator, base);
   const settingsKey = yield* cloudSettingsKey(environment.APPS_SETTINGS_KEY);
   const { accountsFor, accountsIn } = cloudAccountsPerExecution({
