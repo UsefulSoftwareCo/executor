@@ -50,3 +50,14 @@ export const expectNoRepeatAdvice = (text: string, label?: string) => {
   expect(text, label).not.toMatch(ranClaims);
   expect(operative(text), label).not.toMatch(callAgain);
 };
+
+export const mcpSummary = (failure: {
+  readonly code: string;
+  readonly status: number;
+  readonly message: string;
+  readonly recovery?: { readonly action: string } | undefined;
+  readonly retryable?: boolean | undefined;
+  readonly phase?: string | undefined;
+  readonly reference?: string | undefined;
+}) =>
+  `${failure.code} (HTTP ${failure.status}): ${failure.message}${failure.recovery === undefined ? "" : ` Recovery: ${failure.recovery.action}`}${failure.retryable === undefined ? "" : ` Retryable (unchanged call): ${failure.retryable ? "yes" : "no"}.`}${failure.phase === undefined ? "" : ` Phase: ${failure.phase}.`}${failure.reference === undefined ? "" : ` Reference: ${failure.reference}.`}`;

@@ -1,4 +1,5 @@
 import { AccountConnectionDialog } from "@executor-js/hosted-web/pages/connection-dialog";
+import { connectionReturnPath } from "@executor-js/hosted-web/contracts/apps-host";
 import { createFileRoute } from "@tanstack/react-router";
 import { AppDetailPage, appDetailPageReads } from "@executor-js/hosted-web/pages/app-detail";
 import { OpenAppAction } from "@executor-js/hosted-web/pages/app-sign-in";
@@ -22,10 +23,12 @@ function AppPage() {
         view={view}
         tool={tool}
         openApp={(app) => <OpenAppAction app={app} />}
+        appsHost
       />
       <AccountConnectionDialog
         connectionId={connection}
         client={client}
+        returnPath={connectionReturnPath}
         onClose={() => {
           void navigate({ search: { view, tool }, replace: true });
         }}

@@ -36,6 +36,7 @@ const Rejected = Schema.Struct({
     error: Schema.Struct({
       response: Schema.Struct({
         code: Schema.String,
+        status: Schema.Number,
         message: Schema.String,
         recovery: Schema.Struct({ action: Schema.String }),
       }),
@@ -184,19 +185,22 @@ return { found, described: await tools.search.describe({ paths: found.items.map(
           { concurrency: 3 },
         );
         yield* evidence.json("framework-input-problems.json", misshaped);
-        expect(misshaped.map(({ code, message }) => ({ code, message }))).toEqual([
+        expect(misshaped.map(({ code, status, message }) => ({ code, status, message }))).toEqual([
           {
             code: "InputInvalid",
+            status: 422,
             message:
               "Input failed validation: input.query: Expected object {text?, offset?, version?, digest?}",
           },
           {
             code: "InputInvalid",
+            status: 422,
             message:
               'Input failed validation: input.query: Unexpected key "query". Expected object {text?, offset?, version?, digest?}',
           },
           {
             code: "InputInvalid",
+            status: 422,
             message:
               'Input failed validation: input: Unexpected key "path". Expected object {} with no keys',
           },
@@ -436,6 +440,42 @@ return { found, described: await tools.search.describe({ paths: found.items.map(
           described.find((item) => item.symbol === "apps.query")?.types.map((type) => type.symbol),
         ).toContain("apps.QueryContext");
       }).pipe(Effect.provide(Layer.mergeAll(McpOAuth.layer, McpClient.layer))),
+    ),
+  );
+  it.effect(scenarios.frameworkNewFormat.title, (context) =>
+    withHostedCase(
+      context,
+      Effect.gen(function* () {
+        const api = yield* Api,
+          actors = yield* Actors;
+        const appsNext = { version: "2.0.0-next.4" };
+        const describe = (query: Record<string, string>) =>
+          api.request(
+            actors.owner,
+            "GET",
+            `/api/organizations/${actors.organization.id}/framework/describe?${new URLSearchParams(query)}`,
+          );
+        const today = yield* describe({ symbol: "apps.defineApp" }).pipe(
+          Effect.flatMap((response) => body(Described, response)),
+        );
+        expect(today.entry?.symbol).toBe("apps.defineApp");
+        const asked = yield* describe({
+          symbol: "apps.Session.current",
+          version: appsNext.version,
+        });
+        if (process.env.E2E_APPS_PLATFORM === "off") {
+          expect(asked.status).toBe(409);
+          return;
+        }
+        const found = yield* body(Described, asked);
+        expect(found.entry).toMatchObject({
+          symbol: "apps.Session.current",
+          docs: "identity.md",
+          examples: ["template"],
+        });
+        expect(found.types.map((type) => type.symbol)).toContain("apps.Session.Session");
+        expect(found.examples.map((example) => example.id)).toEqual(["template"]);
+      }),
     ),
   );
 });

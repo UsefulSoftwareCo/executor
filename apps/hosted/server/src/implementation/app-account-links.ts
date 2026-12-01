@@ -1,4 +1,8 @@
+import { appsHostAgentAccounts, type AgentLink } from "@executor-js/apps-host/portable";
+import { policyPins } from "@executor-js/mcp-auth";
+import { CurrentPolicy } from "../contracts/authorization.ts";
 import {
+  accountNeeds,
   AccountNotFound,
   StorageError,
   StorageHost,
@@ -6,7 +10,7 @@ import {
   type AccountId,
   type AccountScope,
   type App,
-  type AppId,
+  AppId,
   type Executor,
   type OwnerId,
 } from "@executor-js/sdk/core";
@@ -172,6 +176,167 @@ const requirementView = (
     } satisfies AppAccountRequirement;
   });
 
+const isNewFormat = (executor: Executor, app: App) =>
+  appsHostAgentAccounts(executor) !== undefined &&
+  (app.accounts !== undefined || app.hostDeployment !== undefined);
+
+const agentLinks = (
+  executor: Executor,
+  app: App,
+  owner: { readonly kind: "app" } | { readonly kind: "user"; readonly userId: string },
+  requirement?: string,
+) => {
+  const links = appsHostAgentAccounts(executor);
+  return links === undefined
+    ? Effect.fail(new StorageError())
+    : links.links({ app: app.id, owner, requirement });
+};
+
+const stillUsable = (
+  executor: Executor,
+  owner: OwnerId,
+  app: string,
+  links: ReadonlyArray<AgentLink>,
+) =>
+  Effect.gen(function* () {
+    if (links.length === 0) return links;
+    const wanted = new Set(links.map((link) => link.account));
+    const usable = new Set(
+      (yield* visibleAccounts(
+        (yield* executor.accounts.list({ owner })).filter((account) => wanted.has(account.id)),
+      )).map((account) => account.id as string),
+    );
+    const policy = yield* CurrentPolicy;
+    const pinned = links[0] === undefined ? undefined : policyPins(policy, "", AppId.make(app));
+    return links.filter(
+      (link) =>
+        usable.has(link.account) &&
+        (pinned === undefined || pinned.accounts.includes(link.account)),
+    );
+  });
+
+const newFormatLinkViews = (
+  executor: Executor,
+  owner: OwnerId,
+  app: AppId,
+  links: ReadonlyArray<AgentLink>,
+) =>
+  Effect.map(linkViews(executor, owner, app, links, true), (views) =>
+    views.map((view): AppAccountLink => {
+      const check = links.find(
+        (link) => link.requirement === view.requirement && link.account === view.account.id,
+      )?.check;
+      return check === undefined ? view : { ...view, check };
+    }),
+  );
+
+const newFormatRequirementView = (
+  executor: Executor,
+  owner: OwnerId,
+  app: App,
+  scope: AccountScope,
+  requirement: string,
+  linked: ReadonlyArray<AgentLink>,
+) =>
+  Effect.gen(function* () {
+    const need = accountNeeds(app).find(
+      (entry) => entry.name === requirement && entry.scope === scope,
+    );
+    if (need === undefined)
+      return yield* new RequirementMismatch({
+        app: app.id,
+        requirement,
+        scope,
+        reason: "requirement",
+      });
+    const all = yield* executor.accounts.list({ owner, provider: need.provider });
+    const byId = new Map(all.map((account) => [account.id as string, account]));
+    const linkedAccounts = linked.flatMap((record) => {
+      const account = byId.get(record.account);
+      return account === undefined ? [] : [account];
+    });
+    const linkedIds = new Set(linkedAccounts.map((account) => account.id));
+    const usable = (yield* visibleAccounts(all)).filter((account) => !linkedIds.has(account.id));
+    return {
+      requirement,
+      scope,
+      provider: need.provider,
+      cardinality: need.cardinality,
+      accounts: [
+        ...linkedAccounts.map((account: Account) => ({ account, linked: true })),
+        ...usable.map((account: Account) => ({ account, linked: false })),
+      ],
+    } satisfies AppAccountRequirement;
+  });
+
+const newFormatUnlink = (
+  executor: Executor,
+  app: App,
+  owner: { readonly kind: "app" } | { readonly kind: "user"; readonly userId: string },
+  params: { readonly requirement: string; readonly account: AccountId },
+) =>
+  Effect.gen(function* () {
+    const links = appsHostAgentAccounts(executor);
+    if (links === undefined) return yield* new StorageError();
+    const removed = yield* links.unlink({
+      app: app.id,
+      owner,
+      requirement: params.requirement,
+      account: params.account,
+    });
+    if (!removed) return yield* new AccountNotFound({ account: params.account });
+    return { requirement: params.requirement, account: params.account };
+  });
+
+const newFormatLink = (
+  executor: Executor,
+  owner: OwnerId,
+  app: App,
+  scope: AccountScope,
+  user: string,
+  params: { readonly requirement: string; readonly account: AccountId },
+) =>
+  Effect.gen(function* () {
+    const links = appsHostAgentAccounts(executor);
+    if (links === undefined) return yield* new StorageError();
+    const need = accountNeeds(app).find(
+      (entry) => entry.name === params.requirement && entry.scope === scope,
+    );
+    if (need === undefined)
+      return yield* new RequirementMismatch({
+        app: app.id,
+        requirement: params.requirement,
+        scope,
+        reason: "requirement",
+      });
+    const account = yield* executor.accounts.get({ owner, account: params.account });
+    if (account.provider !== need.provider)
+      return yield* new RequirementMismatch({
+        app: app.id,
+        requirement: params.requirement,
+        scope,
+        reason: "provider",
+      });
+    const warning = yield* links
+      .link({
+        app: { id: app.id, owner: app.owner },
+        requirement: params.requirement,
+        account: params.account,
+        subject: user,
+      })
+      .pipe(
+        Effect.catchTag("AccountConnectionRefused", () => Effect.fail(new OrganizationForbidden())),
+      );
+    const linked = (yield* links.links({
+      app: app.id,
+      owner: scope === "app" ? { kind: "app" } : { kind: "user", userId: user },
+      requirement: params.requirement,
+    })).filter((link) => link.account === params.account);
+    const [view] = yield* newFormatLinkViews(executor, owner, app.id, linked);
+    if (view === undefined) return yield* new AccountNotFound({ account: params.account });
+    return warning === undefined ? view : { ...view, check: warning };
+  });
+
 const wake = Effect.flatten(ScheduleWakeup);
 
 const savedLink = (
@@ -224,7 +389,14 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
           const owner = yield* currentOwner;
           const executor = yield* Effect.flatten(HostedExecutor);
           const { access } = yield* requireCurrentAppAccess(params.app, "read");
-          yield* executor.apps.get({ owner, app: params.app });
+          const app = yield* executor.apps.get({ owner, app: params.app });
+          if (isNewFormat(executor, app))
+            return yield* newFormatLinkViews(
+              executor,
+              owner,
+              params.app,
+              yield* agentLinks(executor, app, { kind: "app" }),
+            );
           const records = yield* linkRecords(params.app, null);
           return yield* linkViews(executor, owner, params.app, records, access.canManage);
         }),
@@ -234,6 +406,15 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
           const owner = yield* appManagerOwner(params.app);
           const executor = yield* Effect.flatten(HostedExecutor);
           const app = yield* executor.apps.get({ owner, app: params.app });
+          if (isNewFormat(executor, app))
+            return yield* newFormatRequirementView(
+              executor,
+              owner,
+              app,
+              "app",
+              params.requirement,
+              yield* agentLinks(executor, app, { kind: "app" }, params.requirement),
+            );
           const linked = yield* linkRecords(params.app, null, params.requirement);
           return yield* requirementView(executor, owner, app, "app", params.requirement, linked);
         }),
@@ -243,8 +424,10 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
           const user = yield* caller;
           const owner = yield* appManagerOwner(params.app);
           const executor = yield* Effect.flatten(HostedExecutor);
-          yield* executor.apps.get({ owner, app: params.app });
+          const app = yield* executor.apps.get({ owner, app: params.app });
           yield* requireAccountOwner(params.account);
+          if (isNewFormat(executor, app))
+            return yield* newFormatLink(executor, owner, app, "app", user, params);
           yield* executor.accounts.get({ owner, account: params.account });
           const changed = yield* lockedChange(
             executor,
@@ -273,7 +456,9 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
         Effect.gen(function* () {
           const owner = yield* appManagerOwner(params.app);
           const executor = yield* Effect.flatten(HostedExecutor);
-          yield* executor.apps.get({ owner, app: params.app });
+          const app = yield* executor.apps.get({ owner, app: params.app });
+          if (isNewFormat(executor, app))
+            return yield* newFormatUnlink(executor, app, { kind: "app" }, params);
           const removed = yield* lockedChange(
             executor,
             { app: params.app, access: "manage" },
@@ -295,7 +480,19 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
         Effect.gen(function* () {
           const owner = yield* currentOwner;
           const executor = yield* Effect.flatten(HostedExecutor);
-          yield* usableApp(executor, owner, params.app);
+          const app = yield* usableApp(executor, owner, params.app);
+          if (isNewFormat(executor, app))
+            return yield* newFormatLinkViews(
+              executor,
+              owner,
+              params.app,
+              yield* stillUsable(
+                executor,
+                owner,
+                params.app,
+                yield* agentLinks(executor, app, { kind: "user", userId: yield* caller }),
+              ),
+            );
           const records = yield* userLinkRecords(params.app);
           return yield* linkViews(executor, owner, params.app, records, true);
         }),
@@ -305,6 +502,25 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
           const owner = yield* currentOwner;
           const executor = yield* Effect.flatten(HostedExecutor);
           const app = yield* usableApp(executor, owner, params.app);
+          if (isNewFormat(executor, app))
+            return yield* newFormatRequirementView(
+              executor,
+              owner,
+              app,
+              "user",
+              params.requirement,
+              yield* stillUsable(
+                executor,
+                owner,
+                params.app,
+                yield* agentLinks(
+                  executor,
+                  app,
+                  { kind: "user", userId: yield* caller },
+                  params.requirement,
+                ),
+              ),
+            );
           const linked = yield* userLinkRecords(params.app, params.requirement);
           return yield* requirementView(executor, owner, app, "user", params.requirement, linked);
         }),
@@ -314,8 +530,10 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
           const user = yield* caller;
           const owner = yield* currentOwner;
           const executor = yield* Effect.flatten(HostedExecutor);
-          yield* usableApp(executor, owner, params.app);
+          const app = yield* usableApp(executor, owner, params.app);
           yield* requireAccountOwner(params.account);
+          if (isNewFormat(executor, app))
+            return yield* newFormatLink(executor, owner, app, "user", user, params);
           yield* executor.accounts.get({ owner, account: params.account });
           const changed = yield* lockedChange(
             executor,
@@ -345,7 +563,9 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
           const user = yield* caller;
           const owner = yield* currentOwner;
           const executor = yield* Effect.flatten(HostedExecutor);
-          yield* executor.apps.get({ owner, app: params.app });
+          const app = yield* executor.apps.get({ owner, app: params.app });
+          if (isNewFormat(executor, app))
+            return yield* newFormatUnlink(executor, app, { kind: "user", userId: user }, params);
           const sql = yield* policyDatabase;
           const removed = yield* executor[StorageHost].transaction(
             removeLink(sql, executor.webhooks, {

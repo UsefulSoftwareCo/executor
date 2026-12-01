@@ -12,6 +12,8 @@ import {
   ToolsIcon,
   PackageIcon,
   Settings05Icon,
+  Activity01Icon,
+  ActivityIcon,
 } from "@hugeicons/core-free-icons";
 import { DisabledTooltip } from "../components/disabled-tooltip.tsx";
 import { Skeleton } from "../components/skeleton.tsx";
@@ -34,8 +36,20 @@ const sections = [
   { view: "source", label: "Source" },
   { view: "versions", label: "Versions" },
   { view: "settings", label: "Settings" },
-] as const;
-const sectionIcon = (view: (typeof sections)[number]["view"]) => {
+] as const satisfies readonly { readonly view: AppView; readonly label: string }[];
+type Section = { readonly view: AppView; readonly label: string };
+export const newFormatSections: readonly Section[] = [
+  { view: "overview", label: "Overview" },
+  { view: "accounts", label: "Accounts" },
+  { view: "tools", label: "Tools" },
+  { view: "skills", label: "Skills" },
+  { view: "runs", label: "Runs" },
+  { view: "calls", label: "Calls" },
+  { view: "source", label: "Source" },
+  { view: "versions", label: "Versions" },
+  { view: "settings", label: "Settings" },
+];
+const sectionIcon = (view: AppView) => {
   switch (view) {
     case "app":
       return GridViewIcon;
@@ -59,6 +73,12 @@ const sectionIcon = (view: (typeof sections)[number]["view"]) => {
       return PackageIcon;
     case "settings":
       return Settings05Icon;
+    case "runs":
+      return ActivityIcon;
+    case "calls":
+      return Activity01Icon;
+    case "history":
+      return SourceCodeIcon;
   }
 };
 const contentClasses = {
@@ -75,6 +95,8 @@ const contentClasses = {
   source: "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
   history: "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
   versions: "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
+  runs: "min-h-0 min-w-0 flex-1 overflow-auto",
+  calls: "min-h-0 min-w-0 flex-1 overflow-auto",
 } as const;
 
 export type AppScreenTab = "present" | "pending" | "absent";
@@ -107,7 +129,9 @@ export function AppDetailLayout({
   back,
   actions,
   children,
+  shown = sections,
 }: {
+  readonly shown?: readonly Section[];
   readonly app: App | undefined;
   readonly view: AppView | undefined;
   readonly canInspectSource: boolean;
@@ -169,7 +193,7 @@ export function AppDetailLayout({
           aria-label="App navigation"
           className="-mb-px flex gap-1 overflow-x-auto px-7 max-[740px]:px-4"
         >
-          {sections
+          {shown
             .filter((section) => section.view !== "app" || appScreen !== "absent")
             .map((section) => {
               const classes = cn(
@@ -189,17 +213,6 @@ export function AppDetailLayout({
                   {section.label}
                 </>
               );
-              if (section.view === "app" && appScreen === "pending")
-                return (
-                  <span
-                    key={section.view}
-                    role="status"
-                    aria-label="Checking for an app screen"
-                    className={classes}
-                  >
-                    <Skeleton className="h-4 w-12" />
-                  </span>
-                );
               if (!canInspectSource && (section.view === "source" || section.view === "versions"))
                 return (
                   <DisabledTooltip
@@ -210,6 +223,17 @@ export function AppDetailLayout({
                       {content}
                     </button>
                   </DisabledTooltip>
+                );
+              if (section.view === "app" && appScreen === "pending")
+                return (
+                  <span
+                    key={section.view}
+                    role="status"
+                    aria-label="Checking for an app screen"
+                    className={classes}
+                  >
+                    <Skeleton className="h-4 w-12" />
+                  </span>
                 );
               const current =
                 view === section.view || (view === "history" && section.view === "source")

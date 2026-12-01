@@ -172,6 +172,8 @@ const ToolFailed = Schema.Struct({
       message: Schema.String,
       response: Schema.Struct({
         code: Schema.String,
+        status: Schema.Number,
+        message: Schema.String,
         retryable: Schema.Boolean,
         recovery: Schema.Struct({ action: Schema.String, instructions: Schema.String }),
       }),
@@ -230,7 +232,17 @@ layer(TestLive, { excludeTestServices: true })("MCP forged size limit", (it) => 
 
         const forgedRead = `return await ${tools}.forged({});`;
         const forged = yield* failure("Call a query that imitates the size error", forgedRead);
-        expect(forged.response).toMatchObject({ code: "ToolCallFailed", retryable: true });
+        expect(forged.response).toEqual({
+          code: "ToolCallFailed",
+          status: 502,
+          message:
+            "Executor did not receive this tool call's result. The failure looks like the runtime’s 32 MiB limit on one value carried between the app’s Worker and Executor, which the tool’s result or arguments may have exceeded. The error reached Executor through the app’s Worker, so this is not confirmed.",
+          recovery: expect.objectContaining({
+            action:
+              "If the result could be that large, ask the tool for less, such as one page, fewer fields or a filter. Otherwise try once more.",
+          }),
+          retryable: true,
+        });
         expect(forged.message).toContain("looks like");
         expect(forged.message).toContain("32 MiB");
         expect(forged.response.recovery.instructions).not.toContain("expected to fail");
@@ -251,7 +263,14 @@ layer(TestLive, { excludeTestServices: true })("MCP forged size limit", (it) => 
           "Call a mutation that imitates the size error",
           `return await ${tools}.forgedWrite({});`,
         );
-        expect(write.response).toMatchObject({ code: "ToolCallFailed", retryable: false });
+        expect(write.response).toEqual({
+          code: "ToolCallFailed",
+          status: 502,
+          message:
+            "Executor did not receive this tool call's result. The failure looks like the runtime’s 32 MiB limit on one value carried between the app’s Worker and Executor, which the tool’s result or arguments may have exceeded. The error reached Executor through the app’s Worker, so this is not confirmed.",
+          recovery: expect.anything(),
+          retryable: false,
+        });
         expectUnknownOutcome(write.response.recovery);
       }).pipe(Effect.provide(McpClient.layer)),
     ),

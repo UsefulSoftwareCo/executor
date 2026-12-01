@@ -1,3 +1,4 @@
+import { activeId } from "@executor-js/sdk";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import type { App } from "@executor-js/sdk";
 import { Button } from "@executor-js/ui/components/button";
@@ -41,7 +42,8 @@ export function AppSignInPage({
 }
 
 export function OpenAppAction({ app }: { readonly app: App }) {
-  return app.activeVersion === null ? (
+  const active = activeId(app);
+  return active === null ? (
     <DesktopAppActions
       app={app.id}
       handoff={undefined}
@@ -139,7 +141,8 @@ function DeployedOpenAppAction({ app }: { readonly app: App }) {
 export function AppDesktopSettings({ app }: { readonly app: App }) {
   const host = useDesktopHost();
   if (host === undefined) return null;
-  return app.activeVersion === null ? (
+  const active = activeId(app);
+  return active === null ? (
     <DesktopAppSection app={app.id} uiReady={false} />
   ) : (
     <DeployedDesktopSettings app={app} />

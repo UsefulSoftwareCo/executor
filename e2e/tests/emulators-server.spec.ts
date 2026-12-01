@@ -3,6 +3,7 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Effect, FileSystem, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { createServer } from "node:net";
+import { websocketExchange } from "../support/websocket-exchange.ts";
 
 const worker = `
 export class EmulatorDurableObject { fetch() { return new Response("unused"); } }
@@ -24,6 +25,19 @@ export default {
         },
       }), { headers: { "content-type": "text/event-stream" } });
     }
+    if (url.pathname === "/ws") {
+      const pair = new WebSocketPair();
+      const [client, server] = Object.values(pair);
+      server.accept();
+      // Binary frames reach a Worker as a Blob, as in the emulator, which reads them first.
+      server.addEventListener("message", async (event) =>
+        server.send(typeof event.data === "string" ? event.data : await event.data.arrayBuffer()),
+      );
+      server.addEventListener("close", (event) => server.close(event.code, event.reason));
+      return new Response(null, { status: 101, webSocket: client });
+    }
+    if (url.pathname === "/refuse")
+      return Response.json({ error: "request_too_large" }, { status: 413 });
     if (url.pathname === "/cookies") {
       const headers = new Headers();
       headers.append("set-cookie", "a=1; Path=/; Secure");
@@ -84,7 +98,10 @@ const call = (
       ],
       { concurrency: "unbounded" },
     );
-    const [head = "", ...rest] = out.split("\r\n\r\n");
+    // external: curl asks for an interim `100 Continue` before a large body; it is not the answer.
+    const [head = "", ...rest] = out
+      .replace(/^(HTTP\/[\d.]+ 100[^\r]*\r\n(?:[^\r]+\r\n)*\r\n)+/u, "")
+      .split("\r\n\r\n");
     const [statusLine = "", ...lines] = head.split("\r\n");
     const headers = lines.map((line) => {
       const at = line.indexOf(":");
@@ -270,6 +287,38 @@ export default { fetch() { return Response.json({ error: "unavailable" }, { stat
         );
         expect(exitCode).not.toBe(0);
         expect(yield* fs.exists(`${directory}/services`)).toBe(false);
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "a WebSocket upgrade reaches the Worker and frames go both ways until the client closes",
+    () =>
+      Effect.gen(function* () {
+        const { port, ca } = yield* served;
+        const fs = yield* FileSystem.FileSystem;
+        const result = yield* websocketExchange(`wss://127.0.0.1:${port}/ws`, {
+          ca: yield* fs.readFileString(ca),
+          host: "openai.emulators.dev",
+          frames: ["one", new TextEncoder().encode("two")],
+        });
+        expect(result).toEqual({ received: ["one", "two"], code: 1000, error: null });
+      }).pipe(Effect.scoped),
+  );
+
+  it.effect(
+    "the Worker's answer to a body it does not read reaches the client, as a 413 over its limit does",
+    () =>
+      Effect.gen(function* () {
+        const { port, ca } = yield* served;
+        const fs = yield* FileSystem.FileSystem;
+        const large = yield* fs.makeTempFileScoped({ prefix: "emulators-body-" });
+        yield* fs.writeFileString(large, "x".repeat(2 * 1024 * 1024));
+        const refused = yield* call(port, "openai.emulators.dev", "/refuse", ca, {
+          method: "POST",
+          body: `@${large}`,
+        });
+        expect(refused.status, refused.error).toBe(413);
+        expect(JSON.parse(refused.text)).toEqual({ error: "request_too_large" });
       }).pipe(Effect.scoped),
   );
 

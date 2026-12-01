@@ -13,6 +13,7 @@ import {
   type RuntimeBuildUnavailable,
 } from "@executor-js/sdk/core";
 import { AppReturnPath, AppSignInCode, AppSignInId } from "apps/ui/auth/contracts";
+import { NewFormatReturnPath } from "@executor-js/apps-host/contracts/return-path";
 import { UiFailed, UiForbidden, UiUnauthorized } from "apps/ui/contracts";
 import { Config, Context, type Effect, Schema } from "effect";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api";
@@ -108,7 +109,7 @@ export const AppUiLocation = Schema.Union([
 export const AppUiAttempt = Schema.Struct({
   kind: Schema.Literal("attempt"),
   target: AppUiTarget,
-  returnTo: AppReturnPath,
+  returnTo: NewFormatReturnPath,
   proof: Schema.String,
 });
 export const AppUiGrant = Schema.Struct({

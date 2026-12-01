@@ -12,6 +12,8 @@ import { Match, Schema } from "effect";
 import {
   ApprovalMode,
   ConnectionId,
+  McpApp,
+  appMcpPathname,
   type Grant,
   type GrantPolicy,
   type GrantTarget,
@@ -20,6 +22,7 @@ import {
 
 export const GrantRefusal = Schema.Union([
   Schema.Struct({ reason: Schema.Literal("api") }),
+  Schema.Struct({ reason: Schema.Literal("passThrough"), app: McpApp }),
   Schema.Struct({ reason: Schema.Literal("connection"), connection: ConnectionId }),
   Schema.Struct({ reason: Schema.Literal("approval"), mode: ApprovalMode }),
   Schema.Struct({ reason: Schema.Literal("app"), app: AppId }),
@@ -42,11 +45,25 @@ export const approvalRefusal = (
   target: GrantTarget,
 ): GrantRefusal | undefined =>
   target.kind === "mcp" &&
+  target.app === undefined &&
   policy.kind === "tools" &&
   policy.approval === "browser" &&
   target.mode !== "browser"
     ? { reason: "approval", mode: target.mode }
     : undefined;
+export const policyPins = (
+  authority: AuthorizationPolicy,
+  by: string,
+  app: AppId,
+): { readonly by: string; readonly accounts: ReadonlyArray<string> } | undefined => {
+  const targets = permittedTargets(authority.tools, app);
+  const accounts = targets === undefined ? [] : [...targets.accounts];
+  return accounts.length === 0 ? undefined : { by, accounts };
+};
+export const grantPins = (
+  grant: { readonly id: string; readonly policy: GrantPolicy },
+  app: AppId,
+) => policyPins(grantAuthorization(grant.policy), grant.id, app);
 export const targetedLinks = <A extends LinkedAccounts[string]["accounts"][number]>(
   authority: AuthorizationPolicy,
   app: AppId,
@@ -87,7 +104,11 @@ export const grantEventAccess = (policy: GrantPolicy, app: AppId, event: string)
   return permitsApp(authority, app) ? eventAccess(authority, app, event) : undefined;
 };
 export const grantRefusal = (grant: Grant): GrantRefusal | undefined =>
-  grant.target.kind !== "mcp" ? { reason: "api" } : approvalRefusal(grant.policy, grant.target);
+  grant.target.kind !== "mcp"
+    ? { reason: "api" }
+    : grant.target.app !== undefined
+      ? { reason: "passThrough", app: grant.target.app }
+      : approvalRefusal(grant.policy, grant.target);
 export const unrecordedRefusal = (address: McpAddress): GrantRefusal | undefined =>
   address.connection === undefined
     ? undefined
@@ -107,6 +128,14 @@ const refusalPresentation = (refusal: GrantRefusal): ErrorPresentation =>
         recovery: {
           action: "Connect at the MCP URL to get a credential for it, then retry.",
           instructions: `A credential serves the one resource it was issued for. Connect the MCP client at the MCP URL so it receives its own credential, and verify that tools are listed. ${notBypassed}`,
+        },
+      }),
+      passThrough: ({ app }) => ({
+        title: "Credential for one app",
+        description: `This credential was issued for the app ${app}'s own MCP server at ${appMcpPathname(app)}, not for Executor's MCP URL.`,
+        recovery: {
+          action: `Use it at ${appMcpPathname(app)}, or connect at the MCP URL to get a credential for it, then retry.`,
+          instructions: `A credential serves the one resource it was issued for. A credential for one app's MCP server opens only that server. Connect the MCP client at the MCP URL so it receives its own credential, and verify that tools are listed. ${notBypassed}`,
         },
       }),
       connection: ({ connection }) => ({
@@ -172,3 +201,14 @@ export const GrantForbidden = UserFacingError.define({
   presentation: ({ refusal }) => refusalPresentation(refusal),
 });
 export type GrantForbidden = typeof GrantForbidden.Type;
+
+export const passThroughNarrowing = (policy: GrantPolicy, app: string, slug: string) => {
+  if (policy.kind === "all") return undefined;
+  const entry = policy.apps.find((permission) => permission.app === app);
+  if (entry === undefined) return `This credential's grant does not include the app "${slug}".`;
+  if (entry.tools.kind !== "all")
+    return `This credential's grant is narrowed to some of "${slug}"'s tools. Its own MCP server serves all of them, so it needs a grant for all of the app's tools.`;
+  if (entry.targets !== undefined)
+    return `This credential's grant is narrowed to some of the accounts "${slug}" runs as. Its own MCP server chooses its accounts itself, so it needs a grant without that limit.`;
+  return undefined;
+};

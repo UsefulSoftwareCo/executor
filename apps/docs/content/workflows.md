@@ -141,9 +141,10 @@ In **Workflows**, select **processItem**, enter `{"item":"sample"}`, and click *
 ## Limits
 
 - **Names and payloads:** workflow names and step names must be 1–200 characters. Workflow input JSON is capped at 1 MiB. Idempotency `key` values must be 1–128 characters. `ctx.workflows.list` accepts `limit` from 1 to 100 (default 20).
-- **No direct I/O in the workflow body:** `ctx.sql`, accounts, and `elicit` are unavailable directly in the workflow body; use `step.do`, `step.runQuery`, and `step.runMutation`.
+- Use `step.do`, `step.runQuery`, or `step.runMutation` for I/O. The workflow body has no `ctx.sql` or linked accounts.
 - **Single synchronous SQL transaction per step mutation:** workflow step mutations may open at most one synchronous `ctx.sql.transaction` and cannot return a Promise from the transaction callback.
-- **No event waits or interactive elicitation:** workflows cannot wait for inbound webhooks or pause for durable `elicit` prompts. Background operations that require live user input fail.
+- Workflows have no built-in wait for an inbound webhook and cannot pause for [interactive input](/docs/build/input-and-approvals#interactive-input-in-automations).
+- If an operation called by `step.runQuery` or `step.runMutation` returns `"user-approval"` or `"denied"` from its `approval` rule, the step fails with reason `"approval"` and does not retry.
 - **Version and account pinning:** a workflow run keeps the app version and account IDs selected when it starts. Executor resolves current credentials for those accounts when it executes a step that can use them.
 
 ## Related
