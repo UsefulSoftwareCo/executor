@@ -5,6 +5,7 @@ import { AppWorkflows } from "@executor-js/ui/dashboard/app-workflows";
 import { AppWebhooks, WebhookSourceConfigurations } from "@executor-js/ui/dashboard/webhooks";
 import { Button } from "@executor-js/ui/components/button";
 import { workflowBindings, webhookBindings } from "../../contracts/resources.ts";
+import { versionSourceAtom } from "../../contracts/api.ts";
 import { Failure } from "../components/common.tsx";
 export function AppResources({
   app,
@@ -18,11 +19,16 @@ export function AppResources({
       app: app.id,
       version: activeId(app) ?? undefined,
     });
+
+    const source =
+      app.activeVersion === null
+        ? undefined
+        : versionSourceAtom({ app: app.id, version: app.activeVersion });
     return (
       <AppWorkflows
         key={String(activeId(app))}
         app={app}
-        bindings={bindings}
+        bindings={{ ...bindings, source }}
         start={(definition, onStarted) => (
           <WorkflowStart
             key={definition.name}
