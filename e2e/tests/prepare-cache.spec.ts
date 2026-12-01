@@ -11,6 +11,7 @@ const steps = [
   "e2e:apps",
   "hosted:self-host:web:build",
   "web:build",
+  "e2e:vendor",
   "e2e:npm",
 ] as const;
 
@@ -24,6 +25,7 @@ const outputs: Record<(typeof steps)[number], string> = {
   "viewer:build": "packages/telemetry/dist/viewer/index.html",
   "e2e:runtime": ".local/test-runtime/host.json",
   "e2e:apps": ".local/test-runtime/apps.tgz",
+  "e2e:vendor": ".local/test-runtime/apps-host/vendor/index.json",
   "hosted:self-host:web:build": "apps/hosted/self-host/web/dist/index.html",
   "web:build": "apps/local/web/dist/index.html",
   "e2e:npm": ".local/test-runtime/npm/package.tgz",
@@ -31,6 +33,7 @@ const outputs: Record<(typeof steps)[number], string> = {
 
 const moreOutputs: Partial<Record<(typeof steps)[number], ReadonlyArray<string>>> = {
   "e2e:runtime": [".local/test-runtime/host.json.map"],
+  "e2e:apps": [".local/test-runtime/apps-next.tgz"],
 };
 
 const build = `import { appendFileSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -86,6 +89,10 @@ const files: Record<string, string> = {
   "packages/utils/index.ts": "export const utils = 1;\n",
   "packages/apps/package.json": workspace("apps", ["@fake/utils"]),
   "packages/apps/index.ts": "export const apps = 1;\n",
+  "packages/apps-next/package.json": workspace("apps-next"),
+  "packages/apps-next/index.ts": "export const appsNext = 1;\n",
+  "packages/apps-host/package.json": workspace("@fake/apps-host"),
+  "packages/apps-host/index.ts": "export const appsHost = 1;\n",
   "packages/sdk/package.json": workspace("@fake/sdk", ["apps", "@fake/telemetry"]),
   "packages/sdk/index.ts": "export const sdk = 1;\n",
   "packages/ui/package.json": workspace("@fake/ui"),
@@ -307,7 +314,14 @@ layer(NodeServices.layer, { excludeTestServices: true })("Cached e2e:prepare", (
       const next = yield* prepare(input);
       expect(next.exitCode).toBe(0);
       expect(next.ran).toEqual(
-        runs(["e2e:runtime", "e2e:apps", "hosted:self-host:web:build", "web:build", "e2e:npm"]),
+        runs([
+          "e2e:runtime",
+          "e2e:apps",
+          "hosted:self-host:web:build",
+          "web:build",
+          "e2e:vendor",
+          "e2e:npm",
+        ]),
       );
     }).pipe(Effect.scoped),
   );

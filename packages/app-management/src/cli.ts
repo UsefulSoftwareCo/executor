@@ -44,11 +44,11 @@ import {
   formatCount,
   ignoredSource,
   pushSource,
-  readSource,
   requestFiles,
   type LocalFile,
 } from "./implementation/cli-source.ts";
 import { checkCommand } from "./implementation/cli-check.ts";
+import { readAppSource } from "./implementation/cli-page.ts";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import {
   AppClientError,
@@ -57,6 +57,7 @@ import {
   LoginFailed,
   SignInStateInvalid,
   SourceRejected,
+  PageNotBuiltLocally,
   ToolCallRefused,
   ToolInputInvalid,
   ToolsSignInRequired,
@@ -429,6 +430,12 @@ export const describeAppFailure = (error: unknown): AppCommandFailure | undefine
         "This account cannot perform that action. Check the host, selected organization, and your role.",
     };
   if (Schema.is(HostRequestFailed)(error)) return hostRequestFailure(error);
+  if (Schema.is(PageNotBuiltLocally)(error))
+    return {
+      code: "PageNotBuilt",
+      message: `${error.detail} Nothing was uploaded.`,
+      details: { reason: error.reason },
+    };
   if (Schema.is(SourceRejected)(error))
     return {
       code: "SourceRejected",
@@ -574,7 +581,7 @@ export const appsCommand = <E = never, R = never>(
       ),
       Command.make("create", { ...connection, name, files }).pipe(
         Command.withDescription(
-          "Create an app from source files: a root index.ts and a package.json whose dependencies.apps is the version executor apps framework prints. Saving source does not run the app. Prints the app, including its id",
+          "Create an app from source files: a root index.ts and a package.json whose dependencies.apps is the version executor apps framework prints, or, for an app in the new format (apps 2 and later), the apps 2 version the app-authoring skill names: 2.0.0-next.4, installed with npm install --save-exact apps@2.0.0-next.4 (the next tag, never latest or beta). Saving source does not run the app. Prints the app, including its id",
         ),
         Command.withExamples([
           {
@@ -589,7 +596,7 @@ export const appsCommand = <E = never, R = never>(
         Command.withHandler((args) =>
           withHost(args.host, (host) =>
             Effect.gen(function* () {
-              const local = yield* readSource(args.files);
+              const local = yield* readAppSource(args.files);
               if (fitsRequest(local)) {
                 const files = yield* requestFiles(local);
                 return yield* manage(host, args.organization, (api, tenant) =>
@@ -629,7 +636,7 @@ export const appsCommand = <E = never, R = never>(
       ),
       Command.make("framework", connection).pipe(
         Command.withDescription(
-          "Print the exact apps framework version this host runs. Declare it as dependencies.apps in each app's package.json",
+          "Print the exact apps framework version this host runs for today's format (defineApp). Declare it as dependencies.apps in each app's package.json. A new-format app (apps 2) declares 2.0.0-next.4 instead, installed with npm install --save-exact apps@2.0.0-next.4",
         ),
         Command.withHandler((args) =>
           withHost(args.host, (host) =>
@@ -776,7 +783,7 @@ export const appsCommand = <E = never, R = never>(
         Command.withHandler((args) =>
           withHost(args.host, (host) =>
             Effect.gen(function* () {
-              const files = yield* readSource(args.files);
+              const files = yield* readAppSource(args.files);
               const committed = yield* saveSource({
                 host,
                 organization: args.organization,
@@ -831,7 +838,7 @@ export const appsCommand = <E = never, R = never>(
               const target = Option.isSome(args.commit)
                 ? args.commit.value
                 : yield* Effect.gen(function* () {
-                    const local = yield* readSource(Option.getOrThrow(args.files));
+                    const local = yield* readAppSource(Option.getOrThrow(args.files));
                     const head = yield* workingSource(host, args.organization, args.app);
                     const saved = yield* saveSource({
                       host,

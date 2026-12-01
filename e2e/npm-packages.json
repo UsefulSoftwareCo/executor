@@ -134,9 +134,125 @@
       "name": "apps",
       "range": "0.0.1-beta.140",
       "transitive": false
+    },
+    {
+      "name": "effect",
+      "range": "4.1.6",
+      "transitive": true
+    },
+    {
+      "name": "@cfworker/json-schema",
+      "range": "4.1.1",
+      "transitive": true
+    },
+    {
+      "name": "@effect/sql-sqlite-do",
+      "range": "4.1.6",
+      "transitive": true
+    },
+    {
+      "name": "@scalar/helpers",
+      "range": "0.14.0",
+      "transitive": true
+    },
+    {
+      "name": "@scalar/openapi-upgrader",
+      "range": "0.3.1",
+      "transitive": true
+    },
+    {
+      "name": "graphql",
+      "range": "16.11.0",
+      "transitive": true
+    },
+    {
+      "name": "js-yaml",
+      "range": "4.3.2",
+      "transitive": true
+    },
+    {
+      "name": "openapi-server-url-templating",
+      "range": "1.3.0",
+      "transitive": true
+    },
+    {
+      "name": "swagger-client",
+      "range": "3.38.2",
+      "transitive": true
+    },
+    {
+      "name": "@effect/ai-openai",
+      "range": "4.1.6",
+      "transitive": true
+    },
+    {
+      "name": "@effect/sql-sqlite-node",
+      "range": "4.1.6",
+      "transitive": true
+    },
+    {
+      "name": "@effect/atom-react",
+      "range": "4.1.6",
+      "transitive": true
+    },
+    {
+      "name": "vite",
+      "range": "8.4.0",
+      "transitive": true
+    },
+    {
+      "name": "@vitejs/plugin-react",
+      "range": "6.3.0",
+      "transitive": true
+    },
+    {
+      "name": "effector",
+      "range": "23.5.2",
+      "transitive": false
+    },
+    {
+      "name": "effect",
+      "range": "4.1.5",
+      "transitive": false
     }
   ],
   "packages": {
+    "@effect/atom-react": {
+      "distTags": {
+        "latest": "4.1.6",
+        "staging": "4.1.6"
+      },
+      "versions": {
+        "4.1.6": {
+          "tarball": "https://registry.npmjs.org/@effect/atom-react/-/atom-react-4.1.6.tgz",
+          "integrity": "sha512-Df4DXCrI6T7im/iObhLtZAvVCvXmXApjh/Xj+iVeRlIshUdzDrAgPpJgpa0m8Ti7sf5vO2cj2LDcxdQCx/wl9A=="
+        }
+      }
+    },
+    "@effect/ai-openai": {
+      "distTags": {
+        "latest": "4.1.6",
+        "staging": "4.1.6"
+      },
+      "versions": {
+        "4.1.6": {
+          "tarball": "https://registry.npmjs.org/@effect/ai-openai/-/ai-openai-4.1.6.tgz",
+          "integrity": "sha512-KpkHNXqwayQRjPD7G6QeUyg+VallG2vp1fdX0tIS+NosKetqWOHAtQDKAis653qh/sno3hL17vjTu4RBshQLiw=="
+        }
+      }
+    },
+    "@effect/sql-sqlite-do": {
+      "distTags": {
+        "latest": "4.1.6",
+        "staging": "4.1.6"
+      },
+      "versions": {
+        "4.1.6": {
+          "tarball": "https://registry.npmjs.org/@effect/sql-sqlite-do/-/sql-sqlite-do-4.1.6.tgz",
+          "integrity": "sha512-nJ6UgXsKXb4ytcCzoSjei9nistYfVvKt+VmtBD/am8HCpDaZCUmEWFIKCl8f0jgDbJJgGr2KfSNdwXHbhnHPtA=="
+        }
+      }
+    },
     "@hono/node-server": {
       "distTags": {
         "latest": "2.1.5"
@@ -197,6 +313,80 @@
             "eventsource-parser": "^3.0.0",
             "express-rate-limit": "^8.2.1",
             "zod-to-json-schema": "^3.25.1"
+          }
+        }
+      }
+    },
+    "@oxc-project/types": {
+      "distTags": {},
+      "versions": {
+        "0.159.0": {
+          "tarball": "https://registry.npmjs.org/@oxc-project/types/-/types-0.159.0.tgz",
+          "integrity": "sha512-QWjWhxheluOJ82kDHNyps00UvRpQCtI34B5A/SzpgQycUD/79FuvT4I0aQIfE/bdPwKmX4QPftnywFBH6FxJhQ=="
+        }
+      }
+    },
+    "@rolldown/binding-darwin-arm64": {
+      "distTags": {
+        "latest": "1.3.3"
+      },
+      "versions": {
+        "1.3.3": {
+          "tarball": "https://registry.npmjs.org/@rolldown/binding-darwin-arm64/-/binding-darwin-arm64-1.3.3.tgz",
+          "integrity": "sha512-6pMLYsUiQJXPkUj/CG447hOBKtbe+hjWw/wbxe/mucoPKgnLSVRTzey7s0kXfqrjxhDd3gQ2hj6lgUKRumsIzw==",
+          "os": ["darwin"],
+          "cpu": ["arm64"]
+        }
+      }
+    },
+    "@rolldown/binding-linux-x64-gnu": {
+      "distTags": {
+        "latest": "1.3.3"
+      },
+      "versions": {
+        "1.3.3": {
+          "tarball": "https://registry.npmjs.org/@rolldown/binding-linux-x64-gnu/-/binding-linux-x64-gnu-1.3.3.tgz",
+          "integrity": "sha512-nmW1O4BbNEmQI9+KTHbJgbDv0EuyZy64oBnRlMCtLJ8lQMIJ/H/iziQ0g2IUlHEhNrSebGvs9cRrlRj8oEfP+g==",
+          "os": ["linux"],
+          "cpu": ["x64"],
+          "libc": ["glibc"]
+        }
+      }
+    },
+    "@rolldown/binding-win32-x64-msvc": {
+      "distTags": {
+        "latest": "1.3.3"
+      },
+      "versions": {
+        "1.3.3": {
+          "tarball": "https://registry.npmjs.org/@rolldown/binding-win32-x64-msvc/-/binding-win32-x64-msvc-1.3.3.tgz",
+          "integrity": "sha512-Ggzyuq1mN7claruAZH10aiiM1N3LRCoMP5xDXPdU514ulL0D2bksCWgFqEmEM2/pDzEP7Dq+dcv7IH452jtr1w==",
+          "os": ["win32"],
+          "cpu": ["x64"]
+        }
+      }
+    },
+    "@rolldown/pluginutils": {
+      "distTags": {
+        "latest": "1.1.1"
+      },
+      "versions": {
+        "1.1.1": {
+          "tarball": "https://registry.npmjs.org/@rolldown/pluginutils/-/pluginutils-1.1.1.tgz",
+          "integrity": "sha512-glFIJDvLNDtJhT9qrMFWLPbvS+skxgt4L0K8Ei2YtnhPysAJnsI7nyxSJxKj4ADeKX0OLjC4ntRkwpLOoS3rwA=="
+        }
+      }
+    },
+    "@vitejs/plugin-react": {
+      "distTags": {
+        "latest": "6.3.0"
+      },
+      "versions": {
+        "6.3.0": {
+          "tarball": "https://registry.npmjs.org/@vitejs/plugin-react/-/plugin-react-6.3.0.tgz",
+          "integrity": "sha512-H9E955aVvD2F4zNHCw4eIZbIfF6xKldlh7MNu+hSU7xwQzh65lI/N+CJWqmfhi0PEjDXIt/H7T7J/4wU63KJiw==",
+          "dependencies": {
+            "@rolldown/pluginutils": "^1.0.1"
           }
         }
       }
@@ -585,6 +775,17 @@
         }
       }
     },
+    "detect-libc": {
+      "distTags": {
+        "latest": "2.1.2"
+      },
+      "versions": {
+        "2.1.2": {
+          "tarball": "https://registry.npmjs.org/detect-libc/-/detect-libc-2.1.2.tgz",
+          "integrity": "sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ=="
+        }
+      }
+    },
     "dunder-proto": {
       "distTags": {
         "latest": "1.0.1"
@@ -609,6 +810,34 @@
         "1.1.1": {
           "tarball": "https://registry.npmjs.org/ee-first/-/ee-first-1.1.1.tgz",
           "integrity": "sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow=="
+        }
+      }
+    },
+    "effect": {
+      "distTags": {
+        "latest": "4.1.6",
+        "staging": "4.1.6"
+      },
+      "versions": {
+        "4.1.6": {
+          "tarball": "https://registry.npmjs.org/effect/-/effect-4.1.6.tgz",
+          "integrity": "sha512-P3CxMsdcSCle/7/FnPILd9GJkNqGtduKam2LX9Xsb8LoOjmeQ9Kmsuh16JwtIthaxLyiTCOzUUt+PZsXIohl+A=="
+        },
+        "4.1.5": {
+          "tarball": "https://registry.npmjs.org/effect/-/effect-4.1.5.tgz",
+          "integrity": "sha512-xyR20KhQI0vg2gD8ILUSQRTTESEYJ0JKdP+QD8J37xbwPTqXRxFM/l0+vUVD9fuSvoYruoTqyt33C4FZv1s4TQ=="
+        }
+      }
+    },
+    "effector": {
+      "distTags": {
+        "latest": "23.5.2"
+      },
+      "versions": {
+        "23.5.2": {
+          "tarball": "https://registry.npmjs.org/effector/-/effector-23.5.2.tgz",
+          "integrity": "sha512-mPIvVcUCdTMAmBJqCIoVM4310ikUtkduYf8wQnw6DpZTzudH39K56Ghatu/oz0eUvbpBaq6Tzj41gyzaWrJGHw==",
+          "dependencies": {}
         }
       }
     },
@@ -780,6 +1009,17 @@
         }
       }
     },
+    "fdir": {
+      "distTags": {
+        "latest": "6.5.0"
+      },
+      "versions": {
+        "6.5.0": {
+          "tarball": "https://registry.npmjs.org/fdir/-/fdir-6.5.0.tgz",
+          "integrity": "sha512-tIbYtZbucOs0BRGqPJkshJUYdL+SDH7dVM8gjy+ERp3WAUjLEFJE+02kanyHtwjWOnwrKYBiwAmM0p4kLJAnXg=="
+        }
+      }
+    },
     "finalhandler": {
       "distTags": {
         "latest": "2.1.1"
@@ -818,6 +1058,18 @@
         "2.0.0": {
           "tarball": "https://registry.npmjs.org/fresh/-/fresh-2.0.0.tgz",
           "integrity": "sha512-Rx/WycZ60HOaqLKAi6cHRKKI7zxWbJ31MhntmtwMoaTeF7XFH9hhBp8vITaMidfljRQ6eYWCKkaTK+ykVJHP2A=="
+        }
+      }
+    },
+    "fsevents": {
+      "distTags": {
+        "latest": "2.3.3"
+      },
+      "versions": {
+        "2.3.3": {
+          "tarball": "https://registry.npmjs.org/fsevents/-/fsevents-2.3.3.tgz",
+          "integrity": "sha512-5xoDfX+fL7faATnagmWPpbFtwh/R77WmMMqqHGS65C3vvB0YHrgF+B1YmZ3441tMj5n63k0212XNoJwzlhffQw==",
+          "os": ["darwin"]
         }
       }
     },
@@ -1066,6 +1318,65 @@
         }
       }
     },
+    "lightningcss": {
+      "distTags": {
+        "latest": "1.33.0"
+      },
+      "versions": {
+        "1.33.0": {
+          "tarball": "https://registry.npmjs.org/lightningcss/-/lightningcss-1.33.0.tgz",
+          "integrity": "sha512-WkUDrojuJs0xkgGf2udWxa3yGBRxPtxUkB79i6aCZLRgc7PM8fZe9TosfPDcvEpQZbuFASnHYmRLBLUbmLOIIA==",
+          "dependencies": {
+            "detect-libc": "^2.0.3"
+          },
+          "optionalDependencies": {
+            "lightningcss-linux-x64-gnu": "1.33.0",
+            "lightningcss-darwin-arm64": "1.33.0",
+            "lightningcss-win32-x64-msvc": "1.33.0"
+          }
+        }
+      }
+    },
+    "lightningcss-darwin-arm64": {
+      "distTags": {
+        "latest": "1.33.0"
+      },
+      "versions": {
+        "1.33.0": {
+          "tarball": "https://registry.npmjs.org/lightningcss-darwin-arm64/-/lightningcss-darwin-arm64-1.33.0.tgz",
+          "integrity": "sha512-Sciaz8eenNTKn9b3t7+xr0ipTp9YxKQY4npwQ3mrRuL0BAVHBLyZxofhaKBAVtzmtRZ/zTyo0/to4B1uWG/Djg==",
+          "os": ["darwin"],
+          "cpu": ["arm64"]
+        }
+      }
+    },
+    "lightningcss-linux-x64-gnu": {
+      "distTags": {
+        "latest": "1.33.0"
+      },
+      "versions": {
+        "1.33.0": {
+          "tarball": "https://registry.npmjs.org/lightningcss-linux-x64-gnu/-/lightningcss-linux-x64-gnu-1.33.0.tgz",
+          "integrity": "sha512-ar+Ju7LmcN0Jo4FpL4hpFybwNG9/3A/Br5KW2n2jyODg3MEZXaDYADdemoNS+BDNfMgKvylJLj4S5tyRActuAg==",
+          "os": ["linux"],
+          "cpu": ["x64"],
+          "libc": ["glibc"]
+        }
+      }
+    },
+    "lightningcss-win32-x64-msvc": {
+      "distTags": {
+        "latest": "1.33.0"
+      },
+      "versions": {
+        "1.33.0": {
+          "tarball": "https://registry.npmjs.org/lightningcss-win32-x64-msvc/-/lightningcss-win32-x64-msvc-1.33.0.tgz",
+          "integrity": "sha512-OlEICDx/Xl0FqSp4bry8zFnCvGpig3Gl4gCquvYwHuqJKEC1+n9NgDniFvqHGmMv1ZkqDJrDqKKSykTDX+ehuA==",
+          "os": ["win32"],
+          "cpu": ["x64"]
+        }
+      }
+    },
     "math-intrinsics": {
       "distTags": {
         "latest": "1.1.0"
@@ -1107,6 +1418,10 @@
         "1.54.0": {
           "tarball": "https://registry.npmjs.org/mime-db/-/mime-db-1.54.0.tgz",
           "integrity": "sha512-aU5EJuIN2WDemCcAp2vFBfp/m4EAhWJnUNSSw0ixs7/kXbd6Pg64EmwJkNdFhB8aWt1sH2CTXrLxo/iAGV3oPQ=="
+        },
+        "1.52.0": {
+          "tarball": "https://registry.npmjs.org/mime-db/-/mime-db-1.52.0.tgz",
+          "integrity": "sha512-sPU4uV7dYlvtWJxwwxHD0PuihVNiE7TyAbQ5SWxDCB9mUYvOgroQOwYQQOKPJ8CIbE+1ETVlOoK1UC2nU3gYvg=="
         }
       }
     },
@@ -1121,6 +1436,13 @@
           "dependencies": {
             "mime-db": "^1.54.0"
           }
+        },
+        "2.1.35": {
+          "tarball": "https://registry.npmjs.org/mime-types/-/mime-types-2.1.35.tgz",
+          "integrity": "sha512-ZDY+bPm5zTTF+YpCrAU9nK0UgICYPT0QtT1NZWFv4s++TNkcgVaT0g6+4R2uI4MjQjzysHB1zxuWL50hzaeXiw==",
+          "dependencies": {
+            "mime-db": "1.52.0"
+          }
         }
       }
     },
@@ -1132,6 +1454,17 @@
         "2.1.3": {
           "tarball": "https://registry.npmjs.org/ms/-/ms-2.1.3.tgz",
           "integrity": "sha512-6FlzubTLZG3J2a/NVCAleEhjzq5oxgHyaCU9yYXvcLsvoVaHJq/s5xXI6/XXP6tz7R9xAOtHnSO/tXtF3WRTlA=="
+        }
+      }
+    },
+    "nanoid": {
+      "distTags": {
+        "legacy": "3.3.20"
+      },
+      "versions": {
+        "3.3.20": {
+          "tarball": "https://registry.npmjs.org/nanoid/-/nanoid-3.3.20.tgz",
+          "integrity": "sha512-uKdg2G3GNCKQn9byYOpxbGqrT2fGO5KRt5J/8b3pok8rT6qxGWF6hxMyJiEYtAf+FVyYuD9hRaDqX5uPFYJ4ZQ=="
         }
       }
     },
@@ -1230,12 +1563,50 @@
         }
       }
     },
+    "picocolors": {
+      "distTags": {
+        "latest": "1.1.1"
+      },
+      "versions": {
+        "1.1.1": {
+          "tarball": "https://registry.npmjs.org/picocolors/-/picocolors-1.1.1.tgz",
+          "integrity": "sha512-xceH2snhtb5M9liqDsmEw56le376mTZkEX/jEb/RxNFyegNul7eNslCXP9FDj/Lcu0X8KEyMceP2ntpaHrDEVA=="
+        }
+      }
+    },
+    "picomatch": {
+      "distTags": {
+        "latest": "4.0.7"
+      },
+      "versions": {
+        "4.0.7": {
+          "tarball": "https://registry.npmjs.org/picomatch/-/picomatch-4.0.7.tgz",
+          "integrity": "sha512-qcJu88Q2IWqJsDD529JKMdwGm/dvInW4HvQnRwiH9JtihJvzGOscDtHE3x1pBKeUOTysQ8kVmLnJ2kJu7yhcGA=="
+        }
+      }
+    },
     "pkce-challenge": {
       "distTags": {},
       "versions": {
         "5.0.1": {
           "tarball": "https://registry.npmjs.org/pkce-challenge/-/pkce-challenge-5.0.1.tgz",
           "integrity": "sha512-wQ0b/W4Fr01qtpHlqSqspcj3EhBvimsdh0KlHhH8HRZnMsEa0ea2fTULOXOS9ccQr3om+GcGRk4e+isrZWV8qQ=="
+        }
+      }
+    },
+    "postcss": {
+      "distTags": {
+        "latest": "8.5.33"
+      },
+      "versions": {
+        "8.5.33": {
+          "tarball": "https://registry.npmjs.org/postcss/-/postcss-8.5.33.tgz",
+          "integrity": "sha512-RVHEU9/Pp1Fnjr/MpAJsZoADukCKhfIi15OunEYiGktIkYLkPVvC1sioWolGDS7XByMTx9m/IGbro0Js13zhnQ==",
+          "dependencies": {
+            "nanoid": "^3.3.20",
+            "picocolors": "^1.1.1",
+            "source-map-js": "^1.2.2"
+          }
         }
       }
     },
@@ -1340,6 +1711,26 @@
           "tarball": "https://registry.npmjs.org/require-from-string/-/require-from-string-2.0.2.tgz",
           "integrity": "sha512-Xf0nWe6RseziFMu+Ap9biiUbmplq6S9/p+7w7YXP/JBHhrUDDUhwa+vANyubuqfZWTveU//DYVGsDG7RKL/vEw==",
           "dependencies": {}
+        }
+      }
+    },
+    "rolldown": {
+      "distTags": {
+        "latest": "1.3.3"
+      },
+      "versions": {
+        "1.3.3": {
+          "tarball": "https://registry.npmjs.org/rolldown/-/rolldown-1.3.3.tgz",
+          "integrity": "sha512-ksB1g74e7haRy02OYm4lOQAlr6sK6hBpAY5R+YC30Gkv4L1COwF6M9umBAYAPxWpGow6Vr+IXtyDjH9fq7A+Zg==",
+          "dependencies": {
+            "@oxc-project/types": "=0.159.0",
+            "@rolldown/pluginutils": "^1.0.0"
+          },
+          "optionalDependencies": {
+            "@rolldown/binding-darwin-arm64": "1.3.3",
+            "@rolldown/binding-linux-x64-gnu": "1.3.3",
+            "@rolldown/binding-win32-x64-msvc": "1.3.3"
+          }
         }
       }
     },
@@ -1530,6 +1921,17 @@
         }
       }
     },
+    "source-map-js": {
+      "distTags": {
+        "latest": "1.2.4"
+      },
+      "versions": {
+        "1.2.4": {
+          "tarball": "https://registry.npmjs.org/source-map-js/-/source-map-js-1.2.4.tgz",
+          "integrity": "sha512-J7ZjMvHd9O1fcT/5V09QWaaSl2BbWx3F6O08spde82Namf9UB0GxRVIPiNbVsdKkoizHiSpTodo3vp2bAy91MA=="
+        }
+      }
+    },
     "statuses": {
       "distTags": {
         "latest": "2.0.2"
@@ -1549,6 +1951,21 @@
         "4.3.3": {
           "tarball": "https://registry.npmjs.org/tailwindcss/-/tailwindcss-4.3.3.tgz",
           "integrity": "sha512-gOhV3P7ufE62QDGg1zVaTgCR+EtPv92k2nIhVcVKcLmxT1sUBsQGhnZj175j+MqRt4zLF7ic+sCYjfhxMxj7YQ=="
+        }
+      }
+    },
+    "tinyglobby": {
+      "distTags": {
+        "latest": "0.2.17"
+      },
+      "versions": {
+        "0.2.17": {
+          "tarball": "https://registry.npmjs.org/tinyglobby/-/tinyglobby-0.2.17.tgz",
+          "integrity": "sha512-wXR/dYpcqKmfWpEdZjiKJOwCNFndD0DMnrW/cYjVGttEkBfVgcLFHoNrlj47mjOVic9yyNu65alsgF4NQyTa2g==",
+          "dependencies": {
+            "fdir": "^6.5.0",
+            "picomatch": "^4.0.4"
+          }
         }
       }
     },
@@ -1599,6 +2016,27 @@
         }
       }
     },
+    "vite": {
+      "distTags": {
+        "latest": "8.4.0"
+      },
+      "versions": {
+        "8.4.0": {
+          "tarball": "https://registry.npmjs.org/vite/-/vite-8.4.0.tgz",
+          "integrity": "sha512-X2nUJg+9cutlz3hzqyO6p+WTwk9H257DjwAEf9EQYUFrQbDItmetadi9gYmb+l7VDy4r3VXLUnmLTwuPmzejDw==",
+          "dependencies": {
+            "postcss": "^8.5.33",
+            "rolldown": "~1.3.2",
+            "picomatch": "^4.0.7",
+            "tinyglobby": "^0.2.17",
+            "lightningcss": "^1.33.0"
+          },
+          "optionalDependencies": {
+            "fsevents": "~2.3.3"
+          }
+        }
+      }
+    },
     "which": {
       "distTags": {},
       "versions": {
@@ -1646,6 +2084,1435 @@
         "3.25.2": {
           "tarball": "https://registry.npmjs.org/zod-to-json-schema/-/zod-to-json-schema-3.25.2.tgz",
           "integrity": "sha512-O/PgfnpT1xKSDeQYSCfRI5Gy3hPf91mKVDuYLUHZJMiDFptvP41MSnWofm8dnCm0256ZNfZIM7DSzuSMAFnjHA=="
+        }
+      }
+    },
+    "@effect/sql-sqlite-node": {
+      "distTags": {
+        "latest": "4.1.6",
+        "staging": "4.1.6"
+      },
+      "versions": {
+        "4.1.6": {
+          "tarball": "https://registry.npmjs.org/@effect/sql-sqlite-node/-/sql-sqlite-node-4.1.6.tgz",
+          "integrity": "sha512-HS64cfwY5x5A+xMuePZiEkadCBGw6BYZkEfblU1JOnOBndxRrPdcmaEDGk1MHd5i0d7GqhxrPsbdTTZON08Y2Q=="
+        }
+      }
+    },
+    "@babel/runtime-corejs3": {
+      "distTags": {
+        "v7": "7.29.16"
+      },
+      "versions": {
+        "7.29.16": {
+          "tarball": "https://registry.npmjs.org/@babel/runtime-corejs3/-/runtime-corejs3-7.29.16.tgz",
+          "integrity": "sha512-ALHNgoSZtfUbaIw9UE/JM8+JA3wC1F+T9UPoeR16EHxBv2CXeEbwv3hywAWCBxFMzDbW/SvCvUj6Nyjv0hKMhQ==",
+          "dependencies": {
+            "core-js-pure": "^3.48.0"
+          }
+        }
+      }
+    },
+    "@cfworker/json-schema": {
+      "distTags": {},
+      "versions": {
+        "4.1.1": {
+          "tarball": "https://registry.npmjs.org/@cfworker/json-schema/-/json-schema-4.1.1.tgz",
+          "integrity": "sha512-gAmrUZSGtKc3AiBL71iNWxDsyUC5uMaKKGdvzYsBoTW/xi42JQHl7eKV2OYzCUqvc+D2RCcf7EXY2iCyFIk6og=="
+        }
+      }
+    },
+    "@scalar/helpers": {
+      "distTags": {},
+      "versions": {
+        "0.14.0": {
+          "tarball": "https://registry.npmjs.org/@scalar/helpers/-/helpers-0.14.0.tgz",
+          "integrity": "sha512-FcKHBUicgIHauj3HgXsvA9KsJsj5402qspMui7N9lYaoyKBSkeUBskpAJrRDp1H+Qc1Cc4S0ATR1geVxdmCjBg=="
+        }
+      }
+    },
+    "@scalar/openapi-types": {
+      "distTags": {},
+      "versions": {
+        "0.9.7": {
+          "tarball": "https://registry.npmjs.org/@scalar/openapi-types/-/openapi-types-0.9.7.tgz",
+          "integrity": "sha512-UVSgxRxcTaIbTZGtNRdQJHZC60uyYi29zfDqQVp0lxx07BNczIHbf9jycgI/+W3Uxxod+yUUt7hzxnKllOHE0w==",
+          "dependencies": {}
+        }
+      }
+    },
+    "@scalar/openapi-upgrader": {
+      "distTags": {},
+      "versions": {
+        "0.3.1": {
+          "tarball": "https://registry.npmjs.org/@scalar/openapi-upgrader/-/openapi-upgrader-0.3.1.tgz",
+          "integrity": "sha512-sH+B0ALle3L+Ma6sn9kZGH7flt76vwUyblzDJxBhblsj+Y7mb1VGytugUYI3gGM8i9tG0bBPhQg1KtTkzPsA5w==",
+          "dependencies": {
+            "@scalar/helpers": "0.14.0",
+            "@scalar/openapi-types": "0.9.7"
+          }
+        }
+      }
+    },
+    "@scarf/scarf": {
+      "distTags": {
+        "next": "1.4.0",
+        "latest": "1.4.0"
+      },
+      "versions": {
+        "1.4.0": {
+          "tarball": "https://registry.npmjs.org/@scarf/scarf/-/scarf-1.4.0.tgz",
+          "integrity": "sha512-xxeapPiUXdZAE3che6f3xogoJPeZgig6omHEy1rIY5WVsB3H2BHNnZH+gHG6x91SCWyQCzWGsuL2Hh3ClO5/qQ=="
+        }
+      }
+    },
+    "@swagger-api/apidom-ast": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-ast/-/apidom-ast-1.11.6.tgz",
+          "integrity": "sha512-HzudlOOzs17o2lDnDfcOFT5STKq4ckOYAK6jOaN5udDRA9luDm0axRuc3sHlImHDaOHFN+Yf+rp0zUpT+2Dsiw==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "unraw": "^3.0.0",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-error": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-core": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-core/-/apidom-core-1.11.6.tgz",
+          "integrity": "sha512-OdHzm974FpfYuO0L+W5B5x+byBMjs9gWuQy37LZYjIe4K8X8IHsN00KAgODLSKgccGlnWi4QBBs8WfHNgRWqGA==",
+          "dependencies": {
+            "minim": "~0.23.8",
+            "ramda": "~0.30.0",
+            "ts-mixer": "^6.0.3",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "short-unique-id": "^5.3.2",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-ast": "1.11.6",
+            "@swagger-api/apidom-error": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-error": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-error/-/apidom-error-1.11.6.tgz",
+          "integrity": "sha512-q44Zh9Ro0qDH/GLiFvGfe9tISSOSmq6ktrwmjuADVHwpAB//SfvhihIE9LwqNXYEZJTA4ExnFuxy01jiql++HQ==",
+          "dependencies": {
+            "@babel/runtime-corejs3": "^7.20.7"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-json-pointer": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-json-pointer/-/apidom-json-pointer-1.11.6.tgz",
+          "integrity": "sha512-sqRsfWsTEy+NQp5Ea3xwsGlPRYnXVLcf2WXCCrexcD2OrTOxhlZ6rCZQyc2trrUwAptna/Px/czVO+TjofXf4g==",
+          "dependencies": {
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-error": "1.11.6",
+            "@swaggerexpert/json-pointer": "^2.10.1"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-ns-api-design-systems": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-ns-api-design-systems/-/apidom-ns-api-design-systems-1.11.6.tgz",
+          "integrity": "sha512-lp7YvMSXoW/UQVxOzJYCLVFIIPU2NYsT7mljIiPQTjUZAFuQ20Vi6v93YHfgVIXUj0yQYSraAnvXuO4GciWlPQ==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "ts-mixer": "^6.0.3",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-error": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-3-1": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-ns-arazzo-1": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-ns-arazzo-1/-/apidom-ns-arazzo-1-1.11.6.tgz",
+          "integrity": "sha512-GiAuYiAMwfX2AhUq4ANpmNmjJxSWiTV4QJYJUX3wHZpyU4EMXEM/BTaExGQpbmu7ewRPF4Nve/d9PKNouNXhJQ==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "ts-mixer": "^6.0.3",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-json-schema-2020-12": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-ns-asyncapi-2": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-ns-asyncapi-2/-/apidom-ns-asyncapi-2-1.11.6.tgz",
+          "integrity": "sha512-RHTv4qINvCKe40bDyoWkhve/2/qv6GObFY0umALw2Lv1KiW2hjHrBO63Y+kU8vYu34bnhFCUDIqyCyEmJt6zkQ==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "ts-mixer": "^6.0.3",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-json-schema-draft-7": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-ns-asyncapi-3": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-ns-asyncapi-3/-/apidom-ns-asyncapi-3-1.11.6.tgz",
+          "integrity": "sha512-bGUXNP+vS9bjNl8ehjmoyUck1liWjxOUQReLZG4yqIix7dHWvLSeDw1hi0pq1A+VWjixPazAcb9Y6f/t5Bqvyg==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "ts-mixer": "^6.0.3",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-asyncapi-2": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-ns-json-schema-2019-09": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-ns-json-schema-2019-09/-/apidom-ns-json-schema-2019-09-1.11.6.tgz",
+          "integrity": "sha512-XZmo85MS8Y5bYzrxmYbbqvXOghWZt4tInhE26c5nGbKyCx5CbsLlhzcp0wMzkb5k22BnUmlwmniVFrnveYnOGQ==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "ts-mixer": "^6.0.4",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-error": "1.11.6",
+            "@swagger-api/apidom-ns-json-schema-draft-7": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-ns-json-schema-2020-12": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-ns-json-schema-2020-12/-/apidom-ns-json-schema-2020-12-1.11.6.tgz",
+          "integrity": "sha512-WU6Vw8aa0TLs1COGHjCFS2gz6MkQzSNZYFejs7EtZOnlAkgG3TN8H55BHVoif1QGBlrhTQ6o6RxCdk5bI1WneQ==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "ts-mixer": "^6.0.4",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-error": "1.11.6",
+            "@swagger-api/apidom-ns-json-schema-2019-09": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-ns-json-schema-draft-4": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-ns-json-schema-draft-4/-/apidom-ns-json-schema-draft-4-1.11.6.tgz",
+          "integrity": "sha512-kiYyTkUCsHBKS2EFTQgI0bF0yKjOlt+QMiPzsXKzHZ7+XqMmEeRBFn5wSfTF3h9aJ5JMgtmku4j3TtdlxEUvUA==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "ts-mixer": "^6.0.4",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-ast": "1.11.6",
+            "@swagger-api/apidom-core": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-ns-json-schema-draft-6": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-ns-json-schema-draft-6/-/apidom-ns-json-schema-draft-6-1.11.6.tgz",
+          "integrity": "sha512-vTlvnkmQ0UP0NeiPD8h6Kls2So8tNVruANah1n9BskJLUpvTVJV820HFDw88/+ocXUglAEg8aKENcPo0AWsrkw==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "ts-mixer": "^6.0.4",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-error": "1.11.6",
+            "@swagger-api/apidom-ns-json-schema-draft-4": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-ns-json-schema-draft-7": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-ns-json-schema-draft-7/-/apidom-ns-json-schema-draft-7-1.11.6.tgz",
+          "integrity": "sha512-kddXboLPDceL0302icmJvltcg/LzwGPaK1W/35PiHbs0lCtgRg5bz8F0tzGbPa1zk6n2o5BSS8+YU0J6vGKf3g==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "ts-mixer": "^6.0.4",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-error": "1.11.6",
+            "@swagger-api/apidom-ns-json-schema-draft-6": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-ns-openapi-2": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-ns-openapi-2/-/apidom-ns-openapi-2-1.11.6.tgz",
+          "integrity": "sha512-eMlB/P7apYuiwiBPsCW5zc5cyb6T/ZY7VeMSLBBN/JDy8I4rtTpFQq3ltQKXJlFhU321CuCibRiZ6p7z45wWKw==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "ts-mixer": "^6.0.3",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-error": "1.11.6",
+            "@swagger-api/apidom-ns-json-schema-draft-4": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-ns-openapi-3-0": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-ns-openapi-3-0/-/apidom-ns-openapi-3-0-1.11.6.tgz",
+          "integrity": "sha512-RGngR9Daer9PtkPevSKgBqWZdXxCbDyjudadq0CImqFfjYd8OWhya20haKbPGpJuHDz7Rwmu2m92+0wZFjCcew==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "ts-mixer": "^6.0.3",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-error": "1.11.6",
+            "@swagger-api/apidom-ns-json-schema-draft-4": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-ns-openapi-3-1": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-ns-openapi-3-1/-/apidom-ns-openapi-3-1-1.11.6.tgz",
+          "integrity": "sha512-mZe+3NgDxTjUmitxxgvlmLyK9mWSNkQajqA26j9JxcFdEvN/lcp/EsjxMX5kST4E0Qm4tQKD0i1QnJmjBSaHWw==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "ts-mixer": "^6.0.3",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-ast": "1.11.6",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-json-pointer": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-3-0": "1.11.6",
+            "@swagger-api/apidom-ns-json-schema-2020-12": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-ns-openapi-3-2": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-ns-openapi-3-2/-/apidom-ns-openapi-3-2-1.11.6.tgz",
+          "integrity": "sha512-TBDgIDAZodphp/1DS+mTilPLfTS84e/IXGEoRCE/MFrLKa4GZFY7bx8hXQmgGJfDWwxsNcQk5Q/X+SCi+WQg0g==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "ts-mixer": "^6.0.3",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-ast": "1.11.6",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-json-pointer": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-3-0": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-3-1": "1.11.6",
+            "@swagger-api/apidom-ns-json-schema-2020-12": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-api-design-systems-json": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-api-design-systems-json/-/apidom-parser-adapter-api-design-systems-json-1.11.6.tgz",
+          "integrity": "sha512-vFwzMj6z5HBf8d8DM0eNjVkaI2hiewE4+RDkTYhpfydAUq8m8jTuzJCf7DDdQ0YdvHH7/Zwdj4EshYnzEAp8Aw==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-json": "1.11.6",
+            "@swagger-api/apidom-ns-api-design-systems": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-api-design-systems-yaml": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-api-design-systems-yaml/-/apidom-parser-adapter-api-design-systems-yaml-1.11.6.tgz",
+          "integrity": "sha512-bwRh9F9phloYhpQJImsFuY3e8M5uf9lf436zqU413UCNnbU0F1p4HzIxKjFeIwXxiTzHfN89tCpsrPRsmLySaA==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-api-design-systems": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-yaml-1-2": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-arazzo-json-1": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-arazzo-json-1/-/apidom-parser-adapter-arazzo-json-1-1.11.6.tgz",
+          "integrity": "sha512-opQc80CzT9buTKr3Q4k8R1DxVFJpHuJ4ej1Z6V4glGd7d2gEoabMkLKT9v9nKy50XLhJUTLkA86MLEyZPHxsfQ==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-arazzo-1": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-json": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-arazzo-yaml-1": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-arazzo-yaml-1/-/apidom-parser-adapter-arazzo-yaml-1-1.11.6.tgz",
+          "integrity": "sha512-7wMLd6yGGNW0UI1ourkMfGJaR79fav1HntVCC0IvmcaO5u8X6gUIwDpqMcIuX71Ipw1FHX2x9PKSakMiWy5LJQ==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-arazzo-1": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-yaml-1-2": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-asyncapi-json-2": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-asyncapi-json-2/-/apidom-parser-adapter-asyncapi-json-2-1.11.6.tgz",
+          "integrity": "sha512-jsx299Uconwq9oPHDNK51v3VPqm7JqkvovM2w/azW4aXQNv9u3ZcSqHMAbfC8KpYCbnx0LIuCU9OgRyH8dj8Nw==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-asyncapi-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-json": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-asyncapi-json-3": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-asyncapi-json-3/-/apidom-parser-adapter-asyncapi-json-3-1.11.6.tgz",
+          "integrity": "sha512-JePNK/AwnJk+U0yxUKDQynq6ER8Snx/zcZKxar+cBy/COMj1EV0Bif0vUdmF3RCEoPjoXNRq2HfBIbZ6yT+9AQ==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-asyncapi-3": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-json": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-asyncapi-yaml-2": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-asyncapi-yaml-2/-/apidom-parser-adapter-asyncapi-yaml-2-1.11.6.tgz",
+          "integrity": "sha512-SJqn9y4tPSCq6dfE5hHYGpl45oLwogbXtrsbd4IWmAFrxT9VnbSUSyGmLm+bBYycQiXsvg0SJ7QRuecCeEJvfw==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-asyncapi-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-yaml-1-2": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-asyncapi-yaml-3": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-asyncapi-yaml-3/-/apidom-parser-adapter-asyncapi-yaml-3-1.11.6.tgz",
+          "integrity": "sha512-gTDh14ge0xBHu+44I/oBsKFC24sFK18yaL3paEdi0LGdSVKYmAbPyOaQbX3JEJ5BkOAwLvXAEQBm2snZ75JcXw==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-asyncapi-3": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-yaml-1-2": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-json": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-json/-/apidom-parser-adapter-json-1.11.6.tgz",
+          "integrity": "sha512-LIbKkaydhviIJJ9VdMMmDrx96B2H21l1deH+osQt9QyrBr6Cdpo0NCv1xMr8TZi7CRjm6YD7+ec8mNmUNu54Bw==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "tree-sitter": "=0.21.1",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "web-tree-sitter": "=0.24.5",
+            "tree-sitter-json": "=0.24.8",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-ast": "1.11.6",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-error": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-openapi-json-2": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-openapi-json-2/-/apidom-parser-adapter-openapi-json-2-1.11.6.tgz",
+          "integrity": "sha512-AeaRUdwEtQ1ThWQ3d47ZEH3WGLIHFR9Z5+uBhuYeT0jke0fHlLW6tnBWseZZ91Fk7Xo0sJR0fMnXRuCeBs4qTQ==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-json": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-openapi-json-3-0": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-openapi-json-3-0/-/apidom-parser-adapter-openapi-json-3-0-1.11.6.tgz",
+          "integrity": "sha512-KJ9NyuwhRc17GKMMF9IS/wFbzJ2hRNssoza16v2mVhL+xs+1qYrUi5sOwb2vCWWfNtso8Wst/ILQWxYbhFfEHw==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-3-0": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-json": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-openapi-json-3-1": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-openapi-json-3-1/-/apidom-parser-adapter-openapi-json-3-1-1.11.6.tgz",
+          "integrity": "sha512-9CG6vfA5usCEYf18g7+SYVRhD/zds8vvwV8gnF6gyrJOK+RbaAeVp1/Oeg499uRXy8D1LvypY07eB8aeVsaw3w==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-3-1": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-json": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-openapi-json-3-2": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-openapi-json-3-2/-/apidom-parser-adapter-openapi-json-3-2-1.11.6.tgz",
+          "integrity": "sha512-2EGjNq/tSFDJLVw46ApAaG2cRTxHF0Hhba5jEe5JiHTf52qZi0aPoi+YDxNnMvDKIzTrcEw34ZQddACu/JvOhQ==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-3-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-json": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-openapi-yaml-2": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-openapi-yaml-2/-/apidom-parser-adapter-openapi-yaml-2-1.11.6.tgz",
+          "integrity": "sha512-ohy7FFWM0DN0bhIqHUZJrx8qCN0qGnvjf8xqJGx/cRfxmqToEeukAXvrBBhBhtz4eqLKiSeE9TkdgHPYRRDZWg==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-yaml-1-2": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-0": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-openapi-yaml-3-0/-/apidom-parser-adapter-openapi-yaml-3-0-1.11.6.tgz",
+          "integrity": "sha512-6U+yTLDTdlMs68YLVKsOOpN3eFlFWeo0wbkkSSDQw7ugfpUi2PEEsjrQ+C6cviPYH3ZfZNchlj4EZaNFtMZ1/Q==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-3-0": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-yaml-1-2": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-openapi-yaml-3-1/-/apidom-parser-adapter-openapi-yaml-3-1-1.11.6.tgz",
+          "integrity": "sha512-P3t3Q4uUt92ZUrm0zPlWacPRWDHfMFqlFXdzH5dJN5phyQMMu08vdPFMaWFPv+w48wcZFXbrT/GeilorAoPlDw==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-3-1": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-yaml-1-2": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-openapi-yaml-3-2": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-openapi-yaml-3-2/-/apidom-parser-adapter-openapi-yaml-3-2-1.11.6.tgz",
+          "integrity": "sha512-bty6P85OHEV4YCdbVlNTsJRXZPs4ii3ynzTISURoIuyn08Y28C/Pm9H484Pl4iC9t16d1TKGngTAWc5RX0ve1Q==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-3-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-yaml-1-2": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-parser-adapter-yaml-1-2": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-parser-adapter-yaml-1-2/-/apidom-parser-adapter-yaml-1-2-1.11.6.tgz",
+          "integrity": "sha512-voxU8HMUypS36DYmZX8OsZ9pHz0hoT66GiBXjGKb1ETkXQR/8rVIYJnbxvVqtyXUI82aZy3dRTcXd6C2BHqH/A==",
+          "dependencies": {
+            "ramda": "~0.30.0",
+            "tree-sitter": "=0.22.4",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "web-tree-sitter": "=0.24.5",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-ast": "1.11.6",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-error": "1.11.6",
+            "@tree-sitter-grammars/tree-sitter-yaml": "=0.7.1"
+          }
+        }
+      }
+    },
+    "@swagger-api/apidom-reference": {
+      "distTags": {
+        "v1.11-maintenance": "1.11.6"
+      },
+      "versions": {
+        "1.11.6": {
+          "tarball": "https://registry.npmjs.org/@swagger-api/apidom-reference/-/apidom-reference-1.11.6.tgz",
+          "integrity": "sha512-wAU/b6fBw0zS2KLvbiwY13apXbXO43N+CnlnHvGuOf4WjV+msdcb31OPUAehMENsC1BUcrf/vroQj+lJqz77dA==",
+          "dependencies": {
+            "axios": "^1.18.0",
+            "ramda": "~0.30.0",
+            "minimatch": "^10.2.6",
+            "@types/ramda": "~0.30.0",
+            "ramda-adjunct": "^5.0.0",
+            "@babel/runtime-corejs3": "^7.26.10",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-error": "1.11.6"
+          },
+          "optionalDependencies": {
+            "@swagger-api/apidom-ns-arazzo-1": "1.11.6",
+            "@swagger-api/apidom-json-pointer": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-2": "1.11.6",
+            "@swagger-api/apidom-ns-asyncapi-2": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-3-0": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-3-1": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-3-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-json": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-yaml-1-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-arazzo-json-1": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-arazzo-yaml-1": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-openapi-json-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-openapi-yaml-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-asyncapi-json-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-asyncapi-json-3": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-asyncapi-yaml-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-asyncapi-yaml-3": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-openapi-json-3-0": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-openapi-json-3-1": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-openapi-json-3-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-openapi-yaml-3-0": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-openapi-yaml-3-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-api-design-systems-json": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-api-design-systems-yaml": "1.11.6"
+          }
+        }
+      }
+    },
+    "@swaggerexpert/cookie": {
+      "distTags": {
+        "latest": "2.2.0"
+      },
+      "versions": {
+        "2.2.0": {
+          "tarball": "https://registry.npmjs.org/@swaggerexpert/cookie/-/cookie-2.2.0.tgz",
+          "integrity": "sha512-ptSwbNKVcvtdwyE/L+tGEQPKqPPBlTG9TZM/XOuf9Sp3159vct22U2f15GwnPA4AxYk+CH5SpeZv87bxsLGEOA==",
+          "dependencies": {
+            "apg-lite": "^1.0.7"
+          }
+        }
+      }
+    },
+    "@swaggerexpert/json-pointer": {
+      "distTags": {},
+      "versions": {
+        "2.10.2": {
+          "tarball": "https://registry.npmjs.org/@swaggerexpert/json-pointer/-/json-pointer-2.10.2.tgz",
+          "integrity": "sha512-qMx1nOrzoB+PF+pzb26Q4Tc2sOlrx9Ba2UBNX9hB31Omrq+QoZ2Gly0KLrQWw4Of1AQ4J9lnD+XOdwOdcdXqqw==",
+          "dependencies": {
+            "apg-lite": "^1.0.4"
+          }
+        }
+      }
+    },
+    "@tree-sitter-grammars/tree-sitter-yaml": {
+      "distTags": {
+        "latest": "0.7.1"
+      },
+      "versions": {
+        "0.7.1": {
+          "tarball": "https://registry.npmjs.org/@tree-sitter-grammars/tree-sitter-yaml/-/tree-sitter-yaml-0.7.1.tgz",
+          "integrity": "sha512-AynBwkIoQCTgjDR33bDUp9Mqq+YTco0is3n5hRApMqG9of/6A4eQsfC1/uSEeHSUyMQSYawcAWamsexnVpIP4Q==",
+          "dependencies": {
+            "node-addon-api": "^8.3.1",
+            "node-gyp-build": "^4.8.4"
+          }
+        }
+      }
+    },
+    "@types/ramda": {
+      "distTags": {
+        "ts5.0": "0.30.2",
+        "ts4.9": "0.30.2",
+        "ts4.8": "0.30.2"
+      },
+      "versions": {
+        "0.30.2": {
+          "tarball": "https://registry.npmjs.org/@types/ramda/-/ramda-0.30.2.tgz",
+          "integrity": "sha512-PyzHvjCalm2BRYjAU6nIB3TprYwMNOUY/7P/N8bSzp9W/yM2YrtGtAnnVtaCNSeOZ8DzKyFDvaqQs7LnWwwmBA==",
+          "dependencies": {
+            "types-ramda": "^0.30.1"
+          }
+        }
+      }
+    },
+    "agent-base": {
+      "distTags": {},
+      "versions": {
+        "6.0.2": {
+          "tarball": "https://registry.npmjs.org/agent-base/-/agent-base-6.0.2.tgz",
+          "integrity": "sha512-RZNwNclF7+MS/8bDg70amg32dyeZGZxiDuQmZxKLAlQjr3jGyLx+4Kkk58UO7D2QdgFIQCovuSuZESne6RG6XQ==",
+          "dependencies": {
+            "debug": "4"
+          }
+        }
+      }
+    },
+    "apg-lite": {
+      "distTags": {
+        "latest": "1.0.8"
+      },
+      "versions": {
+        "1.0.8": {
+          "tarball": "https://registry.npmjs.org/apg-lite/-/apg-lite-1.0.8.tgz",
+          "integrity": "sha512-+yzTudFvneJ08XaDvRN/zj58tKETcZFk+a/R9S3Z+r1S9JUmK5splMtskjWO1dQs0slAu1WKA2wPus5zs91x1A=="
+        }
+      }
+    },
+    "argparse": {
+      "distTags": {},
+      "versions": {
+        "2.0.1": {
+          "tarball": "https://registry.npmjs.org/argparse/-/argparse-2.0.1.tgz",
+          "integrity": "sha512-8+9WqebbFzpX9OR+Wa6O29asIogeRMzcGtAINdpMHHyAg10f05aSFVBbcEqGf/PXw1EjAZ+q2/bEBg3DvurK3Q=="
+        }
+      }
+    },
+    "asynckit": {
+      "distTags": {},
+      "versions": {
+        "0.4.0": {
+          "tarball": "https://registry.npmjs.org/asynckit/-/asynckit-0.4.0.tgz",
+          "integrity": "sha512-Oei9OH4tRh0YqU3GxhX79dM/mwVgvbZJaSNaRk+bshkj0S5cfHcgYakreBjrHwatXKbz+IoIdYLxrKim2MjW0Q==",
+          "dependencies": {}
+        }
+      }
+    },
+    "axios": {
+      "distTags": {
+        "latest": "1.21.1"
+      },
+      "versions": {
+        "1.21.1": {
+          "tarball": "https://registry.npmjs.org/axios/-/axios-1.21.1.tgz",
+          "integrity": "sha512-6eI5Q/Y4u/Um9dDlsRoq5pY2rxnUTv+L4PpLitnbk/i4jb3MxLZ5CsN5Ih3IysbeRYK4pR+P7qfMsOQl9fwwFQ==",
+          "dependencies": {
+            "form-data": "^4.0.6",
+            "proxy-from-env": "^2.1.0",
+            "follow-redirects": "^1.16.2",
+            "https-proxy-agent": "^5.0.1"
+          }
+        }
+      }
+    },
+    "balanced-match": {
+      "distTags": {},
+      "versions": {
+        "4.0.4": {
+          "tarball": "https://registry.npmjs.org/balanced-match/-/balanced-match-4.0.4.tgz",
+          "integrity": "sha512-BLrgEcRTwX2o6gGxGOCNyMvGSp35YofuYzw9h1IMTRmKqttAZZVU67bdb9Pr2vUHA8+j3i2tJfjO6C6+4myGTA=="
+        }
+      }
+    },
+    "brace-expansion": {
+      "distTags": {
+        "latest": "5.1.0"
+      },
+      "versions": {
+        "5.1.0": {
+          "tarball": "https://registry.npmjs.org/brace-expansion/-/brace-expansion-5.1.0.tgz",
+          "integrity": "sha512-aa11Dv491GKnYqxaul3aRJ0szew7yMJMfZPnqD44NjGrZXoj62l41OEDDpdpC4eE2P88vBFfLuSyRhpG91NUvg==",
+          "dependencies": {
+            "balanced-match": "^4.0.2"
+          }
+        }
+      }
+    },
+    "combined-stream": {
+      "distTags": {
+        "latest": "1.0.8"
+      },
+      "versions": {
+        "1.0.8": {
+          "tarball": "https://registry.npmjs.org/combined-stream/-/combined-stream-1.0.8.tgz",
+          "integrity": "sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg==",
+          "dependencies": {
+            "delayed-stream": "~1.0.0"
+          }
+        }
+      }
+    },
+    "core-js-pure": {
+      "distTags": {
+        "latest": "3.51.0"
+      },
+      "versions": {
+        "3.51.0": {
+          "tarball": "https://registry.npmjs.org/core-js-pure/-/core-js-pure-3.51.0.tgz",
+          "integrity": "sha512-NE4SFDJ+qzQeqHG2vVSNwopzS6zZNPYJ5kinIqs+OofTqGzOmICgT89E/yvS9XY7rwb3eU1utWXTJ9nVFqv74A=="
+        }
+      }
+    },
+    "deepmerge": {
+      "distTags": {
+        "latest": "4.3.1"
+      },
+      "versions": {
+        "4.3.1": {
+          "tarball": "https://registry.npmjs.org/deepmerge/-/deepmerge-4.3.1.tgz",
+          "integrity": "sha512-3sUqbMEc77XqpdNO7FRyRog+eW3ph+GYCbj+rK+uYyRMuwsVy0rMiVtPn+QJlKFvWP/1PYpapqYn0Me2knFn+A=="
+        }
+      }
+    },
+    "delayed-stream": {
+      "distTags": {
+        "latest": "1.0.0"
+      },
+      "versions": {
+        "1.0.0": {
+          "tarball": "https://registry.npmjs.org/delayed-stream/-/delayed-stream-1.0.0.tgz",
+          "integrity": "sha512-ZySD7Nf91aLB0RxL4KGrKHBXl7Eds1DAmEdcoVawXnLD7SDhpNgtuII2aAkg7a7QS41jxPSZ17p4VdGnMHk3MQ==",
+          "dependencies": {}
+        }
+      }
+    },
+    "es-set-tostringtag": {
+      "distTags": {
+        "latest": "2.1.0"
+      },
+      "versions": {
+        "2.1.0": {
+          "tarball": "https://registry.npmjs.org/es-set-tostringtag/-/es-set-tostringtag-2.1.0.tgz",
+          "integrity": "sha512-j6vWzfrGVfyXxge+O0x5sh6cvxAog0a/4Rdd2K36zCMV5eJ+/+tOAngRO8cODMNWbVRdVlmGZQL2YS3yR8bIUA==",
+          "dependencies": {
+            "es-errors": "^1.3.0",
+            "get-intrinsic": "^1.2.6",
+            "has-tostringtag": "^1.0.2",
+            "hasown": "^2.0.2"
+          }
+        }
+      }
+    },
+    "fast-json-patch": {
+      "distTags": {
+        "latest": "3.1.2"
+      },
+      "versions": {
+        "3.1.2": {
+          "tarball": "https://registry.npmjs.org/fast-json-patch/-/fast-json-patch-3.1.2.tgz",
+          "integrity": "sha512-Dhr5mVii8hIvjkp0Xdrun9B3GlXe3j+L4Ymv8J0h3Di996xoBi8qSDQ/sqSNKZd1NEqx55ZfcseG1MphW7MkHg=="
+        }
+      }
+    },
+    "follow-redirects": {
+      "distTags": {
+        "latest": "1.16.3"
+      },
+      "versions": {
+        "1.16.3": {
+          "tarball": "https://registry.npmjs.org/follow-redirects/-/follow-redirects-1.16.3.tgz",
+          "integrity": "sha512-toOSoqN6d51Wjf1aOFJYcoVv1aND9rj/CwjLU0Vz40oDuSpWDayCeKe4JpL5NL0WdFvoOOCI3BRo69HahjbR1A=="
+        }
+      }
+    },
+    "form-data": {
+      "distTags": {
+        "latest": "4.0.6"
+      },
+      "versions": {
+        "4.0.6": {
+          "tarball": "https://registry.npmjs.org/form-data/-/form-data-4.0.6.tgz",
+          "integrity": "sha512-vKatAh4SlVfgbv+YtmhiRjhEMJsYpsG1Y2rMQtR+SVSbytsSD1YGzDIcrAJmdFec88u/+VoGmxnl+80gL1tRCQ==",
+          "dependencies": {
+            "hasown": "^2.0.4",
+            "asynckit": "^0.4.0",
+            "mime-types": "^2.1.35",
+            "combined-stream": "^1.0.8",
+            "es-set-tostringtag": "^2.1.0"
+          }
+        }
+      }
+    },
+    "has-tostringtag": {
+      "distTags": {
+        "latest": "1.0.2"
+      },
+      "versions": {
+        "1.0.2": {
+          "tarball": "https://registry.npmjs.org/has-tostringtag/-/has-tostringtag-1.0.2.tgz",
+          "integrity": "sha512-NqADB8VjPFLM2V0VvHUewwwsw0ZWBaIdgo+ieHtK3hasLz4qeCRjYcqfB6AQrBggRKppKF8L52/VqdVsO47Dlw==",
+          "dependencies": {
+            "has-symbols": "^1.0.3"
+          }
+        }
+      }
+    },
+    "https-proxy-agent": {
+      "distTags": {},
+      "versions": {
+        "5.0.1": {
+          "tarball": "https://registry.npmjs.org/https-proxy-agent/-/https-proxy-agent-5.0.1.tgz",
+          "integrity": "sha512-dFcAjpTQFgoLMzC2VwU+C/CbS7uRL0lWmxDITmqm7C+7F0Odmj6s9l6alZc6AELXhrnggM2CeWSXHGOdX2YtwA==",
+          "dependencies": {
+            "debug": "4",
+            "agent-base": "6"
+          }
+        }
+      }
+    },
+    "js-yaml": {
+      "distTags": {
+        "v4-legacy": "4.3.2"
+      },
+      "versions": {
+        "4.3.2": {
+          "tarball": "https://registry.npmjs.org/js-yaml/-/js-yaml-4.3.2.tgz",
+          "integrity": "sha512-SFNOvSJ+Dgf/9An904Yx+CgSlIPCkIpao4qo51lpee25TIRejdH3rhR4EZMGoNx3/TP3O+wzWuiTFl4sqbltzA==",
+          "dependencies": {
+            "argparse": "^2.0.1"
+          }
+        }
+      }
+    },
+    "lodash": {
+      "distTags": {
+        "latest": "4.18.1"
+      },
+      "versions": {
+        "4.18.1": {
+          "tarball": "https://registry.npmjs.org/lodash/-/lodash-4.18.1.tgz",
+          "integrity": "sha512-dMInicTPVE8d1e5otfwmmjlxkZoUpiVLwyeTdUsi/Caj/gfzzblBcCE5sRHV/AsjuCmxWrte2TNGSYuCeCq+0Q=="
+        }
+      }
+    },
+    "minim": {
+      "distTags": {
+        "latest": "0.23.8"
+      },
+      "versions": {
+        "0.23.8": {
+          "tarball": "https://registry.npmjs.org/minim/-/minim-0.23.8.tgz",
+          "integrity": "sha512-bjdr2xW1dBCMsMGGsUeqM4eFI60m94+szhxWys+B1ztIt6gWSfeGBdSVCIawezeHYLYn0j6zrsXdQS/JllBzww==",
+          "dependencies": {
+            "lodash": "^4.15.0"
+          }
+        }
+      }
+    },
+    "minimatch": {
+      "distTags": {},
+      "versions": {
+        "10.2.6": {
+          "tarball": "https://registry.npmjs.org/minimatch/-/minimatch-10.2.6.tgz",
+          "integrity": "sha512-vpLQEs+VLCr1nU0BXS07maYoFwlDAH0gngQuuttxIwutDFEMHq2blX+8vpgxDdK3J1PwjCJiep77OitTZ4Ll1A==",
+          "dependencies": {
+            "brace-expansion": "^5.0.8"
+          }
+        }
+      }
+    },
+    "napi-windows-process-start-time": {
+      "distTags": {
+        "latest": "0.1.0"
+      },
+      "versions": {
+        "0.1.0": {
+          "tarball": "https://registry.npmjs.org/napi-windows-process-start-time/-/napi-windows-process-start-time-0.1.0.tgz",
+          "integrity": "sha512-zHxhzKsIFu3elch3eFw69WEUGc79DFhbc3nD/WEOzWL/pFFLZRW13EHnuO0c+0YjncE5uCaS9ICHxOBXkb6vPw==",
+          "os": ["win32"],
+          "cpu": ["x64", "arm64"]
+        }
+      }
+    },
+    "neotraverse": {
+      "distTags": {},
+      "versions": {
+        "1.0.1": {
+          "tarball": "https://registry.npmjs.org/neotraverse/-/neotraverse-1.0.1.tgz",
+          "integrity": "sha512-WmmLty1YWwJl9yZi77v2dVIV6X2kuYV8YYBI/G3LWGKdGHmHUvL1z7FW0iDvEvGAwNEoc5x1tOOOyDnf5jJw/w=="
+        }
+      }
+    },
+    "node-abort-controller": {
+      "distTags": {
+        "latest": "3.1.1"
+      },
+      "versions": {
+        "3.1.1": {
+          "tarball": "https://registry.npmjs.org/node-abort-controller/-/node-abort-controller-3.1.1.tgz",
+          "integrity": "sha512-AGK2yQKIjRuqnc6VkX2Xj5d+QW8xZ87pa1UK6yA6ouUyuxfHuMP6umE5QK7UmTeOAymo+Zx1Fxiuw9rVx8taHQ=="
+        }
+      }
+    },
+    "node-addon-api": {
+      "distTags": {
+        "latest": "8.9.2"
+      },
+      "versions": {
+        "8.9.2": {
+          "tarball": "https://registry.npmjs.org/node-addon-api/-/node-addon-api-8.9.2.tgz",
+          "integrity": "sha512-VijLXbi3UACN69I0JVXJsX4tjACjNoQDgv2gTF6sx2wWEi8tkSg2eX8p5gSIFi8z2+DL3oHmY6OyKce38SDolg=="
+        }
+      }
+    },
+    "node-gyp-build": {
+      "distTags": {
+        "latest": "4.8.4"
+      },
+      "versions": {
+        "4.8.4": {
+          "tarball": "https://registry.npmjs.org/node-gyp-build/-/node-gyp-build-4.8.4.tgz",
+          "integrity": "sha512-LA4ZjwlnUblHVgq0oBF3Jl/6h/Nvs5fzBLwdEF4nuxnFdsfajde4WfxtJr3CaiH+F6ewcIB/q4jQ4UzPyid+CQ=="
+        }
+      }
+    },
+    "openapi-path-templating": {
+      "distTags": {
+        "latest": "2.3.0"
+      },
+      "versions": {
+        "2.3.0": {
+          "tarball": "https://registry.npmjs.org/openapi-path-templating/-/openapi-path-templating-2.3.0.tgz",
+          "integrity": "sha512-rjqLJDhInqH2ZqD76oTfc2Ufc3BoKY7+E0AB3POH39E6ltsaWS5zLSiwflQi9NtFQqEUYzwWrzUjX1BIYpNpBQ==",
+          "dependencies": {
+            "apg-lite": "^1.0.5"
+          }
+        }
+      }
+    },
+    "openapi-server-url-templating": {
+      "distTags": {
+        "latest": "1.3.0"
+      },
+      "versions": {
+        "1.3.0": {
+          "tarball": "https://registry.npmjs.org/openapi-server-url-templating/-/openapi-server-url-templating-1.3.0.tgz",
+          "integrity": "sha512-DPlCms3KKEbjVQb0spV6Awfn6UWNheuG/+folQPzh/wUaKwuqvj8zt5gagD7qoyxtE03cIiKPgLFS3Q8Bz00uQ==",
+          "dependencies": {
+            "apg-lite": "^1.0.4"
+          }
+        }
+      }
+    },
+    "proxy-from-env": {
+      "distTags": {
+        "latest": "2.1.0"
+      },
+      "versions": {
+        "2.1.0": {
+          "tarball": "https://registry.npmjs.org/proxy-from-env/-/proxy-from-env-2.1.0.tgz",
+          "integrity": "sha512-cJ+oHTW1VAEa8cJslgmUZrc+sjRKgAKl3Zyse6+PV38hZe/V6Z14TbCuXcan9F9ghlz4QrFr2c92TNF82UkYHA=="
+        }
+      }
+    },
+    "ramda": {
+      "distTags": {},
+      "versions": {
+        "0.30.1": {
+          "tarball": "https://registry.npmjs.org/ramda/-/ramda-0.30.1.tgz",
+          "integrity": "sha512-tEF5I22zJnuclswcZMc8bDIrwRHRzf+NqVEmqg50ShAZMP7MWeR/RGDthfM/p+BlqvF2fXAzpn8i+SJcYD3alw==",
+          "dependencies": {}
+        }
+      }
+    },
+    "ramda-adjunct": {
+      "distTags": {},
+      "versions": {
+        "5.1.0": {
+          "tarball": "https://registry.npmjs.org/ramda-adjunct/-/ramda-adjunct-5.1.0.tgz",
+          "integrity": "sha512-8qCpl2vZBXEJyNbi4zqcgdfHtcdsWjOGbiNSEnEBrM6Y0OKOT8UxJbIVGm1TIcjaSu2MxaWcgtsNlKlCk7o7qg=="
+        }
+      }
+    },
+    "short-unique-id": {
+      "distTags": {
+        "latest": "5.3.2"
+      },
+      "versions": {
+        "5.3.2": {
+          "tarball": "https://registry.npmjs.org/short-unique-id/-/short-unique-id-5.3.2.tgz",
+          "integrity": "sha512-KRT/hufMSxXKEDSQujfVE0Faa/kZ51ihUcZQAcmP04t00DvPj7Ox5anHke1sJYUtzSuiT/Y5uyzg/W7bBEGhCg=="
+        }
+      }
+    },
+    "swagger-client": {
+      "distTags": {},
+      "versions": {
+        "3.38.2": {
+          "tarball": "https://registry.npmjs.org/swagger-client/-/swagger-client-3.38.2.tgz",
+          "integrity": "sha512-MrMYADBRg7nY5Y+CY9E76/Zm2LSghhln4wNNU6jGn3bNZ76BRQ3hQRyCHCyJK9tVgTDUmYCcYgYWrwGruL1mIw==",
+          "dependencies": {
+            "ramda": "^0.30.1",
+            "js-yaml": "^4.3.2",
+            "deepmerge": "~4.3.0",
+            "neotraverse": "=1.0.1",
+            "@scarf/scarf": "=1.4.0",
+            "ramda-adjunct": "^5.1.0",
+            "fast-json-patch": "^3.0.0-1",
+            "@swaggerexpert/cookie": "^2.0.2",
+            "node-abort-controller": "^3.1.1",
+            "@babel/runtime-corejs3": "^7.22.15",
+            "openapi-path-templating": "^2.2.1",
+            "@swagger-api/apidom-core": "1.11.6",
+            "@swagger-api/apidom-error": "1.11.6",
+            "@swagger-api/apidom-reference": "1.11.6",
+            "openapi-server-url-templating": "^1.3.0",
+            "@swagger-api/apidom-json-pointer": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-3-1": "1.11.6",
+            "@swagger-api/apidom-ns-openapi-3-2": "1.11.6"
+          },
+          "optionalDependencies": {
+            "@swagger-api/apidom-ns-openapi-2": "1.11.6",
+            "@swagger-api/apidom-ns-asyncapi-2": "1.11.6",
+            "@swagger-api/apidom-ns-asyncapi-3": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-json": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-yaml-1-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-arazzo-json-1": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-arazzo-yaml-1": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-openapi-json-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-openapi-yaml-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-asyncapi-json-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-asyncapi-json-3": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-asyncapi-yaml-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-asyncapi-yaml-3": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-openapi-json-3-0": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-openapi-json-3-1": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-openapi-json-3-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-openapi-yaml-3-0": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-openapi-yaml-3-2": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-api-design-systems-json": "1.11.6",
+            "@swagger-api/apidom-parser-adapter-api-design-systems-yaml": "1.11.6"
+          }
+        }
+      }
+    },
+    "tree-sitter": {
+      "distTags": {},
+      "versions": {
+        "0.21.1": {
+          "tarball": "https://registry.npmjs.org/tree-sitter/-/tree-sitter-0.21.1.tgz",
+          "integrity": "sha512-7dxoA6kYvtgWw80265MyqJlkRl4yawIjO7S5MigytjELkX43fV2WsAXzsNfO7sBpPPCF5Gp0+XzHk0DwLCq3xQ==",
+          "dependencies": {
+            "node-addon-api": "^8.0.0",
+            "node-gyp-build": "^4.8.0"
+          }
+        },
+        "0.22.4": {
+          "tarball": "https://registry.npmjs.org/tree-sitter/-/tree-sitter-0.22.4.tgz",
+          "integrity": "sha512-usbHZP9/oxNsUY65MQUsduGRqDHQOou1cagUSwjhoSYAmSahjQDAVsh9s+SlZkn8X8+O1FULRGwHu7AFP3kjzg==",
+          "dependencies": {
+            "node-addon-api": "^8.3.0",
+            "node-gyp-build": "^4.8.4"
+          }
+        }
+      }
+    },
+    "tree-sitter-json": {
+      "distTags": {
+        "latest": "0.24.8"
+      },
+      "versions": {
+        "0.24.8": {
+          "tarball": "https://registry.npmjs.org/tree-sitter-json/-/tree-sitter-json-0.24.8.tgz",
+          "integrity": "sha512-Tc9ZZYwHyWZ3Tt1VEw7Pa2scu1YO7/d2BCBbKTx5hXwig3UfdQjsOPkPyLpDJOn/m1UBEWYAtSdGAwCSyagBqQ==",
+          "dependencies": {
+            "node-addon-api": "^8.2.2",
+            "node-gyp-build": "^4.8.2"
+          }
+        }
+      }
+    },
+    "ts-mixer": {
+      "distTags": {
+        "latest": "6.0.4"
+      },
+      "versions": {
+        "6.0.4": {
+          "tarball": "https://registry.npmjs.org/ts-mixer/-/ts-mixer-6.0.4.tgz",
+          "integrity": "sha512-ufKpbmrugz5Aou4wcr5Wc1UUFWOLhq+Fm6qa6P0w0K5Qw2yhaUoiWszhCVuNQyNwrlGiscHOmqYoAox1PtvgjA=="
+        }
+      }
+    },
+    "ts-toolbelt": {
+      "distTags": {
+        "latest": "9.6.0"
+      },
+      "versions": {
+        "9.6.0": {
+          "tarball": "https://registry.npmjs.org/ts-toolbelt/-/ts-toolbelt-9.6.0.tgz",
+          "integrity": "sha512-nsZd8ZeNUzukXPlJmTBwUAuABDe/9qtVDelJeT/qW0ow3ZS3BsQJtNkan1802aM9Uf68/Y8ljw86Hu0h5IUW3w==",
+          "dependencies": {}
+        }
+      }
+    },
+    "types-ramda": {
+      "distTags": {},
+      "versions": {
+        "0.30.1": {
+          "tarball": "https://registry.npmjs.org/types-ramda/-/types-ramda-0.30.1.tgz",
+          "integrity": "sha512-1HTsf5/QVRmLzcGfldPFvkVsAdi1db1BBKzi7iW3KBUlOICg/nKnFS+jGqDJS3YD8VsWbAh7JiHeBvbsw8RPxA==",
+          "dependencies": {
+            "ts-toolbelt": "^9.6.0"
+          }
+        }
+      }
+    },
+    "unraw": {
+      "distTags": {
+        "latest": "3.0.0"
+      },
+      "versions": {
+        "3.0.0": {
+          "tarball": "https://registry.npmjs.org/unraw/-/unraw-3.0.0.tgz",
+          "integrity": "sha512-08/DA66UF65OlpUDIQtbJyrqTR0jTAlJ+jsnkQ4jxR7+K5g5YG1APZKQSMCE1vqqmD+2pv6+IdEjmopFatacvg==",
+          "dependencies": {}
+        }
+      }
+    },
+    "web-tree-sitter": {
+      "distTags": {},
+      "versions": {
+        "0.24.5": {
+          "tarball": "https://registry.npmjs.org/web-tree-sitter/-/web-tree-sitter-0.24.5.tgz",
+          "integrity": "sha512-+J/2VSHN8J47gQUAvF8KDadrfz6uFYVjxoxbKWDoXVsH2u7yLdarCnIURnrMA6uSRkgX3SdmqM5BOoQjPdSh5w=="
         }
       }
     }

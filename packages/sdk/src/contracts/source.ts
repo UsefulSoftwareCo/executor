@@ -34,6 +34,74 @@ export const SourceFilePath = Schema.String.pipe(
 
 export type SourceFilePath = typeof SourceFilePath.Type;
 
+const reservedNames = /^(?:con|prn|aux|nul|com[0-9]|lpt[0-9])(?:\..*)?$/iu;
+// eslint-disable-next-line no-control-regex
+const refusedCharacters = /[<>:"|?*\u0000-\u001f]/u;
+const componentBytes = 255;
+
+/**
+ * The first reason a set of source paths cannot be written as written on every disk a host may
+ * use, or undefined when all can: two paths that differ only in case or Unicode normalization (one
+ * file on a case-insensitive Windows or macOS volume), a component longer than 255 bytes, or a
+ * character or name Windows refuses. Checked before anything is written.
+ */
+export const unportablePath = (paths: ReadonlyArray<string>): string | undefined => {
+  const seen = new Map<string, string>();
+  for (const path of paths) {
+    for (const component of path.split("/")) {
+      if (new TextEncoder().encode(component).length > componentBytes)
+        return `${JSON.stringify(path)} has a name longer than ${componentBytes} bytes, which a disk cannot hold.`;
+      if (refusedCharacters.test(component))
+        return `${JSON.stringify(path)} has a character Windows refuses in a file name (< > : " | ? * or a control character).`;
+      if (reservedNames.test(component) || /[. ]$/u.test(component))
+        return `${JSON.stringify(path)} has a name Windows refuses (a device name like CON or NUL, or one ending in a dot or a space).`;
+    }
+    const folded = path.normalize("NFC").toLowerCase();
+    const other = seen.get(folded);
+    if (other !== undefined && other !== path)
+      return `${JSON.stringify(other)} and ${JSON.stringify(path)} differ only in case or Unicode form, so they are one file on a case-insensitive disk.`;
+    seen.set(folded, path);
+  }
+  return undefined;
+};
+
+/**
+ * A page built before the deploy: Vite's output for `ui/`, served as it is by an app built with
+ * apps 2 or later. Like `ui/public/`, never compiled, evaluated or loaded by a build. In an app of
+ * today's format it is ordinary code.
+ */
+export const builtPageSourcePrefix = "ui/dist/";
+/** The `apps` major version from which an app is in the new format. */
+export const NEW_FORMAT_MAJOR = 2;
+const AppManifest = Schema.fromJsonString(
+  Schema.Struct({ dependencies: Schema.optional(Schema.Record(Schema.String, Schema.String)) }),
+);
+/** The major version of `apps` a `package.json`'s dependencies name, if any. */
+export const appsMajorOfManifest = (manifest: string | undefined): number | undefined => {
+  if (manifest === undefined) return undefined;
+  const parsed = Schema.decodeUnknownOption(AppManifest)(manifest);
+  if (parsed._tag === "None") return undefined;
+  const range = parsed.value.dependencies?.apps;
+  const major = range === undefined ? undefined : /^[\^~>=v\s]*(\d+)/u.exec(range)?.[1];
+  return major === undefined ? undefined : Number(major);
+};
+/** The major version of `apps` a source's root `package.json` names, if any. */
+export const appsMajorOfSource = (
+  files: ReadonlyArray<{ readonly path: string; readonly content?: string }>,
+): number | undefined => {
+  const manifest = files.find((file) => file.path === "package.json");
+  return appsMajorOfManifest(
+    manifest === undefined || !("content" in manifest) ? undefined : manifest.content,
+  );
+};
+/** Whether an `apps` major version makes an app new-format. */
+export const isNewFormatMajor = (major: number | undefined) => (major ?? 0) >= NEW_FORMAT_MAJOR;
+/**
+ * Whether a source path is served as it is, so it may hold bytes: `ui/public/` in every app, and
+ * `ui/dist/` in a new-format one.
+ */
+export const isServedAsIsPath = (newFormat: boolean, path: string) =>
+  isPublicSourcePath(path) || (newFormat && path.startsWith(builtPageSourcePrefix));
 /** A Git blob's object ID: the SHA-1 of `blob <size>\0` and its bytes. */
 export const GitObjectId = Schema.String.check(Schema.isPattern(/^[a-f0-9]{40}$/u)).annotate({
   description: "Git blob object ID: 40 lowercase hex characters.",
@@ -99,7 +167,10 @@ export const SourceFiles = Schema.NonEmptyArray(SourceFile).pipe(
       files.some((f) => f.path === "index.ts") ? true : "expected a root index.ts",
     ),
     Schema.makeFilter((files: ReadonlyArray<SourceFile>) => {
-      const misplaced = files.find((file) => !isTextFile(file) && !isPublicSourcePath(file.path));
+      const newFormat = isNewFormatMajor(appsMajorOfSource(files));
+      const misplaced = files.find(
+        (file) => !isTextFile(file) && !isServedAsIsPath(newFormat, file.path),
+      );
       return misplaced === undefined
         ? true
         : `expected ${misplaced.path} to be UTF-8 text: only files under ${publicSourcePrefix} may be binary or stored`;
@@ -386,15 +457,12 @@ export const Branch = Schema.String.check(
   Schema.makeFilter((value) => !value.endsWith("/") && !value.includes("//")),
 );
 /**
- * The most bytes one of the app's own files the build compiles as JavaScript or TypeScript may
- * hold. Files of the npm packages it imports are not limited and compile however large they are.
- * esbuild compiles each file in a single synchronous stretch on the thread that serves the host's
- * requests; this bounds the work it does on any one of the app's files, not a whole build, which
- * with several large files, or a large package file, can still hold that thread for seconds. JSON files are outside this limit on purpose: the app's own server JSON imports
- * become modules of their own, and JSON in packages or the browser build goes through esbuild's
- * JSON loader. `ui/public/` files are never compiled. `sourceLimits` still bounds the whole source.
+ * What one source operation holds in memory, identical for complete writes and incremental reads
+ * on every host: every code file (outside `ui/public/`) and any public file it carries inline.
+ * Saves, builds and deploys hold these in a Worker's 128 MB, so they stay bounded. Public files a
+ * read lists by their blob (`SourceStoredFile`) are not held and do not count here.
  */
-export const compiledFileLimit = 2_000_000;
+export { compiledFileLimit } from "./compiled-file.ts";
 /** Recent source history is metadata, separate from the files at each immutable revision. */
 export const GitCommit = Schema.Struct({
   commit: SourceCommit,
@@ -407,7 +475,7 @@ export type GitCommit = typeof GitCommit.Type;
  * Bounded source: code and inline public bytes within `sourceLimits`, public files within
  * `publicFileLimits`. Generated dependency paths are legal in retained version snapshots.
  */
-export const sourceFiles = <F extends ReadonlyArray<SourceFile>>(files: F) => {
+const fitsLimits = (files: ReadonlyArray<SourceFile>, newFormat: boolean) => {
   let codeFiles = 0;
   let held = 0;
   let publicFiles = 0;
@@ -416,16 +484,22 @@ export const sourceFiles = <F extends ReadonlyArray<SourceFile>>(files: F) => {
   for (const file of files) {
     const size = sourceFileBytes(file);
     if (!("object" in file)) held += size;
-    if (isPublicSourcePath(file.path)) {
+    if (isServedAsIsPath(newFormat, file.path)) {
       publicFiles += 1;
       publicBytes += size;
       largest = Math.max(largest, size);
     } else codeFiles += 1;
   }
-  return sourceFits(codeFiles, held) && publicFits(publicFiles, publicBytes, largest)
+  return sourceFits(codeFiles, held) && publicFits(publicFiles, publicBytes, largest);
+};
+
+/** Whether files fit the limits as today's rule counts them: only `ui/public/` holds public files. */
+export const fitsTodaysLimits = (files: ReadonlyArray<SourceFile>) => fitsLimits(files, false);
+
+export const sourceFiles = <F extends ReadonlyArray<SourceFile>>(files: F) =>
+  fitsLimits(files, isNewFormatMajor(appsMajorOfSource(files)))
     ? Effect.succeed(files)
     : Effect.fail(new SourceError({ reason: "limit" }));
-};
 
 /**
  * A public file's bytes from outside the repository, written into it by a save: a copy's files

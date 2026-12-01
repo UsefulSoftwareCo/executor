@@ -185,6 +185,16 @@ const fileIdentity = (file: string) =>
     ].join(":");
   }).pipe(Effect.option);
 
+const stopSignal = Effect.callback<void>((resume) => {
+  const stopping = () => resume(Effect.void);
+  process.once("SIGTERM", stopping);
+  process.once("SIGINT", stopping);
+  return Effect.sync(() => {
+    process.off("SIGTERM", stopping);
+    process.off("SIGINT", stopping);
+  });
+});
+
 const register = (
   platform: string,
   directory: string,
@@ -204,8 +214,11 @@ const register = (
       ...(Option.isSome(browserOrigin) ? { browserOrigin: browserOrigin.value } : {}),
     });
     yield* writeRegistration(platform, directory, registration);
-    yield* Effect.addFinalizer(() =>
-      removeRegistration(directory, registration).pipe(Effect.ignore),
+    const withdraw = removeRegistration(directory, registration).pipe(Effect.ignore);
+    yield* Effect.addFinalizer(() => withdraw);
+    yield* Effect.raceFirst(stopSignal, Effect.asVoid(listener.stopped)).pipe(
+      Effect.andThen(withdraw),
+      Effect.forkScoped,
     );
     const owned = readRegistration(directory).pipe(
       Effect.map(

@@ -2,6 +2,7 @@ import {
   AccountNotFound,
   AccountSelectionInvalid,
   AppNotFound,
+  NewFormatAppAccounts,
   StorageError,
 } from "@executor-js/sdk/core";
 import {
@@ -37,6 +38,7 @@ const saveErrors = [
   AppNotFound,
   AccountNotFound,
   AccountSelectionInvalid,
+  NewFormatAppAccounts,
 ] as const;
 export const HostedMcpConnections = HttpApiGroup.make("mcpConnections")
   .add(

@@ -16,7 +16,9 @@ import {
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { createHash } from "node:crypto";
 import { collectorChanged, collectorScenarios } from "./collector-inputs.ts";
+import { nodeSuitesChanged, notRunInChecks } from "./node-suites.ts";
 import { desktopServersChanged } from "./desktop-servers-inputs.ts";
+import { sandboxedPageBuildScenarios } from "./sandboxed-page-builds.ts";
 import { lanesFor, releaseSources } from "./release-lanes.ts";
 import { packagedEngineDependency } from "./packaged-engine.ts";
 import { savePathFiles } from "./save-path.ts";
@@ -86,7 +88,7 @@ const repeats = 4;
 const repeatLimit = 60;
 
 const jobs = {
-  local: { target: "local", pattern: `^(?!.*${claude})`, shards: 3 },
+  local: { target: "local", pattern: `^(?!.*${claude})`, shards: 4 },
   "self-host": {
     target: "self-host",
     pattern: `^(?!.*(?:${claude}|${inventoryLoad}|${catalogScale}|${harnessPattern}))`,
@@ -588,6 +590,32 @@ const everyRunJobs = [
 ];
 
 const PackageScripts = Schema.Struct({ scripts: Schema.Record(Schema.String, Schema.String) });
+const appsPlatformUnsettled = (): ReadonlyArray<string> => {
+  const byFile = new Map<
+    string,
+    Array<readonly [string, (typeof scenarios)[keyof typeof scenarios]]>
+  >();
+  for (const [key, scenario] of Object.entries(scenarios))
+    byFile.set(scenario.file, [...(byFile.get(scenario.file) ?? []), [key, scenario] as const]);
+  const problems: Array<string> = [];
+  for (const [file, entries] of byFile) {
+    const pinned = (scenario: (typeof entries)[number][1]) =>
+      scenario.serverEnvironment?.["EXECUTOR_APPS_PLATFORM"] !== undefined;
+    for (const [key, scenario] of entries)
+      if (scenario.newFormat === true && pinned(scenario))
+        problems.push(
+          `${key} (e2e/tests/${file}) has newFormat: true and pins EXECUTOR_APPS_PLATFORM; keep one.`,
+        );
+    if (!entries.some(([, scenario]) => scenario.newFormat === true)) continue;
+    for (const [key, scenario] of entries)
+      if (scenario.newFormat !== true && !pinned(scenario))
+        problems.push(
+          `${key} (e2e/tests/${file}) has neither: add newFormat: true if it needs new-format apps, or pin EXECUTOR_APPS_PLATFORM: "false" if it is today's.`,
+        );
+  }
+  return problems;
+};
+
 const suiteConfigs: Record<string, () => Promise<unknown>> = {
   "alchemy-dev-output.config.ts": () => import("./alchemy-dev-output.config.ts"),
   "alchemy-first-builds.config.ts": () => import("./alchemy-first-builds.config.ts"),
@@ -609,14 +637,28 @@ const suiteConfigs: Record<string, () => Promise<unknown>> = {
   "publish-guard.config.ts": () => import("./publish-guard.config.ts"),
   "workflow-caches.config.ts": () => import("./workflow-caches.config.ts"),
   "telemetry-event-lifetime.config.ts": () => import("./telemetry-event-lifetime.config.ts"),
+  "vendor-install.config.ts": () => import("./vendor-install.config.ts"),
   "outbound-routes.config.ts": () => import("./outbound-routes.config.ts"),
+  "cloud-public-rate-limit.config.ts": () => import("./cloud-public-rate-limit.config.ts"),
+  "vendor-set-digest.config.ts": () => import("./vendor-set-digest.config.ts"),
+  "cloud-format-lookup-failure.config.ts": () => import("./cloud-format-lookup-failure.config.ts"),
+  "cloud-mcp-pass-through-labels.config.ts": () =>
+    import("./cloud-mcp-pass-through-labels.config.ts"),
+  "cloud-control-failure-cause.config.ts": () => import("./cloud-control-failure-cause.config.ts"),
+  "cloud-domain-pending-wake.config.ts": () => import("./cloud-domain-pending-wake.config.ts"),
   "cli-startup-imports.config.ts": () => import("./cli-startup-imports.config.ts"),
   "process-output-exit.config.ts": () => import("./process-output-exit.config.ts"),
   "cloud-deploy-origin.config.ts": () => import("./cloud-deploy-origin.config.ts"),
+  "cloud-apps-host-tables.config.ts": () => import("./cloud-apps-host-tables.config.ts"),
+  "cloud-recheck-hook-refused.config.ts": () => import("./cloud-recheck-hook-refused.config.ts"),
   "deploy-decision.config.ts": () => import("./deploy-decision.config.ts"),
   "dashboard-file-names.config.ts": () => import("./dashboard-file-names.config.ts"),
   "database-connections.config.ts": () => import("./database-connections.config.ts"),
   "effect-mcp.config.ts": () => import("./effect-mcp.config.ts"),
+  "member-tools.config.ts": () => import("./member-tools.config.ts"),
+  "apps-next.config.ts": () => import("./apps-next.config.ts"),
+  "apps-next-many.config.ts": () => import("./apps-next-many.config.ts"),
+  "apps-next-failing.config.ts": () => import("./apps-next-failing.config.ts"),
   "desktop-next-server.config.ts": () => import("./desktop-next-server.config.ts"),
   "desktop-recovery.config.ts": () => import("./desktop-recovery.config.ts"),
   "desktop-release.config.ts": () => import("./desktop-release.config.ts"),
@@ -662,6 +704,17 @@ const suiteConfigs: Record<string, () => Promise<unknown>> = {
   "webhook-sweep-waits.config.ts": () => import("./webhook-sweep-waits.config.ts"),
   "welcome-email.config.ts": () => import("./welcome-email.config.ts"),
   "worker-sizes.config.ts": () => import("./worker-sizes.config.ts"),
+  "apps-next-page.config.ts": () => import("./apps-next-page.config.ts"),
+  "apps-r2-stores.config.ts": () => import("./apps-r2-stores.config.ts"),
+  "apps-records.config.ts": () => import("./apps-records.config.ts"),
+  "apps-settings-cipher.config.ts": () => import("./apps-settings-cipher.config.ts"),
+  "apps-two-organisations.config.ts": () => import("./apps-two-organisations.config.ts"),
+  "graphql-tools.config.ts": () => import("./graphql-tools.config.ts"),
+  "hosted-activate-missing-version.config.ts": () =>
+    import("./hosted-activate-missing-version.config.ts"),
+  "local-upgrade-rollback.config.ts": () => import("./local-upgrade-rollback.config.ts"),
+  "openapi-tools.config.ts": () => import("./openapi-tools.config.ts"),
+  "skills-github.config.ts": () => import("./skills-github.config.ts"),
 };
 const SuiteConfig = Schema.Struct({
   default: Schema.Struct({ test: Schema.Struct({ include: Schema.Array(Schema.String) }) }),
@@ -696,6 +749,11 @@ const separateSuites = Effect.gen(function* () {
     const end = rest.slice(1).search(/\n {2}[a-z0-9-]+:\n/);
     return end === -1 ? rest : rest.slice(0, end + 1);
   };
+  const unsettled = appsPlatformUnsettled();
+  if (unsettled.length > 0)
+    return yield* new SelectionFailed({
+      message: `Every scenario in a spec file with new-format scenarios says how its server runs: newFormat: true (the setting on) or a pinned EXECUTOR_APPS_PLATFORM in serverEnvironment, and none says both. Servers start with the setting off unless their scenario says otherwise, as every released build does. ${unsettled.join(" ")}`,
+    });
   const configs = (yield* fs.readDirectory(e2e))
     .filter((name) => name.endsWith(".config.ts") && name !== "vitest.config.ts")
     .sort();
@@ -708,6 +766,7 @@ const separateSuites = Effect.gen(function* () {
         ...missing.map((name) => `Remove ${name}, which no longer exists.`),
       ].join(" ")}`,
     });
+  const unrun: Array<string> = [];
   for (const name of configs) {
     const config = `e2e/${name}`;
     const unsupported = `${config} must export a config object whose test.include lists e2e/tests/*.spec.ts paths, so the selection can tell which suite runs them.`;
@@ -731,6 +790,13 @@ const separateSuites = Effect.gen(function* () {
     const runs = (text: string) =>
       passesConfig.test(text) ||
       commands.some((command) => new RegExp(`${escape(command)}(?![\\w:-])`).test(text));
+    const listed = Object.hasOwn(notRunInChecks, name);
+    if (workflows.some(({ text }) => runs(text)) === listed)
+      unrun.push(
+        listed
+          ? `${config} is run by a workflow, so remove it from notRunInChecks in e2e/node-suites.ts.`
+          : `No workflow runs ${config}. Run it in .github/workflows/checks.yml (e2e/node-suites.ts lists what e2e-node-suites runs), or list it in notRunInChecks in e2e/node-suites.ts with why CI cannot run it.`,
+      );
     for (const file of files)
       suites.set(file, {
         config,
@@ -739,6 +805,7 @@ const separateSuites = Effect.gen(function* () {
         everyPullRequest: everyRunJobs.some((job) => runs(checksJob(job))),
       });
   }
+  if (unrun.length > 0) return yield* new SelectionFailed({ message: unrun.join(" ") });
   return suites;
 });
 
@@ -1359,6 +1426,8 @@ runMain(
             }))(lanesFor(yield* releaseSources, compared));
     const collector =
       compared === undefined || compared.length >= compareFileLimit || collectorChanged(compared);
+    const nodeSuites =
+      compared === undefined || compared.length >= compareFileLimit || nodeSuitesChanged(compared);
     const desktopServers =
       compared === undefined ||
       compared.length >= compareFileLimit ||
@@ -1483,6 +1552,7 @@ runMain(
         job,
         definition,
         count: titles.length,
+        titles,
         selected,
         shards,
         localClouds,
@@ -1530,6 +1600,16 @@ runMain(
         `::warning title=Runs only on deployed Cloud after merge::${fileOf.get(title)}: "${title}" changed, but only a deployed stage can run it. Run it before merging: ${deployedOnlyCommand}`,
       );
 
+    const sandboxedTitles = new Set(
+      [...sandboxedPageBuildScenarios.local, ...sandboxedPageBuildScenarios["self-host"]].map(
+        (key) => scenarios[key].title,
+      ),
+    );
+    const pageBuilds = selections.some(
+      ({ job, titles }) =>
+        (job === "local" || job === "self-host") &&
+        titles.some((title) => sandboxedTitles.has(title)),
+    );
     const lines = [
       ...selections.map(({ job, selected }) => `${job}=${selected}`),
       ...selections.flatMap(({ job, definition, shards }) =>
@@ -1544,6 +1624,8 @@ runMain(
       `release-docker-engine=${(engine ?? []).length > 0 ? "true" : ""}`,
       `collector=${collector}`,
       `desktop-servers=${desktopServers ? "true" : ""}`,
+      `page-builds=${pageBuilds ? "true" : ""}`,
+      `node-suites=${files === undefined || nodeSuites ? "true" : ""}`,
       `full=${files === undefined}`,
       draftLine,
       `gate=${read === undefined ? "push" : draft === true ? "draft" : files === undefined ? "full" : "narrowed"}`,
@@ -1648,6 +1730,12 @@ runMain(
       desktopServers
         ? "e2e-desktop-servers: runs (e2e/desktop-servers-inputs.ts)."
         : "e2e-desktop-servers: skipped, nothing the desktop's hosted servers run changed (e2e/desktop-servers-inputs.ts).",
+      pageBuilds
+        ? "e2e-page-builds: runs, on GitHub's ubuntu-24.04 runner, since the selection has a sandboxed page build (e2e/sandboxed-page-builds.ts)."
+        : "e2e-page-builds: skipped, the selection has no sandboxed page build (e2e/sandboxed-page-builds.ts).",
+      files === undefined || nodeSuites
+        ? "e2e-node-suites: runs the node suites (e2e/node-suites.ts)."
+        : "e2e-node-suites: skipped, nothing the node suites depend on changed (e2e/node-suites.ts).",
       "",
       ...selections
         .filter(({ repeated }) => repeated > 0)

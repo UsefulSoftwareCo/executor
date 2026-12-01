@@ -12,6 +12,8 @@ import {
   type ExecutorDatabase,
   type Executor,
   type Runtime,
+  activeId,
+  isDeployed,
 } from "@executor-js/sdk/core";
 import {
   AppUiApi,
@@ -70,7 +72,7 @@ export const appUi = (
   const native = runtime;
   const current = (id: AppId) =>
     executor.apps.get({ app: id, owner: localOwner }).pipe(Effect.mapError(() => failed()));
-  const readVersion = (app: Effect.Success<ReturnType<typeof current>>, id = app.activeVersion) =>
+  const readVersion = (app: Effect.Success<ReturnType<typeof current>>, id = activeId(app)) =>
     Effect.gen(function* () {
       if (id === null) return yield* failed();
       const metadata = yield* executor.apps.version({
@@ -81,7 +83,7 @@ export const appUi = (
       return UiBuild.make({ id: metadata.id, build: metadata.build });
     }).pipe(Effect.mapError(() => failed()));
   const dashboardIcon = (app: Effect.Success<ReturnType<typeof current>>) =>
-    app.activeVersion === null
+    !isDeployed(app)
       ? Effect.succeed(HttpServerResponse.empty({ status: 404, headers: privateHeaders }))
       : readVersion(app).pipe(
           Effect.flatMap((version) =>
@@ -101,7 +103,7 @@ export const appUi = (
           ),
         );
   const pages = (app: Effect.Success<ReturnType<typeof current>>) =>
-    app.activeVersion === null
+    !isDeployed(app)
       ? Effect.succeed({ main: false, menuBar: false, icon: false })
       : readVersion(app).pipe(
           Effect.flatMap((version) => appUiPages((path) => readAsset(version.build, path))),
@@ -222,7 +224,7 @@ export const appUi = (
     yield* authorize;
     const request = yield* HttpServerRequest.HttpServerRequest;
     const versions = reactivity.subscribe(authorize).pipe(
-      Stream.map(({ value }) => value.activeVersion),
+      Stream.map(({ value }) => activeId(value)),
       Stream.changes,
       Stream.map(
         (version) =>
@@ -348,9 +350,7 @@ export const appUi = (
   );
   const telemetry = (signal: "traces" | "logs") =>
     authorize.pipe(
-      Effect.flatMap((app) =>
-        receiveBrowserTelemetry(signal, app.activeVersion === null ? undefined : app.activeVersion),
-      ),
+      Effect.flatMap((app) => receiveBrowserTelemetry(signal, activeId(app) ?? undefined)),
       htmlResponse,
     );
   return {
