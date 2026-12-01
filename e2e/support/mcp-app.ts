@@ -72,6 +72,10 @@ export const deployLocalMcpApp = Effect.gen(function* () {
   );
   yield* evidence.json("deployment.json", response);
   expect(response.status).toBe(200);
+  expect(
+    response.body,
+    "a today's-format app's deploy answers no publicPaths; only a new-format app's does",
+  ).not.toHaveProperty("publicPaths");
   const { app } = yield* body(Schema.Struct({ app: App }), response);
   yield* Effect.addFinalizer(() =>
     Effect.gen(function* () {

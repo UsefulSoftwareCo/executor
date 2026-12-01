@@ -2,7 +2,18 @@ import { stat } from "node:fs/promises";
 import { connect } from "node:net";
 import { hostname } from "node:os";
 import * as NodeHttpClient from "@effect/platform-node/NodeHttpClient";
-import { Clock, Config, Console, Deferred, Effect, FileSystem, Option, Path, Schema } from "effect";
+import {
+  Clock,
+  Config,
+  Console,
+  Deferred,
+  Effect,
+  FileSystem,
+  Option,
+  Path,
+  Schedule,
+  Schema,
+} from "effect";
 import { Base64Url } from "effect/encoding";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { lock, type LockOptions } from "proper-lockfile";
@@ -98,11 +109,29 @@ const readLockOwner = (lock: string) =>
       .pipe(Effect.flatMap(Schema.decodeUnknownEffect(ServiceLockOwner)), Effect.option);
   });
 
-const lockStale = (lock: string) =>
+const lockRefreshedAt = (lock: string) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
-    const refreshed = Option.getOrUndefined((yield* fs.stat(lock)).mtime)?.getTime() ?? 0;
+    return Option.getOrUndefined((yield* fs.stat(lock)).mtime)?.getTime() ?? 0;
+  });
+
+const lockStale = (lock: string) =>
+  Effect.gen(function* () {
+    const refreshed = yield* lockRefreshedAt(lock);
     return refreshed < (yield* Clock.currentTimeMillis) - serviceLockStale;
+  });
+
+const lockUnrefreshedWhileWatched = (lock: string) =>
+  Effect.gen(function* () {
+    const watchedFrom = yield* lockRefreshedAt(lock);
+    const refreshed = yield* lockRefreshedAt(lock).pipe(
+      Effect.repeat({
+        until: (time) => time !== watchedFrom,
+        schedule: Schedule.spaced("1 second"),
+      }),
+      Effect.timeoutOption(`${serviceLockStale} millis`),
+    );
+    return Option.isNone(refreshed);
   });
 
 const lockAbandoned = (lock: string) =>
@@ -111,7 +140,8 @@ const lockAbandoned = (lock: string) =>
     const state = Option.isSome(owner) ? yield* ownerProcess(owner.value) : "elsewhere";
     if (state === "running") return false;
     if (state === "exited") return true;
-    return yield* lockStale(lock);
+    if (yield* lockStale(lock)) return true;
+    return yield* lockUnrefreshedWhileWatched(lock);
   }).pipe(Effect.orElseSucceed(() => false));
 
 export const lockDataDirectory = (

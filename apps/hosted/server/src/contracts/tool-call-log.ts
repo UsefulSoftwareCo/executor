@@ -1,3 +1,4 @@
+import { isNewFormatFailure, newFormatFailure } from "@executor-js/sdk/core";
 import {
   App,
   AppId,
@@ -104,10 +105,11 @@ export const referencedErrors = <
         Object.hasOwn(error, field) ? [[field, Reflect.get(error, field)]] : [],
       ),
     );
-    return pair.referenced.make(
+    const referenced = pair.referenced.make(
       { ...fields, ...(reference === undefined ? {} : { reference }) },
       { disableChecks: true },
     ) as E;
+    return isNewFormatFailure(error) ? newFormatFailure(referenced) : referenced;
   };
   return {
     errors: pairs.map(({ referenced }) => referenced) as unknown as {

@@ -1,5 +1,12 @@
 import { useId, type ReactNode } from "react";
-import type { AccountId, App, ProviderId } from "@executor-js/sdk";
+import {
+  accountNeeds,
+  hasDeclaredAccounts,
+  type AccountId,
+  type App,
+  type ProviderId,
+  isDeployed,
+} from "@executor-js/sdk";
 import type { AccountSummary } from "../../contracts/dashboard.ts";
 import {
   connectionTargetKey,
@@ -37,6 +44,7 @@ export interface AppChoices {
   readonly app: App;
   readonly options: readonly Choice[];
   readonly needsAccount: boolean;
+  readonly ownAccounts: boolean;
 }
 
 export function appChoices(
@@ -59,7 +67,10 @@ export function appChoices(
       accounts: [account.id],
       provider: account.provider,
     }));
-  return { app, options, needsAccount: requirements.length > 0 };
+  const ownAccounts = accountNeeds(app).some(
+    (need) => hasDeclaredAccounts(app) && need.scope === "user",
+  );
+  return { app, options, needsAccount: requirements.length > 0, ownAccounts };
 }
 
 export const declaredEventNames = (app: App | undefined): readonly string[] =>
@@ -153,16 +164,26 @@ export function ConnectionAppRow({
               choices.options.length === 0
                 ? "No connected accounts"
                 : (issue ??
-                  (!choices.needsAccount
-                    ? "No account needed"
-                    : choices.options.length === 0
-                      ? "No connected accounts"
-                      : only !== undefined
-                        ? connectionTargetLabel(only.target)
-                        : `${choices.options.length} ways to run`))}
+                  (choices.ownAccounts
+                    ? "Uses each member's own linked accounts"
+                    : !choices.needsAccount
+                      ? "No account needed"
+                      : choices.options.length === 0
+                        ? "No connected accounts"
+                        : only !== undefined
+                          ? connectionTargetLabel(only.target)
+                          : `${choices.options.length} ways to run`))}
             </span>
           </span>
         </label>
+        {choices.ownAccounts && app.accounts?.url != null && (
+          <a
+            href={app.accounts.url}
+            className="shrink-0 text-xs text-muted-foreground underline underline-offset-2"
+          >
+            Accounts
+          </a>
+        )}
         {renderConnectAccount !== undefined &&
           choices.needsAccount &&
           choices.options.length === 0 && (
@@ -240,7 +261,7 @@ export function ConnectionAppRow({
       )}
       {selection !== undefined && selection.tools.kind === "selected" && expanded && (
         <div className="mx-4 mb-3 overflow-hidden rounded-md border bg-background sm:ml-[72px]">
-          {app.activeVersion === null ? (
+          {!isDeployed(app) ? (
             <p className="px-4 py-6 text-xs text-muted-foreground">
               Deploy this app to choose individual tools.
             </p>

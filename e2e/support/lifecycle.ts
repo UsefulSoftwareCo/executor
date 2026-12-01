@@ -21,6 +21,7 @@ import {
 import { targetHosts } from "./role-hosts.ts";
 import { machineWorkMs, referenceMachineWorkMs, timeoutLine } from "./machine-speed.ts";
 import { hookTimeoutMs } from "../timeouts.ts";
+import { newFormatCatalogIndex } from "./public-catalogs.ts";
 
 export interface SdkScenarioFixture {
   readonly scenario: Effect.Success<ReturnType<typeof createScenario>>;
@@ -149,9 +150,23 @@ export const installScenarioLifecycle = () =>
             (scenario) => scenario.title === context.task.name,
           );
           const primary = Effect.gen(function* () {
+            const catalogs = yield* Config.NonEmptyString("E2E_PUBLIC_CATALOGS").pipe(
+              Config.option,
+            );
+            const planned =
+              plan?.newFormat === true
+                ? { EXECUTOR_APPS_PLATFORM: "true", ...plan.serverEnvironment }
+                : plan?.serverEnvironment;
+            const serverEnvironment =
+              plan?.catalog === "new-format" && Option.isSome(catalogs)
+                ? {
+                    ...planned,
+                    EXECUTOR_CATALOG_URL: `${catalogs.value}/catalog/${newFormatCatalogIndex}`,
+                  }
+                : planned;
             const target = yield* plan?.fixtures === "cli"
               ? prepareScenario(base, context.task.name)
-              : startScenario(base, context.task.name, undefined, plan?.serverEnvironment);
+              : startScenario(base, context.task.name, undefined, serverEnvironment);
             if (plan?.fixtures !== "actors") return { target, actors: undefined };
             const fixtures = yield* Layer.buildWithScope(
               Actors.layer.pipe(

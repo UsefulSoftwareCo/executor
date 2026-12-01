@@ -3,7 +3,10 @@
 # the digest pinned on main in SHA256SUMS beside this script, not against anything in the release:
 # the release could change after it was published, the pinned file only by a reviewed commit.
 #
-#   scripts/releases/bun-runtime/fetch.sh <release> <file> <directory>
+#   scripts/releases/bun-runtime/fetch.sh <release> <file> <directory> [<fetched>]
+#
+# With <fetched>, a copy of that already-downloaded file is checked against the same pinned digest
+# instead of downloading it, so a machine without gh can use a runtime fetched elsewhere.
 #
 # Prints nothing on success and leaves the executable at <directory>/<file>; a download that fails
 # the check is removed, never moved there. A runtime with no pinned digest fails with the command
@@ -12,6 +15,7 @@ set -euo pipefail
 release="$1"
 file="$2"
 directory="$3"
+fetched="${4:-}"
 pins="$(dirname "$0")/SHA256SUMS"
 expected="$(awk -v name="$release/$file" '$2 == name { print $1 }' "$pins")"
 if [[ -z "$expected" ]]; then
@@ -23,10 +27,14 @@ mkdir -p "$directory"
 # match is never at the path a later step runs.
 download="$(mktemp -d "$directory/.fetch.XXXXXX")"
 trap 'rm -rf "$download"' EXIT
-gh release download "$release" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir "$download"
+if [[ -n "$fetched" ]]; then
+  cp "$fetched" "$download/$file"
+else
+  gh release download "$release" --repo "$GITHUB_REPOSITORY" --pattern "$file" --dir "$download"
+fi
 actual="$(node -e 'const { createHash } = require("node:crypto"); process.stdout.write(createHash("sha256").update(require("node:fs").readFileSync(process.argv[1])).digest("hex"))' "$download/$file")"
 if [[ "$actual" != "$expected" ]]; then
-  echo "::error::$release/$file does not match its pinned digest: expected $expected, downloaded $actual." >&2
+  echo "::error::$release/$file does not match its pinned digest: expected $expected, got $actual${fetched:+ from $fetched}." >&2
   exit 1
 fi
 chmod +x "$download/$file"

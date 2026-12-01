@@ -1,4 +1,4 @@
-import { Cause, Clock, Context, Effect, Layer, Redacted, Ref, Schema } from "effect";
+import { Cause, Clock, Context, Duration, Effect, Layer, Redacted, Ref, Schema } from "effect";
 import { Cookies, HttpClient, HttpClientRequest } from "effect/http";
 import { randomBytes } from "node:crypto";
 import { Evidence } from "./evidence.ts";
@@ -24,6 +24,7 @@ export interface Session {
     path: string,
     data?: unknown,
     headers?: Record<string, string>,
+    wait?: Duration.Input,
   ) => Effect.Effect<Response, RequestFailed>;
 }
 export const currentClient = { "executor-wire-revision": "1" } as const;
@@ -66,6 +67,7 @@ interface Sessions {
     path: string,
     data?: unknown,
     headers?: Record<string, string>,
+    wait?: Duration.Input,
   ) => Effect.Effect<Response, RequestFailed>;
 }
 export class SessionClients extends Context.Service<SessionClients, Sessions>()(
@@ -120,6 +122,7 @@ export class SessionClients extends Context.Service<SessionClients, Sessions>()(
               path: string,
               data?: unknown,
               headers: Record<string, string> = {},
+              wait?: Duration.Input,
             ) =>
               Effect.scoped(
                 Effect.gen(function* () {
@@ -138,7 +141,7 @@ export class SessionClients extends Context.Service<SessionClients, Sessions>()(
                     request = yield* HttpClientRequest.bodyJson(request, data);
                   const { response, text, started } = yield* readResponse(
                     http.execute(request),
-                    "60 seconds",
+                    wait ?? "60 seconds",
                   );
                   const deploying =
                     response.status === 200 && text === "Alchemy worker is being deployed...";
@@ -174,7 +177,11 @@ export class SessionClients extends Context.Service<SessionClients, Sessions>()(
                         ),
                       )
                     : null;
-                  return { status: response.status, body: parsed };
+                  return Object.defineProperty(
+                    { status: response.status, body: parsed },
+                    "headers",
+                    { value: response.headers, enumerable: false },
+                  );
                 }),
               ).pipe(
                 Effect.provideService(HttpClient.TracerPropagationEnabled, false),
@@ -205,8 +212,8 @@ export class SessionClients extends Context.Service<SessionClients, Sessions>()(
         });
       return {
         session,
-        request: (actor, method, path, data, headers = {}) =>
-          actor.send(method, path, data, { origin, ...headers }),
+        request: (actor, method, path, data, headers = {}, wait) =>
+          actor.send(method, path, data, { origin, ...headers }, wait),
       } satisfies Sessions;
     }),
   );
@@ -221,7 +228,7 @@ export class Api extends Context.Service<Api, Sessions>()("e2e/Api") {
       const origin = targetHosts(target).browser;
       return Api.of({
         session: clients.session,
-        request: (actor, method, path, data, headers = {}) =>
+        request: (actor, method, path, data, headers = {}, wait) =>
           Effect.gen(function* () {
             const traceId = headers.traceparent?.split("-")[1] ?? randomBytes(16).toString("hex"),
               spanId = randomBytes(8).toString("hex");
@@ -232,11 +239,17 @@ export class Api extends Context.Service<Api, Sessions>()("e2e/Api") {
               spanId,
             });
             const start = yield* Clock.currentTimeMillis;
-            const response = yield* actor.send(method, path, data, {
-              origin,
-              ...headers,
-              traceparent: `00-${traceId}-${spanId}-01`,
-            });
+            const response = yield* actor.send(
+              method,
+              path,
+              data,
+              {
+                origin,
+                ...headers,
+                traceparent: `00-${traceId}-${spanId}-01`,
+              },
+              wait,
+            );
             const end = yield* Clock.currentTimeMillis;
             yield* evidence.request(
               {

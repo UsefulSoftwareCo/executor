@@ -8,6 +8,7 @@ const parts = [
   [
     "desktopStarterDeadline",
     "desktopInstalledApps",
+    "desktopNewFormatApp",
     "desktopAppPermissions",
     "desktopAppColdStart",
     "desktopAppRevocation",
