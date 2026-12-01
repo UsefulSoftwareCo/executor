@@ -1000,9 +1000,11 @@ export default defineApp({ user: { accounts: { service } } }, async ({ user: { a
             }),
             renewed,
           );
-          expect(renewedFailure.message).toContain(
-            "Access was restored. This call was not repeated; earlier steps may have changed data. Check the result and retry only if the user chooses.",
-          );
+          expect(
+            renewedFailure.message.endsWith(
+              "Access was restored. This call was not repeated; earlier steps may have changed data. Check the result and retry only if the user chooses.",
+            ),
+          ).toBe(true);
           expectUnknownOutcome(renewedFailure.recovery);
           assertPrivate(renewed.body);
           expect(yield* factoryWrites, mode).toBe(beforeRenewal.writes + 1);

@@ -83,7 +83,7 @@ Open the **Versions** tab to see retained versions listed newest first (`Version
 2. Click **Activate version** in the header.
 3. In the **Activate this version?** dialog, review the warning (`"New calls will use this code. App data and changes made in other services will not be rolled back."`) and click **Activate version** to confirm.
 
-The hosted activation dialog refuses a save if the current active version ID differs from the one it opened with (`expectedVersion`). Activation leaves stored SQL data and external changes in place.
+The hosted activation dialog refuses a save if the current active version ID differs from the one it opened with (`expectedVersion`). Activation leaves stored SQL data and external changes in place. For an app built with apps 2 or later, activating an earlier version deploys that version's kept source again and its answer warns when the database has run migrations that source lacks; an app in today's format switches to the earlier version without that warning.
 
 You'll know it worked when the **Active** badge moves to the selected version and subsequent tool calls run its code.
 

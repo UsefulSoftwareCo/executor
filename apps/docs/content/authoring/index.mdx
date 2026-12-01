@@ -70,7 +70,7 @@ The commands below use Bash and Node.js and assume no saved hosted sign-in or `E
     </CodeGroup>
   </Step>
   <Step title="Create, deploy, and run the tool">
-    Create the app from `./hello`, deploy the returned `id`, and call `greet`:
+    Create the app from `./hello`, deploy the returned `id`, and call `greet`. `executor apps create` saves the source without building or running the app; `executor apps deploy` builds and activates it:
 
     ```bash
     APP_ID=$(executor apps create --name "Hello" --files ./hello | node -pe 'JSON.parse(require("fs").readFileSync(0, "utf8")).id')

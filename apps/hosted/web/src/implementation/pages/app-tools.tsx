@@ -1,4 +1,4 @@
-import { AppProviderFailed, type App } from "@executor-js/sdk";
+import { AppProviderFailed, type App, activeId } from "@executor-js/sdk";
 import { ProviderErrorNotice } from "@executor-js/ui/dashboard/provider-error-notice";
 import { Cause, Option, Schema } from "effect";
 import type { UserFacingError } from "@executor-js/utils/user-facing-error";
@@ -41,7 +41,7 @@ export function AppTools({
   const catalog = {
     organization,
     app: app.id,
-    version: app.activeVersion ?? undefined,
+    version: activeId(app) ?? undefined,
   };
   if (readiness.state === "not-deployed")
     return <p className="p-5 text-sm text-muted-foreground">Deploy this app to load its tools.</p>;
@@ -62,7 +62,7 @@ export function AppTools({
     );
   return (
     <ToolBrowser
-      key={`${app.id}:${app.activeVersion}`}
+      key={`${app.id}:${activeId(app)}`}
       query={toolCatalogAtom(catalog)}
       detail={(tool) => toolDetailAtom({ ...catalog, tool: tool.name })}
       Failure={ToolsFailure}
@@ -88,7 +88,7 @@ export function AppTools({
           call={callToolAtom({
             organization,
             app: app.id,
-            version: app.activeVersion ?? undefined,
+            version: activeId(app) ?? undefined,
             tool: tool.name,
             kind: tool.readOnly === true ? "query" : "mutation",
           })}

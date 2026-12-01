@@ -22,6 +22,7 @@ import {
   resolveOAuthCallbackAtom,
 } from "../../contracts/apps.ts";
 import { accountToNameAtom } from "../../contracts/accounts.ts";
+import { returnToApp, type ConnectionReturnPath } from "./connection-dialog.tsx";
 import type { HostedError } from "../../contracts/errors.ts";
 
 type Recovery = Exclude<OAuthCompletionRecovery, "cancelled"> | "setup";
@@ -36,7 +37,9 @@ type CallbackState =
       readonly fixPrompt?: string | undefined;
     };
 
-export function OAuthCallbackPage() {
+export function OAuthCallbackPage({
+  returnPath,
+}: { readonly returnPath?: ConnectionReturnPath | undefined } = {}) {
   const navigate = useNavigate();
   const registry = useContext(RegistryContext);
   const started = useRef(false);
@@ -142,6 +145,7 @@ export function OAuthCallbackPage() {
       );
       if (Exit.isFailure(result)) return fail(result.cause);
       sessionStorage.removeItem("executor:hosted:oauth");
+      if (returnTo === undefined && (await returnToApp(connection, returnPath))) return;
       if (!reconnect) registry.set(accountToNameAtom, { organization, account: result.value.id });
       await (returnTo !== undefined
         ? navigate({
@@ -155,7 +159,7 @@ export function OAuthCallbackPage() {
             search: { view: "accounts" },
           }));
     })();
-  }, [registry, navigate]);
+  }, [registry, navigate, returnPath]);
   return (
     <ConnectionStatusPage
       status={state.status}

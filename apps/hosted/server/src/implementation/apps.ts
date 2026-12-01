@@ -1,4 +1,5 @@
 import { sourceDisplay, sourceDisplayFile } from "@executor-js/app-management/source-display";
+import { newFormatDeployFacts, shownApp } from "@executor-js/sdk/core";
 import { requireAppAccess } from "./resource-policy.ts";
 import { CatalogImportFailed, deployedCopy, type CustomAppInput } from "@executor-js/catalog";
 import { appUiIndicator } from "./app-ui.ts";
@@ -76,13 +77,14 @@ export const importCustomApp = (owner: OwnerId, input: CustomAppInput) =>
 export const deployApp = (owner: OwnerId, input: typeof DeployApp.Type) =>
   Effect.gen(function* () {
     const executor = yield* Effect.flatten(HostedExecutor);
-    return (yield* executor.apps.deploy({ ...input, owner })).app;
+    const deployed = yield* executor.apps.deploy({ ...input, owner });
+    return { ...deployed.app, ...newFormatDeployFacts(deployed) };
   });
 export const getApp = (owner: OwnerId, input: { readonly app: AppId }) =>
   Effect.gen(function* () {
     const executor = yield* Effect.flatten(HostedExecutor);
     yield* requireAppAccess(input.app, "read");
-    const app = yield* executor.apps.get({ ...input, owner });
+    const app = yield* shownApp(executor, { ...input, owner });
     return yield* appUiIndicator(app);
   });
 export const appVersions = (owner: OwnerId, app: AppId) =>
@@ -107,8 +109,16 @@ export const activateApp = (
   expectedVersion: VersionId | null,
 ) =>
   Effect.gen(function* () {
-    yield* appSource(owner, app, version);
     const executor = yield* Effect.flatten(HostedExecutor);
+    yield* appSource(owner, app, version).pipe(
+      Effect.catchTag("VersionNotFound", (missing) =>
+        executor.apps.list({ owner, ids: [app] }).pipe(
+          Effect.map(([listed]) => listed?.hostDeployment !== undefined),
+          Effect.orElseSucceed(() => false),
+          Effect.flatMap((served) => (served ? Effect.void : Effect.fail(missing))),
+        ),
+      ),
+    );
     yield* requireAppAccess(app, "manage");
     const saved = yield* executor.apps.activate({ owner, app, version, expectedVersion });
     return saved;

@@ -3,6 +3,10 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Clock, Console, Effect, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 
+const installedBeforeTheChecksReadThem: ReadonlyArray<readonly [name: string, command: string]> = [
+  ["apps 2 install", "bun install --cwd packages/apps-next --frozen-lockfile"],
+];
+
 const steps: ReadonlyArray<readonly [name: string, command: string]> = [
   ["conflict markers", "node scripts/check-conflict-markers.ts"],
   ["dependency patches", "bun run patches:check"],
@@ -10,6 +14,7 @@ const steps: ReadonlyArray<readonly [name: string, command: string]> = [
   ["exact versions", "bun run versions:check"],
   ["format", "bun run format:check"],
   ["lint", "bun run lint"],
+  ["lint rule fixtures", "node scripts/check-lint-rules.ts"],
   ["typecheck", "bun run typecheck"],
   ["host protocols", "bun run apps:protocols"],
   ["app telemetry", "bun run apps:telemetry"],
@@ -18,6 +23,9 @@ const steps: ReadonlyArray<readonly [name: string, command: string]> = [
   ["auth rate limit", "bun run auth:rate-limit"],
   ["browser scripts", "node packages/apps/scripts/browser-scripts.mjs --check"],
   ["Executor skill texts", "node packages/app-templates/scripts/executor-intro.ts --check"],
+  ["apps skill samples", "node packages/apps-next/testing/skill-samples.ts --check"],
+  ["apps 2 framework reference", "node packages/apps-next/scripts/reference.mjs --check"],
+  ["apps 2 pins", "node scripts/check-apps-pins.ts"],
   ["no tests outside e2e", "node scripts/check-no-unit-tests.ts"],
   ["storage versions", "node packages/sdk/scripts/check-storage-versions.ts"],
   [
@@ -25,7 +33,19 @@ const steps: ReadonlyArray<readonly [name: string, command: string]> = [
     "node apps/hosted/cloud/scripts/check-build-read-holder.ts",
   ],
   ["local data steps", "node scripts/check-local-data-steps.ts"],
+  ["new-format platform copies", "node apps/hosted/cloud/scripts/check-apps-platform-copies.ts"],
+  ["new format off: whole API documents", "bun scripts/check-apps-off-document.ts"],
   ["e2e boundary", "node e2e/check-boundary.ts"],
+  ["from-source scenarios", "node scripts/check-from-source.ts"],
+  ["plan reasons name only scenarios that run", "node scripts/check-plan-claims.ts"],
+  ["apps' subpath dependencies", "node scripts/check-apps-subpath-dependencies.ts"],
+  ["view crossings", "node scripts/check-view-crossings.ts"],
+  ["words kept out of the public export", "node scripts/check-exported-words.ts"],
+  ["app host approval lifetime", "node scripts/check-apps-host-approval-lifetime.ts"],
+  [
+    "search targets and unlinked accounts are the app host's",
+    "node scripts/check-search-targets.ts",
+  ],
 ];
 
 const runStep = ([name, command]: readonly [string, string]) =>
@@ -50,7 +70,10 @@ const runStep = ([name, command]: readonly [string, string]) =>
 NodeRuntime.runMain(
   Effect.gen(function* () {
     const start = yield* Clock.currentTimeMillis;
-    const results = yield* Effect.forEach(steps, runStep, { concurrency: "unbounded" });
+    const prepared = yield* Effect.forEach(installedBeforeTheChecksReadThem, runStep);
+    const results = prepared.every((result) => result.passed)
+      ? yield* Effect.forEach(steps, runStep, { concurrency: "unbounded" })
+      : prepared;
     const seconds = ((yield* Clock.currentTimeMillis) - start) / 1000;
     const failed = results.filter((result) => !result.passed);
     yield* Console.log(

@@ -178,6 +178,10 @@ export const observeLocalExecutor = (
     apps: {
       ...executor.apps,
       deploy: (input) => executor.apps.deploy(input).pipe(Effect.tap(() => record("app_deployed"))),
+      deployChecked: (input, beforeWrite) =>
+        executor.apps
+          .deployChecked(input, beforeWrite)
+          .pipe(Effect.tap(() => record("app_deployed"))),
     },
   };
 };

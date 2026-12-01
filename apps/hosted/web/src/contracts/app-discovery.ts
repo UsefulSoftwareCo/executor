@@ -1,3 +1,4 @@
+import { activeId } from "@executor-js/sdk";
 import type { App, AppId, VersionId } from "@executor-js/sdk";
 import type { Atom } from "effect/reactivity";
 import type { OrganizationReference } from "@executor-js/hosted-server/organization";
@@ -18,7 +19,7 @@ export const discoveryTarget = (
 ): DiscoveryTarget => ({
   organization,
   app: app.id,
-  version: app.activeVersion,
+  version: activeId(app),
 });
 
 export const refreshAppDiscovery = (get: Atom.FnContext, target: DiscoveryTarget) => {

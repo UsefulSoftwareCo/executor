@@ -101,8 +101,16 @@ const check = Effect.gen(function* () {
             return;
           if (label === `tests${path.sep}lost-connections.spec.ts` && specifier === "node:tls")
             return;
+          if (
+            label === `support${path.sep}address-probe.ts` &&
+            (specifier === "node:dns/promises" || specifier === "node:tls")
+          )
+            return;
+          if (label === `support${path.sep}private-address.ts` && specifier === "node:os") return;
           if (label === `support${path.sep}mcp-auth-patterns.ts` && specifier === "node:https")
             return;
+          if (label === `support${path.sep}raw-stream.ts` && specifier === "node:https") return;
+          if (label === `support${path.sep}websocket-exchange.ts` && specifier === "ws") return;
           if (
             label === `tests${path.sep}mcp-protocol-versions.spec.ts` &&
             specifier === "node:https"

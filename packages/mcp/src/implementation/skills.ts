@@ -85,7 +85,13 @@ export const skills = <E extends Error>(
             Effect.flatMap((accounts) =>
               backend.listSkills({ app: app.id, accounts }, { refreshStale: false }),
             ),
-            Effect.map((catalog) => ({ skills: summaries(catalog), unavailable: [] })),
+            Effect.map((catalog) => ({
+              skills: summaries(catalog),
+              unavailable:
+                catalog.unavailable === undefined
+                  ? []
+                  : [{ app: app.id, name: app.name, reason: catalog.unavailable.reason }],
+            })),
             Effect.catchIf(Schema.is(AccountRequired), () =>
               Effect.succeed({ skills: [], unavailable: [] }),
             ),
@@ -121,7 +127,12 @@ export const skills = <E extends Error>(
       const catalog = yield* backend
         .listSkills({ app: app.id, ...selection })
         .pipe(Effect.catch(failure));
-      return { skills: summaries(catalog) };
+      return catalog.unavailable === undefined
+        ? { skills: summaries(catalog) }
+        : {
+            skills: summaries(catalog),
+            unavailableApps: [{ app: app.id, name: app.name, reason: catalog.unavailable.reason }],
+          };
     }
     return yield* backend
       .readSkill({ app: app.id, name: input.name, ...selection, file: input.file })
