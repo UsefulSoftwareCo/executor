@@ -10,7 +10,7 @@ import { builtApiOrigin } from "../src/contracts/browser.ts";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
-import { Effect, FileSystem, Path } from "effect";
+import { Effect, FileSystem, Option, Path } from "effect";
 
 NodeRuntime.runMain(
   Effect.gen(function* () {
@@ -21,9 +21,12 @@ NodeRuntime.runMain(
     yield* fs.makeDirectory(generated, { recursive: true });
     const replace = (name: string, content: string) =>
       Effect.gen(function* () {
+        const target = path.join(generated, name);
+        const existing = yield* fs.readFileString(target).pipe(Effect.option);
+        if (Option.isSome(existing) && existing.value === content) return;
         const staged = path.join(generated, `${name}.${process.pid}.staged`);
         yield* fs.writeFileString(staged, content);
-        yield* fs.rename(staged, path.join(generated, name));
+        yield* fs.rename(staged, target);
       });
     const documents = yield* readExecutorSkillDocuments;
     const reference = yield* Effect.promise(() => generateFrameworkReference());
