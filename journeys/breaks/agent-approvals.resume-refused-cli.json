@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "An unavailable resume no longer lists the caller's open requests."
+}

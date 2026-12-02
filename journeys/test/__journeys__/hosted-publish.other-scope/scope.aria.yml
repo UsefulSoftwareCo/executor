@@ -1,0 +1,22 @@
+- dialog "Publish Greeter":
+  - heading "Publish Greeter" [level=2]
+  - paragraph: Anyone can find it in Add app and make their own copy.
+  - paragraph: For now, apps can only be published under executor.community. Claiming your own domain is coming soon.
+  - alert:
+    - paragraph: This app can’t be published yet
+    - paragraph: Update the publishing scope
+    - paragraph: Apps from this organization are published under @<team-slug>.executor.community. The name in package.json starts with @someone-else.executor.community.
+    - paragraph:
+      - text: Current
+      - code: "@someone-else.executor.community/greeter"
+    - paragraph:
+      - text: New
+      - code: "@<team-slug>.executor.community/greeter"
+    - paragraph:
+      - text: Renaming saves a new version of
+      - code: package.json
+      - text: . It doesn’t change the running app or its connected accounts. You can also copy a prompt and have your agent do it.
+  - button "Copy prompt for your agent": Copy prompt
+  - button "Cancel"
+  - button "Rename and continue"
+  - button "Close"

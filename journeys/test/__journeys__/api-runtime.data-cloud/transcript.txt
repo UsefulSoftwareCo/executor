@@ -1,0 +1,112 @@
+→ GET /api/organizations/<organization>/framework/release
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "version": "0.0.1-beta.148"
+  }
+
+→ POST /api/organizations/<organization>/apps/deploy
+  authorization: Bearer <this organization's token>
+  {
+    "name": "Counter",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, mutation, object, query, router } from \"apps\";\n\nconst total = (ctx) => ctx.sql.exec(\"SELECT COUNT(*) AS total FROM marks\").one().total;\n\nconst add = mutation({ description: \"Add one mark to the tally\", input: object({}) }, async (ctx) => {\n  ctx.sql.exec(\"INSERT INTO marks (at) VALUES (?)\", 1);\n  return { total: total(ctx) };\n});\n\nconst count = query({ description: \"Count the marks on the tally\", input: object({}) }, async (ctx) => ({\n  total: total(ctx),\n}));\n\nexport default defineApp({}, { tools: router({ add, count }) });\n"
+      },
+      {
+        "path": "migrations/0001_marks.sql",
+        "content": "CREATE TABLE marks (at INTEGER NOT NULL);\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"counter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "id": "<id:1>",
+    "slug": "counter",
+    "code": "<id:2>",
+    "repository": "<unsettled>",
+    "owner": "organization:<organization>",
+    "name": "Counter",
+    "activeVersion": "<id:3>",
+    "activeDeployment": "<id:3>",
+    "copiedFrom": null,
+    "requirements": {
+      "capabilities": {
+        "skills": true,
+        "toolIndex": true,
+        "skillSources": true,
+        "scheduledTools": true,
+        "sharedDefinitions": true
+      },
+      "sql": true,
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+
+→ POST /api/organizations/<organization>/apps/<id:1>/data/query
+  authorization: Bearer <this organization's token>
+  {
+    "name": "count",
+    "input": {}
+  }
+← 200
+  {
+    "total": 0
+  }
+
+→ POST /api/organizations/<organization>/apps/<id:1>/data/mutate
+  authorization: Bearer <this organization's token>
+  {
+    "name": "add",
+    "input": {}
+  }
+← 200
+  {
+    "total": 1
+  }
+
+→ POST /api/organizations/<organization>/apps/<id:1>/data/query
+  authorization: Bearer <this organization's token>
+  {
+    "name": "count",
+    "input": {}
+  }
+← 200
+  {
+    "total": 1
+  }
+
+→ POST /api/organizations/<organization>/apps/<id:1>/data/mutate
+  authorization: Bearer <a key this server never issued>
+  {
+    "name": "add",
+    "input": {}
+  }
+← 401
+  {
+    "_tag": "Unauthorized",
+    "message": "Executor needs a valid sign-in session to complete this action.",
+    "recovery": {
+      "action": "Sign in to Executor, then try the action again.",
+      "instructions": "Restore the user’s Executor session through the normal sign-in flow and retry the failed operation. If the session expires repeatedly, investigate session handling. Do not change the integration’s OAuth configuration to work around an Executor login failure."
+    }
+  }
+
+→ POST /api/organizations/<organization>/apps/<id:1>/data/query
+  authorization: Bearer <this organization's token>
+  {
+    "name": "count",
+    "input": {}
+  }
+← 200
+  {
+    "total": 1
+  }
+

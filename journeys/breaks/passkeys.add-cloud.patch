@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/web/src/implementation/components/passkeys.tsx b/apps/hosted/cloud/web/src/implementation/components/passkeys.tsx
+index c0010ad43b..69bb505b7e 100644
+--- a/apps/hosted/cloud/web/src/implementation/components/passkeys.tsx
++++ b/apps/hosted/cloud/web/src/implementation/components/passkeys.tsx
+@@ -79,7 +79,7 @@ export function Passkeys() {
+             loading={adding.waiting}
+             onClick={async () => {
+               setError(undefined);
+-              const result = await add("Passkey");
++              const result = await add("Key");
+               if (Exit.isFailure(result))
+                 setError("Passkey was not added. Try again on a device that supports passkeys.");
+             }}

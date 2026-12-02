@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A normaliser that matches only lowercase UUIDs lets an uppercase id through raw."
+}

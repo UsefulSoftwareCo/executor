@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/gate/commands.ts b/ci/src/implementation/gate/commands.ts
+--- a/ci/src/implementation/gate/commands.ts
++++ b/ci/src/implementation/gate/commands.ts
+@@ -1252,7 +1252,7 @@
+ export const recordBacklogUnits = (reports: string, known: string, harnessKey?: string) =>
+   Effect.gen(function* () {
+     const found = yield* readReports(reports);
+-    yield* recordKnown(known, undefined, found.units, found.tooBig, harnessKey);
++    yield* recordKnown(known, undefined, [], found.tooBig, harnessKey);
+     return found.units.length;
+   });
+ 

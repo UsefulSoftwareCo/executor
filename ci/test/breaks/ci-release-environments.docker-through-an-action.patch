@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/release-environments.ts b/ci/src/contracts/release-environments.ts
+index f248afd..1192c3f 100644
+--- a/ci/src/contracts/release-environments.ts
++++ b/ci/src/contracts/release-environments.ts
+@@ -113,7 +113,7 @@ export const unisolatedDockerProblems = (
+     if (step.uses.startsWith("docker/")) return true;
+     const inner = actions[step.uses.replace(/^\.\//u, "").replace(/\/$/u, "")];
+     return (
+-      inner !== undefined && depth < 8 && inner.some((child) => reaches(child, linux, depth + 1))
++      inner !== undefined && depth < 0 && inner.some((child) => reaches(child, linux, depth + 1))
+     );
+   };
+   return workflows

@@ -1,0 +1,4 @@
+{
+  "fails": "listed",
+  "why": "A schedule nobody enabled is shown as enabled."
+}

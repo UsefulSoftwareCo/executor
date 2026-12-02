@@ -2,7 +2,8 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Console, Effect, FileSystem, Option, Path, Schedule, Schema, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
-import { matchesAny, shippedSources } from "../../e2e/release-lanes.ts";
+import { matchesGlob } from "node:path";
+import { currentDestination, shipsInImage, shipsLocally } from "../../ci/src/index.ts";
 import { compareReleaseVersions, release, ReleaseVersion } from "./config.ts";
 import {
   cloudNoteDays,
@@ -23,9 +24,12 @@ class ReleaseNotesFailed extends Schema.TaggedError<ReleaseNotesFailed>()("Relea
   message: Schema.String,
 }) {}
 
+const matchesAny = (globs: ReadonlyArray<string>, file: string) =>
+  globs.some((glob) => matchesGlob(file, glob));
+
 const selfHostOnly = ["apps/hosted/self-host/**"];
 
-const documents = ["apps/docs/**", "**/*.mdx", ".changeset/**"];
+const documents = ["apps/docs/**", "**/*.mdx"];
 
 const notShipped = ["**/scripts/**", "**/test/**", "**/tests/**", "**/fixtures/**", "**/*.md"];
 
@@ -39,12 +43,24 @@ const cloudMaxNotes = 10;
 const areas = ["All installs", "CLI and desktop", "Self-host", "Other"] as const;
 type Area = (typeof areas)[number];
 
+const scratchToken = process.env.RELEASE_NOTES_GITHUB_TOKEN;
+const scratchAuthorization =
+  scratchToken === undefined || scratchToken === ""
+    ? {}
+    : {
+        GIT_CONFIG_COUNT: "1",
+        GIT_CONFIG_KEY_0: "http.https://github.com/.extraheader",
+        GIT_CONFIG_VALUE_0: `AUTHORIZATION: basic ${Buffer.from(`x-access-token:${scratchToken}`).toString("base64")}`,
+      };
+
 const git = (args: ReadonlyArray<string>, cwd?: string) =>
   Effect.gen(function* () {
     const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
     const child = yield* processes.spawn(
       ChildProcess.make("git", ["-c", "core.quotePath=false", ...args], {
         cwd,
+        env: cwd === undefined ? {} : scratchAuthorization,
+        extendEnv: true,
         stdout: "pipe",
         stderr: "pipe",
       }),
@@ -73,18 +89,25 @@ const gitOk = (args: ReadonlyArray<string>, cwd?: string) =>
     ),
   );
 
-const earlierReleases = (version: typeof ReleaseVersion.Type, publicRepo: string, count: number) =>
+const earlierReleases = (
+  version: typeof ReleaseVersion.Type,
+  publicRepo: string,
+  prefix: string,
+  count: number,
+) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const patient = <A, E, R>(read: Effect.Effect<A, E, R>) =>
       read.pipe(Effect.retry({ schedule: Schedule.exponential(2_000), times: 4 }));
     const tags = (yield* patient(
-      gitOk(["ls-remote", "--tags", "--refs", publicRepo, "executor@*"]),
+      gitOk(["ls-remote", "--tags", "--refs", publicRepo, `${prefix}*`]),
     ))
       .split("\n")
       .flatMap((line) => {
         const tag = line.split("\t")[1]?.replace(/^refs\/tags\//u, "");
-        const parsed = Schema.decodeUnknownOption(ReleaseVersion)(tag?.replace(/^executor@/u, ""));
+        const parsed = Schema.decodeUnknownOption(ReleaseVersion)(
+          tag?.startsWith(prefix) === true ? tag.slice(prefix.length) : undefined,
+        );
         return Option.isSome(parsed) && compareReleaseVersions(parsed.value, version) < 0
           ? [parsed.value]
           : [];
@@ -92,10 +115,7 @@ const earlierReleases = (version: typeof ReleaseVersion.Type, publicRepo: string
       .sort(compareReleaseVersions)
       .slice(-count);
     const previous = tags.at(-1);
-    if (previous === undefined)
-      return yield* new ReleaseNotesFailed({
-        message: `${publicRepo} has no executor@ release tag below ${version}.`,
-      });
+    if (previous === undefined) return undefined;
     const scratch = yield* fs.makeTempDirectoryScoped({ prefix: "executor-release-notes-" });
     yield* gitOk(["init", "--quiet"], scratch);
     yield* patient(
@@ -106,7 +126,7 @@ const earlierReleases = (version: typeof ReleaseVersion.Type, publicRepo: string
           "--depth=1",
           "--filter=tree:0",
           publicRepo,
-          ...tags.map((tag) => `refs/tags/executor@${tag}:refs/tags/executor@${tag}`),
+          ...tags.map((tag) => `refs/tags/${prefix}${tag}:refs/tags/${prefix}${tag}`),
         ],
         scratch,
       ),
@@ -119,14 +139,14 @@ const earlierReleases = (version: typeof ReleaseVersion.Type, publicRepo: string
     > = [];
     for (const tag of tags) {
       const subject = (yield* gitOk(
-        ["log", "-1", "--format=%s", `refs/tags/executor@${tag}`],
+        ["log", "-1", "--format=%s", `refs/tags/${prefix}${tag}`],
         scratch,
       )).trim();
       const exported = /^Export ([0-9a-f]{7,40})$/u.exec(subject)?.[1];
       if (exported === undefined) {
         releases.push({
           version: tag,
-          missing: `executor@${tag} in ${publicRepo} is "${subject}", not the "Export <sha>" commit scripts/export-public.sh makes, so its source is unknown.`,
+          missing: `${prefix}${tag} in ${publicRepo} is "${subject}", not the "Export <sha>" commit a public export makes, so its source is unknown.`,
         });
         continue;
       }
@@ -136,7 +156,7 @@ const earlierReleases = (version: typeof ReleaseVersion.Type, publicRepo: string
           ? { version: tag, source: source.stdout.trim() }
           : {
               version: tag,
-              missing: `executor@${tag} exports ${exported}, which this checkout does not hold. It needs main's history (fetch-depth: 0).`,
+              missing: `${prefix}${tag} exports ${exported}, which this checkout does not hold. It needs main's history (fetch-depth: 0).`,
             },
       );
     }
@@ -434,19 +454,18 @@ NodeRuntime.runMain(
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const options = yield* parseArguments(process.argv.slice(2));
-    const shipped = yield* shippedSources;
-    const localOnly = shipped.local.filter((glob) => !shipped.image.includes(glob));
     const reachesCloud = (file: string) =>
       !notDeployInputs.some((entry) => entry.path.test(file)) &&
       !matchesAny([...notShipped, ...documents], file) &&
-      !matchesAny([...localOnly, ...selfHostOnly], file);
+      !(shipsLocally(file) && !shipsInImage(file)) &&
+      !matchesAny(selfHostOnly, file);
     const reachOf = (files: ReadonlyArray<string>): Record<NoteProduct, ReadonlyArray<string>> => {
-      const builtFrom = (globs: ReadonlyArray<string>) =>
-        files.filter((file) => matchesAny(globs, file) && !matchesAny(notShipped, file));
+      const builtFrom = (ships: (file: string) => boolean) =>
+        files.filter((file) => ships(file) && !matchesAny(notShipped, file));
       return {
         cloud: files.filter(reachesCloud),
-        local: builtFrom(shipped.local),
-        "self-host": builtFrom(shipped.image),
+        local: builtFrom(shipsLocally),
+        "self-host": builtFrom(shipsInImage),
       };
     };
     const version = yield* Schema.decodeUnknownEffect(ReleaseVersion)(
@@ -705,17 +724,36 @@ NodeRuntime.runMain(
       yield* fs.makeDirectory(path.dirname(cloudFile), { recursive: true });
       return yield* fs.writeFileString(cloudFile, json);
     }
-    const publicRepo = process.env.PUBLIC_REPO || `https://github.com/${release.repository}.git`;
+    const destination = currentDestination();
+    const publicRepo =
+      process.env.PUBLIC_REPO || `https://github.com/${destination.releaseRepository}.git`;
+    const prefix = destination.releaseTag("");
     const history = Number(options.history ?? "1");
     if (!Number.isInteger(history) || history < 1 || history > maxHistory)
       return yield* new ReleaseNotesFailed({
         message: `--history takes a whole number from 1 to ${maxHistory}; got ${options.history}.`,
       });
-    const { previous, releases } = yield* earlierReleases(version, publicRepo, history);
+    const earlier = yield* earlierReleases(version, publicRepo, prefix, history);
+    if (earlier === undefined) {
+      if (destination.history === "continues")
+        return yield* new ReleaseNotesFailed({
+          message: `${publicRepo} has no ${prefix} release tag below ${version}.`,
+        });
+      const first = [
+        "## Changes",
+        "",
+        `The first release in ${destination.releaseRepository}; there is no earlier release to list changes from.`,
+        "",
+      ].join("\n");
+      if (options.output === undefined) return yield* Console.log(first);
+      yield* fs.makeDirectory(path.dirname(options.output), { recursive: true });
+      return yield* fs.writeFileString(options.output, first);
+    }
+    const { previous, releases } = earlier;
     const ancestor = yield* git(["merge-base", "--is-ancestor", previous.source, to]);
     if (ancestor.exitCode !== 0)
       return yield* new ReleaseNotesFailed({
-        message: `executor@${previous.version} was built from ${previous.source}, which is not in the history of ${to}.`,
+        message: `${prefix}${previous.version} was built from ${previous.source}, which is not in the history of ${to}.`,
       });
 
     const { listed, other } = yield* listChanges(previous.source, to, warn);

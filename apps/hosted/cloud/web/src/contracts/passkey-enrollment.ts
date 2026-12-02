@@ -1,6 +1,7 @@
 import { BrowserAtoms } from "@executor-js/hosted-web/contracts/telemetry";
 import { AuthFailed, authRequest } from "@executor-js/hosted-web/contracts/auth";
 import { browserOnly } from "@executor-js/ui/contracts/http";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { Effect, Option, Schema } from "effect";
 import { Atom } from "effect/reactivity";
 import { passkeyEnrollmentCookie } from "../../../src/contracts/passkey-enrollment.ts";
@@ -53,7 +54,7 @@ export const passkeyEnrollmentAtom = Atom.family((userId: string) =>
         return true;
       }),
     ),
-  ),
+  ).pipe(settles),
 );
 
 export const dismissPasskeyEnrollmentAtom = BrowserAtoms.fn((userId: string, get) =>

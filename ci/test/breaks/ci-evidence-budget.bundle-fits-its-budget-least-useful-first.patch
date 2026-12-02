@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/gate/evidence-budget.ts b/ci/src/implementation/gate/evidence-budget.ts
+--- a/ci/src/implementation/gate/evidence-budget.ts
++++ b/ci/src/implementation/gate/evidence-budget.ts
+@@ -22,7 +22,7 @@
+ }> = [
+   {
+     kinds: ["trace"],
+-    quiet: true,
++    quiet: false,
+     reason:
+       "the journey passed and nothing in it changed, and the run's evidence was past the bundle's budget",
+   },

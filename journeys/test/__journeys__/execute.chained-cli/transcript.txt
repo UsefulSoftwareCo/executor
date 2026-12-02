@@ -1,0 +1,95 @@
+$ executor apps framework
+stdout:
+  {
+    "version": "0.0.1-beta.148"
+  }
+exit 0
+
+$ executor apps create --name Notebook --files <journey>/work/notebook
+stdout:
+  {
+    "id": "<id:1>",
+    "slug": "notebook",
+    "code": "<id:2>",
+    "repository": null,
+    "owner": "local",
+    "name": "Notebook",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+exit 0
+
+$ executor apps deploy --app <id:1> --files <journey>/work/notebook
+stdout:
+  {
+    "app": {
+      "id": "<id:1>",
+      "slug": "notebook",
+      "code": "<id:2>",
+      "repository": "<id:2>",
+      "owner": "local",
+      "name": "Notebook",
+      "activeVersion": "<id:3>",
+      "activeDeployment": "<id:3>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "sql": true,
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    },
+    "version": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    },
+    "deployment": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    }
+  }
+exit 0
+
+$ executor execute --code "const first = await tools.notebook.double({ value: 3 }); const second = await tools.notebook.double({ value: first.value }); return second.value;"
+stdout:
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": 12,
+      "toolCalls": [
+        {
+          "name": "notebook.double",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        },
+        {
+          "name": "notebook.double",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+exit 0
+

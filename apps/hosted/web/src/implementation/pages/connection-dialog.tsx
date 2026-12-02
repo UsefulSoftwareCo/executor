@@ -1,3 +1,4 @@
+import { leaveDocument } from "@executor-js/ui/hooks/settle";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { AccountConnectionId, type AppId, type Provider } from "@executor-js/sdk";
@@ -91,7 +92,8 @@ export const returnToApp = (connection: string, returnPath: ConnectionReturnPath
     .then((answer: { readonly url?: string | null }) => {
       window.sessionStorage.removeItem(returnTokenKey(connection));
       if (typeof answer.url !== "string") return false;
-      window.location.assign(answer.url);
+      const target = answer.url;
+      leaveDocument((here) => here.assign(target));
       return true;
     })
     .catch(() => false);

@@ -113,6 +113,7 @@ import {
 import { AppTools } from "./app-tools.tsx";
 import { AppSource, AppVersions } from "./app-source.tsx";
 import { AppDesktopSettings } from "./app-sign-in.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export const appDetailPageReads: OrganizationPageReads = (organization, params) =>
   Option.match(Schema.decodeUnknownOption(AppId)(params.appId), {
@@ -155,8 +156,8 @@ function HostedRunActions({
   readonly run: RunDetailView;
   readonly canManage: boolean;
 }) {
-  const cancel = useAtomSet(hostedCancelRunAtom, { mode: "promise" });
-  const rerun = useAtomSet(hostedRerunRunAtom, { mode: "promise" });
+  const cancel = useSettled(useAtomSet(hostedCancelRunAtom, { mode: "promise" }));
+  const rerun = useSettled(useAtomSet(hostedRerunRunAtom, { mode: "promise" }));
   if (run.actions.length === 0) return null;
   const params = {
     params: { organization, app, run: run.run },
@@ -213,11 +214,11 @@ function HostedNewFormatAccounts({
 }) {
   const { slug: organizationSlug } = useOrganizationRoute();
   const navigate = useNavigate();
-  const connect = useAtomSet(hostedConnectAccountAtom, { mode: "promise" });
-  const link = useAtomSet(hostedLinkAccountAtom, { mode: "promise" });
-  const unlink = useAtomSet(hostedUnlinkAccountAtom, { mode: "promise" });
-  const check = useAtomSet(hostedCheckAccountAtom, { mode: "promise" });
-  const retryHook = useAtomSet(hostedRetryHookAtom, { mode: "promise" });
+  const connect = useSettled(useAtomSet(hostedConnectAccountAtom, { mode: "promise" }));
+  const link = useSettled(useAtomSet(hostedLinkAccountAtom, { mode: "promise" }));
+  const unlink = useSettled(useAtomSet(hostedUnlinkAccountAtom, { mode: "promise" }));
+  const check = useSettled(useAtomSet(hostedCheckAccountAtom, { mode: "promise" }));
+  const retryHook = useSettled(useAtomSet(hostedRetryHookAtom, { mode: "promise" }));
   const keys = appPageKeys(app);
   return (
     <AppHostAccounts
@@ -264,8 +265,8 @@ function HostedNewFormatSettings({
   readonly canManage: boolean;
   readonly manageReason: string;
 }) {
-  const save = useAtomSet(hostedSetSettingAtom, { mode: "promise" });
-  const check = useAtomSet(hostedCheckSettingAtom, { mode: "promise" });
+  const save = useSettled(useAtomSet(hostedSetSettingAtom, { mode: "promise" }));
+  const check = useSettled(useAtomSet(hostedCheckSettingAtom, { mode: "promise" }));
   const keys = appPageKeys(app);
   return (
     <AppHostSettings
@@ -768,7 +769,9 @@ export function AppDetailPage({
 
 function DeleteApp({ app }: { readonly app: App }) {
   const { organization, slug: organizationSlug } = useOrganizationRoute();
-  const remove = useAtomSet(removeAppAtom({ organization, app: app.id }), { mode: "promiseExit" });
+  const remove = useSettled(
+    useAtomSet(removeAppAtom({ organization, app: app.id }), { mode: "promiseExit" }),
+  );
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -830,6 +833,8 @@ function DeleteApp({ app }: { readonly app: App }) {
 
 function AppRename({ app }: { readonly app: App }) {
   const { organization } = useOrganizationRoute();
-  const rename = useAtomSet(renameAppAtom({ organization, app: app.id }), { mode: "promiseExit" });
+  const rename = useSettled(
+    useAtomSet(renameAppAtom({ organization, app: app.id }), { mode: "promiseExit" }),
+  );
   return <RenameApp<HostedError> app={app} Failure={HostedFailure} rename={rename} />;
 }

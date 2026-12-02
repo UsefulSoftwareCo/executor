@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a release may start for a commit already released, a second due dispatch publishes the same commit again under the next number."
+}

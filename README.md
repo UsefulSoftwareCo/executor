@@ -111,7 +111,8 @@ build one: it can read the same guide through the `skills` tool.
 
 Issues and pull requests are welcome. [DEVELOPMENT.md](DEVELOPMENT.md) covers
 running Executor from source, the repository layout and how the pieces fit
-together. Executor 1 lives on the [`main`](https://github.com/UsefulSoftwareCo/executor/tree/main)
+together; [AGENTS.md](AGENTS.md) gives the rules every change follows, including how it is tested
+and proven. Executor 1 lives on the [`main`](https://github.com/UsefulSoftwareCo/executor/tree/main)
 branch.
 
 To report a security problem, follow [SECURITY.md](SECURITY.md) rather than

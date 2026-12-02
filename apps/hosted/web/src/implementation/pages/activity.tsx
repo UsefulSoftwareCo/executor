@@ -57,6 +57,7 @@ import { usePreload } from "@executor-js/ui/dashboard/context";
 import { EmptyState } from "@executor-js/ui/dashboard/empty-state";
 import { productTitle, useDocumentTitle } from "@executor-js/ui/hooks/document-title";
 import { useMediaQuery } from "@executor-js/ui/hooks/media-query";
+import { useSettling } from "@executor-js/ui/hooks/settle";
 import {
   activeFilters,
   anyToolCallAtom,
@@ -295,10 +296,10 @@ function useSearchText(q: string | undefined, write: (q: string | undefined) => 
   const [text, setText] = useState(q ?? "");
   const written = useRef(q);
   const writeLatest = useEffectEvent(write);
+  useSettling((text === "" ? undefined : text) !== q);
   useEffect(() => {
     if (q === written.current) return;
     written.current = q;
-    // oxlint-disable-next-line react/set-state-in-effect -- an address change this field did not make replaces its text
     setText(q ?? "");
   }, [q]);
   useEffect(() => {

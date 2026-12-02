@@ -2,7 +2,7 @@ import * as Cloudflare from "alchemy/Cloudflare";
 import type { DurableObjectNamespace, WorkerLoader } from "@cloudflare/workers-types";
 import { Effect, Layer, Option, Schema } from "effect";
 import { EvaluatedSupervisor } from "@executor-js/app-data/evaluated";
-import { coloOf } from "./infrastructure/colo.ts";
+import { coloBindings, coloOf } from "./infrastructure/colo.ts";
 import {
   makeFacetSupervisor,
   FacetInvocation,
@@ -36,6 +36,9 @@ import {
   cloudTelemetry,
   telemetryBindings,
 } from "./infrastructure/telemetry.ts";
+import { identityBindings } from "./infrastructure/release.ts";
+import { workerCode } from "./infrastructure/deploy-bundles.ts";
+import { workerIdentity } from "./implementation/worker-identity.ts";
 
 const NativeLoader = Schema.declare(
   (value): value is Pick<WorkerLoader, "get"> =>
@@ -160,6 +163,7 @@ const AppDataSupervisorLive = AppDataSupervisor.make(
     const environment = yield* Cloudflare.WorkerEnvironment;
     const credentials = yield* appCredentialOutbound;
     const runnerFor = yield* runnerBindings;
+    const identity = yield* workerIdentity;
     return Effect.gen(function* () {
       const loader = yield* Schema.decodeUnknownEffect(NativeLoader)(
         environment.AppDataLoader,
@@ -183,9 +187,11 @@ const AppDataSupervisorLive = AppDataSupervisor.make(
         cache: (namespace, command) => supervisor.cache(namespace, command),
       };
       const waitUntil = (task: Promise<unknown>) => state.raw.waitUntil(task);
-      const colo = () => coloOf((lookup) => state.raw.waitUntil(Effect.runPromise(lookup)));
+      const colo = () =>
+        coloOf((lookup) => state.raw.waitUntil(Effect.runPromise(lookup)), environment);
       colo();
       return {
+        build: () => Effect.succeed(identity),
         cache: (namespace: string, command: unknown, trace?: string, invocation?: string) =>
           supervisor.observedCache(namespace, command, trace, invocation).pipe(
             Effect.map(({ reply, supervisor: running, wokeEarlier, wokeByWake, isolateWoke }) => ({
@@ -251,22 +257,24 @@ export default AppData.make(
   Effect.gen(function* () {
     if (globalThis.__ALCHEMY_RUNTIME__) return { main: import.meta.url };
     return {
-      main: import.meta.url,
-      build: workerBuild("app-data"),
+      ...(yield* workerCode("AppData", import.meta.url, workerBuild("app-data"))),
       ...(yield* cloudObservability),
       workersDev: false,
       compatibility: { date: "2026-09-08", flags: ["nodejs_compat", "no_brotli_content_encoding"] },
       env: {
-        ...(yield* telemetryBindings),
+        ...(yield* telemetryBindings("AppData")),
         ...(yield* appOutboundBindings),
         [runnerReadsBuilds.name]: runnerReadsBuilds.value,
-        ...(yield* sentryBindings).env,
+        ...(yield* sentryBindings("AppData")).env,
+        ...(yield* identityBindings("AppData")),
+        ...(yield* coloBindings),
       },
     };
   }),
   Effect.gen(function* () {
     const credentials = yield* appCredentialOutbound;
     const databases = yield* appDataSupervisors;
+    const environment = yield* Cloudflare.WorkerEnvironment;
     // external: a binding naming this Worker's own script is checked against the live version, which lacks the class on the deploy that adds it, and Cloudflare refuses that deploy.
     yield* AppCluster;
     const runnerFor = yield* runnerBindings;
@@ -278,7 +286,7 @@ export default AppData.make(
           const target = databases.getByName(app);
           let commands = 0;
           const invocation = crypto.randomUUID();
-          const colo = () => coloOf((lookup) => waitUntil(Effect.runPromise(lookup)));
+          const colo = () => coloOf((lookup) => waitUntil(Effect.runPromise(lookup)), environment);
           colo();
           return {
             invoke: (input, load, elicit, controls) =>
@@ -322,8 +330,10 @@ export default AppData.make(
         },
       });
     });
+    const identity = yield* workerIdentity;
     return {
       fetch: credentials.serve(Effect.succeed(HttpServerResponse.empty({ status: 404 }))),
+      build: () => Effect.succeed(identity),
       invoke: (invocation: string, capabilities: RemoteCapabilities) =>
         runner.pipe(Effect.flatMap((served) => served.invoke(invocation, capabilities))),
       declare: (bundle: string, headers: Readonly<Record<string, string>>) =>

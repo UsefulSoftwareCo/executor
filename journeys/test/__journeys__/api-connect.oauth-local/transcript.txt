@@ -1,0 +1,155 @@
+→ POST /account-connect/api/apps/<id:1>/accounts/user/vault/connections
+  authorization: Bearer <the server's API key>
+  {}
+← 200
+(url is shown as <redacted>: it carries the connection form's one-time token)
+  {
+    "connection": "<id:7>",
+    "url": "<redacted>",
+    "expiresAt": "<time>"
+  }
+
+→ POST /v1/account-connections/oauth/start
+  authorization: Bearer <the server's API key>
+  {
+    "connection": "<id:7>",
+    "method": "oauth",
+    "redirectUri": "http://<loopback>/api/oauth/callback",
+    "client": {
+      "clientId": "<redacted>",
+      "clientSecret": "<redacted>"
+    }
+  }
+← 200
+(authorizationUrl is shown as <redacted>: it carries the sign-in's one-time state and the OAuth client's id)
+  {
+    "status": "redirect",
+    "authorizationUrl": "<redacted>",
+    "expiresAt": "<time>",
+    "redirectUri": "http://<loopback>/api/oauth/callback"
+  }
+
+→ GET /v1/account-connections/<id:7>
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "id": "<id:7>",
+    "owner": "local",
+    "provider": {
+      "id": "<id:4>",
+      "definition": {
+        "name": "Vault",
+        "auth": {
+          "oauth": {
+            "type": "oauth2",
+            "tokenEndpointAuthMethod": "client_secret_post",
+            "authorizationUrl": "http://<loopback>/login/oauth/authorize",
+            "tokenUrl": "http://<loopback>/login/oauth/access_token",
+            "scopes": [
+              "read:user"
+            ],
+            "pkce": false,
+            "clientGuide": "Register an OAuth application in Vault's developer settings.",
+            "response": {
+              "type": "object",
+              "properties": {
+                "access_token": "<redacted>"
+              },
+              "required": [
+                "access_token"
+              ],
+              "additionalProperties": true,
+              "$defs": {},
+              "$schema": "https://json-schema.org/draft/2020-12/schema"
+            }
+          }
+        }
+      }
+    },
+    "reconnectAccount": null,
+    "target": {
+      "app": "<id:1>",
+      "requirement": "vault",
+      "name": "Vault"
+    },
+    "createdAt": "<time>",
+    "expiresAt": "<time>",
+    "state": {
+      "status": "pending"
+    }
+  }
+
+→ GET /v1/account-connections/<id:7>
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "id": "<id:7>",
+    "owner": "local",
+    "provider": {
+      "id": "<id:4>",
+      "definition": {
+        "name": "Vault",
+        "auth": {
+          "oauth": {
+            "type": "oauth2",
+            "tokenEndpointAuthMethod": "client_secret_post",
+            "authorizationUrl": "http://<loopback>/login/oauth/authorize",
+            "tokenUrl": "http://<loopback>/login/oauth/access_token",
+            "scopes": [
+              "read:user"
+            ],
+            "pkce": false,
+            "clientGuide": "Register an OAuth application in Vault's developer settings.",
+            "response": {
+              "type": "object",
+              "properties": {
+                "access_token": "<redacted>"
+              },
+              "required": [
+                "access_token"
+              ],
+              "additionalProperties": true,
+              "$defs": {},
+              "$schema": "https://json-schema.org/draft/2020-12/schema"
+            }
+          }
+        }
+      }
+    },
+    "reconnectAccount": null,
+    "target": {
+      "app": "<id:1>",
+      "requirement": "vault",
+      "name": "Vault"
+    },
+    "createdAt": "<time>",
+    "expiresAt": "<time>",
+    "state": {
+      "status": "completed",
+      "account": {
+        "id": "<id:9>",
+        "provider": "<id:4>",
+        "method": "oauth",
+        "label": "Default",
+        "description": null,
+        "owner": "local",
+        "createdAt": "<time>"
+      }
+    }
+  }
+
+→ GET /v1/accounts?owner=local
+  authorization: Bearer <the server's API key>
+← 200
+  [
+    {
+      "id": "<id:9>",
+      "provider": "<id:4>",
+      "method": "oauth",
+      "label": "Vault as admin",
+      "description": null,
+      "owner": "local",
+      "createdAt": "<time>"
+    }
+  ]
+

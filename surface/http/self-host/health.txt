@@ -1,0 +1,9 @@
+# The 1 typed endpoints of the health API group served by the self-hosted server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /health  200 Success
+GET /health  200 application/json.status: "ok"
+GET /health  200 application/json: closed object
+GET /health  api middleware executor/RequestRejection
+GET /health  endpoint health.get
+GET /health  error 400: RequestInvalid

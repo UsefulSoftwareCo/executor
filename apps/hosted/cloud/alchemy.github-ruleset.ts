@@ -10,7 +10,7 @@ import {
 } from "./src/infrastructure/github-deploy-key.ts";
 import { stackState } from "./src/infrastructure/state.ts";
 
-const requiredStatusChecks = ["checks / check", "checks / e2e"] as const;
+const requiredStatusChecks = ["gate"] as const;
 
 const gitHubActionsAppId = 15368;
 

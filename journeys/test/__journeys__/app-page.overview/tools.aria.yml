@@ -1,0 +1,86 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "Executor home":
+    - /url: /apps
+    - text: executor
+  - navigation "Main navigation":
+    - link "Apps 2":
+      - /url: /apps
+    - link "Connections":
+      - /url: /connections
+    - link "Accounts 1":
+      - /url: /accounts
+    - link "Approvals":
+      - /url: /approvals
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - text: Development
+- main:
+  - link "Back to apps":
+    - /url: /apps
+    - text: Apps
+  - heading "Greeter overview" [level=1]:
+    - link "Greeter overview":
+      - /url: /apps/<id:1>
+      - text: Greeter
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /apps/<id:1>?view=overview
+    - link "Accounts":
+      - /url: /apps/<id:1>?view=accounts
+    - link "Tools":
+      - /url: /apps/<id:1>?view=tools
+    - link "Skills":
+      - /url: /apps/<id:1>?view=skills
+    - link "Workflows":
+      - /url: /apps/<id:1>?view=workflows
+    - link "Schedules":
+      - /url: /apps/<id:1>?view=schedules
+    - link "Webhooks":
+      - /url: /apps/<id:1>?view=webhooks
+    - link "Source":
+      - /url: /apps/<id:1>?view=source
+    - link "Versions":
+      - /url: /apps/<id:1>?view=versions
+    - link "Settings":
+      - /url: /apps/<id:1>?view=settings
+  - complementary:
+    - heading "Tools" [level=2]
+    - text: "1"
+    - textbox "Search tools…"
+    - navigation "App tools":
+      - list:
+        - listitem:
+          - button "greet" [pressed]: Greet
+  - heading "greet" [level=2]
+  - button "Copy tool name": Copy name
+  - heading "Greet" [level=2]
+  - code: greet
+  - text: Only reads data
+  - paragraph: Greet someone by name
+  - region "Inputs":
+    - heading "Inputs" [level=3]
+    - paragraph: What to provide when using this tool
+    - tablist:
+      - tab "Fields" [selected]
+      - tab "JSON"
+    - tabpanel "Fields":
+      - list:
+        - listitem:
+          - text: Name Text Required
+          - paragraph: Who to greet
+  - heading "Input" [level=3]
+  - tablist "Input format":
+    - tab "Form" [selected]
+    - tab "JSON"
+  - tabpanel "Form":
+    - text: Name Required
+    - textbox "Name"
+    - paragraph: Who to greet
+  - button "Run tool"
+  - status

@@ -19,52 +19,20 @@ const growthLimit = 50_000;
 
 const compileMs = (size: number) => Math.round((size / 1_000_000) * 40);
 
-interface Allowance {
-  readonly bytes: number;
-  readonly reason: string;
-}
-
+const recordFile = new URL("../worker-sizes.json", import.meta.url);
+const recordPath = "apps/hosted/cloud/worker-sizes.json";
+const recordCommand = "bun run hosted:cloud:worker-sizes --record";
 const placeholder = "<why it is worth the cold-start time>";
 
-const mergedAllowances = (
-  merged: ReadonlyArray<{ readonly number: number; readonly body: string }>,
-) => {
-  const allowances = new Map<string, Allowance>();
-  const unread: Array<string> = [];
-  for (const pull of merged) {
-    const own = allowancesIn(pull.body);
-    unread.push(...own.unread.map((line) => `#${pull.number}: ${line}`));
-    for (const [worker, allowance] of own.allowances) {
-      const sum = allowances.get(worker);
-      allowances.set(worker, {
-        bytes: (sum?.bytes ?? 0) + allowance.bytes,
-        reason: `${sum === undefined ? "" : `${sum.reason}; `}#${pull.number}: ${allowance.reason}`,
-      });
-    }
-  }
-  return { allowances, unread };
-};
+const RecordedSize = Schema.Struct({
+  bytes: Schema.Number,
+  staticBytes: Schema.optionalKey(Schema.Number),
+  why: Schema.NonEmptyString,
+});
+type RecordedSize = typeof RecordedSize.Type;
 
-const allowancesIn = (description: string) => {
-  const allowances = new Map<string, Allowance>();
-  const unread: Array<string> = [];
-  for (const [, block = ""] of description.matchAll(
-    /^```worker-growth[ \t]*\r?\n([\s\S]*?)^```/gmu,
-  ))
-    for (const line of block.split("\n").map((line) => line.trim())) {
-      if (line === "") continue;
-      const [, worker, size, reason] = /^([a-z-]+) \+?([0-9][0-9,]*): *(\S.*)$/u.exec(line) ?? [];
-      if (
-        worker === undefined ||
-        size === undefined ||
-        reason === undefined ||
-        reason === placeholder
-      )
-        unread.push(line);
-      else allowances.set(worker, { bytes: Number(size.replaceAll(",", "")), reason });
-    }
-  return { allowances, unread };
-};
+const SizeRecord = Schema.Record(Schema.String, RecordedSize);
+type SizeRecord = typeof SizeRecord.Type;
 
 const WorkerUploadSchema = Schema.Struct({
   worker: Schema.String,
@@ -90,6 +58,16 @@ const readUploads = (directory: string) =>
     return uploads;
   });
 
+const readRecord = Effect.gen(function* () {
+  const fs = yield* FileSystem.FileSystem;
+  const path = yield* Path.Path;
+  const file = yield* path.fromFileUrl(recordFile);
+  if (!(yield* fs.exists(file))) return {} satisfies SizeRecord;
+  return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(SizeRecord))(
+    yield* fs.readFileString(file),
+  );
+});
+
 const sourceFile = (source: string) =>
   source
     .replace(/node_modules\/\.bun\/[^/]+\/node_modules\//, "node_modules/")
@@ -99,19 +77,14 @@ const bytes = (value: number) => value.toLocaleString("en-US");
 const signed = (value: number) => `${value > 0 ? "+" : ""}${bytes(value)}`;
 const percent = (value: number) => `${(value * 100).toFixed(1)}%`;
 
-const changes = (
-  current: Readonly<Record<string, number>>,
-  base: Readonly<Record<string, number>>,
+const largest = (
+  sources: Readonly<Record<string, number>>,
   key: (source: string) => string,
-) => {
+): ReadonlyArray<readonly [string, number]> => {
   const totals = new Map<string, number>();
-  for (const [source, size] of Object.entries(current))
+  for (const [source, size] of Object.entries(sources))
     totals.set(key(source), (totals.get(key(source)) ?? 0) + size);
-  for (const [source, size] of Object.entries(base))
-    totals.set(key(source), (totals.get(key(source)) ?? 0) - size);
-  return [...totals]
-    .filter(([, delta]) => delta !== 0)
-    .toSorted((a, b) => Math.abs(b[1]) - Math.abs(a[1]));
+  return [...totals].toSorted((a, b) => b[1] - a[1]);
 };
 
 const table = (
@@ -139,7 +112,6 @@ interface Growth {
   readonly worker: string;
   readonly added: number;
   readonly what: "upload" | "static imports";
-  readonly allowance: Allowance | undefined;
 }
 
 interface Build {
@@ -148,62 +120,40 @@ interface Build {
   readonly failures: ReadonlyArray<string>;
 }
 
-const report = (
-  productionBuild: Build,
-  previewBuild: Build | undefined,
-  base: ReadonlyMap<string, WorkerUpload> | undefined,
-  allowed:
-    | {
-        readonly allowances: ReadonlyMap<string, Allowance>;
-        readonly unread: ReadonlyArray<string>;
-      }
-    | undefined,
-  baseline: string,
-) => {
+const growthOf = (upload: WorkerUpload, recorded: RecordedSize): Growth => {
+  const uploaded = upload.bytes - recorded.bytes;
+  const imported =
+    recorded.staticBytes === undefined || upload.staticBytes === undefined
+      ? 0
+      : upload.staticBytes - recorded.staticBytes;
+  return {
+    worker: upload.worker,
+    added: Math.max(uploaded, imported),
+    what: imported > uploaded ? "static imports" : "upload",
+  };
+};
+
+const report = (productionBuild: Build, previewBuild: Build | undefined, record: SizeRecord) => {
   const uploads = productionBuild.uploads;
   const failures = [...(previewBuild?.failures ?? []), ...productionBuild.failures];
-  const grown: Array<Growth> = [...uploads.values()].flatMap((upload) => {
-    const before = base?.get(upload.worker);
-    const uploaded = before === undefined ? 0 : upload.bytes - before.bytes;
-    const imported =
-      before?.staticBytes === undefined || upload.staticBytes === undefined
-        ? 0
-        : upload.staticBytes - before.staticBytes;
-    const added = Math.max(uploaded, imported);
-    return added > growthLimit
-      ? [
-          {
-            worker: upload.worker,
-            added,
-            what: imported > uploaded ? ("static imports" as const) : ("upload" as const),
-            allowance: allowed?.allowances.get(upload.worker),
-          },
-        ]
-      : [];
+  const grown = [...uploads.values()].flatMap((upload) => {
+    const recorded = record[upload.worker];
+    if (recorded === undefined) return [];
+    const growth = growthOf(upload, recorded);
+    return growth.added > growthLimit ? [growth] : [];
   });
-  const unallowed =
-    allowed === undefined
-      ? []
-      : grown.filter(({ added, allowance }) => allowance === undefined || allowance.bytes < added);
-  const unread = [
-    ...(allowed?.unread ?? []).map(
-      (line) =>
-        `\`${line}\` is not a Worker, a size and a reason (write the real reason in place of ${placeholder})`,
-    ),
-    ...[...(allowed?.allowances.keys() ?? [])]
-      .filter((worker) => !uploads.has(worker))
-      .map((worker) => `\`${worker}\` is not a Worker this check builds`),
-  ];
+  const unrecorded = [...uploads.keys()].filter((worker) => record[worker] === undefined);
+  const gone = Object.keys(record).filter((worker) => !uploads.has(worker));
   const measured: Array<Measured> = [...uploads.values()].map((upload) => {
     const previewBytes = previewBuild?.uploads.get(upload.worker)?.bytes ?? 0;
-    const bytes = Math.max(upload.bytes, previewBytes);
+    const largest = Math.max(upload.bytes, previewBytes);
     return {
       worker: upload.worker,
       budget: upload.budget,
-      bytes,
+      bytes: largest,
       stages: [
-        ...(upload.bytes === bytes ? [productionBuild.stage] : []),
-        ...(previewBuild !== undefined && previewBytes === bytes ? [previewBuild.stage] : []),
+        ...(upload.bytes === largest ? [productionBuild.stage] : []),
+        ...(previewBuild !== undefined && previewBytes === largest ? [previewBuild.stage] : []),
       ],
     };
   });
@@ -216,108 +166,70 @@ const report = (
     "## Worker upload sizes",
     "",
     "Built as `alchemy deploy` builds them, against the budgets in " +
-      "`apps/hosted/cloud/src/infrastructure/worker-build.ts`. Headroom is for the larger build." +
-      (base === undefined
-        ? ` The sizes of ${baseline} were not available, so no change is shown and growth is not checked.`
-        : ""),
+      "`apps/hosted/cloud/src/infrastructure/worker-build.ts` and the sizes recorded in " +
+      `\`${recordPath}\`. Headroom is for the larger build.`,
     "",
     previewBuild === undefined
-      ? `| Worker | \`${productionBuild.stage}\` | Change from ${baseline} | Budget | Headroom |`
-      : `| Worker | \`${productionBuild.stage}\` | \`${previewBuild.stage}\` | Change from ${baseline} | Budget | Headroom |`,
+      ? `| Worker | \`${productionBuild.stage}\` | Change from recorded | Budget | Headroom |`
+      : `| Worker | \`${productionBuild.stage}\` | \`${previewBuild.stage}\` | Change from recorded | Budget | Headroom |`,
     previewBuild === undefined ? "|---|---:|---:|---:|---:|" : "|---|---:|---:|---:|---:|---:|",
   ];
   for (const worker of measured) {
     const upload = uploads.get(worker.worker);
-    const before = base?.get(worker.worker);
+    const recorded = record[worker.worker];
     const previewUpload = previewBuild?.uploads.get(worker.worker);
     const left = worker.budget - worker.bytes;
     const flag = left < 0 ? " **over budget**" : left < worker.budget * lowHeadroom ? " low" : "";
-    const growth = unallowed.some((grew) => grew.worker === worker.worker)
-      ? " **needs an allowance**"
-      : "";
-    const budgetOnMain =
-      before === undefined || before.budget === worker.budget
-        ? ""
-        : ` (${baseline}: ${bytes(before.budget)})`;
+    const growth = grown.some((grew) => grew.worker === worker.worker) ? " **needs a record**" : "";
     lines.push(
       `| ${worker.worker} | ${upload === undefined ? "n/a" : bytes(upload.bytes)} | ` +
         (previewBuild === undefined
           ? ""
           : `${previewUpload === undefined ? "n/a" : bytes(previewUpload.bytes)} | `) +
-        `${before === undefined || upload === undefined ? "n/a" : signed(upload.bytes - before.bytes)}${growth} | ` +
-        `${bytes(worker.budget)}${budgetOnMain} | ${signed(left)} (${percent(left / worker.budget)})${flag} |`,
-    );
-  }
-  lines.push("");
-  for (const upload of uploads.values()) {
-    const before = base?.get(upload.worker);
-    if (before === undefined || before.bytes === upload.bytes) continue;
-    lines.push(
-      `### ${upload.worker}: ${signed(upload.bytes - before.bytes)} bytes`,
-      "",
-      ...table("Package", changes(upload.sources, before.sources, packageOf).slice(0, 10)),
-      ...table("File", changes(upload.sources, before.sources, sourceFile).slice(0, 10)),
+        `${recorded === undefined || upload === undefined ? "not recorded" : signed(upload.bytes - recorded.bytes)}${growth} | ` +
+        `${bytes(worker.budget)} | ${signed(left)} (${percent(left / worker.budget)})${flag} |`,
     );
   }
   lines.push(
+    "",
     "### Static imports",
     "",
     "What each Worker's entry imports statically, which Cloudflare compiles and evaluates when an " +
       "isolate starts. A module only a dynamic `import()` loads is uploaded but waits for the " +
       "request that needs it.",
     "",
-    `| Worker | Static imports | Change from ${baseline} |`,
+    "| Worker | Static imports | Change from recorded |",
     "|---|---:|---:|",
     ...[...uploads.values()].map((upload) => {
-      const before = base?.get(upload.worker)?.staticBytes;
+      const recorded = record[upload.worker]?.staticBytes;
       return (
         `| ${upload.worker} | ${upload.staticBytes === undefined ? "n/a" : bytes(upload.staticBytes)} | ` +
-        `${before === undefined || upload.staticBytes === undefined ? "n/a" : signed(upload.staticBytes - before)} |`
+        `${recorded === undefined || upload.staticBytes === undefined ? "n/a" : signed(upload.staticBytes - recorded)} |`
       );
     }),
     "",
   );
-  if (grown.length > 0)
+  if (grown.length > 0 || unrecorded.length > 0)
     lines.push(
       `### Growth past ${bytes(growthLimit)} bytes`,
       "",
-      `A pull request may add ${bytes(growthLimit)} bytes to a Worker's upload, and as many to the ` +
-        `modules its entry imports statically, about ${compileMs(growthLimit)} ms on each of its ` +
-        "cold starts. More has to be allowed in its description, with the reason it is worth the time.",
+      `A Worker may grow ${bytes(growthLimit)} bytes past its recorded size, in its upload or in ` +
+        `the modules its entry imports statically, about ${compileMs(growthLimit)} ms on each of ` +
+        "its cold starts. More is allowed only by recording the new size with the reason it is " +
+        "worth the time, in the same change:",
       "",
       ...grown.map(
-        ({ worker, added, what, allowance }) =>
+        ({ worker, added, what }) =>
           `- ${worker}: ${signed(added)} bytes${what === "upload" ? "" : ` of ${what}`}, about ${compileMs(added)} ms.` +
-          (allowance === undefined
-            ? ""
-            : allowance.bytes < added
-              ? ` The description allows ${bytes(allowance.bytes)}.`
-              : ` Allowed up to ${bytes(allowance.bytes)}: ${allowance.reason}`),
+          ` Trim it, or run \`${recordCommand} ${worker} "${placeholder}"\` with the reason.`,
+      ),
+      ...unrecorded.map(
+        (worker) =>
+          `- ${worker} has no recorded size: run \`${recordCommand} ${worker} "<what the Worker is for>"\`.`,
       ),
       "",
     );
-  if (unallowed.length > 0)
-    lines.push(
-      "Trim what grew (see Making room), or put these lines in the pull request description with " +
-        "a reason after each colon, then run this job again:",
-      "",
-      "````",
-      "```worker-growth",
-      ...unallowed.map(({ worker, added }) => `${worker} ${signed(added)}:`),
-      "```",
-      "````",
-      "",
-    );
-  if (unread.length > 0)
-    lines.push(
-      "### Allowances this check cannot read",
-      "",
-      "A line of the description's `worker-growth` block reads `api +120,000: the reason`.",
-      "",
-      ...unread.map((problem) => `- ${problem}`),
-      "",
-    );
-  if (over.length > 0 || low.length > 0 || unallowed.length > 0)
+  if (over.length > 0 || low.length > 0 || grown.length > 0)
     lines.push(
       "### Making room",
       "",
@@ -337,13 +249,14 @@ const report = (
     lines.push(
       `<details><summary>${upload.worker}: largest packages</summary>`,
       "",
-      ...table("Package", changes(upload.sources, {}, packageOf).slice(0, 15), bytes),
+      ...table("Package", largest(upload.sources, packageOf).slice(0, 15), bytes),
+      ...table("File", largest(upload.sources, sourceFile).slice(0, 10), bytes),
       "</details>",
       "",
     );
   if (failures.length > 0)
     lines.push("### Build failures", "", ...failures.map((failure) => `- ${failure}`), "");
-  return { markdown: lines.join("\n"), over, low, unallowed, unread, failures };
+  return { markdown: lines.join("\n"), over, low, grown, unrecorded, gone, failures };
 };
 
 const flag = (name: string) => {
@@ -393,8 +306,48 @@ const build = (previewNumber: string | undefined) =>
     return { preview: previewBuild, production: yield* measure(production) };
   });
 
+const recording = () => {
+  const index = process.argv.indexOf("--record");
+  if (index === -1) return undefined;
+  return { worker: process.argv[index + 1], why: process.argv[index + 2] };
+};
+
+const writeRecord = (
+  uploads: ReadonlyMap<string, WorkerUpload>,
+  record: SizeRecord,
+  worker: string,
+  why: string,
+) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const named = worker === "all" ? [...uploads.keys()] : [worker];
+    const updated: Record<string, RecordedSize> = Object.fromEntries(
+      Object.entries(record).filter(([name]) => uploads.has(name)),
+    );
+    for (const name of named) {
+      const upload = uploads.get(name);
+      if (upload === undefined)
+        return yield* new WorkerSizesFailed({
+          message: `${name} is not a Worker this check builds: ${[...uploads.keys()].join(", ")}`,
+        });
+      updated[name] = {
+        bytes: upload.bytes,
+        ...(upload.staticBytes === undefined ? {} : { staticBytes: upload.staticBytes }),
+        why,
+      };
+    }
+    const sorted = Object.fromEntries(
+      Object.entries(updated).toSorted(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)),
+    );
+    yield* fs.writeFileString(
+      yield* path.fromFileUrl(recordFile),
+      `${JSON.stringify(sorted, null, 2)}\n`,
+    );
+    yield* Console.log(`Recorded ${named.join(", ")} in ${recordPath}: ${why}`);
+  });
+
 const program = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
   const previewNumber = flag("--preview");
   if (previewNumber !== undefined && !/^[1-9][0-9]*$/.test(previewNumber))
     return yield* new WorkerSizesFailed({ message: `--preview takes a pull request number` });
@@ -402,6 +355,17 @@ const program = Effect.gen(function* () {
   if (given !== undefined && previewNumber !== undefined)
     return yield* new WorkerSizesFailed({
       message: "--preview builds a stage, and --uploads reads uploads already built; give one",
+    });
+  const asked = recording();
+  if (
+    asked !== undefined &&
+    (asked.worker === undefined ||
+      asked.why === undefined ||
+      asked.why.trim() === "" ||
+      asked.why === placeholder)
+  )
+    return yield* new WorkerSizesFailed({
+      message: `${recordCommand} <worker or all> "<why>": name the Worker and say why its size is worth the cold-start time`,
     });
   const built =
     given === undefined
@@ -411,85 +375,43 @@ const program = Effect.gen(function* () {
     return yield* new WorkerSizesFailed({
       message: `No Worker uploads in ${given ?? "the build's output"}`,
     });
-  const baseDirectory = flag("--base");
-  const baseline = flag("--baseline") ?? "main";
-  const base = baseDirectory === undefined ? undefined : yield* readUploads(baseDirectory);
-  const descriptionFile = flag("--description");
-  const mergedFile = flag("--merged");
-  const merged =
-    mergedFile === undefined
-      ? undefined
-      : yield* Schema.decodeUnknownEffect(
-          Schema.fromJsonString(
-            Schema.Array(Schema.Struct({ number: Schema.Number, body: Schema.String })),
-          ),
-        )(yield* fs.readFileString(mergedFile));
-  const { markdown, over, low, unallowed, unread, failures } = report(
+  if (asked?.worker !== undefined && asked.why !== undefined)
+    yield* writeRecord(built.production.uploads, yield* readRecord, asked.worker, asked.why);
+  const record = yield* readRecord;
+  const { markdown, over, low, grown, unrecorded, gone, failures } = report(
     built.production,
     built.preview,
-    base === undefined || base.size === 0 ? undefined : base,
-    merged !== undefined
-      ? mergedAllowances(merged)
-      : descriptionFile === undefined
-        ? undefined
-        : allowancesIn(yield* fs.readFileString(descriptionFile)),
-    baseline,
+    record,
   );
-  const pulls = (merged ?? []).map((pull) => `#${pull.number}`).join(", ");
   yield* Console.log(markdown);
   const summary = yield* Config.String("GITHUB_STEP_SUMMARY").pipe(Config.option);
-  if (Option.isSome(summary))
+  if (Option.isSome(summary)) {
+    const fs = yield* FileSystem.FileSystem;
     yield* fs.writeFileString(summary.value, `${markdown}\n`, { flag: "a" });
+  }
   for (const worker of over)
     yield* Console.log(
-      `::error title=${worker.worker} Worker over its upload budget::${bytes(worker.bytes)} bytes on ${worker.stages.join(" and ")}, budget ${bytes(worker.budget)}. See the job summary for what grew.`,
+      `::error title=${worker.worker} Worker over its upload budget::${bytes(worker.bytes)} bytes on ${worker.stages.join(" and ")}, budget ${bytes(worker.budget)}.`,
     );
   for (const worker of low)
     yield* Console.log(
       `::warning title=${worker.worker} Worker near its upload budget::${bytes(worker.budget - worker.bytes)} bytes left on ${worker.stages.join(" and ")} (${percent((worker.budget - worker.bytes) / worker.budget)}).`,
     );
-  for (const { worker, added, what, allowance } of unallowed)
-    yield* Console.log(
-      merged !== undefined
-        ? `::error title=${worker} Worker grew on main without an allowance::This push adds ${signed(added)} bytes${what === "upload" ? "" : ` of ${what}`} to ${worker} over ${baseline}, about ${compileMs(added)} ms on each cold start; ` +
-            (merged.length === 0
-              ? "it merges no pull request, so no description allows it."
-              : allowance === undefined
-                ? `the pull requests it merges (${pulls}) allow none.`
-                : `the pull requests it merges (${pulls}) allow ${bytes(allowance.bytes)}.`) +
-            ` Put the line \`${worker} ${signed(added)}: ${placeholder}\` in a worker-growth block of the merged pull request's description, with your reason, and run this failed job again, which reads the descriptions afresh; or shrink ${worker} in a new pull request. See the job summary for what grew.`
-        : `::error title=${worker} Worker grew without an allowance::${signed(added)} bytes${what === "upload" ? "" : ` of ${what}`} over ${baseline}, about ${compileMs(added)} ms on each cold start; ` +
-            (allowance === undefined
-              ? `a pull request may add ${bytes(growthLimit)}.`
-              : `the description allows ${bytes(allowance.bytes)}.`) +
-            ` Trim it, or allow it: put the line \`${worker} ${signed(added)}: ${placeholder}\` in a worker-growth block of the pull request description, with your reason in place of ${placeholder}, then run this job again. See the job summary for what grew.`,
-    );
-  if (merged !== undefined)
-    for (const problem of unread)
-      yield* Console.log(
-        `::notice title=Worker sizes::A merged pull request's allowance: ${problem}.`,
-      );
-  if (unallowed.length > 0)
-    yield* Console.log(
-      [
-        "To allow this growth, add this block to the pull request description, with a reason after each colon, then run this job again:",
-        "",
-        "```worker-growth",
-        ...unallowed.map(({ worker, added }) => `${worker} ${signed(added)}: ${placeholder}`),
-        "```",
-      ].join("\n"),
-    );
   const problems = [
     ...(failures.length > 0 ? [`Worker builds failed: ${failures.join("; ")}`] : []),
     ...(over.length > 0 ? [`Over budget: ${over.map((worker) => worker.worker).join(", ")}`] : []),
-    ...(unallowed.length > 0
-      ? [
-          `Grew without an allowance: ${unallowed.map((grew) => grew.worker).join(", ")}. Lines to add to a worker-growth block of the description, each with its reason: ${unallowed.map(({ worker, added }) => `${worker} ${signed(added)}: <reason>`).join("; ")}`,
-        ]
-      : []),
-    ...(unread.length > 0 && merged === undefined
-      ? [`Allowances this check cannot read: ${unread.join("; ")}`]
-      : []),
+    ...grown.map(
+      ({ worker, added, what }) =>
+        `${worker} grew ${signed(added)} bytes${what === "upload" ? "" : ` of ${what}`} past its size in ${recordPath}, more than ${bytes(growthLimit)}; trim it, or record it with the reason: ${recordCommand} ${worker} "${placeholder}"`,
+    ),
+    ...unrecorded.map(
+      (worker) =>
+        `${worker} has no size in ${recordPath}; record it: ${recordCommand} ${worker} "<what the Worker is for>"`,
+    ),
+    ...gone.map(
+      (worker) =>
+        `${recordPath} records ${worker}, which this check no longer builds; record any Worker again to drop it`,
+    ),
   ];
   if (problems.length > 0) return yield* new WorkerSizesFailed({ message: problems.join(". ") });
 });

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A reader that takes the first file in the archive installs whatever the release lists first, a notice or a license, as Bun."
+}

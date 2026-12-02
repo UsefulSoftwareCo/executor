@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A stand-in catalog that answers a write as if it were a read accepts requests the public catalog refuses."
+}

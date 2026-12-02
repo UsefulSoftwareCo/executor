@@ -1,0 +1,4 @@
+{
+  "fails": "removed",
+  "why": "Remove member takes the row off the list without removing the member."
+}

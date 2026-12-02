@@ -1,9 +1,5 @@
 "use client";
 
-/* eslint-disable react/forbid-elements -- this marketing demo's service toggles
-   are bespoke styled controls (icon + name + tool count + checkbox); the product
-   design-system <Button> does not model that layout. */
-
 import React, { useEffect, useRef, useState } from "react";
 
 import githubLogo from "../assets/logos/github.svg?url";

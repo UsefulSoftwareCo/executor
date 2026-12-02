@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Saving source ignores the revision the client says it saved against, so a commit on a stale base silently replaces newer work instead of being refused."
+}

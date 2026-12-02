@@ -1,0 +1,13 @@
+diff --git a/scripts/check-lockfile.ts b/scripts/check-lockfile.ts
+index 6d6734c1ed..6dedd38196 100644
+--- a/scripts/check-lockfile.ts
++++ b/scripts/check-lockfile.ts
+@@ -42,7 +42,7 @@ const show = (lines: ReadonlyArray<string>) => {
+ };
+ 
+ const diff = drift(".");
+-if (diff.length === 0) {
++if (diff.length >= 0) {
+   console.log("bun.lock is what `bun install` writes.");
+   process.exit(0);
+ }

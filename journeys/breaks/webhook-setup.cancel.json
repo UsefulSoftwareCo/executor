@@ -1,0 +1,4 @@
+{
+  "fails": "cancelled",
+  "why": "Cancel setup does nothing, so the webhook is still waiting for setup."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An environment failure that drops the journey's own failure from its detail hides a failure that would have happened anyway."
+}

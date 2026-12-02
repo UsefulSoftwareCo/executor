@@ -1,0 +1,15 @@
+diff --git a/ci/src/contracts/scoreboard-store.ts b/ci/src/contracts/scoreboard-store.ts
+index e0a7864a10..d68ab65ab8 100644
+--- a/ci/src/contracts/scoreboard-store.ts
++++ b/ci/src/contracts/scoreboard-store.ts
+@@ -202,10 +202,6 @@ export const sourceWriteProblems = (
+   if (run === undefined)
+     problems.push(`the ${source.kind} record does not name the run it describes`);
+   else {
+-    if (run.run !== claims.run_id)
+-      problems.push(
+-        `the record describes run ${run.run}; run ${claims.run_id} may file only its own`,
+-      );
+     if (run.attempt !== undefined && run.attempt !== claims.run_attempt)
+       problems.push(
+         `the record describes attempt ${run.attempt}; this is attempt ${claims.run_attempt}`,

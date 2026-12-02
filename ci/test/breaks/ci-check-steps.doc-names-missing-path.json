@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A documented path that no longer exists passes, so an agent is sent to a file that is gone."
+}

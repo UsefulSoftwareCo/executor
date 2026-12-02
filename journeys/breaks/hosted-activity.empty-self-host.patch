@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/pages/activity.tsx b/apps/hosted/web/src/implementation/pages/activity.tsx
+index 00c46d7..bc37678 100644
+--- a/apps/hosted/web/src/implementation/pages/activity.tsx
++++ b/apps/hosted/web/src/implementation/pages/activity.tsx
+@@ -1074,7 +1074,7 @@ function EmptyRange({
+ function FirstVisit({ admin, slug }: { readonly admin: boolean; readonly slug: string }) {
+   return (
+     <EmptyState
+-      title="No tool calls yet"
++      title="Loading tool calls"
+       action={
+         <Button asChild variant="outline" size="sm">
+           <Link to="/org/$organizationSlug/connect" params={{ organizationSlug: slug }}>

@@ -1,0 +1,252 @@
+→ GET /api/framework/release
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "version": "0.0.1-beta.148"
+  }
+
+→ POST /v1/apps
+  authorization: Bearer <the server's API key>
+  {
+    "owner": "local",
+    "name": "Notebook",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import {\n  defineApp,\n  defineProvider,\n  mutation,\n  number,\n  object,\n  ProviderError,\n  query,\n  router,\n  secrets,\n  string,\n  userInterval,\n  workflow,\n} from \"apps\";\nimport { always } from \"apps/operations/approval\";\n\nconst service = defineProvider({\n  name: \"Notebook service\",\n  auth: {\n    token: secrets({\n      label: \"Notebook token\",\n      guide: \"Ask the notebook's keeper for a token. Tokens that start with good are accepted.\",\n      fields: object({ token: string({ description: \"The token the keeper gave you\" }) }),\n    }),\n  },\n  health: async ({ account }) => {\n    if (!String(account.fields.token).startsWith(\"good\"))\n      throw new ProviderError({ reason: \"unauthorized\", status: 401 });\n  },\n});\n\nconst requirements = {};\n\nconst list = query(\n  { description: \"List the notes in the notebook\", input: object({}) },\n  async (ctx) => ctx.sql.exec(\"SELECT message FROM notes ORDER BY created_at, message\").toArray(),\n);\n\nconst record = mutation(\n  { description: \"Write a note into the notebook\", input: object({ message: string({ description: \"The note\" }) }), approval: always() },\n  async (ctx, input) => {\n    ctx.sql.exec(\"INSERT INTO notes (message, created_at) VALUES (?, ?)\", input.message, Date.now());\n    return { saved: input.message };\n  },\n);\n\nconst double = query(\n  { description: \"Double a number\", input: object({ value: number({ description: \"The number\" }) }) },\n  async (_ctx, input) => ({ value: input.value * 2 }),\n);\n\nconst refuse = query(\n  { description: \"Ask the notebook for something it refuses\", input: object({}) },\n  async () => {\n    throw new Error(\"The notebook is closed today.\");\n  },\n);\n\nconst tally = workflow(\n  { input: object({ count: number({ description: \"How many to tally\" }) }) },\n  async (_ctx, input) => ({ tallied: input.count }),\n);\n\nconst wait = workflow({ input: object({}) }, async (ctx) => {\n  await ctx.step.sleep(\"wait a day\", \"1 day\");\n  return { waited: true };\n});\n\nexport default defineApp(requirements, {\n  tools: router({ list, record, double, refuse }),\n  schedules: {\n    heartbeat: userInterval({ minutes: 5 }, record, { message: \"Heartbeat\" }),\n  },\n  workflows: { tally, wait },\n});\n"
+      },
+      {
+        "path": "migrations/0001_notes.sql",
+        "content": "CREATE TABLE notes (message TEXT NOT NULL, created_at INTEGER NOT NULL);\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"notebook\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "id": "<id:1>",
+    "slug": "notebook",
+    "code": "<id:2>",
+    "repository": "<unsettled>",
+    "owner": "local",
+    "name": "Notebook",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+
+→ GET /v1/tools?app=<id:1>
+  authorization: Bearer <the server's API key>
+← 409
+  {
+    "_tag": "AppNotDeployed",
+    "app": "<id:1>",
+    "message": "The app has no active version to load.",
+    "recovery": {
+      "action": "Open Source and deploy the app before using its tools or accounts.",
+      "instructions": "Check the current app’s source and active version. Resolve any build errors and deploy the intended source through the supported app flow. Verify tool discovery after deploying."
+    }
+  }
+
+→ GET /v1/apps/<id:1>/workspace
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "revision": {
+      "code": "<id:2>",
+      "commit": "<id:3>"
+    },
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import {\n  defineApp,\n  defineProvider,\n  mutation,\n  number,\n  object,\n  ProviderError,\n  query,\n  router,\n  secrets,\n  string,\n  userInterval,\n  workflow,\n} from \"apps\";\nimport { always } from \"apps/operations/approval\";\n\nconst service = defineProvider({\n  name: \"Notebook service\",\n  auth: {\n    token: secrets({\n      label: \"Notebook token\",\n      guide: \"Ask the notebook's keeper for a token. Tokens that start with good are accepted.\",\n      fields: object({ token: string({ description: \"The token the keeper gave you\" }) }),\n    }),\n  },\n  health: async ({ account }) => {\n    if (!String(account.fields.token).startsWith(\"good\"))\n      throw new ProviderError({ reason: \"unauthorized\", status: 401 });\n  },\n});\n\nconst requirements = {};\n\nconst list = query(\n  { description: \"List the notes in the notebook\", input: object({}) },\n  async (ctx) => ctx.sql.exec(\"SELECT message FROM notes ORDER BY created_at, message\").toArray(),\n);\n\nconst record = mutation(\n  { description: \"Write a note into the notebook\", input: object({ message: string({ description: \"The note\" }) }), approval: always() },\n  async (ctx, input) => {\n    ctx.sql.exec(\"INSERT INTO notes (message, created_at) VALUES (?, ?)\", input.message, Date.now());\n    return { saved: input.message };\n  },\n);\n\nconst double = query(\n  { description: \"Double a number\", input: object({ value: number({ description: \"The number\" }) }) },\n  async (_ctx, input) => ({ value: input.value * 2 }),\n);\n\nconst refuse = query(\n  { description: \"Ask the notebook for something it refuses\", input: object({}) },\n  async () => {\n    throw new Error(\"The notebook is closed today.\");\n  },\n);\n\nconst tally = workflow(\n  { input: object({ count: number({ description: \"How many to tally\" }) }) },\n  async (_ctx, input) => ({ tallied: input.count }),\n);\n\nconst wait = workflow({ input: object({}) }, async (ctx) => {\n  await ctx.step.sleep(\"wait a day\", \"1 day\");\n  return { waited: true };\n});\n\nexport default defineApp(requirements, {\n  tools: router({ list, record, double, refuse }),\n  schedules: {\n    heartbeat: userInterval({ minutes: 5 }, record, { message: \"Heartbeat\" }),\n  },\n  workflows: { tally, wait },\n});\n"
+      },
+      {
+        "path": "migrations/0001_notes.sql",
+        "content": "CREATE TABLE notes (message TEXT NOT NULL, created_at INTEGER NOT NULL);\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"notebook\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+
+→ POST /v1/apps/deploy
+  authorization: Bearer <the server's API key>
+  {
+    "owner": "local",
+    "app": "<id:1>",
+    "commit": "<id:3>"
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "app": {
+      "id": "<id:1>",
+      "slug": "notebook",
+      "code": "<id:2>",
+      "repository": "<unsettled>",
+      "owner": "local",
+      "name": "Notebook",
+      "activeVersion": "<id:4>",
+      "activeDeployment": "<id:4>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "sql": true,
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    },
+    "version": {
+      "id": "<id:4>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:3>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    },
+    "deployment": {
+      "id": "<id:4>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:3>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    }
+  }
+
+→ GET /v1/tools?app=<id:1>
+  authorization: Bearer <the server's API key>
+← 200
+(items is in the product's own order; shown sorted by name)
+  {
+    "version": "<id:4>",
+    "deployment": "<id:4>",
+    "accounts": {
+      "app": {},
+      "user": {}
+    },
+    "items": [
+      {
+        "schedules": [],
+        "name": "double",
+        "description": "Double a number",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "value": {
+              "type": "number",
+              "description": "The number"
+            }
+          },
+          "required": [
+            "value"
+          ],
+          "additionalProperties": true,
+          "$defs": {},
+          "$schema": "https://json-schema.org/draft/2020-12/schema"
+        },
+        "readOnly": true,
+        "kindConfirmed": true,
+        "annotations": {
+          "readOnlyHint": true
+        },
+        "app": "<id:1>",
+        "version": "<id:4>",
+        "deployment": "<id:4>"
+      },
+      {
+        "schedules": [],
+        "name": "list",
+        "description": "List the notes in the notebook",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "readOnly": true,
+        "kindConfirmed": true,
+        "annotations": {
+          "readOnlyHint": true
+        },
+        "app": "<id:1>",
+        "version": "<id:4>",
+        "deployment": "<id:4>"
+      },
+      {
+        "schedules": [
+          {
+            "name": "heartbeat",
+            "timing": {
+              "kind": "interval",
+              "milliseconds": 300000
+            },
+            "input": {
+              "message": "Heartbeat"
+            }
+          }
+        ],
+        "name": "record",
+        "description": "Write a note into the notebook",
+        "inputSchema": {
+          "type": "object",
+          "properties": {
+            "message": {
+              "type": "string",
+              "description": "The note"
+            }
+          },
+          "required": [
+            "message"
+          ],
+          "additionalProperties": true,
+          "$defs": {},
+          "$schema": "https://json-schema.org/draft/2020-12/schema"
+        },
+        "readOnly": false,
+        "kindConfirmed": true,
+        "annotations": {
+          "readOnlyHint": false
+        },
+        "app": "<id:1>",
+        "version": "<id:4>",
+        "deployment": "<id:4>"
+      },
+      {
+        "schedules": [],
+        "name": "refuse",
+        "description": "Ask the notebook for something it refuses",
+        "inputSchema": {
+          "type": "object",
+          "properties": {},
+          "additionalProperties": false
+        },
+        "readOnly": true,
+        "kindConfirmed": true,
+        "annotations": {
+          "readOnlyHint": true
+        },
+        "app": "<id:1>",
+        "version": "<id:4>",
+        "deployment": "<id:4>"
+      }
+    ],
+    "routers": []
+  }
+

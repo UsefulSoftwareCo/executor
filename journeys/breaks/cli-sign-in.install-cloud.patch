@@ -1,0 +1,13 @@
+diff --git a/packages/app-management/src/http.ts b/packages/app-management/src/http.ts
+index 4d6b0dd..2086ac4 100644
+--- a/packages/app-management/src/http.ts
++++ b/packages/app-management/src/http.ts
+@@ -300,7 +300,7 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
+             .copy({
+               owner: identity.owner,
+               from,
+-              name: payload.name,
++              name: "Copy",
+             })
+             .pipe(
+               Effect.catchTag("AppSlugTaken", (error) => nameAddressHolder(host, identity, error)),

@@ -1,0 +1,45 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "Executor home":
+    - /url: /apps
+    - text: executor
+  - navigation "Main navigation":
+    - link "Apps 1":
+      - /url: /apps
+    - link "Connections":
+      - /url: /connections
+    - link "Accounts 1":
+      - /url: /accounts
+    - link "Approvals":
+      - /url: /approvals
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - text: Development
+- main:
+  - link "Apps":
+    - /url: /apps
+    - img
+    - text: Apps
+  - heading "App catalog" [level=1]
+  - paragraph: Ready-made apps for the services you use.
+  - button "Make your own"
+  - textbox "Search apps…"
+  - text: 3 apps
+  - strong: Ledger
+  - text: Keep accounts of notes, signed in with a token.
+  - button "Add Ledger": Add
+  - strong: Journal
+  - text: Write a daily diary.
+  - button "Add Journal": Add
+  - strong: Almanac
+  - text: Look things up.
+  - button "Add Almanac": Add
+  - paragraph:
+    - text: Can’t find what you’re looking for?
+    - button "Make your own"
+  - status

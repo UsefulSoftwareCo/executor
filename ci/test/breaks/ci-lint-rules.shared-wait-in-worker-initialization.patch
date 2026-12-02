@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index d79a8042de..82343a289f 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -47,7 +47,7 @@
+     {
+       // Worker entry points: initialization runs once per isolate, for every request it serves.
+       "files": ["apps/hosted/cloud/src/**"],
+-      "rules": { "executor/no-shared-wait-in-worker-initialization": "error" },
++      "rules": { "executor/no-shared-wait-in-worker-initialization": "off" },
+     },
+     {
+       // Exceptions kept here because a comment in these files changes the published apps

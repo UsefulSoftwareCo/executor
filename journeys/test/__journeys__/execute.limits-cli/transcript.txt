@@ -1,0 +1,119 @@
+$ executor apps framework
+stdout:
+  {
+    "version": "0.0.1-beta.148"
+  }
+exit 0
+
+$ executor apps create --name Notebook --files <journey>/work/notebook
+stdout:
+  {
+    "id": "<id:1>",
+    "slug": "notebook",
+    "code": "<id:2>",
+    "repository": null,
+    "owner": "local",
+    "name": "Notebook",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+exit 0
+
+$ executor apps deploy --app <id:1> --files <journey>/work/notebook
+stdout:
+  {
+    "app": {
+      "id": "<id:1>",
+      "slug": "notebook",
+      "code": "<id:2>",
+      "repository": "<id:2>",
+      "owner": "local",
+      "name": "Notebook",
+      "activeVersion": "<id:3>",
+      "activeDeployment": "<id:3>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "sql": true,
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    },
+    "version": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    },
+    "deployment": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    }
+  }
+exit 0
+
+$ executor execute --code "let value = 1; for (let call = 0; call < 5; call += 1) value = (await tools.notebook.double({ value })).value; return value;"
+stdout:
+  {
+    "status": "completed",
+    "execution": {
+      "ok": false,
+      "error": {
+        "kind": "ToolCallLimitExceeded",
+        "message": "Execution exceeded its tool-call limit of 3."
+      },
+      "toolCalls": [
+        {
+          "name": "notebook.double",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        },
+        {
+          "name": "notebook.double",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        },
+        {
+          "name": "notebook.double",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+exit 0
+
+$ executor execute --code "await new Promise(() => {}); return 'never';"
+stdout:
+  {
+    "status": "completed",
+    "execution": {
+      "ok": false,
+      "error": {
+        "kind": "TimeoutExceeded",
+        "message": "Execution timed out after 8000ms; earlier tool calls may have completed."
+      },
+      "toolCalls": []
+    },
+    "unavailableApps": []
+  }
+exit 0
+

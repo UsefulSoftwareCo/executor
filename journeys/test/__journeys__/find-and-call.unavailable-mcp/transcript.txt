@@ -1,0 +1,22 @@
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/call search
+  {
+    "query": "archive"
+  }
+← ok
+  {
+    "items": [],
+    "namespaces": [],
+    "remaining": 0,
+    "next": null,
+    "unavailableApps": [
+      {
+        "app": "<id:1>",
+        "name": "Archive",
+        "reason": "{\"code\":\"AppEvaluationFailed\",\"status\":502,\"message\":\"Executor could not load this app’s tool definitions. The app threw Error: The archive is being rebuilt.\",\"recovery\":{\"action\":\"Try again. If this continues, investigate this error and fix its cause.\",\"instructions\":\"The app's factory or dynamic tool loader failed with this error. It does not show whether the cause is the app's code, a service the app calls, or Executor, such as its storage or network. A transient cause, such as an unavailable upstream, may clear on retry. Otherwise find where the error is raised and what caused it, fix the cause, and verify that the app's tools load. Error: The app threw Error: The archive is being rebuilt.\"},\"retryable\":true,\"phase\":\"discover\",\"reference\":\"<id:6>\"}"
+      }
+    ]
+  }
+

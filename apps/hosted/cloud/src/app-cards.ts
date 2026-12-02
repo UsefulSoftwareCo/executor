@@ -16,6 +16,8 @@ import { AppCards } from "./infrastructure/app-cards-worker.ts";
 import { cloudApiOrigin } from "./infrastructure/stage.ts";
 import { cloudObservability } from "./infrastructure/telemetry.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
+import { workerCode } from "./infrastructure/deploy-bundles.ts";
+import { identityBindings } from "./infrastructure/release.ts";
 
 const Environment = Schema.Struct({ EXECUTOR_API_ORIGIN: Schema.String });
 const Binding = Schema.declare(
@@ -56,12 +58,14 @@ export default AppCards.make(
   Effect.gen(function* () {
     if (globalThis.__ALCHEMY_RUNTIME__) return { main: import.meta.url };
     return {
-      main: import.meta.url,
+      ...(yield* workerCode("AppCards", import.meta.url, workerBuild("app-cards"))),
       workersDev: false,
-      build: workerBuild("app-cards"),
       ...(yield* cloudObservability),
       compatibility: { date: "2026-09-08", flags: ["nodejs_compat", "no_brotli_content_encoding"] },
-      env: { EXECUTOR_API_ORIGIN: yield* cloudApiOrigin.pipe(Effect.orDie) },
+      env: {
+        ...(yield* identityBindings("AppCards")),
+        EXECUTOR_API_ORIGIN: yield* cloudApiOrigin.pipe(Effect.orDie),
+      },
     };
   }),
   Effect.gen(function* () {

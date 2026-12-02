@@ -1,0 +1,20 @@
+diff --git a/ci/src/implementation/gate/no-verdict.ts b/ci/src/implementation/gate/no-verdict.ts
+--- a/ci/src/implementation/gate/no-verdict.ts
++++ b/ci/src/implementation/gate/no-verdict.ts
+@@ -25,15 +25,7 @@
+   if (command === undefined || job.conclusion !== "failure") return undefined;
+   const at = job.steps.findIndex((step) => step.name === command);
+   const commandStep = at === -1 ? undefined : job.steps[at];
+-  if (
+-    commandStep !== undefined &&
+-    commandStep.startedAt !== null &&
+-    commandStep.conclusion !== "skipped"
+-  )
+-    return undefined;
+-  const failed = job.steps
+-    .slice(0, at === -1 ? job.steps.length : at)
+-    .find((step) => step.conclusion === "failure");
++  const failed = job.steps.find((step) => step.conclusion === "failure");
+   if (failed === undefined) return undefined;
+   return { job: job.name, id: job.id, step: failed.name, command };
+ };

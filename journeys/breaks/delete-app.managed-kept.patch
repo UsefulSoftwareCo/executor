@@ -1,0 +1,13 @@
+diff --git a/apps/local/web/src/implementation/pages/app-detail.tsx b/apps/local/web/src/implementation/pages/app-detail.tsx
+index fdd4ba40d0..d1519d2b8f 100644
+--- a/apps/local/web/src/implementation/pages/app-detail.tsx
++++ b/apps/local/web/src/implementation/pages/app-detail.tsx
+@@ -194,7 +194,7 @@ export function AppDetailPage({
+                   }
+                   renameAction={current.canDelete && <AppRename app={current.app} />}
+                   deleteAction={
+-                    current.canDelete && (
++                    (
+                       <Button variant="destructive" size="sm" asChild>
+                         <Link to="/apps/$appId/delete" params={{ appId: id }}>
+                           Delete app

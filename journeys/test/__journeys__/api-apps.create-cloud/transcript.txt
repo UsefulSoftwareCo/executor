@@ -1,0 +1,304 @@
+→ GET /api/organizations/<organization>/framework/release
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "version": "0.0.1-beta.148"
+  }
+
+→ GET /api/organizations/<organization>/framework/search?text=defineApp
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "reference": {
+      "version": "0.0.1-beta.148",
+      "digest": "<id:1>"
+    },
+    "items": [
+      {
+        "symbol": "apps.defineApp",
+        "kind": "function",
+        "summary": "Assemble app behavior. Package names belong in package.json; hosts name installed copies.",
+        "docs": "tools.md"
+      },
+      {
+        "symbol": "apps.defineProvider",
+        "kind": "function",
+        "summary": "Retain the provider and literal method names without registering or authenticating it. A\nmethod's `request` restricts where its credentials go only among the provider's `hosts`, so a\nprovider that declares a `request` declares `hosts` too.",
+        "docs": "tools.md"
+      },
+      {
+        "symbol": "apps.dynamicRouter",
+        "kind": "function",
+        "summary": "Declare a router whose tools are discovered when read. `list` returns tools with names relative\nto this router; mark queries with `readOnly: true`, and add `kindConfirmed: true` when your code,\nnot an upstream service's claim, decides the kind. `resolve` receives one of those names.\nThe router carries the handler contexts of the operations `resolve` returns, so `defineApp`\nchecks them like a static router's.",
+        "docs": "tools.md"
+      },
+      {
+        "symbol": "apps.EventDeclaration",
+        "kind": "type",
+        "summary": "An event an app emits. Declare it in `defineApp`'s requirements under `events`.",
+        "docs": "tools.md"
+      },
+      {
+        "symbol": "apps.oauth2",
+        "kind": "function",
+        "summary": "Declare OAuth discovery/endpoints and an optional app-visible response projection.\n`authorizationParams` adds service-defined sign-in parameters; a declared `authorizationUrl`\nkeeps its own query. Neither can set host-owned parameters, and each parameter appears once.\n`request` says where the projected secret fields may be sent, such as\n`({ access_token }) => bearer(access_token)`; it runs once, here.",
+        "docs": "tools.md"
+      },
+      {
+        "symbol": "apps.RouterDeclaration",
+        "kind": "type",
+        "summary": "A router declaration. The phantom contexts let `defineApp` type inline handlers; protocol\nrouters accept any context because their operations only use the framework's own capabilities.\nThe native router is held under a private key in implementation/router.ts.",
+        "docs": "tools.md"
+      },
+      {
+        "symbol": "apps.withApprovals",
+        "kind": "function",
+        "summary": "Choose an approval for each operation a router contains, including tools a dynamic router\nresolves later. `policy` receives the operation and its name relative to this router; returning\nundefined keeps the operation's own approval. Read hints with `toolAnnotations(operation)`.\nApply it to each account's router before `accountRouter` combines them, so every account keeps\nits own tools' hints.",
+        "docs": "tools.md"
+      },
+      {
+        "symbol": "apps/react.useDesktopBadge",
+        "kind": "function",
+        "summary": "Show `count` on the app's icon while the component is mounted (see `desktop.badge.set`), and\nremove it on unmount. Does nothing outside an installed Executor desktop window. Returns why the\nlatest change failed, such as `DesktopInvalidInput` from `apps/client`, or `undefined`.",
+        "docs": "ui.md"
+      },
+      {
+        "symbol": "apps/react.useDesktopPermission",
+        "kind": "function",
+        "summary": "The person's choice for one desktop permission, read when the component mounts and again each\ntime its window gains focus, since they can change it in the app's menu or the dashboard.\n`undefined` until the first read; `\"unavailable\"` outside an installed Executor desktop window.",
+        "docs": "ui.md"
+      },
+      {
+        "symbol": "apps/react.useDesktopShortcut",
+        "kind": "function",
+        "summary": "Hold a global desktop shortcut while the component is mounted, calling the latest `handler` on\neach press. Does nothing outside an installed Executor desktop window. Registering and removing\none accelerator happen in order, so a remount or a changed accelerator never races its earlier\nregistration; a removal the desktop refused is tried again before the next registration. Returns\nwhy the latest registration failed, such as `ShortcutTaken` or `DesktopPermissionDenied` from\n`apps/client`, or `undefined`.",
+        "docs": "ui.md"
+      },
+      {
+        "symbol": "AppAccountsContext",
+        "kind": "type",
+        "summary": "The app's own accounts, linked for everyone by its managers. Every invocation has them.",
+        "docs": "tools.md"
+      },
+      {
+        "symbol": "AppCache",
+        "kind": "type",
+        "summary": "Cache keys describe every input that affects the value; the host adds app/build isolation.",
+        "docs": "tools.md"
+      }
+    ],
+    "remaining": 292
+  }
+
+→ GET /api/organizations/<organization>/framework/describe?symbol=apps.defineApp
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "reference": {
+      "version": "0.0.1-beta.148",
+      "digest": "<id:1>"
+    },
+    "entry": {
+      "symbol": "apps.defineApp",
+      "kind": "function",
+      "summary": "Assemble app behavior. Package names belong in package.json; hosts name installed copies.",
+      "signatures": [
+        "<const Requirements extends AppRequirements, Def extends AppDefinition<Requirements>>(requirements: Requirements, definition: (Def & AppDefinition<Requirements>) | ((context: AppFactoryContext<Requirements>) => Promise<Def & AppDefinition<Requirements>>)): App<Requirements, Def>"
+      ],
+      "tags": [],
+      "docs": "tools.md",
+      "source": "apps/src/implementation/app.ts",
+      "related": [
+        "AppFactoryContext",
+        "apps.App",
+        "apps.AppDefinition",
+        "apps.AppRequirements"
+      ],
+      "examples": [
+        "live-inbox"
+      ]
+    },
+    "types": [
+      {
+        "symbol": "AppFactoryContext",
+        "kind": "type",
+        "summary": "What a dynamic definition's factory receives. App-scope work, such as an app schedule, evaluates\nthe app without a caller, so `user` is absent then.",
+        "signatures": [],
+        "definition": "export type AppFactoryContext<Requirements extends AppRequirements> = EvaluationContext<\n  RequirementSlots<Requirements>\n>;",
+        "tags": [],
+        "docs": "tools.md",
+        "source": "apps/src/implementation/app.ts",
+        "related": [
+          "apps.AppRequirements",
+          "EvaluationContext",
+          "RequirementSlots"
+        ],
+        "examples": [
+          "live-inbox"
+        ]
+      },
+      {
+        "symbol": "apps.App",
+        "kind": "type",
+        "summary": "Public app handle; the native app is retained for host use without an async round trip.",
+        "signatures": [],
+        "definition": "export interface App<\n  Requirements extends AppRequirements,\n  Def extends AppDefinition<Requirements>,\n> {\n  readonly [InternalApp]: NativeApp<RequirementSlots<Requirements>, EffectDefinition<Def>>;\n  readonly accounts: RequirementSlots<Requirements>;\n  readonly evaluate: (context: AppFactoryContext<Requirements>) => Promise<Def>;\n}",
+        "tags": [],
+        "docs": "tools.md",
+        "source": "apps/src/implementation/app.ts",
+        "related": [
+          "App@apps/src/contracts/app.ts",
+          "AppFactoryContext",
+          "apps.AppDefinition",
+          "apps.AppRequirements",
+          "EffectDefinition",
+          "RequirementSlots"
+        ],
+        "examples": [
+          "live-inbox"
+        ]
+      },
+      {
+        "symbol": "apps.AppDefinition",
+        "kind": "type",
+        "summary": "Author definition projected from native capabilities. Excluding callable objects keeps\nfactories from being inferred as definitions and preserves contextual handler inference.",
+        "signatures": [],
+        "definition": "export type AppDefinition<Requirements extends AppRequirements> = {\n  readonly [Key in keyof NativeDefinition<WebhookContext<Requirements>>]: Key extends \"workflows\"\n    ? AuthorWorkflows<Requirements>\n    : Key extends \"schedules\"\n      ? AuthorSchedules<Requirements>\n      : Key extends \"tools\"\n        ? RouterDeclaration<QueryContext<Requirements>, MutationContext<Requirements>>\n        : Key extends \"webhooks\"\n          ? AuthorWebhooks<Requirements>\n          : NativeDefinition<WebhookContext<Requirements>>[Key];\n} & {\n  readonly name?: never;\n  readonly queries?: never;\n  readonly mutations?: never;\n  readonly call?: never;\n};",
+        "tags": [],
+        "docs": "tools.md",
+        "source": "apps/src/implementation/app.ts",
+        "related": [
+          "AppDefinition@apps/src/contracts/app.ts",
+          "apps.AppRequirements",
+          "apps.MutationContext",
+          "apps.QueryContext",
+          "apps.RouterDeclaration",
+          "apps.WebhookContext",
+          "AuthorSchedules",
+          "AuthorWebhooks",
+          "AuthorWorkflows"
+        ],
+        "examples": [
+          "live-inbox"
+        ]
+      },
+      {
+        "symbol": "apps.AppRequirements",
+        "kind": "type",
+        "summary": "Requirements are pure values; bound accounts and SQL access belong to invocations. `app` names the\naccounts the app's managers link for every caller and for background work, `user` the accounts\neach caller links. A requirement name is used once across both.",
+        "signatures": [],
+        "definition": "export interface AppRequirements {\n  readonly app?: { readonly accounts: AccountSlots };\n  readonly user?: { readonly accounts: AccountSlots };\n  /** Removed: declare `user: { accounts }` for the caller's accounts or `app: { accounts }`. */\n  readonly accounts?: never;\n  /** Events this app emits, by name, such as `issue.opened`. */\n  readonly events?: Readonly<Record<string, AnyEventDeclaration>>;\n  /**\n   * Images a dashboard shows for the app, such as its logo in light and dark variants. Each `src`\n   * is base64 `data:image/...` or an `https:` URL; at most 8 icons and 32 KiB in total.\n   */\n  readonly icons?: ReadonlyArray<AppIcon>;\n}",
+        "tags": [],
+        "docs": "tools.md",
+        "source": "apps/src/contracts/context.ts",
+        "related": [
+          "AnyEventDeclaration",
+          "apps.AccountSlots",
+          "apps.AppIcon"
+        ],
+        "examples": [
+          "live-inbox"
+        ]
+      }
+    ],
+    "examples": [
+      {
+        "id": "live-inbox",
+        "title": "React UI with live app storage",
+        "files": [
+          {
+            "path": "index.ts",
+            "content": "import {\n  query,\n  mutation,\n  type QueryContext,\n  type MutationContext,\n  array,\n  defineApp,\n  object,\n  string,\n  router,\n} from \"apps\";\nimport { Message } from \"./schema.js\";\n\n/** The `messages` table is created by migrations/0001_messages.sql. */\nconst requirements = {};\n\ntype Row = { id: string; subject: string };\n\nexport const listMessages = query(\n  { input: object({}), output: array(Message) },\n  async ({ sql }: QueryContext<typeof requirements>) =>\n    sql.exec<Row>(\"SELECT id, subject FROM messages ORDER BY created_at DESC LIMIT 100\").toArray(),\n);\nexport const receiveMessage = mutation(\n  { input: object({ subject: string(), clientId: string().optional() }), output: Message },\n  async ({ sql }: MutationContext<typeof requirements>, message) =>\n    sql\n      .exec<Row>(\n        \"INSERT INTO messages (id, subject, created_at) VALUES (?, ?, ?) RETURNING id, subject\",\n        crypto.randomUUID(),\n        message.subject,\n        Date.now(),\n      )\n      .one(),\n);\nexport default defineApp(requirements, {\n  tools: router({\n    listMessages,\n    receiveMessage,\n  }),\n});\n"
+          },
+          {
+            "path": "schema.ts",
+            "content": "/** Shared data shape; safe to import from browser and server code. */\nimport { object, string } from \"apps\";\nexport const Message = object({ id: string(), subject: string() });\n"
+          },
+          {
+            "path": "migrations/0001_messages.sql",
+            "content": "CREATE TABLE `messages` (\n\t`id` text PRIMARY KEY NOT NULL,\n\t`subject` text NOT NULL,\n\t`created_at` integer NOT NULL\n);\nCREATE INDEX `messages_created` ON `messages` (`created_at`);\n"
+          },
+          {
+            "path": "ui/main.tsx",
+            "content": "import { StrictMode, useState } from \"react\";\nimport { createRoot } from \"react-dom/client\";\nimport { array } from \"apps\";\nimport { createAppClient, mutationReference, queryReference } from \"apps/client\";\nimport { useAppQuery } from \"apps/react\";\nimport type { listMessages, receiveMessage } from \"../index.js\";\nimport { Message } from \"../schema.js\";\nimport \"./style.css\";\n\nconst client = createAppClient();\nconst listRef = queryReference<typeof listMessages>(\"listMessages\");\nconst inbox = client.queryAtom(listRef, {}, array(Message));\nconst receive = client\n  .mutation(mutationReference<typeof receiveMessage>(\"receiveMessage\"), Message)\n  .withOptimisticUpdate((store, input) => {\n    const rows = store.getQuery(listRef, {});\n    if (rows !== undefined && input.clientId !== undefined) {\n      store.setQuery(\n        listRef,\n        {},\n        [{ id: input.clientId, subject: input.subject }, ...rows].slice(0, 100),\n      );\n    }\n  });\n\nfunction Inbox() {\n  const { data, pending, error } = useAppQuery(inbox);\n  const [subject, setSubject] = useState(\"\");\n  const [saving, setSaving] = useState(false);\n  const [failure, setFailure] = useState<string>();\n  return (\n    <main className=\"max-w-225 min-h-dvh py-0 px-[32px] m-auto flex flex-col max-[540px]:py-0 max-[540px]:px-[20px]\">\n      <header className=\"h-20 flex items-center justify-between [border-bottom:1px_solid_#e8e8e2] max-[540px]:h-16.5\">\n        <div className=\"identity flex items-center gap-2.5 font-semibold text-[15px]\">\n          <span\n            className=\"mark w-7.25 h-7.25 [border:1px_solid_#deded7] bg-white grid [place-items:center] rounded-[8px]\"\n            aria-hidden=\"true\"\n          >\n            ↗\n          </span>\n          <span>Inbox</span>\n        </div>\n        <span className=\"status text-[#55645b] text-[12px] flex items-center gap-1.5 before:[content:''] before:w-1.5 before:h-1.5 before:bg-[#659674] before:rounded-[50%]\">\n          {pending ? \"Connecting…\" : error ? \"Disconnected\" : \"Live\"}\n        </span>\n      </header>\n      <section className=\"intro [padding:64px_0_36px] [&_p]:text-[14px] [&_p]:text-[#85857d] [&_p]:m-0 max-[540px]:pt-10\">\n        <span className=\"eyebrow text-[10px] tracking-[0.12em] font-semibold text-[#888880]\">\n          YOUR SPACE\n        </span>\n        <h1 className=\"text-[clamp(26px,_5vw,_36px)] tracking-[-0.04em] font-medium [margin:14px_0_10px]\">\n          A little room for ideas.\n        </h1>\n        <p>Leave a thought. It’s here when you return.</p>\n      </section>\n      <form\n        className=\"bg-white [border:1px_solid_#e2e2db] rounded-[12px] p-[20px] max-[540px]:p-[16px]\"\n        onSubmit={async (event) => {\n          event.preventDefault();\n          if (!subject.trim() || saving) return;\n          setSaving(true);\n          setFailure(undefined);\n          try {\n            await receive({ subject: subject.trim(), clientId: crypto.randomUUID() });\n            setSubject(\"\");\n          } catch {\n            setFailure(\"Could not save your message. Try again.\");\n          } finally {\n            setSaving(false);\n          }\n        }}\n      >\n        <label className=\"block text-[12px] [font-weight:550] mb-3\" htmlFor=\"subject\">\n          New message\n        </label>\n        <div className=\"compose flex gap-3 max-[540px]:flex-col\">\n          <input\n            className=\"min-w-0 flex-1 [border:1px_solid_#e3e3dd] rounded-[7px] py-[11px] px-[12px] bg-[#fafaf8] text-[14px] focus-visible:[outline:2px_solid_#adbdad] focus-visible:outline-offset-[2px]\"\n            id=\"subject\"\n            value={subject}\n            onChange={(e) => setSubject(e.target.value)}\n            placeholder=\"What’s on your mind?\"\n            autoComplete=\"off\"\n            required\n          />\n          <button\n            className=\"border-0 rounded-[7px] bg-[#303d34] text-white py-0 px-[17px] text-[12px] [font-weight:550] cursor-pointer max-[540px]:min-h-10.5 disabled:opacity-50 disabled:cursor-default\"\n            disabled={saving || !subject.trim()}\n          >\n            {saving ? \"Saving…\" : \"Add message\"}\n          </button>\n        </div>\n        {failure && (\n          <p className=\" text-[#a74636] text-[13px]\" role=\"alert\">\n            {failure}\n          </p>\n        )}\n      </form>\n      <section className=\"messages flex-1 pt-9.5\" aria-labelledby=\"messages-title\">\n        <div className=\"section-heading flex items-center justify-between pb-3.75 [border-bottom:1px_solid_#e6e6df] [&_h2]:text-[13px] [&_h2]:[font-weight:550] [&_h2]:m-0 [&_span]:text-[11px] [&_span]:text-[#8c8c83]\">\n          <h2 id=\"messages-title\">Messages</h2>\n          <span>{data?.length ?? 0}</span>\n        </div>\n        {error && (\n          <p className=\" text-[#a74636] text-[13px]\" role=\"alert\">\n            {error}\n          </p>\n        )}\n        {pending ? (\n          <p className=\"empty py-[64px] px-0 text-center text-[#97978e] [&_>_span]:text-[30px] [&_>_span]:text-[#bdc4b8] [&_h3]:text-[#77776f] [&_h3]:text-[14px] [&_h3]:font-medium [&_h3]:[margin:18px_0_7px] [&_p]:text-[12px] [&_p]:m-0 \">\n            Loading your inbox…\n          </p>\n        ) : data?.length === 0 ? (\n          <div className=\"empty py-[64px] px-0 text-center text-[#97978e] [&_>_span]:text-[30px] [&_>_span]:text-[#bdc4b8] [&_h3]:text-[#77776f] [&_h3]:text-[14px] [&_h3]:font-medium [&_h3]:[margin:18px_0_7px] [&_p]:text-[12px] [&_p]:m-0\">\n            <span aria-hidden=\"true\">✳</span>\n            <h3>A clean slate.</h3>\n            <p>Your first message goes here.</p>\n          </div>\n        ) : (\n          <ul className=\"p-0 m-0 [list-style:none]\">\n            {data?.map((message) => (\n              <li\n                className=\"[border-bottom:1px_solid_#e8e8e2] flex gap-3.75 items-start py-[21px] px-[2px]\"\n                key={message.id}\n              >\n                <span className=\"message-icon text-[#80917e]\" aria-hidden=\"true\">\n                  ↗\n                </span>\n                <p>{message.subject}</p>\n              </li>\n            ))}\n          </ul>\n        )}\n      </section>\n      <footer className=\"flex justify-between text-[#a1a197] text-[11px] py-[30px] px-0 mt-10\">\n        Live inbox <span>Made with Executor</span>\n      </footer>\n    </main>\n  );\n}\n\nconst root = document.getElementById(\"root\");\nif (root === null) throw new Error(\"Missing app root\");\ncreateRoot(root).render(\n  <StrictMode>\n    <Inbox />\n  </StrictMode>,\n);\n"
+          },
+          {
+            "path": "ui/index.html",
+            "content": "<!doctype html>\n<html lang=\"en\">\n  <head>\n    <meta charset=\"utf-8\" />\n    <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\" />\n    <title>Live inbox</title>\n    <script type=\"module\" src=\"./main.tsx\"></script>\n  </head>\n  <body>\n    <div id=\"root\"></div>\n  </body>\n</html>\n"
+          },
+          {
+            "path": "ui/style.css",
+            "content": "/* Includes Preflight so copied controls do not retain browser default styles. */\n@import \"tailwindcss\";\n\n@layer base {\n  :root {\n    font-family:\n      Inter,\n      ui-sans-serif,\n      -apple-system,\n      BlinkMacSystemFont,\n      \"Segoe UI\",\n      sans-serif;\n    color: #232321;\n    background: #fafaf8;\n    font-synthesis: none;\n  }\n  * {\n    box-sizing: border-box;\n  }\n  body {\n    margin: 0;\n  }\n  button {\n    font: inherit;\n  }\n  input {\n    font: inherit;\n  }\n}\n"
+          },
+          {
+            "path": "ui/assets.d.ts",
+            "content": "/** Asset imports the app's UI makes, for the local type check in deploy.md. */\ndeclare module \"*.css\";\n"
+          },
+          {
+            "path": "package.json",
+            "content": "{\n  \"name\": \"@executor-js/app-live-inbox\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\",\n    \"react\": \"19.3.0\",\n    \"react-dom\": \"19.3.0\"\n  },\n  \"devDependencies\": {\n    \"@types/react\": \"19.3.0\",\n    \"@types/react-dom\": \"19.3.0\"\n  }\n}\n"
+          }
+        ]
+      }
+    ],
+    "matches": []
+  }
+
+→ POST /api/organizations/<organization>/apps
+  authorization: Bearer <this organization's token>
+  {
+    "name": "Greeter",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "id": "<id:2>",
+    "slug": "greeter",
+    "code": "<id:3>",
+    "repository": "<unsettled>",
+    "owner": "organization:<organization>",
+    "name": "Greeter",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+
+→ GET /api/organizations/<organization>/apps
+  authorization: Bearer <this organization's token>
+← 200
+(<left out: the organization's managed Executor app> stands in for it whether or not it is there yet: a new organization's managed Executor app and its account arrive in the background after the organization is created, at no fixed moment, and nothing in the product says when provisioning has finished)
+(the list is in the product's own order; shown sorted by name)
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  [
+    "<left out: the organization's managed Executor app>",
+    {
+      "id": "<id:2>",
+      "slug": "greeter",
+      "code": "<id:3>",
+      "repository": "<unsettled>",
+      "owner": "organization:<organization>",
+      "name": "Greeter",
+      "activeVersion": null,
+      "activeDeployment": null,
+      "copiedFrom": null,
+      "requirements": {
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    }
+  ]
+

@@ -1,0 +1,53 @@
+# HTTP routes Executor Cloud's API Worker mounts for the edge role host, which serves Executor v1 URLs and the marketing site: 47 routes.
+# Read from the source of apps/hosted/cloud/src/main.ts with the TypeScript checker, following each route layer
+# into the modules that define it; lists of pages computed at load time are read by importing their module.
+# Typed endpoints of ExecutorCloudApi are described in the API group files of http/cloud. The Worker cannot be
+# booted without Cloudflare bindings, so who gets in is not probed, router middleware is not counted, and
+# app domains (apps on their own hostnames) and the v1 AuthKit host, which bypass these routers, are not listed.
+* /*  raw router handler
+* /:selector/mcp  raw router handler
+* /:selector/mcp/toolkits/:toolkit  raw router handler
+* /api/:channel/*  raw router handler
+* /api/auth/callback  raw router handler
+* /api/auth/login  raw router handler
+* /api/auth/logout  raw router handler
+* /api/auth/me  raw router handler
+* /mcp  raw router handler
+* /mcp/toolkits/:toolkit  raw router handler
+GET /  raw router handler
+GET /.well-known/agent-skills/*  raw router handler
+GET /.well-known/oauth-authorization-server  raw router handler
+GET /.well-known/oauth-authorization-server/api/auth  raw router handler
+GET /.well-known/oauth-protected-resource/:selector/mcp  raw router handler
+GET /.well-known/oauth-protected-resource/:selector/mcp/toolkits/:toolkit  raw router handler
+GET /.well-known/oauth-protected-resource/mcp  raw router handler
+GET /.well-known/oauth-protected-resource/mcp/toolkits/:toolkit  raw router handler
+GET /about-executor  raw router handler
+GET /api/auth/callback/:provider  raw router handler
+GET /api/oauth/callback  raw router handler
+GET /api/oauth/client-id-metadata.json  raw router handler
+GET /api/oauth/client-id-metadata/*  raw router handler
+GET /apps/*  raw router handler
+GET /blog/*  raw router handler
+GET /docs/*  raw router handler
+GET /experiments/*  raw router handler
+GET /git/:owner/:repo/info/refs  endpoint protocol.infoRefs
+GET /google-oauth  raw router handler
+GET /google-workspace  raw router handler
+GET /home  raw router handler
+GET /index.md  raw router handler
+GET /llms.txt  raw router handler
+GET /login  raw router handler
+GET /mcp/whoami  raw router handler
+GET /oauth/client-metadata.json  raw router handler
+GET /org/*  raw router handler
+GET /pricing  raw router handler
+GET /pricing.md  raw router handler
+GET /privacy  raw router handler
+GET /setup-prompt.md  raw router handler
+GET /sign-up  raw router handler
+GET /signup  raw router handler
+GET /terms  raw router handler
+POST /api/:channel/submit  raw router handler
+POST /git/:owner/:repo/git-receive-pack  endpoint protocol.receivePack
+POST /git/:owner/:repo/git-upload-pack  endpoint protocol.uploadPack

@@ -17,6 +17,7 @@ import {
   SelectValue,
 } from "@executor-js/ui/components/select";
 import { useQuery } from "@executor-js/ui/dashboard/context";
+import { useSettling } from "@executor-js/ui/hooks/settle";
 import { Link } from "@tanstack/react-router";
 import { type OrganizationPageReads, useOrganizationRoute } from "../components/organization.tsx";
 import { createAppListAtoms, resourceInventoryAtom } from "../../contracts/resource-access.ts";
@@ -66,13 +67,15 @@ export function AppsPage({ appsHost = false }: { readonly appsHost?: boolean } =
   usePreload(...appsPageReads(organization, {}), atoms.query);
   const groups = useQuery(groupsAtom(organization));
   const { data } = useQuery(atoms.query);
+  const installing = Option.isSome(data) && data.value.pendingApp;
+  useSettling(installing);
   const activeFilters = Number(group !== "all") + Number(view !== "available");
   return (
     <SharedPage
       query={atoms.query}
       Failure={HostedFailure}
       pending={
-        Option.isSome(data) && data.value.pendingApp ? (
+        installing ? (
           <div role="status" aria-label="Installing app">
             <AppCardSkeleton />
           </div>

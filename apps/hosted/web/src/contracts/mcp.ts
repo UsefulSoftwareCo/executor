@@ -1,4 +1,5 @@
 import { hydratedResult, requestKey } from "@executor-js/ui/contracts/http";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { BrowserAtoms } from "./telemetry.ts";
 import { Effect, Schema } from "effect";
 import { Atom } from "effect/reactivity";
@@ -54,16 +55,18 @@ const request = <A>(
 const McpClient = Schema.Struct({ client_name: Schema.optional(Schema.String) });
 
 export const mcpClientAtom = Atom.family((clientId: string) =>
-  BrowserAtoms.atom(
-    request("client", (options) => mcpAuthorization(options).client(clientId)).pipe(
-      Effect.flatMap((client) =>
-        Schema.decodeUnknownEffect(McpClient)(client).pipe(
-          Effect.mapError(
-            () =>
-              new McpConnectionFailed({
-                message:
-                  "This connection request could not be completed. Start again from your MCP client.",
-              }),
+  settles(
+    BrowserAtoms.atom(
+      request("client", (options) => mcpAuthorization(options).client(clientId)).pipe(
+        Effect.flatMap((client) =>
+          Schema.decodeUnknownEffect(McpClient)(client).pipe(
+            Effect.mapError(
+              () =>
+                new McpConnectionFailed({
+                  message:
+                    "This connection request could not be completed. Start again from your MCP client.",
+                }),
+            ),
           ),
         ),
       ),
@@ -125,11 +128,13 @@ const deviceCall = <A>(
   );
 
 export const deviceRequestAtom = Atom.family((userCode: string) =>
-  BrowserAtoms.atom(
-    deviceCall(
-      "request",
-      (options) => mcpAuthorization(options).deviceRequest(userCode),
-      DeviceRequestView,
+  settles(
+    BrowserAtoms.atom(
+      deviceCall(
+        "request",
+        (options) => mcpAuthorization(options).deviceRequest(userCode),
+        DeviceRequestView,
+      ),
     ),
   ).pipe(
     hydratedResult({

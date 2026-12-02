@@ -1,0 +1,16 @@
+- dialog "Connect Notebook service":
+  - heading "Connect Notebook service" [level=2]
+  - paragraph: Connect an account for Notebook service.
+  - region "Setup guide":
+    - paragraph: Ask the notebook's keeper for a token. Tokens that start with good are accepted.
+  - text: Token
+  - img "Readable by app":
+    - img
+  - textbox "Token Readable by app"
+  - paragraph: The token the keeper gave you
+  - paragraph:
+    - img
+    - text: The app can read these values and send them anywhere. You can ask your agent to limit where they are sent.
+  - status
+  - button "Validate" [disabled]
+  - button "Close"

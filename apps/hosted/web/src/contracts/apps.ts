@@ -1,4 +1,5 @@
 import { hydrated } from "@executor-js/ui/contracts/http";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { pollingQuery } from "@executor-js/ui/contracts/polling";
 import { refreshAppLinks } from "./app-accounts.ts";
@@ -69,7 +70,10 @@ class OAuthSetupKey extends Data.Class<{
   readonly method: string;
 }> {}
 const oauthSetupQuery = Atom.family((key: OAuthSetupKey) =>
-  HostedClient.query("accounts", "oauthSetup", hydrated({ params: key })).pipe(revalidated),
+  HostedClient.query("accounts", "oauthSetup", hydrated({ params: key })).pipe(
+    revalidated,
+    settles,
+  ),
 );
 export const oauthSetupAtom = (key: {
   organization: OrganizationReference;
@@ -79,10 +83,14 @@ export const oauthSetupAtom = (key: {
 
 const appQuery = Atom.family(
   (key: { readonly organization: OrganizationReference; readonly app: AppId }) =>
-    HostedClient.query("apps", "get", hydrated({ params: key })).pipe(revalidated, protectedQuery),
+    HostedClient.query("apps", "get", hydrated({ params: key })).pipe(
+      revalidated,
+      settles,
+      protectedQuery,
+    ),
 );
 const versionsQuery = Atom.family((key: AppKey) =>
-  HostedClient.query("apps", "versions", hydrated({ params: key })).pipe(revalidated),
+  HostedClient.query("apps", "versions", hydrated({ params: key })).pipe(revalidated, settles),
 );
 const sourceQuery = Atom.family((key: SourceKey) =>
   HostedClient.query(
@@ -92,7 +100,7 @@ const sourceQuery = Atom.family((key: SourceKey) =>
       params: { organization: key.organization, app: key.app },
       query: { version: key.version },
     }),
-  ).pipe(Atom.setIdleTTL("5 minutes")),
+  ).pipe(Atom.setIdleTTL("5 minutes"), settles),
 );
 const sourceFileQuery = Atom.family((key: SourceFileKey) =>
   HostedClient.query(
@@ -102,7 +110,7 @@ const sourceFileQuery = Atom.family((key: SourceFileKey) =>
       params: { organization: key.organization, app: key.app, version: key.version },
       query: { path: key.path },
     }),
-  ).pipe(Atom.setIdleTTL("5 minutes")),
+  ).pipe(Atom.setIdleTTL("5 minutes"), settles),
 );
 class ToolKey extends Data.Class<{
   readonly organization: OrganizationReference;
@@ -117,11 +125,11 @@ const toolsQuery = Atom.family((key: ToolKey) =>
       params: key,
       query: { version: key.version },
     }),
-  ).pipe(revalidated, currentQuery),
+  ).pipe(revalidated, settles, currentQuery),
 );
 const connectionQuery = Atom.family((key: ConnectionKey) =>
   acknowledgedQuery(
-    HostedClient.query("accounts", "connection", hydrated({ params: key })),
+    settles(HostedClient.query("accounts", "connection", hydrated({ params: key }))),
     (cause) =>
       !Option.exists(Cause.findErrorOption(cause), Schema.is(AccountConnectionTargetChanged)),
   ),
@@ -484,13 +492,15 @@ const toolDetailQueries = Atom.family((key: ToolDetailKey) =>
       params: { organization: key.organization, app: key.app, tool: key.tool },
       query: { version: key.version },
     }),
-  ).pipe(revalidated),
+  ).pipe(revalidated, settles),
 );
 const toolDetails = Atom.family((key: ToolDetailKey) =>
-  HostedClient.runtime.atom((get) =>
-    get
-      .result(toolDetailQueries(key))
-      .pipe(Effect.catchTag("ToolNotFound", () => Effect.succeed(undefined))),
+  settles(
+    HostedClient.runtime.atom((get) =>
+      get
+        .result(toolDetailQueries(key))
+        .pipe(Effect.catchTag("ToolNotFound", () => Effect.succeed(undefined))),
+    ),
   ),
 );
 export const toolDetailAtom = (key: ConstructorParameters<typeof ToolDetailKey>[0]) =>

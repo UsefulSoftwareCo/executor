@@ -1,0 +1,57 @@
+→ GET /api/organizations/<organization>/framework/release
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "version": "0.0.1-beta.148"
+  }
+
+→ POST /api/organizations/<organization>/apps
+  authorization: Bearer <this organization's token>
+  {
+    "name": "Greeter",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "id": "<id:1>",
+    "slug": "greeter",
+    "code": "<id:2>",
+    "repository": "<unsettled>",
+    "owner": "organization:<organization>",
+    "name": "Greeter",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+
+→ DELETE /api/organizations/<organization>/apps/<id:1>
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "app": "<id:1>"
+  }
+
+→ GET /api/organizations/<organization>/apps
+  authorization: Bearer <this organization's token>
+← 200
+(<left out: the organization's managed Executor app> stands in for it whether or not it is there yet: a new organization's managed Executor app and its account arrive in the background after the organization is created, at no fixed moment, and nothing in the product says when provisioning has finished)
+(the list is in the product's own order; shown sorted by name)
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  [
+    "<left out: the organization's managed Executor app>"
+  ]
+

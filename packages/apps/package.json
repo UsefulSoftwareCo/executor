@@ -8,6 +8,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./framework-reference.json": "./dist/framework-reference.json",
+    "./runtime.json": "./dist/runtime.json",
     "./package.json": "./package.json",
     "./contracts": "./src/contracts/host.ts",
     "./host": "./src/host.ts",
@@ -29,8 +30,7 @@
   },
   "scripts": {
     "build": "node scripts/build.mjs",
-    "pack": "bun run build && npm pack ./dist --pack-destination ./dist",
-    "test:package": "node scripts/check-package.mjs"
+    "pack": "bun run build && npm pack ./dist --pack-destination ./dist"
   },
   "dependencies": {
     "@cfworker/json-schema": "4.1.1",

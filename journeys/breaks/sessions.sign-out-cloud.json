@@ -1,0 +1,4 @@
+{
+  "fails": "signed-out",
+  "why": "Sign out on another session hides its row but signs out nothing, so that client stays signed in."
+}

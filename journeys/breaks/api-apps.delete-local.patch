@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/apps.ts b/packages/sdk/src/implementation/apps.ts
+index 969fd57dcc..780395aa36 100644
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -711,7 +711,7 @@ export const makeApps = (
+             tx.deleteMany("accountChecks", { where: (b) => b("app", "=", app.id) }),
+           );
+           yield* removeToolSearch(tx, [app.id]);
+-          yield* query(() => tx.deleteMany("apps", { where: (b) => b("id", "=", app.id) }));
++          yield* Effect.void;
+         }
+         return { app: input.app, code: app === null ? null : AppCodeId.make(app.code) };
+       }),

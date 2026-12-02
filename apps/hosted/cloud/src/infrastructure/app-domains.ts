@@ -7,6 +7,7 @@ import { Cause, Clock, Effect, Predicate, Redacted, Schema } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { timingSafeEqual } from "node:crypto";
 import { AppDomainController } from "./app-domain-controller-worker.ts";
+import type { ObjectBuildReporting } from "../contracts/release.ts";
 import { appDomainControlSecret } from "./app-domain-control.ts";
 import { cloudAppUiBase } from "../contracts/app-ui.ts";
 import { jobCompleted, jobFailedWith } from "../contracts/job-outcome.ts";
@@ -29,8 +30,10 @@ interface Coordinator {
 
 export class AppDomainCoordinator extends Cloudflare.DurableObject<
   AppDomainCoordinator,
-  Coordinator
+  Coordinator & ObjectBuildReporting
 >()("AppDomainCoordinator", { transferredFrom: "Api" }) {}
+
+export const domainCoordinatorName = "domains";
 
 const staleAfter = 15 * 60_000;
 
@@ -71,7 +74,7 @@ export const appDomainControl =
       const supplied = Buffer.from(request.headers.authorization ?? "");
       if (supplied.length !== expected.length || !timingSafeEqual(supplied, expected))
         return HttpServerResponse.empty({ status: 404 });
-      yield* coordinator.getByName("domains")[operation]();
+      yield* coordinator.getByName(domainCoordinatorName)[operation]();
       return HttpServerResponse.empty({ status: 204 });
     }).pipe(
       Effect.catchCause((cause) =>
@@ -89,11 +92,10 @@ export const cloudAppDomains = Effect.gen(function* () {
   const suffix =
     base === undefined || new URL(base).protocol !== "https:" ? undefined : new URL(base).hostname;
   const controlSecret = yield* (yield* appDomainControlSecret).text;
-  const heartbeat = Effect.suspend(() => coordinator.getByName("domains").heartbeat()).pipe(
-    Effect.provide(RuntimeContext.phantom),
-    Effect.withSpan("app_domains.heartbeat.rpc"),
-  );
-  const wake = Effect.suspend(() => coordinator.getByName("domains").wake()).pipe(
+  const heartbeat = Effect.suspend(() =>
+    coordinator.getByName(domainCoordinatorName).heartbeat(),
+  ).pipe(Effect.provide(RuntimeContext.phantom), Effect.withSpan("app_domains.heartbeat.rpc"));
+  const wake = Effect.suspend(() => coordinator.getByName(domainCoordinatorName).wake()).pipe(
     Effect.provide(RuntimeContext.phantom),
     Effect.withSpan("app_domains.wake.rpc"),
     Effect.catchCause(() => Effect.fail(new UiFailed({ reason: "unavailable" }))),

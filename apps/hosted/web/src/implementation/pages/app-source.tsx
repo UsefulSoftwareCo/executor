@@ -29,6 +29,7 @@ import {
 import type { HostedError } from "../../contracts/errors.ts";
 import { HostedFailure } from "../components/dashboard-bindings.tsx";
 import { useOrganizationRoute } from "../components/organization.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export function AppVersions({ app }: { readonly app: App }) {
   const { organization } = useOrganizationRoute();
@@ -81,9 +82,11 @@ function ActivateVersion({ app, version }: { readonly app: App; readonly version
   const { organization } = useOrganizationRoute();
   const registry = useContext(RegistryContext);
   const source = useAtomValue(sourceAtom({ organization, app: app.id, version }));
-  const activate = useAtomSet(activateAppAtom({ organization, app: app.id }), {
-    mode: "promiseExit",
-  });
+  const activate = useSettled(
+    useAtomSet(activateAppAtom({ organization, app: app.id }), {
+      mode: "promiseExit",
+    }),
+  );
   const [expected, setExpected] = useState<VersionId | null>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Cause.Cause<HostedError>>();

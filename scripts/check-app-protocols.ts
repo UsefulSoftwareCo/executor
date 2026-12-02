@@ -16,8 +16,7 @@ const option = (name: string) => {
 const fromCwd = (path: string) =>
   new URL(`${path.replace(/\/?$/, "/")}`, `file://${process.cwd()}/`);
 const chosen = option("--directory");
-const directory =
-  chosen === undefined ? new URL("../packages/apps/protocols/", import.meta.url) : fromCwd(chosen);
+const directory = chosen === undefined ? fromCwd("packages/apps/protocols") : fromCwd(chosen);
 const base = option("--base");
 
 type Json = null | boolean | number | string | Json[] | { readonly [key: string]: Json };

@@ -48,7 +48,6 @@ const projects: ReadonlyArray<Project> = [
           : []),
       ]
     : []),
-  { path: "e2e" },
   { path: "apps/hosted/cloud/web" },
   { path: "apps/hosted/self-host/web" },
   { path: "apps/hosted/web" },

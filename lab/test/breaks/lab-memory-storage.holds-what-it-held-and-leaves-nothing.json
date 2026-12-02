@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Storage that loses a file on its way into memory starts the instance without part of what its template held, and the journey fails for a reason that is not the product's."
+}

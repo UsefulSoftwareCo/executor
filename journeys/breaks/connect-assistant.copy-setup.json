@@ -1,0 +1,4 @@
+{
+  "fails": "copy-buttons",
+  "why": "Copy buttons copy the server origin without its /mcp path, so the pasted MCP URL reaches no MCP server."
+}

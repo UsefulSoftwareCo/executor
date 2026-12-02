@@ -8,6 +8,7 @@ import { Config, Console, Effect, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import { appDomainControlSecretId } from "./app-domain-control.ts";
 import { AppDomainLifecycle, AppDomainLifecycleProvider } from "./app-domain-lifecycle.ts";
+import { deployRecordsBucket } from "../contracts/deploy-bundles.ts";
 
 export const isAlchemyWorkerPlaceholder = (script: string) =>
   /^(?:import \{ DurableObject \} from "cloudflare:workers";\n\n)?export default \{ fetch\(\) \{ return new Response\("Alchemy worker is being deployed\.\.\."\) \} \};\n(?:export class [A-Za-z_$][\w$]* extends DurableObject \{\}(?:\n|$))*$/.test(
@@ -97,6 +98,7 @@ export const TestStageBuildCleanup = () =>
 const testStageBuckets = [
   "executor-next-hosted-appbuilds-test-",
   "executor-next-hosted-siteassets-test-",
+  deployRecordsBucket("test-"),
   "executor-next-hosted-appsplatform-test-",
   "executor-next-hosted-appsfiles-test-",
 ];

@@ -8,6 +8,7 @@ import type { Cause } from "effect";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
 import { useState } from "react";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 import { appAtom } from "../../contracts/api.ts";
 import { deleteAppAtom } from "../../contracts/onboarding.ts";
 import { AppIcon, Empty, Failure, LoadingRows } from "../components/common.tsx";
@@ -35,7 +36,7 @@ export function DeleteAppPage({ id }: { readonly id: AppId }) {
 
 function DeleteAppConfirmation({ id, data }: { readonly id: AppId; readonly data: DashboardApp }) {
   const navigate = useNavigate();
-  const remove = useAtomSet(deleteAppAtom(id), { mode: "promiseExit" });
+  const remove = useSettled(useAtomSet(deleteAppAtom(id), { mode: "promiseExit" }));
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Cause.Cause<DashboardError>>();
   const { app, canDelete } = data;
@@ -58,7 +59,6 @@ function DeleteAppConfirmation({ id, data }: { readonly id: AppId; readonly data
         setError(exit.cause);
         return;
       }
-
       void navigate({ to: "/apps" });
     });
   };

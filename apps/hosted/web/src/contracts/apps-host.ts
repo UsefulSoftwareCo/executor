@@ -1,3 +1,4 @@
+import { settles } from "@executor-js/ui/hooks/settle";
 import { Data } from "effect";
 import { Atom, AtomHttpApi } from "effect/reactivity";
 import { hydrated } from "@executor-js/ui/contracts/http";
@@ -51,13 +52,13 @@ const facts = Atom.family((key: AppKey) =>
     "appHost",
     "facts",
     hydrated({ params: { organization: key.organization, app: key.app } }),
-  ),
+  ).pipe(settles),
 );
 export const appHostFactsAtom = (key: ConstructorParameters<typeof AppKey>[0]) =>
   facts(new AppKey(key));
 
 export const appsWaitingForSetupAtom = Atom.family((organization: OrganizationReference) =>
-  AppsHostClient.query("appHost", "setup", { params: { organization } }),
+  AppsHostClient.query("appHost", "setup", { params: { organization } }).pipe(settles),
 );
 
 const runs = Atom.family((key: RunsKey) =>
@@ -70,7 +71,7 @@ const runs = Atom.family((key: RunsKey) =>
       },
     }),
     reactivityKeys: runControlKeys(key.app),
-  }),
+  }).pipe(settles),
 );
 export const hostedRunsAtom = (
   key: ConstructorParameters<typeof AppKey>[0] & {
@@ -83,7 +84,7 @@ const run = Atom.family((key: RunKey) =>
   RecordsClient.query("appRuns", "get", {
     params: { organization: key.organization, app: key.app, run: key.run },
     reactivityKeys: runControlKeys(key.app),
-  }),
+  }).pipe(settles),
 );
 export const hostedRunAtom = (key: ConstructorParameters<typeof RunKey>[0]) => run(new RunKey(key));
 
@@ -95,7 +96,7 @@ const calls = Atom.family((key: AppKey) =>
     "appRecords",
     "calls",
     hydrated({ params: { organization: key.organization, app: key.app }, query: {} }),
-  ),
+  ).pipe(settles),
 );
 export const hostedCallsAtom = (key: ConstructorParameters<typeof AppKey>[0]) =>
   calls(new AppKey(key));
@@ -104,7 +105,7 @@ const trace = Atom.family((key: TraceKey) =>
   RecordsClient.query("appRecords", "trace", {
     params: { organization: key.organization, app: key.app, trace: key.trace },
     query: {},
-  }),
+  }).pipe(settles),
 );
 export const hostedTraceAtom = (key: ConstructorParameters<typeof TraceKey>[0]) =>
   trace(new TraceKey(key));
@@ -120,13 +121,13 @@ export const hostedAppAccountsAtom = Atom.family((app: AppId) =>
   AppPagesClient.query("appPages", "accounts", {
     ...hydrated({ params: { app } }),
     reactivityKeys: appPageKeys(app),
-  }),
+  }).pipe(settles),
 );
 export const hostedAppSettingsAtom = Atom.family((app: AppId) =>
   AppPagesClient.query("appPages", "settings", {
     ...hydrated({ params: { app } }),
     reactivityKeys: appPageKeys(app),
-  }),
+  }).pipe(settles),
 );
 export const hostedConnectAccountAtom = AppPagesClient.mutation("appPages", "connect");
 export const hostedLinkAccountAtom = AppPagesClient.mutation("appPages", "link");

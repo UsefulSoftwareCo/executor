@@ -1,0 +1,259 @@
+→ GET /api/organizations/<organization>/framework/release
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "version": "0.0.1-beta.148"
+  }
+
+→ GET /api/organizations/<organization>/framework/release
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "version": "0.0.1-beta.148"
+  }
+
+→ POST /api/organizations/<organization>/apps
+  authorization: Bearer <this organization's token>
+  {
+    "name": "Greeter",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "id": "<id:1>",
+    "slug": "greeter",
+    "code": "<id:2>",
+    "repository": "<unsettled>",
+    "owner": "organization:<organization>",
+    "name": "Greeter",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+
+→ GET /api/organizations/<organization>/apps/<id:1>/workspace
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "revision": {
+      "code": "<id:2>",
+      "commit": "<id:3>"
+    },
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ],
+    "namespace": "executor.executor.community",
+    "gitPath": "/git/<organization>/greeter.git",
+    "gitUrl": "http://<loopback>/git/<organization>/greeter.git",
+    "canEdit": true,
+    "publication": null
+  }
+
+→ POST /api/organizations/<organization>/apps/<id:1>/deploy
+  authorization: Bearer <this organization's token>
+  {
+    "commit": "<id:3>"
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "app": {
+      "id": "<id:1>",
+      "slug": "greeter",
+      "code": "<id:2>",
+      "repository": "<unsettled>",
+      "owner": "organization:<organization>",
+      "name": "Greeter",
+      "activeVersion": "<id:4>",
+      "activeDeployment": "<id:4>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    },
+    "version": {
+      "id": "<id:4>",
+      "code": "<id:2>",
+      "owner": "organization:<organization>",
+      "sourceCommit": "<id:3>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    },
+    "deployment": {
+      "id": "<id:4>",
+      "code": "<id:2>",
+      "owner": "organization:<organization>",
+      "sourceCommit": "<id:3>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    }
+  }
+
+→ GET /api/organizations/<organization>/apps/<id:1>/workspace
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "revision": {
+      "code": "<id:2>",
+      "commit": "<id:3>"
+    },
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ],
+    "namespace": "executor.executor.community",
+    "gitPath": "/git/<organization>/greeter.git",
+    "gitUrl": "http://<loopback>/git/<organization>/greeter.git",
+    "canEdit": true,
+    "publication": null
+  }
+
+→ POST /api/organizations/<organization>/apps/<id:1>/commits
+  authorization: Bearer <this organization's token>
+  {
+    "expected": "<id:3>",
+    "message": "Greet in French",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Bonjour, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+← 200
+  {
+    "revision": {
+      "code": "<id:2>",
+      "commit": "<id:6>"
+    },
+    "removed": {
+      "count": 0,
+      "paths": []
+    }
+  }
+
+→ GET /api/organizations/<organization>/apps/<id:1>/history
+  authorization: Bearer <this organization's token>
+← 200
+  [
+    {
+      "commit": "<id:6>",
+      "author": "Executor",
+      "message": "Greet in French",
+      "timestamp": "<time>"
+    },
+    {
+      "commit": "<id:3>",
+      "author": "Executor",
+      "message": "Create app",
+      "timestamp": "<time>"
+    }
+  ]
+
+→ GET /api/organizations/<organization>/apps/<id:1>
+  authorization: Bearer <this organization's token>
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "id": "<id:1>",
+    "slug": "greeter",
+    "code": "<id:2>",
+    "repository": "<unsettled>",
+    "owner": "organization:<organization>",
+    "name": "Greeter",
+    "activeVersion": "<id:4>",
+    "activeDeployment": "<id:4>",
+    "copiedFrom": null,
+    "requirements": {
+      "capabilities": {
+        "skills": true,
+        "toolIndex": true,
+        "skillSources": true,
+        "scheduledTools": true,
+        "sharedDefinitions": true
+      },
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+
+→ POST /api/organizations/<organization>/apps/<id:1>/commits
+  authorization: Bearer <this organization's token>
+  {
+    "expected": "<id:3>",
+    "message": "Greet in Spanish",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hola, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+← 409
+  {
+    "_tag": "SourceError",
+    "reason": "conflict",
+    "message": "The app's source changed since it was read. Read the latest source, reapply the change, then commit against the new revision."
+  }
+
+→ GET /api/organizations/<organization>/apps/<id:1>/history
+  authorization: Bearer <this organization's token>
+← 200
+  [
+    {
+      "commit": "<id:6>",
+      "author": "Executor",
+      "message": "Greet in French",
+      "timestamp": "<time>"
+    },
+    {
+      "commit": "<id:3>",
+      "author": "Executor",
+      "message": "Create app",
+      "timestamp": "<time>"
+    }
+  ]
+

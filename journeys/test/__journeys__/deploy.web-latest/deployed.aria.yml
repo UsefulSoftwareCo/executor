@@ -1,0 +1,83 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "Executor home":
+    - /url: /apps
+    - text: executor
+  - navigation "Main navigation":
+    - link "Apps 2":
+      - /url: /apps
+    - link "Connections":
+      - /url: /connections
+    - link "Accounts 1":
+      - /url: /accounts
+    - link "Approvals":
+      - /url: /approvals
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - text: Development
+- main:
+  - link "Back to apps":
+    - /url: /apps
+    - text: Apps
+  - heading "Greeter overview" [level=1]:
+    - link "Greeter overview":
+      - /url: /apps/<id:1>
+      - text: Greeter
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /apps/<id:1>?view=overview
+    - link "Accounts":
+      - /url: /apps/<id:1>?view=accounts
+    - link "Tools":
+      - /url: /apps/<id:1>?view=tools
+    - link "Skills":
+      - /url: /apps/<id:1>?view=skills
+    - link "Workflows":
+      - /url: /apps/<id:1>?view=workflows
+    - link "Schedules":
+      - /url: /apps/<id:1>?view=schedules
+    - link "Webhooks":
+      - /url: /apps/<id:1>?view=webhooks
+    - link "Source":
+      - /url: /apps/<id:1>?view=source
+    - link "Versions":
+      - /url: /apps/<id:1>?view=versions
+    - link "Settings":
+      - /url: /apps/<id:1>?view=settings
+  - text: main
+  - code: <id:7>
+  - heading "Working source" [level=2]
+  - 'link "History: 3 recent commits"':
+    - /url: /apps/<id:1>?view=history
+    - text: 3 recent commits
+  - status: Live · up to date
+  - button "Clone"
+  - button "Deploy latest" [disabled]
+  - status: Deployed. New calls use this version.
+  - region "Source browser":
+    - navigation "Source files":
+      - text: Files 4
+      - list:
+        - listitem:
+          - button "skills" [expanded]
+          - list:
+            - listitem:
+              - button "greeting" [expanded]
+              - list:
+                - listitem:
+                  - button "examples.md"
+                - listitem:
+                  - button "SKILL.md"
+        - listitem:
+          - button "index.ts" [pressed]
+        - listitem:
+          - button "package.json"
+    - text: index.ts 12 lines
+    - button "Copy source": Copy
+    - code: "import { defineApp, object, query, router, string } from \"apps\"; const greet = query( { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }), }, async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }), ); export default defineApp({}, { tools: router({ greet }) });"
+  - status

@@ -1,0 +1,15 @@
+# The 1 typed endpoints of the feedback API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+POST /v1/feedback  200 Success
+POST /v1/feedback  200 application/json.status: "accepted"
+POST /v1/feedback  200 application/json: closed object
+POST /v1/feedback  api middleware executor/RequestRejection
+POST /v1/feedback  body application/json.message: string (pattern "\\S", minLength 1, maxLength 10000)
+POST /v1/feedback  body application/json: closed object
+POST /v1/feedback  description: Send feedback about Executor to the Executor team. Returns accepted only after ingestion succeeds. Returns FeedbackDisabled when this installation has analytics turned off. Do not include credentials or other sensitive information.
+POST /v1/feedback  endpoint feedback.submit
+POST /v1/feedback  error 400: RequestInvalid
+POST /v1/feedback  error 409: FeedbackDisabled
+POST /v1/feedback  error 503: FeedbackUnavailable
+POST /v1/feedback  summary: Submit feedback

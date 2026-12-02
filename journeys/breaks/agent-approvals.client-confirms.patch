@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/server.ts b/packages/mcp/src/implementation/server.ts
+index 0023435aca..cfc8d006ea 100644
+--- a/packages/mcp/src/implementation/server.ts
++++ b/packages/mcp/src/implementation/server.ts
+@@ -193,7 +193,7 @@ export const makeMcp = (options: McpOptions) =>
+                     execute: ({ code }) =>
+                       caller.pipe(
+                         Effect.flatMap(({ id }) =>
+-                          executeNative(executions, id, options.backend, executeProgram(code)),
++                          executeNative(executions, id, options.backend, executeProgram(code), "client"),
+                         ),
+                         observeExecution("mcp.execute"),
+                       ),

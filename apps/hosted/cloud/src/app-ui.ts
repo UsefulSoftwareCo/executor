@@ -34,6 +34,8 @@ import {
 
 import { workerBuild } from "./infrastructure/worker-build.ts";
 import { servedRequest } from "./infrastructure/served-request.ts";
+import { identityBindings } from "./infrastructure/release.ts";
+import { workerCode } from "./infrastructure/deploy-bundles.ts";
 
 export default class AppPages extends Cloudflare.Worker<AppPages>()(
   "AppPages",
@@ -47,17 +49,17 @@ export default class AppPages extends Cloudflare.Worker<AppPages>()(
     if (base === undefined)
       return yield* Effect.die(new Error("App UI requires EXECUTOR_APP_UI_BASE_URL"));
     return {
-      main: import.meta.url,
-      build: workerBuild("app-pages"),
+      ...(yield* workerCode("AppPages", import.meta.url, workerBuild("app-pages"))),
       ...(yield* cloudObservability),
       env: {
-        ...(yield* postHogBindings).env,
+        ...(yield* postHogBindings("AppPages")).env,
         AppWorkflows: Cloudflare.Workflow("AppWorkflows", {
           className: "AppWorkflows",
           scriptName: (yield* Api).workerName,
         }),
-        ...(yield* telemetryBindings),
-        ...(yield* sentryBindings).env,
+        ...(yield* telemetryBindings("AppPages")),
+        ...(yield* sentryBindings("AppPages")).env,
+        ...(yield* identityBindings("AppPages")),
       },
       compatibility: {
         date: "2026-09-08",

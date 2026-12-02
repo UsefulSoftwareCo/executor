@@ -21,6 +21,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@executor-js/ui/components/dropdown-menu";
+import { useSettled, leaveDocument } from "@executor-js/ui/hooks/settle";
 
 export function AuthBoundary({ children }: { readonly children: ReactNode }) {
   const session = useAtomValue(sessionAtom);
@@ -44,8 +45,8 @@ export function AuthBoundary({ children }: { readonly children: ReactNode }) {
         Schema.decodeUnknownOption(OrganizationResume)(location.state.organizationResume),
       )
     )
-      window.location.replace("/");
-    else window.location.reload();
+      leaveDocument((here) => here.replace("/"));
+    else leaveDocument((here) => here.reload());
   }, [changedUser, location.state.organizationResume]);
   if (pathname === "/login") return children;
   if (changedUser) return null;
@@ -103,7 +104,7 @@ export function SessionMenu({
   readonly onSignOut?: (() => void) | undefined;
 } = {}) {
   const session = AsyncResult.value(useAtomValue(sessionAtom));
-  const signOut = useAtomSet(signOutAtom, { mode: "promiseExit" });
+  const signOut = useSettled(useAtomSet(signOutAtom, { mode: "promiseExit" }));
   const state = useAtomValue(signOutAtom);
   const [error, setError] = useState<string | null>(null);
   const navigate = useNavigate();

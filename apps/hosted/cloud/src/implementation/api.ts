@@ -10,14 +10,14 @@ import {
 import { requestRejections } from "@executor-js/sdk/core";
 import { Layer } from "effect";
 import { layerWithBatches } from "@executor-js/dashboard-start/batch-host";
-import { layerBuildHeader } from "@executor-js/dashboard-start/build-header";
+import { layerFixedBuildHeader } from "@executor-js/dashboard-start/build-header";
 import { ExecutorCloudApi } from "../contracts/api.ts";
 
-export const cloudApi = (document: LazyHostedApiDocument) =>
+export const cloudApi = (document: LazyHostedApiDocument, build: string) =>
   Layer.mergeAll(
     layerWithBatches(ExecutorCloudApi),
     hostedApiDocumentRoute(document),
-    layerBuildHeader,
+    layerFixedBuildHeader(build),
   ).pipe(
     Layer.provide(
       Layer.mergeAll(

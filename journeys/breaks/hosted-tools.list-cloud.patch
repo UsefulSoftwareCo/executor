@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/tools.tsx b/packages/ui/src/implementation/dashboard/tools.tsx
+index 87c444fd93..396a46ba97 100644
+--- a/packages/ui/src/implementation/dashboard/tools.tsx
++++ b/packages/ui/src/implementation/dashboard/tools.tsx
+@@ -595,7 +595,7 @@ const effectIcon = (effect: Effect) => {
+ };
+ 
+ const effects: Record<Effect, { readonly label?: string; readonly badge?: string }> = {
+-  read: { label: "Only reads data", badge: "bg-sky-500/10 text-sky-700 dark:text-sky-300" },
++  read: { label: "Makes changes", badge: "bg-sky-500/10 text-sky-700 dark:text-sky-300" },
+   change: { label: "Makes changes", badge: "bg-amber-500/10 text-amber-700 dark:text-amber-300" },
+   delete: { label: "Can delete data", badge: "bg-red-500/10 text-red-700 dark:text-red-300" },
+   unknown: {},

@@ -20,6 +20,7 @@ import {
   passkeysAtom,
   type PasskeySummary,
 } from "../../contracts/auth.ts";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 const title = "Passkeys";
 const description = "Sign in with your fingerprint, face, or password manager.";
@@ -36,7 +37,7 @@ export function PasskeysPending() {
 export function Passkeys() {
   const passkeys = useAtomValue(passkeysAtom);
   const retry = useAtomRefresh(passkeysAtom);
-  const add = useAtomSet(addPasskeyAtom, { mode: "promiseExit" });
+  const add = useSettled(useAtomSet(addPasskeyAtom, { mode: "promiseExit" }));
   const adding = useAtomValue(addPasskeyAtom);
   const [error, setError] = useState<string>();
   if (AsyncResult.isInitial(passkeys)) return <PasskeysPending />;
@@ -93,7 +94,7 @@ export function Passkeys() {
 }
 
 function PasskeyRow({ passkey }: { readonly passkey: PasskeySummary }) {
-  const remove = useAtomSet(deletePasskeyAtom(passkey.id), { mode: "promiseExit" });
+  const remove = useSettled(useAtomSet(deletePasskeyAtom(passkey.id), { mode: "promiseExit" }));
   const state = useAtomValue(deletePasskeyAtom(passkey.id));
   const [error, setError] = useState<string>();
   const name = passkey.name?.trim() || "Passkey";

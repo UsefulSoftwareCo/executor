@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An apps package changed under a version already recorded passes, so npm and Cloud would serve different bytes under one published number."
+}

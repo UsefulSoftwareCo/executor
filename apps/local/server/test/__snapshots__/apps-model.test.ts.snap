@@ -1,0 +1,15 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`local-apps-model > local-apps-model.agrees-with-model: generated sequences of creating, reading, renaming and deleting apps agree with a model of what exists > what the generated inputs reached 1`] = `
+{
+  "create without index.ts → 400 RequestInvalid": 5,
+  "create → 200": 13,
+  "create → 409 AppNameTaken": 3,
+  "create → 409 AppSlugTaken": 3,
+  "get → 200": 1,
+  "remove → 200": 2,
+  "remove → 403": 1,
+  "rename → 403": 2,
+  "rename → 409 AppNameTaken": 1,
+}
+`;

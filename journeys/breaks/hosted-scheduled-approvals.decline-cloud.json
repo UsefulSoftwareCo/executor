@@ -1,0 +1,4 @@
+{
+  "fails": "answered",
+  "why": "A declined scheduled run is reported as answered but its decline is never recorded, so the request stays open and can be answered again."
+}

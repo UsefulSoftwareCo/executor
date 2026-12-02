@@ -1,0 +1,93 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "Executor home":
+    - /url: /apps
+    - text: executor
+  - navigation "Main navigation":
+    - link "Apps 2":
+      - /url: /apps
+    - link "Connections":
+      - /url: /connections
+    - link "Accounts 2":
+      - /url: /accounts
+    - link "Approvals":
+      - /url: /approvals
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - text: Development
+- main:
+  - link "Back to apps":
+    - /url: /apps
+    - text: Apps
+  - heading "Ledger overview" [level=1]:
+    - link "Ledger overview":
+      - /url: /apps/<id:1>
+      - text: Ledger
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /apps/<id:1>?view=overview
+    - link "Accounts":
+      - /url: /apps/<id:1>?view=accounts
+    - link "Tools":
+      - /url: /apps/<id:1>?view=tools
+    - link "Skills":
+      - /url: /apps/<id:1>?view=skills
+    - link "Workflows":
+      - /url: /apps/<id:1>?view=workflows
+    - link "Schedules":
+      - /url: /apps/<id:1>?view=schedules
+    - link "Webhooks":
+      - /url: /apps/<id:1>?view=webhooks
+    - link "Source":
+      - /url: /apps/<id:1>?view=source
+    - link "Versions":
+      - /url: /apps/<id:1>?view=versions
+    - link "Settings":
+      - /url: /apps/<id:1>?view=settings
+  - complementary:
+    - heading "Tools" [level=2]
+    - text: "4"
+    - textbox "Search tools…"
+    - navigation "App tools":
+      - list:
+        - listitem:
+          - button "double" [pressed]: Double
+        - listitem:
+          - button "list": List
+        - listitem:
+          - button "record": Record
+        - listitem:
+          - button "refuse": Refuse
+  - heading "double" [level=2]
+  - button "Copy tool name": Copy name
+  - heading "Double" [level=2]
+  - code: double
+  - text: Only reads data
+  - paragraph: Double a number
+  - region "Inputs":
+    - heading "Inputs" [level=3]
+    - paragraph: What to provide when using this tool
+    - tablist:
+      - tab "Fields" [selected]
+      - tab "JSON"
+    - tabpanel "Fields":
+      - list:
+        - listitem:
+          - text: Value Number Required
+          - paragraph: The number
+  - heading "Input" [level=3]
+  - tablist "Input format":
+    - tab "Form" [selected]
+    - tab "JSON"
+  - text: Running as Ledger keeper (Notebook service)
+  - tabpanel "Form":
+    - text: Value Required
+    - spinbutton "Value": "0"
+    - paragraph: The number
+  - button "Run tool"
+  - status

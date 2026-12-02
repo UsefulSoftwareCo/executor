@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If any test- stage may use stand-ins, a preview stage that is not an e2e stage runs on emulators."
+}

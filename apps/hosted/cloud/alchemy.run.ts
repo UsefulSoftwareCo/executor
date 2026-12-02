@@ -34,7 +34,7 @@ import { appsPlatformEnabled } from "./src/infrastructure/apps-platform-setting.
 import { bindAppsPlatform } from "./src/infrastructure/apps-platform-bindings.ts";
 import { developmentWeb } from "./src/infrastructure/development.ts";
 import { authEmailInfrastructure } from "./src/infrastructure/email.ts";
-import { uploadCloudSourceMaps } from "./src/infrastructure/sentry.ts";
+import { DeployRecords } from "./src/infrastructure/deploy-records.ts";
 import { stackState } from "./src/infrastructure/state.ts";
 import {
   AppDomainLifecycle,
@@ -111,8 +111,7 @@ export default Alchemy.Stack(
     }
     const appBase = yield* cloudAppUiBase.pipe(Effect.orDie);
     if (appBase !== undefined) {
-      const pages = yield* AppPages;
-      yield* uploadCloudSourceMaps("app-pages", pages.hash).pipe(Effect.orDie);
+      yield* AppPages;
       if (!(yield* AlchemyContext).dev) {
         const controller = yield* AppDomainController;
         const lifecycle = yield* AppDomainLifecycle("AppDomains", {
@@ -137,8 +136,8 @@ export default Alchemy.Stack(
         addressStatus: [yield* McpServer, yield* AppsControl],
         appsControl: yield* AppsControl,
       });
-    yield* uploadCloudSourceMaps("api", api.hash).pipe(Effect.orDie);
-    yield* uploadCloudSourceMaps("mcp-server", (yield* McpServer).hash).pipe(Effect.orDie);
+    yield* McpServer;
+    if (!(yield* AlchemyContext).dev) yield* DeployRecords;
     return { url: (yield* AlchemyContext).dev ? yield* developmentWeb(api.url) : api.url };
   }).pipe(
     Effect.provide(

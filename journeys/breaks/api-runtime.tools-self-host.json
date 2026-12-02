@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Asking for the tools of an app that was never deployed answers AppNotFound instead of AppNotDeployed, so a client is told the app does not exist."
+}

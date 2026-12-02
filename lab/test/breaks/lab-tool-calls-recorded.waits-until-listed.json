@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A wait that returns once the log lists any of the calls lets a journey open Activity before the rest are recorded."
+}

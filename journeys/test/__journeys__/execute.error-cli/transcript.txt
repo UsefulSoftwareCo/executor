@@ -1,0 +1,118 @@
+$ executor apps framework
+stdout:
+  {
+    "version": "0.0.1-beta.148"
+  }
+exit 0
+
+$ executor apps create --name Tally --files <journey>/work/tally
+stdout:
+  {
+    "id": "<id:1>",
+    "slug": "tally",
+    "code": "<id:2>",
+    "repository": null,
+    "owner": "local",
+    "name": "Tally",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+exit 0
+
+$ executor apps deploy --app <id:1> --files <journey>/work/tally
+stdout:
+  {
+    "app": {
+      "id": "<id:1>",
+      "slug": "tally",
+      "code": "<id:2>",
+      "repository": "<id:2>",
+      "owner": "local",
+      "name": "Tally",
+      "activeVersion": "<id:3>",
+      "activeDeployment": "<id:3>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "sql": true,
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    },
+    "version": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    },
+    "deployment": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    }
+  }
+exit 0
+
+$ executor execute --code "await tools.tally.add({}); throw new Error('The tally ran out of paper.');"
+stdout:
+  {
+    "status": "completed",
+    "execution": {
+      "ok": false,
+      "error": {
+        "kind": "ExecutionFailure",
+        "message": "Uncaught: The tally ran out of paper."
+      },
+      "toolCalls": [
+        {
+          "name": "tally.add",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+exit 0
+
+$ executor call tools.tally.count
+stdout:
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": {
+        "path": "tools.tally.count",
+        "ok": true,
+        "value": {
+          "total": 1
+        }
+      },
+      "toolCalls": [
+        {
+          "name": "tools.tally.count",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+exit 0
+

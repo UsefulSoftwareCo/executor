@@ -13,11 +13,11 @@ The companion Git-for-Windows source tree covers this unmodified helper too.
 Build scripts and dependency/source revisions:
 https://github.com/desktop/dugite-native/tree/v2.53.0-4
 
-Run `node scripts/releases/git-sources.ts` to prepare a checksum-verified source
-archive in `.local/releases/sources/`. It includes the exact POSIX Git source,
-patched Windows Git source and native build scripts. Publish it alongside the
-binary archives; a repository link alone is not the source artifact.
+The release pipeline builds a checksum-verified source archive as the `git-sources` release
+product (`ci/src/implementation/recipes/sources.ts`, built by `bun run ci products`) and
+publishes it with each release's assets (`ci/src/implementation/publication.ts`). It includes the
+exact POSIX Git source, patched Windows Git source and native build scripts; a repository link
+alone is not the source artifact.
 
 The additional MinGit components still need a source/license review before public
-Windows distribution. See [source archive contents](git-sources.md). The build workflow retains these materials with its artifacts. Publication must
-copy them to the public versioned release beside the binaries.
+Windows distribution. See [source archive contents](git-sources.md).

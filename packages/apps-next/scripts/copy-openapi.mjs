@@ -15,8 +15,8 @@ const edits = {
   "implementation/swagger-client.ts": {
     imports: "",
     drop: 'import "../contracts/swagger-client.ts";\n',
-    from: 'export const loadSwaggerClient = () => import("swagger-client").then((module) => module.default);',
-    to: 'export const loadSwaggerClient = () =>\n  import("swagger-client/es/execute/index.js").then(\n    (module) => ({ buildRequest: module.buildRequest }) as unknown as SwaggerClient,\n  );',
+    from: '// oxlint-disable-next-line executor/authored-code-through-adapter -- dynamic import\nexport const loadSwaggerClient = () => import("swagger-client").then((module) => module.default);',
+    to: 'export const loadSwaggerClient = () =>\n  // oxlint-disable-next-line executor/authored-code-through-adapter -- dynamic import\n  import("swagger-client/es/execute/index.js").then(\n    (module) => ({ buildRequest: module.buildRequest }) as unknown as SwaggerClient,\n  );',
   },
   "implementation/openapi-request.ts": {
     imports: "",

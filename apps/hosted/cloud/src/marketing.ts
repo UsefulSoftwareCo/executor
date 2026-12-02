@@ -13,6 +13,10 @@ import { cloudSite } from "./infrastructure/site.ts";
 import { cloudApiOrigin, productionStage, stageName } from "./infrastructure/stage.ts";
 import { cloudObservability } from "./infrastructure/telemetry.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
+import { identityBindings } from "./infrastructure/release.ts";
+import { workerCode } from "./infrastructure/deploy-bundles.ts";
+import { buildReportPath } from "./contracts/release.ts";
+import { extendBuildReport, workerIdentity } from "./implementation/worker-identity.ts";
 
 const Environment = Schema.Struct({ EXECUTOR_API_ORIGIN: Schema.String });
 const Binding = Schema.declare(
@@ -28,15 +32,17 @@ export default Marketing.make(
     if (globalThis.__ALCHEMY_RUNTIME__) return { main: import.meta.url };
     const site = yield* cloudSite;
     return {
-      main: import.meta.url,
+      ...(yield* workerCode("Marketing", import.meta.url, workerBuild("marketing"))),
       ...(Option.getOrUndefined(yield* stageName) === productionStage
         ? { name: "executor-next-marketing-v2" }
         : {}),
       workersDev: false,
-      build: workerBuild("marketing"),
+      env: {
+        ...(yield* identityBindings("Marketing")),
+        EXECUTOR_API_ORIGIN: yield* cloudApiOrigin.pipe(Effect.orDie),
+      },
       ...(yield* cloudObservability),
       compatibility: { date: "2026-09-08", flags: ["nodejs_compat", "no_brotli_content_encoding"] },
-      env: { EXECUTOR_API_ORIGIN: yield* cloudApiOrigin.pipe(Effect.orDie) },
       assets: {
         directory: site.outdir,
         hash: site.hash.output,
@@ -49,6 +55,7 @@ export default Marketing.make(
   Effect.gen(function* () {
     yield* Cloudflare.Workers.bindWorker(Api);
     yield* Cloudflare.Workers.bindWorker(AppCards);
+    const identity = yield* workerIdentity;
     return {
       fetch: Effect.gen(function* () {
         const environment = yield* Cloudflare.WorkerEnvironment;
@@ -102,7 +109,10 @@ export default Marketing.make(
           if (response.status !== 404) return response;
         }
         const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie);
-        return HttpServerResponse.fromWeb(yield* Effect.promise(() => api.fetch(web)));
+        const response = yield* Effect.promise(() => api.fetch(web));
+        if (read && path === buildReportPath)
+          return yield* extendBuildReport(response, { Marketing: identity });
+        return HttpServerResponse.fromWeb(response);
       }),
     };
   }),

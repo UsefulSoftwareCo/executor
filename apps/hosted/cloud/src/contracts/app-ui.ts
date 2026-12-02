@@ -15,7 +15,7 @@ export const cloudAppUiBase = Config.String("EXECUTOR_APP_UI_BASE_URL").pipe(
 export const cloudAppUiPort = Config.Number("CLOUD_DEV_APP_UI_PORT").pipe(
   Config.withDefault(4413),
   Effect.flatMap(
-    Schema.decodeUnknownEffect(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 }))),
+    Schema.decodeUnknownEffect(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 65535 }))),
   ),
 );
 

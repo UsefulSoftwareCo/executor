@@ -101,7 +101,10 @@ const targetDays = 14;
 const storeEntries = 32;
 const storeDays = 30;
 const inUseMs = 60 * 60 * 1000;
-const storeEnabled = () => process.env.CI === undefined || process.env.CI === "";
+const storeEnabled = () =>
+  process.env.CI === undefined ||
+  process.env.CI === "" ||
+  process.env.EXECUTOR_COLLECTOR_STORE === "1";
 
 const executableName = (target: Target) =>
   target.os === "win32" ? "executor-collector.exe" : "executor-collector";
@@ -160,10 +163,15 @@ const pinnedToolchain = (): string =>
     .match(/^channel\s*=\s*"([^"]+)"\s*$/mu)?.[1] ??
   fail("Cannot read the channel from packages/telemetry/collector/rust-toolchain.toml");
 
+const crossVariable = /^(?:CARGO_TARGET_[A-Z0-9_]+_LINKER|CC_[a-z0-9_]+|AR_[a-z0-9_]+)$/u;
+
+const crossCompiler = (target: Target): string | undefined =>
+  process.env[`CC_${target.triple.replaceAll("-", "_")}`];
+
 const toolEnv = (extra: Record<string, string>): NodeJS.ProcessEnv => {
   const env: NodeJS.ProcessEnv = {};
   for (const [name, value] of Object.entries(process.env))
-    if (keptVariables.has(name.toUpperCase())) env[name] = value;
+    if (keptVariables.has(name.toUpperCase()) || crossVariable.test(name)) env[name] = value;
   return {
     ...env,
     CARGO_HOME: cargoHome(),
@@ -297,13 +305,18 @@ const hostTools = (target: Target): Record<string, string> => {
   };
   const rust = { rustc: output("rustc", ["-vV"]), cargo: output("cargo", ["-vV"]) };
   switch (target.os) {
-    case "linux":
+    case "linux": {
+      const cross = crossCompiler(target);
       return {
         ...rust,
-        cc: output("cc", ["--version"]),
-        ld: output("ld", ["--version"]),
+        cc: output(cross ?? "cc", ["--version"]),
+        ld:
+          cross === undefined
+            ? output("ld", ["--version"])
+            : output(cross, ["-print-prog-name=ld"]),
         libc: output("ldd", ["--version"]).split("\n")[0] ?? "",
       };
+    }
     case "darwin":
       return {
         ...rust,

@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/gate/attempt-clock.ts b/ci/src/implementation/gate/attempt-clock.ts
+--- a/ci/src/implementation/gate/attempt-clock.ts
++++ b/ci/src/implementation/gate/attempt-clock.ts
+@@ -13,7 +13,7 @@
+   readonly pushedAt: string | undefined;
+   readonly attemptStartedAt: string | undefined;
+ }): AttemptClock | undefined =>
+-  input.attempt <= 1
++  input.attempt >= 1
+     ? input.pushedAt === undefined
+       ? undefined
+       : { attempt: input.attempt, startedAt: input.pushedAt, from: "push" }

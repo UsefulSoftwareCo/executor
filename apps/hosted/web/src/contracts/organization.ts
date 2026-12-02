@@ -1,4 +1,5 @@
 import { hydrated } from "@executor-js/ui/contracts/http";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { pollingQuery } from "@executor-js/ui/contracts/polling";
 import { observeBrowserUsage } from "./product-analytics.ts";
@@ -98,12 +99,14 @@ export type OrganizationSummary = typeof OrganizationSummary.Type;
 const signedInUser = Atom.map(sessionAtom, (session) =>
   AsyncResult.isSuccess(session) && session.value !== null ? session.value.user.id : null,
 );
-const organizationsQuery = BrowserAtoms.atom((get) => {
-  if (get(signedInUser) === null) return Effect.succeed([]);
-  return request("list", (options) => organizationOperations(options).list()).pipe(
-    Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(OrganizationSummary))),
-  );
-}).pipe(
+const organizationsQuery = settles(
+  BrowserAtoms.atom((get) => {
+    if (get(signedInUser) === null) return Effect.succeed([]);
+    return request("list", (options) => organizationOperations(options).list()).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(OrganizationSummary))),
+    );
+  }),
+).pipe(
   hydratedResult({
     key: "hosted:organizations",
     success: Schema.Array(OrganizationSummary),
@@ -134,7 +137,7 @@ const initialOrganizationsQuery = Atom.readable(
     refresh(entryOrganizationsAtom);
     refresh(organizationsQuery);
   },
-).pipe(revalidated);
+).pipe(revalidated, settles);
 export const organizationsAtom = acknowledgedQuery(initialOrganizationsQuery);
 
 export const createOrganizationAtom = BrowserAtoms.fn(
@@ -152,8 +155,8 @@ export const createOrganizationAtom = BrowserAtoms.fn(
     ),
 );
 export const accessAtom = Atom.family((organization: OrganizationReference) =>
-  HostedClient.runtime
-    .atom((get) => {
+  settles(
+    HostedClient.runtime.atom((get) => {
       get(organizationAccessVersionAtom);
       return Effect.flatMap(HostedClient, (client) =>
         client.organization.access({ params: { organization } }),
@@ -165,16 +168,16 @@ export const accessAtom = Atom.family((organization: OrganizationReference) =>
           }),
         ),
       );
-    })
-    .pipe(
-      hydratedResult({
-        key: `hosted:organization-access:${organization}`,
-        success: OrganizationAccess,
-        error: OrganizationForbidden,
-      }),
-      revalidated,
-      currentQuery,
-    ),
+    }),
+  ).pipe(
+    hydratedResult({
+      key: `hosted:organization-access:${organization}`,
+      success: OrganizationAccess,
+      error: OrganizationForbidden,
+    }),
+    revalidated,
+    currentQuery,
+  ),
 );
 export const organizationPresentation = Atom.family((reference: OrganizationReference) =>
   Atom.make((get) => {
@@ -185,6 +188,7 @@ export const organizationPresentation = Atom.family((reference: OrganizationRefe
 export const inventoryAtom = Atom.family((organization: OrganizationReference) =>
   HostedClient.query("organization", "inventory", hydrated({ params: { organization } })).pipe(
     revalidated,
+    settles,
     pollingQuery,
     protectedQuery,
   ),
@@ -211,42 +215,44 @@ const OrganizationMembers = Schema.Struct({
   invitations: Schema.Array(OrganizationInvitation),
 });
 export const membersAtom = Atom.family((organizationId: OrganizationId) =>
-  BrowserAtoms.atom((get) => {
-    const organization = get(organizationPresentationAtom(organizationId));
-    const allMembers = Effect.gen(function* () {
-      const first = yield* request("members", (options) =>
-        organizationOperations(options).members(organizationId, 0),
-      );
-      const members = [...first.members];
-      while (members.length < first.total) {
-        const next = yield* request("members", (options) =>
-          organizationOperations(options).members(organizationId, members.length),
+  settles(
+    BrowserAtoms.atom((get) => {
+      const organization = get(organizationPresentationAtom(organizationId));
+      const allMembers = Effect.gen(function* () {
+        const first = yield* request("members", (options) =>
+          organizationOperations(options).members(organizationId, 0),
         );
-        if (next.members.length === 0) break;
-        members.push(...next.members);
-      }
-      return members;
-    });
-    const invitations =
-      organization?.role === "owner" || organization?.role === "admin"
-        ? request("invitations", (options) =>
-            organizationOperations(options).invitations(organizationId),
-          )
-        : Effect.succeed([]);
-    return Effect.gen(function* () {
-      const [members, pending] = yield* Effect.all([allMembers, invitations], {
-        concurrency: "unbounded",
+        const members = [...first.members];
+        while (members.length < first.total) {
+          const next = yield* request("members", (options) =>
+            organizationOperations(options).members(organizationId, members.length),
+          );
+          if (next.members.length === 0) break;
+          members.push(...next.members);
+        }
+        return members;
       });
-      return yield* Schema.decodeUnknownEffect(OrganizationMembers)({
-        members,
-        invitations: pending,
-      }).pipe(
-        Effect.mapError(
-          () => new OrganizationFailed({ message: "Unable to load members. Try again." }),
-        ),
-      );
-    });
-  }).pipe(
+      const invitations =
+        organization?.role === "owner" || organization?.role === "admin"
+          ? request("invitations", (options) =>
+              organizationOperations(options).invitations(organizationId),
+            )
+          : Effect.succeed([]);
+      return Effect.gen(function* () {
+        const [members, pending] = yield* Effect.all([allMembers, invitations], {
+          concurrency: "unbounded",
+        });
+        return yield* Schema.decodeUnknownEffect(OrganizationMembers)({
+          members,
+          invitations: pending,
+        }).pipe(
+          Effect.mapError(
+            () => new OrganizationFailed({ message: "Unable to load members. Try again." }),
+          ),
+        );
+      });
+    }),
+  ).pipe(
     hydratedResult({
       key: `hosted:organization-members:${organizationId}`,
       success: OrganizationMembers,

@@ -1,0 +1,4 @@
+{
+  "fails": "offered",
+  "why": "If connecting an account no longer picks the client the organization registered, every person is asked for client details again and the registered client goes unused."
+}

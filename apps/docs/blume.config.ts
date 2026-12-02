@@ -1,4 +1,6 @@
+import { readdirSync, readFileSync } from "node:fs";
 import type { AstroIntegration } from "astro";
+import { bundledLanguages } from "shiki";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { defineConfig } from "blume";
 import { parseSiteOrigin, siteOrigin } from "@executor-js/marketing/site-origin";
@@ -64,7 +66,6 @@ const analyticsSettings = `(function(){
         product_version: "v2",
         surface: "docs",
         environment: ${JSON.stringify(environment)},
-        release: ${JSON.stringify(process.env.PUBLIC_EXECUTOR_RELEASE ?? "")},
         executor_test: ${String(environment.startsWith("test-"))},
       });
     },
@@ -91,8 +92,39 @@ const errors: AstroIntegration = {
     },
   },
 };
+const contentRoot = new URL("./content/", import.meta.url);
+const fencedLanguages = new Set([
+  "yaml",
+  ...readdirSync(contentRoot, { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.mdx?$/u.test(file))
+    .flatMap((file) =>
+      [
+        ...readFileSync(new URL(file, contentRoot), "utf8").matchAll(
+          /^\s*(?:`{3,}|~{3,})([A-Za-z][\w+-]*)/gmu,
+        ),
+      ].map((match) => match[1] ?? ""),
+    ),
+]);
+const highlightedGrammars = (
+  await Promise.all(
+    Object.entries(bundledLanguages)
+      .filter(([name]) => fencedLanguages.has(name))
+      .toSorted(([a], [b]) => a.localeCompare(b))
+      .map(([, load]) => load()),
+  )
+).flatMap((grammar) => grammar.default);
+
+const highlighting: AstroIntegration = {
+  name: "executor-docs-highlighting",
+  hooks: {
+    "astro:config:setup": ({ updateConfig }) => {
+      updateConfig({ markdown: { shikiConfig: { langs: highlightedGrammars } } });
+    },
+  },
+};
+
 export default defineConfig({
-  integrations: [errors],
+  integrations: [errors, highlighting],
   title: "Executor docs",
   description: "Connect your accounts once, then use them from the dashboard or any MCP client.",
   content: { root: "content" },

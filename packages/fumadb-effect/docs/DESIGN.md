@@ -182,7 +182,7 @@ package exports. The original tests and SQL snapshots are retained in `test/`.
   runnable script.
 - Value codec matrix (`schema/codec.ts`) is the single place that knows how a
   provider represents each column type. See the table in that file.
-- Tests: none in this package; Executor is tested only through `e2e/`.
+- Tests: none in this package; it is exercised through the products' tests and journeys.
 
 ## Deliberate deviations from upstream
 

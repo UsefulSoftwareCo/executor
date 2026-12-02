@@ -1,0 +1,70 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "Executor home":
+    - /url: /apps
+    - text: executor
+  - navigation "Main navigation":
+    - link "Apps 2":
+      - /url: /apps
+    - link "Connections":
+      - /url: /connections
+    - link "Accounts 1":
+      - /url: /accounts
+    - link "Approvals":
+      - /url: /approvals
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - text: Development
+- main:
+  - link "Back to apps":
+    - /url: /apps
+    - text: Apps
+  - heading "Notebook overview" [level=1]:
+    - link "Notebook overview":
+      - /url: /apps/<id:1>
+      - text: Notebook
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /apps/<id:1>?view=overview
+    - link "Accounts":
+      - /url: /apps/<id:1>?view=accounts
+    - link "Tools":
+      - /url: /apps/<id:1>?view=tools
+    - link "Skills":
+      - /url: /apps/<id:1>?view=skills
+    - link "Workflows":
+      - /url: /apps/<id:1>?view=workflows
+    - link "Schedules":
+      - /url: /apps/<id:1>?view=schedules
+    - link "Webhooks":
+      - /url: /apps/<id:1>?view=webhooks
+    - link "Source":
+      - /url: /apps/<id:1>?view=source
+    - link "Versions":
+      - /url: /apps/<id:1>?view=versions
+    - link "Settings":
+      - /url: /apps/<id:1>?view=settings
+  - region "App workflows":
+    - navigation "Workflows":
+      - button "All runs"
+      - button "tally"
+      - button "wait"
+    - region "Workflow run history":
+      - heading "wait" [level=3]
+      - group: Input schema
+      - text: Input
+      - textbox "wait input": "{}"
+      - button "Start workflow"
+      - status: Workflow started.
+      - text: Workflow Status Started
+      - 'button "View wait run: Terminated" [expanded]':
+        - text: wait Terminated
+        - time: <time>
+      - region "Workflow run details":
+        - paragraph: Terminated
+  - status

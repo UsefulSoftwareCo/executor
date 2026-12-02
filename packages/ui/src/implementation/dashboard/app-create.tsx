@@ -6,6 +6,7 @@ import type { App } from "@executor-js/sdk";
 import type { MutationProps } from "../../contracts/dashboard.ts";
 import { Button } from "../components/button.tsx";
 import { Input } from "../components/input.tsx";
+import { useSettled } from "../hooks/settle.ts";
 
 export function AppCreateForm<Input, E, A extends App = App>({
   mutation,
@@ -25,7 +26,7 @@ export function AppCreateForm<Input, E, A extends App = App>({
   readonly children?: ((pending: boolean) => ReactNode) | undefined;
 }) {
   const result = useAtomValue(mutation);
-  const create = useAtomSet(mutation, { mode: "promiseExit" });
+  const create = useSettled(useAtomSet(mutation, { mode: "promiseExit" }));
   const [name, setName] = useState(initialName);
   const active = useRef(true);
   const submitting = useRef(false);

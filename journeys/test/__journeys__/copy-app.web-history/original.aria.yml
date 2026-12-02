@@ -1,0 +1,78 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "Executor home":
+    - /url: /apps
+    - text: executor
+  - navigation "Main navigation":
+    - link "Apps 3":
+      - /url: /apps
+    - link "Connections":
+      - /url: /connections
+    - link "Accounts 1":
+      - /url: /accounts
+    - link "Approvals":
+      - /url: /approvals
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - text: Development
+- main:
+  - link "Back to apps":
+    - /url: /apps
+    - text: Apps
+  - heading "Greeter overview" [level=1]:
+    - link "Greeter overview":
+      - /url: /apps/<id:1>
+      - text: Greeter
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /apps/<id:1>?view=overview
+    - link "Accounts":
+      - /url: /apps/<id:1>?view=accounts
+    - link "Tools":
+      - /url: /apps/<id:1>?view=tools
+    - link "Skills":
+      - /url: /apps/<id:1>?view=skills
+    - link "Workflows":
+      - /url: /apps/<id:1>?view=workflows
+    - link "Schedules":
+      - /url: /apps/<id:1>?view=schedules
+    - link "Webhooks":
+      - /url: /apps/<id:1>?view=webhooks
+    - link "Source":
+      - /url: /apps/<id:1>?view=source
+    - link "Versions":
+      - /url: /apps/<id:1>?view=versions
+    - link "Settings":
+      - /url: /apps/<id:1>?view=settings
+  - text: main
+  - code: <id:11>
+  - heading "Working source" [level=2]
+  - 'link "History: 2 recent commits"':
+    - /url: /apps/<id:1>?view=history
+    - text: 2 recent commits
+  - status: Live · up to date
+  - button "Clone"
+  - button "Deploy latest" [disabled]
+  - region "Source history":
+    - heading "History" [level=2]
+    - link "Back to files":
+      - /url: /apps/<id:1>?view=source
+    - list:
+      - listitem:
+        - paragraph: Deploy
+        - paragraph:
+          - text: Executor ·
+          - time: <time>
+        - code: <id:11>
+      - listitem:
+        - paragraph: Create app
+        - paragraph:
+          - text: Executor ·
+          - time: <time>
+        - code: <id:12>
+  - status

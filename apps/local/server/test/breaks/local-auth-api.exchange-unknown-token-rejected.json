@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an unknown token is answered with a new session instead of PairingRejected, any guessed token signs in."
+}

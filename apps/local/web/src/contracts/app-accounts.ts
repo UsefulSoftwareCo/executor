@@ -1,3 +1,4 @@
+import { settles } from "@executor-js/ui/hooks/settle";
 import { hydrated } from "@executor-js/ui/contracts/http";
 import { acknowledge, acknowledgedQuery } from "@executor-js/ui/contracts/mutations";
 import { Data, Effect } from "effect";
@@ -18,11 +19,13 @@ const followInventory = <A>(source: Atom.Atom<A>) =>
 
 const appLinks = Atom.family((app: AppId) =>
   DashboardClient.query("dashboard", "appList", hydrated({ params: { app } })).pipe(
+    settles,
     acknowledgedQuery,
   ),
 );
 const userLinks = Atom.family((app: AppId) =>
   DashboardClient.query("dashboard", "userList", hydrated({ params: { app } })).pipe(
+    settles,
     acknowledgedQuery,
   ),
 );
@@ -40,14 +43,14 @@ const appChoices = Atom.family((key: RequirementKey) =>
     "dashboard",
     "appGet",
     hydrated({ params: { app: key.app, requirement: key.requirement } }),
-  ).pipe(acknowledgedQuery),
+  ).pipe(settles, acknowledgedQuery),
 );
 const userChoices = Atom.family((key: RequirementKey) =>
   DashboardClient.query(
     "dashboard",
     "userGet",
     hydrated({ params: { app: key.app, requirement: key.requirement } }),
-  ).pipe(acknowledgedQuery),
+  ).pipe(settles, acknowledgedQuery),
 );
 const choices = (key: RequirementKey) => (key.scope === "app" ? appChoices(key) : userChoices(key));
 const liveChoices = Atom.family((key: RequirementKey) => followInventory(choices(key)));

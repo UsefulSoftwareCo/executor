@@ -1,4 +1,5 @@
 import { isDeployed } from "@executor-js/sdk";
+import { useSettled, useSettling } from "../hooks/settle.ts";
 import { LocalTime } from "../components/local-time.tsx";
 import { EmptyState } from "./empty-state.tsx";
 import { AppWorkspaceLoading, SourceHistoryLoading } from "./app-loading.tsx";
@@ -77,7 +78,7 @@ function WorkspaceSource<E>({
   readonly live?: Query<VersionDisplay, E> | undefined;
 }) {
   const deployed = useAtomValue(atoms.deploy(app.id));
-  const deploy = useAtomSet(atoms.deploy(app.id), { mode: "promise" });
+  const deploy = useSettled(useAtomSet(atoms.deploy(app.id), { mode: "promise" }));
   const pending = deployed.waiting;
   return (
     <div className="source-section flex min-h-0 flex-1 flex-col [--source-sidebar-width:16rem]">
@@ -139,8 +140,10 @@ function WorkspaceSource<E>({
   );
 }
 function useLiveCommit<E>(live: Query<VersionDisplay, E>) {
+  const result = useAtomValue(live);
+  useSettling(AsyncResult.isInitial(result) || result.waiting);
   return Option.getOrUndefined(
-    Option.map(AsyncResult.value(useAtomValue(live)), (version) => version.sourceCommit),
+    Option.map(AsyncResult.value(result), (version) => version.sourceCommit),
   );
 }
 function DeployStatus({ children }: { readonly children: ReactNode }) {

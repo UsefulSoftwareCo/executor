@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index a9506afa73..f8d280d03e 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -18,7 +18,7 @@
+             "message": "<Navigate> starts its navigation again on every render, so under a layout that re-renders on location changes it never finishes and freezes the tab. Throw redirect() from the route's beforeLoad, or navigate once from an effect.",
+           },
+           {
+-            "name": "lucide-react",
++            "name": "lucide-react-unused",
+             "message": "The dashboards use one icon set: Hugeicons (@hugeicons/react with @hugeicons/core-free-icons).",
+           },
+         ],

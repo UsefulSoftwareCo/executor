@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the flag, a suppression that suppresses nothing stays and hides the next real report."
+}

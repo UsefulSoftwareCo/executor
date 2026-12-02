@@ -267,7 +267,6 @@ const HOUR_MS = 60 * 60_000;
 
 // external: one host Worker isolate runs every AppHost object of a workerd process, so this
 // is the process's list of apps with a loaded facet, used to let the least recently used go.
-// oxlint-disable-next-line executor/no-module-level-mutable-state -- process-wide residency of loaded apps
 const loadedApps = new Map<string, number>();
 // external: workerd refuses random values at module load, so the id of this workerd process is made on first use.
 // oxlint-disable-next-line executor/no-module-level-mutable-state -- one id per workerd process, to tell a restarted process from this one
@@ -4521,7 +4520,6 @@ const buildRefused = (message: string): BuildOutcome => ({
   error: { reason: "BuildFailed", message },
 });
 
-// oxlint-disable-next-line executor/no-module-level-mutable-state -- builds in one isolate run one at a time so their memory does not add up past the isolate's limit; Cloud builds this route per request, so the queue must outlive it. Each owner's builds wait in their own line and the owners take turns; a turn is a promise each build awaits in its own request, since a request's I/O cannot run in another's
 const waiting = new Map<string, Array<() => void>>();
 // oxlint-disable-next-line executor/no-module-level-mutable-state -- the running build's turn and when it began; a turn held past its deadline and a margin was abandoned by a request that was cancelled, and is taken back; see waiting
 let turn: { readonly holder: symbol; readonly since: number } | undefined;

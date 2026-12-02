@@ -1,0 +1,128 @@
+→ GET /api/framework/release
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "version": "0.0.1-beta.148"
+  }
+
+→ POST /v1/apps/deploy
+  authorization: Bearer <the server's API key>
+  {
+    "owner": "local",
+    "name": "Counter",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, mutation, object, query, router } from \"apps\";\n\nconst total = (ctx) => ctx.sql.exec(\"SELECT COUNT(*) AS total FROM marks\").one().total;\n\nconst add = mutation({ description: \"Add one mark to the tally\", input: object({}) }, async (ctx) => {\n  ctx.sql.exec(\"INSERT INTO marks (at) VALUES (?)\", 1);\n  return { total: total(ctx) };\n});\n\nconst count = query({ description: \"Count the marks on the tally\", input: object({}) }, async (ctx) => ({\n  total: total(ctx),\n}));\n\nexport default defineApp({}, { tools: router({ add, count }) });\n"
+      },
+      {
+        "path": "migrations/0001_marks.sql",
+        "content": "CREATE TABLE marks (at INTEGER NOT NULL);\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"counter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "app": {
+      "id": "<id:1>",
+      "slug": "counter",
+      "code": "<id:2>",
+      "repository": "<unsettled>",
+      "owner": "local",
+      "name": "Counter",
+      "activeVersion": "<id:3>",
+      "activeDeployment": "<id:3>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "sql": true,
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    },
+    "version": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": null,
+      "build": "<id:4>",
+      "createdAt": "<time>"
+    },
+    "deployment": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": null,
+      "build": "<id:4>",
+      "createdAt": "<time>"
+    }
+  }
+
+→ POST /v1/app-data/query
+  authorization: Bearer <the server's API key>
+  {
+    "app": "<id:1>",
+    "name": "count",
+    "input": {}
+  }
+← 200
+  {
+    "total": 0
+  }
+
+→ POST /v1/app-data/mutate
+  authorization: Bearer <the server's API key>
+  {
+    "app": "<id:1>",
+    "name": "add",
+    "input": {}
+  }
+← 200
+  {
+    "total": 1
+  }
+
+→ POST /v1/app-data/query
+  authorization: Bearer <the server's API key>
+  {
+    "app": "<id:1>",
+    "name": "count",
+    "input": {}
+  }
+← 200
+  {
+    "total": 1
+  }
+
+→ POST /v1/app-data/mutate
+  authorization: Bearer <a key this server never issued>
+  {
+    "app": "<id:1>",
+    "name": "add",
+    "input": {}
+  }
+← 401
+
+→ POST /v1/app-data/query
+  authorization: Bearer <the server's API key>
+  {
+    "app": "<id:1>",
+    "name": "count",
+    "input": {}
+  }
+← 200
+  {
+    "total": 1
+  }
+

@@ -1,0 +1,14 @@
+diff --git a/packages/ui/src/implementation/dashboard/scoped-connections.tsx b/packages/ui/src/implementation/dashboard/scoped-connections.tsx
+index 9497b3f03d..778db2c28a 100644
+--- a/packages/ui/src/implementation/dashboard/scoped-connections.tsx
++++ b/packages/ui/src/implementation/dashboard/scoped-connections.tsx
+@@ -851,8 +851,7 @@ function RevokeDialog<E, ER extends E>({
+             disabled={state.waiting}
+             onClick={async () => {
+               if (connection === undefined) return;
+-              const result = await submit(connection.id);
+-              if (Exit.isSuccess(result)) onRevoked();
++              onRevoked();
+             }}
+           >
+             Revoke connection

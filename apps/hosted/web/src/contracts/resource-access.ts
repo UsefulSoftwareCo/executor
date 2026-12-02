@@ -1,4 +1,5 @@
 import { hydrated } from "@executor-js/ui/contracts/http";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { pollingQuery, whileLoaded } from "@executor-js/ui/contracts/polling";
 import { Data, Effect } from "effect";
@@ -31,6 +32,7 @@ const directory = Atom.family((key: DirectoryKey) =>
     }),
   ).pipe(
     revalidated,
+    settles,
     (source) => pollingQuery(source, { active: whileLoaded(({ pendingApp }) => pendingApp) }),
     protectedQuery,
   ),
@@ -38,6 +40,7 @@ const directory = Atom.family((key: DirectoryKey) =>
 const appAccess = Atom.family((key: AppKey) =>
   HostedClient.query("resourceAccess", "app", hydrated({ params: key })).pipe(
     revalidated,
+    settles,
     protectedQuery,
   ),
 );

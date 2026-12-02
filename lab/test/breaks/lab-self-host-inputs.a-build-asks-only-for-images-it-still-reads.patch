@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/self-host/scripts/image-stages.ts b/apps/hosted/self-host/scripts/image-stages.ts
+--- a/apps/hosted/self-host/scripts/image-stages.ts
++++ b/apps/hosted/self-host/scripts/image-stages.ts
+@@ -65,7 +65,7 @@
+   const files = new Set<string>();
+   const seen = new Set<string>();
+   const visit = (name: string) => {
+-    if (seen.has(name) || given.has(name)) return;
++    if (seen.has(name)) return;
+     seen.add(name);
+     const found = stages.get(name);
+     if (found === undefined) throw new Error(`${dockerfilePath} has no stage ${name}`);

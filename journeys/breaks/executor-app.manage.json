@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "framework.release names a version the server does not run, so the agent's app does not build."
+}

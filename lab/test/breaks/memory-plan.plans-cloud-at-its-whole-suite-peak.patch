@@ -1,0 +1,12 @@
+diff --git a/ci/src/contracts/memory-plan.ts b/ci/src/contracts/memory-plan.ts
+--- a/ci/src/contracts/memory-plan.ts
++++ b/ci/src/contracts/memory-plan.ts
+@@ -20,7 +20,7 @@
+     "a Linux machine with 16 GB and 8 CPUs, peak memory in use above the idle machine, sampled every 2 s over whole runs",
+   baseMb: 1200,
+   perWorkerMb: { local: 2200, "self-host": 1300 + runtimeStorageNeeds.selfHostMb, cloud: 600 },
+-  productMb: { cloud: 11000 + runtimeStorageNeeds.cloudMb, "self-host": 900 },
++  productMb: { cloud: 5900 + runtimeStorageNeeds.cloudMb, "self-host": 900 },
+   headroom: 1.1,
+ };
+ 

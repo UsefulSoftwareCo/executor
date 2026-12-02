@@ -1,0 +1,4 @@
+{
+  "fails": "approved",
+  "why": "Approving on the page declines the call, so the agent's resume is refused instead of continuing."
+}

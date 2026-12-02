@@ -65,6 +65,7 @@ import {
   type AppChoices,
 } from "./connection-app-picker.tsx";
 import { useIncrementalList } from "./incremental-list.tsx";
+import { useSettled } from "../hooks/settle.ts";
 
 export interface ConnectionToolPickerProps {
   readonly app: App;
@@ -442,7 +443,7 @@ function ConnectionForm<E, EL extends E, ES extends E, ER extends E>({
     readonly stored: ConnectionView | undefined;
     readonly initial: ConnectionDraft;
   }) {
-  const submit = useAtomSet(save, { mode: "promiseExit" });
+  const submit = useSettled(useAtomSet(save, { mode: "promiseExit" }));
   const saving = useAtomValue(save);
   const [draft, setDraft] = useState(initial);
   const [expanded, setExpanded] = useState<AppId>();
@@ -826,7 +827,7 @@ function RevokeDialog<E, ER extends E>({
   readonly onClose: () => void;
   readonly onRevoked: () => void;
 }) {
-  const submit = useAtomSet(revoke, { mode: "promiseExit" });
+  const submit = useSettled(useAtomSet(revoke, { mode: "promiseExit" }));
   const state = useAtomValue(revoke);
   return (
     <Dialog

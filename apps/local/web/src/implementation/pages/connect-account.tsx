@@ -20,6 +20,7 @@ import { Button } from "@executor-js/ui/components/button";
 import { ConnectionLinkFailure, ProviderIcon } from "../components/common.tsx";
 import { AccountForm } from "@executor-js/ui/dashboard/account-form";
 import { LinkOAuthFields } from "./oauth-fields.tsx";
+import { useSettled, leaveDocument } from "@executor-js/ui/hooks/settle";
 
 export function ConnectAccountPage() {
   const entry = useAtomValue(connectionEntryAtom);
@@ -78,8 +79,8 @@ function ConnectionForm({
   const [state, setState] = useState(connection.state);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Cause.Cause<DashboardError>>();
-  const submit = useAtomSet(submitConnectionAtom, { mode: "promiseExit" });
-  const cancel = useAtomSet(cancelConnectionAtom, { mode: "promiseExit" });
+  const submit = useSettled(useAtomSet(submitConnectionAtom, { mode: "promiseExit" }));
+  const cancel = useSettled(useAtomSet(cancelConnectionAtom, { mode: "promiseExit" }));
   const refresh = useAtomRefresh(connectionDetailsAtom);
   if (state.status !== "pending")
     return (
@@ -196,7 +197,7 @@ function ReturnToApp({ grant }: { readonly grant: ConnectionGrant }) {
         const url = typeof body?.url === "string" ? URL.parse(body.url) : null;
         if (url === null || (url.protocol !== "https:" && url.protocol !== "http:")) return;
         setTarget(url.href);
-        window.location.assign(url.href);
+        leaveDocument((here) => here.assign(url.href));
       })
       .catch(() => undefined);
     return () => controller.abort();

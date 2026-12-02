@@ -1,0 +1,85 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "Executor home":
+    - /url: /apps
+    - text: executor
+  - navigation "Main navigation":
+    - link "Apps 2":
+      - /url: /apps
+    - link "Connections":
+      - /url: /connections
+    - link "Accounts 1":
+      - /url: /accounts
+    - link "Approvals":
+      - /url: /approvals
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - text: Development
+- main:
+  - link "Back to apps":
+    - /url: /apps
+    - text: Apps
+  - heading "Greeter overview" [level=1]:
+    - link "Greeter overview":
+      - /url: /apps/<id:1>
+      - text: Greeter
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /apps/<id:1>?view=overview
+    - link "Accounts":
+      - /url: /apps/<id:1>?view=accounts
+    - link "Tools":
+      - /url: /apps/<id:1>?view=tools
+    - link "Skills":
+      - /url: /apps/<id:1>?view=skills
+    - link "Workflows":
+      - /url: /apps/<id:1>?view=workflows
+    - link "Schedules":
+      - /url: /apps/<id:1>?view=schedules
+    - link "Webhooks":
+      - /url: /apps/<id:1>?view=webhooks
+    - link "Source":
+      - /url: /apps/<id:1>?view=source
+    - link "Versions":
+      - /url: /apps/<id:1>?view=versions
+    - link "Settings":
+      - /url: /apps/<id:1>?view=settings
+  - region "App accounts":
+    - heading "Accounts" [level=3]
+    - link "Manage":
+      - /url: /apps/<id:1>?view=accounts
+    - heading "No accounts required" [level=3]
+    - text: This app can run without a saved account.
+  - region "App tools preview":
+    - heading "Tools" [level=3]
+    - link "View all":
+      - /url: /apps/<id:1>?view=tools
+    - link "greet Greet someone by name":
+      - /url: /apps/<id:1>?view=tools
+      - paragraph: greet
+      - paragraph: Greet someone by name
+  - region "App skills preview":
+    - heading "Skills" [level=3]
+    - link "View all":
+      - /url: /apps/<id:1>?view=skills
+    - list:
+      - listitem:
+        - paragraph: greeting
+        - paragraph: How to greet someone with the Greeter app.
+  - region "App workflows preview":
+    - heading "Workflows" [level=3]
+    - link "View all":
+      - /url: /apps/<id:1>?view=workflows
+    - paragraph: This app has no workflows.
+  - region "App source":
+    - heading "Source" [level=3]
+    - link "View files":
+      - /url: /apps/<id:1>?view=source
+    - paragraph: View the files that make this app work.
+    - paragraph: Ask your agent to help make changes.
+  - status

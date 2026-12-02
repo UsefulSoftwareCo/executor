@@ -1,0 +1,44 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/executor/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/executor/apps
+    - link "Connections":
+      - /url: /org/executor/connect
+    - link "Accounts":
+      - /url: /org/executor/accounts
+    - link "Approvals":
+      - /url: /org/executor/approvals
+    - link "Groups":
+      - /url: /org/executor/groups
+    - link "Activity":
+      - /url: /org/executor/activity
+    - link "Settings":
+      - /url: /org/executor/organization
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - 'button "Organization: Lab"': Lab
+  - 'button "Account: Lab Member"': Lab Member
+- main:
+  - link "Back to apps":
+    - /url: /org/executor/apps
+    - text: Apps
+  - heading "Loading app" [level=1]
+  - navigation "App navigation":
+    - text: Overview Accounts Tools Skills Workflows Schedules Webhooks
+    - button "Source" [disabled]
+    - button "Versions" [disabled]
+    - text: Settings
+  - alert "Organization access denied":
+    - heading "Organization access denied" [level=3]
+    - paragraph: Your current membership or role does not allow this action in this organization.
+    - paragraph: Check that you’re using the right account and organization. Copy the fix prompt into your agent to investigate the missing access.
+    - button "Copy fix prompt"
+    - code: OrganizationForbidden

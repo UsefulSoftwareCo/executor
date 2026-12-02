@@ -1,0 +1,74 @@
+→ GET /api/framework/release
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "version": "0.0.1-beta.148"
+  }
+
+→ POST /v1/apps
+  authorization: Bearer <the server's API key>
+  {
+    "owner": "local",
+    "name": "Greeter",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "id": "<id:1>",
+    "slug": "greeter",
+    "code": "<id:2>",
+    "repository": "<unsettled>",
+    "owner": "local",
+    "name": "Greeter",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+
+→ GET /v1/apps/<id:1>
+  authorization: Bearer <the server's API key>
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "id": "<id:1>",
+    "slug": "greeter",
+    "code": "<id:2>",
+    "repository": "<unsettled>",
+    "owner": "local",
+    "name": "Greeter",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+
+→ GET /v1/apps/<id:3>
+  authorization: Bearer <the server's API key>
+← 404
+  {
+    "_tag": "AppNotFound",
+    "app": "<id:3>",
+    "message": "Executor could not find the requested app.",
+    "recovery": {
+      "action": "Return to Apps and open an available app.",
+      "instructions": "Check whether the app was removed or is unavailable in the current organization. Find the intended accessible app and reopen its account setup. Do not redirect the connection to a different app without the user’s choice."
+    }
+  }
+

@@ -1,0 +1,204 @@
+$ executor apps framework
+stdout:
+  {
+    "version": "0.0.1-beta.148"
+  }
+exit 0
+
+$ executor apps create --name Notebook --files <journey>/work/notebook
+stdout:
+  {
+    "id": "<id:1>",
+    "slug": "notebook",
+    "code": "<id:2>",
+    "repository": null,
+    "owner": "local",
+    "name": "Notebook",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+exit 0
+
+$ executor apps deploy --app <id:1> --files <journey>/work/notebook
+stdout:
+  {
+    "app": {
+      "id": "<id:1>",
+      "slug": "notebook",
+      "code": "<id:2>",
+      "repository": "<id:2>",
+      "owner": "local",
+      "name": "Notebook",
+      "activeVersion": "<id:3>",
+      "activeDeployment": "<id:3>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "sql": true,
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    },
+    "version": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    },
+    "deployment": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    }
+  }
+exit 0
+
+$ executor search "double a number"
+stdout:
+  {
+    "items": [
+      {
+        "path": "tools.notebook.double",
+        "description": "Double a number",
+        "input": "{ value: number, [key: string]: unknown }"
+      },
+      {
+        "path": "tools.executor.apps.commit",
+        "description": "Save a complete file list as a commit on the working branch without deploying it. Omitted files are deleted. Returns the new revision and `removed`: how many files this save deleted and the first of …",
+        "input": "({ contentType?: \"application/json\", body?: { expected: string | null, files: Array<{ path: string, content: string, encoding: \"base64\" } | { path: string, object: string, size: number } | { path: string, content: string }>, message: string, owner?: string | null } }) & { path: { app: string }, body: unknown, contentType?: \"application/json\" }"
+      },
+      {
+        "path": "tools.executor.appManagement.commit",
+        "description": "Save the complete file list as a Git commit. Omitted files are removed. Files under ui/public/ may be binary: send {path, content, encoding: \"base64\"}, or keep a listed {path, object, size} entry unc…",
+        "input": "({ contentType?: \"application/json\", body?: { expected: string, files: Array<{ path: string, content: string, encoding: \"base64\" } | { path: string, object: string, size: number } | { path: string, content: string }>, message: string } }) & { path: { app: string }, body: unknown, contentType?: \"application/json\" }"
+      },
+      {
+        "path": "tools.executor.accountConnections.get",
+        "description": "Check a connection request: pending, completed with account metadata, cancelled or expired. A pending or expired request whose latest OAuth sign-in failed has state.failure: the error the user saw, w…",
+        "input": "{ path: { connection: string }, query?: { owner?: string } }"
+      },
+      {
+        "path": "tools.notebook.record",
+        "description": "Write a note into the notebook",
+        "input": "{ message: string, [key: string]: unknown }"
+      },
+      {
+        "path": "tools.executor.accounts.check",
+        "description": "Run the provider checks of the named apps for this account, using its current credentials. Each app's check is a safe read defined in its source. Apps without a check stay unchecked. A passing check …",
+        "input": "{ contentType?: \"application/json\", body?: { apps: Array<string> } } & { path: { account: string }, query?: { owner?: string }, body: unknown, contentType?: \"application/json\" }"
+      },
+      {
+        "path": "tools.executor.apps.activate",
+        "description": "Activate a retained version in the same code lineage. Managed webhooks re-register for it, except that a manual one whose setup the version still serves keeps its callback URL and secret; calls valid…",
+        "input": "({ contentType?: \"application/json\", body?: { version?: string, deployment?: string, expectedVersion?: string | null | null, expectedDeployment?: string | null | null } }) & { path: { app: string }, query?: { owner?: string }, body: unknown, contentType?: \"application/json\" }"
+      },
+      {
+        "path": "tools.executor.appAccounts.userList",
+        "description": "List the accounts linked to this app's user requirements, oldest first per requirement, with each account's checks by this app. Each call uses the one of a plain requirement and every one of a many()…",
+        "input": "{ path: { app: string } }"
+      },
+      {
+        "path": "tools.executor.webhooks.configureSource",
+        "description": "Change a webhook source's configuration, keeping its actor. expected names the source and revision the caller read; a source changed since, being removed or replaced fails with WebhookConflict. Regis…",
+        "input": "({ contentType?: \"application/json\", body?: { expected: { id: string, actor: string | null, revision: number }, config: { [key: string]: unknown } } }) & { path: { app: string, account: string }, body: unknown, contentType?: \"application/json\" }"
+      },
+      {
+        "path": "tools.executor.accounts.update",
+        "description": "Rename a saved account or change its description. Only supplied fields change; a null description removes it. Agents read the label and description to choose between accounts. Its ID, credentials and…",
+        "input": "({ contentType?: \"application/json\", body?: { label?: string | null, description?: string | null | null } }) & { path: { account: string }, query?: { owner?: string }, body: unknown, contentType?: \"application/json\" }"
+      }
+    ],
+    "namespaces": [
+      {
+        "path": "tools.notebook",
+        "app": "Notebook"
+      },
+      {
+        "path": "tools.executor",
+        "app": "Executor",
+        "accounts": "executor: <id:6> (Local Executor)"
+      }
+    ],
+    "remaining": 23,
+    "next": {
+      "query": "double a number",
+      "offset": 10
+    },
+    "unavailableApps": []
+  }
+exit 0
+
+$ executor search --namespace notebook --limit 3
+stdout:
+  {
+    "items": [
+      {
+        "path": "tools.notebook.double",
+        "description": "Double a number",
+        "input": "{ value: number, [key: string]: unknown }"
+      },
+      {
+        "path": "tools.notebook.list",
+        "description": "List the notes in the notebook",
+        "input": "{}"
+      },
+      {
+        "path": "tools.notebook.record",
+        "description": "Write a note into the notebook",
+        "input": "{ message: string, [key: string]: unknown }"
+      }
+    ],
+    "namespaces": [
+      {
+        "path": "tools.notebook",
+        "app": "Notebook"
+      }
+    ],
+    "remaining": 1,
+    "next": {
+      "namespace": "notebook",
+      "limit": 3,
+      "offset": 3
+    },
+    "unavailableApps": []
+  }
+exit 0
+
+$ executor search --namespace notebook --limit 3 --offset 3
+stdout:
+  {
+    "items": [
+      {
+        "path": "tools.notebook.refuse",
+        "description": "Ask the notebook for something it refuses",
+        "input": "{}"
+      }
+    ],
+    "namespaces": [
+      {
+        "path": "tools.notebook",
+        "app": "Notebook"
+      }
+    ],
+    "remaining": 0,
+    "next": null,
+    "unavailableApps": []
+  }
+exit 0
+

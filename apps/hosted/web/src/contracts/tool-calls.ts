@@ -1,4 +1,5 @@
 import { hydrated } from "@executor-js/ui/contracts/http";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { AppId, type Cursor } from "@executor-js/sdk";
 import type { OrganizationReference } from "@executor-js/hosted-server/organization";
@@ -123,7 +124,7 @@ export const toolCallPageAtom = Atom.family(({ organization, ...key }: ToolCallP
     "toolCalls",
     "list",
     hydrated({ params: { organization }, query }),
-  ).pipe(revalidated, protectedQuery);
+  ).pipe(revalidated, settles, protectedQuery);
 });
 
 export const anyToolCallAtom = (organization: OrganizationReference) =>
@@ -138,5 +139,5 @@ export const toolCallFiltersAtom = Atom.family(({ organization, range }: ToolCal
     "toolCalls",
     "filters",
     hydrated({ params: { organization }, query: { range } }),
-  ).pipe(revalidated, protectedQuery),
+  ).pipe(revalidated, settles, protectedQuery),
 );

@@ -32,7 +32,6 @@ export function TraceWarnings({ warnings }: { warnings: ReadonlyArray<string> })
       ) : (
         <ul className="mt-1">
           {warnings.slice(0, PREVIEW_COUNT).map((warning, index) => (
-            // oxlint-disable-next-line react/no-array-index-key
             <li key={index} className="text-amber-400 truncate" title={warning}>
               {warning}
             </li>
@@ -59,7 +58,6 @@ function WarningList({ warnings }: { warnings: ReadonlyArray<string> }) {
   return (
     <div
       ref={scrollRef}
-      // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex
       tabIndex={0}
       role="region"
       aria-label="All trace warnings"

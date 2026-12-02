@@ -53,5 +53,7 @@
     "better-auth": "1.7.20",
     "effect": "4.1.4"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "@executor-js/lab": "workspace:*"
+  }
 }

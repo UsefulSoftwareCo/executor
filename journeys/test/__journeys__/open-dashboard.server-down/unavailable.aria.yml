@@ -1,0 +1,4 @@
+- text: executor local
+- heading "Server unavailable" [level=1]
+- paragraph: Check that your local server is running, then refresh this page.
+- button "Retry"

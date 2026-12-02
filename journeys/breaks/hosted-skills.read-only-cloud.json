@@ -1,0 +1,4 @@
+{
+  "fails": "read-only",
+  "why": "A skill the app generates opens in the editor, as if a person could change it."
+}

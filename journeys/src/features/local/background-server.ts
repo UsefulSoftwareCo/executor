@@ -1,0 +1,84 @@
+import type { Feature } from "../../contracts/feature.ts";
+import { cli, reach } from "../../implementation/build.ts";
+
+export const feature: Feature = {
+  id: "local.background-server",
+  title: "Background server",
+  summary:
+    "Start, stop, inspect and configure the background Executor that local clients, agents and the dashboard share.",
+  reaches: [
+    reach(
+      "cli",
+      ["Run executor service start, stop, restart or status"],
+      [
+        cli("executor service"),
+        cli("executor service start"),
+        cli("executor service stop"),
+        cli("executor service restart"),
+        cli("executor service status"),
+      ],
+    ),
+    reach(
+      "cli",
+      ["Run executor service get, set or unset with a setting: port, env or disabled"],
+      [cli("executor service get"), cli("executor service set"), cli("executor service unset")],
+    ),
+    reach(
+      "cli",
+      ["Run executor serve to run in the foreground without opening a browser"],
+      [cli("executor serve")],
+    ),
+    reach("desktop", ["File", "Server port…"]),
+  ],
+  behaviors: [
+    {
+      id: "start-prints-url",
+      outcome: "works",
+      observed:
+        "executor service start starts the background server, or confirms that it runs, and prints its URL.",
+      proof: "executor service status then prints the same URL, the version and the process.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "stop-and-restart",
+      outcome: "works",
+      observed: "executor service stop stops the background server and restart starts it again.",
+      proof: "executor service status prints stopped after stop, and a URL again after restart.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "setting-change-restarts",
+      outcome: "works",
+      observed:
+        "Setting or removing port, env or disabled stops the background server so that it restarts with the change.",
+      proof:
+        "executor service get prints the new value, and the next start listens on the new port.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "invalid-setting-is-refused",
+      outcome: "refuses",
+      observed:
+        "An unknown setting name or an invalid value is refused with a message naming the problem.",
+      proof: "executor service get still prints the previous settings.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "serve-in-foreground",
+      outcome: "works",
+      observed:
+        "executor serve runs Executor in the terminal without opening a browser until it is stopped.",
+      proof:
+        "The dashboard and the MCP endpoint answer while the command runs, and stop when it ends.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "desktop-changes-port",
+      outcome: "works",
+      observed:
+        "File › Server port… in the desktop app changes the port the local server listens on.",
+      proof: "After the change, File › Open in browser opens the dashboard on the new port.",
+      surfaces: ["desktop"],
+    },
+  ],
+};

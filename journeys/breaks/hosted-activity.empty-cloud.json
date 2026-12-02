@@ -1,0 +1,4 @@
+{
+  "fails": "empty",
+  "why": "Activity with no calls says it is still loading instead of offering to connect an agent."
+}

@@ -1,0 +1,206 @@
+$ executor apps framework
+stdout:
+  {
+    "version": "0.0.1-beta.148"
+  }
+exit 0
+
+$ executor apps create --name Greeter --files <journey>/work/greeter
+stdout:
+  {
+    "id": "<id:1>",
+    "slug": "greeter",
+    "code": "<id:2>",
+    "repository": null,
+    "owner": "local",
+    "name": "Greeter",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+exit 0
+
+$ executor apps deploy --app <id:1> --files <journey>/work/greeter
+stdout:
+  {
+    "app": {
+      "id": "<id:1>",
+      "slug": "greeter",
+      "code": "<id:2>",
+      "repository": "<id:2>",
+      "owner": "local",
+      "name": "Greeter",
+      "activeVersion": "<id:3>",
+      "activeDeployment": "<id:3>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    },
+    "version": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    },
+    "deployment": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    }
+  }
+exit 0
+
+$ executor apps deploy --app <id:1> --files <journey>/work/broken --message "Break the build"
+stdout:
+  {
+    "error": {
+      "code": "VersionBuildFailed",
+      "status": 422,
+      "message": "App build failed at the declaration stage: ReferenceError: missingTool is not defined\n    at index.ts:3:55",
+      "details": {
+        "owner": "local",
+        "name": "Greeter",
+        "reason": "App build failed",
+        "stage": "declaration",
+        "location": {
+          "file": "index.ts",
+          "line": 3,
+          "column": 55
+        }
+      }
+    }
+  }
+stderr:
+  Error: App build failed at the declaration stage: ReferenceError: missingTool is not defined
+      at index.ts:3:55
+  Code: VersionBuildFailed (HTTP 422)
+exit 1
+
+$ executor apps list
+(listed in the product's own order; shown sorted by slug)
+(repository is set some time after the command that changed it returns; shown as <unsettled>)
+stdout:
+  [
+    {
+      "id": "<id:6>",
+      "slug": "executor",
+      "code": "<id:7>",
+      "repository": "<unsettled>",
+      "owner": "executor-local",
+      "name": "Executor",
+      "activeVersion": "<id:8>",
+      "activeDeployment": "<id:8>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "accounts": {
+          "executor": {
+            "scope": "user",
+            "provider": "<id:9>",
+            "definition": {
+              "name": "Executor",
+              "auth": {
+                "apiKey": {
+                  "type": "secrets",
+                  "label": "API key",
+                  "fields": {
+                    "type": "object",
+                    "properties": {
+                      "baseUrl": {
+                        "type": "string"
+                      },
+                      "apiKey": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "baseUrl",
+                      "apiKey"
+                    ],
+                    "additionalProperties": true,
+                    "$defs": {},
+                    "$schema": "https://json-schema.org/draft/2020-12/schema"
+                  }
+                }
+              }
+            },
+            "cardinality": "one"
+          }
+        }
+      },
+      "createdAt": "<time>"
+    },
+    {
+      "id": "<id:1>",
+      "slug": "greeter",
+      "code": "<id:2>",
+      "repository": "<unsettled>",
+      "owner": "local",
+      "name": "Greeter",
+      "activeVersion": "<id:3>",
+      "activeDeployment": "<id:3>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    }
+  ]
+exit 0
+
+$ executor call greeter.greet --input "{\"name\":\"Ada\"}"
+stdout:
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": {
+        "path": "tools.greeter.greet",
+        "ok": true,
+        "value": {
+          "greeting": "Hello, Ada!"
+        }
+      },
+      "toolCalls": [
+        {
+          "name": "tools.greeter.greet",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+exit 0
+

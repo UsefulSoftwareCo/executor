@@ -207,6 +207,29 @@ export const migrateSetupSkipAssignments = Effect.gen(function* () {
   )`;
 }).pipe(Effect.mapError(migrationFailed("product")));
 
+export const cloudMigrations = Effect.gen(function* () {
+  const registry = yield* makeRegistryStorage(yield* organizationPublishers);
+  yield* registry.migrate.pipe(Effect.mapError(migrationFailed("product")));
+  yield* migrateProductSteps("private_cloud_migrations", {
+    "1_baseline": migrateOnboarding.pipe(Effect.andThen(migrateWelcomeEmails)),
+    "2_billing_seats": migrateBillingSeats,
+    "3_app_domain_records": migrateAppDomainRecords,
+    "4_organization_removal_starts": migrateOrganizationRemovalStarts,
+    "5_v1_import_map": migrateV1ImportMap,
+    "6_setup_assignments": migrateSetupAssignments,
+    "7_v1_import_orgs": migrateV1ImportOrgs,
+    "8_v1_session_handoffs": migrateV1SessionHandoffs,
+    "9_v1_import_allowed": migrateV1ImportAllowed,
+    "10_setup_skip_assignments": migrateSetupSkipAssignments,
+    "11_v1_import_billing": migrateV1ImportBilling,
+    "12_v1_import_displacement": migrateV1ImportDisplacement,
+    "13_v1_import_into": migrateV1ImportInto,
+    "14_v1_import_into_integrations": migrateV1ImportIntoIntegrations,
+    "15_v1_legacy_urls": migrateV1LegacyUrls,
+    "16_v1_captured_api_keys": migrateV1CapturedApiKeys,
+  });
+});
+
 export const migrateCloudDatabaseFor = (place: { readonly development: boolean }) =>
   Effect.scoped(
     Effect.gen(function* () {
@@ -216,28 +239,6 @@ export const migrateCloudDatabaseFor = (place: { readonly development: boolean }
       types.register(2205, {
         decode: (bytes) => PgTypes.decode(bytes, PgTypes.OID.oid, 1),
         encode: (value) => PgTypes.encode(value, PgTypes.OID.oid),
-      });
-      const cloudMigrations = Effect.gen(function* () {
-        const registry = yield* makeRegistryStorage(yield* organizationPublishers);
-        yield* registry.migrate.pipe(Effect.mapError(migrationFailed("product")));
-        yield* migrateProductSteps("private_cloud_migrations", {
-          "1_baseline": migrateOnboarding.pipe(Effect.andThen(migrateWelcomeEmails)),
-          "2_billing_seats": migrateBillingSeats,
-          "3_app_domain_records": migrateAppDomainRecords,
-          "4_organization_removal_starts": migrateOrganizationRemovalStarts,
-          "5_v1_import_map": migrateV1ImportMap,
-          "6_setup_assignments": migrateSetupAssignments,
-          "7_v1_import_orgs": migrateV1ImportOrgs,
-          "8_v1_session_handoffs": migrateV1SessionHandoffs,
-          "9_v1_import_allowed": migrateV1ImportAllowed,
-          "10_setup_skip_assignments": migrateSetupSkipAssignments,
-          "11_v1_import_billing": migrateV1ImportBilling,
-          "12_v1_import_displacement": migrateV1ImportDisplacement,
-          "13_v1_import_into": migrateV1ImportInto,
-          "14_v1_import_into_integrations": migrateV1ImportIntoIntegrations,
-          "15_v1_legacy_urls": migrateV1LegacyUrls,
-          "16_v1_captured_api_keys": migrateV1CapturedApiKeys,
-        });
       });
       yield* migrateHostedDatabase(setup.options, cloudMigrations).pipe(
         Effect.andThen(appsPlatform ? migrateAppsHost : Effect.void),

@@ -11,15 +11,23 @@ const withBuild = (build: string) => (response: HttpServerResponse.HttpServerRes
   });
 };
 
-export const layerBuildHeader = HttpRouter.middleware(
-  Effect.map(
-    Config.String("EXECUTOR_BUILD_VERSION").pipe(Config.option, Effect.orDie),
-    (build) =>
-      <E, R>(response: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
-        Option.match(build, {
-          onNone: () => response,
-          onSome: (build) => Effect.map(response, withBuild(build)),
-        }),
-  ),
-  { global: true },
+const buildHeaderFrom = (source: Effect.Effect<Option.Option<string>>) =>
+  HttpRouter.middleware(
+    Effect.map(
+      source,
+      (build) =>
+        <E, R>(response: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
+          Option.match(build, {
+            onNone: () => response,
+            onSome: (build) => Effect.map(response, withBuild(build)),
+          }),
+    ),
+    { global: true },
+  );
+
+export const layerBuildHeader = buildHeaderFrom(
+  Config.String("EXECUTOR_BUILD_VERSION").pipe(Config.option, Effect.orDie),
 );
+
+export const layerFixedBuildHeader = (build: string) =>
+  buildHeaderFrom(Effect.succeed(Option.some(build)));

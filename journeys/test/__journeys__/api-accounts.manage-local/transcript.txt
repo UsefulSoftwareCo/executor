@@ -1,0 +1,209 @@
+→ GET /api/framework/release
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "version": "0.0.1-beta.148"
+  }
+
+→ POST /v1/apps/deploy
+  authorization: Bearer <the server's API key>
+  {
+    "owner": "local",
+    "name": "Ledger",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import {\n  defineApp,\n  defineProvider,\n  mutation,\n  number,\n  object,\n  ProviderError,\n  query,\n  router,\n  secrets,\n  string,\n  userInterval,\n  workflow,\n} from \"apps\";\nimport { always } from \"apps/operations/approval\";\n\nconst service = defineProvider({\n  name: \"Notebook service\",\n  auth: {\n    token: secrets({\n      label: \"Notebook token\",\n      guide: \"Ask the notebook's keeper for a token. Tokens that start with good are accepted.\",\n      fields: object({ token: string({ description: \"The token the keeper gave you\" }) }),\n    }),\n  },\n  health: async ({ account }) => {\n    if (!String(account.fields.token).startsWith(\"good\"))\n      throw new ProviderError({ reason: \"unauthorized\", status: 401 });\n  },\n});\n\nconst requirements = { user: { accounts: { notebook: service } } };\n\nconst list = query(\n  { description: \"List the notes in the notebook\", input: object({}) },\n  async (ctx) => ctx.sql.exec(\"SELECT message FROM notes ORDER BY created_at, message\").toArray(),\n);\n\nconst record = mutation(\n  { description: \"Write a note into the notebook\", input: object({ message: string({ description: \"The note\" }) }), approval: always() },\n  async (ctx, input) => {\n    ctx.sql.exec(\"INSERT INTO notes (message, created_at) VALUES (?, ?)\", input.message, Date.now());\n    return { saved: input.message };\n  },\n);\n\nconst double = query(\n  { description: \"Double a number\", input: object({ value: number({ description: \"The number\" }) }) },\n  async (_ctx, input) => ({ value: input.value * 2 }),\n);\n\nconst refuse = query(\n  { description: \"Ask the notebook for something it refuses\", input: object({}) },\n  async () => {\n    throw new Error(\"The notebook is closed today.\");\n  },\n);\n\nconst tally = workflow(\n  { input: object({ count: number({ description: \"How many to tally\" }) }) },\n  async (_ctx, input) => ({ tallied: input.count }),\n);\n\nconst wait = workflow({ input: object({}) }, async (ctx) => {\n  await ctx.step.sleep(\"wait a day\", \"1 day\");\n  return { waited: true };\n});\n\nexport default defineApp(requirements, {\n  tools: router({ list, record, double, refuse }),\n  schedules: {\n    heartbeat: userInterval({ minutes: 5 }, record, { message: \"Heartbeat\" }),\n  },\n  workflows: { tally, wait },\n});\n"
+      },
+      {
+        "path": "migrations/0001_notes.sql",
+        "content": "CREATE TABLE notes (message TEXT NOT NULL, created_at INTEGER NOT NULL);\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"notebook\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "app": {
+      "id": "<id:1>",
+      "slug": "ledger",
+      "code": "<id:2>",
+      "repository": "<unsettled>",
+      "owner": "local",
+      "name": "Ledger",
+      "activeVersion": "<id:3>",
+      "activeDeployment": "<id:3>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "sql": true,
+        "accounts": {
+          "notebook": {
+            "scope": "user",
+            "provider": "<id:4>",
+            "definition": {
+              "name": "Notebook service",
+              "auth": {
+                "token": "<redacted>"
+              }
+            },
+            "cardinality": "one",
+            "health": true
+          }
+        }
+      },
+      "createdAt": "<time>"
+    },
+    "version": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": null,
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    },
+    "deployment": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": null,
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    }
+  }
+
+→ POST /account-connect/api/apps/<id:1>/accounts/user/notebook/connections
+  authorization: Bearer <the server's API key>
+  {}
+← 200
+(url is shown as <redacted>: it carries the connection form's one-time token)
+  {
+    "connection": "<id:6>",
+    "url": "<redacted>",
+    "expiresAt": "<time>"
+  }
+
+→ POST /v1/account-connections/submit
+  authorization: Bearer <the server's API key>
+  {
+    "connection": "<id:6>",
+    "method": "token",
+    "fields": {
+      "token": "<redacted>"
+    },
+    "label": "Pantry"
+  }
+← 200
+  {
+    "id": "<id:7>",
+    "provider": "<id:4>",
+    "method": "token",
+    "label": "Pantry",
+    "description": null,
+    "owner": "local",
+    "createdAt": "<time>"
+  }
+
+→ PATCH /v1/accounts/<id:7>
+  authorization: Bearer <the server's API key>
+  {
+    "label": "Kitchen notebook"
+  }
+← 200
+  {
+    "id": "<id:7>",
+    "provider": "<id:4>",
+    "method": "token",
+    "label": "Kitchen notebook",
+    "description": null,
+    "owner": "local",
+    "createdAt": "<time>"
+  }
+
+→ GET /v1/accounts/<id:7>
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "id": "<id:7>",
+    "provider": "<id:4>",
+    "method": "token",
+    "label": "Kitchen notebook",
+    "description": null,
+    "owner": "local",
+    "createdAt": "<time>"
+  }
+
+→ POST /v1/accounts/<id:7>/health
+  authorization: Bearer <the server's API key>
+  {
+    "apps": [
+      "<id:1>"
+    ]
+  }
+← 200
+  {
+    "account": "<id:7>",
+    "info": null,
+    "infoCheckedAt": null,
+    "apps": [
+      {
+        "app": "<id:1>",
+        "checkable": true,
+        "check": {
+          "status": "healthy",
+          "checkedAt": "<time>",
+          "current": true
+        }
+      }
+    ]
+  }
+
+→ DELETE /v1/accounts/<id:7>
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "account": "<id:7>"
+  }
+
+→ GET /v1/accounts/<id:7>
+  authorization: Bearer <the server's API key>
+← 404
+  {
+    "_tag": "AccountNotFound",
+    "account": "<id:7>",
+    "message": "The requested account could not be found.",
+    "recovery": {
+      "action": "Close this form and select an available account, or start a new connection.",
+      "instructions": "Inspect the current app’s account selection and check whether the intended account still exists and is accessible. Guide selection of an available account or creation of a new connection. Do not silently substitute a different account."
+    }
+  }
+
+→ GET /v1/accounts?owner=executor-local
+  authorization: Bearer <the server's API key>
+← 200
+  [
+    {
+      "id": "<id:9>",
+      "provider": "<id:10>",
+      "method": "apiKey",
+      "label": "Local Executor",
+      "description": null,
+      "owner": "executor-local",
+      "createdAt": "<time>"
+    }
+  ]
+
+→ DELETE /v1/accounts/<id:9>
+  authorization: Bearer <the server's API key>
+← 403
+

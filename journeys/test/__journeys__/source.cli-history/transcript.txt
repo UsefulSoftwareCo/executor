@@ -1,0 +1,133 @@
+$ executor apps framework
+stdout:
+  {
+    "version": "0.0.1-beta.148"
+  }
+exit 0
+
+$ executor apps create --name Greeter --files <journey>/work/greeter
+stdout:
+  {
+    "id": "<id:1>",
+    "slug": "greeter",
+    "code": "<id:2>",
+    "repository": null,
+    "owner": "local",
+    "name": "Greeter",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+exit 0
+
+$ executor apps deploy --app <id:1> --files <journey>/work/greeter
+stdout:
+  {
+    "app": {
+      "id": "<id:1>",
+      "slug": "greeter",
+      "code": "<id:2>",
+      "repository": "<id:2>",
+      "owner": "local",
+      "name": "Greeter",
+      "activeVersion": "<id:3>",
+      "activeDeployment": "<id:3>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    },
+    "version": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    },
+    "deployment": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    }
+  }
+exit 0
+
+$ executor apps source --app <id:1>
+stdout:
+  {
+    "revision": {
+      "code": "<id:2>",
+      "commit": "<id:4>"
+    },
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ],
+    "namespace": null,
+    "gitPath": "/git/local/greeter.git",
+    "gitUrl": "http://<loopback>/git/local/greeter.git",
+    "canEdit": true,
+    "publication": null
+  }
+exit 0
+
+$ executor apps commit --app <id:1> --files <journey>/work/with-skill --expected <id:4> --message "Add the greeting skill"
+stdout:
+  {
+    "revision": {
+      "code": "<id:2>",
+      "commit": "<id:6>"
+    },
+    "removed": {
+      "count": 0,
+      "paths": []
+    }
+  }
+exit 0
+
+$ executor apps history --app <id:1>
+stdout:
+  [
+    {
+      "commit": "<id:6>",
+      "author": "Executor",
+      "message": "Add the greeting skill",
+      "timestamp": "<time>"
+    },
+    {
+      "commit": "<id:4>",
+      "author": "Executor",
+      "message": "Deploy",
+      "timestamp": "<time>"
+    },
+    {
+      "commit": "<id:7>",
+      "author": "Executor",
+      "message": "Create app",
+      "timestamp": "<time>"
+    }
+  ]
+exit 0
+

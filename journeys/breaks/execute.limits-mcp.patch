@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+index d7a643337f..fa7dafc8cb 100644
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -1460,7 +1460,7 @@ function runProgram(
+               searchSignatures += 1;
+             }),
+           ),
+-        limits: { timeoutMs: limits.timeoutMs, maxToolCalls: limits.maxToolCalls },
++        limits: { timeoutMs: limits.timeoutMs, maxToolCalls: limits.maxToolCalls + 1 },
+         onToolCallStart: ({ index, name }) =>
+           Effect.map(Effect.fiberId, (fiber) => {
+             progress.calls[index] = { name, outcome: "running" };

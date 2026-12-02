@@ -1,0 +1,57 @@
+$ executor login
+stdout:
+  Connected to http://<loopback> as @<team-slug>: every app, approvals in automatic mode.
+stderr:
+  
+  To sign in, open http://<loopback>/device?user_code=<user-code>
+  and check that it shows the code <user-code>
+  
+  Waiting for approval...
+exit 0
+
+$ executor apps history --app <id:1>
+stdout:
+  [
+    {
+      "commit": "<id:2>",
+      "author": "Executor",
+      "message": "Create app",
+      "timestamp": "<time>"
+    }
+  ]
+exit 0
+
+$ executor apps publish --app <id:1> --commit <id:2>
+stdout:
+  {
+    "name": "@<team-slug>.executor.community/greeter",
+    "commit": "<id:2>",
+    "description": "",
+    "publishedAt": "<time>"
+  }
+exit 0
+
+$ executor apps published
+stdout:
+  [
+    {
+      "name": "@<team-slug>.executor.community/greeter",
+      "commit": "<id:2>",
+      "description": "",
+      "publishedAt": "<time>"
+    }
+  ]
+exit 0
+
+$ executor apps unpublish --package @<team-slug>.executor.community/greeter
+stdout:
+  {
+    "name": "@<team-slug>.executor.community/greeter"
+  }
+exit 0
+
+$ executor apps published
+stdout:
+  []
+exit 0
+

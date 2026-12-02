@@ -1,0 +1,72 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "Executor home":
+    - /url: /apps
+    - text: executor
+  - navigation "Main navigation":
+    - link "Apps 3":
+      - /url: /apps
+    - link "Connections":
+      - /url: /connections
+    - link "Accounts 1":
+      - /url: /accounts
+    - link "Approvals":
+      - /url: /approvals
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - text: Development
+- main:
+  - link "Back to apps":
+    - /url: /apps
+    - text: Apps
+  - heading "Greeter copy overview" [level=1]:
+    - link "Greeter copy overview":
+      - /url: /apps/<id:6>
+      - text: Greeter copy
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /apps/<id:6>?view=overview
+    - link "Accounts":
+      - /url: /apps/<id:6>?view=accounts
+    - link "Tools":
+      - /url: /apps/<id:6>?view=tools
+    - link "Skills":
+      - /url: /apps/<id:6>?view=skills
+    - link "Workflows":
+      - /url: /apps/<id:6>?view=workflows
+    - link "Schedules":
+      - /url: /apps/<id:6>?view=schedules
+    - link "Webhooks":
+      - /url: /apps/<id:6>?view=webhooks
+    - link "Source":
+      - /url: /apps/<id:6>?view=source
+    - link "Versions":
+      - /url: /apps/<id:6>?view=versions
+    - link "Settings":
+      - /url: /apps/<id:6>?view=settings
+  - region "App name":
+    - heading "App name" [level=3]
+    - paragraph: Greeter copy
+    - button "Rename"
+  - region "Copied from":
+    - heading "Copied from" [level=3]
+    - paragraph: Greeter
+    - paragraph:
+      - text: Source
+      - code: <id:8>
+    - paragraph: This app is an independent copy. Changes to the original do not update it.
+  - region "Copy app":
+    - heading "Make a copy" [level=3]
+    - paragraph: Create an independent app with its own code and data.
+    - button "Make a copy"
+  - region "Delete app":
+    - heading "Delete app" [level=3]
+    - paragraph: Remove this app and its saved data. Connected accounts and other copies are kept.
+    - link "Delete app":
+      - /url: /apps/<id:6>/delete
+  - status

@@ -18,6 +18,8 @@ import {
   telemetryBindings,
 } from "./infrastructure/telemetry.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
+import { identityBindings } from "./infrastructure/release.ts";
+import { workerCode } from "./infrastructure/deploy-bundles.ts";
 
 const mcpSession = Effect.gen(function* () {
   const executor = yield* cloudServingProduct(yield* appDataSupervisors);
@@ -38,8 +40,11 @@ export default McpServer.make(
   Effect.gen(function* () {
     if (globalThis.__ALCHEMY_RUNTIME__) return { main: import.meta.url };
     return {
-      main: import.meta.url,
-      build: workerBuild("mcp-server", { localTestHooks: (yield* AlchemyContext).dev }),
+      ...(yield* workerCode(
+        "McpServer",
+        import.meta.url,
+        workerBuild("mcp-server", { localTestHooks: (yield* AlchemyContext).dev }),
+      )),
       ...(yield* cloudObservability),
       workersDev: false,
       compatibility: {
@@ -52,13 +57,14 @@ export default McpServer.make(
         ],
       },
       env: {
-        ...(yield* postHogBindings).env,
+        ...(yield* postHogBindings("McpServer")).env,
         AppWorkflows: Cloudflare.Workflow("AppWorkflows", {
           className: "AppWorkflows",
           scriptName: (yield* Api).workerName,
         }),
-        ...(yield* telemetryBindings),
-        ...(yield* sentryBindings).env,
+        ...(yield* telemetryBindings("McpServer")),
+        ...(yield* sentryBindings("McpServer")).env,
+        ...(yield* identityBindings("McpServer")),
       },
     };
   }),

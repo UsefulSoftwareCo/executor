@@ -1,4 +1,5 @@
 import { hydrated } from "@executor-js/ui/contracts/http";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { acknowledge, acknowledgedQuery } from "@executor-js/ui/contracts/mutations";
 import { Data, Effect, type Redacted } from "effect";
@@ -12,6 +13,7 @@ import { groupsAtom } from "./groups.ts";
 export const oauthClientsAtom = Atom.family((organization: OrganizationReference) =>
   HostedClient.query("oauthClients", "list", hydrated({ params: { organization } })).pipe(
     revalidated,
+    settles,
     acknowledgedQuery,
   ),
 );

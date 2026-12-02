@@ -1,0 +1,4 @@
+{
+  "fails": "choose-name",
+  "why": "A taken name is reported as a plain failure, so the person is never asked to choose another name."
+}

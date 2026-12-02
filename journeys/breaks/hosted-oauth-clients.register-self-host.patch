@@ -1,0 +1,15 @@
+diff --git a/packages/ui/src/implementation/dashboard/oauth-fields.tsx b/packages/ui/src/implementation/dashboard/oauth-fields.tsx
+index ef639f0325..378b13ae22 100644
+--- a/packages/ui/src/implementation/dashboard/oauth-fields.tsx
++++ b/packages/ui/src/implementation/dashboard/oauth-fields.tsx
+@@ -93,9 +93,9 @@ const clientChoices = (
+   if (options.grant === "client_credentials") return [...current, { kind: "manual" }];
+   return [
+     ...current,
++    { kind: "manual" },
+     ...options.clients.map((client) => ({ kind: "registered" as const, id: client.id })),
+     ...(options.mode === "automatic" ? [{ kind: "automatic" as const }] : []),
+-    { kind: "manual" },
+   ];
+ };
+ 

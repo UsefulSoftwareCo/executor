@@ -1,0 +1,178 @@
+# The 4 typed endpoints of the webhookSetup API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+DELETE /webhook-setup/api/:app/:subscription  200 Success
+DELETE /webhook-setup/api/:app/:subscription  200 application/json.actor: string (minLength 1) | null
+DELETE /webhook-setup/api/:app/:subscription  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+DELETE /webhook-setup/api/:app/:subscription  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+DELETE /webhook-setup/api/:app/:subscription  200 application/json.callbackUrl: string
+DELETE /webhook-setup/api/:app/:subscription  200 application/json.createdAt: string
+DELETE /webhook-setup/api/:app/:subscription  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+DELETE /webhook-setup/api/:app/:subscription  200 application/json.failure: "register" | "unregister" | null
+DELETE /webhook-setup/api/:app/:subscription  200 application/json.id: string (pattern "^whk_[\\s\\S]+$")
+DELETE /webhook-setup/api/:app/:subscription  200 application/json.key: string (minLength 1)
+DELETE /webhook-setup/api/:app/:subscription  200 application/json.name: string (minLength 1)
+DELETE /webhook-setup/api/:app/:subscription  200 application/json.owner: string (minLength 1)
+DELETE /webhook-setup/api/:app/:subscription  200 application/json.sourceAccount: string (pattern "^acc_", minLength 3)
+DELETE /webhook-setup/api/:app/:subscription  200 application/json.status: "pending" | "setup-required" | "active" | "stopping" | "disabled" | "stopped"
+DELETE /webhook-setup/api/:app/:subscription  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+DELETE /webhook-setup/api/:app/:subscription  200 application/json: closed object
+DELETE /webhook-setup/api/:app/:subscription  api middleware executor/RequestRejection
+DELETE /webhook-setup/api/:app/:subscription  api middleware local/WebhookSetupAccess
+DELETE /webhook-setup/api/:app/:subscription  endpoint webhookSetup.remove
+DELETE /webhook-setup/api/:app/:subscription  error 400: AccountChoiceUnsupported | RequestInvalid
+DELETE /webhook-setup/api/:app/:subscription  error 401: DashboardUnauthorized
+DELETE /webhook-setup/api/:app/:subscription  error 403: AuthForbidden
+DELETE /webhook-setup/api/:app/:subscription  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+DELETE /webhook-setup/api/:app/:subscription  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+DELETE /webhook-setup/api/:app/:subscription  error 422: AccountSelectionInvalid | WebhookFailed
+DELETE /webhook-setup/api/:app/:subscription  error 500: CredentialsError | StorageError
+DELETE /webhook-setup/api/:app/:subscription  error 502: AppProviderFailed | OAuthRenewalFailed
+DELETE /webhook-setup/api/:app/:subscription  error 503: AuthStorageError
+DELETE /webhook-setup/api/:app/:subscription  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+DELETE /webhook-setup/api/:app/:subscription  path app: string (pattern "^app_[\\s\\S]+$")
+DELETE /webhook-setup/api/:app/:subscription  path subscription: string (pattern "^whk_[\\s\\S]+$")
+GET /webhook-setup/api/:app/:subscription  200 Success
+GET /webhook-setup/api/:app/:subscription  200 application/json: closed object | closed object | closed object
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.instructions: string
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.revision: string
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.signingSecret: closed object | closed object
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.signingSecret|1.source: "executor"
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.signingSecret|1.value: string (minLength 1)
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.signingSecret|1: closed object
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.signingSecret|2.source: "provider"
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.signingSecret|2: closed object
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.stateSchema: object
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.step: "configure"
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.subscription.actor: string (minLength 1) | null
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.subscription.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.subscription.app: string (pattern "^app_[\\s\\S]+$")
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.subscription.callbackUrl: string
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.subscription.createdAt: string
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.subscription.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.subscription.failure: "register" | "unregister" | null
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.subscription.id: string (pattern "^whk_[\\s\\S]+$")
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.subscription.key: string (minLength 1)
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.subscription.name: string (minLength 1)
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.subscription.owner: string (minLength 1)
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.subscription.sourceAccount: string (pattern "^acc_", minLength 3)
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.subscription.status: "pending" | "setup-required" | "active" | "stopping" | "disabled" | "stopped"
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.subscription.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /webhook-setup/api/:app/:subscription  200 application/json|1.subscription: closed object
+GET /webhook-setup/api/:app/:subscription  200 application/json|1: closed object
+GET /webhook-setup/api/:app/:subscription  200 application/json|2.instructions: string
+GET /webhook-setup/api/:app/:subscription  200 application/json|2.step: "remove"
+GET /webhook-setup/api/:app/:subscription  200 application/json|2.subscription.actor: string (minLength 1) | null
+GET /webhook-setup/api/:app/:subscription  200 application/json|2.subscription.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /webhook-setup/api/:app/:subscription  200 application/json|2.subscription.app: string (pattern "^app_[\\s\\S]+$")
+GET /webhook-setup/api/:app/:subscription  200 application/json|2.subscription.callbackUrl: string
+GET /webhook-setup/api/:app/:subscription  200 application/json|2.subscription.createdAt: string
+GET /webhook-setup/api/:app/:subscription  200 application/json|2.subscription.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /webhook-setup/api/:app/:subscription  200 application/json|2.subscription.failure: "register" | "unregister" | null
+GET /webhook-setup/api/:app/:subscription  200 application/json|2.subscription.id: string (pattern "^whk_[\\s\\S]+$")
+GET /webhook-setup/api/:app/:subscription  200 application/json|2.subscription.key: string (minLength 1)
+GET /webhook-setup/api/:app/:subscription  200 application/json|2.subscription.name: string (minLength 1)
+GET /webhook-setup/api/:app/:subscription  200 application/json|2.subscription.owner: string (minLength 1)
+GET /webhook-setup/api/:app/:subscription  200 application/json|2.subscription.sourceAccount: string (pattern "^acc_", minLength 3)
+GET /webhook-setup/api/:app/:subscription  200 application/json|2.subscription.status: "pending" | "setup-required" | "active" | "stopping" | "disabled" | "stopped"
+GET /webhook-setup/api/:app/:subscription  200 application/json|2.subscription.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /webhook-setup/api/:app/:subscription  200 application/json|2.subscription: closed object
+GET /webhook-setup/api/:app/:subscription  200 application/json|2: closed object
+GET /webhook-setup/api/:app/:subscription  200 application/json|3.step: "done"
+GET /webhook-setup/api/:app/:subscription  200 application/json|3.subscription.actor: string (minLength 1) | null
+GET /webhook-setup/api/:app/:subscription  200 application/json|3.subscription.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /webhook-setup/api/:app/:subscription  200 application/json|3.subscription.app: string (pattern "^app_[\\s\\S]+$")
+GET /webhook-setup/api/:app/:subscription  200 application/json|3.subscription.callbackUrl: string
+GET /webhook-setup/api/:app/:subscription  200 application/json|3.subscription.createdAt: string
+GET /webhook-setup/api/:app/:subscription  200 application/json|3.subscription.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /webhook-setup/api/:app/:subscription  200 application/json|3.subscription.failure: "register" | "unregister" | null
+GET /webhook-setup/api/:app/:subscription  200 application/json|3.subscription.id: string (pattern "^whk_[\\s\\S]+$")
+GET /webhook-setup/api/:app/:subscription  200 application/json|3.subscription.key: string (minLength 1)
+GET /webhook-setup/api/:app/:subscription  200 application/json|3.subscription.name: string (minLength 1)
+GET /webhook-setup/api/:app/:subscription  200 application/json|3.subscription.owner: string (minLength 1)
+GET /webhook-setup/api/:app/:subscription  200 application/json|3.subscription.sourceAccount: string (pattern "^acc_", minLength 3)
+GET /webhook-setup/api/:app/:subscription  200 application/json|3.subscription.status: "pending" | "setup-required" | "active" | "stopping" | "disabled" | "stopped"
+GET /webhook-setup/api/:app/:subscription  200 application/json|3.subscription.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /webhook-setup/api/:app/:subscription  200 application/json|3.subscription: closed object
+GET /webhook-setup/api/:app/:subscription  200 application/json|3: closed object
+GET /webhook-setup/api/:app/:subscription  api middleware executor/RequestRejection
+GET /webhook-setup/api/:app/:subscription  api middleware local/WebhookSetupAccess
+GET /webhook-setup/api/:app/:subscription  endpoint webhookSetup.read
+GET /webhook-setup/api/:app/:subscription  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /webhook-setup/api/:app/:subscription  error 401: DashboardUnauthorized
+GET /webhook-setup/api/:app/:subscription  error 403: AuthForbidden
+GET /webhook-setup/api/:app/:subscription  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+GET /webhook-setup/api/:app/:subscription  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+GET /webhook-setup/api/:app/:subscription  error 422: AccountSelectionInvalid | WebhookFailed
+GET /webhook-setup/api/:app/:subscription  error 500: CredentialsError | StorageError
+GET /webhook-setup/api/:app/:subscription  error 502: AppProviderFailed | OAuthRenewalFailed
+GET /webhook-setup/api/:app/:subscription  error 503: AuthStorageError
+GET /webhook-setup/api/:app/:subscription  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /webhook-setup/api/:app/:subscription  path app: string (pattern "^app_[\\s\\S]+$")
+GET /webhook-setup/api/:app/:subscription  path subscription: string (pattern "^whk_[\\s\\S]+$")
+POST /webhook-setup/api/:app/:subscription  200 Success
+POST /webhook-setup/api/:app/:subscription  200 application/json.actor: string (minLength 1) | null
+POST /webhook-setup/api/:app/:subscription  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /webhook-setup/api/:app/:subscription  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+POST /webhook-setup/api/:app/:subscription  200 application/json.callbackUrl: string
+POST /webhook-setup/api/:app/:subscription  200 application/json.createdAt: string
+POST /webhook-setup/api/:app/:subscription  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+POST /webhook-setup/api/:app/:subscription  200 application/json.failure: "register" | "unregister" | null
+POST /webhook-setup/api/:app/:subscription  200 application/json.id: string (pattern "^whk_[\\s\\S]+$")
+POST /webhook-setup/api/:app/:subscription  200 application/json.key: string (minLength 1)
+POST /webhook-setup/api/:app/:subscription  200 application/json.name: string (minLength 1)
+POST /webhook-setup/api/:app/:subscription  200 application/json.owner: string (minLength 1)
+POST /webhook-setup/api/:app/:subscription  200 application/json.sourceAccount: string (pattern "^acc_", minLength 3)
+POST /webhook-setup/api/:app/:subscription  200 application/json.status: "pending" | "setup-required" | "active" | "stopping" | "disabled" | "stopped"
+POST /webhook-setup/api/:app/:subscription  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+POST /webhook-setup/api/:app/:subscription  200 application/json: closed object
+POST /webhook-setup/api/:app/:subscription  api middleware executor/RequestRejection
+POST /webhook-setup/api/:app/:subscription  api middleware local/WebhookSetupAccess
+POST /webhook-setup/api/:app/:subscription  body application/json.revision: string (minLength 1)
+POST /webhook-setup/api/:app/:subscription  body application/json.secret?: string (minLength 1) | null
+POST /webhook-setup/api/:app/:subscription  body application/json.state: unknown
+POST /webhook-setup/api/:app/:subscription  body application/json: closed object
+POST /webhook-setup/api/:app/:subscription  endpoint webhookSetup.complete
+POST /webhook-setup/api/:app/:subscription  error 400: AccountChoiceUnsupported | RequestInvalid
+POST /webhook-setup/api/:app/:subscription  error 401: DashboardUnauthorized
+POST /webhook-setup/api/:app/:subscription  error 403: AuthForbidden
+POST /webhook-setup/api/:app/:subscription  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+POST /webhook-setup/api/:app/:subscription  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+POST /webhook-setup/api/:app/:subscription  error 422: AccountSelectionInvalid | WebhookFailed
+POST /webhook-setup/api/:app/:subscription  error 500: CredentialsError | StorageError
+POST /webhook-setup/api/:app/:subscription  error 502: AppProviderFailed | OAuthRenewalFailed
+POST /webhook-setup/api/:app/:subscription  error 503: AuthStorageError
+POST /webhook-setup/api/:app/:subscription  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /webhook-setup/api/:app/:subscription  path app: string (pattern "^app_[\\s\\S]+$")
+POST /webhook-setup/api/:app/:subscription  path subscription: string (pattern "^whk_[\\s\\S]+$")
+POST /webhook-setup/api/:app/:subscription/confirm-removal  200 Success
+POST /webhook-setup/api/:app/:subscription/confirm-removal  200 application/json.actor: string (minLength 1) | null
+POST /webhook-setup/api/:app/:subscription/confirm-removal  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /webhook-setup/api/:app/:subscription/confirm-removal  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+POST /webhook-setup/api/:app/:subscription/confirm-removal  200 application/json.callbackUrl: string
+POST /webhook-setup/api/:app/:subscription/confirm-removal  200 application/json.createdAt: string
+POST /webhook-setup/api/:app/:subscription/confirm-removal  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+POST /webhook-setup/api/:app/:subscription/confirm-removal  200 application/json.failure: "register" | "unregister" | null
+POST /webhook-setup/api/:app/:subscription/confirm-removal  200 application/json.id: string (pattern "^whk_[\\s\\S]+$")
+POST /webhook-setup/api/:app/:subscription/confirm-removal  200 application/json.key: string (minLength 1)
+POST /webhook-setup/api/:app/:subscription/confirm-removal  200 application/json.name: string (minLength 1)
+POST /webhook-setup/api/:app/:subscription/confirm-removal  200 application/json.owner: string (minLength 1)
+POST /webhook-setup/api/:app/:subscription/confirm-removal  200 application/json.sourceAccount: string (pattern "^acc_", minLength 3)
+POST /webhook-setup/api/:app/:subscription/confirm-removal  200 application/json.status: "pending" | "setup-required" | "active" | "stopping" | "disabled" | "stopped"
+POST /webhook-setup/api/:app/:subscription/confirm-removal  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+POST /webhook-setup/api/:app/:subscription/confirm-removal  200 application/json: closed object
+POST /webhook-setup/api/:app/:subscription/confirm-removal  api middleware executor/RequestRejection
+POST /webhook-setup/api/:app/:subscription/confirm-removal  api middleware local/WebhookSetupAccess
+POST /webhook-setup/api/:app/:subscription/confirm-removal  endpoint webhookSetup.confirmRemoval
+POST /webhook-setup/api/:app/:subscription/confirm-removal  error 400: AccountChoiceUnsupported | RequestInvalid
+POST /webhook-setup/api/:app/:subscription/confirm-removal  error 401: DashboardUnauthorized
+POST /webhook-setup/api/:app/:subscription/confirm-removal  error 403: AuthForbidden
+POST /webhook-setup/api/:app/:subscription/confirm-removal  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+POST /webhook-setup/api/:app/:subscription/confirm-removal  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+POST /webhook-setup/api/:app/:subscription/confirm-removal  error 422: AccountSelectionInvalid | WebhookFailed
+POST /webhook-setup/api/:app/:subscription/confirm-removal  error 500: CredentialsError | StorageError
+POST /webhook-setup/api/:app/:subscription/confirm-removal  error 502: AppProviderFailed | OAuthRenewalFailed
+POST /webhook-setup/api/:app/:subscription/confirm-removal  error 503: AuthStorageError
+POST /webhook-setup/api/:app/:subscription/confirm-removal  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /webhook-setup/api/:app/:subscription/confirm-removal  path app: string (pattern "^app_[\\s\\S]+$")
+POST /webhook-setup/api/:app/:subscription/confirm-removal  path subscription: string (pattern "^whk_[\\s\\S]+$")

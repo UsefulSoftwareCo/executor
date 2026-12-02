@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/account-actions.tsx b/packages/ui/src/implementation/dashboard/account-actions.tsx
+index 46bfe0cd5c..4f5cbf4b4b 100644
+--- a/packages/ui/src/implementation/dashboard/account-actions.tsx
++++ b/packages/ui/src/implementation/dashboard/account-actions.tsx
+@@ -199,7 +199,7 @@ export function DisconnectAccountForm<E>({
+         {data.revocation === "automatic"
+           ? `This deletes the saved credentials from Executor and asks ${provider.definition.name} to revoke its access.`
+           : `This deletes the saved credentials from Executor but does not revoke access at ${provider.definition.name}. To end access, revoke it there too.`}{" "}
+-        {apps.length === 0 && "No apps use this account."}
++        {apps.length === 0 && ""}
+       </p>
+       {apps.length > 0 && (
+         <section className="flex flex-col gap-2">

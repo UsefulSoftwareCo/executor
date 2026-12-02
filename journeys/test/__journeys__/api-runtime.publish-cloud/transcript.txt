@@ -1,0 +1,128 @@
+→ GET /api/organizations/<organization>/framework/release
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "version": "0.0.1-beta.148"
+  }
+
+→ POST /api/organizations/<organization>/apps
+  authorization: Bearer <this organization's token>
+  {
+    "name": "Greeter",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"@<team-slug>.executor.community/greeter\",\n  \"description\": \"Greets people\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "id": "<id:1>",
+    "slug": "greeter",
+    "code": "<id:2>",
+    "repository": "<unsettled>",
+    "owner": "organization:<organization>",
+    "name": "Greeter",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+
+→ GET /api/organizations/<organization>/apps/<id:1>/authoring
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "namespace": "<team-slug>.executor.community",
+    "gitPath": "/git/<organization>/greeter.git",
+    "gitUrl": "http://<loopback>/git/<organization>/greeter.git",
+    "canEdit": true,
+    "canPublish": true
+  }
+
+→ GET /api/organizations/<organization>/apps/<id:1>/workspace
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "revision": {
+      "code": "<id:2>",
+      "commit": "<id:3>"
+    },
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"@<team-slug>.executor.community/greeter\",\n  \"description\": \"Greets people\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ],
+    "namespace": "<team-slug>.executor.community",
+    "gitPath": "/git/<organization>/greeter.git",
+    "gitUrl": "http://<loopback>/git/<organization>/greeter.git",
+    "canEdit": true,
+    "publication": null
+  }
+
+→ POST /api/organizations/<organization>/apps/<id:1>/publication
+  authorization: Bearer <this organization's token>
+  {
+    "commit": "<id:3>"
+  }
+← 200
+  {
+    "name": "@<team-slug>/greeter",
+    "commit": "<id:3>",
+    "description": "Greets people",
+    "publishedAt": "<time>"
+  }
+
+→ GET /api/organizations/<organization>/app-publications?name=%40<team-slug>%2Fgreeter
+  authorization: Bearer <this organization's token>
+← 200
+  [
+    {
+      "name": "@<team-slug>/greeter",
+      "commit": "<id:3>",
+      "description": "Greets people",
+      "publishedAt": "<time>"
+    }
+  ]
+
+→ GET /api/organizations/<organization>/app-publications/published
+  authorization: Bearer <this organization's token>
+← 200
+  [
+    {
+      "name": "@<team-slug>/greeter",
+      "commit": "<id:3>",
+      "description": "Greets people",
+      "publishedAt": "<time>"
+    }
+  ]
+
+→ POST /api/organizations/<organization>/app-publications/unpublish
+  authorization: Bearer <this organization's token>
+  {
+    "package": "@<team-slug>.executor.community/greeter"
+  }
+← 200
+  {
+    "name": "@<team-slug>.executor.community/greeter"
+  }
+
+→ GET /api/organizations/<organization>/app-publications/published
+  authorization: Bearer <this organization's token>
+← 200
+  []
+

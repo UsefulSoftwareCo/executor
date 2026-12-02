@@ -3,7 +3,8 @@
 The canonical development checkout is `~/agent-workspace/executor-next`.
 Run `bun run workspace:check` before using the shared preview; use
 `bun run workspace:check --task` on an isolated task branch. See
-[the workspace lifecycle](AGENTS.md#workspace-lifecycle) for commits and merge handoff.
+[PRs, releases and workflow](AGENTS.md#prs-releases--workflow) for commits and merge handoff, and
+[proving a change](notes/proving-a-change.md) for how a change is tested and judged.
 
 Executor SDK, app framework and the first local server package. Account/app
 persistence, encrypted credentials, deploying and tool execution now work.
@@ -17,13 +18,9 @@ start local processes, so stdio MCP servers are not supported. The remote SDK fa
 (`createRemoteExecutor`) is not implemented.
 
 Effect is pinned to an upstream snapshot with MCP `2026-07-28` support.
-See [the dependency notes](notes/effect-mcp.md) for the revision and checks.
 
-Start with [project orientation](notes/project-orientation.md) and
-[account connection and app configuration](notes/account-connections.md).
 Repository launch commands load secrets directly from 1Password through `op run`.
 
-For the local/hosted split, start with the [code-sharing map](notes/code-sharing.md).
 The first extracted capability is [catalog/import preparation](packages/catalog/README.md).
 Local owns installation; cloud and Docker share a separate hosted product.
 The hosted product serves a TanStack Router dashboard and
@@ -34,20 +31,7 @@ ships the frontend and Worker in one deployment; Docker bundles the frontend and
 To run your own instance, follow the public [self-host guide](apps/hosted/self-host/README.md).
 It uses one Docker container with persistent storage and browser sign-in for MCP clients.
 
-Other references: [domain terms](CONTEXT.md),
-[provider authoring](notes/provider-authoring.md),
-[OAuth implementation and package choice](notes/oauth.md),
-[shared context](notes/shared-app-context.md),
-[app schemas](notes/app-schemas.md),
-[Axiom with two accounts](notes/axiom-mcp-accounts.md), and
-[runtime notes](notes/app-runtime.md).
-
-## Cloud onboarding E2E
-
-`bun run e2e:cloud --test-name 'Cloud onboarding'` starts the real local Cloud
-Worker and disposable Postgres with hosted emulators. It needs Docker, Playwright
-Chromium and ffmpeg, but no account secrets, saved Alchemy profile or 1Password.
-See [recorded E2E tests](e2e/README.md) for the evidence viewer and attached stages.
+Domain terms are in [CONTEXT.md](CONTEXT.md).
 
 ## Local development
 
@@ -81,8 +65,9 @@ process. Keep encryption/signing keys stable.
 
 Cloud uses Alchemy's PlanetScale database and role resources. Worker events reach
 PlanetScale's PgBouncer through Hyperdrive; Durable Objects connect to PgBouncer directly.
-`bun run hosted:cloud:dev` starts the cloud Worker, local Postgres, migrations,
-and frontend through Alchemy with service emulators and no credentials.
+`bun run hosted:cloud:dev` starts every cloud Worker, a local Postgres, migrations
+and the dashboard through `lab`'s `startCloud`, with loopback service stand-ins, no
+credentials and no network.
 `bun run hosted:cloud:dev:1password` uses `.env.cloud-development.op` instead;
 configure `CLOUD_DEV_DATABASE_PASSWORD` in 1Password and use
 `BETTER_AUTH_URL=https://127.0.0.1:5395`. See
@@ -167,8 +152,7 @@ cardinality and duplicate selections inside those maps. Versions are inserted
 as immutable rows; selection and activation changes are transactional.
 
 Live queries track storage reads and update after committed writes. The dashboard
-uses typed subscriptions; apps can declare async queries and mutations. See
-[reactive storage](notes/reactive-storage.md) for the author model and runtime boundaries.
+uses typed subscriptions; apps can declare async queries and mutations.
 
 ## App runtime
 
@@ -176,8 +160,7 @@ Every product runs authored apps and workflows in workerd, never in the host
 Node process. Local and self-host use `workerdApps` from `@executor-js/sdk/node`;
 cloud uses Dynamic Workers. Binary storage is supplied separately as `blobs`.
 Standalone runtime callers use `createAppRuntime({ runtime, blobs })` for Promise
-`build`, `inspect`, `query`, `mutate`, and `call` operations. See
-[app runtime](notes/app-runtime.md) and [blob storage](notes/blob-storage.md).
+`build`, `inspect`, `query`, `mutate`, and `call` operations.
 
 `apps/host` exposes `createAppHandler` and `hostContext` for other hosts. Its
 framework-owned Request/Response protocol supports requirements, inspection and
@@ -193,7 +176,7 @@ scripts are not supported. JSON Schema metadata preserves
 defaults, but Effect v4 can represent optional undefined branches as nullable;
 native decoding remains authoritative. Outbound MCP works through this same
 handler (apps calling out to remote MCP servers), and Cloudflare hosting is
-implemented for cloud; see [hosted apps](notes/hosted-apps.md).
+implemented for cloud.
 
 ## Model
 
@@ -220,8 +203,7 @@ filled by the app links, set for everyone by people who can edit the app, and
 user requirements by the caller's user links; app-scope work, such as an app schedule, has no `user`. Every requirement
 is named; a plain one names exactly one account and `.many()` any number,
 including none. Products resolve the map, never the caller: a plain user
-requirement uses its one linked account and `.many()` every linked account; see
-[app accounts](notes/app-accounts.md).
+requirement uses its one linked account and `.many()` every linked account.
 Requirements apply to the whole app, including tools that use only part of its
 context.
 
@@ -237,11 +219,9 @@ evaluates the dynamic app. An explicit version pins code only. The local MCP ada
 configured app ID. Durable indexing and cross-call revision handling remain deferred.
 
 Each tool can declare its own `approval` callback or use `always()` / `never()`
-from `apps/tools/approval`. The framework checks its decision after input validation
+from `apps/operations/approval`. The framework checks its decision after input validation
 and before that tool runs.
-See [tool policies](notes/app-policies.md) and [SDK call/resume](notes/sdk-tool-approvals.md).
-MCP supports model-mediated resume and native client prompts; browser approval
-pages remain separate work. See [MCP approvals](notes/mcp-resume.md).
+MCP supports model-mediated resume, native client prompts and browser approval pages.
 
 App authors import schema helpers such as `object`, `string`, and `array`
 from `apps`. Effect validation stays internal. Every app's `package.json`
@@ -265,13 +245,12 @@ Owners are opaque product references and filters, not core permission rules.
 Products enforce access to apps and reusable accounts, including cross-owner use.
 
 Webhooks support durable subscriptions, callback delivery and explicit lifecycle
-reconciliation; see [webhooks](notes/webhooks.md). The remote SDK facade is not
+reconciliation. The remote SDK facade is not
 implemented. General app
 HTTP endpoint authoring, durable discovery indexes, app-to-app calls, rollout
 policies, and app data migrations remain deferred. Scheduled work will use the
 same saved account context; no scheduler API is introduced. Private local app
 UIs and basic persistent app state with live queries are implemented.
-See [deferred work](notes/deferred.md) for the current list, including workspaces.
 
 ## MCP
 
@@ -307,14 +286,12 @@ Each copy uses its own saved account selection. All targets use
 filesystem, network, Node globals or imports. Its tool calls enter the product's
 authorized app runtime. Authored apps run in workerd on Local, self-host and Cloud;
 CodeMode's interpreter limits and cancellation remain cooperative.
-See [MCP implementation and checks](notes/effect-mcp.md).
 
 ## Local dashboard
 
 With the local keys configured as described in the [server setup](apps/local/server/README.md):
 
 ```sh
-bun run web:build
 bun run server
 ```
 
@@ -333,9 +310,14 @@ HTTP contract. Configuration remains available through MCP and the SDK.
 
 ```sh
 bun install
-bun run apps:build
-bun run typecheck
+bun run check
+bun run test
 ```
+
+`bun run check` runs every check the pull request gate runs (format, lint, types, generated
+files, the feature map, the test policy and the rest, listed in `ci/src/contracts/checks.ts`).
+On a shared host run both through `bun run remote`. What else a change needs before it is pushed,
+and how the gate judges it, is in [proving a change](notes/proving-a-change.md).
 
 ## Desktop development
 
@@ -350,8 +332,9 @@ data directory. On macOS, the launcher also creates `.local/desktop-runtime/Exec
 Development happens in this private repository. The public
 `UsefulSoftwareCo/executor` repository receives snapshots on its `v2` branch
 through `scripts/export-public.sh`. Paths listed in
-`scripts/export-public.exclude`, such as `notes/`, stay private. The export
-workflow runs the script on every push to `main`. See `RELEASING.md`.
+`scripts/export-public.exclude`, such as `notes/`, stay private. No workflow runs the
+script at present, so `v2` changes only when someone with access to the public repository runs
+it. Releases export their own snapshot; see `RELEASING.md`.
 
 Pull requests against `v2` are ported into the private repository with the
 contributor's `Co-Authored-By` trailer and a line naming the public pull request

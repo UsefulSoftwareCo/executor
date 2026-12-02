@@ -1,0 +1,66 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "Executor home":
+    - /url: /apps
+    - text: executor
+  - navigation "Main navigation":
+    - link "Apps 2":
+      - /url: /apps
+    - link "Connections":
+      - /url: /connections
+    - link "Accounts 1":
+      - /url: /accounts
+    - link "Approvals":
+      - /url: /approvals
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - text: Development
+- main:
+  - link "Connections":
+    - /url: /connections
+    - img
+    - text: Connections
+  - heading "New connection" [level=1]
+  - paragraph: Turn on the apps this agent needs. It can't see anything else.
+  - text: Name
+  - textbox "Name":
+    - /placeholder: Notebook
+    - text: Notes agent
+  - img
+  - searchbox "Search apps"
+  - region "Apps":
+    - heading "Apps" [level=2]
+    - checkbox "Executor Local Executor"
+    - text: Executor Local Executor
+    - checkbox "Notebook No account needed" [checked]
+    - text: Notebook No account needed
+    - combobox "Tools for Notebook": Specific tools
+    - button "Hide tools for Notebook" [expanded]:
+      - img
+    - textbox "Search tools":
+      - /placeholder: Search 4 tools…
+    - radiogroup "Filter tools":
+      - radio "All4" [checked]
+      - radio "Read3"
+      - radio "Write1"
+      - radio "Selected1"
+    - checkbox "double Double a number Read" [checked]
+    - text: double Double a number Read
+    - checkbox "list List the notes in the notebook Read"
+    - text: list List the notes in the notebook Read
+    - checkbox "record Write a note into the notebook Write"
+    - text: record Write a note into the notebook Write
+    - checkbox "refuse Ask the notebook for something it refuses Read"
+    - text: refuse Ask the notebook for something it refuses Read 1 of 4 selected
+    - button "Select all (3)"
+    - button "Clear all"
+  - paragraph: 1 app turned on
+  - link "Cancel":
+    - /url: /connections
+  - button "Create connection"
+  - status

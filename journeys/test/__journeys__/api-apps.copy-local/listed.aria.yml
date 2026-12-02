@@ -1,0 +1,42 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "Executor home":
+    - /url: /apps
+    - text: executor
+  - navigation "Main navigation":
+    - link "Apps 3":
+      - /url: /apps
+    - link "Connections":
+      - /url: /connections
+    - link "Accounts 1":
+      - /url: /accounts
+    - link "Approvals":
+      - /url: /approvals
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - text: Development
+- main:
+  - heading "Apps3" [level=1]
+  - paragraph: Your installed apps and their linked accounts.
+  - link "Connect your agent":
+    - /url: /connections
+  - button "Add app"
+  - textbox "Search apps…"
+  - link "Open Executor":
+    - /url: /apps/<id:9>
+    - strong: Executor
+    - text: Local Executor
+  - link "Open Greeter copy":
+    - /url: /apps/<id:6>
+    - strong: Greeter copy
+    - text: No account required
+  - link "Open Greeter":
+    - /url: /apps/<id:1>
+    - strong: Greeter
+    - text: No account required
+  - status

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a patch that does not reverse cleanly counts as applied, Bun's silently skipped patch passes."
+}

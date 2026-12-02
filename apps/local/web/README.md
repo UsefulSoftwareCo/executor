@@ -45,6 +45,6 @@ bun run dev # From the repository root
 Development uses Vite middleware inside the local server at
 `http://127.0.0.1:4312`. React Fast Refresh and CSS updates arrive over a
 loopback HMR socket on port 24678. The browser uses the same origin for assets,
-authenticated APIs, pairing and OAuth callbacks. `bun run web:dev` is an alias.
+authenticated APIs, pairing and OAuth callbacks.
 Stop the built preview before starting dev mode on the same port. UI changes
 hot reload; server changes need a restart. Production still serves `dist/`.

@@ -1,3 +1,4 @@
+import { settles } from "@executor-js/ui/hooks/settle";
 import type { AppId } from "@executor-js/sdk";
 import { Data } from "effect";
 import { Atom } from "effect/reactivity";
@@ -13,14 +14,14 @@ export const runsAtom = Atom.family((app: AppId) =>
     params: { app },
     query: {},
     reactivityKeys: runKeys(app),
-  }),
+  }).pipe(settles),
 );
 
 const runFamily = Atom.family((key: RunKey) =>
   DashboardClient.query("appRuns", "get", {
     params: { app: key.app, run: key.run },
     reactivityKeys: runKeys(key.app),
-  }),
+  }).pipe(settles),
 );
 export const runAtom = (app: AppId, run: string) => runFamily(new RunKey({ app, run }));
 
@@ -29,14 +30,14 @@ export const rerunRunAtom = DashboardClient.mutation("appRuns", "rerun");
 export const runControlKeys = runKeys;
 
 export const callsAtom = Atom.family((app: AppId) =>
-  DashboardClient.query("appRecords", "calls", { params: { app }, query: {} }),
+  DashboardClient.query("appRecords", "calls", { params: { app }, query: {} }).pipe(settles),
 );
 
 const traceFamily = Atom.family((key: TraceKey) =>
   DashboardClient.query("appRecords", "trace", {
     params: { app: key.app, trace: key.trace },
     query: {},
-  }),
+  }).pipe(settles),
 );
 export const traceAtom = (app: AppId, trace: string) => traceFamily(new TraceKey({ app, trace }));
 
@@ -46,13 +47,13 @@ export const appAccountsAtom = Atom.family((app: AppId) =>
   DashboardClient.query("appPages", "accounts", {
     params: { app },
     reactivityKeys: pageKeys(app),
-  }),
+  }).pipe(settles),
 );
 export const appSettingsAtom = Atom.family((app: AppId) =>
   DashboardClient.query("appPages", "settings", {
     params: { app },
     reactivityKeys: pageKeys(app),
-  }),
+  }).pipe(settles),
 );
 export const connectAccountAtom = DashboardClient.mutation("appPages", "connect");
 export const linkAccountAtom = DashboardClient.mutation("appPages", "link");

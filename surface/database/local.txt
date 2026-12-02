@@ -1,0 +1,1008 @@
+# Database schema of the local after every migration ran on a fresh database (executor, browser-auth, mcp-auth).
+# Read from the Postgres catalog of the PGlite databases the migrations created.
+browser-auth public.browser_sessions  column access: json not null default '"dashboard"'::json
+browser-auth public.browser_sessions  column expires_at: timestamp without time zone not null
+browser-auth public.browser_sessions  column hash: character varying(64) not null
+browser-auth public.browser_sessions  constraint browser_sessions_access_not_null: NOT NULL access
+browser-auth public.browser_sessions  constraint browser_sessions_expires_at_not_null: NOT NULL expires_at
+browser-auth public.browser_sessions  constraint browser_sessions_hash_not_null: NOT NULL hash
+browser-auth public.browser_sessions  constraint browser_sessions_pkey: PRIMARY KEY (hash)
+browser-auth public.browser_sessions  index browser_sessions_pkey: CREATE UNIQUE INDEX browser_sessions_pkey ON public.browser_sessions USING btree (hash)
+browser-auth public.browser_sessions  table
+browser-auth public.private_local-auth_settings  column key: character varying(255) not null
+browser-auth public.private_local-auth_settings  column value: text not null
+browser-auth public.private_local-auth_settings  constraint private_local-auth_settings_key_not_null: NOT NULL key
+browser-auth public.private_local-auth_settings  constraint private_local-auth_settings_pkey: PRIMARY KEY (key)
+browser-auth public.private_local-auth_settings  constraint private_local-auth_settings_value_not_null: NOT NULL value
+browser-auth public.private_local-auth_settings  index private_local-auth_settings_pkey: CREATE UNIQUE INDEX "private_local-auth_settings_pkey" ON public."private_local-auth_settings" USING btree (key)
+browser-auth public.private_local-auth_settings  table
+executor public.executor_account_checks  column account: character varying(255) not null
+executor public.executor_account_checks  column account_info: json default 'null'::json
+executor public.executor_account_checks  column app: character varying(255) not null
+executor public.executor_account_checks  column checked_at: timestamp without time zone not null
+executor public.executor_account_checks  column credential_generation: integer not null
+executor public.executor_account_checks  column deployment: character varying(255) not null
+executor public.executor_account_checks  column id: character varying(255) not null
+executor public.executor_account_checks  column info_checked_at: timestamp without time zone
+executor public.executor_account_checks  column message: text
+executor public.executor_account_checks  column status: character varying(32) not null
+executor public.executor_account_checks  constraint executor_account_checks_account_not_null: NOT NULL account
+executor public.executor_account_checks  constraint executor_account_checks_app_not_null: NOT NULL app
+executor public.executor_account_checks  constraint executor_account_checks_checked_at_not_null: NOT NULL checked_at
+executor public.executor_account_checks  constraint executor_account_checks_credential_generation_not_null: NOT NULL credential_generation
+executor public.executor_account_checks  constraint executor_account_checks_deployment_not_null: NOT NULL deployment
+executor public.executor_account_checks  constraint executor_account_checks_id_not_null: NOT NULL id
+executor public.executor_account_checks  constraint executor_account_checks_pkey: PRIMARY KEY (id)
+executor public.executor_account_checks  constraint executor_account_checks_status_not_null: NOT NULL status
+executor public.executor_account_checks  index executor_account_checks_account_app: CREATE INDEX executor_account_checks_account_app ON public.executor_account_checks USING btree (account, app)
+executor public.executor_account_checks  index executor_account_checks_pkey: CREATE UNIQUE INDEX executor_account_checks_pkey ON public.executor_account_checks USING btree (id)
+executor public.executor_account_checks  table
+executor public.executor_account_connections  column created_at: timestamp without time zone not null
+executor public.executor_account_connections  column expires_at: timestamp without time zone not null
+executor public.executor_account_connections  column id: character varying(255) not null
+executor public.executor_account_connections  column oauth_attempt: character varying(255)
+executor public.executor_account_connections  column owner: character varying(255) not null
+executor public.executor_account_connections  column provider: character varying(255) not null
+executor public.executor_account_connections  column reconnect_account: character varying(255)
+executor public.executor_account_connections  column revision: character varying(255) not null
+executor public.executor_account_connections  column state: json not null
+executor public.executor_account_connections  column target: json not null
+executor public.executor_account_connections  constraint executor_account_connections_created_at_not_null: NOT NULL created_at
+executor public.executor_account_connections  constraint executor_account_connections_expires_at_not_null: NOT NULL expires_at
+executor public.executor_account_connections  constraint executor_account_connections_id_not_null: NOT NULL id
+executor public.executor_account_connections  constraint executor_account_connections_owner_not_null: NOT NULL owner
+executor public.executor_account_connections  constraint executor_account_connections_pkey: PRIMARY KEY (id)
+executor public.executor_account_connections  constraint executor_account_connections_provider_not_null: NOT NULL provider
+executor public.executor_account_connections  constraint executor_account_connections_revision_not_null: NOT NULL revision
+executor public.executor_account_connections  constraint executor_account_connections_state_not_null: NOT NULL state
+executor public.executor_account_connections  constraint executor_account_connections_target_not_null: NOT NULL target
+executor public.executor_account_connections  index executor_account_connections_pkey: CREATE UNIQUE INDEX executor_account_connections_pkey ON public.executor_account_connections USING btree (id)
+executor public.executor_account_connections  table
+executor public.executor_accounts  column allowed_hosts: json default 'null'::json
+executor public.executor_accounts  column created_at: timestamp without time zone not null
+executor public.executor_accounts  column credential_generation: integer not null default 0
+executor public.executor_accounts  column description: text
+executor public.executor_accounts  column encrypted_credentials: bytea not null
+executor public.executor_accounts  column id: character varying(255) not null
+executor public.executor_accounts  column label: text not null
+executor public.executor_accounts  column method: text not null
+executor public.executor_accounts  column owner: character varying(255) not null
+executor public.executor_accounts  column provider: character varying(255) not null
+executor public.executor_accounts  constraint accounts_providers_providerDefinition_fk: FOREIGN KEY (provider) REFERENCES executor_providers(id) ON UPDATE RESTRICT ON DELETE RESTRICT
+executor public.executor_accounts  constraint executor_accounts_created_at_not_null: NOT NULL created_at
+executor public.executor_accounts  constraint executor_accounts_credential_generation_not_null: NOT NULL credential_generation
+executor public.executor_accounts  constraint executor_accounts_encrypted_credentials_not_null: NOT NULL encrypted_credentials
+executor public.executor_accounts  constraint executor_accounts_id_not_null: NOT NULL id
+executor public.executor_accounts  constraint executor_accounts_label_not_null: NOT NULL label
+executor public.executor_accounts  constraint executor_accounts_method_not_null: NOT NULL method
+executor public.executor_accounts  constraint executor_accounts_owner_not_null: NOT NULL owner
+executor public.executor_accounts  constraint executor_accounts_pkey: PRIMARY KEY (id)
+executor public.executor_accounts  constraint executor_accounts_provider_not_null: NOT NULL provider
+executor public.executor_accounts  index executor_accounts_owner_id: CREATE INDEX executor_accounts_owner_id ON public.executor_accounts USING btree (owner, id)
+executor public.executor_accounts  index executor_accounts_pkey: CREATE UNIQUE INDEX executor_accounts_pkey ON public.executor_accounts USING btree (id)
+executor public.executor_accounts  table
+executor public.executor_app_records  column app: character varying(255) not null
+executor public.executor_app_records  column id: character varying(255) not null
+executor public.executor_app_records  column record_key: character varying(255) not null
+executor public.executor_app_records  column table_name: character varying(255) not null
+executor public.executor_app_records  column value: json not null
+executor public.executor_app_records  constraint executor_app_records_app_not_null: NOT NULL app
+executor public.executor_app_records  constraint executor_app_records_app_table_key: UNIQUE (app, table_name, record_key)
+executor public.executor_app_records  constraint executor_app_records_id_not_null: NOT NULL id
+executor public.executor_app_records  constraint executor_app_records_pkey: PRIMARY KEY (id)
+executor public.executor_app_records  constraint executor_app_records_record_key_not_null: NOT NULL record_key
+executor public.executor_app_records  constraint executor_app_records_table_name_not_null: NOT NULL table_name
+executor public.executor_app_records  constraint executor_app_records_value_not_null: NOT NULL value
+executor public.executor_app_records  index executor_app_records_app_table_key: CREATE UNIQUE INDEX executor_app_records_app_table_key ON public.executor_app_records USING btree (app, table_name, record_key)
+executor public.executor_app_records  index executor_app_records_pkey: CREATE UNIQUE INDEX executor_app_records_pkey ON public.executor_app_records USING btree (id)
+executor public.executor_app_records  table
+executor public.executor_apps  column activated_sequence: integer not null default 0
+executor public.executor_apps  column active_deployment: character varying(255)
+executor public.executor_apps  column code: character varying(255) not null
+executor public.executor_apps  column copied_from: json
+executor public.executor_apps  column created_at: timestamp without time zone not null
+executor public.executor_apps  column deploy_sequence: integer not null default 0
+executor public.executor_apps  column id: character varying(255) not null
+executor public.executor_apps  column name: character varying(255) not null
+executor public.executor_apps  column owner: character varying(255) not null
+executor public.executor_apps  column repository: character varying(255)
+executor public.executor_apps  column slug: character varying(63) not null
+executor public.executor_apps  constraint apps_deployments_deployment_fk: FOREIGN KEY (active_deployment, code) REFERENCES executor_deployments(id, code) ON UPDATE RESTRICT ON DELETE RESTRICT
+executor public.executor_apps  constraint executor_apps_activated_sequence_not_null: NOT NULL activated_sequence
+executor public.executor_apps  constraint executor_apps_code_not_null: NOT NULL code
+executor public.executor_apps  constraint executor_apps_created_at_not_null: NOT NULL created_at
+executor public.executor_apps  constraint executor_apps_deploy_sequence_not_null: NOT NULL deploy_sequence
+executor public.executor_apps  constraint executor_apps_id_not_null: NOT NULL id
+executor public.executor_apps  constraint executor_apps_name_not_null: NOT NULL name
+executor public.executor_apps  constraint executor_apps_owner_name: UNIQUE (owner, name)
+executor public.executor_apps  constraint executor_apps_owner_not_null: NOT NULL owner
+executor public.executor_apps  constraint executor_apps_owner_slug: UNIQUE (owner, slug)
+executor public.executor_apps  constraint executor_apps_pkey: PRIMARY KEY (id)
+executor public.executor_apps  constraint executor_apps_slug_not_null: NOT NULL slug
+executor public.executor_apps  index executor_apps_owner_name: CREATE UNIQUE INDEX executor_apps_owner_name ON public.executor_apps USING btree (owner, name)
+executor public.executor_apps  index executor_apps_owner_slug: CREATE UNIQUE INDEX executor_apps_owner_slug ON public.executor_apps USING btree (owner, slug)
+executor public.executor_apps  index executor_apps_pkey: CREATE UNIQUE INDEX executor_apps_pkey ON public.executor_apps USING btree (id)
+executor public.executor_apps  table
+executor public.executor_deployments  column build: character varying(255) not null
+executor public.executor_deployments  column code: character varying(255) not null
+executor public.executor_deployments  column created_at: timestamp without time zone not null
+executor public.executor_deployments  column file_count: integer not null
+executor public.executor_deployments  column id: character varying(255) not null
+executor public.executor_deployments  column owner: character varying(255) not null
+executor public.executor_deployments  column requirements: json not null
+executor public.executor_deployments  column source_commit: character varying(40)
+executor public.executor_deployments  constraint executor_deployments_build_not_null: NOT NULL build
+executor public.executor_deployments  constraint executor_deployments_code_not_null: NOT NULL code
+executor public.executor_deployments  constraint executor_deployments_created_at_not_null: NOT NULL created_at
+executor public.executor_deployments  constraint executor_deployments_file_count_not_null: NOT NULL file_count
+executor public.executor_deployments  constraint executor_deployments_id_code: UNIQUE (id, code)
+executor public.executor_deployments  constraint executor_deployments_id_not_null: NOT NULL id
+executor public.executor_deployments  constraint executor_deployments_owner_not_null: NOT NULL owner
+executor public.executor_deployments  constraint executor_deployments_pkey: PRIMARY KEY (id)
+executor public.executor_deployments  constraint executor_deployments_requirements_not_null: NOT NULL requirements
+executor public.executor_deployments  index executor_deployments_code_created: CREATE INDEX executor_deployments_code_created ON public.executor_deployments USING btree (code, created_at)
+executor public.executor_deployments  index executor_deployments_id_code: CREATE UNIQUE INDEX executor_deployments_id_code ON public.executor_deployments USING btree (id, code)
+executor public.executor_deployments  index executor_deployments_pkey: CREATE UNIQUE INDEX executor_deployments_pkey ON public.executor_deployments USING btree (id)
+executor public.executor_deployments  table
+executor public.executor_event_deliveries  column attempts: integer not null
+executor public.executor_event_deliveries  column created_at: timestamp without time zone not null
+executor public.executor_event_deliveries  column event: character varying(64) not null
+executor public.executor_event_deliveries  column finished_at: timestamp without time zone
+executor public.executor_event_deliveries  column id: character varying(255) not null
+executor public.executor_event_deliveries  column last_error: character varying(32)
+executor public.executor_event_deliveries  column lease: character varying(64)
+executor public.executor_event_deliveries  column lease_until: timestamp without time zone not null
+executor public.executor_event_deliveries  column next_at: timestamp without time zone not null
+executor public.executor_event_deliveries  column status: character varying(32) not null
+executor public.executor_event_deliveries  column subscription: character varying(64) not null
+executor public.executor_event_deliveries  constraint executor_event_deliveries_attempts_not_null: NOT NULL attempts
+executor public.executor_event_deliveries  constraint executor_event_deliveries_created_at_not_null: NOT NULL created_at
+executor public.executor_event_deliveries  constraint executor_event_deliveries_event_not_null: NOT NULL event
+executor public.executor_event_deliveries  constraint executor_event_deliveries_id_not_null: NOT NULL id
+executor public.executor_event_deliveries  constraint executor_event_deliveries_lease_until_not_null: NOT NULL lease_until
+executor public.executor_event_deliveries  constraint executor_event_deliveries_next_at_not_null: NOT NULL next_at
+executor public.executor_event_deliveries  constraint executor_event_deliveries_pkey: PRIMARY KEY (id)
+executor public.executor_event_deliveries  constraint executor_event_deliveries_status_not_null: NOT NULL status
+executor public.executor_event_deliveries  constraint executor_event_deliveries_subscription_event: UNIQUE (subscription, event)
+executor public.executor_event_deliveries  constraint executor_event_deliveries_subscription_not_null: NOT NULL subscription
+executor public.executor_event_deliveries  index executor_event_deliveries_age: CREATE INDEX executor_event_deliveries_age ON public.executor_event_deliveries USING btree (status, created_at)
+executor public.executor_event_deliveries  index executor_event_deliveries_due: CREATE INDEX executor_event_deliveries_due ON public.executor_event_deliveries USING btree (status, next_at)
+executor public.executor_event_deliveries  index executor_event_deliveries_finished: CREATE INDEX executor_event_deliveries_finished ON public.executor_event_deliveries USING btree (finished_at)
+executor public.executor_event_deliveries  index executor_event_deliveries_pkey: CREATE UNIQUE INDEX executor_event_deliveries_pkey ON public.executor_event_deliveries USING btree (id)
+executor public.executor_event_deliveries  index executor_event_deliveries_subscription_event: CREATE UNIQUE INDEX executor_event_deliveries_subscription_event ON public.executor_event_deliveries USING btree (subscription, event)
+executor public.executor_event_deliveries  table
+executor public.executor_event_subscriptions  column app: character varying(255) default NULL::character varying
+executor public.executor_event_subscriptions  column arguments: json not null
+executor public.executor_event_subscriptions  column callback_url: text not null
+executor public.executor_event_subscriptions  column created_at: timestamp without time zone not null
+executor public.executor_event_subscriptions  column encrypted: bytea not null
+executor public.executor_event_subscriptions  column event: character varying(64) default NULL::character varying
+executor public.executor_event_subscriptions  column expires_at: timestamp without time zone not null
+executor public.executor_event_subscriptions  column id: character varying(64) not null
+executor public.executor_event_subscriptions  column name: character varying(255) not null
+executor public.executor_event_subscriptions  column owner: character varying(255) not null
+executor public.executor_event_subscriptions  column principal: character varying(255) not null
+executor public.executor_event_subscriptions  column revision: character varying(64) not null
+executor public.executor_event_subscriptions  column selection: json default 'null'::json
+executor public.executor_event_subscriptions  column status: character varying(32) not null
+executor public.executor_event_subscriptions  column stopped: character varying(32)
+executor public.executor_event_subscriptions  column subject: character varying(255) not null
+executor public.executor_event_subscriptions  column verified_at: timestamp without time zone not null
+executor public.executor_event_subscriptions  constraint executor_event_subscriptions_arguments_not_null: NOT NULL arguments
+executor public.executor_event_subscriptions  constraint executor_event_subscriptions_callback_url_not_null: NOT NULL callback_url
+executor public.executor_event_subscriptions  constraint executor_event_subscriptions_created_at_not_null: NOT NULL created_at
+executor public.executor_event_subscriptions  constraint executor_event_subscriptions_encrypted_not_null: NOT NULL encrypted
+executor public.executor_event_subscriptions  constraint executor_event_subscriptions_expires_at_not_null: NOT NULL expires_at
+executor public.executor_event_subscriptions  constraint executor_event_subscriptions_id_not_null: NOT NULL id
+executor public.executor_event_subscriptions  constraint executor_event_subscriptions_name_not_null: NOT NULL name
+executor public.executor_event_subscriptions  constraint executor_event_subscriptions_owner_not_null: NOT NULL owner
+executor public.executor_event_subscriptions  constraint executor_event_subscriptions_pkey: PRIMARY KEY (id)
+executor public.executor_event_subscriptions  constraint executor_event_subscriptions_principal_not_null: NOT NULL principal
+executor public.executor_event_subscriptions  constraint executor_event_subscriptions_revision_not_null: NOT NULL revision
+executor public.executor_event_subscriptions  constraint executor_event_subscriptions_status_not_null: NOT NULL status
+executor public.executor_event_subscriptions  constraint executor_event_subscriptions_subject_not_null: NOT NULL subject
+executor public.executor_event_subscriptions  constraint executor_event_subscriptions_verified_at_not_null: NOT NULL verified_at
+executor public.executor_event_subscriptions  index executor_event_subscriptions_app_event: CREATE INDEX executor_event_subscriptions_app_event ON public.executor_event_subscriptions USING btree (app, event, status)
+executor public.executor_event_subscriptions  index executor_event_subscriptions_owner_selection: CREATE INDEX executor_event_subscriptions_owner_selection ON public.executor_event_subscriptions USING btree (owner, status) WHERE (app IS NULL)
+executor public.executor_event_subscriptions  index executor_event_subscriptions_pkey: CREATE UNIQUE INDEX executor_event_subscriptions_pkey ON public.executor_event_subscriptions USING btree (id)
+executor public.executor_event_subscriptions  index executor_event_subscriptions_principal_url: CREATE INDEX executor_event_subscriptions_principal_url ON public.executor_event_subscriptions USING btree (principal, callback_url)
+executor public.executor_event_subscriptions  table
+executor public.executor_events  column account: character varying(255)
+executor public.executor_events  column accounts: json not null
+executor public.executor_events  column app: character varying(255) not null
+executor public.executor_events  column created_at: timestamp without time zone not null
+executor public.executor_events  column encrypted: bytea not null
+executor public.executor_events  column event_id: character varying(255) not null
+executor public.executor_events  column id: character varying(64) not null
+executor public.executor_events  column name: character varying(64) not null
+executor public.executor_events  column occurred_at: timestamp without time zone not null
+executor public.executor_events  constraint executor_events_accounts_not_null: NOT NULL accounts
+executor public.executor_events  constraint executor_events_app_name_event: UNIQUE (app, name, event_id)
+executor public.executor_events  constraint executor_events_app_not_null: NOT NULL app
+executor public.executor_events  constraint executor_events_created_at_not_null: NOT NULL created_at
+executor public.executor_events  constraint executor_events_encrypted_not_null: NOT NULL encrypted
+executor public.executor_events  constraint executor_events_event_id_not_null: NOT NULL event_id
+executor public.executor_events  constraint executor_events_id_not_null: NOT NULL id
+executor public.executor_events  constraint executor_events_name_not_null: NOT NULL name
+executor public.executor_events  constraint executor_events_occurred_at_not_null: NOT NULL occurred_at
+executor public.executor_events  constraint executor_events_pkey: PRIMARY KEY (id)
+executor public.executor_events  index executor_events_app_name_event: CREATE UNIQUE INDEX executor_events_app_name_event ON public.executor_events USING btree (app, name, event_id)
+executor public.executor_events  index executor_events_created: CREATE INDEX executor_events_created ON public.executor_events USING btree (created_at)
+executor public.executor_events  index executor_events_pkey: CREATE UNIQUE INDEX executor_events_pkey ON public.executor_events USING btree (id)
+executor public.executor_events  table
+executor public.executor_installations  column accounts: json not null
+executor public.executor_installations  column app: character varying(255) not null
+executor public.executor_installations  column created_at: timestamp without time zone not null
+executor public.executor_installations  column enabled: boolean not null
+executor public.executor_installations  column failure: text
+executor public.executor_installations  column id: character varying(255) not null
+executor public.executor_installations  column idempotency_key: character varying(128) not null
+executor public.executor_installations  column lease: text
+executor public.executor_installations  column lease_until: timestamp without time zone not null
+executor public.executor_installations  column name: character varying(128)
+executor public.executor_installations  column owner: character varying(255) not null
+executor public.executor_installations  column reconciled_deployment: character varying(255)
+executor public.executor_installations  column reconciled_revision: integer
+executor public.executor_installations  column request: json not null
+executor public.executor_installations  column revision: integer not null
+executor public.executor_installations  column status: character varying(32) not null
+executor public.executor_installations  column subject: character varying(255) not null
+executor public.executor_installations  column webhook_config: json not null
+executor public.executor_installations  constraint executor_installations_accounts_not_null: NOT NULL accounts
+executor public.executor_installations  constraint executor_installations_app_not_null: NOT NULL app
+executor public.executor_installations  constraint executor_installations_created_at_not_null: NOT NULL created_at
+executor public.executor_installations  constraint executor_installations_enabled_not_null: NOT NULL enabled
+executor public.executor_installations  constraint executor_installations_id_not_null: NOT NULL id
+executor public.executor_installations  constraint executor_installations_idempotency_key_not_null: NOT NULL idempotency_key
+executor public.executor_installations  constraint executor_installations_lease_until_not_null: NOT NULL lease_until
+executor public.executor_installations  constraint executor_installations_owner_not_null: NOT NULL owner
+executor public.executor_installations  constraint executor_installations_pkey: PRIMARY KEY (id)
+executor public.executor_installations  constraint executor_installations_request: UNIQUE (app, subject, idempotency_key)
+executor public.executor_installations  constraint executor_installations_request_not_null: NOT NULL request
+executor public.executor_installations  constraint executor_installations_revision_not_null: NOT NULL revision
+executor public.executor_installations  constraint executor_installations_status_not_null: NOT NULL status
+executor public.executor_installations  constraint executor_installations_subject_not_null: NOT NULL subject
+executor public.executor_installations  constraint executor_installations_webhook_config_not_null: NOT NULL webhook_config
+executor public.executor_installations  index executor_installations_owner_app: CREATE INDEX executor_installations_owner_app ON public.executor_installations USING btree (owner, app)
+executor public.executor_installations  index executor_installations_pkey: CREATE UNIQUE INDEX executor_installations_pkey ON public.executor_installations USING btree (id)
+executor public.executor_installations  index executor_installations_request: CREATE UNIQUE INDEX executor_installations_request ON public.executor_installations USING btree (app, subject, idempotency_key)
+executor public.executor_installations  table
+executor public.executor_oauth_attempts  column encrypted: bytea not null
+executor public.executor_oauth_attempts  column expires_at: timestamp without time zone not null
+executor public.executor_oauth_attempts  column id: character varying(255) not null
+executor public.executor_oauth_attempts  column status: text not null
+executor public.executor_oauth_attempts  constraint executor_oauth_attempts_encrypted_not_null: NOT NULL encrypted
+executor public.executor_oauth_attempts  constraint executor_oauth_attempts_expires_at_not_null: NOT NULL expires_at
+executor public.executor_oauth_attempts  constraint executor_oauth_attempts_id_not_null: NOT NULL id
+executor public.executor_oauth_attempts  constraint executor_oauth_attempts_pkey: PRIMARY KEY (id)
+executor public.executor_oauth_attempts  constraint executor_oauth_attempts_status_not_null: NOT NULL status
+executor public.executor_oauth_attempts  index executor_oauth_attempts_pkey: CREATE UNIQUE INDEX executor_oauth_attempts_pkey ON public.executor_oauth_attempts USING btree (id)
+executor public.executor_oauth_attempts  table
+executor public.executor_oauth_clients  column encrypted: bytea not null
+executor public.executor_oauth_clients  column id: character varying(255) not null
+executor public.executor_oauth_clients  constraint executor_oauth_clients_encrypted_not_null: NOT NULL encrypted
+executor public.executor_oauth_clients  constraint executor_oauth_clients_id_not_null: NOT NULL id
+executor public.executor_oauth_clients  constraint executor_oauth_clients_pkey: PRIMARY KEY (id)
+executor public.executor_oauth_clients  index executor_oauth_clients_pkey: CREATE UNIQUE INDEX executor_oauth_clients_pkey ON public.executor_oauth_clients USING btree (id)
+executor public.executor_oauth_clients  table
+executor public.executor_oauth_grants  column encrypted: bytea not null
+executor public.executor_oauth_grants  column id: character varying(255) not null
+executor public.executor_oauth_grants  column status: text not null
+executor public.executor_oauth_grants  column updated_at: timestamp without time zone not null
+executor public.executor_oauth_grants  constraint executor_oauth_grants_encrypted_not_null: NOT NULL encrypted
+executor public.executor_oauth_grants  constraint executor_oauth_grants_id_not_null: NOT NULL id
+executor public.executor_oauth_grants  constraint executor_oauth_grants_pkey: PRIMARY KEY (id)
+executor public.executor_oauth_grants  constraint executor_oauth_grants_status_not_null: NOT NULL status
+executor public.executor_oauth_grants  constraint executor_oauth_grants_updated_at_not_null: NOT NULL updated_at
+executor public.executor_oauth_grants  index executor_oauth_grants_pkey: CREATE UNIQUE INDEX executor_oauth_grants_pkey ON public.executor_oauth_grants USING btree (id)
+executor public.executor_oauth_grants  table
+executor public.executor_profile_app_copies  column accounts: json not null
+executor public.executor_profile_app_copies  column app: character varying(255) not null
+executor public.executor_profile_app_copies  column created_at: timestamp without time zone not null
+executor public.executor_profile_app_copies  column enable: json not null
+executor public.executor_profile_app_copies  column id: character varying(255) not null
+executor public.executor_profile_app_copies  column label: character varying(128) not null
+executor public.executor_profile_app_copies  column owner: character varying(255) not null
+executor public.executor_profile_app_copies  column profiles: json not null
+executor public.executor_profile_app_copies  column status: character varying(32) not null
+executor public.executor_profile_app_copies  column subject: character varying(255) not null
+executor public.executor_profile_app_copies  column webhook_config: json not null
+executor public.executor_profile_app_copies  constraint executor_profile_app_copies_accounts_not_null: NOT NULL accounts
+executor public.executor_profile_app_copies  constraint executor_profile_app_copies_app_not_null: NOT NULL app
+executor public.executor_profile_app_copies  constraint executor_profile_app_copies_created_at_not_null: NOT NULL created_at
+executor public.executor_profile_app_copies  constraint executor_profile_app_copies_enable_not_null: NOT NULL enable
+executor public.executor_profile_app_copies  constraint executor_profile_app_copies_id_not_null: NOT NULL id
+executor public.executor_profile_app_copies  constraint executor_profile_app_copies_label_not_null: NOT NULL label
+executor public.executor_profile_app_copies  constraint executor_profile_app_copies_owner_not_null: NOT NULL owner
+executor public.executor_profile_app_copies  constraint executor_profile_app_copies_pkey: PRIMARY KEY (id)
+executor public.executor_profile_app_copies  constraint executor_profile_app_copies_profiles_not_null: NOT NULL profiles
+executor public.executor_profile_app_copies  constraint executor_profile_app_copies_status_not_null: NOT NULL status
+executor public.executor_profile_app_copies  constraint executor_profile_app_copies_subject_not_null: NOT NULL subject
+executor public.executor_profile_app_copies  constraint executor_profile_app_copies_webhook_config_not_null: NOT NULL webhook_config
+executor public.executor_profile_app_copies  index executor_profile_app_copies_pkey: CREATE UNIQUE INDEX executor_profile_app_copies_pkey ON public.executor_profile_app_copies USING btree (id)
+executor public.executor_profile_app_copies  table
+executor public.executor_providers  column definition: json not null
+executor public.executor_providers  column id: character varying(255) not null
+executor public.executor_providers  constraint executor_providers_definition_not_null: NOT NULL definition
+executor public.executor_providers  constraint executor_providers_id_not_null: NOT NULL id
+executor public.executor_providers  constraint executor_providers_pkey: PRIMARY KEY (id)
+executor public.executor_providers  index executor_providers_pkey: CREATE UNIQUE INDEX executor_providers_pkey ON public.executor_providers USING btree (id)
+executor public.executor_providers  table
+executor public.executor_scheduled_runs  column answer: character varying(32)
+executor public.executor_scheduled_runs  column app: character varying(255) not null
+executor public.executor_scheduled_runs  column expires_at: timestamp without time zone
+executor public.executor_scheduled_runs  column failure: text
+executor public.executor_scheduled_runs  column finished_at: timestamp without time zone
+executor public.executor_scheduled_runs  column id: character varying(255) not null
+executor public.executor_scheduled_runs  column installation: character varying(255) default NULL::character varying
+executor public.executor_scheduled_runs  column name: text not null
+executor public.executor_scheduled_runs  column owner: character varying(255) not null
+executor public.executor_scheduled_runs  column request_id: character varying(255)
+executor public.executor_scheduled_runs  column revision: character varying(255) not null
+executor public.executor_scheduled_runs  column runner: character varying(255) not null
+executor public.executor_scheduled_runs  column schedule_id: character varying(255) not null
+executor public.executor_scheduled_runs  column scheduled_at: timestamp without time zone not null
+executor public.executor_scheduled_runs  column started_at: timestamp without time zone not null
+executor public.executor_scheduled_runs  column status: character varying(32) not null
+executor public.executor_scheduled_runs  constraint executor_scheduled_runs_app_not_null: NOT NULL app
+executor public.executor_scheduled_runs  constraint executor_scheduled_runs_id_not_null: NOT NULL id
+executor public.executor_scheduled_runs  constraint executor_scheduled_runs_name_not_null: NOT NULL name
+executor public.executor_scheduled_runs  constraint executor_scheduled_runs_owner_not_null: NOT NULL owner
+executor public.executor_scheduled_runs  constraint executor_scheduled_runs_pkey: PRIMARY KEY (id)
+executor public.executor_scheduled_runs  constraint executor_scheduled_runs_revision_not_null: NOT NULL revision
+executor public.executor_scheduled_runs  constraint executor_scheduled_runs_runner_not_null: NOT NULL runner
+executor public.executor_scheduled_runs  constraint executor_scheduled_runs_schedule_id_not_null: NOT NULL schedule_id
+executor public.executor_scheduled_runs  constraint executor_scheduled_runs_scheduled_at_not_null: NOT NULL scheduled_at
+executor public.executor_scheduled_runs  constraint executor_scheduled_runs_started_at_not_null: NOT NULL started_at
+executor public.executor_scheduled_runs  constraint executor_scheduled_runs_status_not_null: NOT NULL status
+executor public.executor_scheduled_runs  index executor_scheduled_runs_owner: CREATE INDEX executor_scheduled_runs_owner ON public.executor_scheduled_runs USING btree (owner, started_at)
+executor public.executor_scheduled_runs  index executor_scheduled_runs_pending: CREATE INDEX executor_scheduled_runs_pending ON public.executor_scheduled_runs USING btree (status, expires_at)
+executor public.executor_scheduled_runs  index executor_scheduled_runs_pkey: CREATE UNIQUE INDEX executor_scheduled_runs_pkey ON public.executor_scheduled_runs USING btree (id)
+executor public.executor_scheduled_runs  table
+executor public.executor_schedules  column active_run: character varying(255)
+executor public.executor_schedules  column actor: character varying(255) default NULL::character varying
+executor public.executor_schedules  column app: character varying(255) not null
+executor public.executor_schedules  column approval_mode: character varying(32) not null
+executor public.executor_schedules  column enabled: boolean not null
+executor public.executor_schedules  column id: character varying(255) not null
+executor public.executor_schedules  column installation: character varying(255) default NULL::character varying
+executor public.executor_schedules  column name: character varying(255) not null
+executor public.executor_schedules  column next_at: timestamp without time zone
+executor public.executor_schedules  column owner: character varying(255) not null
+executor public.executor_schedules  column revision: character varying(255) not null
+executor public.executor_schedules  column timing: json not null
+executor public.executor_schedules  constraint executor_schedules_app_not_null: NOT NULL app
+executor public.executor_schedules  constraint executor_schedules_approval_mode_not_null: NOT NULL approval_mode
+executor public.executor_schedules  constraint executor_schedules_enabled_not_null: NOT NULL enabled
+executor public.executor_schedules  constraint executor_schedules_id_not_null: NOT NULL id
+executor public.executor_schedules  constraint executor_schedules_name_not_null: NOT NULL name
+executor public.executor_schedules  constraint executor_schedules_owner_not_null: NOT NULL owner
+executor public.executor_schedules  constraint executor_schedules_pkey: PRIMARY KEY (id)
+executor public.executor_schedules  constraint executor_schedules_revision_not_null: NOT NULL revision
+executor public.executor_schedules  constraint executor_schedules_timing_not_null: NOT NULL timing
+executor public.executor_schedules  index executor_schedules_app: CREATE UNIQUE INDEX executor_schedules_app ON public.executor_schedules USING btree (app, name) WHERE (actor IS NULL)
+executor public.executor_schedules  index executor_schedules_copy: CREATE UNIQUE INDEX executor_schedules_copy ON public.executor_schedules USING btree (app, name, actor)
+executor public.executor_schedules  index executor_schedules_due: CREATE INDEX executor_schedules_due ON public.executor_schedules USING btree (enabled, active_run, next_at)
+executor public.executor_schedules  index executor_schedules_pkey: CREATE UNIQUE INDEX executor_schedules_pkey ON public.executor_schedules USING btree (id)
+executor public.executor_schedules  table
+executor public.executor_stored_oauth_client_credentials  column client: character varying(255) not null
+executor public.executor_stored_oauth_client_credentials  column created_at: timestamp without time zone not null
+executor public.executor_stored_oauth_client_credentials  column id: character varying(255) not null
+executor public.executor_stored_oauth_client_credentials  column owner: character varying(255) not null
+executor public.executor_stored_oauth_client_credentials  column provider: character varying(255) default NULL::character varying
+executor public.executor_stored_oauth_client_credentials  column withdrawal: character varying(32) default NULL::character varying
+executor public.executor_stored_oauth_client_credentials  constraint executor_stored_oauth_client_credentials_client_not_null: NOT NULL client
+executor public.executor_stored_oauth_client_credentials  constraint executor_stored_oauth_client_credentials_created_at_not_null: NOT NULL created_at
+executor public.executor_stored_oauth_client_credentials  constraint executor_stored_oauth_client_credentials_id_not_null: NOT NULL id
+executor public.executor_stored_oauth_client_credentials  constraint executor_stored_oauth_client_credentials_owner_not_null: NOT NULL owner
+executor public.executor_stored_oauth_client_credentials  constraint executor_stored_oauth_client_credentials_pkey: PRIMARY KEY (id)
+executor public.executor_stored_oauth_client_credentials  index executor_stored_oauth_client_credentials_owner: CREATE INDEX executor_stored_oauth_client_credentials_owner ON public.executor_stored_oauth_client_credentials USING btree (owner)
+executor public.executor_stored_oauth_client_credentials  index executor_stored_oauth_client_credentials_pkey: CREATE UNIQUE INDEX executor_stored_oauth_client_credentials_pkey ON public.executor_stored_oauth_client_credentials USING btree (id)
+executor public.executor_stored_oauth_client_credentials  table
+executor public.executor_stored_oauth_clients  column automatic_key: character varying(255) default NULL::character varying
+executor public.executor_stored_oauth_clients  column client_id: text not null
+executor public.executor_stored_oauth_clients  column confirmed: boolean not null default false
+executor public.executor_stored_oauth_clients  column created_at: timestamp without time zone not null
+executor public.executor_stored_oauth_clients  column encrypted: bytea not null
+executor public.executor_stored_oauth_clients  column has_secret: boolean not null
+executor public.executor_stored_oauth_clients  column id: character varying(255) not null
+executor public.executor_stored_oauth_clients  column issuer: text
+executor public.executor_stored_oauth_clients  column owner: character varying(255) not null
+executor public.executor_stored_oauth_clients  column provider: character varying(255) default NULL::character varying
+executor public.executor_stored_oauth_clients  column source: character varying(32) not null
+executor public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_client_id_not_null: NOT NULL client_id
+executor public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_confirmed_not_null: NOT NULL confirmed
+executor public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_created_at_not_null: NOT NULL created_at
+executor public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_encrypted_not_null: NOT NULL encrypted
+executor public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_has_secret_not_null: NOT NULL has_secret
+executor public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_id_not_null: NOT NULL id
+executor public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_owner_not_null: NOT NULL owner
+executor public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_pkey: PRIMARY KEY (id)
+executor public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_source_not_null: NOT NULL source
+executor public.executor_stored_oauth_clients  index executor_stored_oauth_clients_owner_issuer: CREATE INDEX executor_stored_oauth_clients_owner_issuer ON public.executor_stored_oauth_clients USING btree (owner, issuer)
+executor public.executor_stored_oauth_clients  index executor_stored_oauth_clients_owner_key: CREATE INDEX executor_stored_oauth_clients_owner_key ON public.executor_stored_oauth_clients USING btree (owner, automatic_key)
+executor public.executor_stored_oauth_clients  index executor_stored_oauth_clients_owner_provider: CREATE INDEX executor_stored_oauth_clients_owner_provider ON public.executor_stored_oauth_clients USING btree (owner, provider)
+executor public.executor_stored_oauth_clients  index executor_stored_oauth_clients_pkey: CREATE UNIQUE INDEX executor_stored_oauth_clients_pkey ON public.executor_stored_oauth_clients USING btree (id)
+executor public.executor_stored_oauth_clients  table
+executor public.executor_tool_approvals  column encrypted: bytea not null
+executor public.executor_tool_approvals  column expires_at: timestamp without time zone not null
+executor public.executor_tool_approvals  column id: character varying(255) not null
+executor public.executor_tool_approvals  column owner: character varying(255) not null
+executor public.executor_tool_approvals  column revision: character varying(255) not null
+executor public.executor_tool_approvals  column status: character varying(255) not null
+executor public.executor_tool_approvals  constraint executor_tool_approvals_encrypted_not_null: NOT NULL encrypted
+executor public.executor_tool_approvals  constraint executor_tool_approvals_expires_at_not_null: NOT NULL expires_at
+executor public.executor_tool_approvals  constraint executor_tool_approvals_id_not_null: NOT NULL id
+executor public.executor_tool_approvals  constraint executor_tool_approvals_owner_not_null: NOT NULL owner
+executor public.executor_tool_approvals  constraint executor_tool_approvals_pkey: PRIMARY KEY (id)
+executor public.executor_tool_approvals  constraint executor_tool_approvals_revision_not_null: NOT NULL revision
+executor public.executor_tool_approvals  constraint executor_tool_approvals_status_not_null: NOT NULL status
+executor public.executor_tool_approvals  index executor_tool_approvals_pkey: CREATE UNIQUE INDEX executor_tool_approvals_pkey ON public.executor_tool_approvals USING btree (id)
+executor public.executor_tool_approvals  table
+executor public.executor_tool_search  column definitions: json not null
+executor public.executor_tool_search  column id: character varying(80) not null
+executor public.executor_tool_search  column length: integer not null
+executor public.executor_tool_search  column listing: character varying(64) not null
+executor public.executor_tool_search  column name: text not null
+executor public.executor_tool_search  column read_only: boolean not null
+executor public.executor_tool_search  column signature: character varying(64) not null
+executor public.executor_tool_search  column terms: text not null
+executor public.executor_tool_search  column tool: json not null
+executor public.executor_tool_search  constraint executor_tool_search_definitions_not_null: NOT NULL definitions
+executor public.executor_tool_search  constraint executor_tool_search_id_not_null: NOT NULL id
+executor public.executor_tool_search  constraint executor_tool_search_length_not_null: NOT NULL length
+executor public.executor_tool_search  constraint executor_tool_search_listing_not_null: NOT NULL listing
+executor public.executor_tool_search  constraint executor_tool_search_name_not_null: NOT NULL name
+executor public.executor_tool_search  constraint executor_tool_search_pkey: PRIMARY KEY (id)
+executor public.executor_tool_search  constraint executor_tool_search_read_only_not_null: NOT NULL read_only
+executor public.executor_tool_search  constraint executor_tool_search_signature_not_null: NOT NULL signature
+executor public.executor_tool_search  constraint executor_tool_search_terms_not_null: NOT NULL terms
+executor public.executor_tool_search  constraint executor_tool_search_tool_not_null: NOT NULL tool
+executor public.executor_tool_search  index executor_tool_search_listing: CREATE INDEX executor_tool_search_listing ON public.executor_tool_search USING btree (listing)
+executor public.executor_tool_search  index executor_tool_search_pkey: CREATE UNIQUE INDEX executor_tool_search_pkey ON public.executor_tool_search USING btree (id)
+executor public.executor_tool_search  index executor_tool_search_terms: CREATE INDEX executor_tool_search_terms ON public.executor_tool_search USING gin (string_to_array(terms, ' '::text))
+executor public.executor_tool_search  table
+executor public.executor_tool_search_definitions  column definition: json not null
+executor public.executor_tool_search_definitions  column id: character varying(80) not null
+executor public.executor_tool_search_definitions  column listing: character varying(64) not null
+executor public.executor_tool_search_definitions  column position: integer not null
+executor public.executor_tool_search_definitions  constraint executor_tool_search_definitions_definition_not_null: NOT NULL definition
+executor public.executor_tool_search_definitions  constraint executor_tool_search_definitions_id_not_null: NOT NULL id
+executor public.executor_tool_search_definitions  constraint executor_tool_search_definitions_listing_not_null: NOT NULL listing
+executor public.executor_tool_search_definitions  constraint executor_tool_search_definitions_pkey: PRIMARY KEY (id)
+executor public.executor_tool_search_definitions  constraint executor_tool_search_definitions_position_not_null: NOT NULL "position"
+executor public.executor_tool_search_definitions  index executor_tool_search_definitions_listing: CREATE INDEX executor_tool_search_definitions_listing ON public.executor_tool_search_definitions USING btree (listing)
+executor public.executor_tool_search_definitions  index executor_tool_search_definitions_pkey: CREATE UNIQUE INDEX executor_tool_search_definitions_pkey ON public.executor_tool_search_definitions USING btree (id)
+executor public.executor_tool_search_definitions  table
+executor public.executor_tool_search_listings  column app: character varying(255) not null
+executor public.executor_tool_search_listings  column at: bigint not null
+executor public.executor_tool_search_listings  column deployment: character varying(255) not null
+executor public.executor_tool_search_listings  column digest: character varying(64) not null
+executor public.executor_tool_search_listings  column listing: character varying(64) not null
+executor public.executor_tool_search_listings  column owner: character varying(255) not null
+executor public.executor_tool_search_listings  column profile: character varying(255) default NULL::character varying
+executor public.executor_tool_search_listings  column routers: json not null
+executor public.executor_tool_search_listings  column superseded: bigint
+executor public.executor_tool_search_listings  column target: character varying(64) default NULL::character varying
+executor public.executor_tool_search_listings  constraint executor_tool_search_listings_app_not_null: NOT NULL app
+executor public.executor_tool_search_listings  constraint executor_tool_search_listings_at_not_null: NOT NULL at
+executor public.executor_tool_search_listings  constraint executor_tool_search_listings_deployment_not_null: NOT NULL deployment
+executor public.executor_tool_search_listings  constraint executor_tool_search_listings_digest_not_null: NOT NULL digest
+executor public.executor_tool_search_listings  constraint executor_tool_search_listings_listing_not_null: NOT NULL listing
+executor public.executor_tool_search_listings  constraint executor_tool_search_listings_owner_not_null: NOT NULL owner
+executor public.executor_tool_search_listings  constraint executor_tool_search_listings_pkey: PRIMARY KEY (listing)
+executor public.executor_tool_search_listings  constraint executor_tool_search_listings_routers_not_null: NOT NULL routers
+executor public.executor_tool_search_listings  index executor_tool_search_listings_accounts: CREATE INDEX executor_tool_search_listings_accounts ON public.executor_tool_search_listings USING btree (app, target)
+executor public.executor_tool_search_listings  index executor_tool_search_listings_pkey: CREATE UNIQUE INDEX executor_tool_search_listings_pkey ON public.executor_tool_search_listings USING btree (listing)
+executor public.executor_tool_search_listings  table
+executor public.executor_webhook_accounts  column account: character varying(255) not null
+executor public.executor_webhook_accounts  column id: character varying(255) not null
+executor public.executor_webhook_accounts  column subscription: character varying(255) not null
+executor public.executor_webhook_accounts  constraint executor_webhook_accounts_account_not_null: NOT NULL account
+executor public.executor_webhook_accounts  constraint executor_webhook_accounts_account_subscription: UNIQUE (account, subscription)
+executor public.executor_webhook_accounts  constraint executor_webhook_accounts_id_not_null: NOT NULL id
+executor public.executor_webhook_accounts  constraint executor_webhook_accounts_pkey: PRIMARY KEY (id)
+executor public.executor_webhook_accounts  constraint executor_webhook_accounts_subscription_account: UNIQUE (subscription, account)
+executor public.executor_webhook_accounts  constraint executor_webhook_accounts_subscription_not_null: NOT NULL subscription
+executor public.executor_webhook_accounts  index executor_webhook_accounts_account_subscription: CREATE UNIQUE INDEX executor_webhook_accounts_account_subscription ON public.executor_webhook_accounts USING btree (account, subscription)
+executor public.executor_webhook_accounts  index executor_webhook_accounts_pkey: CREATE UNIQUE INDEX executor_webhook_accounts_pkey ON public.executor_webhook_accounts USING btree (id)
+executor public.executor_webhook_accounts  index executor_webhook_accounts_subscription_account: CREATE UNIQUE INDEX executor_webhook_accounts_subscription_account ON public.executor_webhook_accounts USING btree (subscription, account)
+executor public.executor_webhook_accounts  table
+executor public.executor_webhook_sources  column account: character varying(255) not null
+executor public.executor_webhook_sources  column accounts: json not null
+executor public.executor_webhook_sources  column actor: character varying(255) default NULL::character varying
+executor public.executor_webhook_sources  column app: character varying(255) not null
+executor public.executor_webhook_sources  column config: json not null
+executor public.executor_webhook_sources  column created_at: timestamp without time zone not null
+executor public.executor_webhook_sources  column failure: character varying(32)
+executor public.executor_webhook_sources  column id: character varying(255) not null
+executor public.executor_webhook_sources  column lease: character varying(255)
+executor public.executor_webhook_sources  column lease_until: timestamp without time zone not null
+executor public.executor_webhook_sources  column owner: character varying(255) not null
+executor public.executor_webhook_sources  column reconciled_deployment: character varying(255)
+executor public.executor_webhook_sources  column retries: integer not null default 0
+executor public.executor_webhook_sources  column revision: integer not null
+executor public.executor_webhook_sources  column status: character varying(32) not null
+executor public.executor_webhook_sources  constraint executor_webhook_sources_account_not_null: NOT NULL account
+executor public.executor_webhook_sources  constraint executor_webhook_sources_accounts_not_null: NOT NULL accounts
+executor public.executor_webhook_sources  constraint executor_webhook_sources_app_account: UNIQUE (app, account)
+executor public.executor_webhook_sources  constraint executor_webhook_sources_app_not_null: NOT NULL app
+executor public.executor_webhook_sources  constraint executor_webhook_sources_config_not_null: NOT NULL config
+executor public.executor_webhook_sources  constraint executor_webhook_sources_created_at_not_null: NOT NULL created_at
+executor public.executor_webhook_sources  constraint executor_webhook_sources_id_not_null: NOT NULL id
+executor public.executor_webhook_sources  constraint executor_webhook_sources_lease_until_not_null: NOT NULL lease_until
+executor public.executor_webhook_sources  constraint executor_webhook_sources_owner_not_null: NOT NULL owner
+executor public.executor_webhook_sources  constraint executor_webhook_sources_pkey: PRIMARY KEY (id)
+executor public.executor_webhook_sources  constraint executor_webhook_sources_retries_not_null: NOT NULL retries
+executor public.executor_webhook_sources  constraint executor_webhook_sources_revision_not_null: NOT NULL revision
+executor public.executor_webhook_sources  constraint executor_webhook_sources_status_not_null: NOT NULL status
+executor public.executor_webhook_sources  index executor_webhook_sources_app_account: CREATE UNIQUE INDEX executor_webhook_sources_app_account ON public.executor_webhook_sources USING btree (app, account)
+executor public.executor_webhook_sources  index executor_webhook_sources_intent: CREATE INDEX executor_webhook_sources_intent ON public.executor_webhook_sources USING btree (lease_until) WHERE (((status)::text = 'pending'::text) AND (lease IS NULL))
+executor public.executor_webhook_sources  index executor_webhook_sources_pkey: CREATE UNIQUE INDEX executor_webhook_sources_pkey ON public.executor_webhook_sources USING btree (id)
+executor public.executor_webhook_sources  index executor_webhook_sources_retry: CREATE INDEX executor_webhook_sources_retry ON public.executor_webhook_sources USING btree (lease_until) WHERE ((status)::text <> 'ready'::text)
+executor public.executor_webhook_sources  table
+executor public.executor_webhooks  column accounts: json not null
+executor public.executor_webhooks  column actor: character varying(255) default NULL::character varying
+executor public.executor_webhooks  column app: character varying(255) not null
+executor public.executor_webhooks  column callback_url: text not null
+executor public.executor_webhooks  column created_at: timestamp without time zone not null
+executor public.executor_webhooks  column deployment: character varying(255) not null
+executor public.executor_webhooks  column encrypted: bytea not null
+executor public.executor_webhooks  column failure: text
+executor public.executor_webhooks  column id: character varying(255) not null
+executor public.executor_webhooks  column installation: character varying(255) default NULL::character varying
+executor public.executor_webhooks  column installation_revision: integer
+executor public.executor_webhooks  column lease_until: timestamp without time zone not null
+executor public.executor_webhooks  column name: text not null
+executor public.executor_webhooks  column owner: character varying(255) not null
+executor public.executor_webhooks  column registered_accounts: json default 'null'::json
+executor public.executor_webhooks  column registered_actor: character varying(255) default NULL::character varying
+executor public.executor_webhooks  column revision: character varying(255) not null
+executor public.executor_webhooks  column source_account: character varying(255) not null
+executor public.executor_webhooks  column status: character varying(32) not null
+executor public.executor_webhooks  column subscription_key: character varying(128) not null
+executor public.executor_webhooks  constraint executor_webhooks_accounts_not_null: NOT NULL accounts
+executor public.executor_webhooks  constraint executor_webhooks_app_not_null: NOT NULL app
+executor public.executor_webhooks  constraint executor_webhooks_callback_url_not_null: NOT NULL callback_url
+executor public.executor_webhooks  constraint executor_webhooks_created_at_not_null: NOT NULL created_at
+executor public.executor_webhooks  constraint executor_webhooks_deployment_not_null: NOT NULL deployment
+executor public.executor_webhooks  constraint executor_webhooks_encrypted_not_null: NOT NULL encrypted
+executor public.executor_webhooks  constraint executor_webhooks_id_not_null: NOT NULL id
+executor public.executor_webhooks  constraint executor_webhooks_lease_until_not_null: NOT NULL lease_until
+executor public.executor_webhooks  constraint executor_webhooks_name_not_null: NOT NULL name
+executor public.executor_webhooks  constraint executor_webhooks_owner_not_null: NOT NULL owner
+executor public.executor_webhooks  constraint executor_webhooks_pkey: PRIMARY KEY (id)
+executor public.executor_webhooks  constraint executor_webhooks_revision_not_null: NOT NULL revision
+executor public.executor_webhooks  constraint executor_webhooks_source_account_not_null: NOT NULL source_account
+executor public.executor_webhooks  constraint executor_webhooks_status_not_null: NOT NULL status
+executor public.executor_webhooks  constraint executor_webhooks_subscription_key_not_null: NOT NULL subscription_key
+executor public.executor_webhooks  index executor_webhooks_context_key: CREATE UNIQUE INDEX executor_webhooks_context_key ON public.executor_webhooks USING btree (app, COALESCE(actor, ''::character varying), COALESCE(installation, ''::character varying), subscription_key) WHERE ((status)::text <> 'stopped'::text)
+executor public.executor_webhooks  index executor_webhooks_pkey: CREATE UNIQUE INDEX executor_webhooks_pkey ON public.executor_webhooks USING btree (id)
+executor public.executor_webhooks  table
+executor public.executor_workflow_accounts  column account: character varying(255) not null
+executor public.executor_workflow_accounts  column id: character varying(255) not null
+executor public.executor_workflow_accounts  column run: character varying(255) not null
+executor public.executor_workflow_accounts  constraint executor_workflow_accounts_account_not_null: NOT NULL account
+executor public.executor_workflow_accounts  constraint executor_workflow_accounts_account_run: UNIQUE (account, run)
+executor public.executor_workflow_accounts  constraint executor_workflow_accounts_id_not_null: NOT NULL id
+executor public.executor_workflow_accounts  constraint executor_workflow_accounts_pkey: PRIMARY KEY (id)
+executor public.executor_workflow_accounts  constraint executor_workflow_accounts_run_not_null: NOT NULL run
+executor public.executor_workflow_accounts  index executor_workflow_accounts_account_run: CREATE UNIQUE INDEX executor_workflow_accounts_account_run ON public.executor_workflow_accounts USING btree (account, run)
+executor public.executor_workflow_accounts  index executor_workflow_accounts_pkey: CREATE UNIQUE INDEX executor_workflow_accounts_pkey ON public.executor_workflow_accounts USING btree (id)
+executor public.executor_workflow_accounts  table
+executor public.executor_workflow_runs  column accounts: json not null
+executor public.executor_workflow_runs  column actor: character varying(255) default NULL::character varying
+executor public.executor_workflow_runs  column app: character varying(255) not null
+executor public.executor_workflow_runs  column created_at: timestamp without time zone not null
+executor public.executor_workflow_runs  column deployment: character varying(255) not null
+executor public.executor_workflow_runs  column encrypted: bytea not null
+executor public.executor_workflow_runs  column failure: text
+executor public.executor_workflow_runs  column id: character varying(255) not null
+executor public.executor_workflow_runs  column installation: character varying(255) default NULL::character varying
+executor public.executor_workflow_runs  column installation_revision: integer
+executor public.executor_workflow_runs  column name: text not null
+executor public.executor_workflow_runs  column owner: character varying(255) not null
+executor public.executor_workflow_runs  column scope: character varying(16) not null default 'user'::character varying
+executor public.executor_workflow_runs  column start_key: character varying(128) not null
+executor public.executor_workflow_runs  column status: text not null
+executor public.executor_workflow_runs  constraint executor_workflow_runs_accounts_not_null: NOT NULL accounts
+executor public.executor_workflow_runs  constraint executor_workflow_runs_app_not_null: NOT NULL app
+executor public.executor_workflow_runs  constraint executor_workflow_runs_created_at_not_null: NOT NULL created_at
+executor public.executor_workflow_runs  constraint executor_workflow_runs_deployment_not_null: NOT NULL deployment
+executor public.executor_workflow_runs  constraint executor_workflow_runs_encrypted_not_null: NOT NULL encrypted
+executor public.executor_workflow_runs  constraint executor_workflow_runs_id_not_null: NOT NULL id
+executor public.executor_workflow_runs  constraint executor_workflow_runs_name_not_null: NOT NULL name
+executor public.executor_workflow_runs  constraint executor_workflow_runs_owner_not_null: NOT NULL owner
+executor public.executor_workflow_runs  constraint executor_workflow_runs_pkey: PRIMARY KEY (id)
+executor public.executor_workflow_runs  constraint executor_workflow_runs_scope_not_null: NOT NULL scope
+executor public.executor_workflow_runs  constraint executor_workflow_runs_start_key_not_null: NOT NULL start_key
+executor public.executor_workflow_runs  constraint executor_workflow_runs_status_not_null: NOT NULL status
+executor public.executor_workflow_runs  index executor_workflow_runs_pkey: CREATE UNIQUE INDEX executor_workflow_runs_pkey ON public.executor_workflow_runs USING btree (id)
+executor public.executor_workflow_runs  index executor_workflow_runs_scope_key: CREATE UNIQUE INDEX executor_workflow_runs_scope_key ON public.executor_workflow_runs USING btree (app, COALESCE(actor, ''::character varying), COALESCE(installation, ''::character varying), scope, start_key)
+executor public.executor_workflow_runs  table
+executor public.local_app_account_links  column account: text not null
+executor public.local_app_account_links  column app: text not null
+executor public.local_app_account_links  column created_at: timestamp with time zone not null default now()
+executor public.local_app_account_links  column requirement: text not null
+executor public.local_app_account_links  column subject: text
+executor public.local_app_account_links  constraint local_app_account_links_account_fkey: FOREIGN KEY (account) REFERENCES executor_accounts(id) ON DELETE CASCADE
+executor public.local_app_account_links  constraint local_app_account_links_account_not_null: NOT NULL account
+executor public.local_app_account_links  constraint local_app_account_links_app_fkey: FOREIGN KEY (app) REFERENCES executor_apps(id) ON DELETE CASCADE
+executor public.local_app_account_links  constraint local_app_account_links_app_not_null: NOT NULL app
+executor public.local_app_account_links  constraint local_app_account_links_created_at_not_null: NOT NULL created_at
+executor public.local_app_account_links  constraint local_app_account_links_requirement_not_null: NOT NULL requirement
+executor public.local_app_account_links  index local_app_account_links_account: CREATE INDEX local_app_account_links_account ON public.local_app_account_links USING btree (account)
+executor public.local_app_account_links  index local_app_account_links_app: CREATE UNIQUE INDEX local_app_account_links_app ON public.local_app_account_links USING btree (app, requirement, account) WHERE (subject IS NULL)
+executor public.local_app_account_links  index local_app_account_links_user: CREATE UNIQUE INDEX local_app_account_links_user ON public.local_app_account_links USING btree (app, subject, requirement, account) WHERE (subject IS NOT NULL)
+executor public.local_app_account_links  table
+executor public.private_executor_settings  column key: character varying(255) not null
+executor public.private_executor_settings  column value: text not null
+executor public.private_executor_settings  constraint private_executor_settings_key_not_null: NOT NULL key
+executor public.private_executor_settings  constraint private_executor_settings_pkey: PRIMARY KEY (key)
+executor public.private_executor_settings  constraint private_executor_settings_value_not_null: NOT NULL value
+executor public.private_executor_settings  index private_executor_settings_pkey: CREATE UNIQUE INDEX private_executor_settings_pkey ON public.private_executor_settings USING btree (key)
+executor public.private_executor_settings  table
+executor public.private_local_data_step_items  column item: text not null
+executor public.private_local_data_step_items  column name: text not null
+executor public.private_local_data_step_items  column outcome: text not null
+executor public.private_local_data_step_items  column owner: text not null
+executor public.private_local_data_step_items  column pass: integer not null
+executor public.private_local_data_step_items  column run: text not null
+executor public.private_local_data_step_items  constraint private_local_data_step_items_item_not_null: NOT NULL item
+executor public.private_local_data_step_items  constraint private_local_data_step_items_name_not_null: NOT NULL name
+executor public.private_local_data_step_items  constraint private_local_data_step_items_outcome_not_null: NOT NULL outcome
+executor public.private_local_data_step_items  constraint private_local_data_step_items_owner_not_null: NOT NULL owner
+executor public.private_local_data_step_items  constraint private_local_data_step_items_pass_not_null: NOT NULL pass
+executor public.private_local_data_step_items  constraint private_local_data_step_items_pkey: PRIMARY KEY (name, run, item)
+executor public.private_local_data_step_items  constraint private_local_data_step_items_run_not_null: NOT NULL run
+executor public.private_local_data_step_items  index private_local_data_step_items_pkey: CREATE UNIQUE INDEX private_local_data_step_items_pkey ON public.private_local_data_step_items USING btree (name, run, item)
+executor public.private_local_data_step_items  table
+executor public.private_local_data_steps  column completed_at: timestamp with time zone
+executor public.private_local_data_steps  column cursor: text
+executor public.private_local_data_steps  column lease_until: timestamp with time zone
+executor public.private_local_data_steps  column mode: text not null
+executor public.private_local_data_steps  column name: text not null
+executor public.private_local_data_steps  column pass: integer not null default 1
+executor public.private_local_data_steps  column retry_at: timestamp with time zone
+executor public.private_local_data_steps  column run: text not null
+executor public.private_local_data_steps  column started_at: timestamp with time zone not null default now()
+executor public.private_local_data_steps  constraint private_local_data_steps_mode_check: CHECK ((mode = ANY (ARRAY['report'::text, 'apply'::text])))
+executor public.private_local_data_steps  constraint private_local_data_steps_mode_not_null: NOT NULL mode
+executor public.private_local_data_steps  constraint private_local_data_steps_name_not_null: NOT NULL name
+executor public.private_local_data_steps  constraint private_local_data_steps_pass_not_null: NOT NULL pass
+executor public.private_local_data_steps  constraint private_local_data_steps_pkey: PRIMARY KEY (name, run)
+executor public.private_local_data_steps  constraint private_local_data_steps_run_not_null: NOT NULL run
+executor public.private_local_data_steps  constraint private_local_data_steps_started_at_not_null: NOT NULL started_at
+executor public.private_local_data_steps  index private_local_data_steps_pkey: CREATE UNIQUE INDEX private_local_data_steps_pkey ON public.private_local_data_steps USING btree (name, run)
+executor public.private_local_data_steps  table
+executor public.private_local_migrations  column created_at: timestamp with time zone not null default now()
+executor public.private_local_migrations  column migration_id: integer not null
+executor public.private_local_migrations  column name: text not null
+executor public.private_local_migrations  constraint private_local_migrations_created_at_not_null: NOT NULL created_at
+executor public.private_local_migrations  constraint private_local_migrations_migration_id_not_null: NOT NULL migration_id
+executor public.private_local_migrations  constraint private_local_migrations_name_not_null: NOT NULL name
+executor public.private_local_migrations  constraint private_local_migrations_pkey: PRIMARY KEY (migration_id)
+executor public.private_local_migrations  index private_local_migrations_pkey: CREATE UNIQUE INDEX private_local_migrations_pkey ON public.private_local_migrations USING btree (migration_id)
+executor public.private_local_migrations  table
+mcp-auth public.account  column accessToken: text
+mcp-auth public.account  column accessTokenExpiresAt: timestamp with time zone
+mcp-auth public.account  column accountId: text not null
+mcp-auth public.account  column createdAt: timestamp with time zone not null default CURRENT_TIMESTAMP
+mcp-auth public.account  column id: text not null
+mcp-auth public.account  column idToken: text
+mcp-auth public.account  column password: text
+mcp-auth public.account  column providerId: text not null
+mcp-auth public.account  column refreshToken: text
+mcp-auth public.account  column refreshTokenExpiresAt: timestamp with time zone
+mcp-auth public.account  column scope: text
+mcp-auth public.account  column updatedAt: timestamp with time zone not null
+mcp-auth public.account  column userId: text not null
+mcp-auth public.account  constraint account_accountId_not_null: NOT NULL "accountId"
+mcp-auth public.account  constraint account_createdAt_not_null: NOT NULL "createdAt"
+mcp-auth public.account  constraint account_id_not_null: NOT NULL id
+mcp-auth public.account  constraint account_pkey: PRIMARY KEY (id)
+mcp-auth public.account  constraint account_providerId_not_null: NOT NULL "providerId"
+mcp-auth public.account  constraint account_updatedAt_not_null: NOT NULL "updatedAt"
+mcp-auth public.account  constraint account_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+mcp-auth public.account  constraint account_userId_not_null: NOT NULL "userId"
+mcp-auth public.account  index account_pkey: CREATE UNIQUE INDEX account_pkey ON public.account USING btree (id)
+mcp-auth public.account  index account_userId_idx: CREATE INDEX "account_userId_idx" ON public.account USING btree ("userId")
+mcp-auth public.account  table
+mcp-auth public.executor_local_steps  column created_at: timestamp with time zone not null default now()
+mcp-auth public.executor_local_steps  column name: text not null
+mcp-auth public.executor_local_steps  constraint executor_local_steps_created_at_not_null: NOT NULL created_at
+mcp-auth public.executor_local_steps  constraint executor_local_steps_name_not_null: NOT NULL name
+mcp-auth public.executor_local_steps  constraint executor_local_steps_pkey: PRIMARY KEY (name)
+mcp-auth public.executor_local_steps  index executor_local_steps_pkey: CREATE UNIQUE INDEX executor_local_steps_pkey ON public.executor_local_steps USING btree (name)
+mcp-auth public.executor_local_steps  table
+mcp-auth public.mcpConnection  column createdAt: timestamp with time zone not null
+mcp-auth public.mcpConnection  column id: text not null
+mcp-auth public.mcpConnection  column name: text not null
+mcp-auth public.mcpConnection  column policy: text not null
+mcp-auth public.mcpConnection  column resource: text not null
+mcp-auth public.mcpConnection  column revoked: boolean not null
+mcp-auth public.mcpConnection  column updatedAt: timestamp with time zone not null
+mcp-auth public.mcpConnection  column userId: text not null
+mcp-auth public.mcpConnection  constraint mcpConnection_createdAt_not_null: NOT NULL "createdAt"
+mcp-auth public.mcpConnection  constraint mcpConnection_id_not_null: NOT NULL id
+mcp-auth public.mcpConnection  constraint mcpConnection_name_not_null: NOT NULL name
+mcp-auth public.mcpConnection  constraint mcpConnection_pkey: PRIMARY KEY (id)
+mcp-auth public.mcpConnection  constraint mcpConnection_policy_not_null: NOT NULL policy
+mcp-auth public.mcpConnection  constraint mcpConnection_resource_not_null: NOT NULL resource
+mcp-auth public.mcpConnection  constraint mcpConnection_revoked_not_null: NOT NULL revoked
+mcp-auth public.mcpConnection  constraint mcpConnection_updatedAt_not_null: NOT NULL "updatedAt"
+mcp-auth public.mcpConnection  constraint mcpConnection_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+mcp-auth public.mcpConnection  constraint mcpConnection_userId_not_null: NOT NULL "userId"
+mcp-auth public.mcpConnection  index mcpConnection_pkey: CREATE UNIQUE INDEX "mcpConnection_pkey" ON public."mcpConnection" USING btree (id)
+mcp-auth public.mcpConnection  table
+mcp-auth public.mcpGrant  column clientId: text not null
+mcp-auth public.mcpGrant  column connection: text
+mcp-auth public.mcpGrant  column id: text not null
+mcp-auth public.mcpGrant  column mode: text
+mcp-auth public.mcpGrant  column policy: text not null
+mcp-auth public.mcpGrant  column resource: text not null
+mcp-auth public.mcpGrant  column revoked: boolean not null
+mcp-auth public.mcpGrant  column userId: text not null
+mcp-auth public.mcpGrant  constraint mcpGrant_clientId_not_null: NOT NULL "clientId"
+mcp-auth public.mcpGrant  constraint mcpGrant_id_not_null: NOT NULL id
+mcp-auth public.mcpGrant  constraint mcpGrant_pkey: PRIMARY KEY (id)
+mcp-auth public.mcpGrant  constraint mcpGrant_policy_not_null: NOT NULL policy
+mcp-auth public.mcpGrant  constraint mcpGrant_resource_not_null: NOT NULL resource
+mcp-auth public.mcpGrant  constraint mcpGrant_revoked_not_null: NOT NULL revoked
+mcp-auth public.mcpGrant  constraint mcpGrant_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+mcp-auth public.mcpGrant  constraint mcpGrant_userId_not_null: NOT NULL "userId"
+mcp-auth public.mcpGrant  index mcpGrant_pkey: CREATE UNIQUE INDEX "mcpGrant_pkey" ON public."mcpGrant" USING btree (id)
+mcp-auth public.mcpGrant  table
+mcp-auth public.oauthAccessToken  column authorizationCodeId: text
+mcp-auth public.oauthAccessToken  column clientId: text not null
+mcp-auth public.oauthAccessToken  column confirmation: jsonb
+mcp-auth public.oauthAccessToken  column createdAt: timestamp with time zone not null
+mcp-auth public.oauthAccessToken  column expiresAt: timestamp with time zone not null
+mcp-auth public.oauthAccessToken  column id: text not null
+mcp-auth public.oauthAccessToken  column referenceId: text
+mcp-auth public.oauthAccessToken  column refreshId: text
+mcp-auth public.oauthAccessToken  column requestedUserInfoClaims: jsonb
+mcp-auth public.oauthAccessToken  column resources: jsonb
+mcp-auth public.oauthAccessToken  column revoked: timestamp with time zone
+mcp-auth public.oauthAccessToken  column scopes: jsonb not null
+mcp-auth public.oauthAccessToken  column sessionId: text
+mcp-auth public.oauthAccessToken  column token: text not null
+mcp-auth public.oauthAccessToken  column userId: text
+mcp-auth public.oauthAccessToken  constraint oauthAccessToken_clientId_fkey: FOREIGN KEY ("clientId") REFERENCES "oauthClient"("clientId") ON DELETE CASCADE
+mcp-auth public.oauthAccessToken  constraint oauthAccessToken_clientId_not_null: NOT NULL "clientId"
+mcp-auth public.oauthAccessToken  constraint oauthAccessToken_createdAt_not_null: NOT NULL "createdAt"
+mcp-auth public.oauthAccessToken  constraint oauthAccessToken_expiresAt_not_null: NOT NULL "expiresAt"
+mcp-auth public.oauthAccessToken  constraint oauthAccessToken_id_not_null: NOT NULL id
+mcp-auth public.oauthAccessToken  constraint oauthAccessToken_pkey: PRIMARY KEY (id)
+mcp-auth public.oauthAccessToken  constraint oauthAccessToken_refreshId_fkey: FOREIGN KEY ("refreshId") REFERENCES "oauthRefreshToken"(id) ON DELETE CASCADE
+mcp-auth public.oauthAccessToken  constraint oauthAccessToken_scopes_not_null: NOT NULL scopes
+mcp-auth public.oauthAccessToken  constraint oauthAccessToken_sessionId_fkey: FOREIGN KEY ("sessionId") REFERENCES session(id) ON DELETE SET NULL
+mcp-auth public.oauthAccessToken  constraint oauthAccessToken_token_key: UNIQUE (token)
+mcp-auth public.oauthAccessToken  constraint oauthAccessToken_token_not_null: NOT NULL token
+mcp-auth public.oauthAccessToken  constraint oauthAccessToken_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+mcp-auth public.oauthAccessToken  index oauthAccessToken_authorizationCodeId_idx: CREATE INDEX "oauthAccessToken_authorizationCodeId_idx" ON public."oauthAccessToken" USING btree ("authorizationCodeId")
+mcp-auth public.oauthAccessToken  index oauthAccessToken_clientId_idx: CREATE INDEX "oauthAccessToken_clientId_idx" ON public."oauthAccessToken" USING btree ("clientId")
+mcp-auth public.oauthAccessToken  index oauthAccessToken_pkey: CREATE UNIQUE INDEX "oauthAccessToken_pkey" ON public."oauthAccessToken" USING btree (id)
+mcp-auth public.oauthAccessToken  index oauthAccessToken_refreshId_idx: CREATE INDEX "oauthAccessToken_refreshId_idx" ON public."oauthAccessToken" USING btree ("refreshId")
+mcp-auth public.oauthAccessToken  index oauthAccessToken_sessionId_idx: CREATE INDEX "oauthAccessToken_sessionId_idx" ON public."oauthAccessToken" USING btree ("sessionId")
+mcp-auth public.oauthAccessToken  index oauthAccessToken_token_key: CREATE UNIQUE INDEX "oauthAccessToken_token_key" ON public."oauthAccessToken" USING btree (token)
+mcp-auth public.oauthAccessToken  index oauthAccessToken_userId_idx: CREATE INDEX "oauthAccessToken_userId_idx" ON public."oauthAccessToken" USING btree ("userId")
+mcp-auth public.oauthAccessToken  table
+mcp-auth public.oauthClient  column applicationType: text
+mcp-auth public.oauthClient  column backchannelLogoutSessionRequired: boolean
+mcp-auth public.oauthClient  column backchannelLogoutUri: text
+mcp-auth public.oauthClient  column clientCredentialsScopes: jsonb
+mcp-auth public.oauthClient  column clientDiscoveryId: text
+mcp-auth public.oauthClient  column clientId: text not null
+mcp-auth public.oauthClient  column clientSecret: text
+mcp-auth public.oauthClient  column contacts: jsonb
+mcp-auth public.oauthClient  column createdAt: timestamp with time zone
+mcp-auth public.oauthClient  column disabled: boolean
+mcp-auth public.oauthClient  column dpopBoundAccessTokens: boolean
+mcp-auth public.oauthClient  column enableEndSession: boolean
+mcp-auth public.oauthClient  column grantTypes: jsonb
+mcp-auth public.oauthClient  column icon: text
+mcp-auth public.oauthClient  column id: text not null
+mcp-auth public.oauthClient  column jwks: text
+mcp-auth public.oauthClient  column jwksUri: text
+mcp-auth public.oauthClient  column metadata: jsonb
+mcp-auth public.oauthClient  column name: text
+mcp-auth public.oauthClient  column policy: text
+mcp-auth public.oauthClient  column postLogoutRedirectUris: jsonb
+mcp-auth public.oauthClient  column redirectUris: jsonb not null
+mcp-auth public.oauthClient  column referenceId: text
+mcp-auth public.oauthClient  column requirePKCE: boolean
+mcp-auth public.oauthClient  column responseTypes: jsonb
+mcp-auth public.oauthClient  column scopes: jsonb
+mcp-auth public.oauthClient  column skipConsent: boolean
+mcp-auth public.oauthClient  column softwareId: text
+mcp-auth public.oauthClient  column softwareStatement: text
+mcp-auth public.oauthClient  column softwareVersion: text
+mcp-auth public.oauthClient  column subjectType: text
+mcp-auth public.oauthClient  column tokenEndpointAuthMethod: text
+mcp-auth public.oauthClient  column tos: text
+mcp-auth public.oauthClient  column updatedAt: timestamp with time zone
+mcp-auth public.oauthClient  column uri: text
+mcp-auth public.oauthClient  column userId: text
+mcp-auth public.oauthClient  constraint oauthClient_clientId_key: UNIQUE ("clientId")
+mcp-auth public.oauthClient  constraint oauthClient_clientId_not_null: NOT NULL "clientId"
+mcp-auth public.oauthClient  constraint oauthClient_id_not_null: NOT NULL id
+mcp-auth public.oauthClient  constraint oauthClient_pkey: PRIMARY KEY (id)
+mcp-auth public.oauthClient  constraint oauthClient_redirectUris_not_null: NOT NULL "redirectUris"
+mcp-auth public.oauthClient  constraint oauthClient_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+mcp-auth public.oauthClient  index oauthClient_clientId_key: CREATE UNIQUE INDEX "oauthClient_clientId_key" ON public."oauthClient" USING btree ("clientId")
+mcp-auth public.oauthClient  index oauthClient_pkey: CREATE UNIQUE INDEX "oauthClient_pkey" ON public."oauthClient" USING btree (id)
+mcp-auth public.oauthClient  index oauthClient_userId_idx: CREATE INDEX "oauthClient_userId_idx" ON public."oauthClient" USING btree ("userId")
+mcp-auth public.oauthClient  table
+mcp-auth public.oauthClientAssertion  column expiresAt: timestamp with time zone not null
+mcp-auth public.oauthClientAssertion  column id: text not null
+mcp-auth public.oauthClientAssertion  constraint oauthClientAssertion_expiresAt_not_null: NOT NULL "expiresAt"
+mcp-auth public.oauthClientAssertion  constraint oauthClientAssertion_id_not_null: NOT NULL id
+mcp-auth public.oauthClientAssertion  constraint oauthClientAssertion_pkey: PRIMARY KEY (id)
+mcp-auth public.oauthClientAssertion  index oauthClientAssertion_pkey: CREATE UNIQUE INDEX "oauthClientAssertion_pkey" ON public."oauthClientAssertion" USING btree (id)
+mcp-auth public.oauthClientAssertion  table
+mcp-auth public.oauthClientResource  column clientId: text not null
+mcp-auth public.oauthClientResource  column createdAt: timestamp with time zone
+mcp-auth public.oauthClientResource  column id: text not null
+mcp-auth public.oauthClientResource  column metadata: jsonb
+mcp-auth public.oauthClientResource  column resourceId: text not null
+mcp-auth public.oauthClientResource  constraint oauthClientResource_clientId_fkey: FOREIGN KEY ("clientId") REFERENCES "oauthClient"("clientId") ON DELETE CASCADE
+mcp-auth public.oauthClientResource  constraint oauthClientResource_clientId_not_null: NOT NULL "clientId"
+mcp-auth public.oauthClientResource  constraint oauthClientResource_id_not_null: NOT NULL id
+mcp-auth public.oauthClientResource  constraint oauthClientResource_pkey: PRIMARY KEY (id)
+mcp-auth public.oauthClientResource  constraint oauthClientResource_resourceId_fkey: FOREIGN KEY ("resourceId") REFERENCES "oauthResource"(identifier) ON DELETE CASCADE
+mcp-auth public.oauthClientResource  constraint oauthClientResource_resourceId_not_null: NOT NULL "resourceId"
+mcp-auth public.oauthClientResource  index oauthClientResource_clientId_idx: CREATE INDEX "oauthClientResource_clientId_idx" ON public."oauthClientResource" USING btree ("clientId")
+mcp-auth public.oauthClientResource  index oauthClientResource_clientId_resourceId_uidx: CREATE UNIQUE INDEX "oauthClientResource_clientId_resourceId_uidx" ON public."oauthClientResource" USING btree ("clientId", "resourceId")
+mcp-auth public.oauthClientResource  index oauthClientResource_pkey: CREATE UNIQUE INDEX "oauthClientResource_pkey" ON public."oauthClientResource" USING btree (id)
+mcp-auth public.oauthClientResource  index oauthClientResource_resourceId_idx: CREATE INDEX "oauthClientResource_resourceId_idx" ON public."oauthClientResource" USING btree ("resourceId")
+mcp-auth public.oauthClientResource  table
+mcp-auth public.oauthConsent  column clientId: text not null
+mcp-auth public.oauthConsent  column createdAt: timestamp with time zone not null
+mcp-auth public.oauthConsent  column id: text not null
+mcp-auth public.oauthConsent  column referenceId: text
+mcp-auth public.oauthConsent  column requestedUserInfoClaims: jsonb
+mcp-auth public.oauthConsent  column resources: jsonb
+mcp-auth public.oauthConsent  column scopes: jsonb not null
+mcp-auth public.oauthConsent  column updatedAt: timestamp with time zone not null
+mcp-auth public.oauthConsent  column userId: text
+mcp-auth public.oauthConsent  constraint oauthConsent_clientId_fkey: FOREIGN KEY ("clientId") REFERENCES "oauthClient"("clientId") ON DELETE CASCADE
+mcp-auth public.oauthConsent  constraint oauthConsent_clientId_not_null: NOT NULL "clientId"
+mcp-auth public.oauthConsent  constraint oauthConsent_createdAt_not_null: NOT NULL "createdAt"
+mcp-auth public.oauthConsent  constraint oauthConsent_id_not_null: NOT NULL id
+mcp-auth public.oauthConsent  constraint oauthConsent_pkey: PRIMARY KEY (id)
+mcp-auth public.oauthConsent  constraint oauthConsent_scopes_not_null: NOT NULL scopes
+mcp-auth public.oauthConsent  constraint oauthConsent_updatedAt_not_null: NOT NULL "updatedAt"
+mcp-auth public.oauthConsent  constraint oauthConsent_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+mcp-auth public.oauthConsent  index oauthConsent_clientId_idx: CREATE INDEX "oauthConsent_clientId_idx" ON public."oauthConsent" USING btree ("clientId")
+mcp-auth public.oauthConsent  index oauthConsent_pkey: CREATE UNIQUE INDEX "oauthConsent_pkey" ON public."oauthConsent" USING btree (id)
+mcp-auth public.oauthConsent  index oauthConsent_userId_idx: CREATE INDEX "oauthConsent_userId_idx" ON public."oauthConsent" USING btree ("userId")
+mcp-auth public.oauthConsent  table
+mcp-auth public.oauthRefreshToken  column authTime: timestamp with time zone
+mcp-auth public.oauthRefreshToken  column authorizationCodeId: text
+mcp-auth public.oauthRefreshToken  column clientId: text not null
+mcp-auth public.oauthRefreshToken  column confirmation: jsonb
+mcp-auth public.oauthRefreshToken  column createdAt: timestamp with time zone not null
+mcp-auth public.oauthRefreshToken  column expiresAt: timestamp with time zone not null
+mcp-auth public.oauthRefreshToken  column id: text not null
+mcp-auth public.oauthRefreshToken  column referenceId: text
+mcp-auth public.oauthRefreshToken  column requestedUserInfoClaims: jsonb
+mcp-auth public.oauthRefreshToken  column resources: jsonb
+mcp-auth public.oauthRefreshToken  column revoked: timestamp with time zone
+mcp-auth public.oauthRefreshToken  column rotatedAt: timestamp with time zone
+mcp-auth public.oauthRefreshToken  column rotationReplayExpiresAt: timestamp with time zone
+mcp-auth public.oauthRefreshToken  column rotationReplayResponse: text
+mcp-auth public.oauthRefreshToken  column scopes: jsonb not null
+mcp-auth public.oauthRefreshToken  column sessionId: text
+mcp-auth public.oauthRefreshToken  column token: text not null
+mcp-auth public.oauthRefreshToken  column userId: text not null
+mcp-auth public.oauthRefreshToken  constraint oauthRefreshToken_clientId_fkey: FOREIGN KEY ("clientId") REFERENCES "oauthClient"("clientId") ON DELETE CASCADE
+mcp-auth public.oauthRefreshToken  constraint oauthRefreshToken_clientId_not_null: NOT NULL "clientId"
+mcp-auth public.oauthRefreshToken  constraint oauthRefreshToken_createdAt_not_null: NOT NULL "createdAt"
+mcp-auth public.oauthRefreshToken  constraint oauthRefreshToken_expiresAt_not_null: NOT NULL "expiresAt"
+mcp-auth public.oauthRefreshToken  constraint oauthRefreshToken_id_not_null: NOT NULL id
+mcp-auth public.oauthRefreshToken  constraint oauthRefreshToken_pkey: PRIMARY KEY (id)
+mcp-auth public.oauthRefreshToken  constraint oauthRefreshToken_scopes_not_null: NOT NULL scopes
+mcp-auth public.oauthRefreshToken  constraint oauthRefreshToken_sessionId_fkey: FOREIGN KEY ("sessionId") REFERENCES session(id) ON DELETE SET NULL
+mcp-auth public.oauthRefreshToken  constraint oauthRefreshToken_token_key: UNIQUE (token)
+mcp-auth public.oauthRefreshToken  constraint oauthRefreshToken_token_not_null: NOT NULL token
+mcp-auth public.oauthRefreshToken  constraint oauthRefreshToken_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+mcp-auth public.oauthRefreshToken  constraint oauthRefreshToken_userId_not_null: NOT NULL "userId"
+mcp-auth public.oauthRefreshToken  index oauthRefreshToken_authorizationCodeId_idx: CREATE INDEX "oauthRefreshToken_authorizationCodeId_idx" ON public."oauthRefreshToken" USING btree ("authorizationCodeId")
+mcp-auth public.oauthRefreshToken  index oauthRefreshToken_clientId_idx: CREATE INDEX "oauthRefreshToken_clientId_idx" ON public."oauthRefreshToken" USING btree ("clientId")
+mcp-auth public.oauthRefreshToken  index oauthRefreshToken_pkey: CREATE UNIQUE INDEX "oauthRefreshToken_pkey" ON public."oauthRefreshToken" USING btree (id)
+mcp-auth public.oauthRefreshToken  index oauthRefreshToken_sessionId_idx: CREATE INDEX "oauthRefreshToken_sessionId_idx" ON public."oauthRefreshToken" USING btree ("sessionId")
+mcp-auth public.oauthRefreshToken  index oauthRefreshToken_token_key: CREATE UNIQUE INDEX "oauthRefreshToken_token_key" ON public."oauthRefreshToken" USING btree (token)
+mcp-auth public.oauthRefreshToken  index oauthRefreshToken_userId_idx: CREATE INDEX "oauthRefreshToken_userId_idx" ON public."oauthRefreshToken" USING btree ("userId")
+mcp-auth public.oauthRefreshToken  table
+mcp-auth public.oauthResource  column accessTokenTtl: integer
+mcp-auth public.oauthResource  column allowedScopes: jsonb
+mcp-auth public.oauthResource  column createdAt: timestamp with time zone
+mcp-auth public.oauthResource  column customClaims: jsonb
+mcp-auth public.oauthResource  column disabled: boolean
+mcp-auth public.oauthResource  column dpopBoundAccessTokensRequired: boolean
+mcp-auth public.oauthResource  column id: text not null
+mcp-auth public.oauthResource  column identifier: text not null
+mcp-auth public.oauthResource  column metadata: jsonb
+mcp-auth public.oauthResource  column name: text not null
+mcp-auth public.oauthResource  column policyVersion: integer
+mcp-auth public.oauthResource  column refreshTokenTtl: integer
+mcp-auth public.oauthResource  column signingAlgorithm: text
+mcp-auth public.oauthResource  column signingKeyId: text
+mcp-auth public.oauthResource  column updatedAt: timestamp with time zone
+mcp-auth public.oauthResource  constraint oauthResource_id_not_null: NOT NULL id
+mcp-auth public.oauthResource  constraint oauthResource_identifier_key: UNIQUE (identifier)
+mcp-auth public.oauthResource  constraint oauthResource_identifier_not_null: NOT NULL identifier
+mcp-auth public.oauthResource  constraint oauthResource_name_not_null: NOT NULL name
+mcp-auth public.oauthResource  constraint oauthResource_pkey: PRIMARY KEY (id)
+mcp-auth public.oauthResource  index oauthResource_identifier_key: CREATE UNIQUE INDEX "oauthResource_identifier_key" ON public."oauthResource" USING btree (identifier)
+mcp-auth public.oauthResource  index oauthResource_pkey: CREATE UNIQUE INDEX "oauthResource_pkey" ON public."oauthResource" USING btree (id)
+mcp-auth public.oauthResource  table
+mcp-auth public.rateLimit  column count: integer not null
+mcp-auth public.rateLimit  column id: text not null
+mcp-auth public.rateLimit  column key: text not null
+mcp-auth public.rateLimit  column lastRequest: bigint not null
+mcp-auth public.rateLimit  constraint rateLimit_count_not_null: NOT NULL count
+mcp-auth public.rateLimit  constraint rateLimit_id_not_null: NOT NULL id
+mcp-auth public.rateLimit  constraint rateLimit_key_key: UNIQUE (key)
+mcp-auth public.rateLimit  constraint rateLimit_key_not_null: NOT NULL key
+mcp-auth public.rateLimit  constraint rateLimit_lastRequest_not_null: NOT NULL "lastRequest"
+mcp-auth public.rateLimit  constraint rateLimit_pkey: PRIMARY KEY (id)
+mcp-auth public.rateLimit  index rateLimit_key_key: CREATE UNIQUE INDEX "rateLimit_key_key" ON public."rateLimit" USING btree (key)
+mcp-auth public.rateLimit  index rateLimit_pkey: CREATE UNIQUE INDEX "rateLimit_pkey" ON public."rateLimit" USING btree (id)
+mcp-auth public.rateLimit  table
+mcp-auth public.session  column createdAt: timestamp with time zone not null default CURRENT_TIMESTAMP
+mcp-auth public.session  column expiresAt: timestamp with time zone not null
+mcp-auth public.session  column id: text not null
+mcp-auth public.session  column ipAddress: text
+mcp-auth public.session  column token: text not null
+mcp-auth public.session  column updatedAt: timestamp with time zone not null
+mcp-auth public.session  column userAgent: text
+mcp-auth public.session  column userId: text not null
+mcp-auth public.session  constraint session_createdAt_not_null: NOT NULL "createdAt"
+mcp-auth public.session  constraint session_expiresAt_not_null: NOT NULL "expiresAt"
+mcp-auth public.session  constraint session_id_not_null: NOT NULL id
+mcp-auth public.session  constraint session_pkey: PRIMARY KEY (id)
+mcp-auth public.session  constraint session_token_key: UNIQUE (token)
+mcp-auth public.session  constraint session_token_not_null: NOT NULL token
+mcp-auth public.session  constraint session_updatedAt_not_null: NOT NULL "updatedAt"
+mcp-auth public.session  constraint session_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+mcp-auth public.session  constraint session_userId_not_null: NOT NULL "userId"
+mcp-auth public.session  index session_pkey: CREATE UNIQUE INDEX session_pkey ON public.session USING btree (id)
+mcp-auth public.session  index session_token_key: CREATE UNIQUE INDEX session_token_key ON public.session USING btree (token)
+mcp-auth public.session  index session_userId_idx: CREATE INDEX "session_userId_idx" ON public.session USING btree ("userId")
+mcp-auth public.session  table
+mcp-auth public.user  column createdAt: timestamp with time zone not null default CURRENT_TIMESTAMP
+mcp-auth public.user  column email: text not null
+mcp-auth public.user  column emailVerified: boolean not null
+mcp-auth public.user  column id: text not null
+mcp-auth public.user  column image: text
+mcp-auth public.user  column name: text not null
+mcp-auth public.user  column updatedAt: timestamp with time zone not null default CURRENT_TIMESTAMP
+mcp-auth public.user  constraint user_createdAt_not_null: NOT NULL "createdAt"
+mcp-auth public.user  constraint user_emailVerified_not_null: NOT NULL "emailVerified"
+mcp-auth public.user  constraint user_email_key: UNIQUE (email)
+mcp-auth public.user  constraint user_email_not_null: NOT NULL email
+mcp-auth public.user  constraint user_id_not_null: NOT NULL id
+mcp-auth public.user  constraint user_name_not_null: NOT NULL name
+mcp-auth public.user  constraint user_pkey: PRIMARY KEY (id)
+mcp-auth public.user  constraint user_updatedAt_not_null: NOT NULL "updatedAt"
+mcp-auth public.user  index user_email_key: CREATE UNIQUE INDEX user_email_key ON public."user" USING btree (email)
+mcp-auth public.user  index user_pkey: CREATE UNIQUE INDEX user_pkey ON public."user" USING btree (id)
+mcp-auth public.user  table
+mcp-auth public.verification  column createdAt: timestamp with time zone not null default CURRENT_TIMESTAMP
+mcp-auth public.verification  column expiresAt: timestamp with time zone not null
+mcp-auth public.verification  column id: text not null
+mcp-auth public.verification  column identifier: text not null
+mcp-auth public.verification  column updatedAt: timestamp with time zone not null default CURRENT_TIMESTAMP
+mcp-auth public.verification  column value: text not null
+mcp-auth public.verification  constraint verification_createdAt_not_null: NOT NULL "createdAt"
+mcp-auth public.verification  constraint verification_expiresAt_not_null: NOT NULL "expiresAt"
+mcp-auth public.verification  constraint verification_id_not_null: NOT NULL id
+mcp-auth public.verification  constraint verification_identifier_not_null: NOT NULL identifier
+mcp-auth public.verification  constraint verification_pkey: PRIMARY KEY (id)
+mcp-auth public.verification  constraint verification_updatedAt_not_null: NOT NULL "updatedAt"
+mcp-auth public.verification  constraint verification_value_not_null: NOT NULL value
+mcp-auth public.verification  index verification_identifier_idx: CREATE INDEX verification_identifier_idx ON public.verification USING btree (identifier)
+mcp-auth public.verification  index verification_pkey: CREATE UNIQUE INDEX verification_pkey ON public.verification USING btree (id)
+mcp-auth public.verification  table

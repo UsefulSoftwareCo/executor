@@ -1,0 +1,103 @@
+$ executor apps framework
+stdout:
+  {
+    "version": "0.0.1-beta.148"
+  }
+exit 0
+
+$ executor apps create --name Notebook --files <journey>/work/notebook
+stdout:
+  {
+    "id": "<id:1>",
+    "slug": "notebook",
+    "code": "<id:2>",
+    "repository": null,
+    "owner": "local",
+    "name": "Notebook",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+exit 0
+
+$ executor apps deploy --app <id:1> --files <journey>/work/notebook
+stdout:
+  {
+    "app": {
+      "id": "<id:1>",
+      "slug": "notebook",
+      "code": "<id:2>",
+      "repository": "<id:2>",
+      "owner": "local",
+      "name": "Notebook",
+      "activeVersion": "<id:3>",
+      "activeDeployment": "<id:3>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "sql": true,
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    },
+    "version": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    },
+    "deployment": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    }
+  }
+exit 0
+
+$ executor call tools.notebook.record --input "{\"message\":\"Water the plants\"}"
+stdout:
+  {
+    "status": "approval-required",
+    "requestId": "<id:6>",
+    "invocation": {
+      "app": "<id:1>",
+      "owner": "local",
+      "version": "<id:3>",
+      "deployment": "<id:3>",
+      "tool": "record",
+      "kind": "mutation",
+      "input": {
+        "message": "Water the plants"
+      },
+      "accounts": {
+        "app": {},
+        "user": {}
+      }
+    },
+    "elicitation": {
+      "mode": "form",
+      "message": "Approve record?\n\nArguments:\n{\n  \"message\": \"Water the plants\"\n}",
+      "requestedSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    "expiresAt": "<time>"
+  }
+exit 0
+

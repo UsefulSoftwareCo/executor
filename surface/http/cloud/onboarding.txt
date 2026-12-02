@@ -1,0 +1,72 @@
+# The 3 typed endpoints of the onboarding API group declared by Executor Cloud.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /api/onboarding/icons/:owner/:key  200 Success
+GET /api/onboarding/icons/:owner/:key  200 application/octet-stream: string (format "binary")
+GET /api/onboarding/icons/:owner/:key  api middleware executor/RequestRejection
+GET /api/onboarding/icons/:owner/:key  api middleware hosted/RequireBrowserSession
+GET /api/onboarding/icons/:owner/:key  endpoint onboarding.icon
+GET /api/onboarding/icons/:owner/:key  error 400: RequestInvalid
+GET /api/onboarding/icons/:owner/:key  error 401: Unauthorized
+GET /api/onboarding/icons/:owner/:key  error 403: Forbidden
+GET /api/onboarding/icons/:owner/:key  error 404: TeamIconNotFound
+GET /api/onboarding/icons/:owner/:key  error 503: AuthenticationUnavailable | OnboardingUnavailable
+GET /api/onboarding/icons/:owner/:key  path key: string (pattern "^[a-f0-9]{64}$")
+GET /api/onboarding/icons/:owner/:key  path owner: string (pattern "^[a-zA-Z0-9_-]{1,255}$")
+POST /api/onboarding/create  200 Success
+POST /api/onboarding/create  200 application/json: closed object | closed object
+POST /api/onboarding/create  200 application/json|1.organizations: Array<closed object>
+POST /api/onboarding/create  200 application/json|1.organizations[].id: string (minLength 1)
+POST /api/onboarding/create  200 application/json|1.organizations[].logo: string | null
+POST /api/onboarding/create  200 application/json|1.organizations[].name: string
+POST /api/onboarding/create  200 application/json|1.organizations[].slug: string (minLength 1)
+POST /api/onboarding/create  200 application/json|1.organizations[]: closed object
+POST /api/onboarding/create  200 application/json|1.setup?.enrolled: boolean
+POST /api/onboarding/create  200 application/json|1.setup?.order: "accounts_first" | "assistant_first"
+POST /api/onboarding/create  200 application/json|1.setup?.skip.enrolled: boolean
+POST /api/onboarding/create  200 application/json|1.setup?.skip.variant: "skippable" | "required"
+POST /api/onboarding/create  200 application/json|1.setup?.skip: closed object
+POST /api/onboarding/create  200 application/json|1.setup?: closed object
+POST /api/onboarding/create  200 application/json|1.status: "ready"
+POST /api/onboarding/create  200 application/json|1: closed object
+POST /api/onboarding/create  200 application/json|2.invitation: string
+POST /api/onboarding/create  200 application/json|2.status: "invitation"
+POST /api/onboarding/create  200 application/json|2: closed object
+POST /api/onboarding/create  api middleware executor/RequestRejection
+POST /api/onboarding/create  api middleware hosted/RequireBrowserSession
+POST /api/onboarding/create  body application/json.logo: string | null | closed object
+POST /api/onboarding/create  body application/json.logo|3.bytes: string (maxLength 2796204)
+POST /api/onboarding/create  body application/json.logo|3: closed object
+POST /api/onboarding/create  body application/json.name: string (pattern "\\S", minLength 1, maxLength 120)
+POST /api/onboarding/create  body application/json.next?: "setup"
+POST /api/onboarding/create  body application/json: closed object
+POST /api/onboarding/create  endpoint onboarding.create
+POST /api/onboarding/create  error 400: RequestInvalid | TeamDetailsInvalid
+POST /api/onboarding/create  error 401: Unauthorized
+POST /api/onboarding/create  error 403: Forbidden
+POST /api/onboarding/create  error 503: AuthenticationUnavailable | OnboardingUnavailable
+POST /api/onboarding/prepare  200 Success
+POST /api/onboarding/prepare  200 application/json: closed object | closed object | closed object
+POST /api/onboarding/prepare  200 application/json|1.organizations: Array<closed object>
+POST /api/onboarding/prepare  200 application/json|1.organizations[].id: string (minLength 1)
+POST /api/onboarding/prepare  200 application/json|1.organizations[].logo: string | null
+POST /api/onboarding/prepare  200 application/json|1.organizations[].name: string
+POST /api/onboarding/prepare  200 application/json|1.organizations[].slug: string (minLength 1)
+POST /api/onboarding/prepare  200 application/json|1.organizations[]: closed object
+POST /api/onboarding/prepare  200 application/json|1.status: "ready"
+POST /api/onboarding/prepare  200 application/json|1: closed object
+POST /api/onboarding/prepare  200 application/json|2.invitation: string
+POST /api/onboarding/prepare  200 application/json|2.status: "invitation"
+POST /api/onboarding/prepare  200 application/json|2: closed object
+POST /api/onboarding/prepare  200 application/json|3.status: "draft"
+POST /api/onboarding/prepare  200 application/json|3.suggestion.logo: string | null
+POST /api/onboarding/prepare  200 application/json|3.suggestion.name: string (pattern "\\S", minLength 1, maxLength 120)
+POST /api/onboarding/prepare  200 application/json|3.suggestion: closed object
+POST /api/onboarding/prepare  200 application/json|3: closed object
+POST /api/onboarding/prepare  api middleware executor/RequestRejection
+POST /api/onboarding/prepare  api middleware hosted/RequireBrowserSession
+POST /api/onboarding/prepare  endpoint onboarding.prepare
+POST /api/onboarding/prepare  error 400: RequestInvalid
+POST /api/onboarding/prepare  error 401: Unauthorized
+POST /api/onboarding/prepare  error 403: Forbidden
+POST /api/onboarding/prepare  error 503: AuthenticationUnavailable | OnboardingUnavailable

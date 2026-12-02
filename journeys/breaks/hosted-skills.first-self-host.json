@@ -1,0 +1,4 @@
+{
+  "fails": "naming",
+  "why": "New skill keeps capitals in the identifier it makes from the name."
+}

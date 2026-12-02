@@ -1,0 +1,14 @@
+diff --git a/lab/src/implementation/normalise.ts b/lab/src/implementation/normalise.ts
+index 7b4797d7f2..dbf8dc866e 100644
+--- a/lab/src/implementation/normalise.ts
++++ b/lab/src/implementation/normalise.ts
+@@ -103,9 +103,6 @@ export const makeNormaliser = (options: {
+         return idFor(match);
+       })
+       .replace(shownTime, (match) => (options.t0 === undefined ? "<time>" : match))
+-      .replace(shownRelative, (match, lead: string) =>
+-        options.t0 === undefined ? `${lead}<time>` : match,
+-      )
+       .replace(shownDuration, (match) => (options.t0 === undefined ? "<duration>" : match))
+       .replace(shownCode, (match, lead: string, commit: string) =>
+         options.t0 === undefined ? `${lead}${idFor(commit)}` : match,

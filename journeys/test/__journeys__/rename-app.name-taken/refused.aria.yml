@@ -1,0 +1,13 @@
+- main:
+  - status
+- dialog "Rename app":
+  - heading "Rename app" [level=2]
+  - paragraph: Choose a name for this app.
+  - text: App name
+  - textbox "App name": Welcomer
+  - alert:
+    - strong: Name already in use
+    - paragraph: Choose another app name to keep the existing app.
+  - button "Cancel"
+  - button "Save name"
+  - button "Close"

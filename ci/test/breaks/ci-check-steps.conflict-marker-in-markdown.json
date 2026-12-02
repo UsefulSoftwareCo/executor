@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Inverting the allow list lets every leftover conflict marker through."
+}

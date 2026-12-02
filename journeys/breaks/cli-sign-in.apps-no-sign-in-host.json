@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A refusal that only says Not signed in leaves the person with no way forward: it no longer names executor login or the API key."
+}

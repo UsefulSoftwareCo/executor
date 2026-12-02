@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/self-host/web/src/implementation/pages/login.tsx b/apps/hosted/self-host/web/src/implementation/pages/login.tsx
+index c609fbf40b..b4af47ed98 100644
+--- a/apps/hosted/self-host/web/src/implementation/pages/login.tsx
++++ b/apps/hosted/self-host/web/src/implementation/pages/login.tsx
+@@ -90,7 +90,7 @@ export function SelfHostLoginPage({ redirect, error: callbackError }: LoginProps
+           executor
+         </div>
+         <h1 className="text-[22px] font-semibold tracking-[-0.035em] leading-[1.35] [&>span]:text-muted-foreground [&>span]:text-[13px] [&>span]:font-mono [&>span]:font-normal [&>span]:ml-[8px] [&>span]:align-middle">
+-          {setup ? "Set up Executor" : registration ? "Join Executor" : "Sign in to Executor"}
++          {setup ? "Set up Executor" : registration ? "Join Executor" : "Set up Executor"}
+         </h1>
+         {setup && <p>Create your administrator account and organization.</p>}
+         <form

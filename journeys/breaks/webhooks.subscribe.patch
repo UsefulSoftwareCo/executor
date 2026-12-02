@@ -1,0 +1,17 @@
+diff --git a/apps/local/server/src/implementation/resources.ts b/apps/local/server/src/implementation/resources.ts
+index 727b4a515c..bed51c90c6 100644
+--- a/apps/local/server/src/implementation/resources.ts
++++ b/apps/local/server/src/implementation/resources.ts
+@@ -43,7 +43,11 @@ export const localResourceHandlers = (
+           executor.webhooks
+             .sources(params)
+             .pipe(
+-              Effect.map((sources) => sources.filter((source) => source.status !== "removing")),
++              Effect.map((sources) =>
++                sources
++                  .filter((source) => source.status !== "removing")
++                  .map((source) => ({ ...source, config: {} })),
++              ),
+             ),
+         )
+         .handle("configureSource", ({ params, payload }) =>

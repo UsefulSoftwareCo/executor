@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If any diff passes, a package.json changed without bun.lock passes too, and bun install --frozen-lockfile does not notice a workspace version change."
+}

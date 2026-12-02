@@ -1,0 +1,26 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/auth.ts b/apps/hosted/cloud/src/infrastructure/auth.ts
+index 3088618bae..c0dfe55df5 100644
+--- a/apps/hosted/cloud/src/infrastructure/auth.ts
++++ b/apps/hosted/cloud/src/infrastructure/auth.ts
+@@ -90,7 +90,7 @@ export const cloudAuth = (send: SendAuthEmail) =>
+     const observation = authObservability();
+     const options = cloudAuthOptions(
+       settings,
+-      ["cf-connecting-ip"],
++      [],
+       send,
+       {
+         memberLimit: (id) =>
+diff --git a/apps/hosted/self-host/src/auth.ts b/apps/hosted/self-host/src/auth.ts
+index 7326f090c2..8020497d23 100644
+--- a/apps/hosted/self-host/src/auth.ts
++++ b/apps/hosted/self-host/src/auth.ts
+@@ -65,7 +65,7 @@ export const selfHostAuth = Effect.gen(function* () {
+           ),
+         )
+     : undefined;
+-  const base = selfHostAuthOptions(settings, ["x-executor-client-ip"], discovery, {
++  const base = selfHostAuthOptions(settings, [], discovery, {
+     appResource,
+   });
+   const appGrants = appsOn

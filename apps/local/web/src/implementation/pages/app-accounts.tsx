@@ -2,7 +2,8 @@ import { activeId } from "@executor-js/sdk";
 import { useContext, useState } from "react";
 import { RegistryContext } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
-import { Effect, Exit } from "effect";
+import { Exit } from "effect";
+import { runSettled } from "@executor-js/ui/hooks/settle";
 import {
   accountAtom,
   accountUsageAtom,
@@ -54,12 +55,12 @@ export function AppAccounts({
   const revalidate = (account: AccountId) => {
     const check = checkAccountAtom(account);
     registry.set(check, undefined);
-    return Effect.runPromiseExit(
-      AtomRegistry.getResult(registry, check, { suspendOnWaiting: true }),
-    ).then((exit) => {
-      if (Exit.isSuccess(exit)) acknowledgeLinkChecks({ registry }, app.id, exit.value);
-      return exit;
-    });
+    return runSettled(AtomRegistry.getResult(registry, check, { suspendOnWaiting: true })).then(
+      (exit) => {
+        if (Exit.isSuccess(exit)) acknowledgeLinkChecks({ registry }, app.id, exit.value);
+        return exit;
+      },
+    );
   };
   const unused = useUnusedAccountPrompt({
     usage: accountUsageAtom,

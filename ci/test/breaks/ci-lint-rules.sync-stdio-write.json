@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/no-sync-stdio-write off, lint passes code it exists to refuse: a synchronous write to an unread pipe blocks the process for good."
+}

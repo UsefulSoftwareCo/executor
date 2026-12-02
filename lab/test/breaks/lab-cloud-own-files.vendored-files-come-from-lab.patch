@@ -1,0 +1,18 @@
+diff --git a/lab/src/implementation/cloud.ts b/lab/src/implementation/cloud.ts
+--- a/lab/src/implementation/cloud.ts
++++ b/lab/src/implementation/cloud.ts
+@@ -46,7 +46,13 @@
+ export const localArtifactsArguments = (input: {
+   readonly checkout: string;
+   readonly directory: string;
+-}) => ["-xzf", localArtifactsArchive, "-C", input.directory] as const;
++}) =>
++  [
++    "-xzf",
++    join(input.checkout, "lab", "vendor", "miniflare-artifacts-5.20261123.1-beta.tgz"),
++    "-C",
++    input.directory,
++  ] as const;
+ const privateEntries = new Set([".alchemy"]);
+ const ansi = new RegExp(`${String.fromCharCode(27)}\\[[0-9;]*m`, "gu");
+ 

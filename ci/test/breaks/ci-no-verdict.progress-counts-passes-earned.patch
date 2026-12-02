@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/plan.ts
+--- a/ci/src/implementation/gate/plan.ts
++++ b/ci/src/implementation/gate/plan.ts
+@@ -1603,7 +1603,7 @@
+       units: done + (state.state === "pending" ? mine : 0),
+       done,
+       passes: {
+-        earned: state.cells.reduce((sum, cell) => sum + (required - cell.remaining), 0),
++        earned: state.cells.filter((cell) => cell.remaining === 0).length * required,
+         required: required * state.cells.length,
+       },
+       failed: state.failed,

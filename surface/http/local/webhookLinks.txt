@@ -1,0 +1,20 @@
+# The 1 typed endpoints of the webhookLinks API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /webhook-setup/api/:app/:subscription/link  200 Success
+GET /webhook-setup/api/:app/:subscription/link  200 application/json.url: string
+GET /webhook-setup/api/:app/:subscription/link  200 application/json: closed object
+GET /webhook-setup/api/:app/:subscription/link  api middleware executor/RequestRejection
+GET /webhook-setup/api/:app/:subscription/link  description: Get the secure browser setup link for a manual webhook. Show this link to the user; never ask them to paste secrets into chat.
+GET /webhook-setup/api/:app/:subscription/link  endpoint webhookLinks.link
+GET /webhook-setup/api/:app/:subscription/link  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /webhook-setup/api/:app/:subscription/link  error 401: PairingUnauthorized
+GET /webhook-setup/api/:app/:subscription/link  error 403: AuthForbidden
+GET /webhook-setup/api/:app/:subscription/link  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+GET /webhook-setup/api/:app/:subscription/link  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+GET /webhook-setup/api/:app/:subscription/link  error 422: AccountSelectionInvalid | WebhookFailed
+GET /webhook-setup/api/:app/:subscription/link  error 500: CredentialsError | StorageError
+GET /webhook-setup/api/:app/:subscription/link  error 502: AppProviderFailed | OAuthRenewalFailed
+GET /webhook-setup/api/:app/:subscription/link  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /webhook-setup/api/:app/:subscription/link  path app: string (pattern "^app_[\\s\\S]+$")
+GET /webhook-setup/api/:app/:subscription/link  path subscription: string (pattern "^whk_[\\s\\S]+$")

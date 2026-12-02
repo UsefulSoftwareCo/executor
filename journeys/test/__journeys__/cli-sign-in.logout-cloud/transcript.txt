@@ -1,0 +1,61 @@
+$ executor login
+stdout:
+  Connected to http://<loopback> as @<team-slug>: every app, approvals in automatic mode.
+stderr:
+  
+  To sign in, open http://<loopback>/device?user_code=<user-code>
+  and check that it shows the code <user-code>
+  
+  Waiting for approval...
+exit 0
+
+$ executor whoami
+stdout:
+  {
+    "host": "http://<loopback>",
+    "mcp": "http://<loopback>/mcp",
+    "organization": {
+      "id": "<organization>",
+      "slug": "<team-slug>",
+      "name": "<team>"
+    },
+    "access": {
+      "kind": "all"
+    },
+    "mode": "automatic"
+  }
+exit 0
+
+$ executor logout
+stdout:
+  Signed out of http://<loopback>.
+exit 0
+
+$ executor whoami
+stdout:
+  {
+    "error": {
+      "code": "NotSignedIn",
+      "status": 401,
+      "message": "Not signed in to http://<loopback> for tools. Run executor login --host http://<loopback>. For a local server at --host, set EXECUTOR_API_KEY to its API key; EXECUTOR_ACCESS_TOKEN sends a pasted access token instead."
+    }
+  }
+stderr:
+  Error: Not signed in to http://<loopback> for tools. Run executor login --host http://<loopback>. For a local server at --host, set EXECUTOR_API_KEY to its API key; EXECUTOR_ACCESS_TOKEN sends a pasted access token instead.
+  Code: NotSignedIn (HTTP 401)
+exit 1
+
+$ executor apps list
+stdout:
+  {
+    "error": {
+      "code": "NotSignedIn",
+      "status": 401,
+      "message": "Not signed in to this host for app commands. Run executor login, which signs in to hosted Executor and makes later commands use it, or executor login --host <origin> for another host. A self-hosted Executor from before app commands used that sign-in refuses it: update the host. Commands use --host, then EXECUTOR_HOST, then the host you signed in to last, then the local background Executor; for a local server at --host, set EXECUTOR_API_KEY to its API key."
+    }
+  }
+stderr:
+  Error: Not signed in to this host for app commands. Run executor login, which signs in to hosted Executor and makes later commands use it, or executor login --host <origin> for another host. A self-hosted Executor from before app commands used that sign-in refuses it: update the host. Commands use --host, then EXECUTOR_HOST, then the host you signed in to last, then the local background Executor; for a local server at --host, set EXECUTOR_API_KEY to its API key.
+  Code: NotSignedIn (HTTP 401)
+exit 1
+

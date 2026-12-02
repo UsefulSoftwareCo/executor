@@ -1,0 +1,26 @@
+$ executor whoami
+stdout:
+  {
+    "host": "http://<loopback>",
+    "mcp": "http://<loopback>/mcp",
+    "organization": null,
+    "access": {
+      "kind": "all"
+    },
+    "mode": "model"
+  }
+exit 0
+
+$ executor whoami
+stdout:
+  {
+    "error": {
+      "code": "NotSignedIn",
+      "message": "No Executor host is named or signed in to. Run executor login to sign in to hosted Executor, or pass --host."
+    }
+  }
+stderr:
+  Error: No Executor host is named or signed in to. Run executor login to sign in to hosted Executor, or pass --host.
+  Code: NotSignedIn
+exit 1
+

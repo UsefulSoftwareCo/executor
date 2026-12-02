@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A format step that ignores oxfmt's verdict passes unformatted code."
+}

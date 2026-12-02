@@ -186,8 +186,8 @@ excludes system layers; it is not the compressed download size. Image layer meas
 
 The **Executor releases** workflow can verify a branch with its `channel`
 input set to `build`. Publishing requires an explicit release dispatch.
-Both native architectures must pass the Docker release scenarios before the
-workflow updates a channel tag. See the [release check](../../../e2e/README.md#targets-and-shared-behavior).
+Release verification (`bun run ci verify`, see `RELEASING.md`) checks that the published image
+answers `/health`.
 
 ## Railway
 

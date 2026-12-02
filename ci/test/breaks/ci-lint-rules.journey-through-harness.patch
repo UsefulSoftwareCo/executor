@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index d79a8042de..3a0b11a10f 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -150,7 +150,7 @@
+     {
+       // Journeys: an instance, its data and its port belong to one journey, and pixels are evidence.
+       "files": ["journeys/test/**/*.journey.ts"],
+-      "rules": { "executor/journey-through-harness": "error" },
++      "rules": { "executor/journey-through-harness": "off" },
+     },
+     {
+       // Runner configuration: retries stay at zero; vitest.config.ts sets it explicitly.

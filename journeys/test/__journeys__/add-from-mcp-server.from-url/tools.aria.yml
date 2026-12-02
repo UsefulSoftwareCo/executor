@@ -1,0 +1,141 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "Executor home":
+    - /url: /apps
+    - text: executor
+  - navigation "Main navigation":
+    - link "Apps 2":
+      - /url: /apps
+    - link "Connections":
+      - /url: /connections
+    - link "Accounts 1":
+      - /url: /accounts
+    - link "Approvals":
+      - /url: /approvals
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - text: Development
+- main:
+  - link "Back to apps":
+    - /url: /apps
+    - text: Apps
+  - heading "Repos overview" [level=1]:
+    - link "Repos overview":
+      - /url: /apps/<id:1>
+      - text: Repos
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /apps/<id:1>?view=overview
+    - link "Accounts":
+      - /url: /apps/<id:1>?view=accounts
+    - link "Tools":
+      - /url: /apps/<id:1>?view=tools
+    - link "Skills":
+      - /url: /apps/<id:1>?view=skills
+    - link "Workflows":
+      - /url: /apps/<id:1>?view=workflows
+    - link "Schedules":
+      - /url: /apps/<id:1>?view=schedules
+    - link "Webhooks":
+      - /url: /apps/<id:1>?view=webhooks
+    - link "Source":
+      - /url: /apps/<id:1>?view=source
+    - link "Versions":
+      - /url: /apps/<id:1>?view=versions
+    - link "Settings":
+      - /url: /apps/<id:1>?view=settings
+  - complementary:
+    - heading "Tools" [level=2]
+    - text: "8"
+    - button "Collapse all"
+    - textbox "Search tools…"
+    - navigation "App tools":
+      - list:
+        - listitem:
+          - button "create_issue" [pressed]: Create issue
+        - listitem:
+          - button "Get 4" [expanded]
+          - list:
+            - listitem:
+              - button "get_me": Me
+            - listitem:
+              - button "get_repository": Repository
+            - listitem:
+              - button "Test 2" [expanded]
+              - list:
+                - listitem:
+                  - button "get_test_image": Image
+                - listitem:
+                  - button "get_test_image_with_metadata": Image with metadata
+        - listitem:
+          - button "List 2" [expanded]
+          - list:
+            - listitem:
+              - button "list_issues": Issues
+            - listitem:
+              - button "list_repositories": Repositories
+        - listitem:
+          - button "search_repositories": Search repositories
+  - heading "create_issue" [level=2]
+  - button "Copy tool name": Copy name
+  - heading "Create issue" [level=2]
+  - code: create_issue
+  - text: Makes changes
+  - paragraph: Create a new issue in a repository.
+  - region "Inputs":
+    - heading "Inputs" [level=3]
+    - paragraph: What to provide when using this tool
+    - tablist:
+      - tab "Fields" [selected]
+      - tab "JSON"
+    - tabpanel "Fields":
+      - list:
+        - listitem:
+          - text: Owner Text Required
+          - paragraph: Repository owner login.
+        - listitem:
+          - text: Repo Text Required
+          - paragraph: Repository name.
+        - listitem:
+          - text: Title Text Required
+          - paragraph: Issue title.
+        - listitem:
+          - text: Body Text Optional
+          - paragraph: Issue body (Markdown).
+  - region "Returns":
+    - heading "Returns" [level=3]
+    - paragraph: What the tool sends back
+    - tablist:
+      - tab "Fields" [selected]
+      - tab "JSON"
+    - tabpanel "Fields":
+      - list:
+        - listitem: Content List of key and value pairs Required
+        - listitem: Structured content Key and value pairs Optional
+        - listitem: Is error Yes or no Optional
+        - listitem:
+          - text: Meta
+          - code: _meta
+          - text: Key and value pairs Optional
+  - heading "Input" [level=3]
+  - tablist "Input format":
+    - tab "Form" [selected]
+    - tab "JSON"
+  - tabpanel "Form":
+    - text: Owner Required
+    - textbox "Owner"
+    - paragraph: Repository owner login.
+    - text: Repo Required
+    - textbox "Repo"
+    - paragraph: Repository name.
+    - text: Title Required
+    - textbox "Title"
+    - paragraph: Issue title.
+    - button "+ Body"
+  - button "Run tool"
+  - status

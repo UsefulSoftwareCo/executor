@@ -15,6 +15,7 @@ import {
 import { AccountSettingPending, accountSettingClass } from "@executor-js/hosted-web/account";
 import { changePasswordAtom } from "@executor-js/hosted-web/contracts/account";
 import { securityErrorMessage } from "@executor-js/hosted-web/pages/security";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 const title = "Password";
 const description = "Used with your email to sign in to this instance.";
@@ -35,7 +36,7 @@ export function ChangePasswordPending() {
 }
 
 export function ChangePassword() {
-  const change = useAtomSet(changePasswordAtom, { mode: "promiseExit" });
+  const change = useSettled(useAtomSet(changePasswordAtom, { mode: "promiseExit" }));
   const state = useAtomValue(changePasswordAtom);
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");

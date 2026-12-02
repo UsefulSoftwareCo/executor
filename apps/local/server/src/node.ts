@@ -144,6 +144,7 @@ export const listenLocal = (options: {
 export type LocalListener = Effect.Success<ReturnType<typeof listenLocal>>;
 
 export { lockDataDirectory };
+export { localConfiguration } from "./implementation/bootstrap.ts";
 
 export const composeLocalServer = (
   listener: LocalListener,

@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/publish-app.tsx b/packages/ui/src/implementation/dashboard/publish-app.tsx
+index bf650ad..1b5aa8c 100644
+--- a/packages/ui/src/implementation/dashboard/publish-app.tsx
++++ b/packages/ui/src/implementation/dashboard/publish-app.tsx
+@@ -77,7 +77,7 @@ function publicationRepair(issue: PublicationIssue, suggestedName: string | null
+       };
+     case "forbidden-scope":
+       return {
+-        title: "Update the publishing scope",
++        title: "Choose a different public name",
+         detail:
+           issue.name !== null && suggestedName !== null
+             ? `Apps from this organization are published under ${scopeOf(suggestedName)}. The name in package.json starts with ${scopeOf(issue.name)}.`

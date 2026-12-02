@@ -8,7 +8,7 @@ import * as Testing from "apps/testing";
 import { Effect, Layer } from "effect";
 import { McpProtocol } from "effect/ai";
 import { HttpClient, HttpClientResponse } from "effect/http";
-import { largeOpenapiDocument } from "../../../../e2e/support/large-openapi.ts";
+import { largeOpenapiDocument } from "./large-openapi.ts";
 import {
   memberListText,
   storedToolOf,

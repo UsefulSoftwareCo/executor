@@ -86,9 +86,9 @@ const cloudAppsHostApi = HttpApiBuilder.layer(HostedAppsHostApi).pipe(
   Layer.provide(requestRejections),
 );
 
-export const cloudApi = (document: LazyHostedApiDocument) =>
+export const cloudApi = (document: LazyHostedApiDocument, build: string) =>
   Layer.mergeAll(
-    todaysCloudApi(document).pipe(Layer.provide(appsHostDashboardView)),
+    todaysCloudApi(document, build).pipe(Layer.provide(appsHostDashboardView)),
     cloudAppsHostDashboardRoute,
     cloudAppsRecords,
     cloudAppsHostApi,

@@ -1,0 +1,42 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "Executor home":
+    - /url: /apps
+    - text: executor
+  - navigation "Main navigation":
+    - link "Apps 2":
+      - /url: /apps
+    - link "Connections":
+      - /url: /connections
+    - link "Accounts 2":
+      - /url: /accounts
+    - link "Approvals":
+      - /url: /approvals
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - text: Development
+- main:
+  - heading "Accounts2" [level=1]
+  - paragraph: Saved sign-ins, available to your apps.
+  - textbox "Search accounts…"
+  - text: Account Added Apps Actions
+  - strong: Vault as admin
+  - text: Vault · oauth
+  - time: <time>
+  - link "Working Vault":
+    - /url: /apps/<id:1>?view=accounts
+    - img "Working"
+    - text: Vault
+  - button "Manage Vault as admin"
+  - strong: Local Executor
+  - text: Executor · apiKey
+  - time: <time>
+  - link "Executor":
+    - /url: /apps/<id:7>?view=accounts
+  - button "Manage Local Executor"
+  - status

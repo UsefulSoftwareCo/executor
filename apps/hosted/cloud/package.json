@@ -3,7 +3,14 @@
   "private": true,
   "type": "module",
   "sideEffects": false,
-  "exports": {},
+  "exports": {
+    "./apps-framework": "./src/infrastructure/apps-framework.ts",
+    "./deployable": "./src/infrastructure/deployable.ts",
+    "./deploy-bundles": "./src/contracts/deploy-bundles.ts",
+    "./release": "./src/contracts/release.ts",
+    "./stage": "./src/infrastructure/stage.ts",
+    "./site": "./src/infrastructure/site.ts"
+  },
   "scripts": {
     "dev": "bun run framework:build && node scripts/dev.ts",
     "deploy": "bun run framework:build && alchemy deploy",
@@ -57,7 +64,7 @@
     "@cloudflare/workers-types": "5.20260729.1",
     "@effect/platform-bun": "4.1.4",
     "@effect/platform-node": "4.1.4",
-    "@executor-js/hosted-testing": "workspace:*",
+    "@executor-js/lab": "workspace:*",
     "@executor-js/mcp": "workspace:*",
     "@sentry/cli": "3.8.0",
     "@types/pg": "8.15.6",
@@ -65,7 +72,6 @@
     "mdast-util-from-markdown": "2.0.3",
     "mdast-util-gfm": "3.1.0",
     "micromark-extension-gfm": "3.0.0",
-    "miniflare": "4.20260730.0",
     "node-html-parser": "9.0.4",
     "vite-plus": "0.3.3"
   }

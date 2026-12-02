@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An upload that gives up on its first 5xx leaves a run's proof unstored for a store error that the next request would not have had."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/loading-counts-as-settling off, lint passes a dashboard loading atom or promise mutation that a page does not count as settling."
+}

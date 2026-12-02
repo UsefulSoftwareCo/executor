@@ -1,4 +1,5 @@
 import { revalidated } from "@executor-js/ui/contracts/refresh";
+import { settles, leaveDocument } from "@executor-js/ui/hooks/settle";
 import { signInCallback } from "./navigation.ts";
 import { BrowserSession } from "@executor-js/hosted-server/browser/contracts";
 import { clearLastOrganization } from "../implementation/last-organization.ts";
@@ -93,11 +94,13 @@ const entrySession = Atom.make<Option.Option<BrowserSession>>(Option.none()).pip
   Atom.keepAlive,
 );
 
-const liveSessionQuery = BrowserAtoms.atom(
-  authRequest((options) => authClient.getSession({}, options)).pipe(
-    Effect.flatMap(Schema.decodeUnknownEffect(HostedSession)),
-    Effect.tap((session) => Effect.sync(() => session === null && clearLastOrganization())),
-    Effect.withSpan("ui.auth.session"),
+const liveSessionQuery = settles(
+  BrowserAtoms.atom(
+    authRequest((options) => authClient.getSession({}, options)).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(HostedSession)),
+      Effect.tap((session) => Effect.sync(() => session === null && clearLastOrganization())),
+      Effect.withSpan("ui.auth.session"),
+    ),
   ),
 ).pipe(Atom.keepAlive);
 const sessionQuery = Atom.readable(
@@ -144,7 +147,7 @@ export const signOutAtom = BrowserAtoms.fn(() =>
     Effect.tap(() =>
       Effect.sync(() => {
         clearLastOrganization();
-        window.location.replace("/");
+        leaveDocument((here) => here.replace("/"));
       }),
     ),
     Effect.asVoid,

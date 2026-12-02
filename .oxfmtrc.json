@@ -20,6 +20,7 @@
     "packages/app-templates/executor/apps-next-framework-reference.gen.json",
     "apps/docs/content",
     "packages/apps-next/test-apps/gmail/LADDER.md",
-    "packages/apps/protocols/[0-9]*.json"
+    "packages/apps/protocols/[0-9]*.json",
+    "journeys/test/__journeys__"
   ]
 }

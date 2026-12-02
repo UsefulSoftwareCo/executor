@@ -1,0 +1,245 @@
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/call call
+  {
+    "calls": [
+      {
+        "path": "tools.executor.framework.release",
+        "input": {}
+      }
+    ]
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": [
+        {
+          "path": "tools.executor.framework.release",
+          "ok": true,
+          "value": {
+            "version": "0.0.1-beta.148"
+          }
+        }
+      ],
+      "toolCalls": [
+        {
+          "name": "tools.executor.framework.release",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+
+→ tools/call call
+(repository is shown as <unsettled>: a new app's repository is assigned some time after the call that created it returns)
+  {
+    "calls": [
+      {
+        "path": "tools.executor.appManagement.create",
+        "input": {
+          "body": {
+            "name": "Greeter",
+            "files": [
+              {
+                "path": "index.ts",
+                "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+              },
+              {
+                "path": "package.json",
+                "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": [
+        {
+          "path": "tools.executor.appManagement.create",
+          "ok": true,
+          "value": {
+            "id": "<id:1>",
+            "slug": "greeter",
+            "code": "<id:2>",
+            "repository": "<unsettled>",
+            "owner": "local",
+            "name": "Greeter",
+            "activeVersion": null,
+            "activeDeployment": null,
+            "copiedFrom": null,
+            "requirements": {
+              "accounts": {}
+            },
+            "createdAt": "<time>"
+          }
+        }
+      ],
+      "toolCalls": [
+        {
+          "name": "tools.executor.appManagement.create",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+
+→ tools/call call
+(repository is shown as <unsettled>: a new app's repository is assigned some time after the call that created it returns)
+  {
+    "calls": [
+      {
+        "path": "tools.executor.apps.deploy",
+        "input": {
+          "body": {
+            "owner": "local",
+            "app": "<id:1>",
+            "files": [
+              {
+                "path": "index.ts",
+                "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+              },
+              {
+                "path": "package.json",
+                "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+              }
+            ]
+          }
+        }
+      }
+    ]
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": [
+        {
+          "path": "tools.executor.apps.deploy",
+          "ok": true,
+          "value": {
+            "app": {
+              "id": "<id:1>",
+              "slug": "greeter",
+              "code": "<id:2>",
+              "repository": "<unsettled>",
+              "owner": "local",
+              "name": "Greeter",
+              "activeVersion": "<id:3>",
+              "activeDeployment": "<id:3>",
+              "copiedFrom": null,
+              "requirements": {
+                "capabilities": {
+                  "skills": true,
+                  "toolIndex": true,
+                  "skillSources": true,
+                  "scheduledTools": true,
+                  "sharedDefinitions": true
+                },
+                "accounts": {}
+              },
+              "createdAt": "<time>"
+            },
+            "version": {
+              "id": "<id:3>",
+              "code": "<id:2>",
+              "owner": "local",
+              "sourceCommit": null,
+              "build": "<id:4>",
+              "createdAt": "<time>"
+            },
+            "deployment": {
+              "id": "<id:3>",
+              "code": "<id:2>",
+              "owner": "local",
+              "sourceCommit": null,
+              "build": "<id:4>",
+              "createdAt": "<time>"
+            }
+          }
+        }
+      ],
+      "toolCalls": [
+        {
+          "name": "tools.executor.apps.deploy",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+
+→ tools/call execute
+  {
+    "code": "const apps = await tools.executor.appManagement.list({}); return apps.map((app) => app.name).sort();"
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": [
+        "Executor",
+        "Greeter"
+      ],
+      "toolCalls": [
+        {
+          "name": "executor.appManagement.list",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+
+→ tools/call call
+  {
+    "calls": [
+      {
+        "path": "tools.greeter.greet",
+        "input": {
+          "name": "Ada"
+        }
+      }
+    ]
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": [
+        {
+          "path": "tools.greeter.greet",
+          "ok": true,
+          "value": {
+            "greeting": "Hello, Ada!"
+          }
+        }
+      ],
+      "toolCalls": [
+        {
+          "name": "tools.greeter.greet",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+

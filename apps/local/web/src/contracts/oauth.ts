@@ -1,3 +1,4 @@
+import { settles } from "@executor-js/ui/hooks/settle";
 import { hydrated } from "@executor-js/ui/contracts/http";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { Data, Effect, Option, Schema, type Redacted } from "effect";
@@ -16,6 +17,7 @@ const setupQuery = Atom.family((key: OAuthSetupKey) =>
   DashboardClient.query("dashboard", "oauthSetup", hydrated({ payload: key })).pipe(
     Atom.setIdleTTL("5 minutes"),
     revalidated,
+    settles,
   ),
 );
 export const oauthSetupAtom = (key: { readonly provider: ProviderId; readonly method: string }) =>
@@ -28,8 +30,8 @@ export const OAuthReturn = Schema.Struct({
   app: AppId,
   reconnect: Schema.Boolean,
 });
-export const completeOAuthAtom = DashboardClient.runtime
-  .atom((get) =>
+export const completeOAuthAtom = settles(
+  DashboardClient.runtime.atom((get) =>
     Effect.gen(function* () {
       const callbackUrl = get.once(oauthCallbackAtom);
       if (callbackUrl === undefined) return undefined;
@@ -46,5 +48,5 @@ export const completeOAuthAtom = DashboardClient.runtime
       }
       return savedAccount;
     }),
-  )
-  .pipe(Atom.keepAlive);
+  ),
+).pipe(Atom.keepAlive);

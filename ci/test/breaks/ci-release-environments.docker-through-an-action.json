@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If local actions are not followed, a publish job reaches Docker through its composite action on the shared store unnoticed."
+}

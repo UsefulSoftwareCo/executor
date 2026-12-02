@@ -1,0 +1,138 @@
+→ GET /api/organizations/<organization>/framework/release
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "version": "0.0.1-beta.148"
+  }
+
+→ POST /api/organizations/<organization>/apps/deploy
+  authorization: Bearer <this organization's token>
+  {
+    "name": "Greeter",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      },
+      {
+        "path": "skills/greeting/SKILL.md",
+        "content": "---\nname: greeting\ndescription: How to greet someone with the Greeter app.\n---\n\n# Greeting\n\nCall the greet tool with the person's name.\n"
+      },
+      {
+        "path": "skills/greeting/examples.md",
+        "content": "# Examples\n\ngreet({ name: \"Ada\" })\n"
+      }
+    ]
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "id": "<id:1>",
+    "slug": "greeter",
+    "code": "<id:2>",
+    "repository": "<unsettled>",
+    "owner": "organization:<organization>",
+    "name": "Greeter",
+    "activeVersion": "<id:3>",
+    "activeDeployment": "<id:3>",
+    "copiedFrom": null,
+    "requirements": {
+      "capabilities": {
+        "skills": true,
+        "toolIndex": true,
+        "skillSources": true,
+        "scheduledTools": true,
+        "sharedDefinitions": true
+      },
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+
+→ GET /api/organizations/<organization>/apps/<id:1>/skills
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "revision": "<id:4>",
+    "app": {
+      "id": "<id:1>",
+      "name": "Greeter",
+      "slug": "greeter"
+    },
+    "version": "<id:3>",
+    "deployment": "<id:3>",
+    "skills": [
+      {
+        "name": "greeting",
+        "description": "How to greet someone with the Greeter app."
+      }
+    ]
+  }
+
+→ GET /api/organizations/<organization>/apps/<id:1>/skills/greeting
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "name": "greeting",
+    "description": "How to greet someone with the Greeter app.",
+    "revision": "<id:4>",
+    "app": {
+      "id": "<id:1>",
+      "name": "Greeter",
+      "slug": "greeter"
+    },
+    "version": "<id:3>",
+    "deployment": "<id:3>",
+    "file": "SKILL.md",
+    "content": "---\nname: greeting\ndescription: How to greet someone with the Greeter app.\n---\n\n# Greeting\n\nCall the greet tool with the person's name.\n",
+    "files": [
+      "examples.md",
+      "SKILL.md"
+    ]
+  }
+
+→ GET /api/organizations/<organization>/apps/<id:1>/skill-bundle
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "revision": "<id:4>",
+    "app": {
+      "id": "<id:1>",
+      "name": "Greeter",
+      "slug": "greeter"
+    },
+    "version": "<id:3>",
+    "deployment": "<id:3>",
+    "skills": [
+      {
+        "name": "greeting",
+        "description": "How to greet someone with the Greeter app.",
+        "files": [
+          {
+            "path": "examples.md",
+            "content": "# Examples\n\ngreet({ name: \"Ada\" })\n"
+          },
+          {
+            "path": "SKILL.md",
+            "content": "---\nname: greeting\ndescription: How to greet someone with the Greeter app.\n---\n\n# Greeting\n\nCall the greet tool with the person's name.\n"
+          }
+        ]
+      }
+    ]
+  }
+
+→ GET /api/organizations/<organization>/apps/<id:1>/skills/farewell
+  authorization: Bearer <this organization's token>
+← 404
+  {
+    "_tag": "AppSkillNotFound",
+    "app": "<id:1>",
+    "name": "farewell",
+    "file": "SKILL.md",
+    "message": "The app has no skill “farewell” with the file “SKILL.md”."
+  }
+

@@ -24,6 +24,7 @@ import { McpConnectionFailed, mcpClientAtom, mcpConsentAtom } from "../../contra
 import { organizationsAtom, type OrganizationSummary } from "../../contracts/organization.ts";
 import { useResourceOrigins } from "../resource-origin.ts";
 import { useGrantChoices } from "../components/grant-choices.tsx";
+import { useSettled, leaveDocument } from "@executor-js/ui/hooks/settle";
 
 export function McpAuthorizePage() {
   const page = usePageUrl();
@@ -79,7 +80,7 @@ function McpConsent({
   readonly destination: string | undefined;
   readonly organizations: readonly OrganizationSummary[];
 }) {
-  const consent = useAtomSet(mcpConsentAtom, { mode: "promiseExit" });
+  const consent = useSettled(useAtomSet(mcpConsentAtom, { mode: "promiseExit" }));
   const state = useAtomValue(mcpConsentAtom);
   const [error, setError] = useState<string | null>(null);
   const choices = useGrantChoices({ target, legacy, organizations, disabled: state.waiting });
@@ -102,7 +103,7 @@ function McpConsent({
       );
       return false;
     }
-    window.location.assign(result.value.url);
+    leaveDocument((here) => here.assign(result.value.url));
     return true;
   };
   return (

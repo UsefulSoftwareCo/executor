@@ -19,6 +19,7 @@ import { AsyncResult, Atom, AtomHttpApi } from "effect/reactivity";
 import { accountNeedsSignIn } from "./dashboard.ts";
 import { acknowledgedQuery, currentQuery } from "@executor-js/ui/contracts/mutations";
 import { refreshedOnFocus } from "@executor-js/ui/contracts/refresh";
+import { settles } from "@executor-js/ui/hooks/settle";
 
 export class DashboardClient extends AtomHttpApi.Service<DashboardClient>()("DashboardClient", {
   api: DashboardApi.addHttpApi(LocalAppManagementApi)
@@ -96,7 +97,7 @@ export const liveQueryAtom = <A, I, Q, E, E2>(options: {
   readonly success: Schema.Codec<A, I>;
   readonly query: Effect.Effect<Stream.Stream<Snapshot<A, Q>, E>, E2, DashboardClient>;
 }) => {
-  const live = liveStreamAtom(options.query);
+  const live = liveStreamAtom(options.query).pipe(settles);
   const rendered = Atom.readable((get) => AsyncResult.value(get(live))).pipe(
     Atom.serializable({
       key: `local:live:${options.name}:${requestKey(options.key)}`,
@@ -176,7 +177,7 @@ export const appAtom = Atom.family((app: AppId) =>
 );
 
 export const sourceAtom = Atom.family((key: { readonly app: AppId; readonly version: VersionId }) =>
-  DashboardClient.query("dashboard", "sourceDisplay", hydrated({ params: key })),
+  DashboardClient.query("dashboard", "sourceDisplay", hydrated({ params: key })).pipe(settles),
 );
 class SourceFileKey extends Data.Class<{
   readonly app: AppId;
@@ -191,7 +192,7 @@ const sourceFileQuery = Atom.family((key: SourceFileKey) =>
       params: { app: key.app, version: key.version },
       query: { path: key.path },
     }),
-  ).pipe(Atom.setIdleTTL("5 minutes")),
+  ).pipe(Atom.setIdleTTL("5 minutes"), settles),
 );
 export const sourceFileAtom = (key: ConstructorParameters<typeof SourceFileKey>[0]) =>
   sourceFileQuery(new SourceFileKey(key));
@@ -240,7 +241,7 @@ const toolSchemaQueries = Atom.family(({ app, tool, version }: ToolSchemaKey) =>
     "dashboard",
     "tool",
     hydrated({ params: { app, tool }, query: { version } }),
-  ),
+  ).pipe(settles),
 );
 const listedToolSchemas = Atom.family(({ tool, ...key }: ToolDetailKey) =>
   Atom.readable((get) => {
@@ -264,14 +265,16 @@ const listedToolSchemas = Atom.family(({ tool, ...key }: ToolDetailKey) =>
   }),
 );
 const toolDetails = Atom.family((key: ToolDetailKey) =>
-  DashboardClient.runtime.atom((get) =>
-    Effect.gen(function* () {
-      const query = yield* get.result(listedToolSchemas(key));
-      if (query === undefined) return undefined;
-      return yield* get
-        .result(query)
-        .pipe(Effect.catchTag("ToolNotFound", () => Effect.succeed(undefined)));
-    }),
+  settles(
+    DashboardClient.runtime.atom((get) =>
+      Effect.gen(function* () {
+        const query = yield* get.result(listedToolSchemas(key));
+        if (query === undefined) return undefined;
+        return yield* get
+          .result(query)
+          .pipe(Effect.catchTag("ToolNotFound", () => Effect.succeed(undefined)));
+      }),
+    ),
   ),
 );
 export const toolDetailAtom = (key: ConstructorParameters<typeof ToolDetailKey>[0]) =>

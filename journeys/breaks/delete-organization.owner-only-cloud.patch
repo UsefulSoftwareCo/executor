@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/web/src/implementation/components/delete-organization.tsx b/apps/hosted/cloud/web/src/implementation/components/delete-organization.tsx
+index 4d2dafc3c2..3d421a71cc 100644
+--- a/apps/hosted/cloud/web/src/implementation/components/delete-organization.tsx
++++ b/apps/hosted/cloud/web/src/implementation/components/delete-organization.tsx
+@@ -66,7 +66,7 @@ export function DeleteOrganization() {
+   const disabledReason =
+     organization.role === "owner"
+       ? undefined
+-      : "Only an organization owner can delete the organization.";
++      : "Only an organization admin can delete the organization.";
+   return (
+     <Card className="gap-0 border-destructive/40 py-0">
+       <CardHeader className="gap-1.5 px-4 pt-4 pb-3">

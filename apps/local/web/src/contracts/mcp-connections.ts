@@ -1,3 +1,4 @@
+import { settles } from "@executor-js/ui/hooks/settle";
 import { hydrated } from "@executor-js/ui/contracts/http";
 import { Effect } from "effect";
 import type { ConnectionId } from "@executor-js/mcp-auth/connections";
@@ -9,7 +10,7 @@ export const mcpConnectionsAtom = DashboardClient.query(
   "mcpConnections",
   "list",
   hydrated({}),
-).pipe(acknowledgedQuery);
+).pipe(settles, acknowledgedQuery);
 export const saveMcpConnectionAtom = DashboardClient.runtime.fn(
   ({ existing, input }: ConnectionSave, get) =>
     Effect.gen(function* () {

@@ -5,8 +5,7 @@
   "type": "module",
   "main": "dist/main.cjs",
   "scripts": {
-    "build": "node scripts/build.mjs",
-    "typecheck": "tsc --noEmit"
+    "build": "node scripts/build.mjs"
   },
   "dependencies": {
     "@effect/platform-node": "4.1.4",

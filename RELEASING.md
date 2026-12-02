@@ -1,62 +1,315 @@
 # Releasing Executor
 
-`apps/cli/package.json` owns the product version. `scripts/releases/config.ts`
-derives the npm channel, native targets, Docker tags, desktop identity and
-installer names. Build scripts and the website consume that configuration.
-Source workspaces remain private; only staged runtime packages are published.
+One product version covers the CLI archives, the npm launcher, the desktop app, the self-host image,
+the Homebrew formula and the public source. The version is chosen when a release runs: the next beta
+after the newest release tag and npm's versions (`bun run ci release next-version`). No commit
+changes a version file first; the public source export stamps the version into
+`apps/cli/package.json` and `bun.lock` of the exported tree.
 
-## Build and verify
+Everything below is built and published by the `ci` package. The workflows only call its commands,
+and every command runs the same by hand. One setting, `EXECUTOR_RELEASE_DESTINATION` (`public` or
+`rehearsal`, `ci/src/contracts/release.ts`), chooses every target, so a rehearsal and a real release
+run the same code.
 
-Use the pinned Node and Bun versions in `.github/actions/setup/action.yml`.
+The requirement (`releaseDuration` in `ci/src/contracts/requirements.ts`): a release for every
+platform in under 15 minutes, from its trigger to every surface serving it.
 
-```sh
-bun run release:cli
-bun run release:wrapper
-bun run release:desktop
-```
+## How a release is built
 
-Outside CI, `release:cli` first removes the workspace's `.local/releases` builds for the same
-platform at other versions (`scripts/releases/prune-builds.ts`), keeping any that a running
-process has open. `release:cli` and `release:desktop` do not start below the free-space floor
-described in `e2e/README.md` (`EXECUTOR_DISK_FLOOR_GB`, 20 GB by default).
+`bun run ci products` (`ci/src/commands/products.ts`) builds every release product from a commit and a version.
+Each product is keyed by its inputs and kept in the shared product store, an R2 bucket behind the Worker
+at `https://products.executor.engineering` (`productStoreOrigin` in `ci/src/contracts/product-store.ts`,
+deployed by `ci/alchemy.product-store.ts`; it has no other address). The release commands always use
+it; `bun run ci products` uses it with `--store shared` (or `EXECUTOR_PRODUCT_STORE=shared`, which the
+pipeline sets) and a local directory otherwise. A product
+whose key is already stored is reused. Version-free products (the CLI executable, its runtime stage,
+the collectors, the signed and notarized macOS CLI install) carry over from one version to the next;
+only the versioned ones are rebuilt for a new number.
 
-These commands never publish. macOS public installers require
-`bun run release:desktop --notarize`, with the five `EXECUTOR_MAC_*` credentials
-from the Agents vault. The signing helper owns a temporary keychain and an
-in-memory notary key file and removes them after the build.
+`.github/workflows/release-pipeline.yml` runs the builders in parallel, each on the operating system it
+needs:
 
-The **Executor releases** workflow (`release-artifacts.yml`) defaults to
-**build**. It reads the committed version, builds all five native platforms,
-tests installed CLI archives and desktop restart behavior, checks OS credential
-setup and key-loss refusal, and runs the native Docker scenarios on amd64 and
-arm64. It also produces the checksum-pinned Git companion source archive.
-Every job runs on Blacksmith. macOS builds use Apple Silicon runners; the Intel
-job uses x64 Node and Bun under Rosetta and tests the x64 runtime and desktop.
-Both macOS targets run on the 6-vCPU Mac runner (`scripts/releases/config.ts`).
-The pinned Bun installer patch keeps its selected binary architecture under
-Rosetta, matching the optional dependencies installed by the package manager.
-Windows installers are currently unsigned.
+- **Linux** (`blacksmith-16vcpu-ubuntu-2404`): the Linux and Windows archives, the Linux and Windows
+  desktop installers, the Git source archive and both self-host images. Windows installers are built
+  in `electronuserland/builder:wine` and ship unsigned.
+- **Windows** (`blacksmith-8vcpu-windows-2025`): only the Windows telemetry collector, and only when
+  its inputs changed.
+- **macOS** (`blacksmith-6vcpu-macos-15`, environment `signing`): the macOS collectors, the signed
+  and notarized CLI installs (`signed-install@darwin-*`), the macOS archives packed from them, and
+  `desktop-release@darwin-*`. The latter signs the app, notarizes and staples it, makes the zip,
+  blockmap and DMG from the stapled app, then signs, notarizes and staples the DMG. It needs the five
+  `EXECUTOR_MAC_*` secrets; the keychain it makes is temporary and deleted afterwards.
 
-Each run also builds the Rust telemetry collector (`packages/telemetry/collector`) once per
-target in its `collector (<target>)` job, on that target's `local` runner. Every job that packages
-the CLI runtime (`local`, `checks`, `cli` and the `recovery` parts) starts with the run, waits for
-its own target's collector job at "Wait for the telemetry collector"
-(`scripts/releases/collector-job.ts`), and downloads that one build as the `collector-<target>`
-artifact, so the archives the `archives` job compares hold the same bytes. A collector job that
-fails or is cancelled stops its target's packaging jobs at once, and `releases` names it. Runs
-that publish build the collector without restoring from the cache, because an entry in main's
-cache scope is not proof of what built it; the cache rules judge restores by workflow file, so the
-paced check and `build` runs build it too (`.github/actions/collector`). A narrowed build runs a
-collector job only for the targets its packaging jobs run on, and none when it runs only the image.
-Every packaging job packages the collector it fetched, executable before anything is signed, and
-builds the viewer the CLI and desktop serve from it; the image builds its own collector in its
-Dockerfile's `collector` stage.
+Every notarization waits at most 25 minutes (`EXECUTOR_NOTARY_LIMIT_SECONDS`). If Apple has not
+answered by then, the build stops, nothing is published, and the message names the submission. Re-run
+the job: the bytes that were submitted are kept in the store, so the re-run waits on the same
+submission instead of submitting again.
 
-A Bun runtime release built from a pull request's branch, as one that changes the
-lockdown patch needs, is the one main's publishing runs use from then on. If that
-branch's `scripts/releases/bun-runtime/` changed after the build and before merge,
-delete the release before merging so main builds it again; see
-[the release scripts](scripts/releases/README.md).
+Retries happen only for classified transient errors from network services (the store, GitHub, Apple's
+ticket service), at most four times, and each one is printed as a `retry` line and kept in the release
+record.
+
+## When releases happen: candidates fall due
+
+Releases happen when they fall due: six hours after the last release, if `main` has changed since.
+Every such release is a promotion of a candidate built for it.
+
+A candidate is every release product for one commit and the version it would get, built ahead of the
+release and kept in the store (`candidates/public/<commit>.json` records it). A candidate publishes
+nothing.
+
+`release-candidate.yml` runs every 30 minutes (and on pushes to `main`, which do nothing under this
+cadence) and asks `bun run ci release due`:
+
+1. The last release is the newer of the newest published `executor@*` release and the newest release
+   record. If six hours have passed since then and `main`'s head is not that release's commit, a
+   release is due.
+2. The run builds a candidate for `main`'s head and the next version (about 9 minutes), unless the head
+   already has one.
+3. When the candidate succeeds, the run starts `release.yml` for that commit, passing the time the
+   release fell due. The release promotes the candidate, and its record counts from that time.
+
+So a release's clock starts at the scheduled check that finds it due; the check runs every 30 minutes,
+so up to 30 minutes after the six-hour mark (GitHub may run schedules later still). A release started
+by hand from **Release** (`release.yml`) for a named commit builds inline when that commit has no
+candidate.
+
+`bun run ci release due --destination public --event schedule --as-of <time>` shows whether a release
+would be due at a given time.
+
+The decision is `candidateCadence` in `ci/src/contracts/release.ts`, set to `when-due`. The rule is
+`candidateDue` in `ci/src/contracts/release-rules.ts`, tested as the invariant
+`release-candidate-cadence`; it also knows `every-push` and `every-two-hours`, which were considered
+and not chosen.
+
+## The beta.80 incident, and what rules it out here
+
+On 2026-11-26 the old automation on `main` pushed its version commit `Release 2.0.0-beta.80`, then
+dispatched the release run about 20 ms later. GitHub started that run on the commit before the push,
+which still said beta.79. The run built every platform for 17 minutes and failed only at publishing,
+because beta.79 was already public. It was counted as a failed attempt of beta.80, which tripped the
+five-failures-a-day hold, and beta.80 was never published. Each fault, and what rules it out in this
+pipeline:
+
+- **A run building a commit or version other than the one decided.** No commit carries the version:
+  `decide` computes it from what is public, and every builder and the publisher use that one answer.
+  The commit is named, not looked up: the candidate run passes its commit to `release.yml`, which builds
+  exactly that commit, so a later push to `main` changes nothing. `release.yml` runs from `main`'s
+  workflows while it builds the named commit, so `decide` refuses unless the two `.github` trees are
+  the same. Nothing pushes before dispatching, so there is no push to race.
+- **Finding out "already public" only after everything is built.** `decide` is the first job, and every
+  builder waits for it. It refuses a version that is public or passed by a newer one, and a commit that
+  is already released, before any machine starts building. A refused run costs about a minute.
+- **Counting a failure against a version it never attempted, and a hold that this trips.** There is no
+  count and no daily limit. Each run records its own attempt (its commit and the version it decided).
+  The due check starts nothing more for that commit until the attempt succeeds, by re-running its
+  failed jobs. A new commit on `main` starts afresh, and nothing has to be cleared.
+- **Waiting for "a release run" rather than the one started.** Nothing waits on another run. The
+  candidate run starts the release and ends.
+- **An automation commit that triggers nothing after it.** This pipeline pushes nothing to this
+  repository. It writes to the public repository, the tap, the image registry, npm and the product
+  store. The due check runs on a schedule, not on pushes.
+- **Recovery broken by an early stop.** A resume is a re-run of the failed jobs of the same run: it keeps
+  the run's decision (commit and version), and every publish step reads what is already there and
+  continues. Nothing stops a run because its own version is partly public. A different, later run is
+  never a resume: it decides afresh, and is refused if its version is public or its commit released.
+
+The rules are `decisionRefusals` and `candidateDue` in `ci/src/contracts/release-rules.ts`, tested as
+the invariants `release-decided-before-building` and `release-candidate-cadence`.
+
+## A release and its path
+
+`release.yml` (Actions → **Release** → Run workflow, from `main`, optionally naming a commit) runs:
+
+1. `split`: `bun run ci release split-check` refuses to go on unless signing and publishing
+   secrets live in separate environments that deploy only from `main` (below).
+2. `build`: the reusable pipeline. Its `decide` job names the path by what must still be built:
+   - _promotion_: nothing; the candidate for this commit and version is complete. The release only
+     publishes.
+   - _restamped_: only versioned products, because the predicted number was taken. The macOS apps are
+     signed and notarized again; everything version-free is reused.
+   - _inline_: some version-free product too, as for a commit with no candidate yet. The macOS
+     builder, with Apple's two notarization rounds per architecture, is then the critical path.
+3. `publish` (environment `publish`): finish the products from the store, write the release notes,
+   then publish in order (below). It mints a short-lived token for the public repository and the tap
+   from the public release app, and publishes the launcher with the npm token.
+4. `verify`: `release-verify.yml` installs the release on four systems (below).
+
+## Publishing
+
+`bun run ci release publish` (`ci/src/implementation/publish.ts`) publishes a finished manifest
+in this order. The order is declared in `ci/src/contracts/release-rules.ts`, and a step that runs out
+of it fails.
+
+1. **preflight**: every channel must name this version or an older one, or nothing changes.
+2. **export**: the public source (below) goes to the export branch; the release tag will name it.
+3. **draft**: create or find the release on the export commit, then upload the missing assets and
+   `SHA256SUMS`. A published release's assets are never replaced. Its body is the release notes.
+4. **image**: push both image archives by digest and make `:<version>`.
+5. **release**: publish the draft as a prerelease that is not GitHub's latest, once every asset is
+   there; read `SHA256SUMS` back and check that the release tag names the export commit.
+6. **npm**: publish the launcher, or, if npm already holds the version, check that its integrity is the
+   same. A different archive means the number is taken.
+7. **homebrew**: commit the formula to the tap.
+8. **image-channel**: move `:beta`.
+9. **feed**: write the desktop channel files, with the notes history, after every file they name is
+   public.
+10. **docs**: wait, bounded, for the docs to name the version, and record when they did.
+
+Users are never pointed at something missing: the archives and installers are public before npm, the
+formula, `:beta` and the feed move, and the release tag is created on source that is already public.
+No channel moves back, including the export branch, and none moves between versions that cannot be
+ordered. Every step can be run again: a publication interrupted at any step is finished by re-running
+the failed job, and each step first reads what is already there.
+
+Publishing to `public` also needs `EXECUTOR_PUBLIC_RELEASE_APPROVED=yes`, which only `release.yml`
+sets.
+
+| Destination | Release and tags                            | Export branch                | npm                       | Tap                                    | Image                                        |
+| ----------- | ------------------------------------------- | ---------------------------- | ------------------------- | -------------------------------------- | -------------------------------------------- |
+| `public`    | `UsefulSoftwareCo/executor`, `executor@<v>` | `v2-releases` there          | npmjs.org                 | `UsefulSoftwareCo/homebrew-tap` `main` | `ghcr.io/usefulsoftwareco/executor-selfhost` |
+| `rehearsal` | this repository, `rehearsal-<v>`            | `rehearsal-v2-releases` here | a registry inside the job | branch `rehearsal-homebrew-tap` here   | private `executor-next-rehearsal`            |
+
+## Public source
+
+This repository is private; the public repository receives only an export of it. The export of a
+release is built from the release commit's own files:
+
+- `scripts/export-public.exclude` lists paths that stay private (`notes/`, `.github/` and a few
+  more).
+- What remains must lie in the allowed set in `ci/src/contracts/public-export.ts`: listed top-level
+  directories and files, plain files only, no secret-shaped name (`.env*`, `*.pem`, `*.key`,
+  `id_rsa*`, `.npmrc`, `credentials*.json` and similar) except the listed public certificate, and
+  nothing under `.local/`, `.reference/`, `.ssh/` or `.aws/`. Anything else refuses the whole export
+  and names every file; nothing leaves. The rule is tested as the invariant
+  `release-export-only-allowed-files`, and `bun run ci release export-check [--commit <c>]`
+  runs it by hand.
+- No exported line may hold an account's `workers.dev` subdomain, a `pages.dev` project address, a
+  tailnet address or a home directory (`privateDetails` in the same file, tested as
+  `release-export-no-private-details`). Such a line refuses the whole export and is named with its
+  file and line, so the next one is refused by the tool, not found by a reader.
+  The check step "public export content" (`ci/scripts/check-public-export.ts`) runs the same rule
+  over the tree of tracked files on every pull request, so the gate refuses such a line where it is
+  introduced. Two invented examples are named exceptions: the rule's own tests
+  (`privateDetailExamples`), and exact placeholder values such as `/home/runner/`
+  (`privateDetailPlaceholders`), each with its reason.
+- `apps/cli/package.json` and the `apps/cli` workspace line of `bun.lock` are stamped with the
+  version, so the public tag builds from source as the version it names.
+- The tree is committed as `Export <commit>` on `v2-releases`, after the branch's tip, by the
+  author of the release commit. The release tag `executor@<version>` is created on it when the
+  release is published, and the release step checks that it names the export. The release commit
+  is named by the export's message and kept in the release record; this repository gets no tag,
+  because the run's token may not create one on a commit that changes a workflow file.
+
+Adding a top-level directory or file to the repository therefore needs a decision: list it in
+`scripts/export-public.exclude` to keep it private, or in `publicExportAllowed` to publish it.
+
+`scripts/export-public.sh` exports `main` to public `v2` and runs the same check first.
+**Public export** (`public-export.yml`) runs it on every push to `main`, in the `public-export`
+environment. When the check refuses a tree, the script stops before anything is cloned or pushed:
+`v2` stays at the last good export, and the run fails with an error annotation and a summary naming
+every refused file and line. The next push tries again.
+Release snapshots use `v2-releases` so a release cannot race or replace a newer main export. A main export also merges the public pull requests that main ports, named by `Public-PR`
+lines in its commit messages; a release export merges none, because no pull request targets
+`v2-releases`.
+
+## Verification and the release record
+
+After publishing, `release-verify.yml` runs `bun run ci verify` on Linux x64 and arm64, macOS
+and Windows, installing the release the way users do:
+
+- `install.sh`, `install.ps1`, the npm launcher and Homebrew, each followed by `executor --version`;
+- the `.deb`;
+- the macOS archives and DMG under Gatekeeper with the quarantine flag set;
+- the Windows installer;
+- the self-host image answering `/health`;
+- the previous desktop version updating itself through the feed, with a screenshot before and after.
+
+The `proof` job builds the proof bundle from that evidence. Verification runs after the clock stops; it
+proves a release but does not gate it.
+
+`bun run ci release record` writes the release record (`ReleaseRecord` in
+`ci/src/contracts/release.ts`) to `releases/<destination>/<version>/` in the store. It holds:
+
+- the trigger and the path;
+- every job and product build with its start and duration, and every publishing step;
+- the time each surface first served the new version;
+- the surfaces it could not time, and why (a rehearsal has no docs site);
+- every notarization and retry;
+- the `apps` publication delay.
+
+`bun run ci release records` prints them all; the scoreboard reads them.
+
+### The docs surface
+
+The clock stops when the install commands in the docs name the new version. The docs read npm's
+`beta` dist-tag when the site is built (`apps/docs/release-commands.ts`), and the site is built inside
+the Cloud bundle of the pull request that lands next. So today the docs follow a release only when a
+later pull request, pushed after the release, is merged and deployed; the `docs` step then records a
+partial figure. Making the docs follow a release without that wait is a Cloud change, proposed to its
+owners.
+
+## The apps framework release
+
+New apps pin the `apps` version in `packages/apps/package.json`. Every change to
+the framework, including the workspace libraries bundled into it, bumps that
+version in its PR (and the host protocol when the host boundary changes).
+Merging allocates the numbers; the publish job on `main` publishes them to npm
+after the merge. Never publish `apps` from a branch or by hand; see
+[publishing apps](notes/apps-publishing.md).
+
+**Cloud does not wait for npm.** Cloud serves the framework it was built with
+from its own bundle to apps that declare exactly that version, so a bump goes
+live like any other merge. The cost: between a bump merging and npm serving the
+new version (a few minutes when publishing works), an app created on Cloud that
+declares that version cannot be installed outside Cloud; `npm install` fails
+with "no matching version". It fails loudly and never installs other code:
+versions are immutable, and the check below refuses a publish whose content
+differs from the checkout's build, so Cloud's bundled copy and npm's package are
+the same bytes. Self-host and Local ship the framework of their own release,
+which must already be on npm unchanged.
+
+`scripts/releases/apps-published.ts` runs after `bun run apps:build`. It packs
+the staged package and compares every file with the published archive of the
+same version:
+
+- **Apps publish** (`apps-publish.yml`) runs it with `--publish` on every push to
+  `main` that changes `packages/apps`, in the `publish` environment and only after
+  the split check: an unpublished version is published with `--tag beta`, then
+  its registry archive is compared with the build file by file; a published one
+  is only compared, and a difference fails the job. The steps are the composite
+  action `.github/actions/apps-publish`, which a rehearsal can run against its
+  own registry.
+- Every release and candidate runs it without a flag in its `decide` job,
+  before any builder starts: the CLI, desktop and self-host products bundle the
+  framework at the commit's `apps` version, so that version must already be on
+  npm with exactly this build's files, or the release is refused.
+
+**One rule in two halves: a version names one content, everywhere.**
+
+- **Before the merge, with no network:** every pull request runs the
+  `apps-version` step of `bun run check` (`scripts/releases/apps-recorded.ts`).
+  `packages/apps/released.json` records, for each version, the content of the
+  package `npm pack` makes from the build. The step fails when the build differs
+  from what its version records (a change without a bump), or when its version
+  has no entry. `bun run apps:record` adds the entry for a new version and
+  refuses to change one already recorded. Two pull requests that take the same
+  number both add that line, so the second to merge conflicts.
+- **After the merge, against npm:** what the repository records must also be
+  what npm serves. **Apps publish** on `main` publishes the version, or compares
+  it when npm already has it, and every release and candidate compares it again
+  before building, as above. A version npm holds with other content fails both.
+
+**The publish is watched.** `bun run ci release apps-watch` compares the
+merged version with npm and stores a record with the merge time, npm's publish
+time and the minutes between them (`releases/apps/<version>.json` in the product
+store; a product release's record carries the same figures for the framework
+it ships). The **Apps publication watch** workflow runs it on every push to
+`main` that changes `packages/apps/package.json` and every 10 minutes, and the
+publish job runs it right after publishing. When the
+merged version is not on npm 15 minutes after its merge, the run fails and an
+issue titled "apps@<version> is not on npm minutes after its merge" is opened
+(or commented on); it is closed when npm serves the version.
 
 ## Desktop update channels
 
@@ -67,7 +320,7 @@ build to leave beta.
 
 Executor 1 reads GitHub's release list in the same public repository, so v2
 never uses the GitHub provider or electron-updater's default `latest*.yml`
-names. `scripts/releases/config.ts` defines a generic feed in the published
+names. `ci/src/contracts/release.ts` defines a generic feed in the published
 prerelease `executor-v2-desktop-updates`:
 
 | Platform    | Beta file                          | Stable file                          |
@@ -81,14 +334,14 @@ Each file lists absolute URLs to the versioned release assets and their
 blockmaps. The feed release never becomes GitHub's latest release, so v1 installs
 never see it. Its first publication creates it on the release's public commit.
 
-The desktop build writes `app-update.yml` for Windows, Linux and signed macOS
-builds. Unsigned macOS review builds have no feed because Squirrel.Mac only
-installs signed updates. Linux checks only inside the AppImage; `.deb` installs
-update from the download page.
+Every desktop app carries `app-update.yml` naming its channel's feed: electron-builder writes it for
+Windows and Linux, and the desktop recipe writes it into the macOS app before it is signed. A macOS or
+Windows build without it fails. Squirrel.Mac installs only signed updates. Linux checks only inside the
+AppImage; `.deb` installs update from the download page.
 
-Publishing updates the channel last, after the versioned release is public.
-`scripts/releases/desktop-feed.ts` checks every platform's metadata against the
-installer bytes, merges the macOS arm64 and x64 entries, and writes the files.
+Publishing updates the channel after the versioned release is public.
+`feedFiles` in `ci/src/implementation/publication.ts` checks every platform's update entries against
+the installer bytes in the manifest, merges the macOS arm64 and x64 entries, and writes the files.
 A stable release writes `latest` and moves `beta` forward unless `beta` already
 holds a newer version. Rerunning the upload replaces the same files. To roll a
 channel back, publish a newer fixed version; installs never downgrade.
@@ -98,263 +351,10 @@ then offers **Restart** or **Later** once per version. **Updates → Check for
 updates…** checks at once and offers a version declined earlier. The backend
 stops before installation. Updates never install on quit.
 
-## The apps framework release
-
-New apps pin the `apps` version in `packages/apps/package.json`, so every host
-must ship a version that npm holds with exactly the content this checkout
-builds. Every change to the framework, including the workspace libraries
-bundled into it, bumps that version in its PR (and the host protocol when the
-host boundary changes). Merging allocates the numbers and the deploy from
-`main` publishes them. Never publish `apps` from a branch or by hand; see
-[publishing apps](notes/apps-publishing.md).
-
-`scripts/releases/apps-published.ts` runs after `bun run apps:build`. It packs
-the staged package and compares every file with the published archive of the
-same version:
-
-- The deploy workflow's `apps` job runs it with `--publish` in the `release`
-  environment before the production deploy job. An unpublished version is
-  published with `--tag beta`; a published one is only compared.
-- Publishing runs of **Executor releases** run it without a flag, so the
-  version must already be on npm unchanged.
-- Pull request checks run it with `--allow-unpublished`: an unpublished bump
-  only warns, while a published version with different content fails.
-
-Pull requests also run `scripts/releases/apps-bumped.ts`, which builds the base
-commit's package and fails when the staged package changed but the version did
-not.
-
-## Publish beta
-
-The **Beta** workflow (`.github/workflows/beta.yml`) publishes betas. It checks
-on every push to `main`, when CI passes on a push to `main`, and on a schedule
-at minutes 8 and 38, and
-`scripts/releases/beta-due.ts` decides from npm, the release runs and main's
-history. Before deciding, each tick runs `scripts/releases/lock-repair.sh`, which
-pushes `Refresh bun.lock [skip ci]` when main's bun.lock is not what
-`bun install` writes and the only difference is workspace packages' own versions.
-Any other difference is only reported: a warning in the run summary and one open
-issue labelled `lock-repair-refused` (`scripts/releases/lock-repair-issue.sh`),
-which a later tick closes when it finds the lock fresh. The repair never holds a
-beta. That commit follows the merge that left the lock stale, so it
-never makes a beta due by itself, and its `[skip ci]` starts no Executor releases
-run. A push and a scheduled tick decide alike:
-
-- While any build or publication of **Executor releases** is queued or running,
-  it waits. A check, which publishes nothing, does not hold it.
-- It starts no beta and no further attempt while the release matrix on `main` is
-  red. The matrix runs are the checks, the **Executor releases** runs that the
-  **Release check** workflow starts with a repository dispatch after main
-  changed what a release lane builds or runs, paced to one build every two
-  hours, and the runs titled `(build)`, dispatched from `main` by hand. Checks
-  list apart from builds and publications, so they never crowd the publishing
-  attempts out of what the decision reads. The newest finished one must have
-  passed its `releases` job. A run that tested nothing is skipped: a cancelled
-  one, and a check whose `pace` job did not pass or whose matrix did not run. A push that changed
-  nothing a release lane reads starts no check, so it neither holds a beta nor
-  lets one through. A failed run holds every beta, with a warning, until a later
-  run passes. To clear a hold once the cause is fixed, merge the fix, or run
-  `gh workflow run release-artifacts.yml --ref main -f channel=build`. A run still
-  pacing or building holds nothing, since the publishing run tests every platform
-  on the commit it publishes and publishes only when all pass.
-- **Release check** also starts the installed CLI suite on Windows, a narrowed
-  build (`jobs=cli`, `targets=win32-x64`, about USD 1.40 and 13 minutes), on a
-  decision of its own (`e2e/release-check.ts`, `windows`): it compares main with
-  the last commit a Windows check tested, or will, never with the Linux check's, so
-  a commit the Linux check already covers still gets its Windows run. It starts at
-  most once every four hours; a decision inside that wait skips it and keeps the
-  comparison where it was, so the first push or hourly backstop after the four
-  hours starts it for every commit since. A decision that fails starts it. It runs
-  from the `ci/windows-check` branch, which the step sets to main's commit, so it
-  never shares a concurrency group with a publication from `main`, and Beta
-  neither waits for it nor counts it. A red one shows a Windows-only failure hours
-  before a publishing run would; the red-main issue reports it.
-- A build run can be narrowed, to prove one job on one platform without paying
-  for the whole matrix (a full build costs about USD 7; the installed CLI suite
-  on Windows alone about USD 1.40):
-  `gh workflow run release-artifacts.yml --ref <branch> -f channel=build -f targets=win32-x64 -f jobs=cli`.
-  `targets` takes `linux-x64`, `linux-arm64`, `darwin-x64`, `darwin-arm64` and
-  `win32-x64`; `jobs` takes `local`, `checks`, `cli`, `recovery` and `docker`;
-  both are comma-separated, and empty means all. Its `releases` job requires only
-  what it ran, and `archives` checks the parts it ran but skips the comparison of
-  tested and published archives, which needs every packaging job. It is titled
-  `(build, <jobs> on <targets>)`, so Beta and the red-matrix issue, which read a
-  `(build)` run as the whole matrix, never count it; wait for it with that title
-  (`ci-wait --workflow "Executor releases (build, cli on win32-x64)" --dispatched`).
-  Checks, publications and notarizing builds always run everything, and refuse
-  to be narrowed.
-- When npm lists the committed version, main has commits after that version's
-  `Release 2.0.0-beta.N` commit, and npm published it at least six hours ago,
-  it commits `Release 2.0.0-beta.N+1` to `main` and dispatches **Executor
-  releases** with channel **beta**.
-- When npm lacks the committed version, it publishes it again instead of
-  skipping it. At most five publishing attempts a day fail: once five failed in
-  the last 24 hours, counting each re-run of a run as an attempt of its own, no
-  tick starts or re-runs another, a manual dispatch of Beta
-  included, until enough of them are a day old that fewer than five remain
-  (dispatch **Executor releases** with
-  channel **beta** by hand to publish sooner, after inspecting them). It finds
-  them by when they ran: the release runs of the last month (GitHub re-runs a
-  run only within 30 days), and the earlier attempts of those re-run in the last
-  day, stopping once five are known. When ten requests cannot tell, the tick
-  holds. Within that
-  bound, an attempt that failed before publishing is dispatched again on the next
-  tick. After two failures in a row, the next attempt waits six hours after the
-  last one and for a new commit on `main`, or a day, unless CI has passed on a
-  `main` commit after the last attempt's: a failure that a merge fixed is retried
-  as soon as `main` is green again. Beta also ticks when CI finishes green on a
-  push to `main`, so that retry starts within minutes.
-- An attempt that failed in a step that publishes anything is never retried that
-  way: it has its failed jobs re-run once from its own artifacts (bar the kind
-  below); after that, inspect it as below. It is judged by the step, not the job's name: every step
-  of `release-artifacts.yml` and `bun-runtime.yml` declares in its `env` whether
-  it publishes, `PUBLISHES: "yes"` (every step of the `publish` job, the docker
-  job's architecture push, the dispatch of Deploy and the Bun runtime's release)
-  or `PUBLISHES: "no"`, and `e2e/tests/beta-due.spec.ts` fails a step that
-  declares neither, so give every new step one. A run's job is found by the job id
-  at the start of its name, which GitHub cuts short for a long matrix job; a job or
-  step that cannot be found counts as publishing
-  (`scripts/releases/publishing-steps.ts`). Each skipped retry leaves a warning
-  on the Beta run, and the failed release runs stay red.
-- One kind of publish failure is held for inspection instead of re-run, because
-  its re-run cannot publish `main`'s version. All of these must show: the run is
-  on its first attempt and failed; its `publish` job failed at "Export source
-  and create or resume the public draft release", every earlier step of that
-  job succeeded and every later one was skipped (bar the report, `Post` and
-  runner steps); no other step that publishes failed; and npm listed the
-  version that the run's commit records in `apps/cli/package.json` before the
-  run was created. Evidence it cannot read leaves the ordinary decision in
-  place: when the run's `apps/cli/package.json` cannot be read (within 30
-  seconds) or npm lists no time for the version it records, Beta re-runs the
-  run as above, and so it does when it cannot work out the hold's age for the
-  `held` output. A failed read of the run's jobs still fails the tick, as it
-  always has. The hold is the one Beta uses for any publish
-  failure to inspect: nothing is dispatched or re-run, the day's count is
-  unchanged, and the warning names the run, its commit and the version it
-  built. Beta does not recover from this by itself. Inspect the run; if it is a
-  dispatch that started on the commit before a version bump, check that npm
-  lacks `main`'s version and no release run is active, then dispatch
-  **Executor releases** from `main` with channel **beta** by hand. The step can
-  also fail for a transient reason (the app token, the export, the release
-  lookup) on a run whose source matches the release it resumes; that run is
-  held too, and once the cause is fixed, re-run its failed publish job when the
-  partial-failure checks below allow it ("After a partial failure" in this
-  section).
-
-  Why: on 2026-11-26 Beta pushed `Release 2.0.0-beta.80` (`1e846c84a9`) and
-  dispatched with `--ref main` about 20 ms later (its log). The run it started,
-  45761840264, was created on `47f49bf240`, the commit before the bump, which
-  records beta.79, and failed at that step because beta.79 was already public
-  (the run record). That GitHub resolved `main` before it saw the push is
-  inferred from those times. Before this check Beta would have re-run 45761840264,
-  which records beta.79 and so would have failed at that step again, and held
-  only on the second failure. The race itself is not fixed: such a run still
-  builds the old version for about 17 minutes and costs one of the day's five.
-  Three fixes were tried and set aside. Passing the pushed commit to **Executor
-  releases** and refusing a run on any other commit changes both workflows, is
-  skipped wherever an older revision of either sends or receives the dispatch,
-  and can only cancel a run after it exists. Dropping release runs that built
-  another version from Beta's history let Beta dispatch through holds it keeps
-  today, such as a publish failure whose commit cannot be read. Passing over
-  only a run of the shape above and deciding on the runs before it let Beta
-  dispatch or re-run another run on evidence that cannot show that is safe: the
-  passed-over run may have been resumable, a recovery run may lie beyond the 30
-  runs Beta reads, and the run exposed may be for a version the channel has
-  moved past. A fix has to make the release run build the exact commit Beta
-  pushed.
-
-- Only publishing runs count as attempts. A dispatch with channel **build**
-  does not publish, so it neither adds to a failure streak nor counts as a
-  success, though it still makes the tick wait while it runs.
-- When the last publishing run for the committed version (its commit contains
-  the `Release` commit) succeeded but npm still lacks the version, every tick
-  fails red instead of dispatching again: another run would succeed the same
-  way without publishing. Inspect that run's publish job and the registry, fix
-  the cause, then dispatch **Executor releases** with channel **beta** by hand.
-
-GitHub delivers this repository's schedules hours late and drops the ticks in
-between: in the 30 days to 2026-11-11 a `*/5` cron ran about five times a day and
-an hourly one about four and a half. So merges drive publishing, and the schedule
-is a backstop. Without merges, a beta that waits out the six hours, or a retry
-after a failed attempt, waits for the next merge or the next scheduled run, which
-has come up to 11 hours apart.
-
-Ticks never overlap. While one runs, one more waits; a newer tick replaces the
-waiting one, and it reads main afresh, so a burst of merges costs a few runs. When
-a merge lands between a tick's checkout and its bump push, the push is refused;
-the tick pushes nothing and passes with a notice, because that merge started a
-tick of its own, which decides again. A refusal while main has not moved fails
-the tick.
-
-Dispatching **Beta** by hand publishes new commits at once, skipping the six
-hours and the retry back-off. A merge that lands while a manual dispatch
-waits behind a running tick replaces it; dispatch it again. The bump commit is pushed over SSH with the
-deploy key in the `beta` environment's `BETA_PUSH_KEY` secret, the one actor
-the `main` ruleset lets push without a pull request (see
-[CI configuration](notes/ci.md)). Its message ends in `[skip ci]`, so it starts
-no CI, Deploy, public export, Cloud tests or Beta run; the next merge carries it.
-
-To publish a beta by hand instead, set the version to an unused
-`2.0.0-beta.N`, merge the reviewed release changes, and dispatch **Executor
-releases** from `main` with channel **beta**. The workflow refuses a channel
-that does not match the committed version.
-
-1. Build and test every native runtime, desktop installer and Docker architecture.
-2. Export the filtered source snapshot to the public repository's `v2-releases`
-   branch. Create `executor@<version>` on that public commit, never a private SHA.
-3. Upload installers, native archives, the npm launcher, bundled Git source and
-   SHA256SUMS to the draft.
-4. Publish the tested Docker manifest as `:<version>` and `:beta`, then make the
-   GitHub prerelease public with `latest=false`.
-5. Publish the npm launcher, which downloads the native archives from that public
-   release. It records each archive's SHA-256; publication checks them against
-   the build and the release's SHA256SUMS, then polls the registry archive and
-   compares its integrity.
-6. Verify a clean `executor@<version>` installation from npm, including its first
-   download.
-7. Point the Homebrew formula and the desktop `beta` update channel at the public
-   release assets.
-
-The npm `latest` tag, Docker `latest`, and Executor 1 desktop updater stay
-unchanged. A draft public release blocks accidental repeat publication of the
-same version. After a partial failure, re-run the failed publish job. It resumes
-only its own release, whose target is this source's unchanged public snapshot:
-a draft gets its assets again, and a release already public keeps them, which
-npm publication then checks. It skips an npm launcher whose registry integrity
-matches the local archive. Any other
-existing release or npm version stops publication for inspection. Never
-republish an accepted immutable npm version merely because its registry entry is
-still propagating.
-
-No publish step moves a channel backwards. The job's first step after setup
-reads every channel (npm's tag, the image's channel tag, the published formula,
-the desktop feed) and refuses a release older than any of them, and each step
-that moves a channel checks its own again just before it moves it
-(`scripts/releases/channel-guard.ts`). After a failure the job summary says what
-the release made public and what it did not, read from the public surfaces, and
-whether re-running the failed jobs would finish it
-(`scripts/releases/publication-report.ts`).
-
-A re-run uses the workflow file of the run's own commit, so runs started before
-those checks were added carry none. Never re-run the publish job of an older
-release once a newer one exists: beta.51's run (43640118286) and beta.52's,
-re-run after a newer beta, would point the image's `beta` tag back at it.
-
-The homepage resolves desktop downloads in the browser from GitHub's public
-release list, choosing the newest published release with this major version's
-tag prefix. A merged version bump keeps linking to the previous release until
-this one is public; without JavaScript, or when the lookup fails, the buttons
-open the releases page. The documentation's install commands name the newest
-release npm's dist-tags list, read when the site builds (`scripts/releases/published.ts`),
-so they too keep the previous version until publication moves the tag and the
-next deploy from `main` rebuilds the site. Verify the public npm install, GitHub
-assets, Docker manifest and rendered site.
-A successful upload alone does not establish public availability.
-
 ## Stable cutover
 
-Get explicit approval for the v2 stable release. Change the version to `2.0.0`
-and dispatch the same workflow with **latest**. npm already serves `executor@2.0.0`:
+Get explicit approval for the v2 stable release. A stable release is run with an explicit version;
+`next-version` only ever computes betas. npm already serves `executor@2.0.0`:
 it was published on 2026-03-16 from a stale historical tag and is deprecated.
 npm never accepts a version twice, so a release numbered `2.0.0` cannot be
 published, and the publish job's preflight refuses it before anything moves. The
@@ -366,53 +366,76 @@ product name **Executor 2**, profile **Executor v2**, and CLI data directory
 `latest` channel and moves beta installs forward. Marking v2 as GitHub's latest
 release also changes what Executor 1's updater reads; decide v1's path before cutover.
 
-Changesets still orchestrates separately published workspace packages. The
-product archive includes private workspace packages and uses the CLI manifest
-as its single release version; the removed v1 release script is not a second
-publishing route.
+The product archives include private workspace packages and carry the release's version, written
+into `runtime/release.json` when an archive is packed.
 
-## Release infrastructure
+## What publishes each package
 
-`apps/hosted/cloud/alchemy.releases.ts` owns the eight required secrets in the existing `release`
-environment. It is separate from the unapplied broad CI stack, so
-applying releases does not change production credentials, repository policy or
-Cloudflare deployment tokens. Missing credentials fail the apply.
+Two packages leave this repository for npm, each by its own path; every workspace package is private
+and ships only inside a product.
 
-From the cloud package, use `alchemy deploy alchemy.releases.ts --stage ci
---dry-run --no-input` to review, then `--no-input --yes` to apply. Resolve an
-ignored Agents reference file through `agent-vault run --env-file`.
+- `executor`, the launcher, is a release product. The release pipeline publishes it in its `npm`
+  step with the version the release chose.
+- `apps`, the app framework, is versioned by the bump to `packages/apps/package.json` in the pull
+  request that changes it, and published from `main` by `apps-publish.yml` (above).
 
-The environment is created once by a repository administrator with a bare
-`PUT /repos/UsefulSoftwareCo/executor-next/environments/release`. It already exists.
-Secret providers require it to exist and never change its protection rules.
-The IaC token needs Environments read/write and Metadata read on
-`UsefulSoftwareCo/executor-next`. GitHub cannot restrict it to one environment.
-Public releases use a GitHub App installed on `UsefulSoftwareCo/executor` with
-Contents read/write. Its installation tokens have their own rate limit, so a
-release cannot fail because a person's token is busy elsewhere.
-The release stack requires `NPM_TOKEN`, `PUBLIC_RELEASE_APP_CLIENT_ID`,
-`PUBLIC_RELEASE_APP_PRIVATE_KEY`,
-`EXECUTOR_MAC_SIGNING_KEY`, `EXECUTOR_MAC_SIGNING_CERTIFICATE`,
-`EXECUTOR_MAC_NOTARY_KEY`, `EXECUTOR_MAC_NOTARY_KEY_ID`, and
-`EXECUTOR_MAC_NOTARY_ISSUER`, plus GitHub and Cloudflare state credentials.
+Nothing else versions or publishes a package.
 
-## Public source
+## Rehearsals
 
-Normal main pushes continue exporting to public `v2` through
-`scripts/export-public.sh`. Release snapshots use `v2-releases` so a release
-cannot race or replace a newer main export. Both use
-`scripts/export-public.exclude`; private history and internal notes stay private.
-A main export also merges the public pull requests that main ports, named by
-`Public-PR` lines in its commit messages; a release export merges none, because
-no pull request targets `v2-releases`.
+The pipeline was rehearsed before the first real release against the `rehearsal` destination
+(private releases and tags `rehearsal-*` in this repository, the branches `rehearsal-v2-releases` and
+`rehearsal-homebrew-tap`, the private image `executor-next-rehearsal`, an npm registry inside the
+job), through a workflow that ran on pushes to one branch. That workflow and the branch's right to
+write to the product store and the scoreboard were removed at cutover; the destination stays in
+`ci/src/contracts/release.ts` for verification's own use. To rehearse again, add a workflow that calls
+`release-pipeline.yml` with `destination: rehearsal`, give its branch a write rule in
+`productStorePolicy` and in the scoreboard's `release-record` rule, redeploy both stores, and remove
+all three afterwards. macOS signs in the `signing` environment only.
+
+## Secrets and infrastructure
+
+`apps/hosted/cloud/alchemy.releases.ts` owns the release secrets as code, in two environments that
+deploy only from `main` (`releaseEnvironments` in `ci/src/contracts/release.ts`):
+
+- `signing`: the five `EXECUTOR_MAC_*` secrets, used only by the macOS builder;
+- `publish`: `NPM_TOKEN`, `PUBLIC_RELEASE_APP_CLIENT_ID` and `PUBLIC_RELEASE_APP_PRIVATE_KEY`, used
+  only by the publish jobs of `release.yml` and `apps-publish.yml`.
+
+Signing never shares an environment with the npm token or the app that writes to the public
+repository. Only `release.yml` and `apps-publish.yml` name the `publish` environment or its secrets,
+and the macOS builder names `signing` when `release.yml` or `release-candidate.yml` runs the pipeline.
+**No job that can name `signing` or `publish` runs unless `split-check` has passed earlier in the same
+run**, so nothing runs with those secrets, or creates an empty environment, before the split is
+applied. The check step "release environments" (`ci/scripts/check-release-environments.ts`, rule in
+`ci/src/contracts/release-environments.ts`) reads every workflow, follows reusable workflows with the
+inputs their callers give, and fails on any job that breaks this. Plan and apply the stack with `bun run releases:plan` and
+`bun run releases:deploy` (values from the owner's vault through `.env.releases.op`), then delete the
+old combined `release` environment.
+
+**Holding releases for a person.** `PUBLISH_ENVIRONMENT_REVIEWERS` (comma-separated GitHub logins, in
+`.env.releases.op`; unset by default) makes the stack set them as required reviewers on `publish`.
+Every job in `publish` (a release's publish job, the `apps` publish job) then waits for one of them
+to approve. Set it in the stack, not by hand: the stack's update is a full `PUT` of the environment,
+so a reviewer added by hand is removed the next time `publish` is reconciled. The stack also adopts an
+environment that already exists under the same name.
+
+The product store needs no stored credential. On a runner, the job's OIDC token is accepted: any run of
+this repository may read, but only the release workflows on `main` may write
+(`productStorePolicy.writeWorkflows`). By hand, the existing Cloudflare API token is accepted when
+Cloudflare confirms it can already reach the bucket. Objects expire 14 days after upload, except
+release records (400 days). Deploy or remove the store with `bun run --cwd ci product-store:deploy` /
+`product-store:destroy`.
 
 ## Release notes
 
 Each public release's notes list what changed since the release before it, then
 the install instructions at the top of
-[the release scripts' README](scripts/releases/README.md). The metadata job of a
-publishing run writes them with `scripts/releases/release-notes.ts`, before any
-build, and the publish job creates the release with them. They are not GitHub's
+[the release scripts' README](scripts/releases/README.md). `scripts/releases/release-notes.ts`
+writes them in the publish job, before anything is published: the Markdown becomes the release's
+body, and its history of the last ten releases becomes the desktop feed's `releaseNotes`. The
+previous release is the newest release tag below this version in the destination's release
+repository, and its source is the `Export <commit>` commit that tag names. They are not GitHub's
 generated changelog, which would list private pull requests and their titles.
 
 The notes list only changes whose squashed commit on main has a line
@@ -495,21 +518,14 @@ change's lines would pass that, it and every later change are left out and
 counted, with a warning. Neither stops the release, because a commit message on
 main cannot be changed.
 
-`e2e/tests/release-notes-render.spec.ts` (CI's tooling-release job, with the job's
-token) sends a corpus of accepted notes, as the script writes them, to GitHub's
-Markdown API and checks that each comes back as its text alone, inside nothing
-but the notes' headings, list and paragraph. It also renders the refused corpus
-and checks that the forms review found active still render as links, mentions,
-an emoji image or markup. The corpora are in `e2e/release-notes-repositories.ts`.
-
 A note is shown to every product its change reaches: Cloud when it changed a
 file a Cloud deploy reads that is not only another product's, and the CLI and
 desktop app or the self-host image when it changed a package that one is built
 from, other than its scripts, tests, fixtures and Markdown. When the users of a
 product it reaches would not notice the change, or users of one it does not
 reach would, add an entry to `scripts/releases/note-audiences.ts` in the same
-pull request: the note's hash and the products it is for. `--check`, which
-`bun run pr:check` runs, prints each note's audience, why, its hash and how to
+pull request: the note's hash and the products it is for. `--check`
+prints each note's audience, why, its hash and how to
 change it.
 
 A release lists a line under All installs, CLI and desktop, or Self-host by that
@@ -531,11 +547,8 @@ counted in one line. A release with no line at all says "No release notes were
 written for this release." and still publishes. The notes link nothing else: no
 compare view, commit or private pull request.
 
-Warnings go to the publishing run's job log and its annotations in this
-private repository, and name commits only, never a title or a note's text. The
-notes themselves reach the public repository only as the release's body: the
-`release-notes` artifact is downloaded outside `.local/publish`, so it is never
-uploaded as a release asset.
+Warnings name commits only, never a title or a note's text. The notes reach the public repository
+only as the release's body, never as an asset.
 
 Write the line for a change a user of Cloud, the CLI, the desktop app or the
 self-host image would notice: one plain sentence saying what changed for them,
@@ -547,5 +560,5 @@ as the body (`squash_merge_commit_message: COMMIT_MESSAGES`), so the description
 never reaches main.
 
 To see a release's notes without publishing, run
-`node scripts/releases/release-notes.ts --version <version> --to <its Release commit>`
-from a checkout of main.
+`EXECUTOR_RELEASE_DESTINATION=public node scripts/releases/release-notes.ts --version <version> --to <commit>`
+from a checkout of main with its history.

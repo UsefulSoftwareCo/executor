@@ -1,0 +1,4 @@
+{
+  "fails": "valid",
+  "why": "Credentials the service accepts are not reported as valid."
+}

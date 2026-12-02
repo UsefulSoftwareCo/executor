@@ -1,0 +1,127 @@
+$ executor apps framework
+stdout:
+  {
+    "version": "0.0.1-beta.148"
+  }
+exit 0
+
+$ executor apps create --name Tally --files <journey>/work/tally
+stdout:
+  {
+    "id": "<id:1>",
+    "slug": "tally",
+    "code": "<id:2>",
+    "repository": null,
+    "owner": "local",
+    "name": "Tally",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+exit 0
+
+$ executor apps deploy --app <id:1> --files <journey>/work/tally
+stdout:
+  {
+    "app": {
+      "id": "<id:1>",
+      "slug": "tally",
+      "code": "<id:2>",
+      "repository": "<id:2>",
+      "owner": "local",
+      "name": "Tally",
+      "activeVersion": "<id:3>",
+      "activeDeployment": "<id:3>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "sql": true,
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    },
+    "version": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    },
+    "deployment": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    }
+  }
+exit 0
+
+$ executor execute --code "await tools.tally.add({}); const confirmed = await tools.tally.confirm({}); return confirmed;"
+stdout:
+  {
+    "status": "approval-required",
+    "requestId": "<id:6>",
+    "invocation": {
+      "app": "<id:1>",
+      "owner": "local",
+      "version": "<id:3>",
+      "deployment": "<id:3>",
+      "tool": "confirm",
+      "kind": "mutation",
+      "input": {},
+      "accounts": {
+        "app": {},
+        "user": {}
+      }
+    },
+    "elicitation": {
+      "mode": "form",
+      "message": "Approve confirm?\n\nArguments:\n{}",
+      "requestedSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    "expiresAt": "<time>"
+  }
+exit 0
+
+$ executor resume <id:6> --action accept
+stdout:
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": {
+        "confirmed": 1
+      },
+      "toolCalls": [
+        {
+          "name": "tally.add",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        },
+        {
+          "name": "tally.confirm",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+exit 0
+

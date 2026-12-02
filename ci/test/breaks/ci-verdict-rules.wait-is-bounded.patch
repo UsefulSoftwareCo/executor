@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/verdict.ts b/ci/src/contracts/verdict.ts
+index ac40a95bee..c4d4ecbae8 100644
+--- a/ci/src/contracts/verdict.ts
++++ b/ci/src/contracts/verdict.ts
+@@ -479,7 +479,7 @@ export const decide = (
+     pull.head !== asked &&
+     !facts.olderHeads.includes(pull.head);
+   const deadline = clock.startedMs + clock.maxMs;
+-  const pastDeadline = clock.nowMs >= deadline;
++  const pastDeadline = clock.nowMs >= deadline + clock.maxMs;
+   const listed = facts.runs.find((candidate) => candidate.id === gate?.runId) ?? facts.runs[0];
+   const run = facts.run?.headSha === asked ? facts.run : listed;
+   const proofBundle =

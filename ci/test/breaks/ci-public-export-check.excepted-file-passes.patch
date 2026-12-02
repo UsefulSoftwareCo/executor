@@ -1,0 +1,10 @@
+diff --git a/ci/src/contracts/public-export.ts b/ci/src/contracts/public-export.ts
+index f4546c4..e31942e 100644
+--- a/ci/src/contracts/public-export.ts
++++ b/ci/src/contracts/public-export.ts
+@@ -179,4 +179,4 @@ export const privateDetailProblems = (lines: ReadonlyArray<ExportLine>): Readonl
+   );
+ 
+ const privateExampleFile = (path: string) =>
+-  privateDetailExamples.some((example) => example.path === path);
++  privateDetailExamples.some((example) => example.path === path) && false;

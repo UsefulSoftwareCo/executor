@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/machine-inputs.ts b/ci/src/implementation/machine-inputs.ts
+--- a/ci/src/implementation/machine-inputs.ts
++++ b/ci/src/implementation/machine-inputs.ts
+@@ -80,7 +80,7 @@
+     ? "already saved"
+     : step.made === "failed"
+       ? "missing: could not be made"
+-      : step.made === "made" && step.saved === "success"
++      : step.made === "made"
+         ? "saved by this job"
+         : step.made === "made"
+           ? "missing: made, but the save failed"

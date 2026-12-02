@@ -1,0 +1,4 @@
+{
+  "fails": "refused",
+  "why": "Setup details are taken as they are without being read as JSON, so text that is not JSON is accepted and Finish setup is offered."
+}

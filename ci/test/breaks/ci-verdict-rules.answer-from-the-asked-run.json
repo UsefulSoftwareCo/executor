@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the tool took gate checks from runs of any event, a pull request could be answered with the base run's pass while its own run was still going."
+}

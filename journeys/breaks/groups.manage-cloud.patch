@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/pages/groups.tsx b/apps/hosted/web/src/implementation/pages/groups.tsx
+index be0f993efb..6934332b8e 100644
+--- a/apps/hosted/web/src/implementation/pages/groups.tsx
++++ b/apps/hosted/web/src/implementation/pages/groups.tsx
+@@ -321,7 +321,7 @@ function Members({
+       ))}
+     </div>
+   ) : (
+-    <EmptyState size="compact" title="No members yet" action={action}>
++    <EmptyState size="compact" title="Members" action={action}>
+       Members of this group can use the apps shared with it.
+     </EmptyState>
+   );

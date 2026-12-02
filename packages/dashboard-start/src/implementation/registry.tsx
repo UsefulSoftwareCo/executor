@@ -4,6 +4,7 @@ import type { AnyRouter } from "@tanstack/react-router";
 import { Cause, Schema } from "effect";
 import { AsyncResult, Atom, AtomRegistry, Hydration } from "effect/reactivity";
 import { createContext, useContext, useSyncExternalStore, type ReactNode } from "react";
+import { releaseWhenRouteDrawn } from "./route-drawn.ts";
 
 interface DehydratedAtoms {
   readonly initial: ReadonlyArray<Hydration.DehydratedAtom>;
@@ -309,6 +310,7 @@ export const dashboardRegistry = (initialValues: InitialValues) => {
   return {
     registry,
     connect: <R extends AnyRouter>(router: R): R => {
+      releaseWhenRouteDrawn(router);
       if (guards === undefined) hydrateAtoms(router, registry);
       else streamAtoms(router, registry, () => view.dispose(), guards);
       return router;

@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "The pairing endpoint issues a one-time sign-in address to a caller without the API key."
+}

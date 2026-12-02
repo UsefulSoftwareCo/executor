@@ -20,6 +20,7 @@ import { ErrorNotice } from "./error-notice.tsx";
 import { ApprovalCard } from "./loading.tsx";
 import { Input } from "../components/input.tsx";
 import { Spinner } from "../components/spinner.tsx";
+import { useSettled } from "../hooks/settle.ts";
 
 type Field = PendingInteraction["elicitation"]["requestedSchema"]["properties"][string];
 type Value = string | readonly string[] | undefined;
@@ -167,7 +168,7 @@ function ApprovalForm({
   const [persist, setPersist] = useState("");
   const [saved, setSaved] = useState<Outcome>();
   const [error, setError] = useState<string>();
-  const submit = useAtomSet(atoms.answer, { mode: "promiseExit" });
+  const submit = useSettled(useAtomSet(atoms.answer, { mode: "promiseExit" }));
   const sending = useAtomValue(atoms.answer).waiting;
   const schema: Extract<
     PendingInteraction,

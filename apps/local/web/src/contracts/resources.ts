@@ -1,3 +1,4 @@
+import { settles } from "@executor-js/ui/hooks/settle";
 import { hydrated } from "@executor-js/ui/contracts/http";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { Data, Effect } from "effect";
@@ -37,7 +38,7 @@ const definitions = Atom.family((key: DefinitionKey) =>
       params: { app: key.app },
       query: { version: key.version },
     }),
-  ).pipe(revalidated, acknowledgedQuery),
+  ).pipe(revalidated, settles, acknowledgedQuery),
 );
 const runsSource = Atom.family((key: PageKey) =>
   DashboardClient.query(
@@ -51,7 +52,7 @@ const runsSource = Atom.family((key: PageKey) =>
         workflow: key.workflow,
       },
     }),
-  ).pipe(revalidated, acknowledgedQuery),
+  ).pipe(revalidated, settles, acknowledgedQuery),
 );
 const runs = Atom.family((key: PageKey) => pollingQuery(runsSource(key), steadyPolling));
 const starts = Atom.family((start: StartKey) => {
@@ -120,6 +121,7 @@ export const workflowBindings = (input: ConstructorParameters<typeof DefinitionK
 const hooksSource = Atom.family((key: Target) =>
   DashboardClient.query("webhooks", "list", hydrated({ params: key })).pipe(
     revalidated,
+    settles,
     acknowledgedQuery,
   ),
 );
@@ -142,6 +144,7 @@ const reconcile = Atom.family((key: HookKey) =>
 const sourcesSource = Atom.family((key: Target) =>
   DashboardClient.query("webhooks", "sources", hydrated({ params: key })).pipe(
     revalidated,
+    settles,
     acknowledgedQuery,
   ),
 );

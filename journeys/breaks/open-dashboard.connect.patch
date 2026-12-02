@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/auth.ts b/apps/local/server/src/implementation/auth.ts
+index 471081b3ad..51e3fcae76 100644
+--- a/apps/local/server/src/implementation/auth.ts
++++ b/apps/local/server/src/implementation/auth.ts
+@@ -81,7 +81,6 @@ export const makeLocalAuth = (crypto: Crypto, directory: string) =>
+           const found = next.get(key);
+           if (found === undefined || !matches(found.access, target))
+             return [undefined, next] as const;
+-          next.delete(key);
+           return [found, next] as const;
+         });
+         if (grant === undefined) return yield* new PairingRejected();

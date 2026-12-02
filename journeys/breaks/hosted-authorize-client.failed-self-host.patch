@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/web/src/implementation/pages/mcp-authorize.tsx b/apps/hosted/web/src/implementation/pages/mcp-authorize.tsx
+index 801fa9b6ac..5d749561b3 100644
+--- a/apps/hosted/web/src/implementation/pages/mcp-authorize.tsx
++++ b/apps/hosted/web/src/implementation/pages/mcp-authorize.tsx
+@@ -48,7 +48,6 @@ export function McpAuthorizePage() {
+   )
+     return (
+       <McpConsentLayout description="This connection request could not be loaded.">
+-        <p role="alert">Start again from your MCP client.</p>
+       </McpConsentLayout>
+     );
+   if (!AsyncResult.isSuccess(client) || !AsyncResult.isSuccess(organizations))

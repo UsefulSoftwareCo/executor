@@ -77,6 +77,7 @@ import type { LocalServerOptions } from "../contracts/server.ts";
 import type { ServerConfig } from "../contracts/config.ts";
 import { openStorage } from "./storage.ts";
 import { installExecutorApp } from "./executor-app.ts";
+import { shippedFramework } from "./shipped-framework.ts";
 import { localSkills } from "./app-browser.ts";
 import { localMcp } from "./mcp.ts";
 import { dashboard } from "./dashboard.ts";
@@ -196,6 +197,7 @@ export const localApi = (
       const egress: HostEgress = { policy: config.urlPolicy, client: httpClient };
       const blobs = filesystemBlobStore({ directory: path.join(directory, "builds") });
       const ready = yield* Deferred.make<Executor>();
+      const framework = yield* shippedFramework.pipe(startupPhase("runtime"));
       const { runtime, workflows, declarations } = yield* workerdApps({
         directory: path.join(directory, "workerd"),
         blobs,
@@ -206,6 +208,10 @@ export const localApi = (
         ],
         allowPrivateAppFetch: true,
         encryptionKey: config.encryptionKey,
+        ...Option.match(framework, {
+          onNone: () => ({}),
+          onSome: (shipped) => ({ framework: shipped }),
+        }),
         ...Option.match(yield* Config.String("EXECUTOR_NPM_REGISTRY").pipe(Config.option), {
           onNone: () => ({}),
           onSome: (registry) => ({ npmRegistry: registry }),

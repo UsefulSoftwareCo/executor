@@ -85,6 +85,7 @@ import {
 import { appManagement } from "../../contracts/app-management.ts";
 import { AppDetailLoading, OverviewCardLoading } from "@executor-js/ui/dashboard/app-loading";
 import { emptyManyRequirements, type AppView } from "@executor-js/ui/contracts/dashboard";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 class PreviewKey extends Data.Class<{
   readonly app: AppId;
   readonly version: App["activeVersion"];
@@ -108,8 +109,8 @@ const appWideViews: ReadonlySet<AppView> = new Set([
 const RecordsFailure = Failure as unknown as ComponentType<FailureProps<unknown>>;
 
 function RunActions({ app, run }: { readonly app: AppId; readonly run: RunDetailView }) {
-  const cancel = useAtomSet(cancelRunAtom, { mode: "promise" });
-  const rerun = useAtomSet(rerunRunAtom, { mode: "promise" });
+  const cancel = useSettled(useAtomSet(cancelRunAtom, { mode: "promise" }));
+  const rerun = useSettled(useAtomSet(rerunRunAtom, { mode: "promise" }));
   if (run.actions.length === 0) return null;
   const params = { params: { app, run: run.run }, reactivityKeys: runControlKeys(app) };
   return (
@@ -146,11 +147,11 @@ const withSummaries = (
 
 function NewFormatAccounts({ app }: { readonly app: AppId }) {
   const navigate = useNavigate();
-  const connect = useAtomSet(connectAccountAtom, { mode: "promise" });
-  const link = useAtomSet(linkAccountAtom, { mode: "promise" });
-  const unlink = useAtomSet(unlinkAccountAtom, { mode: "promise" });
-  const check = useAtomSet(checkAccountAtom, { mode: "promise" });
-  const retryHook = useAtomSet(retryHookAtom, { mode: "promise" });
+  const connect = useSettled(useAtomSet(connectAccountAtom, { mode: "promise" }));
+  const link = useSettled(useAtomSet(linkAccountAtom, { mode: "promise" }));
+  const unlink = useSettled(useAtomSet(unlinkAccountAtom, { mode: "promise" }));
+  const check = useSettled(useAtomSet(checkAccountAtom, { mode: "promise" }));
+  const retryHook = useSettled(useAtomSet(retryHookAtom, { mode: "promise" }));
   const keys = appPageKeys(app);
   return (
     <AppHostAccounts
@@ -186,8 +187,8 @@ function NewFormatAccounts({ app }: { readonly app: AppId }) {
 }
 
 function NewFormatSettings({ app }: { readonly app: AppId }) {
-  const save = useAtomSet(setSettingAtom, { mode: "promise" });
-  const check = useAtomSet(checkSettingAtom, { mode: "promise" });
+  const save = useSettled(useAtomSet(setSettingAtom, { mode: "promise" }));
+  const check = useSettled(useAtomSet(checkSettingAtom, { mode: "promise" }));
   const keys = appPageKeys(app);
   return (
     <AppHostSettings
@@ -557,6 +558,6 @@ export function AppDetailPage({
 }
 
 function AppRename({ app }: { readonly app: App }) {
-  const rename = useAtomSet(renameAppAtom(app.id), { mode: "promiseExit" });
+  const rename = useSettled(useAtomSet(renameAppAtom(app.id), { mode: "promiseExit" }));
   return <RenameApp<DashboardError> app={app} Failure={Failure} rename={(name) => rename(name)} />;
 }

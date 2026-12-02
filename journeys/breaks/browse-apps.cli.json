@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "executor apps list prints only the first app, so an app added elsewhere is missing."
+}

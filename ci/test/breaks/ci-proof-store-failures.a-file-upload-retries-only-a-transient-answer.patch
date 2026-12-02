@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/proof-publish.ts b/ci/src/implementation/proof-publish.ts
+--- a/ci/src/implementation/proof-publish.ts
++++ b/ci/src/implementation/proof-publish.ts
+@@ -166,7 +166,7 @@
+         answer.status === undefined
+           ? answer.text.slice(0, 300)
+           : `got ${answer.status}: ${answer.text.slice(0, 300)}`;
+-      if (attempt >= fileAttempts)
++      if (attempt >= 1)
+         return yield* new StoreUnavailable({
+           message: `Uploading ${path} ${reading} (attempt ${attempt} of ${fileAttempts})`,
+         });

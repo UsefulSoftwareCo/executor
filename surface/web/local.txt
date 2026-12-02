@@ -1,0 +1,61 @@
+# Routes of the local dashboard (apps/local/web): 20 route files.
+# Read with TanStack Router's own generator over its routes directory, the way the dashboard build reads it.
+# Each line is `ROUTE ID  fact`. Search parameters, loaders and components live in route code and are not listed.
+/_dashboard  file _dashboard.tsx
+/_dashboard  kind pathless_layout, no path segment
+/_dashboard/_inventory  file _dashboard._inventory.tsx
+/_dashboard/_inventory  kind pathless_layout, no path segment
+/_dashboard/_inventory/  file _dashboard._inventory.index.tsx
+/_dashboard/_inventory/  kind static
+/_dashboard/_inventory/  url /
+/_dashboard/_inventory/$  file _dashboard._inventory.$.tsx
+/_dashboard/_inventory/$  kind static
+/_dashboard/_inventory/$  url /$
+/_dashboard/_inventory/accounts/  file _dashboard._inventory.accounts.index.tsx
+/_dashboard/_inventory/accounts/  kind static
+/_dashboard/_inventory/accounts/  url /accounts/
+/_dashboard/_inventory/api/oauth/callback  file _dashboard._inventory.api.oauth.callback.tsx
+/_dashboard/_inventory/api/oauth/callback  kind static
+/_dashboard/_inventory/api/oauth/callback  url /api/oauth/callback
+/_dashboard/_inventory/apps/  file _dashboard._inventory.apps.index.tsx
+/_dashboard/_inventory/apps/  kind static
+/_dashboard/_inventory/apps/  url /apps/
+/_dashboard/_inventory/apps/$appId  file _dashboard._inventory.apps.$appId.tsx
+/_dashboard/_inventory/apps/$appId  kind static
+/_dashboard/_inventory/apps/$appId  url /apps/$appId
+/_dashboard/_inventory/apps/$appId_/delete  file _dashboard._inventory.apps.$appId_.delete.tsx
+/_dashboard/_inventory/apps/$appId_/delete  kind static
+/_dashboard/_inventory/apps/$appId_/delete  url /apps/$appId/delete
+/_dashboard/_inventory/apps/$appId_/setup  file _dashboard._inventory.apps.$appId_.setup.tsx
+/_dashboard/_inventory/apps/$appId_/setup  kind static
+/_dashboard/_inventory/apps/$appId_/setup  url /apps/$appId/setup
+/_dashboard/_inventory/apps/add  file _dashboard._inventory.apps.add.tsx
+/_dashboard/_inventory/apps/add  kind static
+/_dashboard/_inventory/apps/add  url /apps/add
+/_dashboard/approvals/  file _dashboard.approvals.index.tsx
+/_dashboard/approvals/  kind static
+/_dashboard/approvals/  url /approvals/
+/_dashboard/approvals/$runId  file _dashboard.approvals.$runId.tsx
+/_dashboard/approvals/$runId  kind static
+/_dashboard/approvals/$runId  url /approvals/$runId
+/_dashboard/connections  file _dashboard.connections.tsx
+/_dashboard/connections  kind static
+/_dashboard/connections  url /connections
+/_dashboard/connections_/$connectionId  file _dashboard.connections_.$connectionId.tsx
+/_dashboard/connections_/$connectionId  kind static
+/_dashboard/connections_/$connectionId  url /connections/$connectionId
+/_dashboard/webhooks/$appId/$subscriptionId  file _dashboard.webhooks.$appId.$subscriptionId.tsx
+/_dashboard/webhooks/$appId/$subscriptionId  kind static
+/_dashboard/webhooks/$appId/$subscriptionId  url /webhooks/$appId/$subscriptionId
+/account-connect/$connectionId  file account-connect.$connectionId.tsx
+/account-connect/$connectionId  kind static
+/account-connect/$connectionId  url /account-connect/$connectionId
+/app-auth  file app-auth.tsx
+/app-auth  kind static
+/app-auth  url /app-auth
+/mcp/approve/$requestId  file mcp.approve.$requestId.tsx
+/mcp/approve/$requestId  kind static
+/mcp/approve/$requestId  url /mcp/approve/$requestId
+/mcp/authorize  file mcp.authorize.tsx
+/mcp/authorize  kind static
+/mcp/authorize  url /mcp/authorize

@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts b/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts
+--- a/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts
++++ b/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts
+@@ -68,7 +68,6 @@
+   lease === undefined ||
+   !(
+     lease.createdAt !== chosen.createdAt ||
+-    lease.owner !== chosen.owner ||
+     lease.database !== chosen.database ||
+     lease.retention !== chosen.retention ||
+     !isEvictableTestStage(lease)

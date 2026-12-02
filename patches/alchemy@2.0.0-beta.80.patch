@@ -3539,3 +3539,35 @@ diff --git a/src/Cloudflare/Workers/WorkerProvider.ts b/src/Cloudflare/Workers/W
            versionId = created.id ?? undefined;
            if (versionId === undefined) {
              return yield* Effect.fail(
+diff --git a/lib/Cloudflare/Workers/RuntimeBindings.js b/lib/Cloudflare/Workers/RuntimeBindings.js
+index 02a924ff437e10655ee19a7d6b264ac1d985fc51..60880580e713b05c2c4e9943022e22c20c8e27c7 100644
+--- a/lib/Cloudflare/Workers/RuntimeBindings.js
++++ b/lib/Cloudflare/Workers/RuntimeBindings.js
+@@ -32,7 +32,9 @@ devRemote) {
+         case "analytics_engine":
+             return AnalyticsEngine.local(b.name, b.dataset);
+         case "artifacts":
+-            return Artifacts.remote(b.name, b.namespace);
++            return Artifacts.enabled()
++                ? Artifacts.local(b.name, b.namespace)
++                : Artifacts.remote(b.name, b.namespace);
+         case "assets":
+             return Assets.local(b.name);
+         case "browser":
+diff --git a/src/Cloudflare/Workers/RuntimeBindings.ts b/src/Cloudflare/Workers/RuntimeBindings.ts
+index ab858c9b4033c5be20262467824aa8372cb9c4c7..f1ac50da9fdfd030cb0f30653511885c4c0aac98 100644
+--- a/src/Cloudflare/Workers/RuntimeBindings.ts
++++ b/src/Cloudflare/Workers/RuntimeBindings.ts
+@@ -77,7 +77,11 @@ export const toRuntimeBinding = Effect.fn(function* (
+     case "analytics_engine":
+       return AnalyticsEngine.local(b.name, b.dataset);
+     case "artifacts":
+-      return Artifacts.remote(b.name, b.namespace);
++      // `ALCHEMY_LOCAL_ARTIFACTS` names a Miniflare 5 package whose local
++      // Artifacts simulator then serves every namespace on this machine.
++      return Artifacts.enabled()
++        ? Artifacts.local(b.name, b.namespace)
++        : Artifacts.remote(b.name, b.namespace);
+     case "assets":
+       return Assets.local(b.name);
+     case "browser":

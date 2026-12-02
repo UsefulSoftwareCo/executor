@@ -1,0 +1,331 @@
+→ GET /api/framework/release
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "version": "0.0.1-beta.148"
+  }
+
+→ POST /v1/apps
+  authorization: Bearer <the server's API key>
+  {
+    "owner": "local",
+    "name": "Greeter",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "id": "<id:1>",
+    "slug": "greeter",
+    "code": "<id:2>",
+    "repository": "<unsettled>",
+    "owner": "local",
+    "name": "Greeter",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+
+→ GET /v1/apps/<id:1>/workspace
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "revision": {
+      "code": "<id:2>",
+      "commit": "<id:3>"
+    },
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+
+→ POST /v1/apps/deploy
+  authorization: Bearer <the server's API key>
+  {
+    "owner": "local",
+    "app": "<id:1>",
+    "commit": "<id:3>"
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "app": {
+      "id": "<id:1>",
+      "slug": "greeter",
+      "code": "<id:2>",
+      "repository": "<unsettled>",
+      "owner": "local",
+      "name": "Greeter",
+      "activeVersion": "<id:4>",
+      "activeDeployment": "<id:4>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    },
+    "version": {
+      "id": "<id:4>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:3>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    },
+    "deployment": {
+      "id": "<id:4>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:3>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    }
+  }
+
+→ POST /v1/apps/copies
+  authorization: Bearer <the server's API key>
+  {
+    "owner": "local",
+    "from": "<id:1>",
+    "name": "Greeter copy"
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "id": "<id:6>",
+    "slug": "greeter-copy",
+    "code": "<id:7>",
+    "repository": "<unsettled>",
+    "owner": "local",
+    "name": "Greeter copy",
+    "activeVersion": "<id:8>",
+    "activeDeployment": "<id:8>",
+    "copiedFrom": {
+      "reference": "app:<id:1>",
+      "name": "Greeter",
+      "commit": "<id:3>"
+    },
+    "requirements": {
+      "capabilities": {
+        "skills": true,
+        "toolIndex": true,
+        "skillSources": true,
+        "scheduledTools": true,
+        "sharedDefinitions": true
+      },
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+
+→ GET /v1/apps
+  authorization: Bearer <the server's API key>
+← 200
+(the list is in the product's own order; shown sorted by name)
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  [
+    {
+      "id": "<id:9>",
+      "slug": "executor",
+      "code": "<id:10>",
+      "repository": "<unsettled>",
+      "owner": "executor-local",
+      "name": "Executor",
+      "activeVersion": "<id:11>",
+      "activeDeployment": "<id:11>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "accounts": {
+          "executor": {
+            "scope": "user",
+            "provider": "<id:12>",
+            "definition": {
+              "name": "Executor",
+              "auth": {
+                "apiKey": "<redacted>"
+              }
+            },
+            "cardinality": "one"
+          }
+        }
+      },
+      "createdAt": "<time>"
+    },
+    {
+      "id": "<id:1>",
+      "slug": "greeter",
+      "code": "<id:2>",
+      "repository": "<unsettled>",
+      "owner": "local",
+      "name": "Greeter",
+      "activeVersion": "<id:4>",
+      "activeDeployment": "<id:4>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    },
+    {
+      "id": "<id:6>",
+      "slug": "greeter-copy",
+      "code": "<id:7>",
+      "repository": "<unsettled>",
+      "owner": "local",
+      "name": "Greeter copy",
+      "activeVersion": "<id:8>",
+      "activeDeployment": "<id:8>",
+      "copiedFrom": {
+        "reference": "app:<id:1>",
+        "name": "Greeter",
+        "commit": "<id:3>"
+      },
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    }
+  ]
+
+→ GET /api/framework/release
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "version": "0.0.1-beta.148"
+  }
+
+→ GET /v1/apps/<id:6>/workspace
+  authorization: Bearer <the server's API key>
+← 200
+(commit is shown as <unsettled>: a commit's id comes from its content and the second it was made, so the copy's first commit has the original's id when both land in the same second)
+(expected is shown as <unsettled>: it is the copy's first commit, whose id may be the original's (see commit))
+  {
+    "revision": {
+      "code": "<id:7>",
+      "commit": "<unsettled>"
+    },
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+
+→ POST /v1/apps/<id:6>/commits
+  authorization: Bearer <the server's API key>
+  {
+    "owner": "local",
+    "expected": "<unsettled>",
+    "message": "Greet in French",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Bonjour, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+← 200
+(commit is shown as <unsettled>: a commit's id comes from its content and the second it was made, so the copy's first commit has the original's id when both land in the same second)
+(expected is shown as <unsettled>: it is the copy's first commit, whose id may be the original's (see commit))
+  {
+    "revision": {
+      "code": "<id:7>",
+      "commit": "<unsettled>"
+    },
+    "removed": {
+      "count": 0,
+      "paths": []
+    }
+  }
+
+→ GET /v1/apps/<id:6>/history
+  authorization: Bearer <the server's API key>
+← 200
+(commit is shown as <unsettled>: a commit's id comes from its content and the second it was made, so the copy's first commit has the original's id when both land in the same second)
+(expected is shown as <unsettled>: it is the copy's first commit, whose id may be the original's (see commit))
+  [
+    {
+      "commit": "<unsettled>",
+      "author": "Executor",
+      "message": "Greet in French",
+      "timestamp": "<time>"
+    },
+    {
+      "commit": "<unsettled>",
+      "author": "Executor",
+      "message": "Create app",
+      "timestamp": "<time>"
+    }
+  ]
+
+→ GET /v1/apps/<id:1>/history
+  authorization: Bearer <the server's API key>
+← 200
+(commit is shown as <unsettled>: a commit's id comes from its content and the second it was made, so the copy's first commit has the original's id when both land in the same second)
+(expected is shown as <unsettled>: it is the copy's first commit, whose id may be the original's (see commit))
+  [
+    {
+      "commit": "<unsettled>",
+      "author": "Executor",
+      "message": "Create app",
+      "timestamp": "<time>"
+    }
+  ]
+

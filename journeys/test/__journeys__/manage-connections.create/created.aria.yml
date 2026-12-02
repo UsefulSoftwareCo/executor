@@ -1,0 +1,53 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "Executor home":
+    - /url: /apps
+    - text: executor
+  - navigation "Main navigation":
+    - link "Apps 2":
+      - /url: /apps
+    - link "Connections":
+      - /url: /connections
+    - link "Accounts 1":
+      - /url: /accounts
+    - link "Approvals":
+      - /url: /approvals
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - text: Development
+- main:
+  - link "Connections":
+    - /url: /connections
+    - img
+    - text: Connections
+  - heading "Notes agent" [level=1]
+  - paragraph: Agents using this connection see only the apps turned on below. Changes apply right away.
+  - button "Connect"
+  - button "More actions":
+    - img
+  - text: Name
+  - textbox "Name":
+    - /placeholder: Notebook
+    - text: Notes agent
+  - img
+  - searchbox "Search apps"
+  - region "Can use":
+    - heading "Can use" [level=2]
+    - text: "1"
+    - checkbox "Notebook No account needed" [checked]
+    - text: Notebook No account needed
+    - combobox "Tools for Notebook": Specific tools
+    - button "Show tools for Notebook":
+      - img
+    - button "1 selected · Edit"
+  - region "Other apps":
+    - heading "Other apps" [level=2]
+    - text: Turn one on to give this agent access.
+    - checkbox "Executor Local Executor"
+    - text: Executor Local Executor
+  - status

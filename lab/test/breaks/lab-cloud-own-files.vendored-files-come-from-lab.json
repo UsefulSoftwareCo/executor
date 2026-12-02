@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Taking the archive from the checkout being started fails on any base without lab's vendored files, so Cloud never starts there and the base side compares nothing."
+}

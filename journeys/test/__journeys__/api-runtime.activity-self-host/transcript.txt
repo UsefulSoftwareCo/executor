@@ -1,0 +1,137 @@
+→ GET /api/organizations/<organization>/framework/release
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "version": "0.0.1-beta.148"
+  }
+
+→ POST /api/organizations/<organization>/apps/deploy
+  authorization: Bearer <this organization's token>
+  {
+    "name": "Notebook",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import {\n  defineApp,\n  defineProvider,\n  mutation,\n  number,\n  object,\n  ProviderError,\n  query,\n  router,\n  secrets,\n  string,\n  userInterval,\n  workflow,\n} from \"apps\";\nimport { always } from \"apps/operations/approval\";\n\nconst service = defineProvider({\n  name: \"Notebook service\",\n  auth: {\n    token: secrets({\n      label: \"Notebook token\",\n      guide: \"Ask the notebook's keeper for a token. Tokens that start with good are accepted.\",\n      fields: object({ token: string({ description: \"The token the keeper gave you\" }) }),\n    }),\n  },\n  health: async ({ account }) => {\n    if (!String(account.fields.token).startsWith(\"good\"))\n      throw new ProviderError({ reason: \"unauthorized\", status: 401 });\n  },\n});\n\nconst requirements = {};\n\nconst list = query(\n  { description: \"List the notes in the notebook\", input: object({}) },\n  async (ctx) => ctx.sql.exec(\"SELECT message FROM notes ORDER BY created_at, message\").toArray(),\n);\n\nconst record = mutation(\n  { description: \"Write a note into the notebook\", input: object({ message: string({ description: \"The note\" }) }), approval: always() },\n  async (ctx, input) => {\n    ctx.sql.exec(\"INSERT INTO notes (message, created_at) VALUES (?, ?)\", input.message, Date.now());\n    return { saved: input.message };\n  },\n);\n\nconst double = query(\n  { description: \"Double a number\", input: object({ value: number({ description: \"The number\" }) }) },\n  async (_ctx, input) => ({ value: input.value * 2 }),\n);\n\nconst refuse = query(\n  { description: \"Ask the notebook for something it refuses\", input: object({}) },\n  async () => {\n    throw new Error(\"The notebook is closed today.\");\n  },\n);\n\nconst tally = workflow(\n  { input: object({ count: number({ description: \"How many to tally\" }) }) },\n  async (_ctx, input) => ({ tallied: input.count }),\n);\n\nconst wait = workflow({ input: object({}) }, async (ctx) => {\n  await ctx.step.sleep(\"wait a day\", \"1 day\");\n  return { waited: true };\n});\n\nexport default defineApp(requirements, {\n  tools: router({ list, record, double, refuse }),\n  schedules: {\n    heartbeat: userInterval({ minutes: 5 }, record, { message: \"Heartbeat\" }),\n  },\n  workflows: { tally, wait },\n});\n"
+      },
+      {
+        "path": "migrations/0001_notes.sql",
+        "content": "CREATE TABLE notes (message TEXT NOT NULL, created_at INTEGER NOT NULL);\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"notebook\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "id": "<id:1>",
+    "slug": "notebook",
+    "code": "<id:2>",
+    "repository": "<unsettled>",
+    "owner": "organization:<organization>",
+    "name": "Notebook",
+    "activeVersion": "<id:3>",
+    "activeDeployment": "<id:3>",
+    "copiedFrom": null,
+    "requirements": {
+      "capabilities": {
+        "skills": true,
+        "toolIndex": true,
+        "skillSources": true,
+        "scheduledTools": true,
+        "sharedDefinitions": true
+      },
+      "sql": true,
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+
+→ GET /api/organizations/<organization>/tool-calls
+  authorization: Bearer <this organization's token>
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+(id is shown as an <id:N>: the person's and the token's ids are minted at random in a shape the normaliser does not recognise)
+  {
+    "items": [
+      {
+        "id": "<id:4>",
+        "startedAt": "<time>",
+        "member": {
+          "id": "<id:5>",
+          "member": true,
+          "name": "Lab Administrator",
+          "email": "person@example.com",
+          "image": null
+        },
+        "source": {
+          "kind": "api-key",
+          "id": "<id:6>",
+          "name": "lab",
+          "icon": null
+        },
+        "connection": null,
+        "session": "<id:8>",
+        "run": {
+          "id": "<id:7>",
+          "calls": 1
+        },
+        "app": {
+          "id": "<id:1>",
+          "name": "Notebook"
+        },
+        "tool": "double",
+        "kind": "query",
+        "accounts": [],
+        "status": "succeeded",
+        "errorType": null,
+        "statusCode": null,
+        "approval": null,
+        "durationMs": "<duration>",
+        "version": "<id:3>"
+      }
+    ],
+    "total": 1,
+    "totalCapped": false,
+    "apps": [
+      {
+        "id": "<id:1>",
+        "slug": "notebook",
+        "code": "<id:2>",
+        "repository": "<unsettled>",
+        "owner": "organization:<organization>",
+        "name": "Notebook",
+        "activeVersion": "<id:3>",
+        "activeDeployment": "<id:3>",
+        "copiedFrom": null,
+        "requirements": {
+          "capabilities": {
+            "skills": true,
+            "toolIndex": true,
+            "skillSources": true,
+            "scheduledTools": true,
+            "sharedDefinitions": true
+          },
+          "sql": true,
+          "accounts": {}
+        },
+        "createdAt": "<time>"
+      }
+    ]
+  }
+
+→ GET /api/organizations/<organization>/tool-calls
+  (no authorization header)
+← 401
+  {
+    "_tag": "Unauthorized",
+    "message": "Executor needs a valid sign-in session to complete this action.",
+    "recovery": {
+      "action": "Sign in to Executor, then try the action again.",
+      "instructions": "Restore the user’s Executor session through the normal sign-in flow and retry the failed operation. If the session expires repeatedly, investigate session handling. Do not change the integration’s OAuth configuration to work around an Executor login failure."
+    }
+  }
+

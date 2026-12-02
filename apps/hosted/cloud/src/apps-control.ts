@@ -112,7 +112,7 @@ export default AppsControl.make(
       workersDev: false,
       env: {
         ...(yield* appsControlBindings),
-        ...(yield* telemetryBindings),
+        ...(yield* telemetryBindings("AppsControl")),
       },
       compatibility: {
         date: "2026-09-08",

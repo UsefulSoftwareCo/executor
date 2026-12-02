@@ -8,46 +8,43 @@ import { build } from "esbuild";
 import { Effect, FileSystem, Path, Schema } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import * as FetchHttpClient from "effect/http/FetchHttpClient";
-import { createHash, randomBytes } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { createRequire } from "node:module";
 import { readFile } from "node:fs/promises";
 import { gunzipSync } from "node:zlib";
+import {
+  archivesVariable,
+  checkedWorkerdArchive,
+  readWorkerdPin,
+  workerdAssetOf,
+  workerdFromArchives,
+  workerdUrlOf,
+} from "./workerd-pin.ts";
 
 const InternalWorker = Schema.Struct({
   main: Schema.String,
   modules: Schema.Record(Schema.String, Schema.String),
 });
-const WorkerdPin = Schema.Struct({
-  repository: Schema.String,
-  release: Schema.String,
-  assets: Schema.Struct({
-    "linux-64": Schema.Struct({ name: Schema.String, sha256: Schema.String }),
-    "linux-arm64": Schema.Struct({ name: Schema.String, sha256: Schema.String }),
-  }),
-});
-
 const pinnedWorkerd = (pinFile: string) =>
   Effect.gen(function* () {
-    const pin = Schema.decodeUnknownSync(Schema.fromJsonString(WorkerdPin))(
-      yield* Effect.promise(() => readFile(pinFile, "utf8")),
-    );
-    const architecture =
-      process.arch === "x64" ? "linux-64" : process.arch === "arm64" ? "linux-arm64" : undefined;
-    if (architecture === undefined)
-      return yield* Effect.die(new Error(`No pinned workerd for architecture ${process.arch}`));
-    const asset = pin.assets[architecture];
-    const url = `https://github.com/${pin.repository}/releases/download/${pin.release}/${asset.name}`;
+    const pin = yield* Effect.promise(() => readWorkerdPin(pinFile));
+    const arch = process.env.EXECUTOR_TARGET_ARCH ?? process.arch;
+    const archives = process.env[archivesVariable] ?? "";
+    if (archives !== "") {
+      const archive = yield* Effect.tryPromise(() => workerdFromArchives(archives, pin, arch)).pipe(
+        Effect.orDie,
+      );
+      return { release: pin.release, binary: gunzipSync(archive) };
+    }
+    const asset = yield* Effect.try(() => workerdAssetOf(pin, arch)).pipe(Effect.orDie);
+    const url = workerdUrlOf(pin, asset);
     const archive = yield* (yield* HttpClient.HttpClient).get(url).pipe(
       Effect.flatMap(HttpClientResponse.filterStatusOk),
       Effect.flatMap((response) => response.arrayBuffer),
       Effect.map((bytes) => new Uint8Array(bytes)),
       Effect.orDie,
     );
-    const digest = createHash("sha256").update(archive).digest("hex");
-    if (digest !== asset.sha256)
-      return yield* Effect.die(
-        new Error(`${url} has SHA-256 ${digest}; workerd.json pins ${asset.sha256}`),
-      );
+    yield* Effect.try(() => checkedWorkerdArchive(archive, asset, url)).pipe(Effect.orDie);
     return { release: pin.release, binary: gunzipSync(archive) };
   });
 
@@ -79,6 +76,7 @@ const packageRuntime = Effect.gen(function* () {
   };
   const dashboard = Object.fromEntries(
     (yield* fs.readDirectory(web, { recursive: true }))
+      .toSorted()
       .filter((name) => path.extname(name) !== "")
       .map((name) => [
         name.split(path.sep).join("/"),
@@ -319,7 +317,7 @@ const config :Workerd.Config = (
       `${pkg.name.replaceAll("/", "__")}@${pkg.version}`,
     );
     yield* fs.makeDirectory(destination, { recursive: true });
-    for (const name of yield* fs.readDirectory(directory))
+    for (const name of (yield* fs.readDirectory(directory)).toSorted())
       if (/^(licen[sc]e|notice|copying|copyright|third.party)([._-]|$)/i.test(name))
         yield* fs.copy(path.join(directory, name), path.join(destination, name));
   }
@@ -327,7 +325,7 @@ const config :Workerd.Config = (
   const workerdNotices = path.dirname(alchemyResolve.resolve("workerd/package.json")),
     workerdLicenses = path.join(output, "licenses", `workerd@${workerd.release}`);
   yield* fs.makeDirectory(workerdLicenses, { recursive: true });
-  for (const name of yield* fs.readDirectory(workerdNotices))
+  for (const name of (yield* fs.readDirectory(workerdNotices)).toSorted())
     if (/^(licen[sc]e|notice|copying|copyright|third.party)([._-]|$)/i.test(name))
       yield* fs.copy(path.join(workerdNotices, name), path.join(workerdLicenses, name));
   yield* fs.writeFileString(

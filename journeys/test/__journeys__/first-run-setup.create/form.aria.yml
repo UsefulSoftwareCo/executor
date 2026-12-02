@@ -1,0 +1,18 @@
+- main:
+  - text: executor
+  - heading "Set up Executor" [level=1]
+  - paragraph: Create your administrator account and organization.
+  - text: Organization name
+  - textbox "Organization name"
+  - text: Your name
+  - textbox "Your name"
+  - text: Email
+  - textbox "Email"
+  - text: Password
+  - textbox "Password"
+  - button "Create administrator account"
+  - paragraph:
+    - link "Privacy":
+      - /url: https://executor.sh/privacy
+    - link "Terms":
+      - /url: https://executor.sh/terms

@@ -1,0 +1,35 @@
+$ executor login
+stdout:
+  Connected to http://<loopback> as @executor: every app, approvals in model mode.
+stderr:
+  
+  To sign in, open http://<loopback>/device?user_code=<user-code>
+  and check that it shows the code <user-code>
+  
+  Waiting for approval...
+exit 0
+
+$ executor whoami
+stdout:
+  {
+    "host": "http://<loopback>",
+    "mcp": "http://<loopback>/mcp",
+    "organization": {
+      "id": "<organization>",
+      "slug": "executor",
+      "name": "Lab"
+    },
+    "access": {
+      "kind": "all"
+    },
+    "mode": "model"
+  }
+exit 0
+
+$ executor apps list
+(listed in the product's own order; shown sorted by slug)
+(repository is set some time after the command that changed it returns; shown as <unsettled>)
+stdout:
+  []
+exit 0
+

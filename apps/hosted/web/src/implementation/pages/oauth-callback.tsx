@@ -1,7 +1,8 @@
 import { AtomRegistry } from "effect/reactivity";
 import { RegistryContext } from "@effect/atom-react";
 import { Link, useNavigate } from "@tanstack/react-router";
-import { Effect, Exit, Option, Redacted, Schema, Cause } from "effect";
+import { Exit, Option, Redacted, Schema, Cause } from "effect";
+import { runSettled } from "@executor-js/ui/hooks/settle";
 import {
   AccountConnectionClosed,
   AccountConnectionTargetChanged,
@@ -51,7 +52,6 @@ export function OAuthCallbackPage({
     const stored = Schema.decodeUnknownOption(Schema.fromJsonString(PendingOAuth))(
       sessionStorage.getItem("executor:hosted:oauth"),
     );
-    // oxlint-disable-next-line react/set-state-in-effect -- one-time callback handling on mount
     setPending(stored);
     const callbackSearch = window.location.search;
     window.history.replaceState(null, "", "/oauth/callback");
@@ -105,7 +105,7 @@ export function OAuthCallbackPage({
       const received = new URL("/oauth/callback", window.location.origin);
       received.search = callbackSearch;
       registry.set(resolveOAuthCallbackAtom, Redacted.make(received.href));
-      const resolved = await Effect.runPromiseExit(
+      const resolved = await runSettled(
         AtomRegistry.getResult(registry, resolveOAuthCallbackAtom, { suspendOnWaiting: true }),
       );
       if (Exit.isFailure(resolved)) {
@@ -140,7 +140,7 @@ export function OAuthCallbackPage({
       callback.search = callbackSearch;
       const mutation = completeOAuthAtom({ organization, connection });
       registry.set(mutation, { callbackUrl: Redacted.make(callback.href), app });
-      const result = await Effect.runPromiseExit(
+      const result = await runSettled(
         AtomRegistry.getResult(registry, mutation, { suspendOnWaiting: true }),
       );
       if (Exit.isFailure(result)) return fail(result.cause);

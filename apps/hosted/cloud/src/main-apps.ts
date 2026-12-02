@@ -38,7 +38,8 @@ import {
   pruneToolCallLog,
 } from "@executor-js/hosted-server";
 import { BillingMeter } from "./contracts/billing-meter.ts";
-import { billingBindings } from "./infrastructure/billing.ts";
+import { billingBindings } from "./infrastructure/billing-settings.ts";
+import { coloBindings } from "./infrastructure/colo.ts";
 import {
   frameworkDocumentation,
   newFormatFrameworkDocumentation,
@@ -77,7 +78,7 @@ import { cloudAccountCallback } from "./implementation/account-callback.ts";
 import { v1HandoffPath } from "./implementation/v1-session-handoff.ts";
 import { legacyMcp, legacyProtectedResource } from "./implementation/v1-legacy-mcp.ts";
 import { invocationSql } from "./infrastructure/invocation-database.ts";
-import { cloudOnboarding } from "./infrastructure/onboarding.ts";
+import { cloudOnboarding } from "./infrastructure/onboarding-service.ts";
 import { cloudMcp } from "./infrastructure/mcp.ts";
 import { cloudApi } from "./implementation/api.ts";
 import { cachedFeedClient } from "./implementation/catalog-feed-cache.ts";
@@ -178,8 +179,22 @@ import {
 import { appCatalogBinding } from "./infrastructure/app-catalog.ts";
 import { Api } from "./infrastructure/api-worker.ts";
 import { Dashboard } from "./infrastructure/dashboard-worker.ts";
+import { Formatter } from "./infrastructure/formatter-worker.ts";
+import { Authoring } from "./infrastructure/authoring-worker.ts";
+import { AppCompiler } from "./infrastructure/compiler.ts";
+import { AppData } from "./infrastructure/app-data-worker.ts";
+import { buildReportPath, objectsParameter } from "./contracts/release.ts";
+import { objectBuildReporters } from "./infrastructure/object-builds.ts";
+import {
+  buildReportResponse,
+  gatherBuildReport,
+  releaseOf,
+  workerIdentity,
+} from "./implementation/worker-identity.ts";
 import { cloudSourceFormatter } from "./infrastructure/source-formatter.ts";
 import { cloudAuthoringReference } from "./infrastructure/authoring-reference.ts";
+import { identityBindings } from "./infrastructure/release.ts";
+import { workerCode } from "./infrastructure/deploy-bundles.ts";
 export { Api } from "./infrastructure/api-worker.ts";
 
 export default Api.make(
@@ -191,31 +206,32 @@ export default Api.make(
     const placement = dev
       ? undefined
       : { region: yield* Config.NonEmptyString("CLOUD_PLACEMENT_REGION") };
-    const analytics = yield* postHogBindings;
-    const sentry = yield* sentryBindings;
+    const analytics = yield* postHogBindings("Api");
+    const sentry = yield* sentryBindings("Api");
     const site = yield* cloudSite;
     const pinnedName =
       Option.getOrUndefined(yield* stageName) === productionStage
         ? { name: productionApiWorkerName }
         : {};
     return {
-      main: import.meta.url,
+      ...(yield* workerCode("Api", import.meta.url, workerBuild("api"))),
       ...pinnedName,
       ...(yield* cloudObservability),
       env: {
-        ...(yield* telemetryBindings),
+        ...(yield* telemetryBindings("Api")),
+        ...(yield* identityBindings("Api")),
         ...analytics.env,
         CLOUDFLARE_ACCOUNT_ID: yield* Config.String("CLOUDFLARE_ACCOUNT_ID"),
         [selfBinding]: Cloudflare.Workers.Self,
         ...sentry.env,
         ...(yield* billingBindings),
         ...(yield* removalStallBindings),
+        ...(yield* coloBindings),
         ...(yield* authRateLimitSwitchBindings),
         ...(yield* removalRevocationBudgetBindings),
         ...(origin === undefined ? {} : yield* clientMetadataBinding.pipe(Effect.orDie)),
         ...(origin === undefined ? {} : yield* appCatalogBinding),
       },
-      build: workerBuild("api"),
       ...(origin === undefined ? {} : { domain: yield* customDomain(origin) }),
       ...(dev ? {} : yield* roleHostRoutes),
       ...(placement === undefined ? {} : { placement }),
@@ -341,7 +357,20 @@ export default Api.make(
       Effect.as(jobCompleted),
       handledJob(Effect.logWarning("Site asset retention failed")),
     );
-    const dashboard = cloudDashboard(yield* Cloudflare.Workers.bindWorker(Dashboard), {
+    const identity = yield* workerIdentity;
+    const build = releaseOf(identity);
+    const renderer = yield* Cloudflare.Workers.bindWorker(Dashboard);
+    const buildReporters = {
+      Api: Effect.succeed(identity),
+      Dashboard: renderer.build(),
+      Formatter: (yield* Cloudflare.Workers.bindWorker(Formatter)).build(),
+      Authoring: (yield* Cloudflare.Workers.bindWorker(Authoring)).build(),
+      AppCompiler: (yield* Cloudflare.Workers.bindWorker(AppCompiler)).build(),
+      AppData: (yield* Cloudflare.Workers.bindWorker(AppData)).build(),
+    };
+    const objectReporters = yield* objectBuildReporters;
+    const dashboard = cloudDashboard(renderer, {
+      build,
       resourceOrigins: auth.resourceOrigins,
       formerPasskeyHost: Option.isSome(auth.hosts.roles)
         ? new URL(auth.hosts.deployment).hostname
@@ -436,7 +465,7 @@ export default Api.make(
     const serverId = yield* serverIdentity("cloud", auth.origin);
     const document = lazyHostedApiDocument(() => executorCloudApiDocument(apiOrigin));
     const authoring = yield* cloudAuthoringReference;
-    const api = cloudApi(document).pipe(
+    const api = cloudApi(document, build).pipe(
       Layer.provide(frameworkDocumentation(authoring)),
       Layer.provide(
         newFormatFrameworkDocumentation(
@@ -587,6 +616,18 @@ export default Api.make(
       HttpRouter.add("POST", "/api/:channel/submit", errorTunnel),
     );
     const routes = Layer.mergeAll(
+      HttpRouter.add(
+        "GET",
+        buildReportPath,
+        Effect.gen(function* () {
+          const request = yield* HttpServerRequest.HttpServerRequest;
+          const report = yield* gatherBuildReport(buildReporters);
+          if (!new URL(request.url, "http://localhost").searchParams.has(objectsParameter))
+            return yield* buildReportResponse(report);
+          const objects = yield* gatherBuildReport(objectReporters);
+          return yield* buildReportResponse({ ...report, objects: objects.workers });
+        }),
+      ),
       HttpRouter.add("POST", "/api/internal/app-domains/resume", appDomains.control("resume")),
       HttpRouter.add("POST", "/api/internal/app-domains/drain", appDomains.control("drain")),
       jobs.route((job) => backgroundJobs[job]),

@@ -17,34 +17,38 @@ NodeRuntime.runMain(
     const path = yield* Path.Path;
     const fs = yield* FileSystem.FileSystem;
     const root = yield* path.fromFileUrl(new URL("../../../../", import.meta.url));
-    yield* fs.makeDirectory(path.join(root, "apps/hosted/cloud/.generated"), { recursive: true });
+    const generated = path.join(root, "apps/hosted/cloud/.generated");
+    yield* fs.makeDirectory(generated, { recursive: true });
+    const replace = (name: string, content: string) =>
+      Effect.gen(function* () {
+        const staged = path.join(generated, `${name}.${process.pid}.staged`);
+        yield* fs.writeFileString(staged, content);
+        yield* fs.rename(staged, path.join(generated, name));
+      });
     const documents = yield* readExecutorSkillDocuments;
     const reference = yield* Effect.promise(() => generateFrameworkReference());
     const authoring = {
       ...Object.fromEntries(documents),
       "framework-reference.json": JSON.stringify(reference),
     };
-    yield* fs.writeFileString(
-      path.join(root, "apps/hosted/cloud/.generated/executor-authoring.json"),
-      JSON.stringify(authoring),
-    );
-    yield* fs.writeFileString(
-      path.join(root, "apps/hosted/cloud/.generated/executor-authoring-apps.json"),
+    yield* replace("executor-authoring.json", JSON.stringify(authoring));
+    yield* replace(
+      "executor-authoring-apps.json",
       JSON.stringify({
         ...authoring,
         "new-format-framework-reference.json": yield* readNewFormatReference,
       }),
     );
-    yield* fs.writeFileString(
-      path.join(root, "apps/hosted/cloud/.generated/executor-api-revision.json"),
+    yield* replace(
+      "executor-api-revision.json",
       JSON.stringify({
         revision: yield* hostedApiRevision(
           JSON.stringify(executorCloudApiDocument(builtApiOrigin)),
         ),
       }),
     );
-    yield* fs.writeFileString(
-      path.join(root, "apps/hosted/cloud/.generated/executor-api-revision-apps.json"),
+    yield* replace(
+      "executor-api-revision-apps.json",
       JSON.stringify({
         revision: yield* hostedApiRevision(
           JSON.stringify(executorCloudAppsApiDocument(builtApiOrigin)),

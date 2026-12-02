@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the entry, Lucide icons come back beside Hugeicons in the dashboards."
+}

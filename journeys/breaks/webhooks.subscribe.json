@@ -1,0 +1,4 @@
+{
+  "fails": "reloaded",
+  "why": "A saved webhook configuration is read back as empty, so after a reload the page no longer shows it."
+}

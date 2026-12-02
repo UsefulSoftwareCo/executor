@@ -1,0 +1,4 @@
+{
+  "fails": "narrowed",
+  "why": "App search matches only the exact case of a name, so greet no longer finds Greeter."
+}

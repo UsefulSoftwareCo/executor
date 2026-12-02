@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A failed build no longer reports the file and line it failed at."
+}

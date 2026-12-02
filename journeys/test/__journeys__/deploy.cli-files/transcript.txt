@@ -1,0 +1,223 @@
+$ executor apps framework
+stdout:
+  {
+    "version": "0.0.1-beta.148"
+  }
+exit 0
+
+$ executor apps create --name Greeter --files <journey>/work/greeter
+stdout:
+  {
+    "id": "<id:1>",
+    "slug": "greeter",
+    "code": "<id:2>",
+    "repository": null,
+    "owner": "local",
+    "name": "Greeter",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+exit 0
+
+$ executor apps deploy --app <id:1> --files <journey>/work/greeter
+stdout:
+  {
+    "app": {
+      "id": "<id:1>",
+      "slug": "greeter",
+      "code": "<id:2>",
+      "repository": "<id:2>",
+      "owner": "local",
+      "name": "Greeter",
+      "activeVersion": "<id:3>",
+      "activeDeployment": "<id:3>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    },
+    "version": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    },
+    "deployment": {
+      "id": "<id:3>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:4>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    }
+  }
+exit 0
+
+$ executor apps deploy --app <id:1> --files <journey>/work/with-skill --message "Ship the greeting skill"
+stdout:
+  {
+    "app": {
+      "id": "<id:1>",
+      "slug": "greeter",
+      "code": "<id:2>",
+      "repository": "<id:2>",
+      "owner": "local",
+      "name": "Greeter",
+      "activeVersion": "<id:6>",
+      "activeDeployment": "<id:6>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    },
+    "version": {
+      "id": "<id:6>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:7>",
+      "build": "<id:8>",
+      "createdAt": "<time>"
+    },
+    "deployment": {
+      "id": "<id:6>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:7>",
+      "build": "<id:8>",
+      "createdAt": "<time>"
+    }
+  }
+exit 0
+
+$ executor apps history --app <id:1>
+stdout:
+  [
+    {
+      "commit": "<id:7>",
+      "author": "Executor",
+      "message": "Ship the greeting skill",
+      "timestamp": "<time>"
+    },
+    {
+      "commit": "<id:4>",
+      "author": "Executor",
+      "message": "Deploy",
+      "timestamp": "<time>"
+    },
+    {
+      "commit": "<id:9>",
+      "author": "Executor",
+      "message": "Create app",
+      "timestamp": "<time>"
+    }
+  ]
+exit 0
+
+$ executor apps list
+(listed in the product's own order; shown sorted by slug)
+(repository is set some time after the command that changed it returns; shown as <unsettled>)
+stdout:
+  [
+    {
+      "id": "<id:10>",
+      "slug": "executor",
+      "code": "<id:11>",
+      "repository": "<unsettled>",
+      "owner": "executor-local",
+      "name": "Executor",
+      "activeVersion": "<id:12>",
+      "activeDeployment": "<id:12>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "accounts": {
+          "executor": {
+            "scope": "user",
+            "provider": "<id:13>",
+            "definition": {
+              "name": "Executor",
+              "auth": {
+                "apiKey": {
+                  "type": "secrets",
+                  "label": "API key",
+                  "fields": {
+                    "type": "object",
+                    "properties": {
+                      "baseUrl": {
+                        "type": "string"
+                      },
+                      "apiKey": {
+                        "type": "string"
+                      }
+                    },
+                    "required": [
+                      "baseUrl",
+                      "apiKey"
+                    ],
+                    "additionalProperties": true,
+                    "$defs": {},
+                    "$schema": "https://json-schema.org/draft/2020-12/schema"
+                  }
+                }
+              }
+            },
+            "cardinality": "one"
+          }
+        }
+      },
+      "createdAt": "<time>"
+    },
+    {
+      "id": "<id:1>",
+      "slug": "greeter",
+      "code": "<id:2>",
+      "repository": "<unsettled>",
+      "owner": "local",
+      "name": "Greeter",
+      "activeVersion": "<id:6>",
+      "activeDeployment": "<id:6>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    }
+  ]
+exit 0
+

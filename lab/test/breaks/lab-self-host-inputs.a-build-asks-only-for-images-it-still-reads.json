@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A build that asks for every base image even when it was handed the stages that read them makes each machine pull the Go and Debian images from the registry on every run."
+}

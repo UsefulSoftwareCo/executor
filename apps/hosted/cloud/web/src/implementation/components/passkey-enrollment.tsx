@@ -11,6 +11,7 @@ import {
   hasPasskeyEnrollment,
   passkeyEnrollmentAtom,
 } from "../../contracts/passkey-enrollment.ts";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export function PasskeyEnrollment({
   userId,
@@ -40,8 +41,8 @@ function Enrollment({
   readonly canSubmit: boolean;
 }) {
   const enrollment = useAtomValue(passkeyEnrollmentAtom(userId));
-  const add = useAtomSet(addPasskeyAtom, { mode: "promiseExit" });
-  const dismiss = useAtomSet(dismissPasskeyEnrollmentAtom, { mode: "promiseExit" });
+  const add = useSettled(useAtomSet(addPasskeyAtom, { mode: "promiseExit" }));
+  const dismiss = useSettled(useAtomSet(dismissPasskeyEnrollmentAtom, { mode: "promiseExit" }));
   const adding = useAtomValue(addPasskeyAtom);
   const [error, setError] = useState<string | null>(null);
   if (AsyncResult.isSuccess(enrollment) && !enrollment.value) return children;

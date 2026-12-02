@@ -1,0 +1,136 @@
+$ executor login
+stdout:
+  Connected to http://<loopback> as @<team-slug>: every app, approvals in automatic mode.
+stderr:
+  
+  To sign in, open http://<loopback>/device?user_code=<user-code>
+  and check that it shows the code <user-code>
+  
+  Waiting for approval...
+exit 0
+
+$ executor apps history --app <id:1>
+stdout:
+  [
+    {
+      "commit": "<id:2>",
+      "author": "Executor",
+      "message": "Create app",
+      "timestamp": "<time>"
+    }
+  ]
+exit 0
+
+$ executor apps publish --app <id:1> --commit <id:2>
+stdout:
+  {
+    "name": "@<team-slug>.executor.community/greeter",
+    "commit": "<id:2>",
+    "description": "",
+    "publishedAt": "<time>"
+  }
+exit 0
+
+$ executor apps install --package @<team-slug>.executor.community/greeter --commit <id:2> --name "Greeter copy"
+stdout:
+  {
+    "id": "<id:3>",
+    "slug": "greeter-copy",
+    "code": "<id:4>",
+    "repository": null,
+    "owner": "organization:<organization>",
+    "name": "Greeter copy",
+    "activeVersion": "<id:5>",
+    "activeDeployment": "<id:5>",
+    "copiedFrom": {
+      "reference": "http://<loopback>/api/registry/source?name=%40<team-slug>.executor.community%2Fgreeter&commit=<id:2>",
+      "name": "@<team-slug>.executor.community/greeter",
+      "commit": "<id:2>"
+    },
+    "requirements": {
+      "capabilities": {
+        "skills": true,
+        "toolIndex": true,
+        "skillSources": true,
+        "scheduledTools": true,
+        "sharedDefinitions": true
+      },
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+exit 0
+
+$ executor apps history --app <id:1>
+stdout:
+  [
+    {
+      "commit": "<id:6>",
+      "author": "Executor",
+      "message": "Greet in French",
+      "timestamp": "<time>"
+    },
+    {
+      "commit": "<id:2>",
+      "author": "Executor",
+      "message": "Create app",
+      "timestamp": "<time>"
+    }
+  ]
+exit 0
+
+$ executor apps publish --app <id:1> --commit <id:6>
+stdout:
+  {
+    "name": "@<team-slug>.executor.community/greeter",
+    "commit": "<id:6>",
+    "description": "",
+    "publishedAt": "<time>"
+  }
+exit 0
+
+$ executor apps source --app <id:3>
+stdout:
+  {
+    "revision": {
+      "code": "<id:4>",
+      "commit": "<id:7>"
+    },
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, string, query, router } from \"apps\";\nconst hello = query({ description: \"Greet someone\", input: object({ name: string() }) }, async (_ctx, input) => ({ greeting: \"Hello \" + input.name }));\nexport default defineApp({}, { tools: router({ hello }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\"name\":\"@<team-slug>.executor.community/greeter\",\"type\":\"module\",\"dependencies\":{\"apps\":\"0.0.1-beta.148\"}}"
+      }
+    ],
+    "namespace": "<team-slug>.executor.community",
+    "gitPath": "/git/<organization>/greeter-copy.git",
+    "gitUrl": "http://<loopback>/git/<organization>/greeter-copy.git",
+    "canEdit": true,
+    "publication": {
+      "status": "blocked",
+      "issue": {
+        "_tag": "PublicationIssue",
+        "reason": "name-taken",
+        "name": "@<team-slug>.executor.community/greeter"
+      },
+      "suggestedName": "@<team-slug>.executor.community/greeter-copy"
+    }
+  }
+exit 0
+
+$ executor apps history --app <id:3>
+stdout:
+  [
+    {
+      "commit": "<id:7>",
+      "author": "Executor",
+      "message": "Create app",
+      "timestamp": "<time>"
+    }
+  ]
+exit 0
+

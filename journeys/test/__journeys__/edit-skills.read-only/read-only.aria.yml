@@ -1,0 +1,159 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "Executor home":
+    - /url: /apps
+    - text: executor
+  - navigation "Main navigation":
+    - link "Apps 1":
+      - /url: /apps
+    - link "Connections":
+      - /url: /connections
+    - link "Accounts 1":
+      - /url: /accounts
+    - link "Approvals":
+      - /url: /approvals
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - text: Development
+- main:
+  - link "Back to apps":
+    - /url: /apps
+    - text: Apps
+  - heading "Executor overview" [level=1]:
+    - link "Executor overview":
+      - /url: /apps/<id:1>
+      - text: Executor
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /apps/<id:1>?view=overview
+    - link "Accounts":
+      - /url: /apps/<id:1>?view=accounts
+    - link "Tools":
+      - /url: /apps/<id:1>?view=tools
+    - link "Skills":
+      - /url: /apps/<id:1>?view=skills
+    - link "Workflows":
+      - /url: /apps/<id:1>?view=workflows
+    - link "Schedules":
+      - /url: /apps/<id:1>?view=schedules
+    - link "Webhooks":
+      - /url: /apps/<id:1>?view=webhooks
+    - link "Source":
+      - /url: /apps/<id:1>?view=source
+    - link "Versions":
+      - /url: /apps/<id:1>?view=versions
+    - link "Settings":
+      - /url: /apps/<id:1>?view=settings
+  - region "App skills":
+    - complementary:
+      - text: Skills
+      - navigation "Skill files":
+        - group "app-authoring":
+          - button "app-authoring Read-only" [expanded]
+          - text: 3,463 lines · ~42.1K tokens
+          - button "Instructions"
+          - button "accounts.md"
+          - button "deploy.md"
+          - button "events.md"
+          - button "integrations.md"
+          - button "starter.md"
+          - button "storage.md"
+          - button "tools.md"
+          - button "ui.md"
+          - button "upgrades/0.0.1-beta.38.md"
+          - button "upgrades/0.0.1-beta.90.md"
+          - button "webhooks.md"
+          - button "workflows.md"
+        - group "code-mode":
+          - button "code-mode Read-only" [expanded]
+          - text: 268 lines · ~3.6K tokens
+          - button "Instructions"
+        - group "executor":
+          - button "executor Read-only" [expanded]
+          - text: 77 lines · ~973 tokens
+          - button "Instructions"
+          - button "feedback.md"
+    - text: executor Instructions 48 lines · ~595 tokens
+    - paragraph: This skill is read-only. Ask your agent to update it.
+    - heading "Executor" [level=1]
+    - heading "What Executor is" [level=2]
+    - paragraph:
+      - text: "Executor is a host that runs apps: TypeScript packages that expose tools, storage, UI, accounts and background work. Agents reach every app through the MCP tools"
+      - code: skills
+      - text: ","
+      - code: search
+      - text: ","
+      - code: describe
+      - text: ","
+      - code: call
+      - text: and
+      - code: execute
+      - text: ", with each app's slug as its namespace. Credentials go only through Executor's secure connection links, never through chat or source code. Some calls pause for user approval. This is the Executor app's"
+      - code: executor
+      - text: skill. Read its other skills with
+      - code: "skills({app: \"executor\", name: \"code-mode\"})"
+      - text: ;
+      - code: "skills({})"
+      - text: lists them all.
+    - heading "Find and call tools" [level=2]
+    - paragraph:
+      - code: "search({ query: \"...\" })"
+      - text: returns each tool's exact
+      - code: path
+      - text: ", such as"
+      - code: tools.<slug>.<tool>
+      - text: ", and input type;"
+      - code: "describe({ paths })"
+      - text: returns full signatures. Never guess argument names.
+    - paragraph:
+      - text: For a few independent calls, use
+      - code: "call({ calls: { path, input } })"
+      - text: ; an array of calls runs concurrently. Each result has
+      - code: ok
+      - text: and its
+      - code: value
+      - text: or
+      - code: error
+      - text: .
+    - paragraph:
+      - text: Write a JavaScript program for
+      - code: execute
+      - text: when one call's result feeds another, or a large result should be filtered before it reaches you. Inside it, the same paths are async functions, and
+      - code: tools.search
+      - text: and
+      - code: tools.search.describe
+      - text: work as above. Return only the data you need. For depth, read the
+      - code: code-mode
+      - text: skill; it says how to see images, hear audio and read files tools return, not base64. When
+      - code: call
+      - text: or
+      - code: execute
+      - text: pauses for approval or input, show the request to the user and resume it; never repeat the call or run the program again.
+    - heading "Build an app" [level=2]
+    - paragraph:
+      - text: "Build an app when no existing app provides the tools, data, UI or automation the user needs. For a known service, search the catalog first:"
+      - code: "organization.catalog({ query: { search: \"gmail\", limit: \"20\" } })"
+      - text: ", then"
+      - code: apps.install
+      - text: a match or
+      - code: apps.importCustom
+      - text: a remote MCP URL. With a shell, use the
+      - code: executor apps
+      - text: CLI, else
+      - code: execute
+      - text: ; read the
+      - code: app-authoring
+      - text: skill first.
+    - heading "Send feedback" [level=2]
+    - paragraph:
+      - text: Send feedback with the Executor app's
+      - code: feedback.submit
+      - text: tool when Executor gets in your way, can't do something you need, works especially well, or the user has feedback. Before your final reply, check whether anything is worth reporting. Be specific; never include credentials or user data (
+      - code: feedback.md
+      - text: ).
+  - status

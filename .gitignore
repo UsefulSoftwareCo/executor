@@ -20,6 +20,8 @@ apps/hosted/cloud/.generated/
 
 # Detached preview handoffs (see notes/preview-handoffs.md)
 .preview/
+.lab/
+.gate/
 
 # Generated Executor docs reference
 /apps/docs/content/reference/cli.md

@@ -2,6 +2,7 @@ import { createContext, useContext, type ReactNode } from "react";
 import { RegistryContext, useAtomValue, useAtomRefresh } from "@effect/atom-react";
 import { type Cause, Option } from "effect";
 import { Skeleton } from "../components/skeleton.tsx";
+import { useSettling } from "../hooks/settle.ts";
 import { AsyncResult, type Atom } from "effect/reactivity";
 import type { DashboardBindings, Query, QueryProps } from "../../contracts/dashboard.ts";
 
@@ -21,6 +22,7 @@ export const useOptionalDashboard = () => useContext(Context);
 export function useQuery<A, E>(atom: Query<A, E>) {
   const result = useAtomValue(atom);
   const refresh = useAtomRefresh(atom);
+  useSettling(AsyncResult.isInitial(result));
   return { result, data: AsyncResult.value(result), refresh };
 }
 
@@ -92,6 +94,7 @@ export function QueryResult<A, E>({
   readonly children: (value: A) => ReactNode;
   readonly pending?: ReactNode;
 }) {
+  useSettling(result.waiting);
   const view = AsyncResult.match(result, {
     onInitial: () => ({ error: null, content: pending }),
     onSuccess: ({ value }) => ({ error: null, content: children(value) }),
@@ -112,6 +115,7 @@ export function QueryResult<A, E>({
 }
 
 export function LoadingRows({ count = 5 }: { readonly count?: number }) {
+  useSettling(true);
   return (
     <div
       className="loading-rows border border-border rounded-[8px] overflow-hidden min-h-90 [&_>_div]:flex [&_>_div]:items-center [&_>_div]:py-[22px] [&_>_div]:px-[18px] [&_>_div]:gap-3.75 [&_>_div]:border-b [&_>_div]:border-b-border [&_[data-slot='skeleton']]:block [&_[data-slot='skeleton']]:bg-accent [&_[data-slot='skeleton']]:rounded-[5px]"

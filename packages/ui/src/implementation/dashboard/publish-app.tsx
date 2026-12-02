@@ -26,6 +26,7 @@ import { CopyButton } from "./code.tsx";
 import { AppIcon } from "./common.tsx";
 import { QueryView, useQuery } from "./context.tsx";
 import { cn } from "../lib/utils.ts";
+import { useSettled } from "../hooks/settle.ts";
 
 type PublishableSource = Omit<typeof AppSourceDisplay.Type, "publication"> & {
   readonly publication: typeof PublicationReadiness.Type;
@@ -223,7 +224,7 @@ function RenameAndContinue<E>({
   readonly onRenamed: (commit: string) => void;
 }) {
   const { result: workspace, refresh } = useQuery(atoms.workspace(app.id));
-  const commit = useAtomSet(atoms.commitFile(app.id), { mode: "promiseExit" });
+  const commit = useSettled(useAtomSet(atoms.commitFile(app.id), { mode: "promiseExit" }));
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState<Cause.Cause<E>>();
   const [changed, setChanged] = useState(false);
@@ -518,9 +519,9 @@ function PublicationActions<E>({
   readonly onClose: () => void;
 }) {
   const publishing = useAtomValue(atoms.publish(app.id));
-  const publish = useAtomSet(atoms.publish(app.id), { mode: "promiseExit" });
+  const publish = useSettled(useAtomSet(atoms.publish(app.id), { mode: "promiseExit" }));
   const removing = useAtomValue(atoms.unpublish(name));
-  const unpublish = useAtomSet(atoms.unpublish(name), { mode: "promiseExit" });
+  const unpublish = useSettled(useAtomSet(atoms.unpublish(name), { mode: "promiseExit" }));
   const [attempted, setAttempted] = useState<"publish" | "unpublish" | null>(null);
   const [completed, setCompleted] = useState<"published" | "unpublished" | null>(null);
   const pending = publishing.waiting || removing.waiting;

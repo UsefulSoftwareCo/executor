@@ -1,0 +1,15 @@
+diff --git a/packages/app-management/src/http.ts b/packages/app-management/src/http.ts
+index 4d6b0ddb1e..2c39eea772 100644
+--- a/packages/app-management/src/http.ts
++++ b/packages/app-management/src/http.ts
+@@ -222,7 +222,9 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
+             ids: identity.appIds,
+           });
+           const access = yield* capabilitiesOf(host, apps, identity);
+-          return Arr.zip(apps, access).flatMap(([app, { visible }]) => (visible ? [app] : []));
++          return Arr.zip(apps, access)
++            .flatMap(([app, { visible }]) => (visible ? [app] : []))
++            .slice(0, 1);
+         }),
+       )
+       .handle("create", ({ payload }) =>

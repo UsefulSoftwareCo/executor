@@ -1,5 +1,6 @@
 import { activeId } from "@executor-js/sdk";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
+import { leaveDocument } from "@executor-js/ui/hooks/settle";
 import type { App } from "@executor-js/sdk";
 import { Button } from "@executor-js/ui/components/button";
 import { AsyncResult, type Atom } from "effect/reactivity";
@@ -28,7 +29,7 @@ export function AppSignInPage({
 }) {
   const pending = failure === undefined && request !== undefined;
   useEffect(() => {
-    if (pending) window.location.replace(window.location.href);
+    if (pending) leaveDocument((here) => here.replace(window.location.href));
   }, [pending]);
   return (
     <div className="auth-pending min-h-dvh flex items-center justify-center gap-4">

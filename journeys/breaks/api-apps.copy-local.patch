@@ -1,0 +1,20 @@
+diff --git a/packages/sdk/src/implementation/apps.ts b/packages/sdk/src/implementation/apps.ts
+index 779f445b63..8a414d5347 100644
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -676,7 +676,14 @@ export const makeApps = (
+             });
+       const create = { owner: input.owner, name: input.name, files: snapshot.files };
+       return snapshot.activation === "deploy" && reserved?.save !== true
+-        ? (yield* deploy(create, snapshot.origin, snapshot.stored, reserved?.id)).app
++        ? (yield* deploy(
++            typeof from === "string"
++              ? { owner: input.owner, app: from, files: snapshot.files }
++              : create,
++            snapshot.origin,
++            snapshot.stored,
++            reserved?.id,
++          )).app
+         : yield* authoring.create(create, snapshot.origin, snapshot.stored, reserved?.id);
+     }).pipe(Effect.withSpan("sdk.apps.copy"));
+   return {

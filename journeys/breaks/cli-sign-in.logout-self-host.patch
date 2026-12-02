@@ -1,0 +1,13 @@
+diff --git a/packages/app-management/src/tools-cli.ts b/packages/app-management/src/tools-cli.ts
+index 555c7a02c8..52a3a9b79c 100644
+--- a/packages/app-management/src/tools-cli.ts
++++ b/packages/app-management/src/tools-cli.ts
+@@ -136,7 +136,7 @@ export const toolCommands = <E, R>(
+         Effect.gen(function* () {
+           const named = yield* namedHost(host);
+           if (Option.isNone(named)) return yield* new ToolsSignInRequired({});
+-          const held = yield* logout(named.value);
++          const held = named.value.length > 0;
+           yield* Console.log(
+             held ? `Signed out of ${named.value}.` : `Not signed in to ${named.value}.`,
+           );

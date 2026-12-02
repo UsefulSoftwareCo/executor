@@ -1,0 +1,2637 @@
+# Executor features
+
+Generated from the feature map in `journeys/src/features` by `bun run features`. Do not edit it by hand.
+
+## Surfaces
+
+- `local-web`: Local web dashboard
+- `cloud-web`: Executor Cloud web
+- `self-host-web`: Self-hosted web
+- `local-api`: Local HTTP API, called with the server's API key
+- `cloud-api`: Executor Cloud HTTP API, called with a token
+- `self-host-api`: Self-hosted HTTP API, called with a token
+- `desktop`: Desktop app
+- `cli`: CLI
+- `mcp`: MCP, as an agent uses it
+- `docs`: Docs site
+- `marketing`: Marketing site
+
+## Counts
+
+- features: 74
+- behaviors: 357
+- features on `local-web`: 35
+- features on `cloud-web`: 54
+- features on `self-host-web`: 49
+- features on `local-api`: 26
+- features on `cloud-api`: 24
+- features on `self-host-api`: 24
+- features on `desktop`: 10
+- features on `cli`: 17
+- features on `mcp`: 6
+- features on `docs`: 1
+- features on `marketing`: 2
+- claimed local web routes: 17
+- claimed Cloud web routes: 36
+- claimed self-host web routes: 32
+- claimed docs routes: 2
+- claimed marketing routes: 6
+- claimed local HTTP endpoints: 211
+- claimed Cloud HTTP endpoints: 175
+- claimed self-host HTTP endpoints: 142
+- claimed CLI commands: 38
+- claimed MCP tools: 6
+- claimed IPC channels: 9
+
+## accounts.app-accounts
+
+- title: App accounts
+- summary: Choose which saved accounts an app uses: app accounts, linked by its editors for everyone, and your accounts, linked by each person for themselves.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`
+- reach `local-web` 1: An app › Accounts › App accounts, Your accounts
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 1 http: `DELETE /dashboard/api/apps/:app/accounts/app/:requirement/:account`
+- reach `local-web` 1 http: `DELETE /dashboard/api/apps/:app/accounts/user/:requirement/:account`
+- reach `local-web` 1 http: `GET /dashboard/api/apps/:app/accounts/app`
+- reach `local-web` 1 http: `GET /dashboard/api/apps/:app/accounts/user`
+- reach `local-web` 1 http: `PUT /dashboard/api/apps/:app/accounts/app/:requirement/:account`
+- reach `local-web` 1 http: `PUT /dashboard/api/apps/:app/accounts/user/:requirement/:account`
+- reach `local-web` 2: An app › Accounts › A requirement
+- reach `local-web` 2 http: `GET /dashboard/api/apps/:app/accounts/app/:requirement`
+- reach `local-web` 2 http: `GET /dashboard/api/apps/:app/accounts/user/:requirement`
+- reach `cloud-web` 1: An app › Accounts › App accounts, Your accounts
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `DELETE /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account`
+- reach `cloud-web` 1 http: `DELETE /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/accounts/app`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/accounts/user`
+- reach `cloud-web` 1 http: `PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account`
+- reach `cloud-web` 1 http: `PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account`
+- reach `self-host-web` 1: An app › Accounts › App accounts, Your accounts
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `DELETE /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account`
+- reach `self-host-web` 1 http: `DELETE /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/accounts/app`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/accounts/user`
+- reach `self-host-web` 1 http: `PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account`
+- reach `self-host-web` 1 http: `PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `POST /v1/apps/:app/credential-checks`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `DELETE /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account`
+- reach `cloud-api` 1 http: `DELETE /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/accounts/app`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/accounts/app/:requirement`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/accounts/user`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/accounts/user/:requirement`
+- reach `cloud-api` 1 http: `PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account`
+- reach `cloud-api` 1 http: `PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `DELETE /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account`
+- reach `self-host-api` 1 http: `DELETE /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/accounts/app`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/accounts/app/:requirement`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/accounts/user`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/accounts/user/:requirement`
+- reach `self-host-api` 1 http: `PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account`
+- reach `self-host-api` 1 http: `PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account`
+- behavior `link-existing` works: Choosing a saved account for an app's requirement links it without copying the credentials.
+- behavior `link-existing` proof: The tab shows the account under the requirement, and the app's tools use it.
+- behavior `link-existing` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `refused-account` works: When the service stops accepting a linked account, the app's Accounts tab shows the account as Credentials not working, and the account's menu offers Reconnect.
+- behavior `refused-account` proof: After the service revokes the grant and a check runs, the linked account shows Credentials not working.
+- behavior `refused-account` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `reconnect-refused-account` works: Reconnect in a linked OAuth account's menu on the app's Accounts tab opens the service's sign-in, and approving there makes the same saved account work again.
+- behavior `reconnect-refused-account` proof: After reconnecting, the app's Accounts tab shows the account as Working again.
+- behavior `reconnect-refused-account` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `replace-link` works: Linking another account to a requirement that takes one replaces the previous link.
+- behavior `replace-link` proof: Only the new account is shown under the requirement.
+- behavior `replace-link` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `unlink` works: Unlink removes the account from the app and keeps the saved account.
+- behavior `unlink` proof: The requirement shows No account linked, and the account remains on the Accounts page.
+- behavior `unlink` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `only-editors-link-app-accounts` refuses: People who cannot edit the app are told that people who can edit it can add an app account.
+- behavior `only-editors-link-app-accounts` proof: They have no control to link an app account.
+- behavior `only-editors-link-app-accounts` only on: `cloud-web`, `self-host-web`
+- behavior `unavailable-account` fails: A linked account that can no longer be used is shown as Unavailable.
+- behavior `unavailable-account` proof: The app's tools that need it do not run with another account instead.
+- behavior `unavailable-account` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `api-credential-check` works: Checking an app's credentials through the API reports, per requirement, whether the linked account works.
+- behavior `api-credential-check` proof: A requirement with no linked account is reported as missing.
+- behavior `api-credential-check` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## accounts.browse-accounts
+
+- title: Accounts
+- summary: See your saved sign-ins, when each was added, which apps use it, and whether it still works.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`
+- reach `local-web` 1: Sidebar › Accounts
+- reach `local-web` 1 web-route: `/accounts`
+- reach `local-web` 1 http: `GET /dashboard/api/accounts/:account`
+- reach `local-web` 1 http: `GET /dashboard/api/live/accounts/:account`
+- reach `local-web` 1 http: `GET /dashboard/api/overview`
+- reach `cloud-web` 1: Sidebar › Accounts
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/accounts`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/accounts/:account`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/inventory`
+- reach `self-host-web` 1: Sidebar › Accounts
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/accounts`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/accounts/:account`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/inventory`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `GET /v1/account-health`
+- reach `local-api` 1 http: `GET /v1/accounts`
+- reach `local-api` 1 http: `GET /v1/accounts/:account`
+- reach `local-api` 1 http: `GET /v1/accounts/:account/health`
+- reach `local-api` 1 http: `GET /v1/accounts/:account/provider`
+- reach `local-api` 1 http: `GET /v1/providers`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/accounts/:account`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/inventory`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/accounts/:account`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/inventory`
+- behavior `list` works: Accounts lists each account with when it was added, the apps that use it, and its status.
+- behavior `list` proof: An account connected from an app appears here with that app listed.
+- behavior `list` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `search` works: Searching narrows the list by label or provider, with No matching accounts when none match.
+- behavior `search` proof: Clear search restores the full list.
+- behavior `search` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `empty` works: With no accounts, the page says No accounts yet and to open an app to connect an account.
+- behavior `empty` proof: Connecting an account from an app replaces the empty state.
+- behavior `empty` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `only-your-accounts` refuses: On a hosted server, each member sees only their own personal accounts.
+- behavior `only-your-accounts` proof: Another member's accounts never appear in the list.
+- behavior `only-your-accounts` only on: `cloud-web`, `self-host-web`
+- behavior `api-list` works: Listing accounts through the API returns the saved accounts with their providers, without any credential values.
+- behavior `api-list` proof: An account connected in the dashboard appears in the list.
+- behavior `api-list` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## accounts.connect-account
+
+- title: Connect new account
+- summary: Connect an account an app needs by entering its fields, such as an API key, following the app's setup guide, and name it.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`
+- reach `local-web` 1: An app › Accounts › Connect new account
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 1 http: `POST /dashboard/api/apps/:app/accounts/app/:requirement/connections`
+- reach `local-web` 1 http: `POST /dashboard/api/apps/:app/accounts/user/:requirement/connections`
+- reach `local-web` 1 http: `POST /dashboard/api/apps/:app/credential-checks`
+- reach `local-web` 2: After adding an app › Accounts
+- reach `local-web` 2 web-route: `/apps/$appId/setup`
+- reach `cloud-web` 1: An app › Accounts › Connect new account
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/credential-checks`
+- reach `cloud-web` 2: After adding an app › Accounts
+- reach `cloud-web` 2 web-route: `/org/$organizationSlug/apps/$appId/setup`
+- reach `self-host-web` 1: An app › Accounts › Connect new account
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/:app/credential-checks`
+- reach `self-host-web` 2: After adding an app › Accounts
+- reach `self-host-web` 2 web-route: `/org/$organizationSlug/apps/$appId/setup`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `GET /v1/account-connections/:connection`
+- reach `local-api` 1 http: `POST /v1/account-connections`
+- reach `local-api` 1 http: `POST /v1/account-connections/:connection/cancel`
+- reach `local-api` 1 http: `POST /v1/account-connections/submit`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/credential-checks`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/credential-checks`
+- behavior `connect-with-fields` works: Filling the fields the app asks for and saving connects the account and links it to the app.
+- behavior `connect-with-fields` proof: The account appears on the Accounts page and on the app's Accounts tab, and the app's tools load.
+- behavior `connect-with-fields` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `validate-credentials` works: While saving, the form checks the credentials and shows Valid credentials when the service accepts them.
+- behavior `validate-credentials` proof: The account's status is Working.
+- behavior `validate-credentials` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `rejected-credentials` refuses: Credentials the service rejects are reported on the form, with a fix prompt to copy.
+- behavior `rejected-credentials` proof: No account is saved.
+- behavior `rejected-credentials` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `setup-guide` works: Setup guide shows the app's own instructions for getting the credentials.
+- behavior `setup-guide` proof: The guide text matches what the app's version provides.
+- behavior `setup-guide` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `name-account` works: After connecting, Name this account lets you give the account a label.
+- behavior `name-account` proof: The Accounts page shows the label.
+- behavior `name-account` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `api-connection-link` works: Creating an account connection through the API returns a link for an app's requirement, and reading the connection reports whether the person finished it.
+- behavior `api-connection-link` proof: After the person submits the form, the connection reports the new account.
+- behavior `api-connection-link` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## accounts.connect-from-link
+
+- title: Connect account
+- summary: Finish connecting an account from a link your agent gives you, without the agent seeing the credentials.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `mcp`
+- reach `local-web` 1: Open the link your agent sent › Connect account
+- reach `local-web` 1 web-route: `/account-connect/$connectionId`
+- reach `local-web` 1 http: `POST /account-connect/api/cancel`
+- reach `local-web` 1 http: `POST /account-connect/api/oauth/complete`
+- reach `local-web` 1 http: `POST /account-connect/api/oauth/setup`
+- reach `local-web` 1 http: `POST /account-connect/api/oauth/start`
+- reach `local-web` 1 http: `POST /account-connect/api/read`
+- reach `local-web` 1 http: `POST /account-connect/api/submit`
+- reach `local-web` 2: Open the link › Connect account
+- reach `local-web` 2 http: `POST /account-connect/api/apps/:app/accounts/app/:requirement/connections`
+- reach `local-web` 2 http: `POST /account-connect/api/apps/:app/accounts/user/:requirement/connections`
+- reach `local-web` 2 http: `POST /account-connect/api/requests`
+- reach `cloud-web` 1: Open the link your agent sent › Connect account
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/connections/$connectionId`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/connections/:connection`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/connections/:connection/submit`
+- reach `self-host-web` 1: Open the link your agent sent › Connect account
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/connections/$connectionId`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/connections/:connection`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/connections/:connection/submit`
+- reach `mcp` 1: Ask your agent to connect an account › It returns a link to open
+- behavior `connect-from-link` works: Opening the link shows the account form for the app, and saving says Account connected.
+- behavior `connect-from-link` proof: The agent's next call to the app uses the new account.
+- behavior `cancel` works: Cancelling says Connection cancelled and that no credentials were saved.
+- behavior `cancel` proof: No account is added.
+- behavior `cancel` only on: `local-web`
+- behavior `expired-link` refuses: An expired link says This link has expired and to ask your agent for a new connection link.
+- behavior `expired-link` proof: No account is added.
+- behavior `expired-link` only on: `local-web`
+
+## accounts.connect-oauth
+
+- title: Connect an account with OAuth
+- summary: Connect an account by signing in at the service, such as Google or GitHub, and returning to Executor.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`
+- reach `local-web` 1: An app › Accounts › Connect new account › Sign in at the service › Connecting your account
+- reach `local-web` 1 web-route: `/api/oauth/callback`
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 1 http: `GET /api/desktop/oauth-returns`
+- reach `local-web` 1 http: `POST /api/desktop/oauth-returns`
+- reach `local-web` 1 http: `POST /dashboard/api/accounts/oauth/complete`
+- reach `local-web` 1 http: `POST /dashboard/api/accounts/oauth/setup`
+- reach `local-web` 1 http: `POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth`
+- reach `local-web` 1 http: `POST /dashboard/api/apps/:app/accounts/user/:requirement/connections/oauth`
+- reach `local-web` 2: Return from the service's sign-in page
+- reach `local-web` 2 http: `GET /api/oauth/callback`
+- reach `cloud-web` 1: An app › Accounts › Connect new account › Sign in at the service › Finishing sign-in
+- reach `cloud-web` 1 web-route: `/oauth/callback`
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `GET /api/oauth/callback`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/providers/:provider/oauth/:method/setup`
+- reach `cloud-web` 1 http: `POST /api/oauth/callback/resolve`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/connections/:connection/oauth/complete`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/connections/:connection/oauth/start`
+- reach `self-host-web` 1: An app › Accounts › Connect new account › Sign in at the service › Finishing sign-in
+- reach `self-host-web` 1 web-route: `/oauth/callback`
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `GET /api/oauth/callback`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/providers/:provider/oauth/:method/setup`
+- reach `self-host-web` 1 http: `POST /api/oauth/callback/resolve`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/connections/:connection/oauth/complete`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/connections/:connection/oauth/start`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `POST /v1/account-connections/oauth/complete`
+- reach `local-api` 1 http: `POST /v1/account-connections/oauth/find`
+- reach `local-api` 1 http: `POST /v1/account-connections/oauth/setup`
+- reach `local-api` 1 http: `POST /v1/account-connections/oauth/start`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/providers/:provider/oauth/:method/setup`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/connections/:connection/oauth/complete`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/connections/:connection/oauth/start`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/providers/:provider/oauth/:method/setup`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/connections/:connection/oauth/complete`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/connections/:connection/oauth/start`
+- behavior `sign-in-at-service` works: Connecting opens the service's sign-in, and approving there returns to Executor with the account connected.
+- behavior `sign-in-at-service` proof: The account appears on the Accounts page and is linked to the app that asked for it.
+- behavior `sign-in-at-service` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `oauth-client-details` works: When the service needs your own OAuth client, the form asks for its details and shows the redirect URL and permissions to add.
+- behavior `oauth-client-details` proof: Copy redirect URL copies the address that the service then returns to.
+- behavior `oauth-client-details` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `desktop-return` works: Started from the desktop app, the sign-in finishes in the browser and returns to the desktop app.
+- behavior `desktop-return` proof: The desktop window shows the account connected.
+- behavior `desktop-return` only on: `local-web`
+- behavior `cancelled-at-service` refuses: Declining at the service says that no account was connected and that you can try again.
+- behavior `cancelled-at-service` proof: No account is added.
+- behavior `cancelled-at-service` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `ended-sign-in` refuses: Returning from a sign-in that has ended says so and to connect again.
+- behavior `ended-sign-in` proof: No account is added.
+- behavior `ended-sign-in` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `another-user-started-it` refuses: Returning from a sign-in that another Executor user started says to sign in as that user and open the link again.
+- behavior `another-user-started-it` proof: No account is added to either user.
+- behavior `another-user-started-it` only on: `cloud-web`, `self-host-web`
+- behavior `api-oauth-start` works: Starting an OAuth connection through the API returns the address to send the person to.
+- behavior `api-oauth-start` proof: Completing the sign-in there saves the account.
+- behavior `api-oauth-start` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## accounts.manage-account
+
+- title: Manage an account
+- summary: Rename an account, check whether it still works, and disconnect it.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`
+- reach `local-web` 1: Sidebar › Accounts › An account's actions
+- reach `local-web` 1 web-route: `/accounts`
+- reach `local-web` 1 http: `DELETE /dashboard/api/accounts/:account`
+- reach `local-web` 1 http: `PATCH /dashboard/api/accounts/:account`
+- reach `local-web` 1 http: `POST /dashboard/api/accounts/:account/health`
+- reach `cloud-web` 1: Sidebar › Accounts › An account's actions
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/accounts`
+- reach `cloud-web` 1 http: `DELETE /api/organizations/:organization/accounts/:account`
+- reach `cloud-web` 1 http: `PATCH /api/organizations/:organization/accounts/:account`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/accounts/:account/health`
+- reach `self-host-web` 1: Sidebar › Accounts › An account's actions
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/accounts`
+- reach `self-host-web` 1 http: `DELETE /api/organizations/:organization/accounts/:account`
+- reach `self-host-web` 1 http: `PATCH /api/organizations/:organization/accounts/:account`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/accounts/:account/health`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `DELETE /v1/accounts/:account`
+- reach `local-api` 1 http: `GET /v1/accounts/:account/revocation`
+- reach `local-api` 1 http: `GET /v1/accounts/:account/sign-in`
+- reach `local-api` 1 http: `PATCH /v1/accounts/:account`
+- reach `local-api` 1 http: `POST /v1/accounts/:account/health`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `DELETE /api/organizations/:organization/accounts/:account`
+- reach `cloud-api` 1 http: `PATCH /api/organizations/:organization/accounts/:account`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/accounts/:account/health`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `DELETE /api/organizations/:organization/accounts/:account`
+- reach `self-host-api` 1 http: `PATCH /api/organizations/:organization/accounts/:account`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/accounts/:account/health`
+- behavior `rename` works: Saving a new account name relabels the account.
+- behavior `rename` proof: The Accounts page and the apps using it show the new name.
+- behavior `rename` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `check-health` works: Checking an account reports Working, Credentials not working, Missing permission, Service unavailable or Check failed.
+- behavior `check-health` proof: The status shown on the Accounts page matches the last check.
+- behavior `check-health` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `disconnect` works: Disconnect account removes it, after warning which apps will need another account selected before they can run.
+- behavior `disconnect` proof: The account is gone from the Accounts page and the listed apps show No account linked.
+- behavior `disconnect` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `disconnect-unused` works: Disconnecting an account no app uses says No apps use this account.
+- behavior `disconnect-unused` proof: No app's Accounts tab changes.
+- behavior `disconnect-unused` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `api-manage` works: The API renames, checks and disconnects an account the same way the dashboard does.
+- behavior `api-manage` proof: The Accounts page shows the new name, the check result, or no longer lists the account.
+- behavior `api-manage` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## accounts.oauth-clients
+
+- title: OAuth clients
+- summary: Register the OAuth clients that accounts sign in with, and choose who in the organization may use each one.
+- surfaces: `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`
+- reach `cloud-web` 1: Sidebar › Accounts › OAuth clients › Register OAuth client
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/accounts`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/oauth-clients`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/oauth-clients`
+- reach `cloud-web` 2: Sidebar › Accounts › OAuth clients › Edit OAuth client
+- reach `cloud-web` 2 http: `DELETE /api/organizations/:organization/oauth-clients/:client`
+- reach `cloud-web` 2 http: `PATCH /api/organizations/:organization/oauth-clients/:client`
+- reach `self-host-web` 1: Sidebar › Accounts › OAuth clients › Register OAuth client
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/accounts`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/oauth-clients`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/oauth-clients`
+- reach `self-host-web` 2: Sidebar › Accounts › OAuth clients › Edit OAuth client
+- reach `self-host-web` 2 http: `DELETE /api/organizations/:organization/oauth-clients/:client`
+- reach `self-host-web` 2 http: `PATCH /api/organizations/:organization/oauth-clients/:client`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `DELETE /v1/oauth-clients/:client`
+- reach `local-api` 1 http: `GET /v1/oauth-client-issuers`
+- reach `local-api` 1 http: `GET /v1/oauth-clients`
+- reach `local-api` 1 http: `GET /v1/oauth-clients/:client`
+- reach `local-api` 1 http: `PATCH /v1/oauth-clients/:client`
+- reach `local-api` 1 http: `POST /v1/oauth-clients`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `DELETE /api/organizations/:organization/oauth-clients/:client`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/oauth-clients`
+- reach `cloud-api` 1 http: `PATCH /api/organizations/:organization/oauth-clients/:client`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/oauth-clients`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `DELETE /api/organizations/:organization/oauth-clients/:client`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/oauth-clients`
+- reach `self-host-api` 1 http: `PATCH /api/organizations/:organization/oauth-clients/:client`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/oauth-clients`
+- behavior `register` works: Register OAuth client for a service saves its details and shows the redirect URL to add at the service.
+- behavior `register` proof: Connecting an account for that service offers the client.
+- behavior `register` only on: `cloud-web`, `self-host-web`
+- behavior `who-can-use` works: A client can be for Only me, selected groups, or Everyone in the organization.
+- behavior `who-can-use` proof: Members outside the chosen audience are not offered the client.
+- behavior `who-can-use` only on: `cloud-web`, `self-host-web`
+- behavior `edit-applies-to-new-connections` works: Editing a client changes new connections; accounts already connected keep the details they signed in with.
+- behavior `edit-applies-to-new-connections` proof: Existing accounts keep working after the edit.
+- behavior `edit-applies-to-new-connections` only on: `cloud-web`, `self-host-web`
+- behavior `none-yet` works: With no clients, the page says No OAuth clients yet and to add an app that signs in with OAuth.
+- behavior `none-yet` proof: Registering a client replaces the empty state.
+- behavior `none-yet` only on: `cloud-web`, `self-host-web`
+- behavior `api-register` works: The API registers, lists, updates and removes OAuth clients.
+- behavior `api-register` proof: A client registered through the API is offered when an account signs in with OAuth.
+- behavior `api-register` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## activity.tool-calls
+
+- title: Activity
+- summary: Look through the organization's tool calls: who made them, through which agent and app, and how each ended.
+- surfaces: `cloud-web`, `self-host-web`, `cloud-api`, `self-host-api`
+- reach `cloud-web` 1: Sidebar › Activity › Filters
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/activity`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/tool-calls`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/tool-calls/filters`
+- reach `self-host-web` 1: Sidebar › Activity › Filters
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/activity`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/tool-calls`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/tool-calls/filters`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/tool-calls`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/tool-calls/filters`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/tool-calls`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/tool-calls/filters`
+- behavior `list` works: Activity lists tool calls with the tool, app, who called it, when it started, how long it took, and its status.
+- behavior `list` proof: A call made by an agent appears at the top with status Succeeded or Failed.
+- behavior `list` only on: `cloud-web`, `self-host-web`
+- behavior `filter` works: Filters by Member, App, Status, Agent, Connection and Time range narrow the list; Clear filters restores it.
+- behavior `filter` proof: Every listed call matches the chosen filters.
+- behavior `filter` only on: `cloud-web`, `self-host-web`
+- behavior `statuses` works: Each call shows Succeeded, Failed, Needs approval, Denied or Expired.
+- behavior `statuses` proof: A declined approval appears as Denied.
+- behavior `statuses` only on: `cloud-web`, `self-host-web`
+- behavior `find-by-reference` works: Searching for a call reference from the tool runner shows that call; filters do not apply to a reference.
+- behavior `find-by-reference` proof: The call shown has the copied reference.
+- behavior `find-by-reference` only on: `cloud-web`, `self-host-web`
+- behavior `load-more` works: Load more tool calls adds older calls to the list.
+- behavior `load-more` proof: No call repeats after loading more.
+- behavior `load-more` only on: `cloud-web`, `self-host-web`
+- behavior `empty` works: With no calls yet, the page offers Connect an agent.
+- behavior `empty` proof: The first agent call replaces the empty state.
+- behavior `empty` only on: `cloud-web`, `self-host-web`
+- behavior `api-list` works: With a token, the organization's tool calls are listed the same way the Activity page lists them.
+- behavior `api-list` proof: A call made over MCP appears in the list.
+- behavior `api-list` only on: `cloud-api`, `self-host-api`
+
+## approvals.agent-approvals
+
+- title: Review request
+- summary: Approve or decline a tool call an agent wants to make, in the browser, in the MCP client, or through the agent, and let the agent continue.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cli`, `mcp`
+- reach `local-web` 1: Open the approval link the agent shows › Review request
+- reach `local-web` 1 web-route: `/mcp/approve/$requestId`
+- reach `local-web` 1 http: `GET /dashboard/api/mcp/approvals/:requestId`
+- reach `local-web` 1 http: `POST /dashboard/api/mcp/approvals/:requestId`
+- reach `cloud-web` 1: Open the approval link the agent shows › Review request
+- reach `cloud-web` 1 web-route: `/mcp/approve/$requestId`
+- reach `cloud-web` 1 http: `GET /api/mcp/approvals/:requestId`
+- reach `cloud-web` 1 http: `POST /api/mcp/approvals/:requestId`
+- reach `self-host-web` 1: Open the approval link the agent shows › Review request
+- reach `self-host-web` 1 web-route: `/mcp/approve/$requestId`
+- reach `self-host-web` 1 http: `GET /api/mcp/approvals/:requestId`
+- reach `self-host-web` 1 http: `POST /api/mcp/approvals/:requestId`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `POST /v1/tools/approvals/prune`
+- reach `local-api` 1 http: `POST /v1/tools/resume`
+- reach `cli` 1: A command prints approval-required › Run executor resume with the requestId and --action
+- reach `cli` 1 cli: `executor resume`
+- reach `mcp` 1: A call or execute returns approval-required › Use resume with the requestId
+- reach `mcp` 1 mcp-tool: `call`
+- reach `mcp` 1 mcp-tool: `execute`
+- reach `mcp` 1 mcp-tool: `resume`
+- behavior `approve-in-browser` works: On the approval page, Just this once approves the call, and the agent's resume continues it.
+- behavior `approve-in-browser` proof: The tool call completes and appears in the activity log as approved.
+- behavior `approve-in-browser` only on: `local-web`, `cloud-web`, `self-host-web`, `mcp`, `cli`
+- behavior `remember-approval` works: Remember this approval approves the call and later calls like it.
+- behavior `remember-approval` proof: A later identical call runs without asking.
+- behavior `remember-approval` only on: `local-web`, `cloud-web`, `self-host-web`, `mcp`, `cli`
+- behavior `decline` works: Decline refuses the call, and the agent is told it was declined.
+- behavior `decline` proof: The service is unchanged and the call is recorded as denied.
+- behavior `decline` only on: `local-web`, `cloud-web`, `self-host-web`, `mcp`, `cli`
+- behavior `answer-through-agent` works: With approvals through the agent, resume with accept or decline answers the request.
+- behavior `answer-through-agent` proof: The paused call or program continues, or stops, accordingly.
+- behavior `answer-through-agent` only on: `mcp`, `cli`
+- behavior `client-confirms` works: With approvals in the client, the MCP client's own prompt confirms each call and no Executor approval is asked.
+- behavior `client-confirms` proof: The call completes after the client's confirmation without a resume.
+- behavior `client-confirms` only on: `mcp`
+- behavior `resume-unavailable` refuses: resume on a request that was answered, expired, ended or not found says why and lists the caller's open requests.
+- behavior `resume-unavailable` proof: No tool call is repeated.
+- behavior `resume-unavailable` only on: `mcp`, `cli`
+- behavior `cannot-open` refuses: An approval link for someone else's request, or one that no longer exists, says it cannot open this request.
+- behavior `cannot-open` proof: No decision is recorded.
+- behavior `cannot-open` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `api-resume` works: After an approval is answered, resuming the call through the API returns its result.
+- behavior `api-resume` proof: A declined call resumes with a refusal instead of a result.
+- behavior `api-resume` only on: `local-api`
+
+## approvals.scheduled-run-approvals
+
+- title: Approvals
+- summary: Review and answer the tool calls that scheduled runs are waiting on.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`
+- reach `local-web` 1: Sidebar › Approvals › Review request
+- reach `local-web` 1 web-route: `/approvals`
+- reach `local-web` 1 web-route: `/approvals/$runId`
+- reach `local-web` 1 http: `GET /dashboard/api/scheduled-runs`
+- reach `local-web` 1 http: `GET /dashboard/api/scheduled-runs/:run/approval`
+- reach `local-web` 1 http: `POST /dashboard/api/scheduled-runs/:run/approval`
+- reach `cloud-web` 1: Sidebar › Approvals › Review request
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/approvals`
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/approvals/$runId`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/scheduled-runs`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/scheduled-runs/:run/approval`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/scheduled-runs/:run/approval`
+- reach `self-host-web` 1: Sidebar › Approvals › Review request
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/approvals`
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/approvals/$runId`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/scheduled-runs`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/scheduled-runs/:run/approval`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/scheduled-runs/:run/approval`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `GET /v1/scheduled-runs/:run/approval`
+- reach `local-api` 1 http: `POST /v1/scheduled-runs/:run/approval`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/scheduled-runs`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/scheduled-runs/:run/approval`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/scheduled-runs/:run/approval`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/scheduled-runs`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/scheduled-runs/:run/approval`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/scheduled-runs/:run/approval`
+- behavior `waiting-list` works: Approvals lists scheduled runs waiting for your review, or No approvals waiting.
+- behavior `waiting-list` proof: A scheduled run that needs approval appears in the list.
+- behavior `waiting-list` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `approve` works: Approving says your response was saved and approved runs continue in the background.
+- behavior `approve` proof: The run leaves the list and its approved call completes.
+- behavior `approve` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `decline` works: Declining saves your response and the call does not run.
+- behavior `decline` proof: The run leaves the list and the service is unchanged.
+- behavior `decline` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `already-answered` refuses: Opening a request that was already answered or expired cannot be answered again.
+- behavior `already-answered` proof: The run's outcome does not change.
+- behavior `already-answered` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `api-answer` works: The API reads and answers the approval a scheduled run is waiting on.
+- behavior `api-answer` proof: The run continues or stops according to the answer.
+- behavior `api-answer` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## apps.add-from-catalog
+
+- title: Browse app catalog
+- summary: Add a ready-made app, such as Gmail, Notion or Linear, from Executor's catalog.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`
+- reach `local-web` 1: Sidebar › Apps › Add app › Browse app catalog
+- reach `local-web` 1 web-route: `/apps/add`
+- reach `local-web` 1 http: `GET /dashboard/api/catalog`
+- reach `local-web` 1 http: `POST /dashboard/api/catalog/import`
+- reach `cloud-web` 1: Sidebar › Apps › Add app › Browse app catalog
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/add`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/catalog`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/install`
+- reach `cloud-web` 2: Add app › Browse app catalog
+- reach `cloud-web` 2 http: `GET /api/catalog`
+- reach `self-host-web` 1: Sidebar › Apps › Add app › Browse app catalog
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/add`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/catalog`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/install`
+- reach `self-host-web` 2: Add app › Browse app catalog
+- reach `self-host-web` 2 http: `GET /api/catalog`
+- behavior `search-catalog` works: The catalog lists the available apps and Search apps narrows them.
+- behavior `search-catalog` proof: Clearing the search restores the full catalog.
+- behavior `add-catalog-app` works: Adding a catalog app creates it under the chosen name and opens it to connect its accounts.
+- behavior `add-catalog-app` proof: The app appears on the Apps page, and its Tools tab lists tools once its accounts are linked.
+- behavior `name-taken` refuses: Adding with a name another app already uses asks you to Choose another name.
+- behavior `name-taken` proof: No second app with that name is created.
+
+## apps.add-from-mcp-server
+
+- title: Create from an MCP server
+- summary: Turn a remote MCP server into an app by its URL.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`
+- reach `local-web` 1: Sidebar › Apps › Add app › From an MCP server
+- reach `local-web` 1 web-route: `/apps/add`
+- reach `local-web` 1 http: `POST /dashboard/api/apps/import`
+- reach `cloud-web` 1: Sidebar › Apps › Add app › From an MCP server
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/add`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/import`
+- reach `self-host-web` 1: Sidebar › Apps › Add app › From an MCP server
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/add`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/import`
+- behavior `create-from-url` works: Entering a name and the server's URL creates an app for that server.
+- behavior `create-from-url` proof: The new app opens, and its Tools tab lists the server's tools once it can sign in to it.
+- behavior `invalid-url-refused` refuses: A URL that is not a usable web address is refused before anything is created.
+- behavior `invalid-url-refused` proof: The Apps page has no new app.
+- behavior `server-sign-in` works: When the server needs sign-in, the app asks for an account before it lists tools.
+- behavior `server-sign-in` proof: After connecting the account, the Tools tab lists the server's tools.
+
+## apps.app-access
+
+- title: App access
+- summary: Choose who in the organization can use a hosted app: only its creator, selected groups, or everyone in the organization.
+- surfaces: `cloud-web`, `self-host-web`
+- reach `cloud-web` 1: An app › Settings › Access: Private to the app creator, Selected groups, Everyone in the organization
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/access`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/resources`
+- reach `cloud-web` 1 http: `PATCH /api/organizations/:organization/apps/:app/access`
+- reach `self-host-web` 1: An app › Settings › Access: Private to the app creator, Selected groups, Everyone in the organization
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/access`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/resources`
+- reach `self-host-web` 1 http: `PATCH /api/organizations/:organization/apps/:app/access`
+- behavior `share-with-groups` works: Choosing Selected groups and saving gives members of those groups use of the app.
+- behavior `share-with-groups` proof: A member of a chosen group sees the app on their Apps page and in their agent; others do not.
+- behavior `share-with-everyone` works: Choosing Everyone in the organization gives every member use of the app.
+- behavior `share-with-everyone` proof: Every member sees the app on their Apps page.
+- behavior `private` works: Private to the app creator limits use of the app to the person who created it.
+- behavior `private` proof: Other members no longer see the app.
+- behavior `groups-required` refuses: Saving Selected groups with no group chosen asks you to choose at least one group.
+- behavior `groups-required` proof: The previous access is kept.
+- behavior `no-groups-yet` works: With no groups, the page says No groups available and how to create one.
+- behavior `no-groups-yet` proof: Only owners and admins are offered the link to create a group.
+
+## apps.app-page
+
+- title: App
+- summary: One app's page: an overview of its accounts, tools and source, with tabs for Accounts, Tools, Skills, Workflows, Schedules, Webhooks, Source, Versions and Settings.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`
+- reach `local-web` 1: Sidebar › Apps › An app › Overview
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 1 http: `GET /dashboard/api/apps/:app`
+- reach `local-web` 1 http: `GET /dashboard/api/apps/:app/icon`
+- reach `local-web` 1 http: `GET /dashboard/api/live/apps/:app`
+- reach `cloud-web` 1: Sidebar › Apps › An app › Overview
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/icon`
+- reach `self-host-web` 1: Sidebar › Apps › An app › Overview
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/icon`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `GET /v1/apps/:app`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/icon`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/icon`
+- behavior `overview` works: Overview shows the app's linked accounts, a preview of its tools, and its source files.
+- behavior `overview` proof: View all and Open source open the Tools and Source tabs of the same app.
+- behavior `overview` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `no-version-yet` works: An app that has never been deployed says No version yet and to deploy source to make tools available.
+- behavior `no-version-yet` proof: The tools preview is empty until the first deploy.
+- behavior `no-version-yet` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `source-hidden-without-access` refuses: Someone who can use an app but not inspect its source does not get the Source and Versions tabs.
+- behavior `source-hidden-without-access` proof: Those tabs are absent for that person and present for the app's editors.
+- behavior `source-hidden-without-access` only on: `cloud-web`, `self-host-web`
+- behavior `unknown-app` refuses: Opening an app that does not exist, or that you cannot use, shows that it was not found.
+- behavior `unknown-app` proof: No other app's details are shown.
+- behavior `unknown-app` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `api-get` works: Reading one app through the API returns its requirements and active version.
+- behavior `api-get` proof: An unknown app id answers AppNotFound.
+- behavior `api-get` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## apps.app-ui
+
+- title: Open app
+- summary: Open an app's own page in the browser, signing in to it through Executor.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`
+- reach `local-web` 1: An app › Open app
+- reach `local-web` 1 web-route: `/app-auth`
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 2: Open app › The app's page loads and reads its data
+- reach `local-web` 2 http: `GET /_executor/auth/callback`
+- reach `local-web` 2 http: `GET /app-auth`
+- reach `local-web` 2 http: `POST /_executor/api/mutate`
+- reach `local-web` 2 http: `POST /_executor/api/query`
+- reach `local-web` 2 http: `POST /_executor/api/subscribe`
+- reach `cloud-web` 1: An app › Open app
+- reach `cloud-web` 1 web-route: `/app-auth`
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/ui`
+- reach `cloud-web` 2: Open app › Sign in to the app
+- reach `cloud-web` 2 http: `GET /app-auth`
+- reach `self-host-web` 1: An app › Open app
+- reach `self-host-web` 1 web-route: `/app-auth`
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/ui`
+- reach `self-host-web` 2: Open app › The app's page loads and reads its data
+- reach `self-host-web` 2 http: `GET /_executor/auth/callback`
+- reach `self-host-web` 2 http: `GET /app-auth`
+- reach `self-host-web` 2 http: `POST /_executor/api/mutate`
+- reach `self-host-web` 2 http: `POST /_executor/api/query`
+- reach `self-host-web` 2 http: `POST /_executor/api/subscribe`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `POST /v1/app-data/mutate`
+- reach `local-api` 1 http: `POST /v1/app-data/query`
+- reach `local-api` 1 http: `POST /v1/app-data/subscribe`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/ui`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/data/mutate`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/data/query`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/data/subscribe`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/ui`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/data/mutate`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/data/query`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/data/subscribe`
+- behavior `open-page` works: Open app opens the app's page in a new tab, signed in as you.
+- behavior `open-page` proof: The app's page loads and shows data from your linked accounts.
+- behavior `open-page` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `page-follows-deploys` works: An open app page reloads when the app's active version changes.
+- behavior `page-follows-deploys` proof: After a deploy, the open page shows the new version without being reopened.
+- behavior `page-follows-deploys` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `not-deployed` refuses: Opening the page of an app with no active version, or whose version has no page, says so.
+- behavior `not-deployed` proof: No page from another version or app is shown.
+- behavior `not-deployed` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `ended-sign-in` refuses: An expired or unusable sign-in attempt says to open the app URL again.
+- behavior `ended-sign-in` proof: The app page is not opened until a new attempt succeeds.
+- behavior `ended-sign-in` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `no-app-domain` refuses: On a self-hosted server without an app domain, the page says app pages have no address on this server.
+- behavior `no-app-domain` proof: Open app does not open a page.
+- behavior `no-app-domain` only on: `self-host-web`
+- behavior `domain-being-prepared` fails: While the app's domain is still being prepared, the page says so instead of opening the app.
+- behavior `domain-being-prepared` proof: Open app works once the domain is ready.
+- behavior `domain-being-prepared` only on: `cloud-web`
+- behavior `api-app-data` works: The app data endpoints run an app's own queries and mutations for a caller with access to the app.
+- behavior `api-app-data` proof: A mutation's change is returned by the next query.
+- behavior `api-app-data` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## apps.browse-apps
+
+- title: Apps
+- summary: See your apps and the accounts linked to them, and search them by name.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`, `cli`
+- reach `local-web` 1: Sidebar › Apps
+- reach `local-web` 1 web-route: `/`
+- reach `local-web` 1 web-route: `/apps`
+- reach `local-web` 1 http: `GET /dashboard/api/live/overview`
+- reach `local-web` 1 http: `GET /dashboard/api/overview`
+- reach `cloud-web` 1: Sidebar › Apps
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug`
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/inventory`
+- reach `self-host-web` 1: Sidebar › Apps
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug`
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/inventory`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `GET /api/apps`
+- reach `local-api` 1 http: `GET /v1/apps`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/inventory`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/inventory`
+- reach `cli` 1: Run executor apps list
+- reach `cli` 1 cli: `executor apps list`
+- behavior `list` works: The Apps page lists each app with its linked accounts, and the sidebar shows how many apps there are.
+- behavior `list` proof: An app added elsewhere appears in the list after it is added.
+- behavior `list` only on: `local-web`, `cloud-web`, `self-host-web`, `cli`
+- behavior `search` works: Typing in Search apps narrows the list to matching apps, and No matching apps when none match.
+- behavior `search` proof: Clear search restores the full list.
+- behavior `search` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `empty` works: With no apps, the page says No apps yet and offers to connect your agent or add an app.
+- behavior `empty` proof: Adding an app replaces the empty state with the app.
+- behavior `empty` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `cli-list` works: executor apps list prints the apps on the host as JSON, including each app's id.
+- behavior `cli-list` proof: The ids printed work with the other executor apps commands.
+- behavior `cli-list` only on: `cli`
+- behavior `api-list` works: Listing apps through the API returns them as JSON.
+- behavior `api-list` proof: An app added in the dashboard appears in the response.
+- behavior `api-list` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## apps.copy-app
+
+- title: Make a copy
+- summary: Copy an app into a new app with fresh history; accounts and app data are not copied.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cli`
+- reach `local-web` 1: An app › Settings › Make a copy
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 1 http: `POST /api/apps/copies`
+- reach `cloud-web` 1: An app › Settings › Make a copy
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/copies`
+- reach `self-host-web` 1: An app › Settings › Make a copy
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/copies`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `POST /v1/apps/copies`
+- reach `cli` 1: Run executor apps copy --app with --name
+- reach `cli` 1 cli: `executor apps copy`
+- behavior `copy` works: Make a copy creates a new app with the same source under the new name.
+- behavior `copy` proof: The copy's Settings shows Copied from the original, and its Accounts tab has no linked accounts.
+- behavior `copy` only on: `local-web`, `cloud-web`, `self-host-web`, `cli`
+- behavior `independent-history` works: Changes saved in the copy do not change the original.
+- behavior `independent-history` proof: The original's Source tab still shows its own last commit.
+- behavior `independent-history` only on: `local-web`, `cloud-web`, `self-host-web`, `cli`
+- behavior `api-copy` works: Copying an app through the API creates a new app.
+- behavior `api-copy` proof: The copy appears on the Apps page with its own history.
+- behavior `api-copy` only on: `local-api`
+
+## apps.create-app
+
+- title: Create from scratch
+- summary: Describe an app and have your agent build it, or create one from source files, on the framework version the host runs.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`, `cli`
+- reach `local-web` 1: Sidebar › Apps › Add app › From scratch › Send this to your agent
+- reach `local-web` 1 web-route: `/apps/add`
+- reach `local-web` 1 http: `GET /api/framework/release`
+- reach `local-web` 1 http: `POST /api/apps`
+- reach `cloud-web` 1: Sidebar › Apps › Add app › From scratch › Send this to your agent
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/add`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/framework/release`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps`
+- reach `self-host-web` 1: Sidebar › Apps › Add app › From scratch › Send this to your agent
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/add`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/framework/release`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `GET /api/framework/describe`
+- reach `local-api` 1 http: `GET /api/framework/search`
+- reach `local-api` 1 http: `POST /v1/apps`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/framework/describe`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/framework/search`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/framework/describe`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/framework/search`
+- reach `cli` 1: Run executor apps framework › Run executor apps create --name with --files
+- reach `cli` 1 cli: `executor apps create`
+- reach `cli` 1 cli: `executor apps framework`
+- behavior `prompt-for-agent` works: From scratch turns a description of the app into a prompt to paste into an agent connected to Executor.
+- behavior `prompt-for-agent` proof: The copied prompt contains the description.
+- behavior `prompt-for-agent` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `create-from-files` works: executor apps create saves the source files as a new, undeployed app and prints it with its id; saving does not run it.
+- behavior `create-from-files` proof: The app appears on the Apps page with Not deployed, and executor apps source prints the same files.
+- behavior `create-from-files` only on: `cli`
+- behavior `framework-version` works: executor apps framework prints the exact apps framework version the host runs.
+- behavior `framework-version` proof: An app whose package declares that version deploys on the host.
+- behavior `framework-version` only on: `cli`
+- behavior `invalid-source-refused` refuses: Source without a root entry file and a package declaring the framework is refused with what is missing.
+- behavior `invalid-source-refused` proof: No app is created.
+- behavior `invalid-source-refused` only on: `cli`
+- behavior `api-create` works: Creating an app through the API from source files works, and the framework reference endpoints answer what the app code may use.
+- behavior `api-create` proof: The new app appears on the Apps page.
+- behavior `api-create` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## apps.delete-app
+
+- title: Delete app
+- summary: Delete an app; saved accounts and other apps are kept.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`
+- reach `local-web` 1: An app › Settings › Delete app
+- reach `local-web` 1 web-route: `/apps/$appId/delete`
+- reach `local-web` 1 http: `DELETE /dashboard/api/apps/:app`
+- reach `cloud-web` 1: An app › Settings › Delete app
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `DELETE /api/organizations/:organization/apps/:app`
+- reach `self-host-web` 1: An app › Settings › Delete app
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `DELETE /api/organizations/:organization/apps/:app`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `DELETE /v1/apps/:app`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `DELETE /api/organizations/:organization/apps/:app`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `DELETE /api/organizations/:organization/apps/:app`
+- behavior `delete` works: Confirming Delete app removes the app.
+- behavior `delete` proof: The app is gone from the Apps page, and the accounts it used are still on the Accounts page.
+- behavior `delete` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `managed-app-kept` refuses: The app managed by Executor itself cannot be deleted and is labelled Managed by Executor.
+- behavior `managed-app-kept` proof: The app is still listed.
+- behavior `managed-app-kept` only on: `local-web`
+- behavior `api-delete` works: Deleting an app through the API removes it.
+- behavior `api-delete` proof: The app is no longer listed.
+- behavior `api-delete` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## apps.deploy
+
+- title: Deploy and versions
+- summary: Build a saved commit into a new version and make it the app's active version, see past versions, and switch back to one.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`, `cli`
+- reach `local-web` 1: An app › Source › Deploy latest
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 1 http: `POST /api/apps/:app/deploy`
+- reach `local-web` 2: An app › Versions
+- reach `local-web` 2 web-route: `/apps/$appId`
+- reach `local-web` 2 http: `GET /dashboard/api/apps/:app`
+- reach `local-web` 3: An app › Versions › A version
+- reach `local-web` 3 http: `GET /dashboard/api/apps/:app/versions/:version`
+- reach `local-web` 3 http: `GET /dashboard/api/apps/:app/versions/:version/display`
+- reach `local-web` 3 http: `GET /dashboard/api/apps/:app/versions/:version/display/file`
+- reach `cloud-web` 1: An app › Source › Deploy latest
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/deploy`
+- reach `cloud-web` 2: An app › Versions › Activate version
+- reach `cloud-web` 2 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 2 http: `GET /api/organizations/:organization/apps/:app/versions`
+- reach `cloud-web` 2 http: `POST /api/organizations/:organization/apps/:app/activate`
+- reach `self-host-web` 1: An app › Source › Deploy latest
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/:app/deploy`
+- reach `self-host-web` 2: An app › Versions › Activate version
+- reach `self-host-web` 2 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 2 http: `GET /api/organizations/:organization/apps/:app/versions`
+- reach `self-host-web` 2 http: `POST /api/organizations/:organization/apps/:app/activate`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `GET /v1/apps/:app/deployment`
+- reach `local-api` 1 http: `GET /v1/apps/:app/deployments`
+- reach `local-api` 1 http: `GET /v1/apps/:app/version`
+- reach `local-api` 1 http: `GET /v1/apps/:app/versions`
+- reach `local-api` 1 http: `POST /v1/apps/:app/activate`
+- reach `local-api` 1 http: `POST /v1/apps/deploy`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/deployments`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/deployments/:version/display/file`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/versions`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/versions/:version/display/file`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/activate`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/deploy`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/deployments`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/deployments/:version/display/file`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/versions`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/versions/:version/display/file`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/activate`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/deploy`
+- reach `cli` 1: Run executor apps deploy --app with --commit, or with --files and --message
+- reach `cli` 1 cli: `executor apps deploy`
+- behavior `deploy-latest` works: Deploy latest builds the newest saved commit and makes it the active version.
+- behavior `deploy-latest` proof: Versions lists the new version as active, and the Tools tab reflects the new code.
+- behavior `deploy-latest` only on: `local-web`, `cloud-web`, `self-host-web`, `cli`
+- behavior `deploy-files-from-cli` works: executor apps deploy --files saves a source directory on top of the working source and deploys it.
+- behavior `deploy-files-from-cli` proof: History shows a commit with the given message, and that commit is the active version.
+- behavior `deploy-files-from-cli` only on: `cli`
+- behavior `failed-build-keeps-version` fails: A build that fails reports the failing stage, file and line.
+- behavior `failed-build-keeps-version` proof: The previously active version stays active and its tools keep working.
+- behavior `failed-build-keeps-version` only on: `local-web`, `cloud-web`, `self-host-web`, `cli`
+- behavior `activate-older-version` works: Activate version on an older version makes it the running code; stored app data is kept.
+- behavior `activate-older-version` proof: Versions marks that version active, and the app's data is unchanged.
+- behavior `activate-older-version` only on: `cloud-web`, `self-host-web`
+- behavior `not-deployed-marker` works: When the working source has commits newer than the active version, Source says Not deployed.
+- behavior `not-deployed-marker` proof: After Deploy latest the marker is gone.
+- behavior `not-deployed-marker` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `api-deploy` works: Deploying through the API builds the source into a new version and makes it active.
+- behavior `api-deploy` proof: The app's active version is the new one.
+- behavior `api-deploy` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## apps.rename-app
+
+- title: Rename app
+- summary: Change an app's name.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`
+- reach `local-web` 1: An app › Settings › App name › Rename
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 1 http: `PATCH /dashboard/api/apps/:app/name`
+- reach `cloud-web` 1: An app › Settings › App name › Rename
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `PATCH /api/organizations/:organization/apps/:app/name`
+- reach `self-host-web` 1: An app › Settings › App name › Rename
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `PATCH /api/organizations/:organization/apps/:app/name`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `PATCH /v1/apps/:app/name`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `PATCH /api/organizations/:organization/apps/:app/name`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `PATCH /api/organizations/:organization/apps/:app/name`
+- behavior `rename` works: Save name renames the app.
+- behavior `rename` proof: The Apps page and the app's heading show the new name after a reload.
+- behavior `rename` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `name-taken` refuses: A name another app already uses is refused.
+- behavior `name-taken` proof: The app keeps its previous name.
+- behavior `name-taken` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `api-rename` works: Renaming an app through the API changes its name.
+- behavior `api-rename` proof: Reading the app returns the new name.
+- behavior `api-rename` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## apps.source
+
+- title: Source
+- summary: Browse an app's working source and its history, clone it with Git, and save new source as commits without deploying.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`, `cli`
+- reach `local-web` 1: An app › Source › Working source, History, Clone
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 1 http: `GET /api/apps/:app/git`
+- reach `local-web` 1 http: `GET /api/apps/:app/history`
+- reach `local-web` 1 http: `GET /api/apps/:app/workspace`
+- reach `local-web` 1 http: `GET /api/apps/:app/workspace/display`
+- reach `local-web` 1 http: `GET /git/:owner/:repo/info/refs`
+- reach `local-web` 1 http: `POST /git/:owner/:repo/git-receive-pack`
+- reach `local-web` 1 http: `POST /git/:owner/:repo/git-upload-pack`
+- reach `cloud-web` 1: An app › Source › Working source, History, Clone
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/git`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/history`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/workspace`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/workspace/display`
+- reach `cloud-web` 1 http: `GET /git/:owner/:repo/info/refs`
+- reach `cloud-web` 1 http: `POST /git/:owner/:repo/git-receive-pack`
+- reach `cloud-web` 1 http: `POST /git/:owner/:repo/git-upload-pack`
+- reach `self-host-web` 1: An app › Source › Working source, History, Clone
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/git`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/history`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/workspace`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/workspace/display`
+- reach `self-host-web` 1 http: `GET /git/:owner/:repo/info/refs`
+- reach `self-host-web` 1 http: `POST /git/:owner/:repo/git-receive-pack`
+- reach `self-host-web` 1 http: `POST /git/:owner/:repo/git-upload-pack`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `GET /api/apps/:app/authoring`
+- reach `local-api` 1 http: `GET /api/apps/:app/commits/:commit/display/file`
+- reach `local-api` 1 http: `GET /v1/apps/:app/history`
+- reach `local-api` 1 http: `GET /v1/apps/:app/revisions/:commit`
+- reach `local-api` 1 http: `GET /v1/apps/:app/source`
+- reach `local-api` 1 http: `GET /v1/apps/:app/workspace`
+- reach `local-api` 1 http: `POST /v1/apps/:app/commits`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/authoring`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/commits/:commit/display/file`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/source`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/source/display`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/authoring`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/commits/:commit/display/file`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/source`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/source/display`
+- reach `cli` 1: Run executor apps source, history or git with --app
+- reach `cli` 1 cli: `executor apps git`
+- reach `cli` 1 cli: `executor apps history`
+- reach `cli` 1 cli: `executor apps source`
+- reach `cli` 2: Run executor apps commit --app with --files, --expected and --message
+- reach `cli` 2 cli: `executor apps commit`
+- reach `cli` 3: Configure executor apps credential as Git's credential helper › git clone, pull and push
+- reach `cli` 3 cli: `executor apps credential`
+- behavior `browse-files` works: Source lists the working source files and shows a chosen file's contents.
+- behavior `browse-files` proof: The files match what executor apps source prints for the same app.
+- behavior `browse-files` only on: `local-web`, `cloud-web`, `self-host-web`, `cli`
+- behavior `history` works: History lists recent commits with their messages.
+- behavior `history` proof: A commit saved from the CLI or with Git appears at the top.
+- behavior `history` only on: `local-web`, `cloud-web`, `self-host-web`, `cli`
+- behavior `clone-with-git` works: Clone gives a Git URL; with the credential helper configured, git clone, pull and push work against it.
+- behavior `clone-with-git` proof: A pushed commit appears in History.
+- behavior `clone-with-git` only on: `local-web`, `cloud-web`, `self-host-web`, `cli`
+- behavior `push-does-not-deploy` works: A git push records a commit in the working source and does not deploy it; the app keeps running the version deployed before the push.
+- behavior `push-does-not-deploy` proof: After the push Source says the newer commits are not deployed, and the live commit is the one deployed before it.
+- behavior `push-does-not-deploy` only on: `local-web`, `cloud-web`, `self-host-web`, `cli`
+- behavior `commit-without-deploy` works: executor apps commit saves a complete source snapshot as a commit, deletes files missing from it, and does not change the running version.
+- behavior `commit-without-deploy` proof: History shows the new commit while the active version and its tools are unchanged.
+- behavior `commit-without-deploy` only on: `cli`
+- behavior `stale-commit-refused` refuses: A commit based on an older commit than the current one is rejected.
+- behavior `stale-commit-refused` proof: History does not gain the rejected commit.
+- behavior `stale-commit-refused` only on: `cli`
+- behavior `write-source-to-directory` works: executor apps source --out writes every working source file, binary files included, into an empty directory.
+- behavior `write-source-to-directory` proof: The directory holds the same files the Source tab lists.
+- behavior `write-source-to-directory` only on: `cli`
+- behavior `api-commit` works: Saving source through the API records a commit without deploying it.
+- behavior `api-commit` proof: The commit appears in the app's history and the active version is unchanged.
+- behavior `api-commit` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## automation.schedules
+
+- title: Schedules
+- summary: See the schedules an app declares, enable or pause them, choose how their approvals are answered, and run one now.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`
+- reach `local-web` 1: An app › Schedules
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 1 http: `DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy`
+- reach `local-web` 1 http: `GET /dashboard/api/apps/:app/schedules`
+- reach `local-web` 1 http: `GET /dashboard/api/apps/:app/schedules/definitions`
+- reach `local-web` 1 http: `PATCH /dashboard/api/apps/:app/schedules/:name`
+- reach `local-web` 1 http: `PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy`
+- reach `local-web` 1 http: `POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run`
+- reach `local-web` 1 http: `POST /dashboard/api/apps/:app/schedules/:name/run`
+- reach `cloud-web` 1: An app › Schedules
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/schedules`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/schedules/definitions`
+- reach `cloud-web` 1 http: `PATCH /api/organizations/:organization/apps/:app/schedules/:name`
+- reach `cloud-web` 1 http: `PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/schedules/:name/run`
+- reach `self-host-web` 1: An app › Schedules
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/schedules`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/schedules/definitions`
+- reach `self-host-web` 1 http: `PATCH /api/organizations/:organization/apps/:app/schedules/:name`
+- reach `self-host-web` 1 http: `PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/:app/schedules/:name/run`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `DELETE /v1/apps/:app/schedules/:name/copies/:copy`
+- reach `local-api` 1 http: `GET /v1/apps/:app/schedules`
+- reach `local-api` 1 http: `GET /v1/apps/:app/schedules/:name/copy`
+- reach `local-api` 1 http: `GET /v1/apps/:app/schedules/definitions`
+- reach `local-api` 1 http: `GET /v1/scheduled-runs`
+- reach `local-api` 1 http: `PATCH /v1/apps/:app/schedules/:name`
+- reach `local-api` 1 http: `PATCH /v1/apps/:app/schedules/:name/copies/:copy`
+- reach `local-api` 1 http: `POST /v1/apps/:app/schedules/:name/copies/:copy/run`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/schedules`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/schedules/definitions`
+- reach `cloud-api` 1 http: `PATCH /api/organizations/:organization/apps/:app/schedules/:name`
+- reach `cloud-api` 1 http: `PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/schedules/:name/run`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/schedules`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/schedules/definitions`
+- reach `self-host-api` 1 http: `PATCH /api/organizations/:organization/apps/:app/schedules/:name`
+- reach `self-host-api` 1 http: `PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/schedules/:name/run`
+- behavior `list` works: Schedules lists each app schedule and your own schedules, with Enabled, Paused or Run active.
+- behavior `list` proof: A schedule declared in the active version is listed; one removed from it says the current version does not declare it.
+- behavior `list` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `enable-and-pause` works: Enabling a schedule makes it run on its timetable; pausing stops it.
+- behavior `enable-and-pause` proof: The schedule shows Enabled or Paused after a reload, and paused schedules start no runs.
+- behavior `enable-and-pause` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `approval-mode` works: Each schedule can use Browser approvals or Skip approvals for calls that need approval.
+- behavior `approval-mode` proof: With Browser approvals, a run that needs approval appears on the Approvals page.
+- behavior `approval-mode` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `run-now` works: Run now starts a run immediately.
+- behavior `run-now` proof: The schedule shows Run active, and the run's tool calls follow.
+- behavior `run-now` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `needs-account` refuses: An app without the accounts its schedules need says to link an account before its schedules load.
+- behavior `needs-account` proof: No schedule can be enabled until the account is linked.
+- behavior `needs-account` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `only-editors-change-app-schedules` refuses: People who cannot edit the app are told that only people who can edit it can change its app schedules.
+- behavior `only-editors-change-app-schedules` proof: The app schedule keeps its setting.
+- behavior `only-editors-change-app-schedules` only on: `cloud-web`, `self-host-web`
+- behavior `not-deployed` refuses: An app with no version yet says to deploy it before its schedules are available.
+- behavior `not-deployed` proof: No schedule is listed.
+- behavior `not-deployed` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `api-run-now` works: The API enables, pauses and runs a schedule now.
+- behavior `api-run-now` proof: The run appears in the list of scheduled runs.
+- behavior `api-run-now` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## automation.webhook-setup
+
+- title: Set up webhook
+- summary: Finish a webhook that must be added by hand at the service: copy its callback URL, enter the signing secret, and confirm; or remove it.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`
+- reach `local-web` 1: Open the setup link from your agent or the Webhooks tab › Webhook setup
+- reach `local-web` 1 web-route: `/webhooks/$appId/$subscriptionId`
+- reach `local-web` 1 http: `DELETE /webhook-setup/api/:app/:subscription`
+- reach `local-web` 1 http: `GET /webhook-setup/api/:app/:subscription`
+- reach `local-web` 1 http: `GET /webhook-setup/api/:app/:subscription/link`
+- reach `local-web` 1 http: `POST /webhook-setup/api/:app/:subscription`
+- reach `local-web` 1 http: `POST /webhook-setup/api/:app/:subscription/confirm-removal`
+- reach `cloud-web` 1: Open the setup link from your agent or the Webhooks tab › Set up webhook
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/webhooks/$appId/$subscriptionId`
+- reach `cloud-web` 1 http: `DELETE /api/organizations/:organization/webhook-setup/:app/:subscription`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks/:subscription/setup-link`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/webhook-setup/:app/:subscription`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/webhook-setup/:app/:subscription`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/webhook-setup/:app/:subscription/confirm-removal`
+- reach `self-host-web` 1: Open the setup link from your agent or the Webhooks tab › Set up webhook
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/webhooks/$appId/$subscriptionId`
+- reach `self-host-web` 1 http: `DELETE /api/organizations/:organization/webhook-setup/:app/:subscription`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks/:subscription/setup-link`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/webhook-setup/:app/:subscription`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/webhook-setup/:app/:subscription`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/webhook-setup/:app/:subscription/confirm-removal`
+- behavior `finish-setup` works: After copying the callback URL to the service, entering the signing secret and confirming I added this webhook in the provider, Finish setup completes it.
+- behavior `finish-setup` proof: The page says you can return to your agent, and the subscription is active on the Webhooks tab.
+- behavior `cancel-setup` works: Cancel setup abandons the webhook.
+- behavior `cancel-setup` proof: The subscription is not active.
+- behavior `remove` works: Remove webhook, then Confirm removal once it is deleted at the service, removes the subscription.
+- behavior `remove` proof: The subscription is gone from the Webhooks tab.
+- behavior `invalid-input` refuses: Configuration that is not valid JSON says Enter valid JSON.
+- behavior `invalid-input` proof: Setup is not finished.
+- behavior `no-longer-registered` fails: A webhook that the service no longer has says it is no longer registered with the provider, or Webhook disabled.
+- behavior `no-longer-registered` proof: The subscription shows the same state on the Webhooks tab.
+
+## automation.webhooks
+
+- title: Webhooks
+- summary: See an app's webhook subscriptions, configure the webhooks each account provides, and retry one that is not working.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`
+- reach `local-web` 1: An app › Webhooks
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 1 http: `* /api/webhooks/:appId/:subscriptionId`
+- reach `local-web` 1 http: `GET /dashboard/api/apps/:app/webhook-sources`
+- reach `local-web` 1 http: `GET /dashboard/api/apps/:app/webhooks`
+- reach `local-web` 1 http: `POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile`
+- reach `local-web` 1 http: `PUT /dashboard/api/apps/:app/webhook-sources/:account/config`
+- reach `cloud-web` 1: An app › Webhooks
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `* /api/webhooks/:appId/:subscriptionId`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/webhooks/:subscription/reconcile`
+- reach `cloud-web` 1 http: `PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config`
+- reach `self-host-web` 1: An app › Webhooks
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `* /api/webhooks/:appId/:subscriptionId`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/:app/webhooks/:subscription/reconcile`
+- reach `self-host-web` 1 http: `PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `DELETE /v1/apps/:app/webhook-sources/:account`
+- reach `local-api` 1 http: `DELETE /v1/apps/:app/webhooks/:subscription`
+- reach `local-api` 1 http: `GET /v1/apps/:app/webhook-definitions`
+- reach `local-api` 1 http: `GET /v1/apps/:app/webhook-sources`
+- reach `local-api` 1 http: `GET /v1/apps/:app/webhooks`
+- reach `local-api` 1 http: `GET /v1/apps/:app/webhooks/:subscription`
+- reach `local-api` 1 http: `PATCH /v1/apps/:app/webhook-sources/:account`
+- reach `local-api` 1 http: `POST /v1/apps/:app/webhooks`
+- reach `local-api` 1 http: `POST /v1/apps/:app/webhooks/:subscription/confirm-removal`
+- reach `local-api` 1 http: `POST /v1/apps/:app/webhooks/:subscription/deliver`
+- reach `local-api` 1 http: `POST /v1/apps/:app/webhooks/:subscription/reconcile`
+- reach `local-api` 1 http: `PUT /v1/apps/:app/webhook-sources/:account`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `DELETE /api/organizations/:organization/apps/:app/webhooks/:subscription`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-definitions`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks/:subscription`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/webhooks`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/webhooks/:subscription/confirm-removal`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/webhooks/:subscription/reconcile`
+- reach `cloud-api` 1 http: `PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `DELETE /api/organizations/:organization/apps/:app/webhooks/:subscription`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-definitions`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks/:subscription`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/webhooks`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/webhooks/:subscription/confirm-removal`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/webhooks/:subscription/reconcile`
+- reach `self-host-api` 1 http: `PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config`
+- behavior `list-subscriptions` works: Webhooks lists the app's subscriptions and their state, or No webhook subscriptions.
+- behavior `list-subscriptions` proof: A subscription created by the app appears in the list.
+- behavior `list-subscriptions` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `configure` works: Save webhook configuration stores a JSON object with one configuration per webhook name.
+- behavior `configure` proof: The saved configuration is shown after a reload.
+- behavior `configure` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `invalid-configuration` refuses: Configuration that is not a JSON object is refused with Enter a JSON object.
+- behavior `invalid-configuration` proof: The previous configuration is kept.
+- behavior `invalid-configuration` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `deliveries-reach-app` works: Events the service sends to a subscription's callback URL reach the app.
+- behavior `deliveries-reach-app` proof: The app's workflows or data reflect the delivered event.
+- behavior `deliveries-reach-app` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `retry` works: Retry webhook registers a subscription with the service again.
+- behavior `retry` proof: The subscription's state returns to working.
+- behavior `retry` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `api-subscribe` works: The API subscribes an app to a webhook an account provides, and removes the subscription.
+- behavior `api-subscribe` proof: The subscription is listed on the app's Webhooks tab.
+- behavior `api-subscribe` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## automation.workflows
+
+- title: Workflows
+- summary: Start an app's workflows with input, follow their runs, and terminate a run.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`
+- reach `local-web` 1: An app › Workflows
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 1 http: `GET /dashboard/api/apps/:app/workflow-runs`
+- reach `local-web` 1 http: `GET /dashboard/api/apps/:app/workflows`
+- reach `local-web` 1 http: `POST /dashboard/api/apps/:app/workflow-runs`
+- reach `local-web` 1 http: `POST /dashboard/api/apps/:app/workflow-runs/:run/terminate`
+- reach `cloud-web` 1: An app › Workflows
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/workflow-runs`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/workflow-runs/:run`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/workflows`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/workflow-runs`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/workflow-runs/:run/terminate`
+- reach `self-host-web` 1: An app › Workflows
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/workflow-runs`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/workflow-runs/:run`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/workflows`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/:app/workflow-runs`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/:app/workflow-runs/:run/terminate`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `GET /v1/apps/:app/workflow-runs`
+- reach `local-api` 1 http: `GET /v1/apps/:app/workflow-runs/:run`
+- reach `local-api` 1 http: `GET /v1/apps/:app/workflow-runs/:run/pinned`
+- reach `local-api` 1 http: `GET /v1/apps/:app/workflows`
+- reach `local-api` 1 http: `POST /v1/apps/:app/workflow-runs`
+- reach `local-api` 1 http: `POST /v1/apps/:app/workflow-runs/:run/terminate`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/workflow-runs`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/workflow-runs/:run`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/workflows`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/workflow-runs`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/workflow-runs/:run/terminate`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/workflow-runs`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/workflow-runs/:run`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/workflows`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/workflow-runs`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/workflow-runs/:run/terminate`
+- behavior `start` works: Starting a workflow with input matching its input schema says Workflow started.
+- behavior `start` proof: A new run appears under All runs with its status.
+- behavior `start` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `invalid-input` refuses: Input that is not valid JSON says Enter valid JSON and starts nothing.
+- behavior `invalid-input` proof: No new run appears.
+- behavior `invalid-input` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `run-details` works: A run's details show its status, when it started, and its result.
+- behavior `run-details` proof: A finished run shows its result, or Completed without a result.
+- behavior `run-details` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `terminate` works: Terminate run stops a running workflow.
+- behavior `terminate` proof: The run's status changes to terminated and it makes no further calls.
+- behavior `terminate` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `no-workflows` works: An app whose version has no workflows says This version has no workflows.
+- behavior `no-workflows` proof: Nothing can be started.
+- behavior `no-workflows` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `api-start` works: POST to an app's workflow runs starts a workflow with the given input.
+- behavior `api-start` proof: The run is listed with its status and can be terminated through the API.
+- behavior `api-start` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## billing.plans
+
+- title: Billing
+- summary: See the organization's plan, change it, and manage payment, on Executor Cloud only.
+- surfaces: `cloud-web`
+- reach `cloud-web` 1: Sidebar › Settings › Open billing
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/organization`
+- reach `cloud-web` 2: Sidebar › Billing › Change plan, Manage billing, Contact sales
+- reach `cloud-web` 2 web-route: `/org/$organizationSlug/billing`
+- reach `cloud-web` 2 http: `GET /api/organizations/:organization/billing`
+- reach `cloud-web` 2 http: `POST /api/organizations/:organization/billing/checkout`
+- reach `cloud-web` 2 http: `POST /api/organizations/:organization/billing/portal`
+- behavior `current-plan` works: The page shows the current plan, including a trial, and the plans available.
+- behavior `current-plan` proof: The plan marked Current plan matches the organization's subscription.
+- behavior `change-plan` works: Change plan goes to payment and back, showing Waiting for payment confirmation until the change is confirmed.
+- behavior `change-plan` proof: The new plan is marked Current plan, and member limits follow it.
+- behavior `manage-billing` works: Manage billing opens the payment provider's billing settings for the organization.
+- behavior `manage-billing` proof: The billing settings page opens for the same organization.
+- behavior `only-admins` refuses: Members who are not owners or admins are told that only organization owners and admins can manage billing.
+- behavior `only-admins` proof: No plan change can be started.
+- behavior `billing-unavailable` fails: When billing cannot be loaded, the page says Billing unavailable or Plans unavailable and offers to try again.
+- behavior `billing-unavailable` proof: The current plan is unchanged.
+
+## connections.authorize-client
+
+- title: Connect to Executor
+- summary: When an MCP client signs in, choose what it can reach and how its approvals are answered, and allow it.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`
+- reach `local-web` 1: Add Executor in an MCP client › Connect to Executor › Access, Approvals › Connect
+- reach `local-web` 1 web-route: `/mcp/authorize`
+- reach `local-web` 1 http: `* /api/auth/*`
+- reach `local-web` 1 http: `* /mcp`
+- reach `local-web` 1 http: `GET /.well-known/oauth-authorization-server`
+- reach `local-web` 1 http: `GET /.well-known/oauth-protected-resource/mcp`
+- reach `cloud-web` 1: Add Executor in an MCP client › Connect to Executor › Organization, Access, Approvals › Connect
+- reach `cloud-web` 1 web-route: `/mcp/authorize`
+- reach `cloud-web` 1 http: `* /api/auth/*`
+- reach `cloud-web` 1 http: `* /mcp`
+- reach `cloud-web` 1 http: `* /org/:organization/mcp`
+- reach `cloud-web` 1 http: `GET /.well-known/oauth-authorization-server`
+- reach `cloud-web` 1 http: `GET /.well-known/oauth-protected-resource/mcp`
+- reach `self-host-web` 1: Add Executor in an MCP client › Connect to Executor › Organization, Access, Approvals › Connect
+- reach `self-host-web` 1 web-route: `/mcp/authorize`
+- reach `self-host-web` 1 http: `* /api/auth/*`
+- reach `self-host-web` 1 http: `* /mcp`
+- reach `self-host-web` 1 http: `* /org/:organization/mcp`
+- reach `self-host-web` 1 http: `GET /.well-known/oauth-authorization-server`
+- reach `self-host-web` 1 http: `GET /.well-known/oauth-protected-resource/mcp`
+- behavior `allow-all-apps` works: Choosing All apps and Connect lets the client use every app you can use, including ones added later.
+- behavior `allow-all-apps` proof: The client's search finds tools from every app, and the connection is listed on the Connections page.
+- behavior `use-a-connection` works: Choosing One of your connections limits the client to what that connection allows.
+- behavior `use-a-connection` proof: The client finds only the tools the connection grants.
+- behavior `approval-choice` works: Approvals can be answered In your browser, In your client, Through your agent, or Automatic, where Executor does not ask.
+- behavior `approval-choice` proof: A call needing approval is then answered in the chosen place.
+- behavior `choose-organization` works: On a hosted server, the client is connected to the organization chosen on the page.
+- behavior `choose-organization` proof: The client's tools are that organization's apps.
+- behavior `choose-organization` only on: `cloud-web`, `self-host-web`
+- behavior `cancel` refuses: Cancel does not connect the client.
+- behavior `cancel` proof: The client stays unauthorized and no connection is added.
+- behavior `failed-request` fails: A request that cannot be loaded or completed says so and to start again from your MCP client.
+- behavior `failed-request` proof: No connection is added.
+
+## connections.connect-assistant
+
+- title: Connect an assistant
+- summary: Step-by-step setup for adding Executor to an assistant such as Claude, ChatGPT, Claude Code, Codex, OpenCode, Devin, Grok or Muse, or any MCP client.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`
+- reach `local-web` 1: Sidebar › Connections › Connect an assistant › Choose your assistant
+- reach `local-web` 1 web-route: `/connections`
+- reach `local-web` 1 http: `GET /dashboard/api/mcp-installation`
+- reach `cloud-web` 1: Sidebar › Connections › Connect an assistant › Choose your assistant
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/connect`
+- reach `self-host-web` 1: Sidebar › Connections › Connect an assistant › Choose your assistant
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/connect`
+- behavior `per-assistant-steps` works: Choosing an assistant shows its own setup: an MCP URL to add as a connector, a terminal command, a plugin to install, or a message to send.
+- behavior `per-assistant-steps` proof: Following the steps makes the assistant appear under Connected agents.
+- behavior `copy-setup` works: Copy MCP URL, Copy command and Copy assistant setup copy the values the assistant needs.
+- behavior `copy-setup` proof: The copied MCP URL is this server's MCP address.
+- behavior `custom-client` works: Other shows how to add Executor as a custom MCP server over HTTP in any client.
+- behavior `custom-client` proof: A client configured that way can list Executor's tools.
+- behavior `server-not-running` fails: When the local server is not running, the page says to start it with executor or executor service start.
+- behavior `server-not-running` proof: The steps work once the server runs.
+- behavior `server-not-running` only on: `local-web`
+
+## connections.legacy-urls
+
+- title: Executor v1 MCP URLs
+- summary: MCP clients set up with an Executor v1 URL keep working after signing in again to the organization the URL names.
+- surfaces: `cloud-web`
+- reach `cloud-web` 1: A client using a v1 MCP URL signs in › Connect to Executor › Organization: the one this Executor v1 URL names
+- reach `cloud-web` 1 web-route: `/mcp/authorize`
+- reach `cloud-web` 1 http: `GET /.well-known/oauth-protected-resource/:selector/mcp`
+- reach `cloud-web` 1 http: `GET /.well-known/oauth-protected-resource/mcp/toolkits/:toolkit`
+- reach `cloud-web` 2: A client using a v1 URL reaches the edge host
+- reach `cloud-web` 2 http: `* /:selector/mcp`
+- reach `cloud-web` 2 http: `* /:selector/mcp/toolkits/:toolkit`
+- reach `cloud-web` 2 http: `* /api/auth/callback`
+- reach `cloud-web` 2 http: `* /api/auth/login`
+- reach `cloud-web` 2 http: `* /api/auth/logout`
+- reach `cloud-web` 2 http: `* /api/auth/me`
+- reach `cloud-web` 2 http: `* /mcp/toolkits/:toolkit`
+- reach `cloud-web` 2 http: `GET /.well-known/oauth-protected-resource/:selector/mcp/toolkits/:toolkit`
+- reach `cloud-web` 2 http: `GET /api/oauth/client-id-metadata.json`
+- reach `cloud-web` 2 http: `GET /api/oauth/client-id-metadata/*`
+- reach `cloud-web` 2 http: `GET /api/v1-handoff`
+- reach `cloud-web` 2 http: `GET /sign-up`
+- reach `cloud-web` 2 http: `GET /signup`
+- behavior `v1-url-connects` works: Signing in from a v1 URL connects the client to the organization that URL names.
+- behavior `v1-url-connects` proof: The client lists that organization's tools.
+- behavior `toolkit-url` works: A v1 toolkit URL gives the client your copy of that toolkit.
+- behavior `toolkit-url` proof: The consent page names the toolkit under Access.
+
+## connections.manage-connections
+
+- title: Connections
+- summary: Name the access an agent gets: which apps, which tools and events, and who can approve; see connected agents and revoke them.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`
+- reach `local-web` 1: Sidebar › Connections › New connection, or a connection
+- reach `local-web` 1 web-route: `/connections`
+- reach `local-web` 1 web-route: `/connections/$connectionId`
+- reach `local-web` 1 http: `GET /dashboard/api/mcp/connections`
+- reach `local-web` 1 http: `POST /dashboard/api/mcp/connections`
+- reach `local-web` 1 http: `POST /dashboard/api/mcp/connections/:connection/revoke`
+- reach `local-web` 1 http: `PUT /dashboard/api/mcp/connections/:connection`
+- reach `cloud-web` 1: Sidebar › Connections › New connection, or a connection
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/connect`
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/connect/$connectionId`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/mcp-connections`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/mcp-connections`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/mcp-connections/:connection/revoke`
+- reach `cloud-web` 1 http: `PUT /api/organizations/:organization/mcp-connections/:connection`
+- reach `cloud-web` 2: Sidebar › Connections › Connected agents › Revoke agent
+- reach `cloud-web` 2 http: `GET /api/organizations/:organization/mcp-agents`
+- reach `cloud-web` 2 http: `POST /api/organizations/:organization/mcp-agents/:agent/revoke`
+- reach `self-host-web` 1: Sidebar › Connections › New connection, or a connection
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/connect`
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/connect/$connectionId`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/mcp-connections`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/mcp-connections`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/mcp-connections/:connection/revoke`
+- reach `self-host-web` 1 http: `PUT /api/organizations/:organization/mcp-connections/:connection`
+- reach `self-host-web` 2: Sidebar › Connections › Connected agents › Revoke agent
+- reach `self-host-web` 2 http: `GET /api/organizations/:organization/mcp-agents`
+- reach `self-host-web` 2 http: `POST /api/organizations/:organization/mcp-agents/:agent/revoke`
+- behavior `create-connection` works: New connection with a name and Use selected apps creates a connection limited to those apps.
+- behavior `create-connection` proof: A client authorized with it finds tools only from the selected apps.
+- behavior `choose-tools` works: For each app, the connection can allow All tools, Read-only tools or Specific tools, and its events.
+- behavior `choose-tools` proof: A tool left out is not found by the client.
+- behavior `approval-permissions` works: A connection can require approval in Executor, or allow its client to approve.
+- behavior `approval-permissions` proof: A call needing approval is answered where the connection says.
+- behavior `revoke-connection` works: Revoking a connection ends the access of every client using it.
+- behavior `revoke-connection` proof: The client's next request is refused and it must sign in again.
+- behavior `revoke-agent` works: Revoke agent under Connected agents signs that agent out.
+- behavior `revoke-agent` proof: The agent is no longer listed and its next request is refused.
+- behavior `revoke-agent` only on: `cloud-web`, `self-host-web`
+- behavior `app-not-deployed` refuses: An app with no version yet cannot have individual tools chosen and says to deploy it first.
+- behavior `app-not-deployed` proof: Only All tools is available for it.
+
+## connections.stdio
+
+- title: Executor over stdio
+- summary: Serve Executor's MCP endpoint over standard input and output, with the CLI's sign-in, for clients that start a command.
+- surfaces: `cli`
+- reach `cli` 1: Add executor mcp as the command of an MCP client, such as claude mcp add executor -- executor mcp
+- reach `cli` 1 cli: `executor mcp`
+- behavior `serve-host` works: executor mcp serves the MCP tools of the host the CLI uses, signed in as the CLI.
+- behavior `serve-host` proof: The client lists skills, search, describe, call, execute and resume.
+- behavior `local-by-default` works: Without a hosted sign-in, executor mcp serves the local Executor, starting it if needed.
+- behavior `local-by-default` proof: The client finds the local apps' tools.
+- behavior `host-unreachable` fails: When the host cannot be reached, the command fails with a message instead of serving no tools.
+- behavior `host-unreachable` proof: The client reports the server failed to start.
+
+## desktop.accounts
+
+- title: Desktop accounts
+- summary: Use Executor Cloud and self-hosted servers in the desktop app beside the local Executor, switching between them from the account menu.
+- surfaces: `desktop`
+- reach `desktop` 1: Account menu › Add account › Sign in to Executor Cloud
+- reach `desktop` 1 ipc: `executor-host:account`
+- reach `desktop` 1 ipc: `executor-menu:choice`
+- reach `desktop` 2: Account menu › Add account › Self-hosted server…
+- reach `desktop` 2 ipc: `executor-host:account`
+- reach `desktop` 2 ipc: `executor-menu:choice`
+- reach `desktop` 3: Account menu › An account › Account settings, Sign out, Remove from this computer…
+- reach `desktop` 3 ipc: `executor-menu:choice`
+- behavior `sign-in-to-cloud` works: Sign in to Executor Cloud signs in through the browser and says Executor is signed in.
+- behavior `sign-in-to-cloud` proof: The account menu lists the Cloud organization, and choosing it shows its dashboard.
+- behavior `add-self-hosted` works: Self-hosted server… asks for the server's address and signs in to it.
+- behavior `add-self-hosted` proof: The account menu lists the server's organization.
+- behavior `invalid-address` refuses: An address that is not a server address asks for one such as https://executor.example.com.
+- behavior `invalid-address` proof: No sign-in starts.
+- behavior `unencrypted-server-warning` refuses: An address without encryption is warned about, since the sign-in would travel in plain text, and must be confirmed.
+- behavior `unencrypted-server-warning` proof: No account is added unless you confirm.
+- behavior `sign-in-cancelled` refuses: Declining in the browser says you didn't allow Executor to sign in.
+- behavior `sign-in-cancelled` proof: The account menu is unchanged.
+- behavior `sign-in-times-out` fails: A sign-in that is not finished in time says Signing in took too long. Try again.
+- behavior `sign-in-times-out` proof: The account menu is unchanged.
+- behavior `sign-out-and-remove` works: Sign out ends an account's sign-in; Remove from this computer… also removes it and its installed apps.
+- behavior `sign-out-and-remove` proof: A removed account is gone from the menu, and its installed apps are gone.
+- behavior `server-ended-sign-in` fails: When a hosted server ends this computer's sign-in, the account asks you to sign in again.
+- behavior `server-ended-sign-in` proof: Sign in again restores the account.
+
+## desktop.app-permissions
+
+- title: Permissions
+- summary: Choose what an installed app may do on this computer: menu-bar item, keyboard shortcuts, staying above other windows, starting at login, microphone, camera, system audio, clipboard and notifications.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `desktop`
+- reach `local-web` 1: In the desktop app › An app › Desktop › A permission
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `cloud-web` 1: In the desktop app › An app › Desktop › A permission
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1: In the desktop app › An app › Desktop › A permission
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `desktop` 1: The installed app's menu › Permissions
+- reach `desktop` 1 ipc: `executor-app:notification`
+- reach `desktop` 1 ipc: `executor-app:shortcut`
+- reach `desktop` 1 ipc: `executor-app:window-event`
+- behavior `grant-and-deny` works: Turning a permission on lets the app use it; turning it off stops it.
+- behavior `grant-and-deny` proof: A menu-bar item, shortcut or notification appears only while its permission is on.
+- behavior `shortcuts-in-use` works: The Permissions menu lists the keyboard shortcuts the app has registered under Shortcuts in use.
+- behavior `shortcuts-in-use` proof: Pressing a listed shortcut triggers the app.
+- behavior `shortcuts-in-use` only on: `desktop`
+- behavior `start-at-login` works: With Start at login on, the app opens when you sign in to the computer.
+- behavior `start-at-login` proof: After signing in to the computer again, the app's window or menu-bar item is present.
+- behavior `system-permission-needed` refuses: When the operating system blocks a permission such as the microphone, Executor offers Open System Settings.
+- behavior `system-permission-needed` proof: The app cannot use the device until it is allowed there.
+- behavior `system-permission-needed` only on: `desktop`
+- behavior `system-audio-needs-permission` refuses: A request from an app to capture system audio is refused unless its System audio permission is on.
+- behavior `system-audio-needs-permission` proof: The app receives no audio while the permission is off.
+- behavior `system-audio-needs-permission` only on: `desktop`
+
+## desktop.diagnostics
+
+- title: Diagnostics
+- summary: Open the folder of the desktop app's logs, or export them to a file to share when reporting a problem.
+- surfaces: `desktop`
+- reach `desktop` 1: Help › Show diagnostics folder
+- reach `desktop` 2: Help › Export diagnostics…
+- behavior `show-folder` works: Show diagnostics folder opens the folder in the file manager.
+- behavior `show-folder` proof: The folder holds the app's recent logs.
+- behavior `export` works: Export diagnostics… saves the logs to a chosen file and offers Show in folder.
+- behavior `export` proof: The saved file exists and holds the logs.
+- behavior `export-fails` fails: When the export cannot be written, the app says Executor could not export diagnostics.
+- behavior `export-fails` proof: No partial file is presented as a successful export.
+
+## desktop.installed-apps
+
+- title: Install as app
+- summary: Install an app that has its own page as a desktop app, with its own window, dock or taskbar entry and optional menu-bar item.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `desktop`
+- reach `local-web` 1: An app › Install as app › Open in Executor
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `cloud-web` 1: An app › Install as app › Open in Executor
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1: An app › Install as app › Open in Executor
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `desktop` 1: An app › Install as app
+- reach `desktop` 1 ipc: `executor-host:call`
+- reach `desktop` 1 ipc: `executor-host:installed`
+- reach `desktop` 2: The installed app's menu › Open, Reload, Remove from menu bar, Quit, Remove…
+- reach `desktop` 2 ipc: `executor-app:call`
+- reach `desktop` 2 ipc: `executor-app:hello`
+- reach `desktop` 3: Open an install link from a dashboard in the browser
+- behavior `install-in-desktop` works: In the desktop app, Install as app installs the app, and the app page then offers Open app and Uninstall.
+- behavior `install-in-desktop` proof: The app opens in its own window and has its own dock or taskbar entry.
+- behavior `install-from-browser` works: In a browser, Install as app offers the desktop download, or Open in Executor, which installs it in the desktop app.
+- behavior `install-from-browser` proof: The desktop app lists the app as installed and opens it.
+- behavior `install-from-browser` only on: `local-web`, `cloud-web`, `self-host-web`, `desktop`
+- behavior `link-needs-sign-in` works: An install link for a server the desktop app is not signed in to says to sign in and it opens as an app here.
+- behavior `link-needs-sign-in` proof: After signing in, the app is installed.
+- behavior `link-needs-sign-in` only on: `desktop`
+- behavior `bad-link-refused` refuses: A link that is not an install link from an Executor dashboard says Executor can't use this link.
+- behavior `bad-link-refused` proof: Nothing is installed.
+- behavior `bad-link-refused` only on: `desktop`
+- behavior `not-available` refuses: On a computer the app cannot be installed on, the page says Not available on this computer.
+- behavior `not-available` proof: No install is offered.
+- behavior `not-available` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `uninstall` works: Uninstall, or Remove… in the app's menu, removes the installed app.
+- behavior `uninstall` proof: Its window, dock entry and menu-bar item are gone, and the app itself still exists in Executor.
+- behavior `uninstall` only on: `desktop`
+
+## desktop.reset-data
+
+- title: Reset Executor data
+- summary: Start over with fresh local data, keeping a backup of the previous data.
+- surfaces: `desktop`
+- reach `desktop` 1: Help › Reset Executor data… › Reset and back up
+- behavior `reset` works: Reset and back up restarts with fresh data and says your previous data has been backed up.
+- behavior `reset` proof: The dashboard has no apps or accounts, and the backup folder holds the previous data.
+- behavior `cancel` works: Cancelling the confirmation leaves everything as it was.
+- behavior `cancel` proof: The apps and accounts are still listed.
+- behavior `reset-fails` fails: When the data cannot be moved, the app says it could not reset its data and left it in place.
+- behavior `reset-fails` proof: The apps and accounts are still listed.
+
+## desktop.run-locally
+
+- title: Run locally
+- summary: The desktop app runs Executor on this computer, with its own background server, and shows the local dashboard in its window.
+- surfaces: `desktop`
+- reach `desktop` 1: Open the Executor app
+- reach `desktop` 2: Account menu › Add account › Run locally
+- behavior `starts-local-server` works: Opening the app starts the local server and shows the local dashboard.
+- behavior `starts-local-server` proof: The window shows the Apps page, and File › Open in browser opens the same dashboard.
+- behavior `keeps-data-on-update` works: Data from an earlier version is carried over when the app starts.
+- behavior `keeps-data-on-update` proof: Apps and accounts from before the update are listed.
+- behavior `data-in-use` fails: When another Executor process uses the data directory, the app says to quit it and try again, and that your data has not been changed.
+- behavior `data-in-use` proof: No data is moved or replaced.
+- behavior `keychain-denied` fails: When access to the system keychain is denied, the app says to restart and choose Allow, and that your data has not been changed.
+- behavior `keychain-denied` proof: After allowing access, the dashboard loads with the same data.
+
+## desktop.updates
+
+- title: Updates
+- summary: The desktop app checks for new versions, downloads them, and installs them when you restart.
+- surfaces: `local-web`, `desktop`
+- reach `local-web` 1: In the desktop app › Sidebar notice › Restart to update
+- reach `local-web` 1 web-route: `/`
+- reach `desktop` 1: Updates › Check for updates…
+- reach `desktop` 2: Updates › Restart to update
+- behavior `up-to-date` works: Check for updates… says Executor 2 is up to date when no newer version exists.
+- behavior `up-to-date` proof: The version shown in the sidebar is unchanged.
+- behavior `up-to-date` only on: `desktop`
+- behavior `update-ready` works: When an update has downloaded, Restart to update with its version appears in the menu and the dashboard.
+- behavior `update-ready` proof: After restarting, the sidebar shows the new version and the data is unchanged.
+- behavior `update-fails` fails: An update that cannot be completed says so, and that your installed version and data are unchanged.
+- behavior `update-fails` proof: The sidebar shows the previous version.
+- behavior `update-fails` only on: `desktop`
+- behavior `manual-install-only` refuses: Where updates cannot install themselves, the app says updates are installed from the download page.
+- behavior `manual-install-only` proof: No restart to update is offered.
+- behavior `manual-install-only` only on: `desktop`
+
+## install.agent-readable-site
+
+- title: Pages for agents
+- summary: Plain-text versions of the website that an agent reads, including a setup prompt a person pastes into their agent to start using Executor.
+- surfaces: `marketing`
+- reach `marketing` 1: Copy the setup prompt from the website › Paste it into an agent
+- reach `marketing` 1 web-route: `/setup-prompt.md`
+- reach `marketing` 1 http: `GET /setup-prompt.md`
+- reach `marketing` 2: An agent reads the website
+- reach `marketing` 2 web-route: `/index.md`
+- reach `marketing` 2 web-route: `/llms.txt`
+- reach `marketing` 2 web-route: `/pricing.md`
+- reach `marketing` 2 http: `GET /index.md`
+- reach `marketing` 2 http: `GET /llms.txt`
+- reach `marketing` 2 http: `GET /pricing.md`
+- behavior `setup-prompt` works: The setup prompt asks the agent to help the person sign in, connect Executor over MCP, and build a first app without asking for credentials in chat.
+- behavior `setup-prompt` proof: An agent that follows it reaches the sign-in page and then lists Executor's tools.
+- behavior `llms-index` works: llms.txt describes Executor in plain text and links to the documentation and the other plain-text pages.
+- behavior `llms-index` proof: Each page it links to answers with Markdown rather than HTML.
+- behavior `pricing-text` works: pricing.md lists the same plans and prices as the pricing page.
+- behavior `pricing-text` proof: A change to a plan on the pricing page appears in pricing.md.
+
+## install.install-cli
+
+- title: Install the CLI
+- summary: Install the executor command with one line in a terminal, on macOS, Linux or Windows.
+- surfaces: `docs`
+- reach `docs` 1: Docs › Run the install command it shows: curl -fsSL with install.sh piped to sh
+- reach `docs` 1 web-route: `/docs/install.sh`
+- reach `docs` 2: Docs › On Windows, run the PowerShell command with install.ps1
+- reach `docs` 2 web-route: `/docs/install.ps1`
+- behavior `one-line-install` works: The install command downloads the newest release and puts executor on the path.
+- behavior `one-line-install` proof: executor --version prints the installed version in a new terminal.
+- behavior `chosen-version` works: Passing a version to the install script installs that release instead of the newest.
+- behavior `chosen-version` proof: executor --version prints the chosen version.
+- behavior `unsupported-system-refused` refuses: On a system Executor has no build for, such as a musl Linux like Alpine, the script stops and says why.
+- behavior `unsupported-system-refused` proof: executor is not installed afterwards.
+- behavior `failed-download-stops` fails: When the release cannot be read or downloaded, the script stops with a message saying what failed.
+- behavior `failed-download-stops` proof: The previously installed version, if any, still runs.
+
+## install.self-host-update
+
+- title: Update available
+- summary: A self-hosted Executor tells its users when a newer release exists and how to update the server.
+- surfaces: `self-host-web`
+- reach `self-host-web` 1: Any dashboard page › Update available › How to update
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps`
+- reach `self-host-web` 1 http: `GET /api/self-host/update`
+- behavior `notice-when-newer` works: When a newer release exists, the dashboard shows Update available.
+- behavior `notice-when-newer` proof: The notice names the newer version and is absent when the server runs the newest.
+- behavior `update-steps` works: How to update lists the steps: stop the container, back up its data volume, pull the new image, and start it again.
+- behavior `update-steps` proof: After following the steps the notice is gone.
+
+## install.upgrade
+
+- title: Upgrade Executor
+- summary: Install the newest release, or a chosen one, over the current CLI installation, and switch back if needed.
+- surfaces: `cli`
+- reach `cli` 1: Run executor upgrade, optionally with a version, --method, --yes or --rollback
+- reach `cli` 1 cli: `executor upgrade`
+- behavior `upgrade-to-newest` works: executor upgrade installs the newest release on the installation's channel.
+- behavior `upgrade-to-newest` proof: executor --version prints the new version.
+- behavior `upgrade-to-version` works: executor upgrade with a version installs exactly that release.
+- behavior `upgrade-to-version` proof: executor --version prints the requested version.
+- behavior `rollback-standalone` works: executor upgrade --rollback switches a standalone install back to the version it ran before.
+- behavior `rollback-standalone` proof: executor --version prints the previous version.
+- behavior `downgrade-needs-confirmation` refuses: Downgrading without a terminal and without --yes is refused.
+- behavior `downgrade-needs-confirmation` proof: executor --version still prints the version from before the command.
+- behavior `unknown-release-refused` refuses: Asking for a release that does not exist is refused with a message naming it.
+- behavior `unknown-release-refused` proof: The installed version is unchanged.
+- behavior `outdated-cli-notice` works: When a command fails and a newer CLI release exists, the error says so.
+- behavior `outdated-cli-notice` proof: The failure output includes the newer version to upgrade to.
+
+## local.background-server
+
+- title: Background server
+- summary: Start, stop, inspect and configure the background Executor that local clients, agents and the dashboard share.
+- surfaces: `desktop`, `cli`
+- reach `desktop` 1: File › Server port…
+- reach `cli` 1: Run executor service start, stop, restart or status
+- reach `cli` 1 cli: `executor service`
+- reach `cli` 1 cli: `executor service restart`
+- reach `cli` 1 cli: `executor service start`
+- reach `cli` 1 cli: `executor service status`
+- reach `cli` 1 cli: `executor service stop`
+- reach `cli` 2: Run executor service get, set or unset with a setting: port, env or disabled
+- reach `cli` 2 cli: `executor service get`
+- reach `cli` 2 cli: `executor service set`
+- reach `cli` 2 cli: `executor service unset`
+- reach `cli` 3: Run executor serve to run in the foreground without opening a browser
+- reach `cli` 3 cli: `executor serve`
+- behavior `start-prints-url` works: executor service start starts the background server, or confirms that it runs, and prints its URL.
+- behavior `start-prints-url` proof: executor service status then prints the same URL, the version and the process.
+- behavior `start-prints-url` only on: `cli`
+- behavior `stop-and-restart` works: executor service stop stops the background server and restart starts it again.
+- behavior `stop-and-restart` proof: executor service status prints stopped after stop, and a URL again after restart.
+- behavior `stop-and-restart` only on: `cli`
+- behavior `setting-change-restarts` works: Setting or removing port, env or disabled stops the background server so that it restarts with the change.
+- behavior `setting-change-restarts` proof: executor service get prints the new value, and the next start listens on the new port.
+- behavior `setting-change-restarts` only on: `cli`
+- behavior `invalid-setting-is-refused` refuses: An unknown setting name or an invalid value is refused with a message naming the problem.
+- behavior `invalid-setting-is-refused` proof: executor service get still prints the previous settings.
+- behavior `invalid-setting-is-refused` only on: `cli`
+- behavior `serve-in-foreground` works: executor serve runs Executor in the terminal without opening a browser until it is stopped.
+- behavior `serve-in-foreground` proof: The dashboard and the MCP endpoint answer while the command runs, and stop when it ends.
+- behavior `serve-in-foreground` only on: `cli`
+- behavior `desktop-changes-port` works: File › Server port… in the desktop app changes the port the local server listens on.
+- behavior `desktop-changes-port` proof: After the change, File › Open in browser opens the dashboard on the new port.
+- behavior `desktop-changes-port` only on: `desktop`
+
+## local.open-dashboard
+
+- title: Open Executor locally
+- summary: Start the Executor that runs on your computer and open its dashboard in a browser that is connected to it.
+- surfaces: `local-web`, `local-api`, `desktop`, `cli`
+- reach `local-web` 1: Open the connection link that the CLI or the desktop app gives you › Dashboard
+- reach `local-web` 1 web-route: `/`
+- reach `local-web` 1 http: `DELETE /auth/session`
+- reach `local-web` 1 http: `GET /auth/session`
+- reach `local-web` 1 http: `POST /auth/exchange`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `POST /auth/pair`
+- reach `desktop` 1: File › Open in browser
+- reach `cli` 1: Run executor
+- reach `cli` 1 cli: `executor`
+- reach `cli` 2: Run executor service pair › Open the printed link
+- reach `cli` 2 cli: `executor service pair`
+- behavior `cli-opens-dashboard` works: Running executor starts the background Executor, or joins the one already running, and opens the dashboard in a browser.
+- behavior `cli-opens-dashboard` proof: The browser shows the Apps page of the local dashboard, with no connection prompt.
+- behavior `cli-opens-dashboard` only on: `cli`, `local-web`
+- behavior `pair-link-connects-browser` works: Opening the link that executor service pair prints connects that browser to the running Executor.
+- behavior `pair-link-connects-browser` proof: The dashboard loads in the browser, and reloading it stays signed in.
+- behavior `pair-link-connects-browser` only on: `cli`, `local-web`
+- behavior `desktop-opens-browser` works: File › Open in browser opens the dashboard of the desktop app's Executor in the default browser.
+- behavior `desktop-opens-browser` proof: The browser shows the same apps as the desktop window.
+- behavior `desktop-opens-browser` only on: `desktop`, `local-web`
+- behavior `unconnected-browser-is-told-how` refuses: A browser that is not connected sees Open Executor locally, with the desktop menu item and the CLI pair command to use.
+- behavior `unconnected-browser-is-told-how` proof: No app or account appears until the browser is connected.
+- behavior `unconnected-browser-is-told-how` only on: `local-web`
+- behavior `used-link-is-refused` refuses: Opening a connection link a second time says that it has expired or was already used.
+- behavior `used-link-is-refused` proof: The browser stays disconnected and shows how to get a new link.
+- behavior `used-link-is-refused` only on: `local-web`
+- behavior `server-down-offers-retry` fails: When the local server is not running, the page says Server unavailable and offers Retry.
+- behavior `server-down-offers-retry` proof: Retry succeeds once the server is started again.
+- behavior `server-down-offers-retry` only on: `local-web`
+- behavior `pair-without-server-is-refused` refuses: executor service pair with no background Executor running says that none is running, how to start one, and that nothing was changed.
+- behavior `pair-without-server-is-refused` proof: The command exits with a failure and no link is printed.
+- behavior `pair-without-server-is-refused` only on: `cli`
+- behavior `api-pair` works: With the API key, the pairing endpoint returns a one-time address that opens a connected dashboard.
+- behavior `api-pair` proof: Opening the address signs the browser in to the dashboard.
+- behavior `api-pair` only on: `local-api`
+
+## local.owner-migration
+
+- title: Records of other owners
+- summary: After an upgrade, the local dashboard tells you when records saved under another owner are waiting to move, or could not move, and how to finish.
+- unsure: It appears only on installations upgraded from older versions, so it may be an upgrade notice rather than a feature.
+- surfaces: `local-web`
+- reach `local-web` 1: Any dashboard page › Banner at the top
+- reach `local-web` 1 web-route: `/`
+- reach `local-web` 1 http: `GET /dashboard/api/owner-migration`
+- behavior `waiting-records-explained` works: The banner says that records of other owners wait to move, and says to restart Executor to move them.
+- behavior `waiting-records-explained` proof: After a restart with nothing left to move, the banner is gone.
+- behavior `failed-move-reported` fails: When records could not move, the banner lists each one, such as an OAuth client or a pending approval, with what to do about it.
+- behavior `failed-move-reported` proof: The banner stays, listing the same records, until each is resolved.
+
+## local.rotate-api-key
+
+- title: Rotate local API key
+- summary: Replace the API key that local clients use to reach the Executor on this computer.
+- surfaces: `desktop`, `cli`
+- reach `desktop` 1: File › Rotate local API key…
+- reach `cli` 1: Run executor service rotate-key › Run executor service restart
+- reach `cli` 1 cli: `executor service rotate-key`
+- behavior `rotate-then-restart` works: The command saves a new key and says to restart the server and update clients that used the previous key.
+- behavior `rotate-then-restart` proof: After a restart, a client using the old key is refused and one using the new key is served.
+- behavior `rotate-then-restart` only on: `cli`
+- behavior `desktop-rotates` works: The desktop menu item replaces the key and restarts the local server.
+- behavior `desktop-rotates` proof: Clients configured with the old key are refused afterwards.
+- behavior `desktop-rotates` only on: `desktop`
+- behavior `server-that-will-not-stop` fails: When the background server does not stop, the desktop app says so and that the API key was not changed.
+- behavior `server-that-will-not-stop` proof: Clients using the existing key keep working.
+- behavior `server-that-will-not-stop` only on: `desktop`
+
+## organizations.create-organization
+
+- title: Create your team
+- summary: Create a new organization, with a name and an icon, that keeps your apps, accounts and access together.
+- surfaces: `cloud-web`
+- reach `cloud-web` 1: Sign in for the first time › Create your team
+- reach `cloud-web` 1 web-route: `/create`
+- reach `cloud-web` 1 http: `GET /api/onboarding/icons/:owner/:key`
+- reach `cloud-web` 1 http: `POST /api/onboarding/create`
+- reach `cloud-web` 1 http: `POST /api/onboarding/prepare`
+- reach `cloud-web` 2: Organization switcher › Create organization
+- reach `cloud-web` 2 web-route: `/create`
+- reach `cloud-web` 2 http: `POST /api/onboarding/create`
+- behavior `create-with-name` works: Entering a team name, and optionally an icon, creates the organization and opens its setup.
+- behavior `create-with-name` proof: The organization switcher lists the new organization, and its URL uses the new handle.
+- behavior `invalid-details-refused` refuses: An empty or invalid team name is refused with a message beside the field.
+- behavior `invalid-details-refused` proof: No organization is added to the switcher.
+- behavior `preparing-fails-with-retry` fails: When the team details cannot be prepared, the page says so and offers Try again.
+- behavior `preparing-fails-with-retry` proof: Try again continues to the same form without creating a duplicate organization.
+
+## organizations.delete-organization
+
+- title: Delete organization
+- summary: An owner deletes the organization and everything it owns.
+- surfaces: `cloud-web`
+- reach `cloud-web` 1: Sidebar › Settings › Delete organization › Confirm organization URL
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/organization`
+- reach `cloud-web` 1 http: `DELETE /api/organizations/:organization`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/removal`
+- behavior `delete-after-confirming-url` works: Typing the organization URL to confirm deletes the organization, after a warning that this cannot be undone.
+- behavior `delete-after-confirming-url` proof: The organization is gone from the switcher, and its address says it does not exist or you do not have access.
+- behavior `only-owner` refuses: Someone who is not an owner is told that only an organization owner can delete the organization.
+- behavior `only-owner` proof: The organization and its apps remain.
+
+## organizations.groups
+
+- title: Groups
+- summary: Named sets of organization members that apps and OAuth clients can be shared with; accounts are never shared.
+- surfaces: `cloud-web`, `self-host-web`
+- reach `cloud-web` 1: Sidebar › Groups › Create group
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/groups`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/groups`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/groups`
+- reach `cloud-web` 2: Sidebar › Groups › A group › Add members, Edit group, Delete group
+- reach `cloud-web` 2 web-route: `/org/$organizationSlug/groups/$groupId`
+- reach `cloud-web` 2 http: `DELETE /api/organizations/:organization/groups/:group`
+- reach `cloud-web` 2 http: `GET /api/organizations/:organization/groups/:group`
+- reach `cloud-web` 2 http: `PATCH /api/organizations/:organization/groups/:group`
+- reach `self-host-web` 1: Sidebar › Groups › Create group
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/groups`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/groups`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/groups`
+- reach `self-host-web` 2: Sidebar › Groups › A group › Add members, Edit group, Delete group
+- reach `self-host-web` 2 web-route: `/org/$organizationSlug/groups/$groupId`
+- reach `self-host-web` 2 http: `DELETE /api/organizations/:organization/groups/:group`
+- reach `self-host-web` 2 http: `GET /api/organizations/:organization/groups/:group`
+- reach `self-host-web` 2 http: `PATCH /api/organizations/:organization/groups/:group`
+- behavior `create-group` works: Create group with a name adds a group with no members.
+- behavior `create-group` proof: The group is listed on the Groups page and can be chosen when sharing an app.
+- behavior `add-members` works: Add members chooses from existing organization members.
+- behavior `add-members` proof: The group page lists the added members, and they can use apps shared with the group.
+- behavior `group-apps` works: A group's page lists the apps shared with it that are available to you.
+- behavior `group-apps` proof: An app shared with the group appears there, with Browse apps when there are none.
+- behavior `delete-group` works: Delete group removes the group; organization members and apps are kept.
+- behavior `delete-group` proof: Members of the deleted group lose access to apps shared only with it, and remain in the organization.
+- behavior `only-admins-create` refuses: Members who are not owners or admins are told that only organization owners and admins can create groups.
+- behavior `only-admins-create` proof: No group is created.
+
+## organizations.join-organization
+
+- title: Join an organization
+- summary: Accept an invitation link and become a member of the organization it names.
+- surfaces: `cloud-web`, `self-host-web`
+- reach `cloud-web` 1: Open the invitation link › Join an organization › Continue
+- reach `cloud-web` 1 web-route: `/invite`
+- reach `cloud-web` 1 http: `* /api/auth/*`
+- reach `self-host-web` 1: Open the invitation link › Join an organization › Continue
+- reach `self-host-web` 1 web-route: `/invite`
+- reach `self-host-web` 1 http: `* /api/auth/*`
+- reach `self-host-web` 2: Open the invitation link › Join Executor › Join with this invitation
+- reach `self-host-web` 2 web-route: `/login`
+- behavior `accept` works: Continuing from an invitation link joins its organization.
+- behavior `accept` proof: The organization appears in the organization switcher and its Apps page opens.
+- behavior `new-person-registers` works: On a self-hosted server, someone without an account creates one with a name, email and password while joining.
+- behavior `new-person-registers` proof: They can sign in again with that password and see the organization.
+- behavior `new-person-registers` only on: `self-host-web`
+- behavior `already-member` refuses: Opening an invitation for an organization you are in says You're already in this organization.
+- behavior `already-member` proof: Your role in the organization is unchanged.
+- behavior `incomplete-link` refuses: An incomplete invitation link says so and asks for a new link.
+- behavior `incomplete-link` proof: No organization is joined.
+
+## organizations.members
+
+- title: Members
+- summary: See the organization's members and their roles, invite people with a link, and remove members.
+- surfaces: `cloud-web`, `self-host-web`
+- reach `cloud-web` 1: Sidebar › Settings › Members › Add member
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/organization`
+- reach `cloud-web` 1 http: `* /api/auth/*`
+- reach `cloud-web` 2: Sidebar › Settings › Members › Member limit reached
+- reach `cloud-web` 2 http: `GET /api/organizations/:organization/billing/member-limit`
+- reach `self-host-web` 1: Sidebar › Settings › Members › Add member
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/organization`
+- reach `self-host-web` 1 http: `* /api/auth/*`
+- behavior `invite-by-link` works: Add member creates an invitation link for a chosen role, Member or Admin.
+- behavior `invite-by-link` proof: The invitation is listed as pending until someone accepts it.
+- behavior `revoke-invitation` works: Revoke invitation cancels a pending invitation.
+- behavior `revoke-invitation` proof: Opening the revoked link no longer joins the organization.
+- behavior `remove-member` works: Remove member takes a member out of the organization.
+- behavior `remove-member` proof: The member is no longer listed and can no longer open the organization.
+- behavior `member-limit` refuses: When the plan's member limit is reached, adding members is blocked with Member limit reached.
+- behavior `member-limit` proof: No new invitation is created until the plan changes.
+- behavior `member-limit` only on: `cloud-web`
+- behavior `members-unavailable` fails: When members cannot be loaded, the section says Members unavailable and offers Try again.
+- behavior `members-unavailable` proof: No member list is shown in place of the error.
+
+## organizations.organization-settings
+
+- title: Organization settings
+- summary: Change the organization's name, the handle in its URL, and its icon.
+- surfaces: `cloud-web`, `self-host-web`
+- reach `cloud-web` 1: Sidebar › Settings › Organization name, Organization URL, Organization icon
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/organization`
+- reach `cloud-web` 1 http: `* /api/auth/*`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/icons/:key`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/icon`
+- reach `self-host-web` 1: Sidebar › Settings › Organization name, Organization URL, Organization icon
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/organization`
+- reach `self-host-web` 1 http: `* /api/auth/*`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/icons/:key`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/icon`
+- behavior `rename` works: Saving a new organization name shows Saved.
+- behavior `rename` proof: The organization switcher shows the new name after a reload.
+- behavior `change-url` works: Changing the organization URL replaces the organization's address.
+- behavior `change-url` proof: Pages load under the new handle after the change.
+- behavior `invalid-handle-refused` refuses: A handle with characters other than lowercase letters, numbers and hyphens is refused.
+- behavior `invalid-handle-refused` proof: The organization's address does not change.
+- behavior `upload-icon` works: Uploading an image sets the organization icon, and Remove icon clears it.
+- behavior `upload-icon` proof: The organization menu shows the new icon after a reload.
+
+## organizations.setup
+
+- title: Set up your organization
+- summary: A first-run guide for a new organization: connect your assistant, connect your accounts, and send a first prompt.
+- surfaces: `cloud-web`, `self-host-web`
+- reach `cloud-web` 1: After creating a team › Setup
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/setup`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/setup`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/setup/gate`
+- reach `cloud-web` 2: Setup › Connect your assistant › Add the MCP server › Send your first prompt
+- reach `cloud-web` 2 web-route: `/org/$organizationSlug/setup/assistant`
+- reach `cloud-web` 2 http: `GET /api/organizations/:organization/mcp-connections`
+- reach `cloud-web` 3: Setup › Next: connect accounts › Connect your accounts
+- reach `cloud-web` 3 web-route: `/org/$organizationSlug/setup/accounts`
+- reach `cloud-web` 3 http: `GET /api/organizations/:organization/inventory`
+- reach `self-host-web` 1: Setup › Connect your assistant › Add the MCP server › Send your first prompt
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/setup/assistant`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/mcp-connections`
+- reach `self-host-web` 2: Setup › Next: connect accounts › Connect your accounts
+- reach `self-host-web` 2 web-route: `/org/$organizationSlug/setup/accounts`
+- reach `self-host-web` 2 http: `GET /api/organizations/:organization/inventory`
+- reach `self-host-web` 3: After setting up Executor › Setup
+- reach `self-host-web` 3 web-route: `/org/$organizationSlug/setup`
+- behavior `assistant-connected` works: After the assistant adds the MCP server, the page says Executor is connected and offers the first prompt to send.
+- behavior `assistant-connected` proof: The connection appears on the Connections page.
+- behavior `connect-accounts-per-app` works: Connect your accounts lists the organization's apps with the accounts each one needs.
+- behavior `connect-accounts-per-app` proof: An account connected here appears on the Accounts page and on the app's Accounts tab.
+- behavior `connection-check-fails` fails: When the connection cannot be checked, the page says Couldn't check the connection and offers Try again.
+- behavior `connection-check-fails` proof: The setup step stays open until the check succeeds.
+- behavior `open-dashboard` works: Open dashboard leaves the guide for the organization's Apps page.
+- behavior `open-dashboard` proof: The Apps page of the new organization loads.
+
+## organizations.switch-organization
+
+- title: Switch organization
+- summary: Move between the organizations you belong to; each organization's pages carry it in the address.
+- surfaces: `cloud-web`, `self-host-web`
+- reach `cloud-web` 1: Sidebar › Organization switcher › Choose organization
+- reach `cloud-web` 1 web-route: `/`
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/access`
+- reach `cloud-web` 1 http: `GET /api/viewer`
+- reach `cloud-web` 2: Switch organization
+- reach `cloud-web` 2 http: `GET /api/auth/organization/list`
+- reach `self-host-web` 1: Sidebar › Organization switcher › Choose organization
+- reach `self-host-web` 1 web-route: `/`
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/access`
+- reach `self-host-web` 1 http: `GET /api/viewer`
+- behavior `switch` works: Choosing another organization opens its Apps page.
+- behavior `switch` proof: The address names the chosen organization and its apps are listed.
+- behavior `no-access` refuses: Opening an organization that does not exist, or that you are not a member of, says that it does not exist or you do not have access.
+- behavior `no-access` proof: None of that organization's apps or accounts are shown.
+- behavior `no-organization-on-instance` refuses: On a self-hosted server, an account with no organization is told it has no access to this instance and to contact an administrator.
+- behavior `no-organization-on-instance` proof: No dashboard page loads for that account.
+- behavior `no-organization-on-instance` only on: `self-host-web`
+
+## profile.delete-account
+
+- title: Delete account
+- summary: Delete your Executor account permanently, after seeing what happens to each of your organizations.
+- surfaces: `cloud-web`
+- reach `cloud-web` 1: Account menu › Account settings › Profile › Delete account › Confirm your email
+- reach `cloud-web` 1 web-route: `/account/profile`
+- reach `cloud-web` 1 http: `DELETE /api/user`
+- reach `cloud-web` 1 http: `GET /api/user/removal`
+- behavior `preview-effects` works: The dialog lists each organization and whether it is deleted with you or you leave it and your personal accounts there are deleted.
+- behavior `preview-effects` proof: The list matches your organizations and roles.
+- behavior `delete-after-confirming-email` works: Typing your email to confirm deletes the account and signs you out everywhere.
+- behavior `delete-after-confirming-email` proof: Every browser that was signed in as you shows the sign-in page.
+- behavior `sole-owner-blocks` refuses: When you are the only owner of an organization with other members, you are told to delete that organization first.
+- behavior `sole-owner-blocks` proof: The account still exists.
+- behavior `preview-fails` fails: When the effects cannot be checked, the dialog says so and the account cannot be deleted.
+- behavior `preview-fails` proof: The account still exists.
+
+## profile.email-preferences
+
+- title: Unsubscribe
+- summary: Stop optional emails from Executor from the link in an email.
+- surfaces: `cloud-web`
+- reach `cloud-web` 1: Open the unsubscribe link in an Executor email › Unsubscribe
+- reach `cloud-web` 1 web-route: `/email/unsubscribe`
+- reach `cloud-web` 1 http: `* /api/email/unsubscribe`
+- behavior `unsubscribe` works: Unsubscribe from a valid link says You're unsubscribed.
+- behavior `unsubscribe` proof: No further optional emails are sent to that address.
+- behavior `invalid-link` refuses: An invalid link says This link is not valid and how to get help.
+- behavior `invalid-link` proof: The email preference is unchanged.
+- behavior `save-fails` fails: When the preference cannot be saved, the page says so and to try again.
+- behavior `save-fails` proof: The page does not claim the address is unsubscribed.
+
+## profile.passkeys
+
+- title: Passkeys
+- summary: Add passkeys so that you can sign in with your fingerprint, face or password manager instead of email codes.
+- surfaces: `cloud-web`
+- reach `cloud-web` 1: Account menu › Account settings › Security › Add passkey
+- reach `cloud-web` 1 web-route: `/account/security`
+- reach `cloud-web` 1 http: `* /api/auth/*`
+- reach `cloud-web` 2: After signing in › Create a passkey
+- reach `cloud-web` 2 http: `* /api/auth/*`
+- behavior `add-passkey` works: Add passkey saves a passkey from the device.
+- behavior `add-passkey` proof: The passkey is listed, and Sign in with a passkey works on the next sign-in.
+- behavior `enrollment-prompt` works: After signing in, Executor offers Create a passkey, which can be skipped with Not now.
+- behavior `enrollment-prompt` proof: Not now continues to the dashboard without adding a passkey.
+- behavior `enrollment-fails` fails: When the device does not finish, the prompt says the passkey was not added and to try again or choose Not now.
+- behavior `enrollment-fails` proof: No passkey is listed.
+
+## profile.profile
+
+- title: Profile
+- summary: See and change your name, see your sign-in email, and list the organizations you belong to.
+- surfaces: `cloud-web`, `self-host-web`
+- reach `cloud-web` 1: Account menu › Account settings › Profile
+- reach `cloud-web` 1 web-route: `/account`
+- reach `cloud-web` 1 web-route: `/account/profile`
+- reach `cloud-web` 1 http: `* /api/auth/*`
+- reach `cloud-web` 1 http: `GET /api/viewer`
+- reach `self-host-web` 1: Account menu › Account settings › Profile
+- reach `self-host-web` 1 web-route: `/account`
+- reach `self-host-web` 1 web-route: `/account/profile`
+- reach `self-host-web` 1 http: `* /api/auth/*`
+- reach `self-host-web` 1 http: `GET /api/viewer`
+- behavior `change-name` works: Saving a new name shows Saved; the name is shown to members of your organizations.
+- behavior `change-name` proof: The account menu shows the new name after a reload.
+- behavior `organizations-listed` works: Your organizations lists every organization you belong to, with Create one when there are none.
+- behavior `organizations-listed` proof: Each listed organization opens from the switcher.
+- behavior `organizations-unavailable` fails: When the organizations cannot be loaded, the page says Could not load your organizations and offers Retry.
+- behavior `organizations-unavailable` proof: The profile fields stay usable.
+
+## profile.sessions
+
+- title: Active sessions
+- summary: See the browsers and clients signed in as you, and sign them out.
+- surfaces: `cloud-web`, `self-host-web`
+- reach `cloud-web` 1: Account menu › Account settings › Security › Active sessions
+- reach `cloud-web` 1 web-route: `/account/security`
+- reach `cloud-web` 1 http: `* /api/auth/*`
+- reach `self-host-web` 1: Account menu › Account settings › Security › Active sessions
+- reach `self-host-web` 1 web-route: `/account/security`
+- reach `self-host-web` 1 http: `* /api/auth/*`
+- behavior `list-sessions` works: Active sessions lists each browser and client signed in as you, marking This browser.
+- behavior `list-sessions` proof: Signing in from a second browser adds a row.
+- behavior `sign-out-session` works: Sign out on a session, or Sign out other sessions, ends those sessions.
+- behavior `sign-out-session` proof: The signed-out browser shows the sign-in page on its next request; personal access tokens keep working.
+- behavior `sessions-unavailable` fails: When sessions cannot be loaded, the page says Could not load your sessions and offers Retry.
+- behavior `sessions-unavailable` proof: No session is signed out by the failure.
+
+## profile.tokens
+
+- title: Tokens
+- summary: Create and revoke personal access tokens that act with your permissions in one organization, for clients that cannot sign in.
+- surfaces: `cloud-web`, `self-host-web`
+- reach `cloud-web` 1: Account menu › Account settings › Tokens › Create token
+- reach `cloud-web` 1 web-route: `/account/tokens`
+- reach `cloud-web` 1 http: `* /api/auth/*`
+- reach `cloud-web` 2: Connections › Manage tokens
+- reach `cloud-web` 2 web-route: `/account/tokens`
+- reach `cloud-web` 3: Open an organization's api-keys address
+- reach `cloud-web` 3 web-route: `/org/$organizationSlug/api-keys`
+- reach `self-host-web` 1: Account menu › Account settings › Tokens › Create token
+- reach `self-host-web` 1 web-route: `/account/tokens`
+- reach `self-host-web` 1 http: `* /api/auth/*`
+- reach `self-host-web` 2: Connections › Manage tokens
+- reach `self-host-web` 2 web-route: `/account/tokens`
+- reach `self-host-web` 3: Open an organization's api-keys address
+- reach `self-host-web` 3 web-route: `/org/$organizationSlug/api-keys`
+- behavior `create-token` works: Create token with a name, an organization and an optional expiry shows the token once under Save your token.
+- behavior `create-token` proof: The token is listed under Your tokens, and a request using it is accepted in that organization.
+- behavior `revoke-token` works: Revoke token removes a token.
+- behavior `revoke-token` proof: Requests using the revoked token are refused.
+- behavior `invalid-expiry-refused` refuses: An expiry in the past is refused with a message to choose an expiry in the future.
+- behavior `invalid-expiry-refused` proof: No token is created.
+- behavior `app-token-marked` works: A token created automatically for the Executor app is marked In use by the Executor app.
+- behavior `app-token-marked` proof: The row is labelled as such in the token list.
+- behavior `old-address-redirects` works: The organization's former API keys address opens Tokens for that organization.
+- behavior `old-address-redirects` proof: The address changes to the Tokens page.
+
+## publishing.app-directory
+
+- title: App directory
+- summary: Browse and search published apps on the public website, and read each one's published source.
+- surfaces: `marketing`
+- reach `marketing` 1: Website › Apps › Search apps… › A published app at /apps/scope/name › Published source
+- reach `marketing` 1 web-route: `/apps`
+- reach `marketing` 1 web-route: `/apps/detail`
+- reach `marketing` 1 http: `GET /api/registry/apps`
+- reach `marketing` 1 http: `GET /api/registry/file`
+- reach `marketing` 1 http: `GET /api/registry/source`
+- behavior `browse` works: The directory lists published apps, and Search apps narrows them.
+- behavior `browse` proof: A newly published app appears in the list.
+- behavior `read-source` works: A published app's page lists its source files and shows a chosen file.
+- behavior `read-source` proof: The files match the published commit.
+- behavior `copy-link` works: Copy link copies the address of a published app's page.
+- behavior `copy-link` proof: Opening the copied address shows the same app.
+- behavior `unpublished-app` refuses: The page of an unpublished or unknown app says App not found and links back to Apps.
+- behavior `unpublished-app` proof: No source files are shown.
+
+## publishing.install-published
+
+- title: Install a published app
+- summary: Install a published app as a new, independently owned app with its own source history, accounts and data.
+- surfaces: `local-api`, `cli`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `GET /v1/registry/apps`
+- reach `local-api` 1 http: `GET /v1/registry/file`
+- reach `local-api` 1 http: `GET /v1/registry/source`
+- reach `cli` 1: Run executor apps catalog
+- reach `cli` 1 cli: `executor apps catalog`
+- reach `cli` 2: Run executor apps install --package with --commit and --name
+- reach `cli` 2 cli: `executor apps install`
+- behavior `list-published` works: executor apps catalog lists the published apps available to install.
+- behavior `list-published` proof: A newly published app appears in the list.
+- behavior `list-published` only on: `cli`
+- behavior `install` works: executor apps install copies the listing's source into a new app and deploys it.
+- behavior `install` proof: The new app appears on the Apps page with its own history, and no accounts are linked.
+- behavior `install` only on: `cli`
+- behavior `upstream-changes-do-not-follow` works: Republishing the listing does not change apps already installed from it.
+- behavior `upstream-changes-do-not-follow` proof: The installed app's active version is unchanged after the listing changes.
+- behavior `upstream-changes-do-not-follow` only on: `cli`
+- behavior `unknown-package` refuses: Installing a package or commit that is not published is refused with an error naming it.
+- behavior `unknown-package` proof: No app is created.
+- behavior `unknown-package` only on: `cli`
+- behavior `api-registry` works: The registry endpoints list published apps and return their published source.
+- behavior `api-registry` proof: The source matches the listing in the app directory.
+- behavior `api-registry` only on: `local-api`
+
+## publishing.publish
+
+- title: Publish
+- summary: Publish one commit of an app as a public listing under the organization's publishing scope, see your listings, and unpublish them.
+- surfaces: `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`, `cli`
+- reach `cloud-web` 1: An app › Publish › Review the files to publish › Publish
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/app-publications/published`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/publication`
+- reach `self-host-web` 1: An app › Publish › Review the files to publish › Publish
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/app-publications/published`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/:app/publication`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `GET /api/app-publications`
+- reach `local-api` 1 http: `GET /api/app-publications/published`
+- reach `local-api` 1 http: `GET /v1/publications`
+- reach `local-api` 1 http: `GET /v1/publications/status`
+- reach `local-api` 1 http: `POST /api/app-publications/unpublish`
+- reach `local-api` 1 http: `POST /api/apps/:app/publication`
+- reach `local-api` 1 http: `POST /v1/apps/:app/publication-preview`
+- reach `local-api` 1 http: `POST /v1/apps/:app/publications`
+- reach `local-api` 1 http: `POST /v1/publications/removals`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/app-publications`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/app-publications/unpublish`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/app-publications`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/app-publications/unpublish`
+- reach `cli` 1: Run executor apps publish --app with --commit
+- reach `cli` 1 cli: `executor apps publish`
+- reach `cli` 2: Run executor apps published
+- reach `cli` 2 cli: `executor apps published`
+- reach `cli` 3: Run executor apps unpublish --package
+- reach `cli` 3 cli: `executor apps unpublish`
+- behavior `publish-commit` works: Publishing a commit creates or updates the listing named by its package name, shown as Your app's listing.
+- behavior `publish-commit` proof: executor apps published lists the package, and the public app directory shows it.
+- behavior `publish-commit` only on: `cloud-web`, `self-host-web`, `cli`
+- behavior `fix-before-publishing` refuses: An app that cannot be published yet says what to fix, such as Add a package name, Use a valid public name or Reduce the package size.
+- behavior `fix-before-publishing` proof: No listing is created or changed.
+- behavior `fix-before-publishing` only on: `cloud-web`, `self-host-web`, `cli`
+- behavior `name-in-another-scope` refuses: A package name outside the organization's publishing scope asks you to update the scope or choose another name.
+- behavior `name-in-another-scope` proof: No listing is created under another organization's scope.
+- behavior `name-in-another-scope` only on: `cloud-web`, `self-host-web`, `cli`
+- behavior `only-admins-publish` refuses: Members who are not owners or admins are told that only organization owners and admins can publish apps.
+- behavior `only-admins-publish` proof: The Publish button is disabled for them.
+- behavior `only-admins-publish` only on: `cloud-web`, `self-host-web`
+- behavior `unpublish` works: executor apps unpublish removes a listing; installed copies keep working.
+- behavior `unpublish` proof: The listing is gone from the directory, and an app installed from it still runs.
+- behavior `unpublish` only on: `cli`
+- behavior `api-publish` works: The API previews and publishes a commit, lists your listings, and removes one.
+- behavior `api-publish` proof: A published commit appears in the app directory.
+- behavior `api-publish` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## sign-in.cli-sign-in
+
+- title: Sign in from the CLI
+- summary: Sign the CLI in to a hosted Executor with a code approved in any browser, check which host it uses, and sign it out.
+- surfaces: `cloud-web`, `self-host-web`, `cloud-api`, `self-host-api`, `cli`
+- reach `cloud-web` 1: Open the link the CLI prints › Enter the code shown on your device
+- reach `cloud-web` 1 web-route: `/device`
+- reach `self-host-web` 1: Open the link the CLI prints › Enter the code shown on your device
+- reach `self-host-web` 1 web-route: `/device`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `GET /api/context`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `GET /api/context`
+- reach `cli` 1: Run executor login › Open the printed link and enter the code
+- reach `cli` 1 cli: `executor login`
+- reach `cli` 2: Run an executor apps command with that sign-in
+- reach `cli` 2 cli: `executor apps list`
+- reach `cli` 3: Run executor whoami or executor logout
+- reach `cli` 3 cli: `executor logout`
+- reach `cli` 3 cli: `executor whoami`
+- behavior `code-approved-in-browser` works: executor login prints a link and a code, and waits until the code is approved in a browser.
+- behavior `code-approved-in-browser` proof: The browser says your device is connected and the command finishes signed in.
+- behavior `code-approved-in-browser` only on: `cli`, `cloud-web`, `self-host-web`
+- behavior `choose-apps-and-approvals` works: When approving executor login, the person chooses which apps the sign-in reaches and how approvals are answered.
+- behavior `choose-apps-and-approvals` proof: executor whoami prints what the sign-in reaches and how its approvals are answered.
+- behavior `choose-apps-and-approvals` only on: `cli`, `cloud-web`, `self-host-web`
+- behavior `wrong-code` refuses: A code that does not match a waiting request cannot be checked, and the page asks to try again.
+- behavior `wrong-code` proof: No device is connected.
+- behavior `wrong-code` only on: `cloud-web`, `self-host-web`
+- behavior `denied-code` refuses: Denying the request in the browser says Request denied and the CLI is not signed in.
+- behavior `denied-code` proof: executor whoami does not show a sign-in for that host.
+- behavior `denied-code` only on: `cli`, `cloud-web`, `self-host-web`
+- behavior `apps-use-login` works: After executor login is approved, executor apps commands use that sign-in; there is no separate sign-in for app commands.
+- behavior `apps-use-login` proof: executor apps list returns the organization's apps without signing in again.
+- behavior `apps-use-login` only on: `cli`, `cloud-web`, `self-host-web`
+- behavior `apps-without-sign-in` refuses: An executor apps command with no sign-in fails at once and says to run executor login.
+- behavior `apps-without-sign-in` proof: The command exits 1 without printing a link or a code.
+- behavior `apps-without-sign-in` only on: `cli`
+- behavior `apps-command-no-sign-in-host` refuses: On a host that offers no sign-in, an executor apps command without a sign-in fails at once and says how to sign in.
+- behavior `apps-command-no-sign-in-host` proof: The command exits 1 without printing a link or a code.
+- behavior `apps-command-no-sign-in-host` only on: `cli`
+- behavior `whoami` works: executor whoami prints the host, its organization, and what the sign-in reaches, as JSON.
+- behavior `whoami` proof: The printed organization matches the one chosen in the browser.
+- behavior `whoami` only on: `cli`
+- behavior `logout` works: executor logout removes the CLI's sign-ins for a host and stops using it by default.
+- behavior `logout` proof: Later commands use the local Executor until the CLI signs in again.
+- behavior `logout` only on: `cli`
+- behavior `api-context` works: With a token, the context endpoint names the organization and role the token acts as.
+- behavior `api-context` proof: The CLI shows that organization after signing in.
+- behavior `api-context` only on: `cloud-api`, `self-host-api`
+
+## sign-in.first-run-setup
+
+- title: Set up Executor
+- summary: The first person to open a new self-hosted Executor creates the administrator account and the organization.
+- surfaces: `self-host-web`
+- reach `self-host-web` 1: Open the server for the first time › Set up Executor
+- reach `self-host-web` 1 web-route: `/login`
+- reach `self-host-web` 1 http: `* /api/auth/*`
+- behavior `create-administrator` works: Entering a name, organization name, email and password creates the administrator and the organization.
+- behavior `create-administrator` proof: The new organization's dashboard loads, and the administrator can sign in again with that password.
+- behavior `setup-only-once` refuses: Once an administrator exists, the page offers Sign in to Executor instead of setup.
+- behavior `setup-only-once` proof: No second administrator can be created from the sign-in page.
+
+## sign-in.web-sign-in
+
+- title: Sign in
+- summary: Sign in to a hosted Executor in the browser, and sign out again.
+- surfaces: `cloud-web`, `self-host-web`
+- reach `cloud-web` 1: Sign in › Continue with Google, GitHub or ChatGPT, an email code, or a passkey
+- reach `cloud-web` 1 web-route: `/login`
+- reach `cloud-web` 1 http: `* /api/auth/*`
+- reach `cloud-web` 2: Sign in › Continue with SSO › Work email
+- reach `cloud-web` 2 web-route: `/login/sso`
+- reach `cloud-web` 2 http: `* /api/auth/*`
+- reach `cloud-web` 3: Account menu › Sign out
+- reach `cloud-web` 3 http: `* /api/auth/*`
+- reach `cloud-web` 4: Sign in
+- reach `cloud-web` 4 http: `GET /api/entry`
+- reach `self-host-web` 1: Sign in to Executor › Email and password, or Continue with SSO
+- reach `self-host-web` 1 web-route: `/login`
+- reach `self-host-web` 1 http: `* /api/auth/*`
+- reach `self-host-web` 2: Account menu › Sign out
+- reach `self-host-web` 2 http: `* /api/auth/*`
+- behavior `social-sign-in` works: Continue with Google, GitHub or ChatGPT returns to Executor signed in.
+- behavior `social-sign-in` proof: An organization's dashboard, or creating the first organization, loads instead of the sign-in page.
+- behavior `social-sign-in` only on: `cloud-web`
+- behavior `email-code-sign-in` works: Entering an email address sends a sign-in code, and entering the code signs in.
+- behavior `email-code-sign-in` proof: The dashboard loads after the code is accepted.
+- behavior `email-code-sign-in` only on: `cloud-web`
+- behavior `passkey-sign-in` works: Sign in with a passkey signs in with a passkey saved on the device.
+- behavior `passkey-sign-in` proof: The dashboard loads without an email code.
+- behavior `passkey-sign-in` only on: `cloud-web`
+- behavior `password-sign-in` works: On a self-hosted server, an email and password sign in.
+- behavior `password-sign-in` proof: The dashboard loads, and a wrong password leaves the sign-in form showing an error.
+- behavior `password-sign-in` only on: `self-host-web`
+- behavior `sso-sign-in` works: Continue with SSO sends a work email to the company's identity provider and back signed in.
+- behavior `sso-sign-in` proof: The dashboard of the company's organization loads.
+- behavior `sso-sign-in` only on: `cloud-web`, `self-host-web`
+- behavior `cancelled-sign-in` refuses: Cancelling at the provider returns to the sign-in page saying that sign-in was canceled.
+- behavior `cancelled-sign-in` proof: No session exists: opening the dashboard returns to the sign-in page.
+- behavior `cancelled-sign-in` only on: `cloud-web`
+- behavior `email-used-by-other-method` refuses: Signing in with a new method for an email that already has an account says to sign in with the method used before.
+- behavior `email-used-by-other-method` proof: No second account is created for that email.
+- behavior `email-used-by-other-method` only on: `cloud-web`
+- behavior `sign-out` works: Sign out in the account menu ends the session.
+- behavior `sign-out` proof: Opening any dashboard page afterwards shows the sign-in page.
+
+## skills.edit-skills
+
+- title: Edit skills
+- summary: Write and edit an app's skills in the dashboard, saving and deploying them in one step.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`
+- reach `local-web` 1: An app › Skills › New skill, or a skill › Save
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 1 http: `POST /api/apps/:app/commits`
+- reach `local-web` 1 http: `POST /api/apps/:app/deploy`
+- reach `cloud-web` 1: An app › Skills › New skill, or a skill › Save
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/commits`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/deploy`
+- reach `self-host-web` 1: An app › Skills › New skill, or a skill › Save
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/:app/commits`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/:app/deploy`
+- behavior `first-skill` works: An app with no skills offers Give your app its first skill, with an identifier and a description.
+- behavior `first-skill` proof: The new skill is listed on the Skills tab and returned by the skills tool.
+- behavior `save-and-deploy` works: Saving an edit says Saved. Deploying…, then Saved and deployed.
+- behavior `save-and-deploy` proof: The skills tool returns the edited text.
+- behavior `deploy-fails-after-save` fails: When the deploy fails, the editor says the change is saved but not deployed and offers Retry deploy.
+- behavior `deploy-fails-after-save` proof: The skills tool still returns the previous text until a deploy succeeds.
+- behavior `read-only-skill` refuses: A skill the app generates is read-only and says to ask your agent to update it.
+- behavior `read-only-skill` proof: The editor offers no Save for it.
+- behavior `discard` works: Discard drops unsaved edits.
+- behavior `discard` proof: The skill shows its saved text again.
+
+## skills.read-skills
+
+- title: Skills
+- summary: Read the instructions that apps ship for agents, starting with the Executor app's entry skill.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`, `cli`, `mcp`
+- reach `local-web` 1: An app › Skills › A skill
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 1 http: `GET /dashboard/api/apps/:app/skill-bundle`
+- reach `local-web` 1 http: `GET /dashboard/api/apps/:app/skills`
+- reach `local-web` 1 http: `GET /dashboard/api/apps/:app/skills/:name`
+- reach `cloud-web` 1: An app › Skills › A skill
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/skill-bundle`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/skills`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/skills/:name`
+- reach `self-host-web` 1: An app › Skills › A skill
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/skill-bundle`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/skills`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/skills/:name`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `GET /v1/apps/:app/skill-bundle`
+- reach `local-api` 1 http: `GET /v1/apps/:app/skills`
+- reach `local-api` 1 http: `GET /v1/apps/:app/skills/:name`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/skill-bundle`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/skills`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/skills/:name`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/skill-bundle`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/skills`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/skills/:name`
+- reach `cli` 1: Run executor skills with --app and --name
+- reach `cli` 1 cli: `executor skills`
+- reach `mcp` 1: Use the skills tool, starting with app executor and name executor
+- reach `mcp` 1 mcp-tool: `skills`
+- behavior `list-skills` works: Listing skills with no app returns every visible skill; with an app, that app's skills.
+- behavior `list-skills` proof: A skill shown on an app's Skills tab is in the list for that app.
+- behavior `list-skills` only on: `mcp`, `cli`, `local-web`, `cloud-web`, `self-host-web`
+- behavior `read-skill` works: Reading a skill returns its instructions, and its version and revision for reading its other files.
+- behavior `read-skill` proof: Reading a listed file with that version and revision returns the same copy each time.
+- behavior `read-skill` only on: `mcp`, `cli`, `local-web`, `cloud-web`, `self-host-web`
+- behavior `copy-prompt` works: Copy prompt on a skill copies a prompt that points an agent at it.
+- behavior `copy-prompt` proof: The copied prompt names the app and the skill.
+- behavior `copy-prompt` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `not-deployed` refuses: An app that has not been deployed says that its skills are available after the owner deploys it.
+- behavior `not-deployed` proof: No skill is listed for that app.
+- behavior `not-deployed` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `unknown-skill` refuses: Reading a skill or file that does not exist says it is unavailable.
+- behavior `unknown-skill` proof: No other skill's text is returned.
+- behavior `unknown-skill` only on: `mcp`, `cli`, `local-web`, `cloud-web`, `self-host-web`
+- behavior `api-read` works: The API lists an app's skills and returns each one's files.
+- behavior `api-read` proof: The files match what the app's Skills tab shows.
+- behavior `api-read` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## tools.browse-tools
+
+- title: Tools
+- summary: See the tools an app exposes for its linked accounts, what each one needs and returns, and whether it only reads, makes changes or can delete data.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`
+- reach `local-web` 1: An app › Tools › A tool
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 1 http: `GET /dashboard/api/apps/:app/tools`
+- reach `local-web` 1 http: `GET /dashboard/api/apps/:app/tools/:tool`
+- reach `local-web` 1 http: `GET /dashboard/api/live/apps/:app/tools`
+- reach `cloud-web` 1: An app › Tools › A tool
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/tools`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/tools/:tool`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/tools/index`
+- reach `self-host-web` 1: An app › Tools › A tool
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/tools`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/tools/:tool`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/tools/index`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `GET /v1/tools`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/tools`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/tools/:tool`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/apps/:app/tools/index`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/tools`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/tools/:tool`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/apps/:app/tools/index`
+- behavior `list-tools` works: Tools lists the app's tools, each marked Only reads data, Makes changes or Can delete data.
+- behavior `list-tools` proof: The list matches what an agent finds with search for the app.
+- behavior `list-tools` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `inspect-tool` works: Choosing a tool shows its inputs and what it returns; Copy tool name copies its path.
+- behavior `inspect-tool` proof: The copied path works with the call tool.
+- behavior `inspect-tool` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `tools-per-account` works: An app that lists tools for each linked account shows the tools of the chosen account.
+- behavior `tools-per-account` proof: Linking a different account changes the listed tools accordingly.
+- behavior `tools-per-account` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `no-tools` works: An app whose live definition exposes no tools says so.
+- behavior `no-tools` proof: No tool rows are shown.
+- behavior `no-tools` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `account-needs-reconnect` fails: When a linked account no longer signs in, the tab offers Reconnect and View accounts instead of tools.
+- behavior `account-needs-reconnect` proof: After reconnecting, the tools are listed again.
+- behavior `account-needs-reconnect` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `api-list` works: Listing tools through the API returns the tools apps expose for their linked accounts.
+- behavior `api-list` proof: A tool of a newly added app appears in the list.
+- behavior `api-list` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## tools.execute
+
+- title: Run a program over your apps
+- summary: Run a JavaScript program in which app tools are async functions, so that one result can feed the next call and only what is needed comes back.
+- surfaces: `cli`, `mcp`
+- reach `cli` 1: Run executor execute with the program
+- reach `cli` 1 cli: `executor execute`
+- reach `mcp` 1: Use the execute tool with a program
+- reach `mcp` 1 mcp-tool: `execute`
+- behavior `chained-calls` works: A program that calls several tools, passing one result into the next, returns the program's return value.
+- behavior `chained-calls` proof: The returned value reflects every call, and each call appears in the activity log.
+- behavior `pauses-for-approval` works: When a call in the program needs approval or input, execute returns approval-required or input-required.
+- behavior `pauses-for-approval` proof: After resume, the same program continues from that call instead of starting again.
+- behavior `program-error` fails: A program that throws returns the error; calls that already completed are not rolled back.
+- behavior `program-error` proof: The completed calls' effects remain at the service.
+- behavior `limits` refuses: A program that runs too long or makes too many tool calls is stopped with a message saying which limit it hit.
+- behavior `limits` proof: No further tool calls from that program are recorded.
+
+## tools.executor-app
+
+- title: Executor app
+- summary: A built-in app whose tools let an agent manage Executor itself: apps, accounts, connection links, schedules, workflows, webhooks, and feedback.
+- unsure: Its tool paths are generated from Executor's own management interface, so the map names the MCP tools used to reach them rather than each path.
+- surfaces: `mcp`
+- reach `mcp` 1: search for executor › call or execute with an executor tool path
+- reach `mcp` 1 mcp-tool: `call`
+- reach `mcp` 1 mcp-tool: `execute`
+- reach `mcp` 1 mcp-tool: `search`
+- behavior `manage-from-agent` works: An agent lists, creates and deploys apps through the Executor app's tools.
+- behavior `manage-from-agent` proof: The changes appear on the dashboard's Apps page.
+- behavior `connection-link` works: An agent asks the Executor app for an account connection and receives a link for the person to open.
+- behavior `connection-link` proof: Opening the link shows the Connect account page for that app.
+- behavior `send-feedback` works: An agent sends feedback about Executor with the Executor app's feedback.submit tool.
+- behavior `send-feedback` proof: The call returns accepted.
+- behavior `feedback-disabled` refuses: When product analytics are turned off, feedback.submit is refused.
+- behavior `feedback-disabled` proof: The call returns an error saying feedback is disabled.
+
+## tools.find-and-call
+
+- title: Find and call tools
+- summary: An agent, or a person in a terminal, finds app tools by words, reads their exact signatures, and calls them.
+- surfaces: `local-api`, `cloud-api`, `self-host-api`, `cli`, `mcp`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `GET /v1/tools/get`
+- reach `local-api` 1 http: `GET /v1/tools/index`
+- reach `local-api` 1 http: `POST /v1/tools/call`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/tools/call`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/tools/call`
+- reach `cli` 1: Run executor search, executor describe, then executor call
+- reach `cli` 1 cli: `executor call`
+- reach `cli` 1 cli: `executor describe`
+- reach `cli` 1 cli: `executor search`
+- reach `mcp` 1: Use the search tool › Use describe on the paths found › Use call with a path and input
+- reach `mcp` 1 mcp-tool: `call`
+- reach `mcp` 1 mcp-tool: `describe`
+- reach `mcp` 1 mcp-tool: `search`
+- behavior `search-by-words` works: search returns matching tools with exact paths, one-line descriptions and input types, listing each app and its linked accounts once.
+- behavior `search-by-words` proof: A tool listed on an app's Tools tab is found by a word from its description.
+- behavior `search-by-words` only on: `mcp`, `cli`
+- behavior `search-pages` works: When there are more matches than fit, search returns a next value that reads the following page.
+- behavior `search-pages` proof: The last page returns no next value, and no tool repeats across pages.
+- behavior `search-pages` only on: `mcp`, `cli`
+- behavior `describe` works: describe returns the whole description and TypeScript signature of tools at exact paths.
+- behavior `describe` proof: The signature's input matches the inputs shown on the Tools tab.
+- behavior `describe` only on: `mcp`, `cli`
+- behavior `describe-unknown-path` refuses: describe lists unknown paths as missing, with the closest paths.
+- behavior `describe-unknown-path` proof: No signature is returned for a missing path.
+- behavior `describe-unknown-path` only on: `mcp`, `cli`
+- behavior `call` works: call runs one tool, or several independent ones concurrently, returning each result in order with ok and its value or error.
+- behavior `call` proof: The calls appear in the activity log with the same results.
+- behavior `call` only on: `mcp`, `cli`
+- behavior `call-needs-approval` works: A call that needs approval returns approval-required instead of running.
+- behavior `call-needs-approval` proof: The service is unchanged until the approval is answered.
+- behavior `call-needs-approval` only on: `mcp`, `cli`
+- behavior `unavailable-app` fails: search reports apps that cannot list tools right now, such as one whose account needs reconnecting.
+- behavior `unavailable-app` proof: The reported app's tools are absent from the results rather than stale.
+- behavior `unavailable-app` only on: `mcp`
+- behavior `api-call` works: Calling a tool through the API returns its result, or the approval it waits on.
+- behavior `api-call` proof: The call is recorded like a call made over MCP.
+- behavior `api-call` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## tools.run-tool
+
+- title: Run a tool
+- summary: Run one of an app's tools from the dashboard with a form or JSON input, and see its result.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`
+- reach `local-web` 1: An app › Tools › A tool › Input › Run
+- reach `local-web` 1 web-route: `/apps/$appId`
+- reach `local-web` 1 http: `GET /dashboard/api/apps/:app/tools/approvals/:requestId`
+- reach `local-web` 1 http: `POST /dashboard/api/apps/:app/tools/approvals/:requestId`
+- reach `local-web` 1 http: `POST /dashboard/api/apps/:app/tools/run`
+- reach `cloud-web` 1: An app › Tools › A tool › Input › Run
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/tools/run`
+- reach `self-host-web` 1: An app › Tools › A tool › Input › Run
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/apps/$appId`
+- reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId`
+- reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/:app/tools/run`
+- behavior `run-with-form` works: Filling the input form and running the tool shows its result and which account it ran as.
+- behavior `run-with-form` proof: The result matches the service, and the call has a reference in the activity log.
+- behavior `json-input` works: Switching the input format to JSON accepts a JSON object as the input.
+- behavior `json-input` proof: The same result is returned as with the form.
+- behavior `invalid-json-refused` refuses: Input that is not valid JSON says Enter valid JSON and does not run.
+- behavior `invalid-json-refused` proof: No call is recorded.
+- behavior `approval-in-dashboard` works: A tool that needs approval asks for it in the dashboard before it runs.
+- behavior `approval-in-dashboard` proof: The tool runs only after approval, and declining leaves the service unchanged.
+- behavior `tool-fails` fails: A tool that fails shows the service's error instead of a result.
+- behavior `tool-fails` proof: The call is recorded as failed.

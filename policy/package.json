@@ -1,0 +1,15 @@
+{
+  "name": "@executor-js/test-policy",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.1.4",
+    "@executor-js/journeys": "workspace:*",
+    "@executor-js/lab": "workspace:*",
+    "effect": "4.1.4"
+  }
+}

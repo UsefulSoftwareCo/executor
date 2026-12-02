@@ -1,4 +1,5 @@
 import { activeId } from "@executor-js/sdk";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { hydrated } from "@executor-js/ui/contracts/http";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { workflowBindings } from "./resources.ts";
@@ -41,7 +42,7 @@ const skills = Atom.family((key: AppKey) =>
       params: { app: key.app },
       query: query(key),
     }),
-  ).pipe(revalidated, protectedQuery),
+  ).pipe(revalidated, settles, protectedQuery),
 );
 const bundle = Atom.family((key: AppKey) =>
   DashboardClient.query(
@@ -51,7 +52,7 @@ const bundle = Atom.family((key: AppKey) =>
       params: { app: key.app },
       query: query(key),
     }),
-  ).pipe(revalidated, protectedQuery),
+  ).pipe(revalidated, settles, protectedQuery),
 );
 export function appBrowserBindings(
   app: App,

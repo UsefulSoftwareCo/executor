@@ -1,0 +1,249 @@
+→ GET /api/framework/release
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "version": "0.0.1-beta.148"
+  }
+
+→ GET /api/framework/release
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "version": "0.0.1-beta.148"
+  }
+
+→ POST /v1/apps
+  authorization: Bearer <the server's API key>
+  {
+    "owner": "local",
+    "name": "Greeter",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "id": "<id:1>",
+    "slug": "greeter",
+    "code": "<id:2>",
+    "repository": "<unsettled>",
+    "owner": "local",
+    "name": "Greeter",
+    "activeVersion": null,
+    "activeDeployment": null,
+    "copiedFrom": null,
+    "requirements": {
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+
+→ GET /v1/apps/<id:1>/workspace
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "revision": {
+      "code": "<id:2>",
+      "commit": "<id:3>"
+    },
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+
+→ POST /v1/apps/deploy
+  authorization: Bearer <the server's API key>
+  {
+    "owner": "local",
+    "app": "<id:1>",
+    "commit": "<id:3>"
+  }
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "app": {
+      "id": "<id:1>",
+      "slug": "greeter",
+      "code": "<id:2>",
+      "repository": "<unsettled>",
+      "owner": "local",
+      "name": "Greeter",
+      "activeVersion": "<id:4>",
+      "activeDeployment": "<id:4>",
+      "copiedFrom": null,
+      "requirements": {
+        "capabilities": {
+          "skills": true,
+          "toolIndex": true,
+          "skillSources": true,
+          "scheduledTools": true,
+          "sharedDefinitions": true
+        },
+        "accounts": {}
+      },
+      "createdAt": "<time>"
+    },
+    "version": {
+      "id": "<id:4>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:3>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    },
+    "deployment": {
+      "id": "<id:4>",
+      "code": "<id:2>",
+      "owner": "local",
+      "sourceCommit": "<id:3>",
+      "build": "<id:5>",
+      "createdAt": "<time>"
+    }
+  }
+
+→ GET /v1/apps/<id:1>/versions
+  authorization: Bearer <the server's API key>
+← 200
+  [
+    {
+      "id": "<id:4>",
+      "code": "<id:2>",
+      "owner": "local",
+      "createdAt": "<time>",
+      "fileCount": 2
+    }
+  ]
+
+→ GET /v1/apps/<id:1>/workspace
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "revision": {
+      "code": "<id:2>",
+      "commit": "<id:3>"
+    },
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, object, query, router, string } from \"apps\";\n\nconst greet = query(\n  { description: \"Greet someone by name\", input: object({ name: string({ description: \"Who to greet\" }) }) },\n  async (_ctx, { name }) => ({ greeting: `Hello, ${name}!` }),\n);\n\nexport default defineApp({}, { tools: router({ greet }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+
+→ POST /v1/apps/<id:1>/commits
+  authorization: Bearer <the server's API key>
+  {
+    "owner": "local",
+    "expected": "<id:3>",
+    "message": "Call a tool that does not exist",
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, router } from \"apps\";\n\nexport default defineApp({}, { tools: router({ greet: missingTool }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+← 200
+  {
+    "revision": {
+      "code": "<id:2>",
+      "commit": "<id:6>"
+    },
+    "removed": {
+      "count": 0,
+      "paths": []
+    }
+  }
+
+→ GET /v1/apps/<id:1>/workspace
+  authorization: Bearer <the server's API key>
+← 200
+  {
+    "revision": {
+      "code": "<id:2>",
+      "commit": "<id:6>"
+    },
+    "files": [
+      {
+        "path": "index.ts",
+        "content": "import { defineApp, router } from \"apps\";\n\nexport default defineApp({}, { tools: router({ greet: missingTool }) });\n"
+      },
+      {
+        "path": "package.json",
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+      }
+    ]
+  }
+
+→ POST /v1/apps/deploy
+  authorization: Bearer <the server's API key>
+  {
+    "owner": "local",
+    "app": "<id:1>",
+    "commit": "<id:6>"
+  }
+← 422
+  {
+    "_tag": "VersionBuildFailed",
+    "owner": "local",
+    "name": "Greeter",
+    "reason": "App build failed",
+    "stage": "declaration",
+    "location": {
+      "file": "index.ts",
+      "line": 3,
+      "column": 55
+    },
+    "message": "App build failed at the declaration stage: ReferenceError: missingTool is not defined\n    at index.ts:3:55"
+  }
+
+→ GET /v1/apps/<id:1>
+  authorization: Bearer <the server's API key>
+← 200
+(repository is shown as <unsettled>: the server fills it in some time after the request that made or changed the app returns)
+  {
+    "id": "<id:1>",
+    "slug": "greeter",
+    "code": "<id:2>",
+    "repository": "<unsettled>",
+    "owner": "local",
+    "name": "Greeter",
+    "activeVersion": "<id:4>",
+    "activeDeployment": "<id:4>",
+    "copiedFrom": null,
+    "requirements": {
+      "capabilities": {
+        "skills": true,
+        "toolIndex": true,
+        "skillSources": true,
+        "scheduledTools": true,
+        "sharedDefinitions": true
+      },
+      "accounts": {}
+    },
+    "createdAt": "<time>"
+  }
+

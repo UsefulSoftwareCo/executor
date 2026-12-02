@@ -1,0 +1,15 @@
+- dialog "Connect Vault":
+  - heading "Connect Vault" [level=2]
+  - paragraph: Connect an account for Vault.
+  - paragraph:
+    - img
+    - text: The app can read your Vault sign-in and send it anywhere. You can ask your agent to limit where it is sent.
+  - group "Connection options":
+    - button "Connect Vault"
+    - group:
+      - text: Advanced · 1 permission requested OAuth client
+      - combobox "OAuth client": Iv1.vault-owner
+      - heading "Requested permissions 1" [level=3]
+      - region "Requested permissions":
+        - code: read:user
+  - button "Close"

@@ -36,6 +36,7 @@ async function fetchStars(): Promise<number | null> {
 }
 
 export function getStars(): Promise<number | null> {
+  if (process.env.EXECUTOR_SITE_STARS === "off") return Promise.resolve(null);
   const now = Date.now();
   if (cached) {
     const ttl = cached.value != null ? TTL_OK_MS : TTL_FAIL_MS;

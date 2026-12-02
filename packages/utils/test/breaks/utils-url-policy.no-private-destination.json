@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the destination check counts link-local addresses as public, a generated 169.254 address is admitted with loopback disallowed."
+}

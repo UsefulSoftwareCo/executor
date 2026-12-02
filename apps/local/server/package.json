@@ -12,6 +12,7 @@
     "./account-connections": "./src/contracts/account-connections.ts",
     "./webhook-setup": "./src/contracts/webhook-setup.ts",
     "./auth": "./src/contracts/auth.ts",
+    "./management": "./src/contracts/management.ts",
     "./node": "./src/node.ts",
     "./app-ui": "./src/contracts/app-ui.ts",
     "./records": "./src/contracts/records.ts",
@@ -44,6 +45,7 @@
     "proper-lockfile": "4.1.2"
   },
   "devDependencies": {
+    "@executor-js/lab": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.1",
     "@types/proper-lockfile": "4.1.4",
     "graphql": "16.11.0",

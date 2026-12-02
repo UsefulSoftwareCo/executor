@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/webhooks.tsx b/packages/ui/src/implementation/dashboard/webhooks.tsx
+index a87d152153..183cd87bc1 100644
+--- a/packages/ui/src/implementation/dashboard/webhooks.tsx
++++ b/packages/ui/src/implementation/dashboard/webhooks.tsx
+@@ -159,7 +159,7 @@ function WebhookConfiguration<E>({
+           const value = Schema.decodeUnknownExit(Schema.fromJsonString(WebhookSourceConfig))(
+             config,
+           );
+-          setInvalid(Exit.isFailure(value));
++          setInvalid(false);
+           if (Exit.isFailure(value)) return;
+           await save({ config: value.value });
+         }}

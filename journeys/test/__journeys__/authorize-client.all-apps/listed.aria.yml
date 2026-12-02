@@ -1,0 +1,36 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "Executor home":
+    - /url: /apps
+    - text: executor
+  - navigation "Main navigation":
+    - link "Apps 3":
+      - /url: /apps
+    - link "Connections":
+      - /url: /connections
+    - link "Accounts 1":
+      - /url: /accounts
+    - link "Approvals":
+      - /url: /approvals
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - text: Development
+- main:
+  - heading "Connections" [level=1]
+  - paragraph: Each connection gives an agent its own MCP URL that reaches only the apps you pick.
+  - link "New connection":
+    - /url: /connections/new
+  - list "Connections":
+    - listitem "Full access":
+      - text: Full access Default
+      - list:
+        - listitem: Executor
+        - listitem: Notebook
+        - listitem: Tally
+      - button "Connect"
+  - status

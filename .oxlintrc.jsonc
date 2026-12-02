@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "plugins": ["typescript", "react", "unicorn", "oxc"],
-  "jsPlugins": ["./scripts/oxlint-plugin.ts"],
+  "jsPlugins": ["./scripts/oxlint-plugin.ts", "./scripts/oxlint-test-policy.ts"],
   "rules": {
     "typescript/no-explicit-any": "error",
     // Effect.gen bodies without a yield are valid Effect code.
@@ -18,6 +18,10 @@
             "importNames": ["Navigate"],
             "message": "<Navigate> starts its navigation again on every render, so under a layout that re-renders on location changes it never finishes and freezes the tab. Throw redirect() from the route's beforeLoad, or navigate once from an effect.",
           },
+          {
+            "name": "lucide-react",
+            "message": "The dashboards use one icon set: Hugeicons (@hugeicons/react with @hugeicons/core-free-icons).",
+          },
         ],
       },
     ],
@@ -25,33 +29,44 @@
   "overrides": [
     {
       // Today's scripts, unchanged by the apps platform build; they run on Linux and macOS only.
-      "files": [
-        "scripts/check-app-telemetry.ts",
-        "scripts/catalog-copy-snapshots.ts",
-        "apps/hosted/cloud/scripts/check-build-read-holder.ts",
-      ],
+      "files": ["scripts/check-app-telemetry.ts"],
       "rules": { "executor/no-file-url-pathname": "off" },
     },
     {
-      // Snapshots are assertions a person reads (e2e/README.md, "Snapshots"): small enough to read,
-      // never built from interpolated values, and inline beside the code, never in a .snap file.
-      // The plugin's other default rules that fire here do not know `it.effect` from
-      // @effect/vitest is a test, so they read every scenario's expect as outside one.
-      "files": ["e2e/**"],
-      "plugins": ["vitest"],
+      // Shared packages take product-specific slots from the host; they never import a server.
+      "files": ["packages/*/src/**"],
       "rules": {
-        "vitest/no-large-snapshots": ["error", { "maxSize": 30, "inlineMaxSize": 30 }],
-        "vitest/no-interpolation-in-snapshots": "error",
-        "vitest/no-restricted-matchers": [
+        "no-restricted-imports": [
           "error",
           {
-            "toMatchSnapshot": "Use toMatchInlineSnapshot, beside the code that produced the value.",
-            "toThrowErrorMatchingSnapshot": "Use toThrowErrorMatchingInlineSnapshot.",
+            "paths": [
+              {
+                "name": "@tanstack/react-router",
+                "importNames": ["Navigate"],
+                "message": "<Navigate> starts its navigation again on every render, so under a layout that re-renders on location changes it never finishes and freezes the tab. Throw redirect() from the route's beforeLoad, or navigate once from an effect.",
+              },
+              {
+                "name": "lucide-react",
+                "message": "The dashboards use one icon set: Hugeicons (@hugeicons/react with @hugeicons/core-free-icons).",
+              },
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "@executor-js/hosted-cloud",
+                  "@executor-js/hosted-cloud/*",
+                  "@executor-js/hosted-self-host",
+                  "@executor-js/hosted-self-host/*",
+                  "@executor-js/hosted-server",
+                  "@executor-js/hosted-server/*",
+                  "@executor-js/local-server",
+                  "@executor-js/local-server/*",
+                ],
+                "message": "A shared package must not import a server. Pass what differs per product (a component, a disabled control) from the host instead.",
+              },
+            ],
           },
         ],
-        "vitest/no-standalone-expect": "off",
-        "vitest/valid-expect": "off",
-        "vitest/require-awaited-expect-poll": "off",
       },
     },
     {
@@ -79,6 +94,10 @@
       "rules": { "executor/no-sync-stdio-write": "error" },
     },
     {
+      "files": ["apps/**/src/infrastructure/**"],
+      "rules": { "executor/one-name-per-layer": "error" },
+    },
+    {
       // Worker entry points: initialization runs once per isolate, for every request it serves.
       "files": ["apps/hosted/cloud/src/**"],
       "rules": { "executor/no-shared-wait-in-worker-initialization": "error" },
@@ -103,6 +122,7 @@
         "packages/telemetry/src/**",
         "packages/utils/src/api-error.ts",
         "packages/utils/src/recorded-message.ts",
+        "packages/apps-next/src/internal/openapi/copied/**",
       ],
       "rules": { "executor/authored-code-through-adapter": "error" },
     },
@@ -177,13 +197,57 @@
       "rules": { "executor/no-proof-forgery": "off" },
     },
     {
-      "files": ["e2e/**"],
-      "rules": { "executor/no-manual-effect-runtime-in-tests": "error" },
+      // Test code: the determinism rules in AGENTS.md "Tests".
+      "files": ["**/test/**", "**/*.test.ts", "**/*.test.tsx", "**/*.spec.ts", "**/*.spec.tsx"],
+      "rules": {
+        "executor/no-test-waiting": "error",
+        "executor/no-test-wall-clock": "error",
+        "executor/no-test-timeout-or-retry": "error",
+        "executor/no-skipped-or-focused-tests": "error",
+        "executor/no-pixel-assertions": "error",
+        "executor/no-manual-effect-runtime-in-tests": "error",
+      },
     },
     {
-      // The evidence viewer is a browser app, not a scenario.
-      "files": ["e2e/viewer/**"],
-      "rules": { "executor/no-manual-effect-runtime-in-tests": "off" },
+      // Test policy (AGENTS.md "Tests"): a test reaches the product only through a public surface,
+      // and declares what it verifies beside it.
+      "files": ["**/test/**/*.test.ts", "**/test/**/*.verifies.ts"],
+      "rules": { "test-policy/through-surface": "error" },
+    },
+    {
+      "files": ["**/test/**/*.test.ts"],
+      "rules": { "test-policy/declares-what-it-verifies": "error" },
+    },
+    {
+      // Author code, not the product's tests: the apps 2 example, template, authoring skill samples
+      // and test apps each carry an app author's own tests, run by the author's runner (apps/testing).
+      "files": [
+        "packages/apps-next/example/**",
+        "packages/apps-next/template/**",
+        "packages/apps-next/skills/app-authoring/samples/**",
+        "packages/apps-next/test-apps/**",
+      ],
+      "rules": {
+        "executor/no-test-waiting": "off",
+        "executor/no-test-wall-clock": "off",
+        "executor/no-test-timeout-or-retry": "off",
+        "executor/no-skipped-or-focused-tests": "off",
+        "executor/no-pixel-assertions": "off",
+        "executor/no-manual-effect-runtime-in-tests": "off",
+        "test-policy/through-surface": "off",
+        "test-policy/declares-what-it-verifies": "off",
+        "test-policy/no-browser-in-tests": "off",
+      },
+    },
+    {
+      // Journeys: an instance, its data and its port belong to one journey, and pixels are evidence.
+      "files": ["journeys/test/**/*.journey.ts"],
+      "rules": { "executor/journey-through-harness": "error" },
+    },
+    {
+      // Runner configuration: retries stay at zero; vitest.config.ts sets it explicitly.
+      "files": ["vitest.config.ts"],
+      "rules": { "executor/no-test-timeout-or-retry": "error" },
     },
     {
       // Compile-only type checks declare functions and expressions that are never run.
@@ -214,6 +278,47 @@
     {
       "files": ["packages/apps/src/contracts/protocols/**"],
       "rules": { "executor/no-comments": "off" },
+    },
+    {
+      // A dashboard page reads as settled only while nothing it waits for is in flight.
+      "files": [
+        "apps/local/web/src/**",
+        "apps/hosted/web/src/**",
+        "apps/hosted/cloud/web/src/**",
+        "apps/hosted/self-host/web/src/**",
+        "packages/ui/src/**",
+      ],
+      "rules": { "executor/loading-counts-as-settling": "error" },
+    },
+    {
+      // The in-process suite runs where there is no browser; behavior that needs one is proven by a journey.
+      "files": ["**/*.test.ts"],
+      "rules": { "test-policy/no-browser-in-tests": "error" },
+    },
+    {
+      // The harness's own HTTP clients never reuse a connection: a reused connection the server is closing is reset.
+      "files": ["lab/src/**", "lab/test/**", "journeys/src/implementation/**"],
+      "rules": { "executor/harness-requests-on-fresh-connections": "error" },
+    },
+    {
+      // The helper itself, and the egress guard, which wraps fetch and builds the product's own client.
+      "files": ["lab/src/implementation/fresh-connections.ts", "lab/src/implementation/egress.ts"],
+      "rules": { "executor/harness-requests-on-fresh-connections": "off" },
+    },
+    {
+      // The lab's journeys open their browser contexts and pages only through person-browser.ts, so the product sees a person's Chrome.
+      "files": ["lab/src/**", "journeys/src/**", "journeys/test/**"],
+      "rules": { "executor/lab-browser-as-person": "error" },
+    },
+    {
+      // The one place that opens them.
+      "files": ["lab/src/implementation/person-browser.ts"],
+      "rules": { "executor/lab-browser-as-person": "off" },
+    },
+    {
+      // runSettled itself, the one place a dashboard runs an Effect as a promise.
+      "files": ["packages/ui/src/implementation/hooks/settle.ts"],
+      "rules": { "executor/loading-counts-as-settling": "off" },
     },
   ],
   "ignorePatterns": [

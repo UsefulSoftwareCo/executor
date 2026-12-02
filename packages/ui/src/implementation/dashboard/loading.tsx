@@ -1,6 +1,7 @@
 import { Skeleton } from "../components/skeleton.tsx";
 import { Spinner } from "../components/spinner.tsx";
 import type { ReactNode } from "react";
+import { useSettling } from "../hooks/settle.ts";
 import { LoadingRows } from "./context.tsx";
 import { PageFrame, PageHeader } from "./page.tsx";
 
@@ -20,6 +21,7 @@ export function AppCardSkeleton() {
 }
 
 export function AppCardsSkeleton() {
+  useSettling(true);
   return (
     <div
       role="status"
@@ -35,6 +37,7 @@ export function AppCardsSkeleton() {
 }
 
 export function AccountRowsSkeleton() {
+  useSettling(true);
   return (
     <div role="status" aria-label="Loading accounts" className="overflow-hidden rounded-lg border">
       <div
@@ -70,6 +73,7 @@ export function AccountRowsSkeleton() {
 }
 
 export function DetailSkeleton({ label = "Loading details" }: { readonly label?: string }) {
+  useSettling(true);
   return (
     <div role="status" aria-label={label} className="space-y-6 rounded-lg border p-5">
       <div aria-hidden className="flex items-center gap-3">
@@ -184,6 +188,7 @@ export function CatalogCountSkeleton() {
 }
 
 export function CatalogRowsSkeleton({ count = 10 }: { readonly count?: number }) {
+  useSettling(true);
   return (
     <div role="status" aria-label="Loading apps" className="border-t border-t-border">
       {Array.from({ length: count }, (_, index) => (

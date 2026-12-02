@@ -1,0 +1,584 @@
+import {
+  Clock,
+  Deferred,
+  Effect,
+  Exit,
+  FileSystem,
+  Option,
+  Path,
+  Redacted,
+  Ref,
+  Schema,
+  Scope,
+  Stream,
+} from "effect";
+import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import {
+  type CliDriver,
+  type CliResult,
+  type CliRunOptions,
+  type CliStartOptions,
+  type GitRunOptions,
+  type CommandRecord,
+  type RunningCommand,
+  evidenceFiles,
+  JourneyStepFailed,
+  journeyDefaults,
+  ServiceRegistration,
+} from "../contracts/journey.ts";
+import { stdioAgent } from "./cli-mcp.ts";
+import type { Normaliser } from "./normalise.ts";
+import { offlineEnvironment } from "../contracts/offline.ts";
+import { scaled, scaledText } from "../contracts/time-scale.ts";
+
+const browserOpeners = ["xdg-open", "open"] as const;
+
+const failed = (step: string, detail: string) =>
+  new JourneyStepFailed({ surface: "cli", step, detail });
+
+const shown = (args: ReadonlyArray<string>) =>
+  [
+    "executor",
+    ...args.map((arg) => (/^[\w@%+=:,./-]+$/u.test(arg) ? arg : JSON.stringify(arg))),
+  ].join(" ");
+
+export const gitCredentialHelper = [
+  "-c",
+  "credential.helper=",
+  "-c",
+  "credential.helper=!executor apps credential",
+  "-c",
+  "credential.useHttpPath=true",
+] as const;
+
+const gitContained = [
+  "-c",
+  "core.hooksPath=/dev/null",
+  "-c",
+  "core.fsmonitor=false",
+  "-c",
+  "core.abbrev=40",
+] as const;
+
+const gitCommands = new Set([
+  "clone",
+  "add",
+  "commit",
+  "push",
+  "pull",
+  "log",
+  "status",
+  "rev-parse",
+]);
+
+const gitFlag =
+  /^(?:-q|--quiet|--oneline|-\d+|--porcelain|--short|--stat|--name-only|--ff-only|--no-edit|--format=\S*)$/u;
+
+export const gitRefusal = (args: ReadonlyArray<string>, directory: string | undefined) => {
+  const [command, ...rest] = args;
+  if (command === undefined || !gitCommands.has(command))
+    return `git ${command ?? ""} is not one of the commands a journey may run: ${[...gitCommands].join(", ")}`;
+  if (
+    directory !== undefined &&
+    (directory === "" ||
+      directory.startsWith("/") ||
+      directory.split("/").some((part) => part === ".." || part === "."))
+  )
+    return `git runs only inside the journey's working directory, not in ${directory}`;
+  for (let index = 0; index < rest.length; index++) {
+    const arg = rest[index]!;
+    if (arg === "-m") {
+      index++;
+      continue;
+    }
+    if (arg.startsWith("-") && !gitFlag.test(arg))
+      return `git ${command} ${arg} is not a flag a journey may pass`;
+    if (
+      command === "clone" &&
+      !arg.startsWith("-") &&
+      /^[a-z][a-z0-9+.-]*:/iu.test(arg) &&
+      !/^https?:\/\//u.test(arg)
+    )
+      return `git clone reaches Executor only over http or https, not ${arg}`;
+  }
+  return undefined;
+};
+
+const shownGit = (args: ReadonlyArray<string>, directory: string | undefined) => {
+  const command = [
+    "git",
+    ...args.map((arg) => (/^[\w@%+=:,./-]+$/u.test(arg) ? arg : JSON.stringify(arg))),
+  ].join(" ");
+  return directory === undefined ? command : `(cd ${directory} && ${command})`;
+};
+
+const userCode = /\b[BCDFGHJKLMNPQRSTVWXZ]{4}-?[BCDFGHJKLMNPQRSTVWXZ]{4}\b/gu;
+
+export const redactCodes = (text: string) => text.replace(userCode, "<user-code>");
+
+const sortKey = (item: unknown, key: string) =>
+  typeof item === "object" && item !== null && key in item ? String(Reflect.get(item, key)) : "";
+
+const block = (label: string, text: string) =>
+  text.length === 0
+    ? []
+    : [
+        `${label}:`,
+        ...text
+          .replace(/\n$/u, "")
+          .split("\n")
+          .map((line) => `  ${line}`),
+      ];
+
+type Waiting = {
+  readonly matches: (text: string) => boolean;
+  readonly found: Deferred.Deferred<string | undefined>;
+};
+
+export const openCli = (options: {
+  readonly checkout: string;
+  readonly directory: string;
+  readonly host: string | undefined;
+  readonly apiKey: Redacted.Redacted<string> | undefined;
+  readonly normaliser: Normaliser;
+  readonly service?: { readonly dataDirectory: string };
+}) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
+    const outer = yield* Effect.scope;
+    const home = path.join(options.directory, "home");
+    const work = path.join(options.directory, "work");
+    const data = options.service?.dataDirectory ?? path.join(options.directory, "cli-data");
+    const shims = path.join(options.directory, "browser-shims");
+    const launches = path.join(options.directory, "browser-launches.txt");
+    yield* fs.makeDirectory(home, { recursive: true }).pipe(Effect.orDie);
+    yield* fs.makeDirectory(work, { recursive: true }).pipe(Effect.orDie);
+    yield* fs.makeDirectory(shims, { recursive: true }).pipe(Effect.orDie);
+    yield* fs
+      .writeFileString(
+        path.join(shims, "executor"),
+        `#!/bin/sh\nexec node ${JSON.stringify(path.join(options.checkout, "apps/local/server/src/bin.ts"))} "$@"\n`,
+        { mode: 0o755 },
+      )
+      .pipe(Effect.orDie);
+    for (const opener of browserOpeners)
+      yield* fs
+        .writeFileString(
+          path.join(shims, opener),
+          `#!/bin/sh\nprintf '%s\\n' "$1" >> ${JSON.stringify(launches)}\n`,
+          { mode: 0o755 },
+        )
+        .pipe(Effect.orDie);
+    const lines = yield* Ref.make<ReadonlyArray<string>>([]);
+    const commands = yield* Ref.make<ReadonlyArray<CommandRecord>>([]);
+    const gitNoted = yield* Ref.make(false);
+
+    const environment = (runOptions?: CliRunOptions) => {
+      const withHost = (runOptions?.host ?? "instance") === "instance";
+      return {
+        PATH: `${shims}:${process.env.PATH ?? "/usr/bin:/bin"}`,
+        HOME: home,
+        TZ: journeyDefaults.timezoneId,
+        LANG: "C.UTF-8",
+        LC_ALL: "C.UTF-8",
+        NO_COLOR: "1",
+        COLUMNS: String(journeyDefaults.columns),
+        ...offlineEnvironment,
+        EXECUTOR_DATA_DIR: data,
+        EXECUTOR_KEY_STORAGE: "file",
+        ...(runOptions?.port === "setting" ? {} : { EXECUTOR_PORT: "0" }),
+        ...(withHost && options.host !== undefined ? { EXECUTOR_HOST: options.host } : {}),
+        ...(withHost && options.apiKey !== undefined
+          ? { EXECUTOR_API_KEY: Redacted.value(options.apiKey) }
+          : {}),
+        ...runOptions?.environment,
+      };
+    };
+
+    const spawn = (
+      args: ReadonlyArray<string>,
+      env: Record<string, string>,
+      stdin: "ignore" | "pipe" = "ignore",
+    ) =>
+      spawner.spawn(
+        ChildProcess.make(
+          "node",
+          [path.join(options.checkout, "apps/local/server/src/bin.ts"), ...args],
+          {
+            cwd: work,
+            extendEnv: false,
+            env,
+            stdin,
+            stdout: "pipe",
+            stderr: "pipe",
+          },
+        ),
+      );
+
+    const spawnGit = (args: ReadonlyArray<string>, directory: string | undefined) =>
+      spawner.spawn(
+        ChildProcess.make("git", [...gitCredentialHelper, ...gitContained, ...args], {
+          cwd: directory === undefined ? work : path.join(work, directory),
+          extendEnv: false,
+          env: {
+            ...environment(),
+            GIT_CONFIG_NOSYSTEM: "1",
+            GIT_CONFIG_GLOBAL: "/dev/null",
+            GIT_TERMINAL_PROMPT: "0",
+            GIT_AUTHOR_NAME: "Lab Person",
+            GIT_AUTHOR_EMAIL: "person@lab.invalid",
+            GIT_COMMITTER_NAME: "Lab Person",
+            GIT_COMMITTER_EMAIL: "person@lab.invalid",
+          },
+          stdin: "ignore",
+          stdout: "pipe",
+          stderr: "pipe",
+        }),
+      );
+
+    const registration = fs
+      .readFileString(path.join(data, "server.json"))
+      .pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(ServiceRegistration))),
+        Effect.option,
+      );
+    yield* Effect.addFinalizer(() =>
+      Effect.gen(function* () {
+        const before = yield* registration;
+        if (Option.isNone(before)) return;
+        yield* Effect.scoped(
+          spawn(["service", "stop"], environment()).pipe(
+            Effect.flatMap((child) => child.exitCode),
+            Effect.timeout(`${scaled(journeyDefaults.commandWithinSeconds)} seconds`),
+          ),
+        ).pipe(Effect.ignore);
+        const after = yield* registration;
+        if (Option.isNone(after)) return;
+        const { pid, group } = after.value;
+        yield* Effect.sync(() => {
+          try {
+            process.kill(group === true ? -pid : pid, "SIGKILL");
+          } catch {
+            return;
+          }
+        });
+      }),
+    );
+
+    const transcript = Ref.get(lines).pipe(Effect.map((all) => `${all.join("\n")}\n`));
+    yield* Effect.addFinalizer(() =>
+      transcript.pipe(
+        Effect.flatMap((text) =>
+          fs.writeFileString(path.join(options.directory, evidenceFiles.transcript), text),
+        ),
+        Effect.ignore,
+      ),
+    );
+    yield* Effect.addFinalizer(() =>
+      Ref.get(commands).pipe(
+        Effect.flatMap((all) =>
+          fs.writeFileString(
+            path.join(options.directory, evidenceFiles.commands),
+            `${JSON.stringify(all, null, 2)}\n`,
+          ),
+        ),
+        Effect.ignore,
+      ),
+    );
+
+    const masked = (text: string, runOptions?: CliRunOptions) =>
+      (runOptions?.masked ?? []).reduce(
+        (shown, entry) => shown.replaceAll(entry.text, entry.as),
+        text,
+      );
+    const mask = (text: string, runOptions?: CliRunOptions) =>
+      masked(redactCodes(options.normaliser.text(text)), runOptions);
+    const notes = (runOptions?: CliRunOptions) =>
+      (runOptions?.masked ?? []).map((entry) => `(${entry.as} stands for ${entry.because})`);
+
+    const start = (args: ReadonlyArray<string>, startOptions?: CliStartOptions) =>
+      begin(mask(shown(args), startOptions), spawn(args, environment(startOptions)), startOptions);
+
+    const begin = (
+      command: string,
+      spawned: ReturnType<typeof spawn>,
+      startOptions?: CliStartOptions,
+    ) =>
+      Effect.gen(function* () {
+        const within = `${scaled(journeyDefaults.commandWithinSeconds)} seconds` as const;
+        const shownWithin = scaledText(journeyDefaults.commandWithinSeconds);
+        const log = startOptions?.stderr === "log";
+        const scope = yield* Scope.fork(outer, "sequential");
+        const begun = yield* Clock.currentTimeMillis;
+        const child = yield* spawned.pipe(
+          Scope.provide(scope),
+          Effect.mapError((error) => failed(command, error.message)),
+        );
+
+        const follow = (stream: typeof child.stdout) =>
+          Effect.gen(function* () {
+            const soFar = yield* Ref.make("");
+            const over = yield* Ref.make(false);
+            const waiting = yield* Ref.make<ReadonlyArray<Waiting>>([]);
+            const ended = yield* Deferred.make<void>();
+            const settle = Effect.gen(function* () {
+              const text = yield* Ref.get(soFar);
+              const closed = yield* Ref.get(over);
+              const due = yield* Ref.modify(waiting, (all) => [
+                all.filter((entry) => closed || entry.matches(text)),
+                all.filter((entry) => !closed && !entry.matches(text)),
+              ]);
+              yield* Effect.forEach(
+                due,
+                (entry) => Deferred.succeed(entry.found, entry.matches(text) ? text : undefined),
+                { discard: true },
+              );
+            });
+            yield* stream.pipe(
+              Stream.decodeText,
+              Stream.runForEach((chunk) =>
+                Ref.update(soFar, (all) => all + chunk).pipe(Effect.andThen(settle)),
+              ),
+              Effect.ignore,
+              Effect.ensuring(
+                Ref.set(over, true).pipe(
+                  Effect.andThen(settle),
+                  Effect.andThen(Deferred.succeed(ended, undefined)),
+                ),
+              ),
+              Effect.forkIn(scope),
+            );
+            const until = (what: string, matches: (text: string) => boolean) =>
+              Effect.gen(function* () {
+                const found = yield* Deferred.make<string | undefined>();
+                yield* Ref.update(waiting, (all) => [...all, { matches, found }]);
+                yield* settle;
+                return yield* Deferred.await(found).pipe(
+                  Effect.timeoutOrElse({
+                    duration: within,
+                    orElse: () =>
+                      Effect.fail(failed(command, `did not print ${what} within ${shownWithin}`)),
+                  }),
+                );
+              });
+            return { text: Ref.get(soFar), ended: Deferred.await(ended), until };
+          });
+        const out = yield* follow(child.stdout);
+        const err = yield* follow(child.stderr);
+        const stopped = yield* Ref.make(false);
+
+        const finish = Effect.gen(function* () {
+          const [exitCode] = yield* Effect.all([child.exitCode, out.ended, err.ended], {
+            concurrency: "unbounded",
+          }).pipe(
+            Effect.timeoutOrElse({
+              duration: within,
+              orElse: () => Effect.fail(failed(command, `did not exit within ${shownWithin}`)),
+            }),
+            Effect.mapError((error) =>
+              Schema.is(JourneyStepFailed)(error) ? error : failed(command, error.message),
+            ),
+          );
+          const ended = yield* Clock.currentTimeMillis;
+          const stdout = yield* out.text;
+          const stderr = yield* err.text;
+          const wasStopped = yield* Ref.get(stopped);
+          const parsed = Option.getOrUndefined(
+            Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))(stdout),
+          );
+          const key = startOptions?.unorderedBy;
+          const ordered =
+            key !== undefined && Array.isArray(parsed)
+              ? parsed.toSorted((left: unknown, right: unknown) =>
+                  sortKey(left, key) < sortKey(right, key) ? -1 : 1,
+                )
+              : parsed;
+          const field = startOptions?.unsettled;
+          const recorded =
+            field !== undefined && Array.isArray(ordered)
+              ? ordered.map((item: unknown) =>
+                  typeof item === "object" && item !== null && field in item
+                    ? { ...item, [field]: "<unsettled>" }
+                    : item,
+                )
+              : ordered;
+          const result: CliResult = {
+            command,
+            exitCode: Number(exitCode),
+            stdout:
+              recorded === undefined
+                ? mask(stdout, startOptions)
+                : masked(
+                    redactCodes(`${JSON.stringify(options.normaliser.value(recorded), null, 2)}\n`),
+                    startOptions,
+                  ),
+            stderr: log ? "" : mask(stderr, startOptions),
+            rawStdout: stdout,
+            durationMs: ended - begun,
+            stopped: wasStopped,
+          };
+          yield* Ref.update(commands, (all) => [
+            ...all,
+            {
+              command,
+              exitCode: result.exitCode,
+              durationMs: result.durationMs,
+              stopped: wasStopped,
+            },
+          ]);
+          yield* Ref.update(lines, (all) => [
+            ...all,
+            `$ ${result.command}`,
+            ...(log
+              ? ["(runs until stopped with Ctrl+C; its log on stderr is not shown)"]
+              : wasStopped
+                ? ["(stopped with Ctrl+C by the journey while it was still running)"]
+                : []),
+            ...(key === undefined
+              ? []
+              : [`(listed in the product's own order; shown sorted by ${key})`]),
+            ...(field === undefined
+              ? []
+              : [
+                  `(${field} is set some time after the command that changed it returns; shown as <unsettled>)`,
+                ]),
+            ...notes(startOptions),
+            ...block("stdout", result.stdout),
+            ...block("stderr", result.stderr),
+            `exit ${result.exitCode}`,
+            "",
+          ]);
+          yield* Scope.close(scope, Exit.void);
+          return result;
+        });
+        const result = yield* Effect.cached(finish);
+
+        const stdoutUntil = (text: string) =>
+          out
+            .until(text, (all) => all.includes(text))
+            .pipe(
+              Effect.flatMap((found) =>
+                found === undefined
+                  ? out.text.pipe(
+                      Effect.flatMap((all) =>
+                        Effect.fail(failed(command, `exited before printing ${text}:\n${all}`)),
+                      ),
+                    )
+                  : Effect.succeed(mask(found, startOptions)),
+              ),
+            );
+        const stderrUntil = (pattern: RegExp) =>
+          err
+            .until(String(pattern), (all) => all.match(pattern) !== null)
+            .pipe(Effect.map((found) => found?.match(pattern) ?? undefined));
+        const stop = Ref.set(stopped, true).pipe(
+          Effect.andThen(
+            child
+              .kill({ killSignal: "SIGINT" })
+              .pipe(Effect.mapError((error) => failed(command, error.message))),
+          ),
+          Effect.andThen(result),
+        );
+        return { stdoutUntil, stderrUntil, result, stop } satisfies RunningCommand;
+      });
+
+    const mcp = (args: ReadonlyArray<string>, runOptions?: CliRunOptions) =>
+      Effect.gen(function* () {
+        const command = mask(shown(args), runOptions);
+        const scope = yield* Scope.fork(outer, "sequential");
+        const child = yield* spawn(args, environment(runOptions), "pipe").pipe(
+          Scope.provide(scope),
+          Effect.mapError((error) => failed(command, error.message)),
+        );
+        return yield* stdioAgent({
+          command,
+          child,
+          scope,
+          normaliser: options.normaliser,
+          mask: (text) => mask(text, runOptions),
+          record: (recorded) =>
+            Ref.update(lines, (all) => [
+              ...all,
+              ...recorded.slice(0, 1),
+              ...notes(runOptions),
+              ...recorded.slice(1),
+            ]),
+        });
+      });
+
+    const run = (args: ReadonlyArray<string>, runOptions?: CliRunOptions) =>
+      start(args, runOptions).pipe(Effect.flatMap((running) => running.result));
+
+    const git = (args: ReadonlyArray<string>, gitOptions?: GitRunOptions) =>
+      Effect.gen(function* () {
+        const refused = gitRefusal(args, gitOptions?.in);
+        if (refused !== undefined) return yield* Effect.die(new Error(refused));
+        const noted = yield* Ref.getAndSet(gitNoted, true);
+        if (!noted)
+          yield* Ref.update(lines, (all) => [
+            ...all,
+            "(git runs with Executor's credential helper, as executor apps git documents: -c credential.helper= -c credential.helper='!executor apps credential' -c credential.useHttpPath=true)",
+            "",
+          ]);
+        const shownOptions: CliStartOptions =
+          gitOptions?.masked === undefined ? {} : { masked: gitOptions.masked };
+        const running = yield* begin(
+          mask(shownGit(args, gitOptions?.in), shownOptions),
+          spawnGit(args, gitOptions?.in),
+          shownOptions,
+        );
+        return yield* running.result;
+      });
+
+    const forgetSignIns = (host: string) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const child = yield* spawner.spawn(
+            ChildProcess.make(
+              "node",
+              [
+                "--input-type=module",
+                "-e",
+                `import { Entry } from "@napi-rs/keyring";
+for (const service of ["Executor Registry", "Executor Tools", "Executor Registry Git"])
+  try { new Entry(service, process.argv[1]).deletePassword(); } catch {}`,
+                host,
+              ],
+              {
+                cwd: options.checkout,
+                extendEnv: false,
+                env: { PATH: process.env.PATH ?? "/usr/bin:/bin", HOME: home },
+                stdin: "ignore",
+                stdout: "ignore",
+                stderr: "ignore",
+              },
+            ),
+          );
+          yield* child.exitCode;
+        }),
+      ).pipe(Effect.ignore);
+
+    const json = (result: CliResult) =>
+      Schema.decodeUnknownEffect(Schema.fromJsonString(Schema.Unknown))(result.stdout).pipe(
+        Effect.mapError(() => failed(result.command, "stdout is not JSON")),
+      );
+
+    const browserLaunches = fs.readFileString(launches).pipe(
+      Effect.map((text) => text.split("\n").filter((line) => line.length > 0)),
+      Effect.orElseSucceed(() => []),
+    );
+
+    return {
+      run,
+      start,
+      git,
+      json,
+      mcp,
+      forgetSignIns,
+      directory: work,
+      transcript,
+      browserLaunches,
+    } satisfies CliDriver;
+  });
