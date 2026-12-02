@@ -1,11 +1,13 @@
 import { createHash } from "node:crypto";
 import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
+import * as State from "alchemy/State";
 import { AlchemyContextLive } from "alchemy/AlchemyContext";
 import { provideFreshArtifactStore } from "alchemy/Artifacts";
 import { layerNonInteractive } from "alchemy/Interaction";
 import { evalStack } from "alchemy/Stack";
 import { Clock, ConfigProvider, Effect, FileSystem, Layer, Path, Redacted, Schema } from "effect";
+import type { ChildProcessSpawner } from "effect/process";
 import { packAppsFramework } from "@executor-js/hosted-cloud/apps-framework";
 import {
   appsFrameworkDirectory,
@@ -19,6 +21,7 @@ import {
   type PrebuiltWorker,
 } from "@executor-js/hosted-cloud/deploy-bundles";
 import { DeployFailed, type BuildRequest } from "../contracts/deploy.ts";
+import { stackOutput } from "./alchemy.ts";
 import { output, run } from "./run.ts";
 
 interface WorkerProps {
@@ -133,14 +136,39 @@ export const hashDirectory = (directory: string) =>
     return digestOf(entries);
   });
 
+const stringifiedSetting = (value: unknown) => {
+  if (typeof value === "string") return value;
+  if (Redacted.isRedacted(value)) return String(Redacted.value(value));
+  return value === undefined ? undefined : String(value);
+};
+
 const resolvedSetting = (name: string, value: unknown, given: BuildSettings["site"]) => {
   const provided = given[name];
   if (provided !== undefined) return provided;
-  if (typeof value === "string") return value;
-  if (Redacted.isRedacted(value)) return String(Redacted.value(value));
   if (Output.isOutput(value)) return undefined;
-  return value === undefined ? undefined : String(value);
+  return stringifiedSetting(value);
 };
+
+const makeCloudflareOutputsState = (cache: Map<string, unknown>) =>
+  Layer.effect(
+    State.State,
+    Effect.gen(function* () {
+      const base = yield* yield* State.State;
+      const services = yield* Effect.context<ChildProcessSpawner.ChildProcessSpawner | Path.Path>();
+      return Effect.succeed<State.StateService>({
+        ...base,
+        getOutput: ({ stack, stage }) => {
+          const key = `${stack}/${stage}`;
+          if (cache.has(key)) return Effect.succeed(cache.get(key));
+          return stackOutput(stack, stage).pipe(
+            Effect.provide(services),
+            Effect.tap((value) => Effect.sync(() => cache.set(key, value))),
+            Effect.mapError((error) => new State.StateStoreError({ message: error.message })),
+          );
+        },
+      });
+    }),
+  ).pipe(Layer.provide(Alchemy.localState()));
 
 const timedSeconds = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
@@ -151,7 +179,11 @@ const timedSeconds = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 
 export const currentTree = output("git", ["rev-parse", "HEAD^{tree}"]);
 
-export const buildBundles = (request: BuildRequest, settings: BuildSettings) =>
+export const buildBundles = (
+  request: BuildRequest,
+  settings: BuildSettings,
+  options: { readonly liveState?: boolean } = {},
+) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
@@ -185,7 +217,15 @@ export const buildBundles = (request: BuildRequest, settings: BuildSettings) =>
     const { deployableStack } = yield* Effect.promise(
       () => import("@executor-js/hosted-cloud/deployable"),
     );
-    const configuration = { ...standInConfiguration, ...settings.config };
+    const ambientEnv = Object.fromEntries(
+      Object.entries(process.env).filter(
+        (entry): entry is [string, string] => entry[1] !== undefined,
+      ),
+    );
+    const configuration =
+      options.liveState === true
+        ? { ...standInConfiguration, ...ambientEnv, ...settings.config }
+        : { ...standInConfiguration, ...settings.config };
     const [built, bundleSeconds] = yield* timedSeconds(
       evalStack(
         deployableStack,
@@ -202,8 +242,26 @@ export const buildBundles = (request: BuildRequest, settings: BuildSettings) =>
             const siteEnv: Record<string, string> = {};
             const unresolved: Array<string> = [];
             const siteProps = site.Props as { readonly env?: Readonly<Record<string, unknown>> };
+            const liveOutputsState =
+              options.liveState === true ? makeCloudflareOutputsState(new Map()) : undefined;
             for (const [name, value] of Object.entries(siteProps.env ?? {})) {
-              const resolved = resolvedSetting(name, value, settings.site);
+              const resolved =
+                settings.site[name] !== undefined
+                  ? settings.site[name]
+                  : Output.isOutput(value) && liveOutputsState !== undefined
+                    ? stringifiedSetting(
+                        yield* Output.evaluate(value, {}).pipe(
+                          Effect.provide(liveOutputsState),
+                          Effect.mapError(
+                            (error) =>
+                              new DeployFailed({
+                                phase: "bundles",
+                                message: `Resolving site setting ${name} failed: ${String(error)}`,
+                              }),
+                          ),
+                        ),
+                      )
+                    : resolvedSetting(name, value, settings.site);
               if (resolved === undefined) unresolved.push(name);
               else siteEnv[name] = resolved;
             }

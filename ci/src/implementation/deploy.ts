@@ -104,7 +104,7 @@ const deployOnce = (request: DeployRequest) =>
           "fetch",
           "--quiet",
           "--no-tags",
-          "--depth=1",
+          "--filter=blob:none",
           "origin",
           tip,
         ]).pipe(
@@ -149,7 +149,25 @@ const deployOnce = (request: DeployRequest) =>
             cwd: root,
             env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" },
           });
-          yield* buildBundles({ stage: request.stage, out: directory }, { config: {}, site: {} });
+          const config: Record<string, string> = {};
+          if (
+            request.stage === "v2" &&
+            process.env.EXECUTOR_CLOUD_RELEASE_NOTES_FILE === undefined
+          ) {
+            const notesFile = path.join(root, ".local/cloud-release-notes.json");
+            yield* run(
+              "bundles",
+              "node",
+              ["scripts/releases/release-notes.ts", "--cloud", notesFile, "--to", commit],
+              { cwd: root },
+            );
+            config.EXECUTOR_CLOUD_RELEASE_NOTES_FILE = notesFile;
+          }
+          yield* buildBundles(
+            { stage: request.stage, out: directory },
+            { config, site: {} },
+            { liveState: true },
+          );
           return { directory, source: "built-at-deploy" as BundleSource };
         }),
       )

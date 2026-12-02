@@ -1,4 +1,4 @@
-import { Effect, Path, Schema } from "effect";
+import { Effect, Path, Redacted, Schema } from "effect";
 import { DeployFailed, type AlchemyResult } from "../contracts/deploy.ts";
 import { repositoryRoot } from "./bundles.ts";
 import { output, run } from "./run.ts";
@@ -63,6 +63,46 @@ const WorkerState = Schema.Struct({
   attr: Schema.Struct({ workerName: Schema.String }),
 });
 const isWorkerState = Schema.is(WorkerState);
+
+const reviveState = (_key: string, value: unknown): unknown => {
+  if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+    const record = value as Record<string, unknown>;
+    if ("__redacted__" in record && Object.keys(record).length === 1)
+      return Redacted.make(record.__redacted__);
+  }
+  return value;
+};
+
+export const stackOutput = (stack: string, stage: string) =>
+  Effect.gen(function* () {
+    const text = yield* output(
+      yield* alchemyBin,
+      ["state", "read", `${stack}/${stage}/output`, "--backend", "cloudflare"],
+      { cwd: yield* cloudDirectory },
+    ).pipe(
+      Effect.mapError(
+        () =>
+          new DeployFailed({
+            phase: "bundles",
+            message: `alchemy state read ${stack}/${stage}/output failed`,
+          }),
+      ),
+    );
+    const start = text.indexOf("{");
+    if (start === -1)
+      return yield* new DeployFailed({
+        phase: "bundles",
+        message: `alchemy state output for ${stack}/${stage} was not JSON`,
+      });
+    return yield* Effect.try({
+      try: () => JSON.parse(text.slice(start), reviveState) as unknown,
+      catch: () =>
+        new DeployFailed({
+          phase: "bundles",
+          message: `alchemy state output for ${stack}/${stage} was not readable`,
+        }),
+    });
+  });
 
 export const workerScripts = (stage: string) =>
   Effect.gen(function* () {

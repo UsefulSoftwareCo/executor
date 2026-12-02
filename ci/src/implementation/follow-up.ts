@@ -1,24 +1,34 @@
-import { Config, Console, Effect, FileSystem, Option, Path } from "effect";
+import { Config, Console, Effect, FileSystem, Option, Path, Schema } from "effect";
 import { workersDirectory } from "@executor-js/hosted-cloud/deploy-bundles";
 import type { DeployRecord } from "../contracts/deploy.ts";
+import { stackOutput } from "./alchemy.ts";
 import { run } from "./run.ts";
 
 const mappedWorkers = ["Api", "AppPages", "McpServer"] as const;
 
-const sentrySettings = Effect.gen(function* () {
-  if (!(yield* Config.Boolean("SENTRY_ENABLED").pipe(Config.withDefault(false))))
-    return Option.none();
-  return Option.some({
-    SENTRY_AUTH_TOKEN: yield* Config.NonEmptyString("SENTRY_AUTH_TOKEN"),
-    SENTRY_ORG: yield* Config.NonEmptyString("SENTRY_ORG"),
-    SENTRY_PROJECT: yield* Config.NonEmptyString("SENTRY_PROJECT"),
-    SENTRY_URL: yield* Config.String("SENTRY_URL").pipe(Config.withDefault("https://sentry.io")),
+const SentryStackOutput = Schema.Struct({ cloudProject: Schema.NonEmptyString });
+
+const sentrySettings = (stage: string) =>
+  Effect.gen(function* () {
+    if (!(yield* Config.Boolean("SENTRY_ENABLED").pipe(Config.withDefault(false))))
+      return Option.none();
+    const configuredProject = yield* Config.NonEmptyString("SENTRY_PROJECT").pipe(Config.option);
+    const project = Option.isSome(configuredProject)
+      ? configuredProject.value
+      : (yield* stackOutput("executor-next-sentry", stage).pipe(
+          Effect.flatMap(Schema.decodeUnknownEffect(SentryStackOutput)),
+        )).cloudProject;
+    return Option.some({
+      SENTRY_AUTH_TOKEN: yield* Config.NonEmptyString("SENTRY_AUTH_TOKEN"),
+      SENTRY_ORG: yield* Config.NonEmptyString("SENTRY_ORG"),
+      SENTRY_PROJECT: project,
+      SENTRY_URL: yield* Config.String("SENTRY_URL").pipe(Config.withDefault("https://sentry.io")),
+    });
   });
-});
 
 export const followUp = (record: DeployRecord, bundles: string) =>
   Effect.gen(function* () {
-    const sentry = yield* sentrySettings;
+    const sentry = yield* sentrySettings(record.stage);
     if (Option.isNone(sentry)) {
       yield* Console.log("Sentry is not enabled for this stage; no release markers to send.");
       return;
