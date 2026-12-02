@@ -15,8 +15,6 @@ export interface PublishedVendorSet {
   readonly versions: Readonly<Record<string, string>>;
   readonly entries: ReadonlyArray<string>;
   readonly bytes: number;
-  readonly buildMs: number;
-  readonly peakRssBytes: number;
 }
 
 const NPM_REGISTRY = "https://registry.npmjs.org";
@@ -179,9 +177,10 @@ export const publishVendorSets = async (
         versions,
         entries: set.entries,
         bytes: Buffer.byteLength(body),
-        buildMs: Date.now() - started,
-        peakRssBytes: process.resourceUsage().maxRSS * 1024,
       });
+      console.log(
+        `vendor set ${set.key}: ${Buffer.byteLength(body)} bytes, built in ${Date.now() - started} ms, peak memory ${process.resourceUsage().maxRSS * 1024} bytes`,
+      );
     }
     await writeFile(join(directory, "vendor", "supported.json"), JSON.stringify(published));
     if (pageFiles) await publishPageVendorSet(directory, registry);

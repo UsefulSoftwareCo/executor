@@ -16,6 +16,7 @@ export const jsInputs = [
 ];
 
 export const appsFramework = productId("apps-framework");
+export const appsVendorSets = productId("apps-vendor-sets");
 export const viewer = productId("viewer");
 export const localWeb = productId("local-web");
 export const runtimeJs = productId("runtime-js");
@@ -73,6 +74,53 @@ export const appsFrameworkRecipe = packageScript(
   "packages/apps/dist",
   jsInputs,
 );
+
+const appsVendorSetSources = [
+  ...installInputs,
+  "packages/apps-next/package.json",
+  "packages/apps-next/bun.lock",
+  "packages/apps-next/src/**",
+  "packages/apps-host/package.json",
+  "packages/apps-host/src/node/vendor-sets.ts",
+  "packages/apps-host/src/node/vendor-install.ts",
+  "packages/apps-host/src/node/page-vendor-set.ts",
+  "packages/apps-host/scripts/publish-vendor-sets.ts",
+  "packages/apps-host/scripts/esbuild-in-node.mjs",
+  recipeFile,
+  ...notBuildInputs,
+];
+
+export const appsVendorSetsRecipe: Recipe = {
+  id: appsVendorSets,
+  target: "neutral",
+  versioned: false,
+  needsSigning: false,
+  buildsOn: ["linux", "darwin"],
+  sources: appsVendorSetSources,
+  needs: [],
+  values: {},
+  outputs: () => [{ path: "vendor", role: "intermediate", kind: "tree" }],
+  writesSourceTree: false,
+  build: (context) =>
+    Effect.gen(function* () {
+      const fs = yield* FileSystem.FileSystem;
+      const path = yield* Path.Path;
+      yield* context.run(
+        "node",
+        [
+          "--import=./packages/apps-host/scripts/esbuild-in-node.mjs",
+          "packages/apps-host/scripts/publish-vendor-sets.ts",
+          context.out,
+        ],
+        { cwd: context.root },
+      );
+      for (const file of ["vendor/supported.json", "vendor/page-files.json"]) {
+        if (!(yield* fs.exists(path.join(context.out, file))))
+          return yield* context.fail(`publish-vendor-sets produced no ${file}`);
+      }
+    }).pipe(failure(context)),
+  check: noCheck,
+};
 
 export const viewerRecipe = packageScript(
   viewer,

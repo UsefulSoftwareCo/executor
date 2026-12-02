@@ -11,7 +11,7 @@ import {
   type ImageArchitecture,
 } from "../targets.ts";
 import { releaseAnalytics } from "./cli.ts";
-import { appsFramework, jsInputs, placeInTree } from "./js.ts";
+import { appsFramework, appsVendorSets, jsInputs, placeInTree } from "./js.ts";
 import { collector } from "./collector.ts";
 
 const recipeFile = "ci/src/implementation/recipes/selfhost.ts";
@@ -62,7 +62,7 @@ const runtimeRecipe = (arch: ImageArchitecture): Recipe => ({
   needsSigning: false,
   buildsOn: ["linux", "darwin"],
   sources: selfhostSources,
-  needs: [selfhostWeb, appsFramework],
+  needs: [selfhostWeb, appsFramework, appsVendorSets],
   values: {},
   outputs: () => [{ path: "build", role: "intermediate", kind: "tree" }],
   writesSourceTree: true,
@@ -87,6 +87,10 @@ const runtimeRecipe = (arch: ImageArchitecture): Recipe => ({
       const destination = path.join(context.out, "build/apps/hosted/self-host/dist/workerd");
       yield* fs.makeDirectory(path.dirname(destination), { recursive: true });
       yield* copyTree(path.join(context.root, "apps/hosted/self-host/dist/workerd"), destination);
+      yield* copyTree(
+        path.join(context.product(appsVendorSets), "vendor"),
+        path.join(destination, "apps-host-shipped/vendor"),
+      );
       yield* context.run("chmod", ["-R", "u=rwX,go=rX", destination]);
     }).pipe(failure(context)),
   check: (context) => nativeCheck(context, "build", arch),

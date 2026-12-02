@@ -125,6 +125,7 @@ import { dashboardBatchPath } from "@executor-js/dashboard-start/batch";
 import { workerFirstRoutes } from "./contracts/worker-first-routes.ts";
 import { postHogBindings } from "./infrastructure/posthog.ts";
 import { cloudAnalytics } from "./implementation/product-analytics.ts";
+import { appsPlatformEnabled } from "./infrastructure/apps-platform-setting.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
 import { reportCloudFailure } from "./implementation/error-reporting.ts";
 import { sentryBindings } from "./infrastructure/sentry.ts";
@@ -201,7 +202,11 @@ export default Api.make(
         ? { name: productionApiWorkerName }
         : {};
     return {
-      ...(yield* workerCode("Api", import.meta.url, workerBuild("api"))),
+      ...(yield* workerCode(
+        "Api",
+        import.meta.url,
+        workerBuild("api", { appsPlatform: yield* appsPlatformEnabled.pipe(Effect.orDie) }),
+      )),
       ...pinnedName,
       ...(yield* cloudObservability),
       env: {

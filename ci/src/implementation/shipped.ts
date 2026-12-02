@@ -4,6 +4,7 @@ import { cliRecipes, launcherRecipe } from "./recipes/cli.ts";
 import { desktopRecipes } from "./recipes/desktop.ts";
 import {
   appsFrameworkRecipe,
+  appsVendorSetsRecipe,
   desktopShellRecipe,
   localWebRecipe,
   runtimeJsRecipe,
@@ -18,6 +19,7 @@ const sourceSets = (recipes: ReadonlyArray<Recipe>) =>
 
 const local = sourceSets([
   appsFrameworkRecipe,
+  appsVendorSetsRecipe,
   viewerRecipe,
   localWebRecipe,
   runtimeJsRecipe,
@@ -27,7 +29,7 @@ const local = sourceSets([
   launcherRecipe,
   ...desktopRecipes,
 ]);
-const image = sourceSets(selfhostRecipes);
+const image = sourceSets([appsVendorSetsRecipe, ...selfhostRecipes]);
 
 const pipeline = (file: string) => file.startsWith("ci/");
 

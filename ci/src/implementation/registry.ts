@@ -5,6 +5,7 @@ import { cliRecipes, launcherRecipe } from "./recipes/cli.ts";
 import { desktopRecipes } from "./recipes/desktop.ts";
 import {
   appsFrameworkRecipe,
+  appsVendorSetsRecipe,
   desktopShellRecipe,
   localWebRecipe,
   runtimeJsRecipe,
@@ -22,6 +23,7 @@ export const allRecipes = (root: string) =>
     const pins = yield* readNativePins(root);
     const recipes: ReadonlyArray<Recipe> = [
       appsFrameworkRecipe,
+      appsVendorSetsRecipe,
       viewerRecipe,
       localWebRecipe,
       runtimeJsRecipe,

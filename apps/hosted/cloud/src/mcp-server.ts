@@ -17,6 +17,7 @@ import {
   cloudTelemetry,
   telemetryBindings,
 } from "./infrastructure/telemetry.ts";
+import { appsPlatformEnabled } from "./infrastructure/apps-platform-setting.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
 import { identityBindings } from "./infrastructure/release.ts";
 import { workerCode } from "./infrastructure/deploy-bundles.ts";
@@ -43,7 +44,10 @@ export default McpServer.make(
       ...(yield* workerCode(
         "McpServer",
         import.meta.url,
-        workerBuild("mcp-server", { localTestHooks: (yield* AlchemyContext).dev }),
+        workerBuild("mcp-server", {
+          localTestHooks: (yield* AlchemyContext).dev,
+          appsPlatform: yield* appsPlatformEnabled.pipe(Effect.orDie),
+        }),
       )),
       ...(yield* cloudObservability),
       workersDev: false,

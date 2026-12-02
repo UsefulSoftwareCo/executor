@@ -45,6 +45,7 @@ import {
   cloudTelemetry,
   telemetryBindings,
 } from "./infrastructure/telemetry.ts";
+import { appsPlatformEnabled } from "./infrastructure/apps-platform-setting.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
 
 const Bindings = Schema.declare(
@@ -107,7 +108,9 @@ export default AppsControl.make(
     if (globalThis.__ALCHEMY_RUNTIME__) return { main: import.meta.url };
     return {
       main: import.meta.url,
-      build: workerBuild("apps-control"),
+      build: workerBuild("apps-control", {
+        appsPlatform: yield* appsPlatformEnabled.pipe(Effect.orDie),
+      }),
       ...(yield* cloudObservability),
       workersDev: false,
       env: {

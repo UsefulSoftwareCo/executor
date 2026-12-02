@@ -68,7 +68,7 @@ type OutputBundle = Record<
 
 export const uploadedModulesPlugin = "executor-uploaded-modules";
 
-const uploadedModules = (worker: WorkerName) => ({
+const uploadedModules = (worker: WorkerName, appsPlatform = false) => ({
   name: uploadedModulesPlugin,
   async generateBundle(options: { readonly dir?: string }, bundle: OutputBundle) {
     const reach = (dynamic: boolean) => {
@@ -123,7 +123,7 @@ const uploadedModules = (worker: WorkerName) => ({
       worker,
       bytes,
       budget:
-        (appsPlatformOn() ? appsPlatformUploadBudgets[worker] : undefined) ?? uploadBudgets[worker],
+        (appsPlatform ? appsPlatformUploadBudgets[worker] : undefined) ?? uploadBudgets[worker],
       staticBytes,
       sources: Object.fromEntries([...sources].toSorted((a, b) => b[1] - a[1])),
       modules: Object.fromEntries([...modules].toSorted(([a], [b]) => a.localeCompare(b))),
@@ -207,8 +207,6 @@ export const appsPlatformSwaps: Partial<
   ],
 };
 
-const appsPlatformOn = () => process.env.EXECUTOR_APPS_PLATFORM === "true";
-
 const appsPlatformAliases = (worker: WorkerName) => {
   const directory = new URL(".", import.meta.url);
   return Object.fromEntries(
@@ -221,19 +219,20 @@ const appsPlatformAliases = (worker: WorkerName) => {
 
 export const workerBuild = (
   worker: WorkerName,
-  options: { readonly localTestHooks?: boolean } = {},
-): NonNullable<WorkerProps["build"]> =>
-  worker === "compiler"
-    ? { output: { plugins: [uploadedModules(worker)] } }
+  options: { readonly localTestHooks?: boolean; readonly appsPlatform?: boolean } = {},
+): NonNullable<WorkerProps["build"]> => {
+  const appsPlatform = options.appsPlatform === true;
+  return worker === "compiler"
+    ? { output: { plugins: [uploadedModules(worker, appsPlatform)] } }
     : {
         ...(options.localTestHooks === true ||
-        (appsPlatformOn() && appsPlatformSwaps[worker] !== undefined)
+        (appsPlatform && appsPlatformSwaps[worker] !== undefined)
           ? {
               input: {
                 resolve: {
                   alias: {
                     ...(options.localTestHooks === true ? localTestHooks() : {}),
-                    ...(appsPlatformOn() ? appsPlatformAliases(worker) : {}),
+                    ...(appsPlatform ? appsPlatformAliases(worker) : {}),
                   },
                 },
               },
@@ -254,10 +253,11 @@ export const workerBuild = (
           keepNames: false,
           sourcemap: "hidden",
           plugins: [
-            uploadedModules(worker),
+            uploadedModules(worker, appsPlatform),
             ...(worker === "api" || worker === "app-pages" || worker === "mcp-server"
               ? [sentryArtifacts(worker)]
               : []),
           ],
         },
       };
+};

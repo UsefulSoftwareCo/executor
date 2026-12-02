@@ -7,7 +7,7 @@ import { scanNatives } from "../binaries.ts";
 import { copyTree } from "../store-local.ts";
 import { failure, noCheck, type CheckContext, type Recipe } from "../recipe.ts";
 import { installInputs, productId, targets, type Target } from "../targets.ts";
-import { appsFramework, localWeb, runtimeJs, viewer } from "./js.ts";
+import { appsFramework, appsVendorSets, localWeb, runtimeJs, viewer } from "./js.ts";
 import { collector } from "./collector.ts";
 import { binaryFacts, bundledGit, bunRuntime } from "./natives.ts";
 import { stageRuntime, stampTemplatesManifest } from "./runtime.ts";
@@ -58,6 +58,7 @@ const stageRecipe = (target: Target): Recipe => ({
     viewer,
     localWeb,
     appsFramework,
+    appsVendorSets,
   ],
   values: {},
   outputs: () => [
@@ -83,6 +84,10 @@ const stageRecipe = (target: Target): Recipe => ({
         web: path.join(context.product(localWeb), "dist"),
         framework: path.join(context.product(appsFramework), "dist"),
       });
+      yield* copyTree(
+        path.join(context.product(appsVendorSets), "vendor"),
+        path.join(stage, "packages/apps-host/vendor"),
+      );
       yield* fs.copyFile(
         path.join(context.root, "scripts/releases/desktop-bin.mjs"),
         path.join(stage, "bin.mjs"),

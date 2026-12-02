@@ -32,6 +32,7 @@ import {
   telemetryBindings,
 } from "./infrastructure/telemetry.ts";
 
+import { appsPlatformEnabled } from "./infrastructure/apps-platform-setting.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
 import { servedRequest } from "./infrastructure/served-request.ts";
 import { identityBindings } from "./infrastructure/release.ts";
@@ -49,7 +50,11 @@ export default class AppPages extends Cloudflare.Worker<AppPages>()(
     if (base === undefined)
       return yield* Effect.die(new Error("App UI requires EXECUTOR_APP_UI_BASE_URL"));
     return {
-      ...(yield* workerCode("AppPages", import.meta.url, workerBuild("app-pages"))),
+      ...(yield* workerCode(
+        "AppPages",
+        import.meta.url,
+        workerBuild("app-pages", { appsPlatform: yield* appsPlatformEnabled.pipe(Effect.orDie) }),
+      )),
       ...(yield* cloudObservability),
       env: {
         ...(yield* postHogBindings("AppPages")).env,
