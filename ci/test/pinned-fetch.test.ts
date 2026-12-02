@@ -164,7 +164,6 @@ tests(declarations, {
           ".github/actions/suite-images/action.yml",
           ".github/actions/release-setup/action.yml",
           ".github/workflows/proof.yml",
-          ".github/workflows/cloud-versions.yml",
           ".github/workflows/cloud-deploy.yml",
           ".github/workflows/scoreboard.yml",
         ];

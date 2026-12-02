@@ -99,8 +99,6 @@
     "releases:deploy": "op run --env-file=.env.releases.op -- bun run --cwd apps/hosted/cloud alchemy deploy alchemy.releases.ts --stage ci",
     "ruleset:plan": "bun run --cwd apps/hosted/cloud alchemy deploy alchemy.github-ruleset.ts --stage ci --dry-run --detect-drift --no-input",
     "ruleset:deploy": "bun run --cwd apps/hosted/cloud alchemy deploy alchemy.github-ruleset.ts --stage ci",
-    "deploy-events:plan": "bun run --cwd apps/hosted/cloud alchemy deploy alchemy.deploy-events.ts --stage v2 --dry-run --detect-drift --no-input",
-    "deploy-events:deploy": "bun run --cwd apps/hosted/cloud alchemy deploy alchemy.deploy-events.ts --stage v2",
     "auth:security": "bun apps/hosted/server/scripts/check-better-auth-security.mjs",
     "apps:build": "bun run --cwd packages/apps build",
     "apps:record": "bun run apps:build && node scripts/releases/apps-recorded.ts --record",

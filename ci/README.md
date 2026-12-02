@@ -45,8 +45,8 @@ give the same result.
 
 ## Deploys, and what is not there
 
-`.github/workflows/cloud-deploy.yml` deploys Cloud with `bun run ci cloud`: on pushes to `main` only
-while the repository variable `CLOUD_FAST_DEPLOY` is `true`, and to any stage when started by hand.
+`.github/workflows/cloud-deploy.yml` deploys Cloud with `bun run ci cloud`: on pushes to `main`
+and to any stage when started by hand.
 These no longer exist, and nothing replaces them:
 
 - deploy events sent to the log service for each production deploy;

@@ -91,9 +91,6 @@ export default Alchemy.Stack(
     const publicBranch = yield* Config.NonEmptyString("PUBLIC_EXPORT_BRANCH").pipe(
       Config.withDefault("v2"),
     );
-    const runnerMode = yield* Config.Literals(["blacksmith", "desktop"], "CI_RUNNER_MODE").pipe(
-      Config.withDefault("blacksmith" as const),
-    );
     const repository = yield* GitHub.Repository("Repository", {
       owner,
       name,
@@ -159,12 +156,6 @@ export default Alchemy.Stack(
       ...target,
       name: "CLOUDFLARE_ACCOUNT_ID",
       value: accountId,
-    }).pipe(retain());
-
-    yield* GitHub.Variable("CiRunnerMode", {
-      ...target,
-      name: "CI_RUNNER_MODE",
-      value: runnerMode,
     }).pipe(retain());
 
     yield* Config.Redacted("PUBLIC_EXPORT_TOKEN").pipe(
