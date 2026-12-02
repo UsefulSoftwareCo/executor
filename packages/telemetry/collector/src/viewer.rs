@@ -109,17 +109,9 @@ fn file(bytes: Bytes, content_type: &'static str, cache: &'static str) -> Respon
 #[cfg(unix)]
 fn open_regular(path: &Path) -> std::io::Result<std::fs::File> {
     use std::os::unix::fs::OpenOptionsExt;
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    const NO_FOLLOW: i32 = 0o400_000;
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    const NON_BLOCK: i32 = 0o4000;
-    #[cfg(target_vendor = "apple")]
-    const NO_FOLLOW: i32 = 0x0100;
-    #[cfg(target_vendor = "apple")]
-    const NON_BLOCK: i32 = 0x0004;
     std::fs::OpenOptions::new()
         .read(true)
-        .custom_flags(NO_FOLLOW | NON_BLOCK)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
         .open(path)
 }
 
