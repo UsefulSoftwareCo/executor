@@ -64,6 +64,7 @@ import {
   finishedUnitCount,
   finishedUnitKey,
   journeyBatchUnits,
+  journeyBudgetOf,
   journeyCostKey,
   harnessCheckPrefix,
   journeyRecordKey,
@@ -821,13 +822,25 @@ const admission = Command.make(
         );
         return;
       }
-      if (doneRuns === 0 && unitFiles.length > 1 && cutAfterMs.length > 0) {
+      const batched = flags.kind === "journeys" ? members.length > 1 : unitFiles.length > 1;
+      if (doneRuns === 0 && batched && cutAfterMs.length > 0) {
         const ranMs = Math.min(...cutAfterMs);
-        const costs = tooBigCosts({ kind: flags.kind, cell: flags.cell, files: unitFiles, ranMs });
+        const costs = tooBigCosts({
+          kind: flags.kind,
+          cell: flags.cell,
+          files: unitFiles,
+          ...(flags.kind === "journeys"
+            ? { journeys: members.map((member) => member.journey) }
+            : {}),
+          ranMs,
+        });
         const shareMs = costs[0]![1];
         yield* fs.writeFileString(path.join(out, admissionTooBigFile), JSON.stringify({ costs }));
+        const subjects =
+          flags.kind === "journeys" ? `${members.length} journeys` : `${unitFiles.length} files`;
+        const subject = flags.kind === "journeys" ? "journey" : "file";
         yield* Console.log(
-          `gate: the plan gave this unit more than one run of its ${unitFiles.length} files can do in ${deadlineMs / 1000} s (a run was still going ${(ranMs / 1000).toFixed(1)} s after it started). That says nothing about the tests: nothing is recorded as passed, failed or unfinishable, each file's run is now known to take at least ${(shareMs / 1000).toFixed(0)} s in this cell, and the next plan splits them.`,
+          `gate: the plan gave this unit more than one run of its ${subjects} can do in ${deadlineMs / 1000} s (a run was still going ${(ranMs / 1000).toFixed(1)} s after it started). That says nothing about the tests: nothing is recorded as passed, failed or unfinishable, each ${subject}'s run is now known to take at least ${(shareMs / 1000).toFixed(0)} s in this cell, and the next plan splits them.`,
         );
         return;
       }
@@ -1096,7 +1109,7 @@ export const admissionResults = (
           : state === "awaits-owner"
             ? `${slowFiles.length === 0 ? "one of its files" : slowFiles.join(", ")} cannot finish one run alone in ${[...new Set(unfinishableHere.map((unit) => `cell ${unit.cell}`))].join(", ")}: still going after ${(Math.min(...unfinishableHere.map((unit) => unit.runningMs)) / 1000).toFixed(0)} s, the largest budget a unit gets. This is a finding about that test, too slow under starvation, not about this change: the change touched the ${entry.kind} harness, not this test, so it does not fail the pull request and waits for the test's owner. Reproduce: ${admissionUnitCommand({ kind: entry.kind, file: slowFiles[0] ?? entry.file, cell: unfinishableHere[0]!.cell, runs: 1 })} (${reproduceWhere})`
             : state === "unfinishable"
-              ? `cannot be admitted here: in ${[...new Set(unfinishableHere.map((unit) => unit.cell))].map((cell) => `cell ${cell} (${describeCell(cellOfSlot(entry.kind === "journeys" ? journeyAdmissionMatrix : admissionMatrix(admissionMachineCpus), cell)!)})`).join(", ")}, no run finished inside the unit's ${unitBudgetOf({ kind: entry.kind, file: entry.file, ...(entry.journey === undefined ? {} : { journeys: [{ journey: entry.journey, key: entry.key }] }) }) / 1000} s budget (runs were still going ${(Math.min(...unfinishableHere.map((unit) => unit.runningMs)) / 1000).toFixed(1)} s after they started). This is not a flaky test and it is not waiting: ${entry.journey === undefined ? "the file" : `the journey ${entry.journey}, run alone,`} needs a run that fits the budget under that condition. Reproduce: ${admissionUnitCommand({ kind: entry.kind, file: entry.file, cell: unfinishableHere[0]!.cell, runs: 1, ...(entry.journey === undefined ? {} : { journey: entry.journey }) })} (${reproduceWhere})`
+              ? `cannot be admitted here: in ${[...new Set(unfinishableHere.map((unit) => unit.cell))].map((cell) => `cell ${cell} (${describeCell(cellOfSlot(entry.kind === "journeys" ? journeyAdmissionMatrix : admissionMatrix(admissionMachineCpus), cell)!)})`).join(", ")}, no run finished inside the unit's ${(entry.kind === "journeys" ? journeyBudgetOf({ file: entry.file, ...(entry.journey === undefined ? {} : { journeys: [{ journey: entry.journey, key: entry.key }] }) }, unfinishableHere[0]!.cell) : unitBudgetOf({ kind: entry.kind, file: entry.file })) / 1000} s budget (runs were still going ${(Math.min(...unfinishableHere.map((unit) => unit.runningMs)) / 1000).toFixed(1)} s after they started). This is not a flaky test and it is not waiting: ${entry.journey === undefined ? "the file" : `the journey ${entry.journey}, run alone,`} needs a run that fits the budget under that condition. Reproduce: ${admissionUnitCommand({ kind: entry.kind, file: entry.file, cell: unfinishableHere[0]!.cell, runs: 1, ...(entry.journey === undefined ? {} : { journey: entry.journey }) })} (${reproduceWhere})`
               : state === "pending"
                 ? plan.admissionBudget.units === 0
                   ? `admission is switched off for this repository by ${plan.admissionBudget.variable}; ${plan.admission.filter((candidate) => candidate.state === "pending").length} files are waiting, and nothing admitted earlier is lost`

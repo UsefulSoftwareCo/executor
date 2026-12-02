@@ -900,8 +900,14 @@ export const tooBigCosts = (input: {
   readonly kind: AdmissionKind;
   readonly cell: number;
   readonly files: ReadonlyArray<string>;
+  readonly journeys?: ReadonlyArray<string>;
   readonly ranMs: number;
 }): ReadonlyArray<readonly [string, number]> => {
+  if (input.kind === "journeys" && input.journeys !== undefined && input.journeys.length > 0) {
+    const shareMs =
+      Math.floor(Math.max(0, input.ranMs - journeyRunBaseMs) / input.journeys.length) + 1;
+    return input.journeys.map((journey) => [journeyCostKey(journey, input.cell), shareMs] as const);
+  }
   const matrix =
     input.kind === "journeys" ? journeyAdmissionMatrix : admissionMatrix(admissionMachineCpus);
   const cell = matrix[input.cell % matrix.length]!;
@@ -1482,7 +1488,20 @@ const unmeasuredJourneyMs = (timings: ReadonlyMap<string, number>) => {
 export const journeyCostKey = (journey: string, cell: number) =>
   runCostKey("journeys", journey, cell);
 
-export const journeyBatchLimit = 1;
+export const journeyBudgetOf = (
+  shape: Pick<UnitShape, "file" | "journeys">,
+  cell: number,
+): number => {
+  const matrixCell = journeyAdmissionMatrix[cell % journeyAdmissionMatrix.length]!;
+  return unitBudgetOf({
+    kind: "journeys",
+    file: shape.file,
+    ...(shape.journeys === undefined ? {} : { journeys: shape.journeys }),
+    ...(matrixCell.load === "cpu-starved" ? { budgetMs: backlogUnitBudgetMs } : {}),
+  });
+};
+
+export const journeyBatchLimit = 16;
 
 export const admissionMatrixOf = (units: ReadonlyArray<AdmissionUnit>) =>
   JSON.stringify(
@@ -1618,12 +1637,11 @@ export const journeyAdmission = (input: {
   const records = journeyRecordsOf(input.finished);
   const required = input.runsPerCell ?? journeyRunsPerCell;
   const states = input.subjects.map((subject) => {
-    const budget = unitBudgetOf({
-      kind: "journeys",
-      file: subject.file,
-      journeys: [{ journey: subject.journey, key: subject.key }],
-    });
     const cells = journeyAdmissionMatrix.map((_, cell) => {
+      const budget = journeyBudgetOf(
+        { file: subject.file, journeys: [{ journey: subject.journey, key: subject.key }] },
+        cell,
+      );
       const record = records.get(`${subject.key.slice(0, 40)}-c${cell}`);
       return {
         cell,

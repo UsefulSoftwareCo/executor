@@ -59,6 +59,7 @@ import {
   journeyStepsOf,
   shardJourneys,
   journeyBatchUnits,
+  journeyBudgetOf,
   productStartKey,
   recordProductStarts,
   runsThatFit,
@@ -630,12 +631,14 @@ tests(declarations, {
             key: `${index.toString(16).padStart(40, "0")}${"ab".repeat(12)}`,
           };
         });
-        const aloneBudget = (subject: (typeof subjects)[number]) =>
-          unitBudgetOf({
-            kind: "journeys",
-            file: subject.file,
-            journeys: [{ journey: subject.journey, key: subject.key }],
-          });
+        const aloneBudget = (subject: (typeof subjects)[number], cell: number) =>
+          journeyBudgetOf(
+            {
+              file: subject.file,
+              journeys: [{ journey: subject.journey, key: subject.key }],
+            },
+            cell,
+          );
         const finished = finishedUnitsOf(
           records.flatMap((record, index) => {
             const subject = subjects[record.subject % subjects.length]!;
@@ -650,7 +653,7 @@ tests(declarations, {
               finishedUnitKey(cacheKey, {
                 outcome: record.outcome,
                 runs: record.runs,
-                runningMs: aloneBudget(subject) - (record.short ? 1_000 : 0),
+                runningMs: aloneBudget(subject, record.cell) - (record.short ? 1_000 : 0),
               }),
             ];
           }),
@@ -1353,6 +1356,53 @@ tests(declarations, {
             if (members.length === files.length) expect(members.length).toBe(1);
           }
         }
+        const localJourneys = declaredJourneys
+          .filter((journey) => journey.instance !== "cloud" && journey.instance !== "self-host")
+          .slice(0, 6);
+        const journeyCell = journeyAdmissionMatrix.findIndex(
+          (candidate) => candidate.load === "cpu-starved",
+        );
+        const journeyItems = localJourneys.map((journey, index) => ({
+          journey: journey.id,
+          file: journeyFileOf(journey.id),
+          key: `j-${index}`,
+          runs: 10,
+          alone: false,
+        }));
+        const cutBudget = journeyBudgetOf(
+          {
+            file: [...new Set(journeyItems.map((item) => item.file))].toSorted().join(","),
+            journeys: journeyItems.map((item) => ({ journey: item.journey, key: item.key })),
+          },
+          journeyCell,
+        );
+        const cutJourneys = tooBigCosts({
+          kind: "journeys",
+          cell: journeyCell,
+          files: [...new Set(journeyItems.map((item) => item.file))],
+          journeys: journeyItems.map((item) => item.journey),
+          ranMs: Math.max(cutBudget, cutAfterSeconds * 1000),
+        });
+        expect(cutJourneys.map(([key]) => key)).toEqual(
+          journeyItems.map((item) => journeyCostKey(item.journey, journeyCell)),
+        );
+        const splitJourneys = journeyBatchUnits({
+          items: journeyItems,
+          cell: journeyCell,
+          costs: new Map(cutJourneys),
+          timings: new Map(),
+          unitKeyOf: (batch) => batch.map((member) => member.journey).join(","),
+        });
+        expect(splitJourneys.length).toBeGreaterThan(1);
+        for (const unit of splitJourneys)
+          expect(unit.journeys!.length).toBeLessThan(journeyItems.length);
+        expect(
+          [
+            ...new Set(
+              splitJourneys.flatMap((unit) => unit.journeys!.map((member) => member.journey)),
+            ),
+          ].toSorted(),
+        ).toEqual(journeyItems.map((item) => item.journey).toSorted());
       }),
   ),
   "machines-finish-by-the-verdicts-clock": property(
