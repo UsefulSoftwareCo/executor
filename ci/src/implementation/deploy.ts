@@ -73,6 +73,7 @@ const deployOnce = (request: DeployRequest) =>
         return { previous, superseded, tip };
       }),
     );
+    const deploying = workerBundleSettingsFrom(process.env);
     const record = (fields: Partial<DeployRecord>) =>
       Effect.gen(function* () {
         const value: DeployRecord = {
@@ -80,6 +81,7 @@ const deployOnce = (request: DeployRequest) =>
           stage: request.stage,
           commit,
           tree,
+          settings: deploying,
           outcome: "serving",
           landedAt: request.landedAt,
           startedAt,
@@ -101,8 +103,14 @@ const deployOnce = (request: DeployRequest) =>
         yield* writeRecord(value);
         return value;
       });
-    if (Option.isSome(previous) && previous.value.commit === commit) {
-      yield* Console.log(`${request.stage} already serves ${commit}; nothing to deploy.`);
+    if (
+      Option.isSome(previous) &&
+      previous.value.commit === commit &&
+      sameWorkerBundleSettings(previous.value.settings ?? {}, deploying)
+    ) {
+      yield* Console.log(
+        `${request.stage} already serves ${commit} (${describeSettings(deploying)}); nothing to deploy.`,
+      );
       return previous.value;
     }
     if (superseded) {
@@ -136,7 +144,6 @@ const deployOnce = (request: DeployRequest) =>
     }
 
     const root = yield* path.fromFileUrl(repositoryRoot);
-    const deploying = workerBundleSettingsFrom(process.env);
     const { directory, source } = yield* phases
       .timed("bundles")(
         Effect.gen(function* () {

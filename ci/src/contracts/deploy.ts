@@ -80,6 +80,7 @@ export const DeployRecord = Schema.Struct({
   stage: StageName,
   commit: GitObject,
   tree: GitObject,
+  settings: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
   outcome: DeployOutcome,
   landedAt: Schema.NullOr(Schema.String),
   startedAt: Schema.String,
