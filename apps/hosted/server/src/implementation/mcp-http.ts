@@ -143,13 +143,10 @@ const requestBackend = (appsHost: boolean): McpBackend<RequestError> => ({
   searchTools: (input) => Effect.flatMap(RequestBackend, (backend) => backend.searchTools(input)),
   callTool: (input, options) =>
     Effect.flatMap(RequestBackend, (backend) => backend.callTool(input, options)),
+  eventDefinitions: () =>
+    Effect.flatMap(RequestBackend, (backend) => backend.eventDefinitions?.() ?? Effect.succeed([])),
   ...(appsHost
     ? {
-        eventDefinitions: () =>
-          Effect.flatMap(
-            RequestBackend,
-            (backend) => backend.eventDefinitions?.() ?? Effect.succeed([]),
-          ),
         describeTool: (
           input: Parameters<NonNullable<McpBackend<RequestError>["describeTool"]>>[0],
         ) =>

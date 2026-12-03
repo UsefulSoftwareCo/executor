@@ -467,6 +467,7 @@ http local POST /api/apps/:app/deploy  apps.deploy, skills.edit-skills
 http local POST /api/apps/:app/publication  publishing.publish
 http local POST /api/apps/copies  apps.copy-app
 http local POST /api/desktop/oauth-returns  accounts.connect-oauth
+http local POST /api/events/relay/:subscriptionId  automation.webhooks
 http local POST /auth/exchange  local.open-dashboard
 http local POST /auth/pair  local.open-dashboard
 http local POST /dashboard/api/accounts/:account/health  accounts.manage-account

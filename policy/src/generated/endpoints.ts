@@ -456,6 +456,7 @@ export const endpointIds = [
   "http local POST /api/apps/:app/publication",
   "http local POST /api/apps/copies",
   "http local POST /api/desktop/oauth-returns",
+  "http local POST /api/events/relay/:subscriptionId",
   "http local POST /auth/exchange",
   "http local POST /auth/pair",
   "http local POST /dashboard/api/accounts/:account/health",

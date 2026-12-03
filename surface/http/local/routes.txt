@@ -1,4 +1,4 @@
-# Every HTTP route the local server serves to requests for its product host: 236 routes,
+# Every HTTP route the local server serves to requests for its product host: 237 routes,
 # 200 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
@@ -776,6 +776,9 @@ POST /api/apps/copies  router middleware layers 4
 POST /api/desktop/oauth-returns  anonymous: admitted 400
 POST /api/desktop/oauth-returns  endpoint desktopReturns.expect
 POST /api/desktop/oauth-returns  router middleware layers 0
+POST /api/events/relay/:subscriptionId  anonymous: rejected 401
+POST /api/events/relay/:subscriptionId  raw router handler
+POST /api/events/relay/:subscriptionId  router middleware layers 0
 POST /auth/exchange  anonymous: admitted 400
 POST /auth/exchange  endpoint auth.exchange
 POST /auth/exchange  router middleware layers 1

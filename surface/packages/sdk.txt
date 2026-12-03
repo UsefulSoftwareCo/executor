@@ -1864,6 +1864,21 @@
 @executor-js/sdk  EventOwners  type{1}|1{1}.except: ReadonlyArray<string & Brand<"OwnerId">>
 @executor-js/sdk  EventOwners  type{1}|2: {1}
 @executor-js/sdk  EventOwners  type{1}|2{1}.only: ReadonlyArray<string & Brand<"OwnerId">>
+@executor-js/sdk  EventRelayAnswer  type
+@executor-js/sdk  EventRelayAnswer  type: {1}
+@executor-js/sdk  EventRelayAnswer  type{1}|kind="accepted": {1}
+@executor-js/sdk  EventRelayAnswer  type{1}|kind="accepted"{1}.kind: "accepted"
+@executor-js/sdk  EventRelayAnswer  type{1}|kind="verification": {1}
+@executor-js/sdk  EventRelayAnswer  type{1}|kind="verification"{1}.challenge: string
+@executor-js/sdk  EventRelayAnswer  type{1}|kind="verification"{1}.kind: "verification"
+@executor-js/sdk  EventRelayRefused  class
+@executor-js/sdk  EventRelayRefused  extends: {1} & YieldableError
+@executor-js/sdk  EventRelayRefused  extends{1}._tag: "EventRelayRefused"
+@executor-js/sdk  EventRelayRefused  extends{1}.reason: "body" | "signature" | "subscription"
+@executor-js/sdk  EventRelayRefused  static new: (...args: [{1}, MakeOptions | undefined?]) => EventRelayRefused
+@executor-js/sdk  EventRelayRefused  static{1}._tag?: "EventRelayRefused" | undefined
+@executor-js/sdk  EventRelayRefused  static{1}.reason: "body" | "signature" | "subscription"
+@executor-js/sdk  EventRelayRefused.reason: "body" | "signature" | "subscription"
 @executor-js/sdk  EventRequest  interface
 @executor-js/sdk  EventRequest.body: string
 @executor-js/sdk  EventRequest.headers: typeof contentTypes
@@ -3803,6 +3818,12 @@
 @executor-js/sdk  ExecutorEvents.record{1}.events: ReadonlyArray<{1}>
 @executor-js/sdk  ExecutorEvents.record{1}.events{1}: same shape as AppEventSink  value{1}.emitted{1}.events{1}
 @executor-js/sdk  ExecutorEvents.record{1}.member?: string | undefined
+@executor-js/sdk  ExecutorEvents.relay: (input: {1}) => Effect<EventRelayAnswer, CredentialsError | EventRelayRefused | StorageError, never>
+@executor-js/sdk  ExecutorEvents.relaySecret: (input: {1}) => Effect<Redacted<string>, CredentialsError | EventNotFound | StorageError, never>
+@executor-js/sdk  ExecutorEvents.relaySecret{1}.id: string & Brand<"evs">
+@executor-js/sdk  ExecutorEvents.relay{1}.body: string
+@executor-js/sdk  ExecutorEvents.relay{1}.headers: Readonly<Record<string, string | undefined>>
+@executor-js/sdk  ExecutorEvents.relay{1}.subscription: string
 @executor-js/sdk  ExecutorEvents.stop: (input: {1}) => Effect<void, StorageError, never>
 @executor-js/sdk  ExecutorEvents.stop{1}.id: string & Brand<"evs">
 @executor-js/sdk  ExecutorEvents.stop{1}.reason: "revoked" | "unsubscribed"
@@ -7369,6 +7390,8 @@
 @executor-js/sdk  SubmitAccountConnection  value{1}.owner: optional<brand<NonEmptyString, "OwnerId">>
 @executor-js/sdk  SubscribeEvent  interface
 @executor-js/sdk  SubscribeEvent.key: EventSubscriptionKey
+@executor-js/sdk  SubscribeEvent.relayed?: undefined | {1}
+@executor-js/sdk  SubscribeEvent.relayed?{1}.filters: Readonly<Record<string, unknown>>
 @executor-js/sdk  SubscribeEvent.secret: Redacted<string>
 @executor-js/sdk  SubscribeEvent.subject: string
 @executor-js/sdk  SubscribeEvent.target?: {1}

@@ -143,6 +143,7 @@ export { withRequestLookups } from "./node/request-deployments.ts";
 export {
   AppEventsNotRecorded,
   type AppEventsRecorded,
+  declaredEventTypes,
   newFormatDeclared,
   recordAppEvents,
 } from "./node/events-sink.ts";

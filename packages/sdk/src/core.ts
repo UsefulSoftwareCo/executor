@@ -3,6 +3,11 @@ export { createExecutor, createRemoteExecutor } from "./implementation/create.ts
 export { compiledFileFailure } from "./implementation/worker-compiled-files.ts";
 export { versionBuildFailed } from "./implementation/apps.ts";
 export { httpEventSender } from "./implementation/event-sender.ts";
+export {
+  EVENT_RELAY_PATH,
+  eventRelayCallback,
+  eventRelayUrl,
+} from "./implementation/event-relay-http.ts";
 export { makeDeclarationCache } from "./implementation/declarations.ts";
 export { declarationConfig } from "./implementation/declaration-config.ts";
 export { evaluatedDeclarations } from "./implementation/evaluated-declarations.ts";

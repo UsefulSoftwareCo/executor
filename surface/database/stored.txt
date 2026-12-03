@@ -353,6 +353,7 @@ record  EventBody  const
 record  EventBody  value: Struct<{1}>
 record  EventBody  value{1}.data: Codec<Json, Json, never, never>
 record  EventBody  value{1}.filters: $Record<String, Codec<Json, Json, never, never>>
+record  EventBody  value{1}.relayedEventId: optional<String>
 record  EventSelection  declared in packages/sdk/src/contracts/events.ts
 record  EventSelection  type: (typeof EventSelection)["Type"]
 record  EventSelection  value: Struct<{1}>

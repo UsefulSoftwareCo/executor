@@ -105,6 +105,8 @@ import type {
   StoredSkill,
 } from "./storage.ts";
 import { appListOf, appsHostPlane } from "./executor.ts";
+import { declaredEventTypes } from "./events-sink.ts";
+import { relayedEvents } from "./relayed-events.ts";
 import { servedSkills } from "./served-skills.ts";
 
 const toolOf = (deployment: ActiveDeployment, tool: McpTool): Tool & PerTool & AppOnly => ({
@@ -501,6 +503,7 @@ export const appsHostBackend = <E extends Error>(
           work: Effect.Effect<ToolResumeResult, Error>,
         ) => Effect.Effect<ToolResumeResult, Error>)
       | undefined;
+    readonly eventRelayUrl?: ((subscription: string) => string) | undefined;
   },
 ): McpBackend<E | Error> => {
   const plane = appsHostPlane(executor);
@@ -546,6 +549,16 @@ export const appsHostBackend = <E extends Error>(
     });
   const lostQuestions = new Map<string, StoredQuestion | undefined>();
   const backend = withRequestDeployments(given, ownLooked);
+  const relayed =
+    options.eventRelayUrl === undefined
+      ? undefined
+      : relayedEvents({
+          executor,
+          plane,
+          backend: backend as McpBackend<Error>,
+          caller: options.caller,
+          relayUrl: options.eventRelayUrl,
+        });
   const active = (app: string) =>
     Effect.flatMap(lookups, (looked) =>
       looked.has(app)
@@ -1917,27 +1930,12 @@ export const appsHostBackend = <E extends Error>(
   return {
     ...backend,
     hostPicksAccounts: (app) => hostedOrToday(app).pipe(Effect.orElseSucceed(() => false)),
-    eventDefinitions: () =>
-      Effect.gen(function* () {
-        const apps = (yield* backend.listApps()).filter((app) => app.activeVersion === null);
-        const each = yield* Effect.forEach(
-          apps,
-          (app) =>
-            executor.events.definitions({ app: app.id }).pipe(
-              Effect.map((definitions) =>
-                definitions.map((definition) => ({
-                  slug: app.slug,
-                  name: definition.name,
-                  description: definition.description,
-                  filters: definition.filters as Readonly<Record<string, unknown>>,
-                  payload: definition.payload as Readonly<Record<string, unknown>>,
-                })),
-              ),
-            ),
-          { concurrency: 4 },
-        );
-        return each.flat();
-      }),
+    ...(relayed === undefined
+      ? {
+          eventDefinitions: () =>
+            Effect.flatMap(backend.listApps(), (apps) => declaredEventTypes(executor, apps)),
+        }
+      : relayed),
     nativeApps: {
       declared: nativeDeclared,
       visible: Effect.gen(function* () {

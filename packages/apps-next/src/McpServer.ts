@@ -206,6 +206,7 @@ export class ToolCatalogs extends Context.Service<
     readonly skills: Array<RegisteredSkillCatalog>;
     readonly prefixes: Array<string | null>;
     readonly events: Array<Events.Declared>;
+    readonly eventCatalogs: Array<RegisteredEventCatalog>;
   }
 >()("apps/McpServer/ToolCatalogs (provided by McpServer.layerHttpRequestScoped from apps)") {}
 
@@ -480,6 +481,104 @@ export const events = (
     }),
   );
 
+/** An event a catalog lists for `events/list`, in the MCP events extension's shape. */
+export interface CatalogEvent {
+  readonly name: string;
+  readonly title?: string | undefined;
+  readonly description?: string | undefined;
+  readonly delivery: ReadonlyArray<string>;
+  readonly inputSchema: Readonly<Record<string, unknown>>;
+  readonly payloadSchema?: Readonly<Record<string, unknown>> | undefined;
+  readonly _meta?: Readonly<Record<string, unknown>> | undefined;
+}
+
+/** An `events/subscribe` request, as the MCP events extension writes one. */
+export interface EventSubscribeRequest {
+  readonly name: string;
+  readonly arguments?: Readonly<Record<string, unknown>> | undefined;
+  readonly delivery: { readonly mode: "webhook"; readonly url: string; readonly secret: string };
+  readonly ttlMs?: number | null | undefined;
+}
+
+/** An `events/unsubscribe` request: the subscription's key, without the secret. */
+export interface EventUnsubscribeRequest {
+  readonly name: string;
+  readonly arguments?: Readonly<Record<string, unknown>> | undefined;
+  readonly delivery: { readonly mode: "webhook"; readonly url: string };
+}
+
+/** What a catalog grants for `events/subscribe`. */
+export interface EventGrant {
+  readonly id: string;
+  readonly refreshBefore: string | null;
+  readonly cursor: string | null;
+  readonly truncated?: boolean | undefined;
+}
+
+/**
+ * Events a server reads on each request, for {@link eventCatalog}: events another system
+ * delivers itself, such as a proxied remote MCP server's. `list` returns those the current
+ * request is served. `subscribe` and `unsubscribe` answer for an event the catalog serves, and
+ * return `undefined` for any other, without listing.
+ */
+export interface EventCatalog<R = never> {
+  readonly list: Effect.Effect<ReadonlyArray<CatalogEvent>, McpSchema.McpErrorBase, R>;
+  readonly subscribe: (
+    request: EventSubscribeRequest,
+  ) => Effect.Effect<EventGrant | undefined, McpSchema.McpErrorBase, R>;
+  readonly unsubscribe: (
+    request: EventUnsubscribeRequest,
+  ) => Effect.Effect<true | undefined, McpSchema.McpErrorBase, R>;
+}
+
+interface RegisteredEventCatalog {
+  readonly list: Effect.Effect<ReadonlyArray<CatalogEvent>, McpSchema.McpErrorBase>;
+  readonly subscribe: (
+    request: EventSubscribeRequest,
+  ) => Effect.Effect<EventGrant | undefined, McpSchema.McpErrorBase>;
+  readonly unsubscribe: (
+    request: EventUnsubscribeRequest,
+  ) => Effect.Effect<true | undefined, McpSchema.McpErrorBase>;
+}
+
+/**
+ * Serve events the server reads on each request, beside those registered with {@link events},
+ * with the rules of {@link toolCatalog}: registered events come first and keep their names (a
+ * catalog event of the same name is left out), catalogs are asked in order, `events/subscribe`
+ * and `events/unsubscribe` never list, and all run in the request, after Effect has admitted it.
+ * Registered events are delivered by Executor; a catalog's are subscribed to through it.
+ */
+export const eventCatalog = <R>(
+  catalog: EventCatalog<R>,
+): Layer.Layer<never, never, ToolCatalogs | Exclude<R, RequestServices>> =>
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      const catalogs = yield* ToolCatalogs;
+      const services = yield* resident<Exclude<R, RequestServices>>();
+      const provided = <A, E>(effect: Effect.Effect<A, E, R>) =>
+        Effect.provideContext(effect, services) as Effect.Effect<A, E>;
+      catalogs.eventCatalogs.push({
+        list: provided(catalog.list),
+        subscribe: (request) => provided(catalog.subscribe(request)),
+        unsubscribe: (request) => provided(catalog.unsubscribe(request)),
+      });
+    }),
+  );
+
+/** The MCP events extension's "not found" code, for an event the server does not serve. */
+const EVENT_NOT_FOUND_CODE = -32011;
+
+const EventsRequest = Schema.Struct({
+  name: Schema.String,
+  arguments: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+  delivery: Schema.Struct({
+    mode: Schema.Literal("webhook"),
+    url: Schema.String,
+    secret: Schema.optional(Schema.String),
+  }),
+  ttlMs: Schema.optional(Schema.NullOr(Schema.Number)),
+});
+
 /** What `events/list` lists for one event, in the MCP events extension's shape. */
 const eventDefinition = (event: Events.Declared) => {
   const described = Events.describe(event);
@@ -689,6 +788,13 @@ const knownMethods = new Set([
   "server/discover",
 ]);
 
+/** Whether a request of `method` is answered with the app's skills, recorded or from a catalog. */
+const servesSkills = (method: string) =>
+  !knownMethods.has(method) ||
+  method.startsWith("skills/") ||
+  method.startsWith("resources/") ||
+  method === "server/discover";
+
 const replayedFor = (
   recorded: ReadonlyArray<Recorded>,
   method: string,
@@ -701,11 +807,7 @@ const replayedFor = (
       case "middleware":
         return true;
       case "skill":
-        return (
-          method.startsWith("skills/") ||
-          method.startsWith("resources/") ||
-          method === "server/discover"
-        );
+        return servesSkills(method);
       case "tool":
         if (method === "tools/list") return true;
         if (method === "tools/call") return entry.options.tool.name === name;
@@ -1011,6 +1113,7 @@ export const layerHttpRequestScoped = <
     skills: [],
     prefixes: [],
     events: [],
+    eventCatalogs: [],
   }));
   const recorderLayer = Layer.sync(Base.McpServer, () => recorder([]));
   const route = Layer.effectDiscard(
@@ -1022,6 +1125,7 @@ export const layerHttpRequestScoped = <
         resources: resourceCatalogs,
         skills: skillCatalogs,
         events: registeredEvents,
+        eventCatalogs,
       } = yield* ToolCatalogs;
       const recorded = recordedOn(yield* Base.McpServer);
       if (recorded === undefined)
@@ -1572,7 +1676,7 @@ export const layerHttpRequestScoped = <
                     handle: neverRead,
                   });
               }
-              if (skillCatalogs.length > 0) {
+              if (skillCatalogs.length > 0 && servesSkills(method)) {
                 let skillServed = replayed.some((entry) => entry.kind === "skill");
                 const gatedSkill = (uri: string) =>
                   Effect.gen(function* () {
@@ -1588,7 +1692,10 @@ export const layerHttpRequestScoped = <
                   });
                 if (listingFirst && listsSkills)
                   yield* gatedSkill("apps-catalog://listing/SKILL.md");
-                if (listingFirst && readsSkill) {
+                const servedStatically = server.resources.some(
+                  (entry) => entry.resource.uri === requestedUri,
+                );
+                if (listingFirst && readsSkill && !servedStatically) {
                   const own = skillUriOf(requestedUri);
                   if (own !== undefined) yield* gatedSkill(own);
                   else {
@@ -1706,14 +1813,97 @@ export const layerHttpRequestScoped = <
                   : { approval: answer },
             });
           }
-          if (method === "events/list" && registeredEvents.length > 0) {
+          const servesEvents = registeredEvents.length > 0 || eventCatalogs.length > 0;
+          const rpcId = Option.isSome(message) ? message.value.id : null;
+          const rpcFailure = (error: McpSchema.McpErrorBase) =>
+            HttpServerResponse.json({
+              jsonrpc: "2.0",
+              id: rpcId,
+              error: {
+                code: error.code,
+                message: error.message,
+                ...(error.data === undefined ? {} : { data: error.data }),
+              },
+            });
+          if (method === "events/list" && servesEvents) {
             const plain = yield* answered(registrations(undefined, undefined, false));
             if (!(yield* answeredUnknownMethod(plain))) return plain;
+            const listed = yield* Effect.result(
+              listedApart(eventCatalogs, (entry) => entry.list, "event"),
+            );
+            if (listed._tag === "Failure") return yield* rpcFailure(listed.failure);
+            const registeredNames = new Set(registeredEvents.map((event) => event.name));
+            const fromCatalogs = listed.success.filter((event) => {
+              if (!registeredNames.has(event.name)) return (registeredNames.add(event.name), true);
+              return false;
+            });
             return yield* HttpServerResponse.json({
               jsonrpc: "2.0",
-              id: Option.isSome(message) ? message.value.id : null,
-              result: { events: registeredEvents.map(eventDefinition) },
+              id: rpcId,
+              result: {
+                events: [...registeredEvents.map(eventDefinition), ...fromCatalogs],
+              },
             });
+          }
+          if (
+            (method === "events/subscribe" || method === "events/unsubscribe") &&
+            eventCatalogs.length > 0
+          ) {
+            const plain = yield* answered(registrations(undefined, undefined, false));
+            if (!(yield* answeredUnknownMethod(plain))) return plain;
+            const request = Schema.decodeUnknownOption(EventsRequest)(params);
+            if (
+              Option.isNone(request) ||
+              (method === "events/subscribe" && request.value.delivery.secret === undefined)
+            )
+              return yield* rpcFailure(
+                new McpSchema.McpErrorBase({
+                  code: McpSchema.INVALID_PARAMS_ERROR_CODE,
+                  message: `${method} takes a name, filter arguments and a webhook delivery`,
+                }),
+              );
+            const asked = request.value;
+            const registered = registeredEvents.some((event) => event.name === asked.name);
+            for (const entry of registered ? [] : eventCatalogs) {
+              const answer = yield* Effect.result<
+                EventGrant | true | undefined,
+                McpSchema.McpErrorBase,
+                never
+              >(
+                method === "events/subscribe"
+                  ? entry.subscribe({
+                      name: asked.name,
+                      arguments: asked.arguments,
+                      delivery: {
+                        mode: "webhook",
+                        url: asked.delivery.url,
+                        secret: asked.delivery.secret ?? "",
+                      },
+                      ...(asked.ttlMs === undefined ? {} : { ttlMs: asked.ttlMs }),
+                    })
+                  : entry.unsubscribe({
+                      name: asked.name,
+                      arguments: asked.arguments,
+                      delivery: { mode: "webhook", url: asked.delivery.url },
+                    }),
+              );
+              if (answer._tag === "Failure") return yield* rpcFailure(answer.failure);
+              if (answer.success === undefined) continue;
+              return yield* HttpServerResponse.json({
+                jsonrpc: "2.0",
+                id: rpcId,
+                result: answer.success === true ? {} : answer.success,
+              });
+            }
+            return yield* rpcFailure(
+              new McpSchema.McpErrorBase({
+                code: EVENT_NOT_FOUND_CODE,
+                message: registered
+                  ? `${asked.name} is delivered by Executor; subscribe to it there`
+                  : "No event with this name",
+                data: { kind: "event" },
+              }),
+            );
           }
           const discover = Effect.gen(function* () {
             const plain = yield* answered(registrations(undefined, undefined, false));
@@ -1743,14 +1933,9 @@ export const layerHttpRequestScoped = <
               ].join("\n\n"),
             });
           });
-          if (
-            method === "server/discover" &&
-            (registeredEvents.length > 0 || instructions.length > 0)
-          ) {
+          if (method === "server/discover" && (servesEvents || instructions.length > 0)) {
             const discovered = yield* discover;
-            return registeredEvents.length > 0
-              ? yield* withEventsCapability(discovered)
-              : discovered;
+            return servesEvents ? yield* withEventsCapability(discovered) : discovered;
           }
           if (
             !listsTools &&

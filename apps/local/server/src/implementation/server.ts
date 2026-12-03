@@ -42,6 +42,8 @@ import {
   toEffectRuntime,
   executorHandlers,
   webhookCallback,
+  EVENT_RELAY_PATH,
+  eventRelayCallback,
   CurrentActor,
   hostedExecutorOrigin,
   remoteRegistry,
@@ -578,6 +580,7 @@ export const localApi = (
         ),
         HttpApiBuilder.layer(DesktopReturnApi).pipe(Layer.provide(desktopReturns.handlers)),
         HttpRouter.add("*", "/api/webhooks/:appId/:subscriptionId", webhookCallback(executor)),
+        HttpRouter.add("POST", `${EVENT_RELAY_PATH}/:subscriptionId`, eventRelayCallback(executor)),
         authoring,
         options.devtools === undefined ? Layer.empty : options.devtools(auth, config),
         HttpRouter.add(

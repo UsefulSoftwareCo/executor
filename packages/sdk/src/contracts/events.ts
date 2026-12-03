@@ -130,7 +130,24 @@ export interface SubscribeEvent {
   readonly secret: Redacted.Redacted<string>;
   /** Suggested lifetime; `null` asks for no expiry, which is granted as the longest lifetime. */
   readonly ttlMs?: number | null;
+  /**
+   * The event is one the app relays from another system rather than declares, such as a proxied
+   * remote MCP server's: it is known from the app's live `events/list`, with these filters, and
+   * its occurrences arrive through {@link ExecutorEvents.relay}.
+   */
+  readonly relayed?: { readonly filters: Readonly<Record<string, unknown>> } | undefined;
 }
+
+/** Why a relayed delivery was refused. Nothing of the subscription is revealed to the sender. */
+export class EventRelayRefused extends Schema.TaggedError<EventRelayRefused>()(
+  "EventRelayRefused",
+  { reason: Schema.Literals(["subscription", "signature", "body"]) },
+) {}
+
+/** What a relay answers: the echoed challenge of a verification, or an accepted delivery. */
+export type EventRelayAnswer =
+  | { readonly kind: "verification"; readonly challenge: string }
+  | { readonly kind: "accepted" };
 
 /** One app's event, all of one app's events, or all events of an owner's apps. */
 export type EventTarget =
@@ -334,6 +351,26 @@ export interface ExecutorEvents {
   >;
   /** Stop the subscription with this key. Repeating it succeeds. */
   readonly unsubscribe: (key: EventSubscriptionKey) => Effect.Effect<void, StorageError>;
+  /**
+   * The Standard Webhooks secret another system signs a relayed event's deliveries to this
+   * subscription with: derived from the subscriber's own secret and the subscription, so it changes
+   * when the subscriber rotates theirs, and never reveals it.
+   */
+  readonly relaySecret: (input: {
+    readonly id: EventSubscriptionId;
+  }) => Effect.Effect<Redacted.Redacted<string>, EventNotFound | StorageError | CredentialsError>;
+  /**
+   * Take one Standard Webhooks request another system sent for a relayed subscription: check its
+   * signature against {@link relaySecret} (the current secret, or the previous one during a
+   * rotation's overlap) and its timestamp, then echo a verification's challenge, or save the
+   * event and queue its delivery to this one subscription, signed as every delivery is. The same
+   * event id sent twice is delivered once.
+   */
+  readonly relay: (input: {
+    readonly subscription: string;
+    readonly headers: Readonly<Record<string, string | undefined>>;
+    readonly body: string;
+  }) => Effect.Effect<EventRelayAnswer, EventRelayRefused | StorageError | CredentialsError>;
   /** The saved subscription with this key, if any. */
   readonly find: (
     key: EventSubscriptionKey,

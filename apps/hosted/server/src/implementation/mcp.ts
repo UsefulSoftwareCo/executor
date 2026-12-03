@@ -1,4 +1,4 @@
-import { appListOf } from "@executor-js/apps-host/portable";
+import { appListOf, declaredEventTypes } from "@executor-js/apps-host/portable";
 import { CurrentPolicy } from "../contracts/authorization.ts";
 import {
   CurrentUsage,
@@ -337,6 +337,10 @@ export const hostedMcpBackend = Effect.gen(function* () {
         const { principal } = yield* subscriber;
         yield* (yield* sdk).events.unsubscribe({ ...key, principal });
       }).pipe((work) => observe("unsubscribeEvent", work)),
+    eventDefinitions: () =>
+      Effect.gen(function* () {
+        return yield* declaredEventTypes(yield* sdk, yield* discoveryApps);
+      }).pipe((work) => observe("eventDefinitions", work, "read")),
     listSkills: (input, options) =>
       observe("listSkills", grantRefusal(listAppSkills(input, options)), "read"),
     bundleSkills: (input, options) =>

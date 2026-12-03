@@ -25,6 +25,7 @@ export const feature: Feature = {
         http("PUT", "/dashboard/api/apps/:app/webhook-sources/:account/config"),
         http("POST", "/dashboard/api/apps/:app/webhooks/:subscription/reconcile"),
         http("*", "/api/webhooks/:appId/:subscriptionId"),
+        http("POST", "/api/events/relay/:subscriptionId"),
       ],
     ),
     ...hosted(

@@ -36,7 +36,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - claimed self-host web routes: 32
 - claimed docs routes: 2
 - claimed marketing routes: 6
-- claimed local HTTP endpoints: 211
+- claimed local HTTP endpoints: 212
 - claimed Cloud HTTP endpoints: 175
 - claimed self-host HTTP endpoints: 142
 - claimed CLI commands: 38
@@ -1216,6 +1216,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `local-web` 1 http: `* /api/webhooks/:appId/:subscriptionId`
 - reach `local-web` 1 http: `GET /dashboard/api/apps/:app/webhook-sources`
 - reach `local-web` 1 http: `GET /dashboard/api/apps/:app/webhooks`
+- reach `local-web` 1 http: `POST /api/events/relay/:subscriptionId`
 - reach `local-web` 1 http: `POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile`
 - reach `local-web` 1 http: `PUT /dashboard/api/apps/:app/webhook-sources/:account/config`
 - reach `cloud-web` 1: An app › Webhooks

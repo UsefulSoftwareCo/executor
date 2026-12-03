@@ -32,7 +32,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | ---------------- | ----------- | ---- | ------------ | --------- | ------- |
 | `cli`            | 39          | 0    | 38           | 0         | 1       |
 | `http cloud`     | 234         | 123  | 28           | 6         | 77      |
-| `http local`     | 251         | 96   | 114          | 0         | 41      |
+| `http local`     | 252         | 96   | 115          | 0         | 41      |
 | `http self-host` | 168         | 123  | 18           | 2         | 25      |
 | `ipc`            | 10          | 0    | 0            | 0         | 10      |
 | `mcp`            | 6           | 2    | 4            | 0         | 0       |
@@ -41,7 +41,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `web local`      | 18          | 0    | 17           | 0         | 1       |
 | `web marketing`  | 19          | 0    | 0            | 0         | 19      |
 | `web self-host`  | 32          | 0    | 29           | 0         | 3       |
-| all              | 918         | 344  | 281          | 8         | 285     |
+| all              | 919         | 344  | 282          | 8         | 285     |
 
 ## Invariants
 
@@ -1160,6 +1160,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `http local POST /api/apps/:app/publication`: feature journey `api-runtime.publish-cloud`, `cli-sign-in.publish-cloud`, `cli-sign-in.publish-refused-cloud`, `hosted-publish.fix-first`, `hosted-publish.member-cloud`, `hosted-publish.other-scope`, `hosted-publish.publish`
 - `http local POST /api/apps/copies`: feature journey `api-apps.copy-local`, `copy-app.cli`, `copy-app.web`, `copy-app.web-history`, `hosted-manage-app.copy-cloud`, `hosted-manage-app.copy-self-host`
 - `http local POST /api/desktop/oauth-returns`: feature journey `api-connect.oauth-cloud`, `api-connect.oauth-local`, `api-connect.oauth-self-host`, `connect-oauth.cancelled`, `connect-oauth.ended`, `connect-oauth.sign-in`, `hosted-account-link.other-user-cloud`, `hosted-account-link.other-user-self-host`, `hosted-connect-oauth.cancelled-cloud`, `hosted-connect-oauth.cancelled-self-host`, `hosted-connect-oauth.details-cloud`, `hosted-connect-oauth.details-self-host`, `hosted-connect-oauth.ended-cloud`, `hosted-connect-oauth.ended-self-host`, `hosted-oauth.sign-in-cloud`, `hosted-oauth.sign-in-self-host`
+- `http local POST /api/events/relay/:subscriptionId`: feature journey `hosted-webhook-config.invalid-cloud`, `hosted-webhooks.delivery-cloud`, `webhooks.delivery`, `webhooks.invalid-configuration`, `webhooks.retry`, `webhooks.subscribe`
 - `http local POST /auth/exchange`: feature journey `api-runtime.pair-local`, `open-dashboard.cli-opens`, `open-dashboard.cli-opens-browser`, `open-dashboard.connect`, `open-dashboard.pair-without-server`, `open-dashboard.server-down`, `open-dashboard.service-pair`, `open-dashboard.service-pair-browser`, `open-dashboard.unconnected`; test `local-auth-api-conformance.declared-responses-only`, `local-auth-api.exchange-foreign-origin-forbidden`, `local-auth-api.exchange-once`, `local-auth-api.exchange-unknown-token-rejected`, `local-sign-in-link-expiry.accepted-until-last-millisecond`, `local-sign-in-link-expiry.rejected-after-five-minutes`
 - `http local POST /auth/pair`: feature journey `api-runtime.pair-local`, `open-dashboard.cli-opens`, `open-dashboard.cli-opens-browser`, `open-dashboard.connect`, `open-dashboard.pair-without-server`, `open-dashboard.server-down`, `open-dashboard.service-pair`, `open-dashboard.service-pair-browser`, `open-dashboard.unconnected`; test `local-auth-api-conformance.declared-responses-only`, `local-auth-api.pair-foreign-origin-forbidden`, `local-auth-api.pair-issues-link`, `local-auth-api.pair-needs-key`, `local-auth-api.pair-unpaired-browser-forbidden`, `local-sign-in-link-expiry.accepted-until-last-millisecond`
 - `http local POST /dashboard/api/accounts/:account/health`: feature journey `api-accounts.manage-cloud`, `api-accounts.manage-local`, `manage-account.disconnect-unused`, `manage-account.health`, `manage-account.rename`

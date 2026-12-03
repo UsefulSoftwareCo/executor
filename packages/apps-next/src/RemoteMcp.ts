@@ -1,7 +1,7 @@
 /**
  * Proxy another MCP server as part of the app's own MCP server, as the caller.
- * It forwards the remote server's tools, resources, resource templates, prompts
- * and completions, and gains its other kinds (skills, events) as they are built. Each request asks the remote
+ * It forwards the remote server's tools, resources, resource templates, prompts,
+ * completions, skills and events (see `docs/remote-proxy-parity.md`). Each request asks the remote
  * server with the HTTP client the author gives for the caller, so every member
  * sees their own tools, and a tool that appeared upstream a moment ago can be
  * called at once: a call never lists first.
@@ -52,6 +52,7 @@ import * as Provider from "./Provider.ts";
 import * as McpServer from "./McpServer.ts";
 import * as CatalogStore from "./internal/catalog-store.ts";
 import { maxNesting, nestsWithin } from "./internal/nesting.ts";
+import * as RemoteSkills from "./internal/remote-skills.ts";
 import { residentContext } from "./internal/resident.ts";
 import * as SameOriginHttp from "./internal/same-origin-http.ts";
 import * as SharedWork from "./internal/shared-work.ts";
@@ -991,6 +992,42 @@ const PromptPage = Schema.Struct({
   nextCursor: Schema.optional(Schema.String),
 });
 
+const EventsPage = Schema.Struct({
+  events: Schema.Array(Schema.Unknown),
+  nextCursor: Schema.optional(Schema.String),
+});
+
+const RemoteEvent = Schema.Struct({
+  name: Schema.String,
+  title: Schema.optional(Schema.String),
+  description: Schema.optional(Schema.String),
+  delivery: Schema.Array(Schema.String),
+  inputSchema: Schema.Record(Schema.String, Schema.Unknown),
+  payloadSchema: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+  _meta: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+});
+
+const RemoteGrant = Schema.Struct({
+  id: Schema.String,
+  refreshBefore: Schema.NullOr(Schema.String),
+  cursor: Schema.optional(Schema.NullOr(Schema.String)),
+  truncated: Schema.optional(Schema.Boolean),
+});
+
+const RemoteRpcError = Schema.fromJsonString(
+  Schema.Struct({
+    code: Schema.Number,
+    message: Schema.String,
+    data: Schema.optional(Schema.Unknown),
+  }),
+);
+
+/** The JSON-RPC error a remote server answered, when it answered one. */
+const answeredError = (error: unknown) =>
+  Predicate.isTagged(error, "RemoteRefused") && Predicate.hasProperty(error, "message")
+    ? Option.getOrUndefined(Schema.decodeUnknownOption(RemoteRpcError)(String(error.message)))
+    : undefined;
+
 const ListedPage = Schema.Struct({
   tools: Schema.Array(Schema.Unknown),
   nextCursor: Schema.optional(Schema.String),
@@ -1080,7 +1117,7 @@ const remoteClient = <R>(
   const requested = Effect.flatMap(chosen, (author) =>
     SameOriginHttp.sameOrigin(author, origin, label, "RemoteMcp.proxy"),
   );
-  const handshake = (revision: RemoteRevision, http: HttpClient.HttpClient) =>
+  const handshake = (revision: RemoteRevision, http: HttpClient.HttpClient, skills: boolean) =>
     Layer.build(
       McpClient.layerHttp({
         name: clientName,
@@ -1089,6 +1126,7 @@ const remoteClient = <R>(
         protocol: adapterOf(revision),
         discoveryLimits: remoteDiscoveryLimits,
         maxMessageBytes: remoteMaxMessageBytes,
+        ...(skills ? { extensions: { skills: true } } : {}),
       }).pipe(Layer.provide(Layer.succeed(HttpClient.HttpClient, http))),
     );
   const legacyExchange = (
@@ -1366,7 +1404,11 @@ const remoteClient = <R>(
           )
         : sseExchange(http, method, params, capabilities, notice, asked, opened)
     ).pipe(withinDeadline(method, deadline));
-  const negotiated = (http: HttpClient.HttpClient, remembered: RevisionMemory | undefined) =>
+  const negotiated = (
+    http: HttpClient.HttpClient,
+    remembered: RevisionMemory | undefined,
+    skills: boolean,
+  ) =>
     Effect.gen(function* () {
       const known = remembered === undefined ? undefined : yield* remembered.recall;
       const sse = {
@@ -1384,7 +1426,7 @@ const remoteClient = <R>(
           return yield* Effect.failCause(opened.cause);
         if (remembered !== undefined) yield* remembered.forget;
       } else if (known !== undefined) {
-        const opened = yield* Effect.exit(handshake(known, http));
+        const opened = yield* Effect.exit(handshake(known, http, skills));
         if (Exit.isSuccess(opened))
           return { client: opened.value, revision: known as RemoteTransport };
         if (!Cause.hasFails(opened.cause) || !mismatched(Cause.squash(opened.cause)))
@@ -1392,14 +1434,14 @@ const remoteClient = <R>(
         if (remembered !== undefined) yield* remembered.forget;
       }
       const [newest, older] = remoteRevisions;
-      const modern = yield* Effect.exit(handshake(newest, http));
+      const modern = yield* Effect.exit(handshake(newest, http, skills));
       if (Exit.isSuccess(modern)) {
         if (remembered !== undefined) yield* remembered.keep(newest);
         return { client: modern.value, revision: newest as RemoteTransport };
       }
       if (!Cause.hasFails(modern.cause) || !mismatched(Cause.squash(modern.cause)))
         return yield* Effect.failCause(modern.cause);
-      const legacy = yield* Effect.exit(handshake(older, http));
+      const legacy = yield* Effect.exit(handshake(older, http, skills));
       if (Exit.isSuccess(legacy)) {
         if (remembered !== undefined) yield* remembered.keep(older);
         return { client: legacy.value, revision: older as RemoteTransport };
@@ -1424,8 +1466,9 @@ const remoteClient = <R>(
     remembered: RevisionMemory | undefined,
     refused: { message?: string | undefined } = {},
     asked?: Asked,
+    skills = false,
   ) =>
-    negotiated(boundedNesting(http, refused, asked), remembered).pipe(
+    negotiated(boundedNesting(http, refused, asked), remembered, skills).pipe(
       withinDeadline("initialize", deadline),
       Effect.mapError((error) =>
         refused.message === undefined ? error : new RemoteRefused({ message: refused.message }),
@@ -1444,20 +1487,29 @@ const remoteClient = <R>(
       );
   /**
    * `work` with Effect's client for the revision the remote speaks, or `sse` with an exchange
-   * when it speaks only the HTTP+SSE transport, which Effect's client does not.
+   * when it speaks only the HTTP+SSE transport, which Effect's client does not. `skills` has the
+   * client declare the Skills extension, which only the skill methods need: every other request
+   * declares nothing the caller did not.
    */
   const connected = <A, E, E2>(
     method: string,
     work: (client: McpClient.McpClient) => Effect.Effect<A, E>,
     sse: (exchange: ReturnType<typeof overSse>) => Effect.Effect<A, E2>,
     asked: Asked = [],
+    connectOptions: { readonly skills?: boolean } = {},
   ) =>
     Effect.gen(function* () {
       const { http, surfaced } = yield* requested;
       const remembered = yield* memory;
       const refused: { message?: string | undefined } = {};
       return yield* Effect.gen(function* () {
-        const { client } = yield* negotiate(http, remembered, refused, asked);
+        const { client } = yield* negotiate(
+          http,
+          remembered,
+          refused,
+          asked,
+          connectOptions.skills === true,
+        );
         if (client === undefined)
           return yield* sse(overSse(http, asked)).pipe(withinDeadline(method, deadline));
         return yield* Effect.flatMap(McpClient.McpClient, work).pipe(
@@ -1523,7 +1575,17 @@ const remoteClient = <R>(
         }),
       ),
     );
-  return { connected, exchanged };
+  /** The revision the remote speaks: as remembered, or agreed afresh. */
+  const spoken = Effect.flatMap(requested, ({ http, surfaced }) =>
+    surfaced(
+      Effect.gen(function* () {
+        const remembered = yield* memory;
+        const known = remembered === undefined ? undefined : yield* remembered.recall;
+        return known ?? (yield* agreed(http, remembered));
+      }),
+    ),
+  );
+  return { connected, exchanged, spoken };
 };
 
 /**
@@ -1603,6 +1665,15 @@ const remoteClient = <R>(
  *   answers each at once that it cannot be answered there; only a 2026-07-28
  *   remote's `input_required` reaches the caller. When the call then fails, the
  *   caller's error says why first.
+ * - Skills: the remote's skills (the MCP Skills extension) are served by the
+ *   app's server, every file checked against the remote's digest. Under a
+ *   prefix each is renamed into the part's namespace, the prefix in the Agent
+ *   Skills name alphabet: `refunds` under `Acme_Billing` is
+ *   `acme-billing-refunds`, its directory and its `SKILL.md` frontmatter `name`
+ *   with it, so two parts that serve one skill name stay apart.
+ * - Events: a 2026-07-28 remote's webhook events are listed under `prefix`,
+ *   and `events/subscribe` and `events/unsubscribe` reach it under its own
+ *   names with the delivery the subscriber (Executor) gives.
  * - Names: tools registered the ordinary way (`McpServer.toolkit`) come first
  *   and keep their names. A name under a part's prefix belongs to that part. A
  *   part without a prefix takes every other name. Two parts without a prefix in
@@ -1651,7 +1722,7 @@ export const proxy = <R = never>(
         );
   const callerKey = (capabilities: CallerCapabilities) =>
     Effect.map(callerScope, (scope) => JSON.stringify([url, prefix ?? null, scope, capabilities]));
-  const { connected, exchanged } = remoteClient<
+  const { connected, exchanged, spoken } = remoteClient<
     R | HttpClient.HttpClient | KeyValueStore.KeyValueStore
   >(
     url,
@@ -2254,6 +2325,12 @@ export const proxy = <R = never>(
                 },
               }),
             );
+  /**
+   * A remote's `skill://` resources are its skills' files, which the part serves as skills, under
+   * their own names (see `skillsOf`); the app's server reads `skill://` only through skills, so
+   * listing them as plain resources would list what cannot be read under that URI.
+   */
+  const servesAsSkill = (uri: string) => uri.startsWith("skill://");
   const resourcesOf = (resourceParts: () => number) => {
     const ownedStore = Effect.flatMap(Session.current, (session) =>
       CatalogStore.make(`apps/remote-mcp/resources/${url}/${prefix ?? ""}/${session.user.id}`),
@@ -2314,6 +2391,7 @@ export const proxy = <R = never>(
           ? Effect.succeed(true)
           : owns_(uri, fresh).pipe(Effect.orElseSucceed(() => false)),
       list: remoteResources.pipe(
+        Effect.map((resources) => resources.filter((resource) => !servesAsSkill(resource.uri))),
         Effect.tapError(warnUndecoded(label, "resources/list")),
         Effect.catch(listFailure("list its resources")),
       ),
@@ -2435,6 +2513,186 @@ export const proxy = <R = never>(
               ),
             ),
     });
+  /**
+   * The remote's events, which only 2026-07-28 defines: a remote that speaks 2025-11-25, or
+   * answers `events/list` with "method not found", has none. Only events it delivers by webhook
+   * are listed, as only those can be relayed.
+   */
+  const remoteEvents = Effect.flatMap(spoken, (revision) =>
+    revision !== "2026-07-28"
+      ? Effect.succeed([] as ReadonlyArray<typeof RemoteEvent.Type>)
+      : scanned(
+          "events/list",
+          (cursor) =>
+            exchanged("events/list", cursor === undefined ? {} : { cursor }).pipe(
+              Effect.flatMap(Schema.decodeUnknownEffect(EventsPage)),
+              Effect.map((page) => ({ items: page.events, next: page.nextCursor })),
+            ),
+          Schema.decodeUnknownEffect(RemoteEvent),
+        ).pipe(
+          Effect.catchIf(
+            (error) => answeredError(error)?.code === McpSchema.METHOD_NOT_FOUND_ERROR_CODE,
+            () => Effect.succeed([] as ReadonlyArray<typeof RemoteEvent.Type>),
+          ),
+        ),
+  );
+  const eventFailure =
+    (what: string) =>
+    (error: { readonly _tag: string; readonly message: string }): McpSchema.McpErrorBase => {
+      if (error._tag === "NoSession")
+        return new McpSchema.McpErrorBase({
+          code: CALLER_REQUIRED_CODE,
+          message: error.message,
+          data: { reason: "caller-required", prefix: prefix ?? null },
+        });
+      const answered = answeredError(error);
+      return answered === undefined
+        ? new McpSchema.McpErrorBase({
+            code: McpSchema.INTERNAL_ERROR_CODE,
+            message: failedText(label, what, error),
+            data: { reason: "remote-failed", kind: failureKind(error), prefix: prefix ?? null },
+          })
+        : new McpSchema.McpErrorBase({
+            code: answered.code,
+            message: `The remote MCP server under ${label} did not ${what}: ${answered.message}`,
+            ...(answered.data === undefined ? {} : { data: answered.data as Schema.Json }),
+          });
+    };
+  const eventsOf = (prefixes: ReadonlyArray<string | null>) =>
+    McpServer.eventCatalog({
+      list: remoteEvents.pipe(
+        Effect.map((events) =>
+          events.flatMap((event) => {
+            if (!event.delivery.includes("webhook")) return [];
+            const name = prefix === undefined ? event.name : `${prefix}.${event.name}`;
+            return owns(prefixes, name)
+              ? [{ ...event, name, delivery: ["webhook"] } satisfies McpServer.CatalogEvent]
+              : [];
+          }),
+        ),
+        Effect.tapError(warnUndecoded(label, "events/list")),
+        Effect.catch(listFailure("list its events")),
+      ),
+      subscribe: (request) =>
+        !owns(prefixes, request.name)
+          ? Effect.succeed(undefined)
+          : exchanged("events/subscribe", {
+              name: remoteName(request.name),
+              ...(request.arguments === undefined ? {} : { arguments: request.arguments }),
+              delivery: request.delivery,
+              ...(request.ttlMs === undefined ? {} : { ttlMs: request.ttlMs }),
+            }).pipe(
+              Effect.flatMap(Schema.decodeUnknownEffect(RemoteGrant)),
+              Effect.map((grant): McpServer.EventGrant => ({
+                id: grant.id,
+                refreshBefore: grant.refreshBefore,
+                cursor: grant.cursor ?? null,
+                ...(grant.truncated === undefined ? {} : { truncated: grant.truncated }),
+              })),
+              Effect.mapError(eventFailure(`subscribe to ${request.name}`)),
+            ),
+      unsubscribe: (request) =>
+        !owns(prefixes, request.name)
+          ? Effect.succeed(undefined)
+          : exchanged("events/unsubscribe", {
+              name: remoteName(request.name),
+              ...(request.arguments === undefined ? {} : { arguments: request.arguments }),
+              delivery: request.delivery,
+            }).pipe(
+              Effect.as(true as const),
+              Effect.mapError(eventFailure(`unsubscribe from ${request.name}`)),
+            ),
+    });
+  const namespace = RemoteSkills.namespaceOf(prefix);
+  const unnamed = namespace === "";
+  const served = (client: McpClient.McpClient, skill: McpSchema.Skill) =>
+    Effect.flatMap(RemoteSkills.servedSkill(client, namespace, skill), (answer) =>
+      "files" in answer
+        ? Effect.succeed(answer)
+        : Effect.as(
+            Effect.logWarning(
+              `RemoteMcp.proxy: left out the skill ${answer.uri} of the remote MCP server under ${label}: ${answer.reason}`,
+            ),
+            undefined,
+          ),
+    );
+  const remoteSkills = connected(
+    "skills/list",
+    (client) =>
+      client
+        .listSkills({
+          onInvalidSkill: ({ error }) =>
+            Effect.logWarning(
+              `RemoteMcp.proxy: left out a skill the remote MCP server under ${label} listed: ${error.message}`,
+            ),
+        })
+        .pipe(
+          Effect.flatMap((skills) => Effect.forEach(skills, (skill) => served(client, skill))),
+          Effect.map((skills) => skills.filter(Predicate.isNotUndefined)),
+        ),
+    () => Effect.succeed([]),
+    [],
+    { skills: true },
+  );
+  /**
+   * The skill holding `uri`, read from the remote without listing: each remote `SKILL.md` the URI
+   * may belong to, nearest first, asked by `skills/get` until one holds it. A remote that answers
+   * one with a JSON-RPC error (no such skill) is asked the next.
+   */
+  const remoteSkillAt = (uri: string) =>
+    connected(
+      "skills/get",
+      (client) =>
+        Effect.gen(function* () {
+          for (const candidate of RemoteSkills.remoteCandidates(namespace, uri)) {
+            const got = yield* client.getSkill({ uri: candidate }).pipe(
+              Effect.map((skill) => skill as McpSchema.Skill | undefined),
+              Effect.catchIf(RemoteSkills.answeredWithError, () => Effect.succeed(undefined)),
+            );
+            if (got === undefined) continue;
+            const servedAt = RemoteSkills.servedUri(namespace, got.uri);
+            if (
+              servedAt === undefined ||
+              !RemoteSkills.holds(got, RemoteSkills.remoteFileUri(got.uri, servedAt, uri))
+            )
+              continue;
+            return yield* served(client, got);
+          }
+          return undefined;
+        }),
+      () => Effect.succeed(undefined),
+      [],
+      { skills: true },
+    );
+  const skillsOf = McpServer.skillCatalog({
+    list: unnamed
+      ? Effect.as(
+          Effect.logWarning(
+            `RemoteMcp.proxy: the prefix ${label} has no letter or digit to name its skills with, so none of its remote's skills is served`,
+          ),
+          [],
+        )
+      : remoteSkills.pipe(
+          Effect.tapError(warnUndecoded(label, "skills/list")),
+          Effect.catch(listFailure("list its skills")),
+        ),
+    read: (uri) =>
+      unnamed || RemoteSkills.remoteCandidates(namespace, uri).length === 0
+        ? Effect.succeed(undefined)
+        : remoteSkillAt(uri).pipe(
+            Effect.catch((error) =>
+              error._tag === "NoSession" ||
+              error._tag === "NotLinked" ||
+              error._tag === "NeedsReconnection"
+                ? Effect.succeed(undefined)
+                : Effect.fail(
+                    new McpSchema.InternalError({
+                      message: failedText(label, `read the skill at ${uri}`, error),
+                    }),
+                  ),
+            ),
+          ),
+  });
   return Layer.unwrap(
     Effect.gen(function* () {
       const prefixes = yield* claimed;
@@ -2443,6 +2701,8 @@ export const proxy = <R = never>(
         catalogOf(prefixes),
         promptsOf(prefixes),
         resourcesOf(() => catalogs.resources.length),
+        skillsOf,
+        eventsOf(prefixes),
       );
     }),
   );
