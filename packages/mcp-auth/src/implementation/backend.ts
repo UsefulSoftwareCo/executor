@@ -244,6 +244,20 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
       );
       return tools.length === 0 ? [] : [{ ...app, tools }];
     });
+  const permittedListing = <L extends { readonly app: string }, F>(
+    listing: Effect.Effect<ReadonlyArray<L>, F>,
+  ) =>
+    Effect.gen(function* () {
+      const policy = yield* authority;
+      return (yield* listing).filter((app) => permitsApp(policy, app.app as AppId));
+    });
+  const whenSlugPermitted = <A, F>(slug: string, work: Effect.Effect<A | undefined, F>) =>
+    Effect.gen(function* () {
+      if (native === undefined) return undefined;
+      const policy = yield* authority;
+      const app = (yield* native.served).find((served) => served.slug === slug);
+      return app !== undefined && permitsApp(policy, app.app as AppId) ? yield* work : undefined;
+    });
   return {
     ...(native === undefined
       ? {}
@@ -270,6 +284,19 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
                 );
                 return permitted ? yield* native.readPage(input) : undefined;
               }),
+            served: Effect.gen(function* () {
+              const policy = yield* authority;
+              return (yield* native.served).filter((app) => permitsApp(policy, app.app as AppId));
+            }),
+            resources: permittedListing(native.resources),
+            resourceTemplates: permittedListing(native.resourceTemplates),
+            prompts: permittedListing(native.prompts),
+            readResource: (input: Parameters<typeof native.readResource>[0]) =>
+              whenSlugPermitted(input.slug, native.readResource(input)),
+            getPrompt: (input: Parameters<typeof native.getPrompt>[0]) =>
+              whenSlugPermitted(input.slug, native.getPrompt(input)),
+            complete: (input: Parameters<typeof native.complete>[0]) =>
+              whenSlugPermitted(input.slug, native.complete(input)),
           },
         }),
     ...(acceptsUnlistedTools === undefined

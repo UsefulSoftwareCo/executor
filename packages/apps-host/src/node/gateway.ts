@@ -1,4 +1,4 @@
-import type { NativeApps } from "@executor-js/mcp";
+import type { NativeAnswer, NativeApps, NativeListing } from "@executor-js/mcp";
 import {
   Cause,
   Clock,
@@ -258,12 +258,12 @@ const formOf = (params: unknown): Form | undefined => {
   const form = objectOf(params);
   if (
     form === undefined ||
-    form.mode !== "form" ||
+    (form.mode !== undefined && form.mode !== "form") ||
     typeof form.message !== "string" ||
     objectOf(form.requestedSchema) === undefined
   )
     return undefined;
-  return form as unknown as Form;
+  return { ...form, mode: "form" } as unknown as Form;
 };
 
 const inputRequiredOf = (message: unknown): InputRequired | undefined => {
@@ -281,6 +281,22 @@ const inputRequiredOf = (message: unknown): InputRequired | undefined => {
     requestState: typeof result.requestState === "string" ? result.requestState : undefined,
   };
 };
+
+const routingHeader = (value: string) =>
+  /^[\t\x20-\x7e]*$/u.test(value)
+    ? value
+    : `=?base64?${Buffer.from(value, "utf8").toString("base64")}?=`;
+
+const APP_LISTING_WAIT = Duration.seconds(30);
+const APP_ANSWER_WAIT = Duration.minutes(5);
+const APP_LISTING_PAGES = 100;
+
+const unanswerableRequest = (method: string) =>
+  method === "sampling/createMessage"
+    ? "The tool asked Executor to run a language model for it (sampling/createMessage), which Executor does not offer. Change the tool to work without sampling."
+    : method === "roots/list"
+      ? "The tool asked for the caller's filesystem roots (roots/list), which Executor does not have. Change the tool to take the paths it needs as input."
+      : `The tool asked for ${method}, which Executor cannot answer: it answers only questions to the person (elicitation/create with a form).`;
 
 export class AppAskFailed extends Data.TaggedError("AppAskFailed")<{
   readonly method: string;
@@ -581,6 +597,7 @@ export const appsHostBackend = <E extends Error>(
     method: string,
     params: Readonly<Record<string, unknown>>,
     within: Duration.Input,
+    name?: string,
   ): Effect.Effect<unknown, AppAskFailed> =>
     Effect.gen(function* () {
       const path = deployment.mcp_path;
@@ -610,6 +627,7 @@ export const appsHostBackend = <E extends Error>(
               accept: "application/json, text/event-stream",
               "mcp-protocol-version": "2026-07-28",
               "mcp-method": method,
+              ...(name === undefined ? {} : { "mcp-name": routingHeader(name) }),
             },
             body: JSON.stringify({
               jsonrpc: "2.0",
@@ -1347,12 +1365,14 @@ export const appsHostBackend = <E extends Error>(
         const pendingQuestions: Array<{ readonly key: string; readonly form: Form }> = [];
         for (const [key, request] of Object.entries(questions.inputRequests)) {
           if (request.method !== "elicitation/create")
-            return yield* failed(
-              `The tool asked for ${request.method}, which Executor cannot answer.`,
-            );
+            return yield* failed(unanswerableRequest(request.method));
           const form = formOf(request.params);
           if (form === undefined)
-            return yield* failed("The tool asked a question Executor cannot show.");
+            return yield* failed(
+              objectOf(request.params)?.mode === "url"
+                ? "The tool asked the person to open a link (URL-mode elicitation), which Executor cannot show yet: it shows only form questions. Change the tool to ask with a form, or to return the link in its result."
+                : "The tool asked a question Executor cannot show: a form question needs a message and a requestedSchema object.",
+            );
           pendingQuestions.push({ key, form });
         }
         const answers = yield* askAll(
@@ -1718,18 +1738,106 @@ export const appsHostBackend = <E extends Error>(
       }),
   };
   const restricted = options.restrict(hosted);
-  const nativeDeclared = Effect.gen(function* () {
+  const servedSlugs = Effect.gen(function* () {
     const active = yield* plane.activeIdsFor("all");
-    if (active.length === 0) return [];
+    if (active.length === 0) return new Map<string, string>();
     const ids = active.map((row) => AppId.make(row.app));
     const apps = yield* restricted.listApps({ ids });
     const usable = new Set((yield* backend.listApps({ ids })).map((app) => app.id as string));
-    const slugs = new Map(
+    return new Map(
       apps.flatMap((app) => (usable.has(app.id) ? [[app.id as string, app.slug as string]] : [])),
     );
-    const deployments = yield* plane.pageTools(
-      active.flatMap((row) => (slugs.has(row.app) ? [row.app] : [])),
-    );
+  });
+  const servedApps = Effect.gen(function* () {
+    const slugs = yield* servedSlugs;
+    if (slugs.size === 0) return [];
+    const deployments = yield* plane.activeFor([...slugs.keys()]);
+    return deployments.flatMap((deployment) => {
+      const slug = slugs.get(deployment.app);
+      return slug === undefined ? [] : [{ slug, deployment }];
+    });
+  });
+  const appListings = (method: string, field: string) =>
+    Effect.gen(function* () {
+      const apps = (yield* servedApps).filter(({ deployment }) => deployment.mcp_path !== null);
+      if (apps.length === 0) return [];
+      const identity = yield* options.caller;
+      const via = yield* viaOf(undefined);
+      return yield* Effect.forEach(
+        apps,
+        ({ slug, deployment }) =>
+          Effect.gen(function* () {
+            const items: Array<Readonly<Record<string, unknown>>> = [];
+            let cursor: string | undefined;
+            for (let page = 0; page < APP_LISTING_PAGES; page++) {
+              const result = objectOf(
+                yield* askApp(
+                  deployment,
+                  identity,
+                  via,
+                  method,
+                  cursor === undefined ? {} : { cursor },
+                  APP_LISTING_WAIT,
+                ),
+              );
+              const listed = result?.[field];
+              if (Array.isArray(listed))
+                for (const item of listed) {
+                  const found = objectOf(item);
+                  if (found !== undefined) items.push(found);
+                }
+              const next = result?.nextCursor;
+              if (typeof next !== "string" || next === cursor) break;
+              cursor = next;
+            }
+            return { app: deployment.app, slug, items };
+          }).pipe(
+            Effect.catch((failure) =>
+              Effect.as(
+                failure.code === -32601
+                  ? Effect.void
+                  : Effect.logWarning(`The app ${slug} did not answer ${method}`, {
+                      reason: failure.message,
+                    }),
+                { app: deployment.app, slug, items: [] },
+              ),
+            ),
+          ),
+        { concurrency: 4 },
+      );
+    });
+  const askServedApp = (
+    slug: string,
+    method: string,
+    params: Readonly<Record<string, unknown>>,
+    name?: string,
+  ) =>
+    Effect.gen(function* () {
+      const found = (yield* servedApps).find((app) => app.slug === slug);
+      if (found === undefined || found.deployment.mcp_path === null) return undefined;
+      const identity = yield* options.caller;
+      const via = yield* viaOf(undefined);
+      return yield* askApp(
+        found.deployment,
+        identity,
+        via,
+        method,
+        params,
+        APP_ANSWER_WAIT,
+        name,
+      ).pipe(
+        Effect.map((result): NativeAnswer => ({ result: objectOf(result) ?? {} })),
+        Effect.catch((failure) =>
+          Effect.succeed<NativeAnswer>({
+            error: { code: failure.code ?? -32603, message: failure.message },
+          }),
+        ),
+      );
+    });
+  const nativeDeclared = Effect.gen(function* () {
+    const slugs = yield* servedSlugs;
+    if (slugs.size === 0) return [];
+    const deployments = yield* plane.pageTools([...slugs.keys()]);
     return deployments.flatMap((deployment) => {
       const slug = slugs.get(deployment.app);
       const tools = deployment.tools.flatMap((tool) =>
@@ -1890,6 +1998,26 @@ export const appsHostBackend = <E extends Error>(
           });
           const read = Schema.decodeUnknownOption(Schema.fromJsonString(PageRead))(answered);
           return Option.isSome(read) ? read.value.result.contents : undefined;
+        }),
+      served: Effect.map(servedApps, (apps) =>
+        apps.map(({ slug, deployment }) => ({ app: deployment.app, slug })),
+      ),
+      resources: appListings("resources/list", "resources"),
+      resourceTemplates: appListings("resources/templates/list", "resourceTemplates"),
+      prompts: appListings("prompts/list", "prompts"),
+      readResource: ({ slug, uri }) => askServedApp(slug, "resources/read", { uri }, uri),
+      getPrompt: ({ slug, name, arguments: args }) =>
+        askServedApp(
+          slug,
+          "prompts/get",
+          { name, ...(args === undefined ? {} : { arguments: args }) },
+          name,
+        ),
+      complete: ({ slug, name, argument, context }) =>
+        askServedApp(slug, "completion/complete", {
+          ref: { type: "ref/prompt", name },
+          argument,
+          ...(context === undefined ? {} : { context }),
         }),
     },
     describeTool: (input) =>
@@ -2113,4 +2241,34 @@ export const appsHostNativeApps = (
       gateway,
       (extended) => nativeAppsOf(extended)?.readPage(input) ?? Effect.succeed(undefined),
     ).pipe(Effect.orElseSucceed(() => undefined)),
+  served: Effect.flatMap(gateway, (extended) => {
+    const native = nativeAppsOf(extended);
+    return native === undefined ? Effect.succeed([]) : native.served;
+  }).pipe(
+    Effect.orElseSucceed((): ReadonlyArray<{ readonly app: string; readonly slug: string }> => []),
+  ),
+  resources: listingOf(gateway, (native) => native.resources),
+  resourceTemplates: listingOf(gateway, (native) => native.resourceTemplates),
+  prompts: listingOf(gateway, (native) => native.prompts),
+  readResource: (input) => answerOf(gateway, (native) => native.readResource(input)),
+  getPrompt: (input) => answerOf(gateway, (native) => native.getPrompt(input)),
+  complete: (input) => answerOf(gateway, (native) => native.complete(input)),
 });
+
+const listingOf = (
+  gateway: Effect.Effect<Record<string, unknown>, unknown>,
+  list: (native: NativeApps<Error>) => Effect.Effect<ReadonlyArray<NativeListing>, Error>,
+) =>
+  Effect.flatMap(gateway, (extended) => {
+    const native = nativeAppsOf(extended);
+    return native === undefined ? Effect.succeed([]) : list(native);
+  }).pipe(Effect.orElseSucceed((): ReadonlyArray<NativeListing> => []));
+
+const answerOf = (
+  gateway: Effect.Effect<Record<string, unknown>, unknown>,
+  ask: (native: NativeApps<Error>) => Effect.Effect<NativeAnswer | undefined, Error>,
+) =>
+  Effect.flatMap(gateway, (extended) => {
+    const native = nativeAppsOf(extended);
+    return native === undefined ? Effect.succeed(undefined) : ask(native);
+  }).pipe(Effect.orElseSucceed(() => undefined));

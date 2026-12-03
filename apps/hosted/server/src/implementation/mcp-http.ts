@@ -28,6 +28,8 @@ import {
   type McpBackend,
   type McpOptions,
 } from "@executor-js/mcp";
+
+type NativeAppsOf = NonNullable<McpBackend<Error>["nativeApps"]>;
 import { annotateSkillRead, executorIntro } from "@executor-js/app-templates/executor";
 import { Cause, Context, Effect, Exit, Option, Result, Schema } from "effect";
 import {
@@ -175,6 +177,37 @@ const requestBackend = (appsHost: boolean): McpBackend<RequestError> => ({
             Effect.flatMap(
               RequestBackend,
               (backend) => backend.nativeApps?.readPage(input) ?? Effect.succeed(undefined),
+            ),
+          served: Effect.flatMap(
+            RequestBackend,
+            (backend) => backend.nativeApps?.served ?? Effect.succeed([]),
+          ),
+          resources: Effect.flatMap(
+            RequestBackend,
+            (backend) => backend.nativeApps?.resources ?? Effect.succeed([]),
+          ),
+          resourceTemplates: Effect.flatMap(
+            RequestBackend,
+            (backend) => backend.nativeApps?.resourceTemplates ?? Effect.succeed([]),
+          ),
+          prompts: Effect.flatMap(
+            RequestBackend,
+            (backend) => backend.nativeApps?.prompts ?? Effect.succeed([]),
+          ),
+          readResource: (input: Parameters<NativeAppsOf["readResource"]>[0]) =>
+            Effect.flatMap(
+              RequestBackend,
+              (backend) => backend.nativeApps?.readResource(input) ?? Effect.succeed(undefined),
+            ),
+          getPrompt: (input: Parameters<NativeAppsOf["getPrompt"]>[0]) =>
+            Effect.flatMap(
+              RequestBackend,
+              (backend) => backend.nativeApps?.getPrompt(input) ?? Effect.succeed(undefined),
+            ),
+          complete: (input: Parameters<NativeAppsOf["complete"]>[0]) =>
+            Effect.flatMap(
+              RequestBackend,
+              (backend) => backend.nativeApps?.complete(input) ?? Effect.succeed(undefined),
             ),
         },
       }

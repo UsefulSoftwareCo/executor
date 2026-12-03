@@ -32,6 +32,7 @@ import { skillCatalog } from "./skill-catalog.ts";
 import { eventsHandler } from "./events.ts";
 import { withOperationSpan } from "./telemetry.ts";
 import { makeNativeApps } from "./native-apps.ts";
+import { type CatalogListing, CurrentCatalogListing, makeNativeCatalog } from "./native-catalog.ts";
 
 const NativeRequest = Schema.fromJsonString(
   Schema.Struct({
@@ -63,6 +64,13 @@ const registersNative = (
     return typeof params?.uri !== "string" || !known.page(params.uri);
   return false;
 };
+const RequestMessage = Schema.fromJsonString(
+  Schema.Struct({
+    method: Schema.String,
+    params: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
+  }),
+);
+const decodeRequestMessage = Schema.decodeUnknownOption(RequestMessage);
 
 const observeExecution =
   (name: "mcp.execute" | "mcp.call" | "mcp.resume") =>
@@ -248,13 +256,22 @@ export const makeMcp = (options: McpOptions) =>
             readonly page: (uri: string) => boolean;
           };
         } = { current: Effect.void, known: { tool: () => false, page: () => false } };
+        const catalogPreparation: {
+          current: (
+            method: string,
+            params: Readonly<Record<string, unknown>>,
+          ) => Effect.Effect<CatalogListing | undefined>;
+        } = { current: () => Effect.succeed(undefined) };
         const nativeLayer =
           native === undefined
             ? Layer.empty
             : Layer.effectDiscard(
-                Effect.map(makeNativeApps({ native, call: nativeCall }), (made) => {
+                Effect.gen(function* () {
+                  const made = yield* makeNativeApps({ native, call: nativeCall });
                   nativeRegistration.current = made.register;
                   nativeRegistration.known = made.known;
+                  const catalog = yield* makeNativeCatalog(native);
+                  catalogPreparation.current = catalog.prepare;
                 }),
               );
         const toolkit =
@@ -430,18 +447,18 @@ export const makeMcp = (options: McpOptions) =>
         );
         if (native === undefined) return answer;
         return Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
-          Effect.andThen(
-            request.method === "POST"
-              ? Effect.flatMap(
-                  Effect.orElseSucceed(request.text, () => ""),
-                  (body) =>
-                    registersNative(body, nativeRegistration.known)
-                      ? nativeRegistration.current
-                      : Effect.void,
-                )
-              : Effect.void,
-            answer,
-          ),
+          Effect.gen(function* () {
+            if (request.method !== "POST") return yield* answer;
+            const body = yield* Effect.orElseSucceed(request.text, () => "");
+            if (registersNative(body, nativeRegistration.known)) yield* nativeRegistration.current;
+            const message = decodeRequestMessage(body);
+            if (Option.isNone(message)) return yield* answer;
+            const { method, params } = message.value;
+            const listing = yield* catalogPreparation.current(method, params ?? {});
+            return yield* listing === undefined
+              ? answer
+              : Effect.provideService(answer, CurrentCatalogListing, listing);
+          }),
         );
       }).pipe(
         Effect.updateContext((context: Context.Context<Scope.Scope>) =>

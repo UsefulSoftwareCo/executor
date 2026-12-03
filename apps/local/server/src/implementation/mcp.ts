@@ -18,6 +18,8 @@ import { localBearer, localRequest } from "./auth.ts";
 import type { ServerConfig } from "../contracts/config.ts";
 import { LocalMcpAuthUnavailable, LocalMcpUnauthorized, type LocalMcpOAuth } from "./mcp-oauth.ts";
 import { makeMcp, refusedMcpRequest, type McpBackend, type McpLimits } from "@executor-js/mcp";
+
+type NativeAppsOf = NonNullable<McpBackend<Error>["nativeApps"]>;
 import { annotateSkillRead, executorIntro } from "@executor-js/app-templates/executor";
 import {
   ElicitationFailed,
@@ -225,6 +227,37 @@ export const localMcp = (
                   Effect.flatMap(
                     RequestBackend,
                     (b) => b.nativeApps?.readPage(input) ?? Effect.succeed(undefined),
+                  ),
+                served: Effect.flatMap(
+                  RequestBackend,
+                  (b) => b.nativeApps?.served ?? Effect.succeed([]),
+                ),
+                resources: Effect.flatMap(
+                  RequestBackend,
+                  (b) => b.nativeApps?.resources ?? Effect.succeed([]),
+                ),
+                resourceTemplates: Effect.flatMap(
+                  RequestBackend,
+                  (b) => b.nativeApps?.resourceTemplates ?? Effect.succeed([]),
+                ),
+                prompts: Effect.flatMap(
+                  RequestBackend,
+                  (b) => b.nativeApps?.prompts ?? Effect.succeed([]),
+                ),
+                readResource: (input: Parameters<NativeAppsOf["readResource"]>[0]) =>
+                  Effect.flatMap(
+                    RequestBackend,
+                    (b) => b.nativeApps?.readResource(input) ?? Effect.succeed(undefined),
+                  ),
+                getPrompt: (input: Parameters<NativeAppsOf["getPrompt"]>[0]) =>
+                  Effect.flatMap(
+                    RequestBackend,
+                    (b) => b.nativeApps?.getPrompt(input) ?? Effect.succeed(undefined),
+                  ),
+                complete: (input: Parameters<NativeAppsOf["complete"]>[0]) =>
+                  Effect.flatMap(
+                    RequestBackend,
+                    (b) => b.nativeApps?.complete(input) ?? Effect.succeed(undefined),
                   ),
               },
             }
