@@ -4,7 +4,6 @@ import { HttpServerRequest } from "effect/http";
 import type { NativeApp, NativeApps, NativeTool } from "../contracts/backend.ts";
 import type { McpExecutionResult } from "../contracts/execute.ts";
 
-export const MCP_APPS_EXTENSION = "io.modelcontextprotocol/ui";
 export const MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
 
 export const NATIVE_RESULT_META = "io.executor/result";
@@ -21,16 +20,6 @@ const pageOf = (uri: string): { readonly slug: string; readonly uri: string } | 
   return original === undefined || !original.startsWith("ui://")
     ? undefined
     : { slug: match[1] ?? "", uri: original };
-};
-
-const advertisesApps = (context: McpServer.MiddlewareOptions["requestContext"]) => {
-  const extensions = (context.clientCapabilities as { readonly extensions?: unknown } | undefined)
-    ?.extensions;
-  return (
-    typeof extensions === "object" &&
-    extensions !== null &&
-    Object.hasOwn(extensions, MCP_APPS_EXTENSION)
-  );
 };
 
 const JsonObject = Schema.Record(Schema.String, Schema.Unknown);
@@ -101,7 +90,6 @@ export const makeNativeApps = <E extends Error>(options: {
       });
     const check: McpServer.visibility.Check<never, never> = (request) =>
       Effect.gen(function* () {
-        if (!advertisesApps(request.requestContext)) return false;
         if (request.method === "resources/list" || request.method === "resources/templates/list")
           return false;
         const visible = yield* visibleTo(request.requestContext);

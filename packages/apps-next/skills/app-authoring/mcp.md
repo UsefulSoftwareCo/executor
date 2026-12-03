@@ -782,9 +782,8 @@ export const ItemsSkill = McpServer.skill({
 ## MCP Apps: a tool's `_meta` and the app's resources
 
 Through Executor's agents (`call`, `execute`), a tool's result arrives, but its
-`_meta` and the app's resources do not. To an MCP client that advertises the
-MCP Apps extension (`io.modelcontextprotocol/ui`), Executor's `/mcp` also lists
-each tool that has a `_meta.ui` page as `<app slug>.<tool>`, serves its `ui://`
+`_meta` and the app's resources do not. Executor's `/mcp` also lists each tool
+that has a `_meta.ui` page natively as `<app slug>.<tool>`, serves its `ui://`
 page, and runs a call of it as a `call` of that tool, with the same audience,
 grant and approval rules.
 
