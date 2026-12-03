@@ -1307,7 +1307,9 @@ export const appsHostBackend = <E extends Error>(
                     ? tool.readOnly
                       ? {}
                       : { mayHaveWritten: true as const }
-                    : { stopped: { ...stop, tag: stop.tag } }),
+                    : stop.tag === "OrganizationNotNamed"
+                      ? {}
+                      : { stopped: { ...stop, tag: stop.tag } }),
                 }),
               );
             const hostFailure = hostFailureIn(reply.failure);

@@ -532,7 +532,7 @@ const iconTheme = Effect.gen(function* () {
     add column app_theme text check (app_theme in ('light', 'dark'))`;
 });
 
-export const migrateAppsHost = Effect.gen(function* () {
+const migrateAppsHostTables = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
   yield* sql`create table if not exists apps_host_migrations (
     migration_id integer primary key,
@@ -570,6 +570,21 @@ export const migrateAppsHost = Effect.gen(function* () {
       "27_approval_revision": approvalRevision,
     }),
   });
+});
+
+export const appsHostMigrationLockTimeout = "5s";
+
+export const migrateAppsHost = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      yield* sql.onDialectOrElse({
+        pg: () => sql`select set_config('lock_timeout', ${appsHostMigrationLockTimeout}, true)`,
+        orElse: () => Effect.void,
+      });
+      yield* migrateAppsHostTables;
+    }),
+  );
 });
 
 export const McpToolUi = Schema.Struct({

@@ -1,3 +1,5 @@
+import { NamedOrganizationsList, namedOwners } from "@executor-js/sdk/core";
+import { namedOrganizationsLive } from "./infrastructure/named-organizations.ts";
 import {
   appsHostDashboard,
   appsHostForwarder,
@@ -133,6 +135,7 @@ export default AppsControl.make(
           dashboardOrigin: addresses.dashboardOrigin,
           settingsKey: yield* cloudSettingsKey(environment.APPS_SETTINGS_KEY),
           recheckAfterForTestMs: recheckAfterForTest(environment.RECHECK_AFTER_FOR_TEST_MS),
+          owners: namedOwners(yield* NamedOrganizationsList),
         })
       : undefined;
     const product = yield* cloudServingProduct(yield* appDataSupervisors).pipe(
@@ -249,5 +252,7 @@ export default AppsControl.make(
         servedRequest,
       ),
     };
-  }).pipe(Effect.provide(Layer.mergeAll(cloudAuthDatabase, cloudTelemetry))),
+  }).pipe(
+    Effect.provide(Layer.mergeAll(cloudAuthDatabase, cloudTelemetry, namedOrganizationsLive)),
+  ),
 );

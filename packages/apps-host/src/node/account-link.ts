@@ -58,8 +58,13 @@ export const makeAccountLink = (options: {
   readonly startConnection: StartConnection;
   readonly mayManage: MayManage;
   readonly connectionToken: ConnectionToken;
+  readonly owners?: ReadonlyArray<string> | undefined;
 }) => {
   const { sql } = options;
+  const owned =
+    options.owners === undefined
+      ? sql``
+      : sql` and app in (select id from executor_apps where owner in ${sql.in(options.owners)})`;
 
   const start = (input: {
     readonly app: string;
@@ -104,7 +109,7 @@ export const makeAccountLink = (options: {
         startedBy: input.caller.user.id,
       });
       yield* sql`delete from apps_host_link_returns
-        where created_at < now() - ${LINK_RETURN_LIFETIME}::interval`;
+        where created_at < now() - ${LINK_RETURN_LIFETIME}::interval${owned}`;
       yield* sql`insert into apps_host_link_returns (connection, app, return_to)
         values (${started.connection}, ${app.id}, ${back.href})`;
       return HttpServerResponse.redirect(started.url, {

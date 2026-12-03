@@ -53,6 +53,7 @@ export interface AppsHost {
   readonly deploy: (
     app: string,
     build: string,
+    owner: string,
   ) => Effect.Effect<Result<PreparedBuild>, AppsHostUnavailable>;
   readonly remove: (app: string) => Effect.Effect<void, AppsHostUnavailable>;
   readonly touch: (app: string) => Effect.Effect<void, AppsHostUnavailable>;
@@ -471,7 +472,8 @@ export const makeAppsHost = (transport: HostTransport, stores: HostStores): Apps
         Effect.mapError(unavailable),
       ),
     describe: (app, build) => post<Result<AppDescription>>(HostPaths.describe(app), { build }),
-    deploy: (app, build) => post<Result<PreparedBuild>>(HostPaths.deploy(app), { build }),
+    deploy: (app, build, owner) =>
+      post<Result<PreparedBuild>>(HostPaths.deploy(app), { build, owner }),
     remove: (app) =>
       post<Result<null>>(HostPaths.remove(app), {}).pipe(
         Effect.flatMap((removed) =>

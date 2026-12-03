@@ -288,11 +288,12 @@ export const hostedAppsHostAccountRules = (sql: SqlClient.SqlClient) => {
           Effect.mapError(() => new StorageError()),
         );
 
-  const departedLinks = sql<{ readonly owner: string; readonly member: string }>`
+  const departedLinks = (owners: ReadonlyArray<string> | undefined) =>
+    sql<{ readonly owner: string; readonly member: string }>`
     select distinct a.owner, l.user_id as member from apps_host_account_links l
       join executor_apps a on a.id = l.app
       where l.owner_kind = 'user' and l.state = 'linked'
-      and a.owner like ${`${organizationPrefix}%`}
+      and a.owner like ${`${organizationPrefix}%`}${owners === undefined ? sql`` : sql` and a.owner in ${sql.in(owners)}`}
       and not exists (
         select 1 from member m
         where m."organizationId" = substr(a.owner, ${organizationPrefix.length + 1})

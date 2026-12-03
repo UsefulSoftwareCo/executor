@@ -122,3 +122,9 @@ export const cloudPublicRateLimits: PublicRateLimits = {
 };
 
 export const loadedCodeLimitBytes = 64 * MiB;
+
+export const suspendedHostRecheck = {
+  ms: 15 * 60_000,
+  reason:
+    "A suspended app host checks this often whether its organisation is named again: rarely enough that a suspended app costs next to nothing, while any call to it resumes it at once.",
+} as const;

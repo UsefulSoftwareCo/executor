@@ -26,7 +26,10 @@ export type WorkerName =
   | "apps-host"
   | "apps-builder"
   | "apps-capabilities"
-  | "apps-control";
+  | "apps-control"
+  | "api-apps"
+  | "mcp-server-apps"
+  | "app-pages-apps";
 
 const appsPlatformUploadBudgets: Partial<Record<WorkerName, number>> = {
   "mcp-server": 3_800_000,
@@ -48,6 +51,9 @@ const uploadBudgets: Record<WorkerName, number> = {
   "apps-builder": 2_000_000,
   "apps-capabilities": 1_500_000,
   "apps-control": 5_000_000,
+  "api-apps": 6_000_000,
+  "mcp-server-apps": 3_800_000,
+  "app-pages-apps": 2_700_000,
 };
 
 type OutputBundle = Record<
@@ -202,10 +208,32 @@ export const appsPlatformSwaps: Partial<
   ],
   "app-pages": [["served-request.ts", "served-request-apps.ts"]],
   "apps-control": [["executor.ts", "executor-apps.ts"]],
+  "api-apps": [
+    ["product-services.ts", "product-services-apps.ts"],
+    ["executor.ts", "executor-apps.ts"],
+    ["../implementation/api.ts", "../implementation/api-apps.ts"],
+    ["../contracts/api.ts", "../contracts/api-apps.ts"],
+    [
+      "../../../../../packages/app-source/src/implementation/cloudflare-git.ts",
+      "../../../../../packages/app-source/src/implementation/cloudflare-git-apps.ts",
+    ],
+  ],
+  "mcp-server-apps": [
+    ["product-services.ts", "product-services-apps.ts"],
+    ["executor.ts", "executor-apps.ts"],
+    ["../contracts/api.ts", "../contracts/api-apps.ts"],
+  ],
+  "app-pages-apps": [["served-request.ts", "served-request-apps.ts"]],
   authoring: [
     ["../../.generated/executor-authoring.json", "../../.generated/executor-authoring-apps.json"],
   ],
 };
+
+const twinWorkers: ReadonlySet<WorkerName> = new Set([
+  "api-apps",
+  "mcp-server-apps",
+  "app-pages-apps",
+]);
 
 const appsPlatformAliases = (worker: WorkerName) => {
   const directory = new URL(".", import.meta.url);
@@ -221,7 +249,7 @@ export const workerBuild = (
   worker: WorkerName,
   options: { readonly localTestHooks?: boolean; readonly appsPlatform?: boolean } = {},
 ): NonNullable<WorkerProps["build"]> => {
-  const appsPlatform = options.appsPlatform === true;
+  const appsPlatform = options.appsPlatform === true || twinWorkers.has(worker);
   return worker === "compiler"
     ? { output: { plugins: [uploadedModules(worker, appsPlatform)] } }
     : {
@@ -254,7 +282,10 @@ export const workerBuild = (
           sourcemap: "hidden",
           plugins: [
             uploadedModules(worker, appsPlatform),
-            ...(worker === "api" || worker === "app-pages" || worker === "mcp-server"
+            ...(worker === "api" ||
+            worker === "app-pages" ||
+            worker === "mcp-server" ||
+            twinWorkers.has(worker)
               ? [sentryArtifacts(worker)]
               : []),
           ],

@@ -28,8 +28,28 @@ export const AppsFramework = Schema.Struct({
 });
 export type AppsFramework = typeof AppsFramework.Type;
 
+export const workerBundleSettings = [
+  "EXECUTOR_APPS_PLATFORM",
+  "EXECUTOR_APPS_PLATFORM_ORGANIZATIONS",
+] as const;
+
+export const workerBundleSettingsFrom = (
+  environment: Readonly<Record<string, string | undefined>>,
+): Record<string, string> =>
+  Object.fromEntries(
+    workerBundleSettings.flatMap((name) => {
+      const value = environment[name] ?? "";
+      return value === "" ? [] : [[name, value] as const];
+    }),
+  );
+
+export const sameWorkerBundleSettings = (
+  built: Readonly<Record<string, string>>,
+  deploying: Readonly<Record<string, string>>,
+) => workerBundleSettings.every((name) => built[name] === deploying[name]);
+
 export const DeployBundleManifest = Schema.Struct({
-  format: Schema.Literal(3),
+  format: Schema.Literal(4),
   tree: Schema.String.check(Schema.isPattern(/^[a-f0-9]{40}$/u)),
   stage: Schema.NonEmptyString,
   site: Schema.Struct({
@@ -38,6 +58,7 @@ export const DeployBundleManifest = Schema.Struct({
   }),
   workers: Schema.Record(Schema.String, PrebuiltWorker),
   apps: AppsFramework,
+  builtWith: Schema.Record(Schema.String, Schema.String),
   builtAt: Schema.String,
   seconds: Schema.Record(Schema.String, Schema.Number),
 });
@@ -48,6 +69,7 @@ export const deployRecordsBucket = (stage: string) => `executor-next-deploys-${s
 export const workersBundlingTheSite: ReadonlySet<string> = new Set(["Dashboard"]);
 export const workersCarryingTheSite: ReadonlySet<string> = new Set([
   "Api",
+  "ApiApps",
   "Marketing",
   "Dashboard",
 ]);

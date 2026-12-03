@@ -17,8 +17,8 @@ const edits = [
     `import { newFormatDeclared } from "@executor-js/apps-host/portable";\nimport { urlPolicyConfig, type HostEgress } from "@executor-js/utils/url-policy";\n`,
   ],
   [
-    `          allowInsecureCallbacks: egress.policy.allowLoopbackHttp,\n        },\n      }).pipe(\n        Effect.map(refusingNewFormat),\n        Effect.provide([SecureRandom.layerWebCrypto, Digest.layerWebCrypto]),\n      );\n`,
-    `          allowInsecureCallbacks: egress.policy.allowLoopbackHttp,\n          newFormatDeclared: newFormatDeclared(Context.get(services, SqlClient.SqlClient)),\n        },\n      }).pipe(Effect.provide([SecureRandom.layerWebCrypto, Digest.layerWebCrypto]));\n`,
+    `          allowInsecureCallbacks: egress.policy.allowLoopbackHttp,\n          ...(eventOwners === undefined ? {} : { owners: eventOwners }),\n        },\n      }).pipe(\n        Effect.map(refusingNewFormat),\n        Effect.provide([SecureRandom.layerWebCrypto, Digest.layerWebCrypto]),\n      );\n`,
+    `          allowInsecureCallbacks: egress.policy.allowLoopbackHttp,\n          ...(eventOwners === undefined ? {} : { owners: eventOwners }),\n          newFormatDeclared: newFormatDeclared(Context.get(services, SqlClient.SqlClient)),\n        },\n      }).pipe(Effect.provide([SecureRandom.layerWebCrypto, Digest.layerWebCrypto]));\n`,
   ],
   [
     `      let closing = false;
@@ -135,19 +135,23 @@ const mainEdits = [
     `    return {\n      ...appsHostAccountsRpc(executor, memoMap),\n      fetch: handle.pipe(\n`,
   ],
   [
-    `          ? HttpRouter.add("GET", route, appUi.signIn(dashboard(null))).pipe(\n`,
-    `          ? HttpRouter.add(\n              "GET",\n              route,\n              withAppsHostDashboardView(appUi.signIn(dashboard(null))),\n            ).pipe(\n`,
+    `          ? HttpRouter.add(\n              "GET",\n              route,\n              forwardWhenNamed(appAuthDecision)(appUi.signIn(dashboard(null))),\n            ).pipe(\n`,
+    `          ? HttpRouter.add(\n              "GET",\n              route,\n              withAppsHostDashboardView(\n                forwardWhenNamed(appAuthDecision)(appUi.signIn(dashboard(null))),\n              ),\n            ).pipe(\n`,
   ],
   [
     `      Layer.provide(appUi.dashboard),\n`,
     `      Layer.provide(appUi.dashboard.pipe(Layer.provide(appsHostDashboardView))),\n`,
   ],
   [
-    `      HttpRouter.add("*", "/api/auth/*", dispatchAfterWrites(auth.handler)),\n`,
-    `      HttpRouter.add(\n        "*",\n        "/api/auth/*",\n        dispatchAfterWrites(withMemberDeparture(auth.handler, executor, memoMap)),\n      ),\n`,
+    `      HttpRouter.add(\n        "*",\n        "/api/auth/*",\n        dispatchAfterWrites(forwardWhenNamed(authForward)(auth.handler)),\n      ),\n`,
+    `      HttpRouter.add(\n        "*",\n        "/api/auth/*",\n        dispatchAfterWrites(\n          forwardWhenNamed(authForward)(withMemberDeparture(auth.handler, executor, memoMap)),\n        ),\n      ),\n`,
   ],
   [
-    `      HttpRouter.route("POST", dashboardBatchPath, apiRequest),\n`,
+    `  appAuthDecision,\n  appsHostDashboardDecision,\n  authDecision,\n  callbackResolveDecision,\n  forwardWhenNamed,\n  notFoundHere,\n  oauthCallbackResolvePath,\n  organizationPathDecision,\n`,
+    `  appAuthDecision,\n  authDecision,\n  callbackResolveDecision,\n  forwardWhenNamed,\n  oauthCallbackResolvePath,\n`,
+  ],
+  [
+    `      HttpRouter.route("POST", dashboardBatchPath, apiRequest),\n      HttpRouter.route(\n        "*",\n        "/dashboard/api/apps-host/*",\n        forwardWhenNamed((named) =>\n          appsHostDashboardDecision(withSql)(named).pipe(Effect.provide(auth.identity)),\n        )(notFoundHere),\n      ),\n      HttpRouter.route(\n        "*",\n        "/api/organizations/:organization/:first/*",\n        forwardWhenNamed((named) =>\n          organizationPathDecision(withSql)(named).pipe(\n            Effect.provide(auth.identity),\n            Effect.provide(auth.apiIdentity),\n          ),\n        )(notFoundHere),\n      ),\n`,
     `      HttpRouter.route("POST", dashboardBatchPath, apiRequest),\n      HttpRouter.route("*", "/dashboard/api/apps-host/*", dispatchAfterWrites(apiRequest)),\n      ...Object.values(HostedRecordsApi.groups).flatMap((group) =>\n        Object.values(group.endpoints).map((endpoint) =>\n          HttpRouter.route(endpoint.method, endpoint.path, dispatchAfterWrites(apiRequest)),\n        ),\n      ),\n      ...Object.values(HostedAppsHostApi.groups).flatMap((group) =>\n        Object.values(group.endpoints).map((endpoint) =>\n          HttpRouter.route(endpoint.method, endpoint.path, dispatchAfterWrites(apiRequest)),\n        ),\n      ),\n`,
   ],
   [

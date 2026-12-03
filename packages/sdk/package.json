@@ -9,6 +9,7 @@
     "./node/build": "./src/node-build.ts",
     "./core": "./src/core.ts",
     "./page-route": "./src/contracts/page-route.ts",
+    "./named-organizations": "./src/contracts/named-organizations.ts",
     "./compiled-file": "./src/contracts/compiled-file.ts",
     "./markdown": "./src/markdown.ts",
     "./blobs": "./src/blobs.ts",

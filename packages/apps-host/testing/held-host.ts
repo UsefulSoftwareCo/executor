@@ -69,6 +69,8 @@ export class App extends DurableObject {
 }
 `;
 
+const heldOwner = "organization:org-held";
+
 export interface Held {
   readonly host: AppsHost;
   readonly app: string;
@@ -140,7 +142,7 @@ export const heldHost = (
       });
     const deploy = (build: string) =>
       Effect.gen(function* () {
-        const deployed = yield* host.deploy(app, build);
+        const deployed = yield* host.deploy(app, build, heldOwner);
         yield* host.deployed(app, build);
         return deployed;
       });
@@ -208,8 +210,8 @@ const lateEarlierNotification = Effect.gen(function* () {
   const held = yield* heldHost({ wakeSpacingMs: 0, wakesPerHour: 100_000 });
   yield* held.store("bld_earlier", 10);
   yield* held.store("bld_later", 10, 300);
-  yield* held.host.deploy(held.app, "bld_earlier");
-  yield* held.host.deploy(held.app, "bld_later");
+  yield* held.host.deploy(held.app, "bld_earlier", heldOwner);
+  yield* held.host.deploy(held.app, "bld_later", heldOwner);
   yield* held.host.deployed(held.app, "bld_earlier");
   yield* Effect.sleep("2 seconds");
   const beforeLaterRecorded = held.handedOver();
@@ -223,7 +225,7 @@ const wrongBuildCandidate = Effect.gen(function* () {
   yield* held.store("bld_kept", 10);
   yield* held.store("bld_candidate", 5000, null, "bld_stale");
   const kept = yield* held.deploy("bld_kept");
-  const candidate = yield* held.host.deploy(held.app, "bld_candidate");
+  const candidate = yield* held.host.deploy(held.app, "bld_candidate", heldOwner);
   const running = yield* held.host.running(held.app);
   const health = yield* held.host.records(held.app, { op: "health" });
   const calls = yield* held.host.records(held.app, { op: "calls", filter: {} } as never);

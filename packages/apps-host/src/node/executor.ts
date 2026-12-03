@@ -322,11 +322,14 @@ export interface AppsHostAccountsOptions {
   readonly members: Membership;
   readonly mayUse: MayUseApp;
   readonly departedLinks?:
-    | Effect.Effect<
+    | ((
+        owners: ReadonlyArray<string> | undefined,
+      ) => Effect.Effect<
         ReadonlyArray<{ readonly owner: string; readonly member: string }>,
         StorageError
-      >
+      >)
     | undefined;
+  readonly owners?: ReadonlyArray<string> | undefined;
 }
 
 const accountParts = (
@@ -352,6 +355,7 @@ const accountParts = (
     startConnection: accounts.startConnection,
     mayManage: accounts.mayManage,
     connectionToken: accounts.connectionToken,
+    owners: accounts.owners,
   });
   return {
     options: accounts,
@@ -625,18 +629,20 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
       accounts === undefined
         ? undefined
         : Effect.gen(function* () {
+            const owners = accounts.options.owners;
             const departed = accounts.options.departedLinks;
             if (departed !== undefined)
               yield* Effect.forEach(
-                yield* departed,
+                yield* departed(owners),
                 (left) => endMemberLinks(options.sql, accounts.options.doorbell, left),
                 { discard: true },
               );
-            yield* unlinkRemovedAccounts(options.sql, accounts.options.doorbell);
+            yield* unlinkRemovedAccounts(options.sql, accounts.options.doorbell, owners);
             return yield* ringOverdue(
               options.sql,
               accounts.options.doorbell,
               accounts.options.overdue?.afterMs ?? overdueAfterMs,
+              owners,
             );
           });
     if (perProcess && overdue !== undefined)

@@ -5,13 +5,15 @@
  *
  * Two things are added, and nothing else:
  *
- * - Every query carries {@link dataKey}, and mounts the change stream, so it
- *   fetches again when the app's data changes.
+ * - Every query mounts the change stream and fetches again when the app's data
+ *   changes ({@link dataKey} is invalidated). A change while a read is in flight
+ *   lets that read finish and reads once more after it, so changes arriving
+ *   faster than a read takes cannot cut every read off and starve the page.
  * - Every mutation invalidates {@link dataKey} once it succeeds, so this tab
  *   refreshes at once instead of waiting for Executor's message.
  */
 import type { HttpApi, HttpApiGroup } from "effect/http-api";
-import { Atom, AtomHttpApi, type Reactivity } from "effect/reactivity";
+import { AsyncResult, Atom, AtomHttpApi, type Reactivity } from "effect/reactivity";
 import { changes, dataKey } from "./Changes.ts";
 import { pageHttpClient } from "./http.ts";
 
@@ -23,14 +25,34 @@ export const withDataKey = (keys: Reactivity.KeysInput | undefined): Reactivity.
   return dataKey in record ? record : { ...record, [dataKey]: [] };
 };
 
-/** A query atom that also keeps the change stream open while it is mounted. One wrapper per atom. */
+/** A new value each time {@link dataKey} is invalidated: by the change stream, or by a mutation. */
+const dataChanged = Atom.readable(() => ({})).pipe(Atom.withReactivity([dataKey]));
+
+const reading = (value: unknown) => AsyncResult.isAsyncResult(value) && value.waiting;
+
+/**
+ * A query atom that keeps the change stream open while it is mounted, and fetches
+ * again when the app's data changes: at once when it is idle, and once its read
+ * finishes when a read is in flight. One wrapper per atom.
+ */
 const followed = new WeakMap<Atom.Atom<unknown>, Atom.Atom<unknown>>();
 const follow = <A extends Atom.Atom<unknown>>(atom: A): A => {
   let wrapped = followed.get(atom);
   if (wrapped === undefined) {
     wrapped = Atom.readable((get) => {
       get.mount(changes);
-      get.subscribe(atom, (value) => get.setSelf(value));
+      let owed = false;
+      get.subscribe(dataChanged, () => {
+        if (reading(get.once(atom))) owed = true;
+        else get.refresh(atom);
+      });
+      get.subscribe(atom, (value) => {
+        get.setSelf(value);
+        if (owed && !reading(value)) {
+          owed = false;
+          get.refresh(atom);
+        }
+      });
       return get.once(atom);
     });
     followed.set(atom, wrapped);
@@ -87,13 +109,7 @@ export const client = <const ApiId extends string, Groups extends HttpApiGroup.C
     group: never,
     endpoint: never,
     request: { reactivityKeys?: Reactivity.KeysInput },
-  ) =>
-    follow(
-      Client.query(group, endpoint, {
-        ...request,
-        reactivityKeys: withDataKey(request.reactivityKeys),
-      } as never),
-    )) as never;
+  ) => follow(Client.query(group, endpoint, request as never))) as never;
   const mutation: typeof Client.mutation = ((group: never, endpoint: never, options?: never) =>
     invalidate(Client.mutation(group, endpoint, options))) as never;
   return {

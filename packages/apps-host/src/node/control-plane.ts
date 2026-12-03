@@ -1425,7 +1425,7 @@ export const makeControlPlane = (options: {
             Effect.tapError(() => storage(markFailed(version)).pipe(Effect.ignore)),
             Effect.mapError(() => new StorageError()),
           );
-        const deployed = yield* running.deploy(app.id, build).pipe(
+        const deployed = yield* running.deploy(app.id, build, app.owner).pipe(
           Effect.timeoutOrElse({
             duration: DEPLOY_ANSWER_LIMIT,
             orElse: () =>
@@ -1447,7 +1447,7 @@ export const makeControlPlane = (options: {
                 nowRunning !== null &&
                 nowRunning.build === previous.build;
               if (nowRunning?.build === build || oldBuildAnswers) {
-                const again = yield* running.deploy(app.id, build).pipe(
+                const again = yield* running.deploy(app.id, build, app.owner).pipe(
                   Effect.timeoutOrElse({
                     duration: DEPLOY_ANSWER_LIMIT,
                     orElse: () =>

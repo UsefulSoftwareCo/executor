@@ -10,6 +10,7 @@ import {
 } from "@executor-js/hosted-server";
 import * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, Option, Schema } from "effect";
+import { NamedOrganizationsList, isNamedOrganization } from "@executor-js/sdk/core";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http/HttpServerError";
 import {
@@ -33,6 +34,20 @@ import type { McpSessionObject } from "./mcp-session.ts";
 import { mcpSessionKeys } from "./mcp-session-keys.ts";
 import { McpServer } from "./mcp-server-worker.ts";
 
+const twinSessionsUnavailable = () =>
+  HttpServerResponse.jsonUnsafe(
+    {
+      jsonrpc: "2.0",
+      id: null,
+      error: {
+        code: -32603,
+        message:
+          "New-format apps are on for this organisation, and the part of Executor that serves its sessions could not be reached. Nothing was done; try again shortly.",
+      },
+    },
+    { status: 503, headers: { "cache-control": "no-store" } },
+  );
+
 export class McpSession extends Cloudflare.DurableObject<McpSession, McpSessionObject>()(
   "McpSession",
 ) {}
@@ -49,9 +64,15 @@ export const SessionNamespace = Schema.declare(
     typeof value.idFromString === "function",
 );
 
+export const twinSessionsBinding = "McpSessionApps";
+
 export const cloudMcp = Effect.gen(function* () {
   const sessions = yield* McpSession.from(McpServer);
   const environment = yield* Cloudflare.WorkerEnvironment;
+  const named = yield* NamedOrganizationsList;
+  const twinSessions = Schema.decodeUnknownOption(SessionNamespace)(
+    (environment as Record<string, unknown>)[twinSessionsBinding],
+  );
   const keys = yield* mcpSessionKeys;
   const send = (
     route:
@@ -116,9 +137,25 @@ export const cloudMcp = Effect.gen(function* () {
       const caller = callerSpanAttributes(access.access.organization, access.userId);
       return Effect.annotateCurrentSpan(caller).pipe(
         Effect.andThen(
-          send({ kind: "authenticated", caller }, carries, (attempt) =>
-            sessions.getByName(mcpSessionKey(access)).fetch(attempt),
-          ),
+          named.kind === "named" && isNamedOrganization(named, access.access.organization)
+            ? Option.isNone(twinSessions)
+              ? Effect.annotateCurrentSpan("executor.apps_platform.build", "forward-unbound").pipe(
+                  Effect.as(twinSessionsUnavailable()),
+                )
+              : Effect.annotateCurrentSpan("executor.apps_platform.build", "forwarded").pipe(
+                  Effect.andThen(
+                    send({ kind: "authenticated", caller }, carries, (attempt) =>
+                      Cloudflare.fromCloudflareFetcher(
+                        twinSessions.value.get(
+                          twinSessions.value.idFromName(mcpSessionKey(access)),
+                        ),
+                      ).fetch(attempt),
+                    ),
+                  ),
+                )
+            : send({ kind: "authenticated", caller }, carries, (attempt) =>
+                sessions.getByName(mcpSessionKey(access)).fetch(attempt),
+              ),
         ),
       );
     };
@@ -137,9 +174,16 @@ export const cloudMcp = Effect.gen(function* () {
         yield* Effect.annotateCurrentSpan("executor.mcp.session_id", "refused");
         return mcpSessionNotFound();
       }
-      const namespace = yield* Schema.decodeUnknownEffect(SessionNamespace)(
-        environment.McpSession,
-      ).pipe(Effect.orDie);
+      if (address.value.twin === true && Option.isNone(twinSessions)) {
+        yield* Effect.annotateCurrentSpan("executor.mcp.session_id", "twin-unbound");
+        return mcpSessionNotFound();
+      }
+      const namespace =
+        address.value.twin === true && Option.isSome(twinSessions)
+          ? twinSessions.value
+          : yield* Schema.decodeUnknownEffect(SessionNamespace)(environment.McpSession).pipe(
+              Effect.orDie,
+            );
       const id = yield* Effect.try(() => namespace.idFromString(address.value.objectId)).pipe(
         Effect.option,
       );

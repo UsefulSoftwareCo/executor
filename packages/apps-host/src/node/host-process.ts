@@ -121,6 +121,7 @@ export const startAppsHost = (options: {
   readonly cleanupFailingForTest?: number | undefined;
   readonly shippedVendor?: string | undefined;
   readonly pageMode?: "files" | "surface" | "surface-then-files" | undefined;
+  readonly namedOrganizations?: string | undefined;
 }) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
@@ -265,6 +266,10 @@ export const startAppsHost = (options: {
           ),
           JsonBinding.local("APPS_PRIVATE_FETCH", options.egress?.allowPrivateAppFetch === true),
           JsonBinding.local("APPS_ALLOWED_ORIGINS", [...(options.egress?.allowedOrigins ?? [])]),
+          JsonBinding.local(
+            "EXECUTOR_APPS_PLATFORM_ORGANIZATIONS",
+            options.namedOrganizations ?? "",
+          ),
           Effect.succeed({ name: "PUBLIC_FETCH", service: { name: PUBLIC_EGRESS_SERVICE } }),
           Loopback.local({
             binding: "CONTROL",

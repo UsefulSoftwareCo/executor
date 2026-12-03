@@ -10,6 +10,11 @@ import { Effect, Layer, Option } from "effect";
 import AppPages from "./src/app-ui.ts";
 import { cloudAppUiBase } from "./src/contracts/app-ui.ts";
 import ApiLive, { Api } from "./src/main.ts";
+import ApiAppsLive, { ApiApps } from "./src/api-apps.ts";
+import AppPagesAppsLive, { AppPagesApps } from "./src/app-pages-apps.ts";
+import McpServerAppsLive, { McpServerApps } from "./src/mcp-server-apps.ts";
+import { twinSessionsBinding } from "./src/infrastructure/mcp.ts";
+import { twinBindings } from "./src/infrastructure/organization-route.ts";
 import AppCompilerLive from "./src/compiler.ts";
 import DashboardLive from "./src/dashboard.ts";
 import FormatterLive from "./src/formatter.ts";
@@ -30,8 +35,15 @@ import InvocationTelemetryLive from "./src/invocation-telemetry.ts";
 import { databaseInfrastructure } from "./src/infrastructure/database.ts";
 import AppsControlLive from "./src/apps-control.ts";
 import { AppsControl } from "./src/infrastructure/apps-control-worker.ts";
-import { appsPlatformEnabled } from "./src/infrastructure/apps-platform-setting.ts";
-import { bindAppsPlatform } from "./src/infrastructure/apps-platform-bindings.ts";
+import { AppsHost } from "./src/infrastructure/apps-platform.ts";
+import {
+  appsPlatformEnabled,
+  namedOrganizationsRequested,
+} from "./src/infrastructure/apps-platform-setting.ts";
+import {
+  bindAppsPlatform,
+  bindNamedOrganizations,
+} from "./src/infrastructure/apps-platform-bindings.ts";
 import { developmentWeb } from "./src/infrastructure/development.ts";
 import { authEmailInfrastructure } from "./src/infrastructure/email.ts";
 import { DeployRecords } from "./src/infrastructure/deploy-records.ts";
@@ -68,6 +80,8 @@ export const cloudWorkers = Layer.mergeAll(
 );
 
 const withAppsControl = Layer.merge(cloudWorkers, AppsControlLive);
+
+const withTwins = Layer.mergeAll(withAppsControl, ApiAppsLive, McpServerAppsLive, AppPagesAppsLive);
 
 export default Alchemy.Stack(
   "executor-next-hosted",
@@ -128,12 +142,49 @@ export default Alchemy.Stack(
         });
       }
     }
+    const named = yield* namedOrganizationsRequested.pipe(Effect.orDie);
+    const apiApps =
+      (yield* appsPlatformEnabled.pipe(Effect.orDie)) && named.kind === "named"
+        ? yield* ApiApps
+        : undefined;
+    const mcpServerApps = apiApps === undefined ? undefined : yield* McpServerApps;
+    const appPagesApps =
+      apiApps !== undefined && appBase !== undefined ? yield* AppPagesApps : undefined;
+    if (apiApps !== undefined && mcpServerApps !== undefined && named.kind === "named")
+      yield* bindNamedOrganizations({
+        named,
+        forwards: [
+          { front: api, twin: apiApps, binding: twinBindings.api },
+          ...(appPagesApps === undefined
+            ? []
+            : [
+                {
+                  front: yield* AppPages,
+                  twin: appPagesApps,
+                  binding: twinBindings["app-pages"],
+                },
+              ]),
+        ],
+        sessions: [
+          {
+            front: api,
+            twin: mcpServerApps,
+            binding: twinSessionsBinding,
+            className: "McpSession",
+            roles: { front: yield* McpServer },
+          },
+        ],
+        listed: [yield* AppsControl, yield* AppsHost],
+      });
     if (yield* appsPlatformEnabled.pipe(Effect.orDie))
       yield* bindAppsPlatform({
-        controlPlane: [api, yield* McpServer],
-        accounts: api,
-        pages: appBase === undefined ? undefined : yield* AppPages,
-        addressStatus: [yield* McpServer, yield* AppsControl],
+        controlPlane:
+          apiApps === undefined || mcpServerApps === undefined
+            ? [api, yield* McpServer]
+            : [apiApps, mcpServerApps],
+        accounts: apiApps ?? api,
+        pages: appBase === undefined ? undefined : (appPagesApps ?? (yield* AppPages)),
+        addressStatus: [mcpServerApps ?? (yield* McpServer), yield* AppsControl],
         appsControl: yield* AppsControl,
       });
     yield* McpServer;
@@ -142,10 +193,16 @@ export default Alchemy.Stack(
   }).pipe(
     Effect.provide(
       Layer.unwrap(
-        appsPlatformEnabled.pipe(
-          Effect.orDie,
-          Effect.map((on) =>
-            on ? withAppsControl : (cloudWorkers as unknown as typeof withAppsControl),
+        Effect.all([
+          appsPlatformEnabled.pipe(Effect.orDie),
+          namedOrganizationsRequested.pipe(Effect.orDie),
+        ]).pipe(
+          Effect.map(([on, named]) =>
+            on && named.kind === "named"
+              ? withTwins
+              : on
+                ? (withAppsControl as unknown as typeof withTwins)
+                : (cloudWorkers as unknown as typeof withTwins),
           ),
         ),
       ),

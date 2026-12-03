@@ -1,7 +1,9 @@
 import { Clock, Console, Effect, Fiber, Option, Path } from "effect";
 import {
   deployBundlesSetting,
+  sameWorkerBundleSettings,
   siteDirectory,
+  workerBundleSettingsFrom,
   workerCarryingTheAppsFramework,
   workersCarryingTheSite,
   type DeployBundleManifest,
@@ -38,6 +40,13 @@ const identityHash = (id: string, worker: string, manifest: DeployBundleManifest
     ...(workersCarryingTheSite.has(id) ? [manifest.site.hash] : []),
     ...(id === workerCarryingTheAppsFramework ? [manifest.apps.digest] : []),
   ].join("+");
+
+const describeSettings = (settings: Readonly<Record<string, string>>) =>
+  Object.keys(settings).length === 0
+    ? "no new-format app settings"
+    : Object.entries(settings)
+        .map(([name, value]) => `${name}=${value}`)
+        .join(", ");
 
 const probeSeconds = 60;
 const objectsSeconds = 330;
@@ -127,6 +136,7 @@ const deployOnce = (request: DeployRequest) =>
     }
 
     const root = yield* path.fromFileUrl(repositoryRoot);
+    const deploying = workerBundleSettingsFrom(process.env);
     const { directory, source } = yield* phases
       .timed("bundles")(
         Effect.gen(function* () {
@@ -136,10 +146,16 @@ const deployOnce = (request: DeployRequest) =>
           if (request.artifactRun) {
             const fetched = yield* fetchBundles(request.stage, tree, directory);
             if (Option.isSome(fetched)) {
+              const { builtWith } = yield* readManifest(directory);
+              if (sameWorkerBundleSettings(builtWith, deploying)) {
+                yield* Console.log(
+                  `Using the bundles run ${fetched.value.run} built for tree ${tree}.`,
+                );
+                return { directory, source: "prebuilt" as BundleSource };
+              }
               yield* Console.log(
-                `Using the bundles run ${fetched.value.run} built for tree ${tree}.`,
+                `The bundles run ${fetched.value.run} built for tree ${tree} were built with ${describeSettings(builtWith)}, and this deploy has ${describeSettings(deploying)}; building them again.`,
               );
-              return { directory, source: "prebuilt" as BundleSource };
             }
           }
           yield* Console.log(
@@ -184,6 +200,10 @@ const deployOnce = (request: DeployRequest) =>
     if (manifest.tree !== tree || manifest.stage !== request.stage)
       return yield* new DeployRefused({
         message: `The bundles in ${directory} were built for ${manifest.stage} at tree ${manifest.tree}, not ${request.stage} at ${tree}.`,
+      });
+    if (!sameWorkerBundleSettings(manifest.builtWith, deploying))
+      return yield* new DeployRefused({
+        message: `The bundles in ${directory} were built with ${describeSettings(manifest.builtWith)}, and this deploy has ${describeSettings(deploying)}. Build them again with the settings this deploy uses.`,
       });
     const siteHash = yield* hashDirectory(path.join(directory, siteDirectory));
     if (siteHash !== manifest.site.hash)

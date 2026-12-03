@@ -91,6 +91,12 @@ export const unclaimedEntrypoints: ReadonlyArray<Unclaimed> = [
   ...unclaimed(
     "http cloud",
     "internal",
+    "Hands a request for a path today's API does not serve to the new-format twin when the caller acts for an organisation named in EXECUTOR_APPS_PLATFORM_ORGANIZATIONS; every other request is answered not found, as before.",
+    ["* /api/organizations/:organization/:first/*", "* /dashboard/api/apps-host/*"],
+  ),
+  ...unclaimed(
+    "http cloud",
+    "internal",
     "The edge host's fallback, which redirects Executor v1 addresses to their new place or answers not found.",
     ["* /*"],
   ),

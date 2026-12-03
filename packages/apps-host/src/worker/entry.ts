@@ -94,9 +94,14 @@ import {
   type CallPins,
 } from "../contracts/host-api.ts";
 import { isPrivateHostname } from "@executor-js/utils/url-policy";
+import {
+  isNamedOwner,
+  parseNamedOrganizations,
+  type NamedOrganizations,
+} from "@executor-js/sdk/named-organizations";
 import { Effect, Schedule, Semaphore } from "effect";
 import { memoryPublicRateLimit, type Admission } from "../node/rate-limit.ts";
-import { cloudPublicRateLimits } from "../contracts/limits.ts";
+import { cloudPublicRateLimits, suspendedHostRecheck } from "../contracts/limits.ts";
 import { buildApp, type ShippedVendorSet } from "./build.ts";
 import { requireMachineBindings } from "./machine-bindings.ts";
 import {
@@ -176,6 +181,7 @@ export interface Environment {
   readonly PUBLIC_FETCH: Fetcher;
   readonly APPS_PRIVATE_FETCH?: boolean;
   readonly APPS_ALLOWED_ORIGINS?: ReadonlyArray<string>;
+  readonly EXECUTOR_APPS_PLATFORM_ORGANIZATIONS?: string;
 }
 
 interface StartOf {
@@ -217,7 +223,7 @@ const WAKE_BOOK = "wakes";
 
 interface AppHostStub {
   describe(app: string, build: string): Promise<Result<AppDescription>>;
-  deploy(app: string, build: string): Promise<Result<PreparedBuild>>;
+  deploy(app: string, build: string, owner: string): Promise<Result<PreparedBuild>>;
   loseDeployAnswerForTest(): Promise<boolean>;
   rejectDeployForTest(): Promise<boolean>;
   fetch(request: Request): Promise<Response>;
@@ -894,6 +900,7 @@ const seconds = (ms: number) => `${(ms / 1000).toFixed(1)} s`;
 const isoDay = (at: number | null) =>
   at === null ? "an unknown day" : new Date(at).toISOString().slice(0, 10);
 const APP_WAKE = "app-wake";
+const OWNER = "owner";
 const RECHECK = "recheck";
 const LAST_ISOLATE = "last-isolate:";
 const EVENTS_RETRY = "events-retry";
@@ -2164,7 +2171,7 @@ export class AppHost extends DurableObject<Environment> {
 
   async #takeBeforeRead() {
     const build = this.#loaded;
-    if (build === undefined) return;
+    if (build === undefined || this.#suspended()) return;
     const active = await this.#active();
     if (active === undefined || active.build !== build) return;
     const target = this.#facet(active.app, build);
@@ -2200,7 +2207,25 @@ export class AppHost extends DurableObject<Environment> {
       : { ms: Math.min(declared, ceiling), declared: true, ceiling };
   }
 
-  async #arm(at: number | null) {
+  #named: NamedOrganizations | undefined;
+
+  #namedOrganizations(): NamedOrganizations {
+    this.#named ??= Effect.runSync(
+      parseNamedOrganizations(this.env.EXECUTOR_APPS_PLATFORM_ORGANIZATIONS ?? ""),
+    );
+    return this.#named;
+  }
+
+  #suspended(): boolean {
+    const named = this.#namedOrganizations();
+    if (named.kind === "everyone") return false;
+    const owner = this.ctx.storage.kv.get<string>(OWNER);
+    return owner === undefined || !isNamedOwner(named, owner);
+  }
+
+  async #arm(requested: number | null) {
+    const at =
+      this.#suspended() && !this.#removed ? Date.now() + suspendedHostRecheck.ms : requested;
     const set = await Effect.runPromise(
       Effect.tryPromise(() =>
         (this.ctx.storage.kv.get<number>(ALARM_WRITES_FAIL_UNTIL) ?? 0) > Date.now()
@@ -2593,12 +2618,15 @@ export class AppHost extends DurableObject<Environment> {
     }
   }
 
-  async deploy(app: string, build: string): Promise<Result<PreparedBuild>> {
+  async deploy(app: string, build: string, owner: string): Promise<Result<PreparedBuild>> {
     if (this.#gone())
       return failure(
         "AppRemoved",
         "This app is being removed, so it is not deployed or run again.",
       );
+    if (!isNamedOwner(this.#namedOrganizations(), owner))
+      return failure("OrganizationNotNamed", platformStops.organizationNotNamed().message);
+    this.ctx.storage.kv.put(OWNER, owner);
     const steps = this.#deploySteps(build);
     let description: AppDescription;
     try {
@@ -2874,6 +2902,7 @@ export class AppHost extends DurableObject<Environment> {
   async fetch(request: Request): Promise<Response> {
     if (new URL(request.url).hostname === "host.internal") return this.changes(request);
     if (this.#gone()) return new Response("Not found", { status: 404 });
+    if (this.#suspended()) return platformStopResponse(platformStops.organizationNotNamed(), 403);
     await this.#hold;
     await this.#othersDeploy();
     const active = await this.#active();
@@ -3273,6 +3302,10 @@ export class AppHost extends DurableObject<Environment> {
   async alarm(): Promise<void> {
     if (this.#gone()) {
       await this.#cleanUp();
+      return;
+    }
+    if (this.#suspended()) {
+      await this.#arm(null);
       return;
     }
     if (this.#callsOpen() > 0 && this.#hold === undefined) {
@@ -3688,6 +3721,8 @@ export class AppHost extends DurableObject<Environment> {
     call: (app: AppObject, hostCall: HostCall) => Promise<Result<A>>,
   ): Promise<Result<A>> {
     if (this.#gone()) return failure("AppUnavailable", "This app has no active version.");
+    if (this.#suspended())
+      return failure("OrganizationNotNamed", platformStops.organizationNotNamed().message);
     await this.#hold;
     await this.#othersDeploy();
     const active = await this.#active();
@@ -3815,7 +3850,8 @@ export class AppHost extends DurableObject<Environment> {
         return { ok: true, value: this.#records().calls(request.filter) };
       case "health": {
         if (request.recheck === true) await this.#hold;
-        const active = request.recheck === true ? await this.#active() : undefined;
+        const active =
+          request.recheck === true && !this.#suspended() ? await this.#active() : undefined;
         if (
           active !== undefined &&
           this.#databaseFull() !== undefined &&
@@ -3934,6 +3970,8 @@ export class AppHost extends DurableObject<Environment> {
     act: (app: AppObject) => Promise<Result<unknown>> | undefined,
   ): Promise<Result<unknown>> {
     if (this.#gone()) return failure("AppUnavailable", "This app has no active version.");
+    if (this.#suspended())
+      return failure("OrganizationNotNamed", platformStops.organizationNotNamed().message);
     await this.#hold;
     await this.#othersDeploy();
     const active = await this.#active();
@@ -4679,14 +4717,17 @@ const routeRequest = async (
         return json(await env.APPS.getByName(route.app).describe(route.app, build));
       }
       case "deploy": {
-        const { build } = (await request.json()) as { readonly build: string };
+        const { build, owner } = (await request.json()) as {
+          readonly build: string;
+          readonly owner: string;
+        };
         const object = env.APPS.getByName(route.app);
         if (await object.rejectDeployForTest())
           return new Response(
             JSON.stringify({ error: "The deploy's request was rejected for the test" }),
             { status: 500 },
           );
-        const deployed = await object.deploy(route.app, build);
+        const deployed = await object.deploy(route.app, build, owner);
         if (await object.loseDeployAnswerForTest())
           return new Response("The deploy's answer was lost for the test", { status: 502 });
         return json(deployed);

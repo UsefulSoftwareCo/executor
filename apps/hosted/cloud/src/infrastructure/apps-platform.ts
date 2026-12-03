@@ -14,9 +14,14 @@ import {
   defaultHostLimits,
 } from "@executor-js/apps-host/contracts/limits";
 import { DeploySettingRejected } from "./deploy-settings.ts";
-import { testStage } from "./stage.ts";
+import { productionStage, stageName, testStage } from "./stage.ts";
 import { cloudObservability } from "./telemetry.ts";
 import { workerBuild } from "./worker-build.ts";
+
+export const onProduction = stageName.pipe(
+  Effect.map((name) => Option.getOrUndefined(name) === productionStage),
+  Effect.orDie,
+);
 
 const atRuntime = <A, E, R>(id: string, definition: Effect.Effect<A, E, R>) =>
   Effect.suspend(() =>
@@ -239,6 +244,7 @@ export const AppsHost = atRuntime(
     "AppsHost",
     Effect.gen(function* () {
       return {
+        name: `executor-next-hosted-appshost-${yield* Stage}`,
         main: entry("apps-host.ts"),
         build: {
           ...workerBuild("apps-host"),
@@ -284,7 +290,7 @@ export const AppsHost = atRuntime(
         },
       };
     }),
-  ),
+  ).pipe(retain(onProduction)),
 );
 
 export { appsFormatPath } from "./apps-platform-paths.ts";

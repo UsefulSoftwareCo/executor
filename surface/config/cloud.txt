@@ -46,6 +46,9 @@ EXECUTOR_ANALYTICS_TEST_PORT  Config.Number in packages/telemetry/src/product-an
 EXECUTOR_APPS_FRAMEWORK  Config.String in apps/hosted/cloud/src/infrastructure/deploy-bundles.ts
 EXECUTOR_APPS_PLATFORM  Config.String in apps/hosted/cloud/src/infrastructure/apps-platform-setting.ts
 EXECUTOR_APPS_PLATFORM  Config.String in packages/sdk/src/contracts/apps-platform.ts
+EXECUTOR_APPS_PLATFORM_ORGANIZATIONS  Config.String in apps/hosted/cloud/src/infrastructure/apps-platform-setting.ts
+EXECUTOR_APPS_SETTINGS_KEY  Config.Redacted in apps/hosted/cloud/src/infrastructure/apps-platform-setting.ts
+EXECUTOR_APPS_SETTINGS_KEY  Config.Redacted in apps/hosted/cloud/src/infrastructure/apps-settings-key.ts
 EXECUTOR_APPS_VERSION  Config.String in apps/hosted/cloud/src/infrastructure/deploy-bundles.ts
 EXECUTOR_APP_DOMAIN_ZONE  Config.NonEmptyString in apps/hosted/cloud/src/contracts/app-ui.ts
 EXECUTOR_APP_UI_BASE_URL  Config.String in apps/hosted/cloud/src/contracts/app-ui.ts

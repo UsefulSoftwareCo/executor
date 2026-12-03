@@ -1,3 +1,5 @@
+import { randomBytes } from "node:crypto";
+import { appsSettingsKeySetting } from "../infrastructure/apps-settings-key.ts";
 import {
   Clock,
   Config,
@@ -420,7 +422,15 @@ const operation = (name: "deploy" | "plan") =>
             TEST_STAGE_EXPIRES_AT:
               lease.expiresAt === null ? "" : String(Math.floor(lease.expiresAt)),
             OAUTH_PROXY_PRODUCTION_URL: productionSocialCallbackOrigin,
+            ...(process.env.EXECUTOR_APPS_PLATFORM === "true" &&
+            (process.env[appsSettingsKeySetting] ?? "") === ""
+              ? { [appsSettingsKeySetting]: randomBytes(32).toString("hex") }
+              : {}),
           };
+          if (name === "deploy" && appsSettingsKeySetting in env)
+            yield* Console.log(
+              `Made a new ${appsSettingsKeySetting} for this deploy. A later deploy of this stage with a different key is refused while any app setting is stored, so pass the same key to redeploy a stage that keeps app settings.`,
+            );
           yield* Console.log(
             lease.expiresAt === null
               ? `Retained ${lease.database} preview. Background work: ${metadata.background}. Destroy it explicitly when finished.`

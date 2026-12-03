@@ -46,6 +46,15 @@ export const appHostGroup = <P extends RecordsPrefix>(prefix: P) => {
       ),
     )
     .add(
+      HttpApiEndpoint.get("platform", "/apps-platform", {
+        params: Schema.Struct(tenant.fields),
+        success: Schema.Struct({ appsPlatform: Schema.Literal(true) }),
+      }).annotate(
+        OpenApi.Description,
+        "Answers when apps built with apps 2 or later are on for this organisation. Where they are not, the address is not found.",
+      ),
+    )
+    .add(
       HttpApiEndpoint.get("setup", "/apps-host/setup", {
         params: Schema.Struct(tenant.fields),
         success: Schema.Struct({ apps: Schema.Array(AppSetupNeeded) }),

@@ -3,6 +3,7 @@ import { ApiError } from "@executor-js/utils/api-error";
 import { RequiredAction } from "./authorization.ts";
 import { CatalogEntry, CatalogQuery, CatalogUnavailable } from "@executor-js/catalog/contracts";
 import { Context, Effect, Schema } from "effect";
+import type { HttpServerRequest, HttpServerResponse } from "effect/http";
 import {
   HttpApiEndpoint,
   HttpApiGroup,
@@ -116,6 +117,25 @@ export class RequireOrganization extends HttpApiMiddleware.Service<
 >()("hosted/RequireOrganization", {
   error: [Unauthorized, Forbidden, AuthenticationUnavailable, OrganizationForbidden],
 }) {}
+
+export type OrganizationRouting = (
+  organization: OrganizationId,
+) => Effect.Effect<
+  HttpServerResponse.HttpServerResponse | undefined,
+  never,
+  HttpServerRequest.HttpServerRequest
+>;
+
+export const OrganizationRoute = Context.Reference<OrganizationRouting | undefined>(
+  "hosted/OrganizationRoute",
+  { defaultValue: () => undefined },
+);
+
+export const routeOrganization = (organization: OrganizationId) =>
+  Effect.gen(function* () {
+    const route = yield* OrganizationRoute;
+    return route === undefined ? undefined : yield* route(organization);
+  });
 
 export const organizationOwner = (organization: OrganizationId) =>
   OwnerId.make(`organization:${organization}`);

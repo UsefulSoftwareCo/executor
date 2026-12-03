@@ -59,7 +59,9 @@ http cloud * /api/auth/login  connections.legacy-urls
 http cloud * /api/auth/logout  connections.legacy-urls
 http cloud * /api/auth/me  connections.legacy-urls
 http cloud * /api/email/unsubscribe  profile.email-preferences
+http cloud * /api/organizations/:organization/:first/*  not a feature, internal: Hands a request for a path today's API does not serve to the new-format twin when the caller acts for an organisation named in EXECUTOR_APPS_PLATFORM_ORGANIZATIONS; every other request is answered not found, as before.
 http cloud * /api/webhooks/:appId/:subscriptionId  automation.webhooks
+http cloud * /dashboard/api/apps-host/*  not a feature, internal: Hands a request for a path today's API does not serve to the new-format twin when the caller acts for an organisation named in EXECUTOR_APPS_PLATFORM_ORGANIZATIONS; every other request is answered not found, as before.
 http cloud * /mcp  connections.authorize-client
 http cloud * /mcp/toolkits/:toolkit  connections.legacy-urls
 http cloud * /org/:organization/mcp  connections.authorize-client

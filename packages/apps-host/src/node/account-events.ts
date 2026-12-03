@@ -130,10 +130,16 @@ export const losingUnlinkRingsForTest = (
   };
 };
 
+const ownedBy = (sql: SqlClient.SqlClient, owners: ReadonlyArray<string> | undefined) =>
+  owners === undefined
+    ? sql``
+    : sql` and app in (select id from executor_apps where owner in ${sql.in(owners)})`;
+
 export const ringOverdue = (
   sql: SqlClient.SqlClient,
   doorbell: Doorbell,
   afterMs: number = overdueAfterMs,
+  owners?: ReadonlyArray<string>,
 ) =>
   Effect.gen(function* () {
     const after = `${afterMs} milliseconds`;
@@ -141,7 +147,7 @@ export const ringOverdue = (
       sql`select distinct app from (
           select app from apps_host_account_events
           where state = 'pending' and next_at <= now() - ${after}::interval
-            and (delivering_since is null or delivering_since <= now() - ${after}::interval)
+            and (delivering_since is null or delivering_since <= now() - ${after}::interval)${ownedBy(sql, owners)}
           order by next_at limit ${overdueBatch}
         ) overdue`,
     );
@@ -527,7 +533,11 @@ export const endMemberLinks = (
     return links.length;
   });
 
-export const unlinkRemovedAccounts = (sql: SqlClient.SqlClient, doorbell: Doorbell) =>
+export const unlinkRemovedAccounts = (
+  sql: SqlClient.SqlClient,
+  doorbell: Doorbell,
+  owners?: ReadonlyArray<string>,
+) =>
   Effect.gen(function* () {
     const links = yield* sql
       .withTransaction(
@@ -535,7 +545,7 @@ export const unlinkRemovedAccounts = (sql: SqlClient.SqlClient, doorbell: Doorbe
           const orphaned = yield* sql`select l.app, l.name, l.owner_kind, l.user_id, l.account
             from apps_host_account_links l
             where l.state = 'linked'
-            and not exists (select 1 from executor_accounts a where a.id = l.account)
+            and not exists (select 1 from executor_accounts a where a.id = l.account)${ownedBy(sql, owners)}
             for update of l skip locked`;
           yield* Effect.forEach(
             orphaned,

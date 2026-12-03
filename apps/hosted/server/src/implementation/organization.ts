@@ -65,6 +65,7 @@ import {
   RequireOrganization,
   organizationOwner,
   publishingScope,
+  routeOrganization,
 } from "../contracts/organization.ts";
 
 export const sessionPin = (
@@ -172,6 +173,8 @@ export const withOrganizationRequest = <E, R>(
       if (request.headers.origin !== undefined && request.headers.origin !== auth.origin)
         return yield* refuse("origin_mismatch", new Forbidden());
       const grant = yield* api.authenticate(headers, reference, also);
+      const routed = yield* routeOrganization(grant.access.organization);
+      if (routed !== undefined) return routed;
       yield* recordCaller(grant.access.organization, grant.userId);
       yield* refuseRemoved(grant.access.organization);
       if (grant.desktop !== true && !permitsAction(grant.policy, action))
@@ -220,6 +223,8 @@ export const withOrganizationRequest = <E, R>(
     const membership = yield* identity
       .membership(principal, organization)
       .pipe(refusedAs("not_member"));
+    const routed = yield* routeOrganization(organization);
+    if (routed !== undefined) return routed;
     yield* recordCaller(organization, principal.userId);
     const access = {
       organization,

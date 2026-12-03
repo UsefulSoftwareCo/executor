@@ -24,7 +24,7 @@ import {
 } from "effect";
 import { developmentDatabase } from "./development.ts";
 import { cloudOrigin, roleHostsJobEnvironment, testStage, type TestStage } from "./stage.ts";
-import { testStageDatabaseFor } from "./apps-platform-setting.ts";
+import { appsPlatformMigrationEnvironment, testStageDatabaseFor } from "./apps-platform-setting.ts";
 import {
   postgresUrl,
   previewBranchSettings,
@@ -210,6 +210,7 @@ const productionDatabase = Effect.gen(function* () {
       BETTER_AUTH_URL: yield* cloudOrigin,
       BETTER_AUTH_SECRET: yield* Config.Redacted("BETTER_AUTH_SECRET"),
       ...(yield* roleHostsJobEnvironment),
+      ...(yield* appsPlatformMigrationEnvironment),
     },
     timeout: "5 minutes",
   });

@@ -1,5 +1,8 @@
 import { makeRegistryStorage } from "@executor-js/app-registry";
-import { appsHostTablesAllowed } from "../infrastructure/apps-platform-setting.ts";
+import {
+  appsHostTablesAllowed,
+  refuseAppsPlatformOffWithApps,
+} from "../infrastructure/apps-platform-setting.ts";
 import { organizationPublishers } from "./publishers.ts";
 import { PgClient, PgTypes } from "@effect/sql-pg";
 import {
@@ -10,6 +13,7 @@ import {
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { migrateAppsHost } from "@executor-js/apps-host/storage";
+import { guardAppsSettingsKey } from "../infrastructure/apps-settings-key.ts";
 import { cloudAuthSetup } from "./auth-provisioning.ts";
 import { migrateAppDomainRecords } from "./app-domain-records.ts";
 import { migrateV1CapturedApiKeys } from "./v1-captured-api-keys.ts";
@@ -240,8 +244,11 @@ export const migrateCloudDatabaseFor = (place: { readonly development: boolean }
         decode: (bytes) => PgTypes.decode(bytes, PgTypes.OID.oid, 1),
         encode: (value) => PgTypes.encode(value, PgTypes.OID.oid),
       });
-      yield* migrateHostedDatabase(setup.options, cloudMigrations).pipe(
-        Effect.andThen(appsPlatform ? migrateAppsHost : Effect.void),
+      yield* refuseAppsPlatformOffWithApps.pipe(
+        Effect.andThen(migrateHostedDatabase(setup.options, cloudMigrations)),
+        Effect.andThen(
+          appsPlatform ? migrateAppsHost.pipe(Effect.andThen(guardAppsSettingsKey)) : Effect.void,
+        ),
         Effect.provide(PgClient.layer({ url: setup.url, maxConnections: 1, types })),
       );
       yield* setup.provision;

@@ -12,7 +12,14 @@ import {
   type McpBackendExtender,
 } from "@executor-js/hosted-server";
 import { appAddresses } from "@executor-js/hosted-server/app-ui";
-import { AppId, StorageError, type MarkdownReader, type VersionId } from "@executor-js/sdk/core";
+import {
+  AppId,
+  NamedOrganizationsList,
+  StorageError,
+  namedOwners,
+  type MarkdownReader,
+  type VersionId,
+} from "@executor-js/sdk/core";
 import { Digest, SecureRandom } from "effect/crypto";
 import { RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
@@ -116,6 +123,7 @@ export const cloudProductServices = Effect.fn(function* (
     dashboardOrigin: addresses.dashboardOrigin,
     settingsKey,
     recheckAfterForTestMs: recheckAfterForTest(environment.RECHECK_AFTER_FOR_TEST_MS),
+    owners: namedOwners(yield* NamedOrganizationsList),
   });
   const today = yield* todaysProductServices(databases, sources, markdown).pipe(
     Effect.provideService(CloudExecutorAccounts, accountsFor),

@@ -1,6 +1,6 @@
 import { Effect, Path, Redacted, Schema } from "effect";
 import { DeployFailed, type AlchemyResult } from "../contracts/deploy.ts";
-import { repositoryRoot } from "./bundles.ts";
+import { appsPlatformLoader, repositoryRoot } from "./bundles.ts";
 import { output, run } from "./run.ts";
 
 const stackName = "executor-next-hosted";
@@ -8,6 +8,14 @@ const stackName = "executor-next-hosted";
 const cloudDirectory = Effect.gen(function* () {
   const path = yield* Path.Path;
   return path.join(yield* path.fromFileUrl(repositoryRoot), "apps/hosted/cloud");
+});
+
+const appsPlatformNodeOptions = Effect.gen(function* () {
+  if (process.env.EXECUTOR_APPS_PLATFORM !== "true") return {};
+  const path = yield* Path.Path;
+  const loader = appsPlatformLoader(yield* path.fromFileUrl(repositoryRoot));
+  const existing = process.env.NODE_OPTIONS ?? "";
+  return { NODE_OPTIONS: `${existing === "" ? "" : `${existing} `}--import=${loader}` };
 });
 
 const alchemyBin = Effect.map(cloudDirectory, (cloud) => `${cloud}/node_modules/.bin/alchemy`);
@@ -52,7 +60,15 @@ export const alchemyDeploy = (
         "--no-input",
         ...(options.dryRun === true ? ["--dry-run", "--detect-drift", "--detailed"] : []),
       ],
-      { cwd: yield* cloudDirectory, env: { ...env, ALCHEMY_STAGE: stage, CI: "true" } },
+      {
+        cwd: yield* cloudDirectory,
+        env: {
+          ...env,
+          ...(yield* appsPlatformNodeOptions),
+          ALCHEMY_STAGE: stage,
+          CI: "true",
+        },
+      },
     );
     return parseAlchemy(lines);
   });

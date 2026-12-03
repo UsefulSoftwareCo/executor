@@ -1,10 +1,12 @@
-# HTTP routes Executor Cloud's API Worker mounts for the API role host: 154 routes.
+# HTTP routes Executor Cloud's API Worker mounts for the API role host: 156 routes.
 # Read from the source of apps/hosted/cloud/src/main.ts with the TypeScript checker, following each route layer
 # into the modules that define it; lists of pages computed at load time are read by importing their module.
 # Typed endpoints of ExecutorCloudApi are described in the API group files of http/cloud. The Worker cannot be
 # booted without Cloudflare bindings, so who gets in is not probed, router middleware is not counted, and
 # app domains (apps on their own hostnames) and the v1 AuthKit host, which bypass these routers, are not listed.
+* /api/organizations/:organization/:first/*  raw router handler
 * /api/webhooks/:appId/:subscriptionId  raw router handler
+* /dashboard/api/apps-host/*  raw router handler
 DELETE /api/organizations/:organization  endpoint organizationRemoval.remove (ExecutorCloudApi)
 DELETE /api/organizations/:organization/accounts/:account  endpoint accounts.disconnect (ExecutorCloudApi)
 DELETE /api/organizations/:organization/apps/:app  endpoint apps.remove (ExecutorCloudApi)

@@ -253,7 +253,8 @@ export type PlatformStopTag =
   | "StoppedByPlatform"
   | "NotStarted"
   | "BegunElsewhere"
-  | "AppStopped";
+  | "AppStopped"
+  | "OrganizationNotNamed";
 
 export interface PlatformStopReport {
   readonly tag: PlatformStopTag;
@@ -263,6 +264,13 @@ export interface PlatformStopReport {
 }
 
 export const platformStops = {
+  organizationNotNamed: (): PlatformStopReport => ({
+    tag: "OrganizationNotNamed",
+    message:
+      "New-format apps are not available to this app's organisation, so the app is suspended and the call did not run. Its data and pending events are kept, and it runs again once its organisation is named.",
+    action: "The call did not run.",
+    retryable: false,
+  }),
   appStopped: (reason: string): PlatformStopReport => ({
     tag: "AppStopped",
     message: `${reason} while this call ran, so the call was cut off before the app answered. It may have partly run.`,
@@ -353,7 +361,9 @@ export const platformStopOfTag = (tag: string, message: string): PlatformStopRep
               ? { ...platformStops.begunElsewhere(), message }
               : tag === "AppStopped"
                 ? { ...platformStops.appStopped(""), message }
-                : undefined;
+                : tag === "OrganizationNotNamed"
+                  ? { ...platformStops.organizationNotNamed(), message }
+                  : undefined;
 
 export const platformStopFrame = (stop: PlatformStopReport) => `${stop.tag}\u0000${stop.message}`;
 

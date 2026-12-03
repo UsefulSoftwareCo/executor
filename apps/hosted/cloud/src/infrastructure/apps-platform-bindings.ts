@@ -1,6 +1,9 @@
 import { Random } from "alchemy";
 import * as Output from "alchemy/Output";
 import { Effect, Redacted } from "effect";
+import { namedOrganizationsSetting, type NamedOrganizations } from "@executor-js/sdk/core";
+import { appsPlatformRoleSetting } from "./organization-route.ts";
+import { appsSettingsKey } from "./apps-settings-key.ts";
 import { AppDomainController } from "./app-domain-controller-worker.ts";
 import { AppsControl } from "./apps-control-worker.ts";
 import {
@@ -33,7 +36,7 @@ export const bindAppsPlatform = (targets: {
     const builder = yield* AppsBuilder;
     const bucket = yield* AppsPlatformBucket;
     const auth = (yield* Random("AppsHostAuth", { bytes: 32 })).text;
-    const settingsKey = (yield* Random("AppsSettingsKey", { bytes: 32 })).text;
+    const settingsKey = Redacted.value(yield* appsSettingsKey.pipe(Effect.orDie));
     const recoveryHold = yield* Effect.orDie(recoveryHoldForTest);
     const recheckAfter = yield* Effect.orDie(recheckAfterForTestSetting);
     for (const target of targets.controlPlane) {
@@ -75,7 +78,7 @@ export const bindAppsPlatform = (targets: {
           {
             type: "secret_text",
             name: "APPS_SETTINGS_KEY",
-            text: settingsKey.pipe(Output.map((value) => Redacted.value(value))),
+            text: settingsKey,
           },
         ],
       });
@@ -104,7 +107,7 @@ export const bindAppsPlatform = (targets: {
           {
             type: "secret_text",
             name: "APPS_SETTINGS_KEY",
-            text: settingsKey.pipe(Output.map((value) => Redacted.value(value))),
+            text: settingsKey,
           },
         ],
       });
@@ -127,4 +130,59 @@ export const bindAppsPlatform = (targets: {
         bindings: [{ type: "service", name: "APPS_CONTROL", service: control.workerName }],
       });
     }
+  });
+
+export const bindNamedOrganizations = (targets: {
+  readonly named: NamedOrganizations & { readonly kind: "named" };
+  readonly forwards: ReadonlyArray<{
+    readonly front: unknown;
+    readonly twin: { readonly workerName: unknown };
+    readonly binding: string;
+  }>;
+  readonly sessions: ReadonlyArray<{
+    readonly front: unknown;
+    readonly twin: { readonly workerName: unknown };
+    readonly binding: string;
+    readonly className: string;
+    readonly roles: { readonly front: unknown };
+  }>;
+  readonly listed: ReadonlyArray<unknown>;
+}) =>
+  Effect.gen(function* () {
+    const list = targets.named.ids.join(",");
+    const fronts = [
+      ...targets.forwards.map((forward) => forward.front),
+      ...targets.sessions.map((session) => session.roles.front),
+    ];
+    const twins = [
+      ...targets.forwards.map((forward) => forward.twin),
+      ...targets.sessions.map((session) => session.twin),
+    ];
+    for (const worker of [...fronts, ...twins, ...targets.listed])
+      yield* bindable(worker).bind`NamedOrganizations`({
+        bindings: [{ type: "plain_text", name: namedOrganizationsSetting, text: list }],
+      });
+    for (const [workers, role] of [
+      [fronts, "front"],
+      [twins, "twin"],
+    ] as const)
+      for (const worker of workers)
+        yield* bindable(worker).bind`AppsPlatformRole`({
+          bindings: [{ type: "plain_text", name: appsPlatformRoleSetting, text: role }],
+        });
+    for (const forward of targets.forwards)
+      yield* bindable(forward.front).bind`${forward.twin}`({
+        bindings: [{ type: "service", name: forward.binding, service: forward.twin.workerName }],
+      });
+    for (const session of targets.sessions)
+      yield* bindable(session.front).bind`${session.twin}Sessions`({
+        bindings: [
+          {
+            type: "durable_object_namespace",
+            name: session.binding,
+            className: session.className,
+            scriptName: session.twin.workerName,
+          },
+        ],
+      });
   });

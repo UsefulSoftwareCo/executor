@@ -1,3 +1,4 @@
+import { appsPlatformRole, namedEventOwners } from "./organization-route.ts";
 import { urlPolicyConfig, type HostEgress } from "@executor-js/utils/url-policy";
 import { Digest, SecureRandom } from "effect/crypto";
 import { makeRegistryStorage } from "@executor-js/app-registry";
@@ -9,6 +10,7 @@ import {
 } from "@executor-js/hosted-server";
 import { servesBuiltApiDocument } from "../contracts/browser.ts";
 import api from "../../.generated/executor-api-revision.json" with { type: "json" };
+import publishedApi from "../../.generated/executor-api-revision.json" with { type: "json" };
 import { hostedResourceLifecycle } from "@executor-js/hosted-server/resource-lifecycle";
 import {
   createExecutor,
@@ -80,7 +82,9 @@ export const cloudExecutor = Effect.fn(function* (
   const apiOrigin = resourceOrigins.api[0];
   const apiRevision =
     apiOrigin === undefined || servesBuiltApiDocument(apiOrigin)
-      ? api.revision
+      ? (yield* appsPlatformRole) === "twin"
+        ? publishedApi.revision
+        : api.revision
       : yield* Effect.promise(() => import("../implementation/default-app.ts")).pipe(
           Effect.flatMap(({ executorCloudApiDocument }) =>
             hostedApiRevision(JSON.stringify(executorCloudApiDocument(apiOrigin))),
@@ -134,6 +138,7 @@ export const cloudExecutor = Effect.fn(function* (
       Effect.flatMap((run) => run(work)),
       Effect.catchTag("StorageError", () => Effect.succeed(false)),
     );
+  const eventOwners = yield* namedEventOwners;
   const executor = yield* makeExecutionMemo(
     Effect.gen(function* () {
       const key = yield* secrets.encryptionKey;
@@ -198,6 +203,7 @@ export const cloudExecutor = Effect.fn(function* (
             Effect.succeed(Context.get(services, SqlClient.SqlClient)),
           ),
           allowInsecureCallbacks: egress.policy.allowLoopbackHttp,
+          ...(eventOwners === undefined ? {} : { owners: eventOwners }),
         },
       }).pipe(
         Effect.map(refusingNewFormat),

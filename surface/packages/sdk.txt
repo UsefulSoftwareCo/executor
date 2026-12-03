@@ -4780,6 +4780,24 @@
 @executor-js/sdk  NameVariantsBuilder(): (variants: BuildNameVariants<Schemas[number]["tables"]>) => Out
 @executor-js/sdk  NameVariantsBuilder(): <Version extends string>(versions: ReadonlyArray<Version>, variants: BuildNameVariants<Extract<Schemas[number], { version: Version; }>["tables"]>) => Out
 @executor-js/sdk  NameVariantsBuilder.prefix: (prefix: string | true) => Out
+@executor-js/sdk  NamedOrganizations  type
+@executor-js/sdk  NamedOrganizations  type: {1}
+@executor-js/sdk  NamedOrganizations  type{1}|kind="everyone": {1}
+@executor-js/sdk  NamedOrganizations  type{1}|kind="everyone"{1}.kind: "everyone"
+@executor-js/sdk  NamedOrganizations  type{1}|kind="named": {1}
+@executor-js/sdk  NamedOrganizations  type{1}|kind="named"{1}.ids: ReadonlyArray<string>
+@executor-js/sdk  NamedOrganizations  type{1}|kind="named"{1}.kind: "named"
+@executor-js/sdk  NamedOrganizationsList  class
+@executor-js/sdk  NamedOrganizationsList  extends: Shape<"@executor-js/sdk/NamedOrganizationsList", NamedOrganizations>
+@executor-js/sdk  NamedOrganizationsList  static new: (_: never) => NamedOrganizationsList
+@executor-js/sdk  NamedOrganizationsRejected  class
+@executor-js/sdk  NamedOrganizationsRejected  extends: {1} & YieldableError
+@executor-js/sdk  NamedOrganizationsRejected  extends{1}._tag: "NamedOrganizationsRejected"
+@executor-js/sdk  NamedOrganizationsRejected  extends{1}.message: string
+@executor-js/sdk  NamedOrganizationsRejected  static new: (...args: [{1}, MakeOptions | undefined?]) => NamedOrganizationsRejected
+@executor-js/sdk  NamedOrganizationsRejected  static{1}._tag?: "NamedOrganizationsRejected" | undefined
+@executor-js/sdk  NamedOrganizationsRejected  static{1}.message: string
+@executor-js/sdk  NamedOrganizationsRejected.message: string
 @executor-js/sdk  NewFormatAccounts  interface
 @executor-js/sdk  NewFormatAccounts.accountLinked?: (account: string & Brand<"acc">) => Effect<boolean, StorageError, never> | undefined
 @executor-js/sdk  NewFormatAccounts.accountRemoving?: (account: string & Brand<"acc">) => Effect<void, StorageError, never> | undefined
@@ -8682,6 +8700,10 @@
 @executor-js/sdk  isFirstPartyAttempt  signature: (attempt: OAuthAttempt | OAuthFirstPartyAttempt) => attempt is OAuthFirstPartyAttempt
 @executor-js/sdk  isFirstPartyGrant  const
 @executor-js/sdk  isFirstPartyGrant  signature: (grant: OAuthGrant) => grant is OAuthFirstPartyGrant
+@executor-js/sdk  isNamedOrganization  const
+@executor-js/sdk  isNamedOrganization  signature: (named: NamedOrganizations, organization: string) => boolean
+@executor-js/sdk  isNamedOwner  const
+@executor-js/sdk  isNamedOwner  signature: (named: NamedOrganizations, owner: string) => boolean
 @executor-js/sdk  isNewFormat  const
 @executor-js/sdk  isNewFormat  signature: (app: ActiveFields) => boolean
 @executor-js/sdk  isNewFormatFailure  const
@@ -8722,6 +8744,12 @@
 @executor-js/sdk  mcpFailurePresentation{1}.recovery: object
 @executor-js/sdk  mcpFailurePresentation{1}.retryable: boolean
 @executor-js/sdk  mcpFailurePresentation{1}.title: string
+@executor-js/sdk  namedOrganizationsLimit  const
+@executor-js/sdk  namedOrganizationsLimit  value: 20
+@executor-js/sdk  namedOrganizationsSetting  const
+@executor-js/sdk  namedOrganizationsSetting  value: "EXECUTOR_APPS_PLATFORM_ORGANIZATIONS"
+@executor-js/sdk  namedOwners  const
+@executor-js/sdk  namedOwners  signature: (named: NamedOrganizations) => ReadonlyArray<string> | undefined
 @executor-js/sdk  newFormatDeployEndsOpenCalls  const
 @executor-js/sdk  newFormatDeployEndsOpenCalls  value: "For an app built with apps 2 or later, a deploy ends the app's calls still open 5 seconds after it starts. On Executor Cloud a plain HTTP client then sees such a response's body end early with no error, so a long stream should send its own end marker."
 @executor-js/sdk  newFormatDeployFacts  const
@@ -8839,6 +8867,8 @@
 @executor-js/sdk  packageLabel  signature: (name: string) => string
 @executor-js/sdk  packageScope  const
 @executor-js/sdk  packageScope  signature: (name: string) => string
+@executor-js/sdk  parseNamedOrganizations  const
+@executor-js/sdk  parseNamedOrganizations  signature: (raw: string) => Effect<NamedOrganizations, NamedOrganizationsRejected, never>
 @executor-js/sdk  processDeclarationLimits  const
 @executor-js/sdk  processDeclarationLimits  value: DeclarationLimits
 @executor-js/sdk  profileAppCopies  declared in packages/sdk/src/implementation/storage-schema.ts, not exported

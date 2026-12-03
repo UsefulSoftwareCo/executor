@@ -1,5 +1,6 @@
 import { leaveDocument } from "@executor-js/ui/hooks/settle";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { actingOrganizationHeader } from "../../contracts/organization-reference.ts";
 import { useNavigate } from "@tanstack/react-router";
 import { AccountConnectionId, type AppId, type Provider } from "@executor-js/sdk";
 import { Option } from "effect";
@@ -80,12 +81,19 @@ const keepReturnToken = (connection: string) => {
 
 export type ConnectionReturnPath = (connection: string) => string;
 
-export const returnToApp = (connection: string, returnPath: ConnectionReturnPath | undefined) => {
+export const returnToApp = (
+  connection: string,
+  returnPath: ConnectionReturnPath | undefined,
+  organization?: string,
+) => {
   const token = window.sessionStorage.getItem(returnTokenKey(connection));
   if (returnPath === undefined || token === null) return Promise.resolve(false);
   return fetch(returnPath(connection), {
     method: "POST",
-    headers: { "content-type": "application/json" },
+    headers: {
+      "content-type": "application/json",
+      ...(organization === undefined ? {} : { [actingOrganizationHeader]: organization }),
+    },
     body: JSON.stringify({ token }),
   })
     .then((response) => (response.ok ? response.json() : { url: null }))
@@ -132,7 +140,7 @@ function ResumedConnectionDialog({
   readonly onClose: () => void;
   readonly returnPath?: ConnectionReturnPath | undefined;
 }) {
-  const { organization, slug: organizationSlug } = useOrganizationRoute();
+  const { organization, slug: organizationSlug, id: organizationId } = useOrganizationRoute();
   const navigate = useNavigate();
   const query = useQuery(connectionAtom({ organization, connection: connectionId }));
   const connection = Option.getOrUndefined(query.data);
@@ -145,7 +153,9 @@ function ResumedConnectionDialog({
       readonly format?: "new" | undefined;
     }) => {
       void (
-        target.format === "new" ? returnToApp(target.id, returnPath) : Promise.resolve(false)
+        target.format === "new"
+          ? returnToApp(target.id, returnPath, organizationId)
+          : Promise.resolve(false)
       ).then((returned) =>
         returned
           ? undefined
@@ -157,7 +167,7 @@ function ResumedConnectionDialog({
             }),
       );
     },
-    [returnPath, navigate, organizationSlug],
+    [returnPath, navigate, organizationSlug, organizationId],
   );
   const savedCheck =
     saved && connection?.state.status === "completed" ? connection.state.check : undefined;

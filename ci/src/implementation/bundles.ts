@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { register } from "node:module";
+import { pathToFileURL } from "node:url";
 import * as Alchemy from "alchemy";
 import * as Output from "alchemy/Output";
 import * as State from "alchemy/State";
@@ -16,6 +18,7 @@ import {
   manifestFile,
   migrationsProgram,
   siteDirectory,
+  workerBundleSettingsFrom,
   workersBundlingTheSite,
   workersDirectory,
   type PrebuiltWorker,
@@ -70,12 +73,22 @@ const compatibilityOf = (props: WorkerProps) => {
 export const repositoryRoot = new URL("../../../", import.meta.url);
 const cloudRelative = "apps/hosted/cloud";
 
+export const appsPlatformLoader = (root: string) =>
+  `${root}/${cloudRelative}/scripts/apps-platform-loader.mjs`;
+
+const registerAppsPlatformHooks = (root: string) =>
+  register(
+    pathToFileURL(`${root}/packages/apps-host/scripts/esbuild-in-node-hooks.mjs`).href,
+    import.meta.url,
+  );
+
 const standInConfiguration: Readonly<Record<string, string>> = {
   NODE_ENV: "production",
   CLOUDFLARE_ACCOUNT_ID: "00000000000000000000000000000000",
   CLOUDFLARE_API_TOKEN: "unused",
   BETTER_AUTH_SECRET: "0".repeat(64),
   EXECUTOR_ENCRYPTION_KEY: "0".repeat(64),
+  EXECUTOR_APPS_SETTINGS_KEY: "0".repeat(64),
   CLOUD_PLACEMENT_REGION: "aws:us-east-1",
   AUTUMN_SECRET_KEY: "am_sk_live_unused",
   AUTUMN_SERVER_URL: "https://api.useautumn.com",
@@ -214,18 +227,21 @@ export const buildBundles = (
       ),
     );
 
-    const { deployableStack } = yield* Effect.promise(
-      () => import("@executor-js/hosted-cloud/deployable"),
-    );
     const ambientEnv = Object.fromEntries(
       Object.entries(process.env).filter(
         (entry): entry is [string, string] => entry[1] !== undefined,
       ),
     );
-    const configuration =
-      options.liveState === true
-        ? { ...standInConfiguration, ...ambientEnv, ...settings.config }
-        : { ...standInConfiguration, ...settings.config };
+    const configuration = {
+      ...standInConfiguration,
+      ...(options.liveState === true ? ambientEnv : workerBundleSettingsFrom(process.env)),
+      ...settings.config,
+    };
+    const builtWith = workerBundleSettingsFrom(configuration);
+    if (builtWith.EXECUTOR_APPS_PLATFORM === "true") registerAppsPlatformHooks(root);
+    const { deployableStack } = yield* Effect.promise(
+      () => import("@executor-js/hosted-cloud/deployable"),
+    );
     const [built, bundleSeconds] = yield* timedSeconds(
       evalStack(
         deployableStack,
@@ -401,12 +417,13 @@ export const buildBundles = (
     for (const file of ["executor-authoring.json", "executor-api-revision.json"])
       yield* fs.copyFile(path.join(generated, file), path.join(out, generatedDirectory, file));
     const manifest: DeployBundleManifest = {
-      format: 3,
+      format: 4,
       tree,
       stage: request.stage,
       site: { hash: yield* hashDirectory(path.join(out, siteDirectory)), settings: built.siteEnv },
       workers: built.workers,
       apps,
+      builtWith,
       builtAt: new Date(started).toISOString(),
       seconds: {
         framework: frameworkSeconds,

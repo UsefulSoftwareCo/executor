@@ -46,6 +46,7 @@ export const appHostHandlers = <R = never>(
               };
         }),
       )
+      .handle("platform", () => Effect.succeed({ appsPlatform: true as const }))
       .handle("setup", () =>
         Effect.gen(function* () {
           const dashboard = yield* dashboardOf;
