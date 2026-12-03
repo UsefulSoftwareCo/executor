@@ -11,5 +11,5 @@ index 8fd411268a..a1b1234e1c 100644
 +        ? undefined
 +        : (organizations.find((item) => item.id !== organization)?.id ?? organization),
        settings:
-         target.kind !== "mcp" || mode === undefined || passThrough !== undefined
+         target.kind !== "mcp" || mode === undefined
            ? undefined

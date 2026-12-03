@@ -12,15 +12,14 @@ index 3088618bae..c0dfe55df5 100644
        {
          memberLimit: (id) =>
 diff --git a/apps/hosted/self-host/src/auth.ts b/apps/hosted/self-host/src/auth.ts
-index 7326f090c2..8020497d23 100644
 --- a/apps/hosted/self-host/src/auth.ts
 +++ b/apps/hosted/self-host/src/auth.ts
-@@ -65,7 +65,7 @@ export const selfHostAuth = Effect.gen(function* () {
-           ),
-         )
-     : undefined;
--  const base = selfHostAuthOptions(settings, ["x-executor-client-ip"], discovery, {
-+  const base = selfHostAuthOptions(settings, [], discovery, {
-     appResource,
-   });
-   const appGrants = appsOn
+@@ -42,7 +42,7 @@ export const selfHostAuth = Effect.gen(function* () {
+   const database = yield* AuthDatabase;
+   const sql = yield* SqlClient.SqlClient;
+   const discovery = yield* selfHostSsoDiscovery(settings);
+-  const base = selfHostAuthOptions(settings, ["x-executor-client-ip"], discovery);
++  const base = selfHostAuthOptions(settings, [], discovery);
+   const departed = yield* SelfHostMemberDeparted;
+   const options = {
+     ...base,

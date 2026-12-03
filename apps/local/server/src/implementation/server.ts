@@ -96,7 +96,6 @@ import { DesktopReturnApi } from "../contracts/desktop-return.ts";
 import { makeDesktopReturns } from "./desktop-return.ts";
 import { accountConnectHandlers, connectForApp } from "./account-connections.ts";
 import { localOwner, localOwners } from "./owners.ts";
-import { appGrant, appServedForOAuth, bindAppGrant } from "@executor-js/apps-host/mcp-grants";
 import { appUi } from "./app-ui.ts";
 import { appAuthentication, appRequest } from "./app-auth.ts";
 import { appFromHost } from "../contracts/app-ui.ts";
@@ -292,29 +291,11 @@ export const localApi = (
       });
       const observed = (source: "mcp" | "api" | "dashboard" | "app_ui") =>
         observeLocalExecutor(executor, analytics, source);
-      const run = <A>(effect: Effect.Effect<A, unknown, SqlClient.SqlClient>) =>
-        Effect.runPromise(effect.pipe(Effect.provideService(SqlClient.SqlClient, sql)));
       const oauth = yield* makeLocalMcpOAuth(
         config,
         auth,
         crypto,
         profileAccounts.pipe(Effect.provideService(SqlClient.SqlClient, sql)),
-        appsPlatform
-          ? (app) =>
-              run(
-                Effect.map(appServedForOAuth(app), (served) => ({
-                  anywhere: served,
-                  toCaller: served,
-                })),
-              )
-          : undefined,
-        appsPlatform
-          ? {
-              bindAppGrant: (input) =>
-                run(bindAppGrant({ grant: input.grant, slug: input.app, owner: localOwner })),
-              appGrant: (grant) => run(appGrant(grant)),
-            }
-          : undefined,
       );
       const ownerMigration = yield* Ref.make<LocalOwnerMigration | null>(null);
       yield* runStartupDataSteps(
@@ -608,16 +589,6 @@ export const localApi = (
         programmatic,
         records,
         HttpRouter.add("*", "/mcp", mcp.http),
-        ...(mcp.appMcp === undefined || mcp.appMcpResource === undefined
-          ? []
-          : [
-              HttpRouter.add("*", "/mcp/apps/:slug", mcp.appMcp),
-              HttpRouter.add(
-                "GET",
-                "/.well-known/oauth-protected-resource/mcp/apps/:slug",
-                mcp.appMcpResource,
-              ),
-            ]),
         HttpRouter.add("GET", mcpWhoamiPath, mcp.whoami),
         HttpRouter.add("*", "/api/auth/*", oauth.handler),
         HttpRouter.add(

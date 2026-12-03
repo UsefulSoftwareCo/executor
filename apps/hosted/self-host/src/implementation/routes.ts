@@ -32,7 +32,6 @@ import {
   catalogLive,
   hostedMiddlewareLive,
   mcpProtectedResource,
-  mcpAppProtectedResource,
   mcpWhoami,
   mcpWhoamiPath,
   mcpAuthorizationServer,
@@ -186,23 +185,9 @@ export const selfHostRouteMap = <DashboardE, DashboardR>(options: {
             Layer.provide(auth.identity),
             Layer.provide(auth.apiIdentity),
           );
-    const passThrough = options.appsHost?.passThrough(executor);
-    const passThroughRoutes =
-      passThrough === undefined
-        ? []
-        : [
-            HttpRouter.add("*", "/mcp/apps/:slug", passThrough),
-            HttpRouter.add("*", "/org/:organization/mcp/apps/:slug", passThrough),
-            HttpRouter.add(
-              "GET",
-              "/.well-known/oauth-protected-resource/mcp/apps/:slug",
-              mcpAppProtectedResource,
-            ),
-          ];
     const mcpRoutes = Layer.mergeAll(
       HttpRouter.add("*", "/mcp", mcp.http),
       HttpRouter.add("*", "/org/:organization/mcp", mcp.http),
-      ...passThroughRoutes,
       HttpRouter.add("GET", mcpWhoamiPath, mcpWhoami),
       HttpRouter.add("GET", "/.well-known/oauth-protected-resource", mcpProtectedResource),
       HttpRouter.add("GET", "/.well-known/oauth-protected-resource/mcp", mcpProtectedResource),

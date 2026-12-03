@@ -103,12 +103,6 @@ export type {
 } from "./contracts/accounts.ts";
 
 export { hostedMcpBackend } from "./implementation/mcp.ts";
-export {
-  hostedMcpPassThrough,
-  mcpAppProtectedResource,
-  passThroughAdmission,
-  type HostedPassThrough,
-} from "./implementation/mcp-pass-through.ts";
 
 export * from "./contracts/mcp.ts";
 export {

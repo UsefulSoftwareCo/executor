@@ -108,6 +108,14 @@ const RequestBackend = Context.Reference<McpBackend<RequestError>>("hosted/McpRe
 const RequestMode = Context.Reference<ApprovalMode | undefined>("hosted/McpRequestMode", {
   defaultValue: () => undefined,
 });
+const RequestPartition = Context.Reference<string | undefined>("hosted/McpRequestPartition", {
+  defaultValue: () => undefined,
+});
+const requestPartition = Effect.flatMap(RequestPartition, (organization) =>
+  organization === undefined
+    ? Effect.die("MCP request has no organization")
+    : Effect.succeed(organization),
+);
 const requestMode = Effect.flatMap(RequestMode, (mode) =>
   mode === undefined
     ? Effect.die("MCP request has no authenticated approval mode")
@@ -154,6 +162,21 @@ const requestBackend = (appsHost: boolean): McpBackend<RequestError> => ({
             RequestBackend,
             (backend) => backend.acceptsUnlistedTools?.(app) ?? Effect.succeed(false),
           ),
+        nativeApps: {
+          declared: Effect.flatMap(
+            RequestBackend,
+            (backend) => backend.nativeApps?.declared ?? Effect.succeed([]),
+          ),
+          visible: Effect.flatMap(
+            RequestBackend,
+            (backend) => backend.nativeApps?.visible ?? Effect.succeed(new Set<string>()),
+          ),
+          readPage: (input: { readonly slug: string; readonly uri: string }) =>
+            Effect.flatMap(
+              RequestBackend,
+              (backend) => backend.nativeApps?.readPage(input) ?? Effect.succeed(undefined),
+            ),
+        },
       }
     : {}),
   resumeLostQuestion: (caller, requestId) =>
@@ -189,6 +212,7 @@ export const makeHostedMcp = (
     ...(maxSessions === undefined ? {} : { maxSessions }),
     caller: requestCaller,
     mode: requestMode,
+    ...(appsHost ? { partition: requestPartition } : {}),
     instructions: executorIntro,
     limits,
     annotateSkillRead,
@@ -421,6 +445,7 @@ export const dispatchHostedMcp = <E, R>(
         return url.toString();
       }),
       Effect.provideService(RequestCaller, mcpSessionKey(access)),
+      Effect.provideService(RequestPartition, access.access.organization),
       Effect.provideService(
         RequestMode,
         access.grant.target.kind === "mcp" ? access.grant.target.mode : undefined,

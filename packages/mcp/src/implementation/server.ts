@@ -6,6 +6,7 @@ import {
   Exit,
   Layer,
   Match,
+  Schema,
   Stream,
   Tracer,
   type Scope,
@@ -29,6 +30,14 @@ import { decodeSkillsInput, skills } from "./skills.ts";
 import { skillCatalog } from "./skill-catalog.ts";
 import { eventsHandler } from "./events.ts";
 import { withOperationSpan } from "./telemetry.ts";
+import { makeNativeApps } from "./native-apps.ts";
+
+const nativeMethods = new Set(["tools/list", "tools/call", "resources/read"]);
+
+const registersNative = (body: string) => {
+  const method = /"method"\s*:\s*"([^"]+)"/u.exec(body)?.[1];
+  return method !== undefined && nativeMethods.has(method);
+};
 
 const observeExecution =
   (name: "mcp.execute" | "mcp.call" | "mcp.resume") =>
@@ -185,6 +194,36 @@ export const makeMcp = (options: McpOptions) =>
           searchCatalog(options.backend, input).pipe(withOperationSpan("mcp.search"));
         const describe = (input: Parameters<typeof describeCatalog>[1]) =>
           describeCatalog(options.backend, input).pipe(withOperationSpan("mcp.describe"));
+        const nativeCall = (path: string, input: Schema.Json) =>
+          caller.pipe(
+            Effect.flatMap(({ id, sessionId }) => {
+              const program = callTools({ calls: { path, input } });
+              if (mode === "native")
+                return executeNative(executions, id, options.backend, program, "client");
+              const run = executions.execute(
+                id,
+                options.backend,
+                program,
+                "result",
+                approval,
+                "call",
+              );
+              return mode === "browser" && delivery !== undefined
+                ? Effect.flatMap(run, (result) => withLink(result, sessionId, delivery))
+                : run;
+            }),
+            observeExecution("mcp.call"),
+          );
+        const native = options.backend.nativeApps;
+        const nativeRegistration: { current: Effect.Effect<void> } = { current: Effect.void };
+        const nativeLayer =
+          native === undefined
+            ? Layer.empty
+            : Layer.effectDiscard(
+                Effect.map(makeNativeApps({ native, call: nativeCall }), (made) => {
+                  nativeRegistration.current = made.register;
+                }),
+              );
         const toolkit =
           mode === "native"
             ? McpServer.toolkit(NativeMcpToolkit).pipe(
@@ -327,10 +366,11 @@ export const makeMcp = (options: McpOptions) =>
                     }),
                   ),
                 );
-        return yield* Layer.mergeAll(
+        const answer = yield* Layer.mergeAll(
           toolkit,
           McpServer.events(eventsHandler(options.backend)),
           McpServer.skillCatalog(skillCatalog(options.backend)),
+          nativeLayer,
         ).pipe(
           Layer.provide(
             McpServer.layerHttp({
@@ -355,6 +395,18 @@ export const makeMcp = (options: McpOptions) =>
           Effect.provideService(Layer.CurrentMemoMap, yield* Layer.makeMemoMap),
           Effect.orDie,
         );
+        if (native === undefined) return answer;
+        return Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
+          Effect.andThen(
+            request.method === "POST"
+              ? Effect.flatMap(
+                  Effect.orElseSucceed(request.text, () => ""),
+                  (body) => (registersNative(body) ? nativeRegistration.current : Effect.void),
+                )
+              : Effect.void,
+            answer,
+          ),
+        );
       }).pipe(
         Effect.updateContext((context: Context.Context<Scope.Scope>) =>
           Context.omit(Tracer.ParentSpan)(context),
@@ -368,21 +420,34 @@ export const makeMcp = (options: McpOptions) =>
           Effect.uninterruptible,
         ),
       ).pipe(Effect.map(Effect.flatten));
+    const partitioned = new Map<string, Effect.Success<ReturnType<typeof onFirstUse>>>();
     const model = yield* onFirstUse("model"),
       native = yield* onFirstUse("native"),
       browser = yield* onFirstUse("browser"),
       automatic = yield* onFirstUse("automatic");
     const http = Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) => {
       const url = new URL(request.url, "http://mcp.internal");
+      const partition = options.partition;
       return options.mode.pipe(
         Effect.flatMap((mode) =>
-          Match.value(mode).pipe(
-            Match.when("model", () => model),
-            Match.when("native", () => native),
-            Match.when("browser", () => browser),
-            Match.when("automatic", () => automatic),
-            Match.exhaustive,
-          ),
+          partition === undefined
+            ? Match.value(mode).pipe(
+                Match.when("model", () => model),
+                Match.when("native", () => native),
+                Match.when("browser", () => browser),
+                Match.when("automatic", () => automatic),
+                Match.exhaustive,
+              )
+            : Effect.flatMap(partition, (key) => {
+                const named = JSON.stringify([mode, key]);
+                const known = partitioned.get(named);
+                if (known !== undefined) return known;
+                return Effect.flatMap(onFirstUse(mode), (made) => {
+                  const kept = partitioned.get(named) ?? made;
+                  partitioned.set(named, kept);
+                  return kept;
+                });
+              }),
         ),
         Effect.provideService(
           HttpServerRequest.HttpServerRequest,

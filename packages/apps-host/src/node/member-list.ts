@@ -1,4 +1,4 @@
-import type { McpTool, UnavailablePart } from "./storage.ts";
+import type { McpTool, McpToolUi, UnavailablePart } from "./storage.ts";
 
 export interface ListedTool {
   readonly name: string;
@@ -34,7 +34,27 @@ export const storedToolOf = (tool: ListedTool): McpTool => {
       ? { revision: meta["io.executor/revision"] }
       : {}),
     ...(meta?.["io.executor/describe"] === "per-tool" ? { perTool: true as const } : {}),
+    ...uiOf(meta?.["ui"]),
   };
+};
+
+const MAX_RESOURCE_URI_LENGTH = 2048;
+
+const uiOf = (value: unknown): { readonly ui?: McpToolUi } => {
+  const ui = recordOf(value);
+  const resourceUri = ui?.["resourceUri"];
+  if (
+    typeof resourceUri !== "string" ||
+    !resourceUri.startsWith("ui://") ||
+    resourceUri.length > MAX_RESOURCE_URI_LENGTH
+  )
+    return {};
+  const visibility = Array.isArray(ui?.["visibility"])
+    ? ui["visibility"].filter(
+        (audience): audience is "model" | "app" => audience === "model" || audience === "app",
+      )
+    : undefined;
+  return { ui: { resourceUri, ...(visibility === undefined ? {} : { visibility }) } };
 };
 
 export const memberListText = (list: {

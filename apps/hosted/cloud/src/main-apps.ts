@@ -73,7 +73,7 @@ import { AlchemyContext } from "alchemy/AlchemyContext";
 import { Config, Effect, Layer, Option, Path, Ref } from "effect";
 import { Digest } from "effect/crypto";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
-import { cloudAuth } from "./infrastructure/auth-apps.ts";
+import { cloudAuth } from "./infrastructure/auth.ts";
 import { cloudAccountCallback } from "./implementation/account-callback.ts";
 import { v1HandoffPath } from "./implementation/v1-session-handoff.ts";
 import { legacyMcp, legacyProtectedResource } from "./implementation/v1-legacy-mcp.ts";
@@ -100,7 +100,6 @@ import { appsHostAccountsRpc } from "./infrastructure/cloud-apps-capabilities.ts
 import { withMemberDeparture } from "./infrastructure/cloud-member-departure.ts";
 import { withOverdueAccountEvents } from "./infrastructure/cloud-account-events-sweep.ts";
 import { appsHostDashboardView, withAppsHostDashboardView } from "./implementation/api-apps.ts";
-import { appsMcpPassThroughRoutes } from "./infrastructure/mcp-pass-through-routes.ts";
 import { cloudAppsHostUi } from "./infrastructure/app-ui-apps-host.ts";
 import { cloudProduct } from "./infrastructure/product.ts";
 import { cloudAuthDatabase } from "./infrastructure/auth-database.ts";
@@ -555,7 +554,6 @@ export default Api.make(
     const mcpRoutes = Layer.mergeAll(
       HttpRouter.add("*", "/mcp", mcp.http),
       HttpRouter.add("*", "/org/:organization/mcp", mcp.http),
-      appsMcpPassThroughRoutes(executor),
       HttpRouter.add("GET", mcpWhoamiPath, mcpWhoami),
       HttpRouter.add("GET", "/.well-known/oauth-protected-resource", mcpProtectedResource),
       HttpRouter.add("GET", "/.well-known/oauth-protected-resource/mcp", mcpProtectedResource),

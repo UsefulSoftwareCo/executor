@@ -1048,8 +1048,7 @@ export const layerHttpRequestScoped = <
           const callContext = decodeCallContext(request.headers[CALL_HEADER] ?? "");
           const executorListing = Option.match(callContext, {
             onNone: () => false,
-            onSome: (call) =>
-              (call.kind === "internal" || call.kind === "mcp") && call.via !== "pass-through",
+            onSome: (call) => call.kind === "internal" || call.kind === "mcp",
           });
           const marksUnavailableParts =
             executorListing &&

@@ -4,8 +4,8 @@ import { Tool, Toolkit } from "effect/ai";
 
 // #region mcp-app
 // An MCP App: a tool whose `_meta.ui` names a `ui://` page, and that page served as a resource.
-// A client that supports MCP Apps (through `/mcp/apps/<app slug>`) shows the page with the
-// tool's result; others get the result alone.
+// A client that supports MCP Apps (at Executor's `/mcp`) shows the page with the tool's result;
+// others get the result alone.
 const listUri = "ui://items/list.html";
 const mcpAppMimeType = "text/html;profile=mcp-app";
 

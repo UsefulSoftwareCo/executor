@@ -1,4 +1,8 @@
-import { appsHostBackend, appsHostOverdue } from "@executor-js/apps-host/portable";
+import {
+  appsHostBackend,
+  appsHostNativeApps,
+  appsHostOverdue,
+} from "@executor-js/apps-host/portable";
 import {
   HostedBackground,
   HostedExecutor,
@@ -219,6 +223,7 @@ export const cloudProductServices = Effect.fn(function* (
           Effect.map((picks) => picks === true),
           Effect.orElseSucceed(() => false),
         ),
+      nativeApps: appsHostNativeApps(gateway),
     } as unknown as typeof backend;
   };
   const services = Layer.mergeAll(

@@ -12,7 +12,6 @@ import {
   singleResourceOrigin,
 } from "@executor-js/mcp-auth";
 import { makeAuthDatabase } from "@executor-js/mcp-auth/node-database";
-import { appGrantPlugin, type AppGrantOptions } from "@executor-js/mcp-auth/app-grants";
 import type { ConnectionId, ConnectionPolicy } from "@executor-js/mcp-auth/connections";
 import { localDatabase } from "./local-database.ts";
 import {
@@ -62,13 +61,6 @@ export const makeLocalMcpOAuth = <E>(
   pairing: LocalAuth,
   crypto: Crypto,
   profiles: Effect.Effect<ReadonlyArray<ProfileAccount>, E>,
-  appResource?:
-    | ((
-        app: string,
-        caller: string | undefined,
-      ) => Promise<{ readonly anywhere: boolean; readonly toCaller: boolean }>)
-    | undefined,
-  appGrants?: Omit<AppGrantOptions, "resourceOrigins"> | undefined,
 ) =>
   Effect.gen(function* () {
     const origin = config.browserOrigin ?? `http://127.0.0.1:${config.port}`;
@@ -95,7 +87,6 @@ export const makeLocalMcpOAuth = <E>(
       scopes: ["mcp", "offline_access"],
       resources: mcpOAuthResources([origin]),
       deviceAuthorization: false,
-      appResource,
       selectResource: (_ctx, _userId, required) =>
         required === undefined || required === "local"
           ? Effect.succeed("local")
@@ -109,12 +100,7 @@ export const makeLocalMcpOAuth = <E>(
       secret,
       database: { db, type: "postgres" as const, transaction: true },
       trustedOrigins: [origin],
-      plugins: [
-        ...oauth.plugins,
-        ...(appGrants === undefined
-          ? []
-          : [appGrantPlugin({ ...appGrants, resourceOrigins: singleResourceOrigin(origin) })]),
-      ],
+      plugins: [...oauth.plugins],
       session: { cookieCache: { enabled: false } },
       advanced: {
         cookiePrefix: "executor-local-oauth",

@@ -2,10 +2,6 @@ import {
   GrantId,
   GrantForbidden,
   McpWhoami,
-  appMcpAddress,
-  mcpResource,
-  mcpResourceMetadataUrl,
-  passThroughNarrowing,
   grantAuthorization,
   grantRefusal,
   restrictMcpBackend,
@@ -21,13 +17,7 @@ import { Connection } from "@executor-js/mcp-auth/connections";
 import { localBearer, localRequest } from "./auth.ts";
 import type { ServerConfig } from "../contracts/config.ts";
 import { LocalMcpAuthUnavailable, LocalMcpUnauthorized, type LocalMcpOAuth } from "./mcp-oauth.ts";
-import {
-  eventsHandler,
-  makeMcp,
-  refusedMcpRequest,
-  type McpBackend,
-  type McpLimits,
-} from "@executor-js/mcp";
+import { makeMcp, refusedMcpRequest, type McpBackend, type McpLimits } from "@executor-js/mcp";
 import { annotateSkillRead, executorIntro } from "@executor-js/app-templates/executor";
 import {
   ElicitationFailed,
@@ -39,18 +29,11 @@ import {
 } from "@executor-js/sdk/core";
 import { appVersion, versionRequirementAccounts } from "./app-accounts.ts";
 import { localOwner } from "./owners.ts";
-import {
-  appListOf,
-  appsHostBackend,
-  appsHostPassThrough,
-  appsHostPlane,
-} from "@executor-js/apps-host";
-import { localAppsHostCalls, localOperator } from "./apps-host.ts";
-import { AppSlug } from "@executor-js/sdk/core";
+import { appListOf, appsHostBackend, appsHostPlane } from "@executor-js/apps-host";
+import { localAppsHostCalls } from "./apps-host.ts";
 import { SqlClient } from "effect/sql";
-import { appGrant } from "@executor-js/apps-host/mcp-grants";
 import { Context, Effect, Schema } from "effect";
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpServerResponse } from "effect/http";
 
 const grantedBackend = (sql: SqlClient.SqlClient, executor: Executor, principal: string) =>
   ({
@@ -229,6 +212,21 @@ export const localMcp = (
                   RequestBackend,
                   (b) => b.acceptsUnlistedTools?.(app) ?? Effect.succeed(false),
                 ),
+              nativeApps: {
+                declared: Effect.flatMap(
+                  RequestBackend,
+                  (b) => b.nativeApps?.declared ?? Effect.succeed([]),
+                ),
+                visible: Effect.flatMap(
+                  RequestBackend,
+                  (b) => b.nativeApps?.visible ?? Effect.succeed(new Set<string>()),
+                ),
+                readPage: (input: { readonly slug: string; readonly uri: string }) =>
+                  Effect.flatMap(
+                    RequestBackend,
+                    (b) => b.nativeApps?.readPage(input) ?? Effect.succeed(undefined),
+                  ),
+              },
             }
           : {}),
         resumeLostQuestion: (caller, requestId) =>
@@ -328,84 +326,9 @@ export const localMcp = (
         { headers: { "cache-control": "no-store" } },
       );
     }).pipe(Effect.catchTags(refusals));
-    const appsHost = appsHostPlane(executor) !== undefined;
-    const passThrough = appsHost ? appsHostPassThrough(executor) : undefined;
-    const passThroughResource = (slug: AppSlug) => mcpResource(oauth.origin, appMcpAddress(slug));
-    const passThroughMetadataUrl = (slug: AppSlug) =>
-      mcpResourceMetadataUrl(oauth.origin, appMcpAddress(slug));
-    const routeSlug = Effect.map(HttpRouter.RouteContext, (route) => route.params.slug ?? "");
-    const appMcp = Effect.gen(function* () {
-      const request = yield* localRequest(config.port, config.browserOrigin);
-      const slug = yield* routeSlug;
-      if (!Schema.is(AppSlug)(slug))
-        return HttpServerResponse.jsonUnsafe(
-          { error: "AppNotFound", message: `There is no app named "${slug}".` },
-          { status: 404 },
-        );
-      const challenge = HttpServerResponse.empty({
-        status: 401,
-        headers: {
-          "www-authenticate": `Bearer resource_metadata="${passThroughMetadataUrl(slug)}", scope="mcp offline_access"`,
-          "cache-control": "no-store",
-        },
-      });
-      const grant = localBearer(config, request.headers.authorization)
-        ? undefined
-        : yield* oauth.authenticate(new Headers(request.headers)).pipe(
-            Effect.map((access) => access.grant),
-            Effect.catchTag("LocalMcpUnauthorized", () => Effect.succeed(null)),
-          );
-      if (grant === null) return challenge;
-      if (grant !== undefined && (grant.target.kind !== "mcp" || grant.target.app !== slug))
-        return challenge;
-      if (grant !== undefined) {
-        const bound = yield* appGrant(grant.id).pipe(
-          Effect.provideService(SqlClient.SqlClient, sql),
-          Effect.orDie,
-        );
-        if (bound === undefined || !bound.live || bound.app !== slug) return challenge;
-      }
-      if (passThrough === undefined) return HttpServerResponse.empty({ status: 404 });
-      const web = yield* HttpServerRequest.toWeb(request);
-      return HttpServerResponse.fromWeb(
-        yield* passThrough({
-          owner: localOwner,
-          slug,
-          request: web,
-          caller: localOperator,
-          allows: (app) =>
-            grant === undefined ? undefined : passThroughNarrowing(grant.policy, app, slug),
-          events:
-            grant === undefined
-              ? undefined
-              : eventsHandler(localMcpBackend(sql, executor, grant.id, Effect.succeed(grant))),
-        }),
-      );
-    }).pipe(
-      Effect.catchTags({
-        AuthForbidden: refusedMcpRequest,
-        LocalMcpAuthUnavailable: refusedMcpRequest,
-      }),
-    );
-    const appMcpResource = Effect.map(routeSlug, (slug) =>
-      !Schema.is(AppSlug)(slug)
-        ? HttpServerResponse.empty({ status: 404 })
-        : HttpServerResponse.jsonUnsafe(
-            {
-              resource: passThroughResource(slug),
-              authorization_servers: [`${oauth.origin}/api/auth`],
-              scopes_supported: ["mcp", "offline_access"],
-              bearer_methods_supported: ["header"],
-              resource_name: `Executor Local: ${slug}`,
-            },
-            { headers: { "cache-control": "no-store" } },
-          ),
-    );
     return {
       http,
       whoami,
       approvals: host.approvals,
-      appMcp: appsHost ? appMcp : undefined,
-      appMcpResource: appsHost ? appMcpResource : undefined,
     };
   });

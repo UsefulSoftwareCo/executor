@@ -61,7 +61,45 @@ export type McpEventError =
   | EventCallbackFailed
   | EventsUnavailable;
 
+export interface NativeTool {
+  readonly name: string;
+  readonly title?: string | undefined;
+  readonly description: string;
+  readonly inputSchema: Readonly<Record<string, unknown>>;
+  readonly outputSchema?: Readonly<Record<string, unknown>> | undefined;
+  readonly readOnly: boolean;
+  readonly ui: {
+    readonly resourceUri: string;
+    readonly visibility?: ReadonlyArray<"model" | "app"> | undefined;
+  };
+}
+
+export interface NativeApp {
+  readonly app: string;
+  readonly slug: string;
+  readonly version: string;
+  readonly tools: ReadonlyArray<NativeTool>;
+}
+
+export interface NativePage {
+  readonly uri: string;
+  readonly mimeType?: string | undefined;
+  readonly text?: string | undefined;
+  readonly blob?: string | undefined;
+  readonly _meta?: Readonly<Record<string, unknown>> | undefined;
+}
+
+export interface NativeApps<E extends Error> {
+  readonly declared: Effect.Effect<ReadonlyArray<NativeApp>, E>;
+  readonly visible: Effect.Effect<ReadonlySet<string>, E>;
+  readonly readPage: (input: {
+    readonly slug: string;
+    readonly uri: string;
+  }) => Effect.Effect<ReadonlyArray<NativePage> | undefined, E>;
+}
+
 export interface McpBackend<E extends Error> {
+  readonly nativeApps?: NativeApps<E> | undefined;
   readonly listSkills: (
     input: Parameters<Executor["skills"]["list"]>[0],
     options?: CatalogReadOptions,

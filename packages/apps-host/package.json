@@ -16,8 +16,6 @@
     "./stores/control": "./src/stores/control.ts",
     "./stores/r2": "./src/stores/r2.ts",
     "./storage": "./src/node/storage.ts",
-    "./mcp-grants": "./src/node/mcp-grants.ts",
-    "./events-answer": "./src/node/events-answer.ts",
     "./worker/entry": "./src/worker/entry.ts",
     "./contracts/host-api": "./src/contracts/host-api.ts",
     "./contracts/page-vendor": "./src/contracts/page-vendor.ts",

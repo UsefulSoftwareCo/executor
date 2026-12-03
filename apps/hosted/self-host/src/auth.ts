@@ -32,9 +32,6 @@ import {
   authEndpointTemplates,
 } from "@executor-js/hosted-server";
 import { routeTemplates } from "@executor-js/telemetry";
-import { appGrant, bindAppGrant } from "@executor-js/apps-host/mcp-grants";
-import { appGrantPlugin } from "@executor-js/mcp-auth/app-grants";
-import { appsPlatformOn } from "@executor-js/sdk/core";
 import { Context, Effect, Layer, Option, Redacted } from "effect";
 import { SqlClient } from "effect/sql";
 import { AuthDatabase } from "./contracts/database.ts";
@@ -45,52 +42,13 @@ export const selfHostAuth = Effect.gen(function* () {
   const database = yield* AuthDatabase;
   const sql = yield* SqlClient.SqlClient;
   const discovery = yield* selfHostSsoDiscovery(settings);
-  const appsOn = yield* appsPlatformOn;
-  const run = <A>(effect: Effect.Effect<A, unknown, SqlClient.SqlClient>) =>
-    Effect.runPromise(effect.pipe(Effect.provideService(SqlClient.SqlClient, sql)));
-  const appResource = appsOn
-    ? (app: string, caller: string | undefined) =>
-        Effect.runPromise(
-          sql<{ readonly anywhere: boolean; readonly to_caller: boolean }>`select
-              exists (select 1 from executor_apps a join apps_host_active h on h.app = a.id
-                where a.slug = ${app} and a.active_deployment is null) as anywhere,
-              exists (select 1 from executor_apps a join apps_host_active h on h.app = a.id
-                join member m on a.owner = 'organization:' || m."organizationId"
-                where a.slug = ${app} and a.active_deployment is null
-                and m."userId" = ${caller ?? null}) as to_caller`.pipe(
-            Effect.map((rows) => ({
-              anywhere: rows[0]?.anywhere === true,
-              toCaller: rows[0]?.to_caller === true,
-            })),
-          ),
-        )
-    : undefined;
-  const base = selfHostAuthOptions(settings, ["x-executor-client-ip"], discovery, {
-    appResource,
-  });
-  const appGrants = appsOn
-    ? [
-        appGrantPlugin({
-          resourceOrigins: settings.resourceOrigins,
-          bindAppGrant: (input) =>
-            run(
-              bindAppGrant({
-                grant: input.grant,
-                slug: input.app,
-                owner: `organization:${input.organization}`,
-              }),
-            ),
-          appGrant: (grant) => run(appGrant(grant)),
-        }),
-      ]
-    : [];
+  const base = selfHostAuthOptions(settings, ["x-executor-client-ip"], discovery);
   const departed = yield* SelfHostMemberDeparted;
   const options = {
     ...base,
     plugins: [
       ...base.plugins,
       selfHostRegistration(settings),
-      ...appGrants,
       ...(departed === undefined ? [] : [selfHostMemberDeparture(departed)]),
     ],
     databaseHooks: selfHostUserHooks(settings),

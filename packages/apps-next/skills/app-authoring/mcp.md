@@ -545,8 +545,7 @@ export const app = Layer.mergeAll(Mcp);
   `events/unsubscribe` for the app and delivers by webhook; the app never sees a
   subscription or a subscriber's address. An MCP connection subscribes through
   Executor's endpoint, by the event's name `<slug>.<event>` or with
-  `executor.app_event`, or through the app's pass-through `/mcp/apps/<slug>`;
-  the subscription belongs to the connection's grant. A subscribe at the app's
+  `executor.app_event`; the subscription belongs to the connection's grant. A subscribe at the app's
   own address carries no grant and is refused, naming Executor's endpoint.
 - **Who receives an event:** `member` names the member an event is for, by
   the user id an account or session gives (`account.userId`, the caller's
@@ -783,10 +782,11 @@ export const ItemsSkill = McpServer.skill({
 ## MCP Apps: a tool's `_meta` and the app's resources
 
 Through Executor's agents (`call`, `execute`), a tool's result arrives, but its
-`_meta` and the app's resources do not. An MCP client that should show an MCP
-App (a tool's `_meta.ui` and its `ui://` resources) connects to
-`<Executor's address>/mcp/apps/<app slug>` instead, which passes the app's own
-MCP server through to callers in the app's audience.
+`_meta` and the app's resources do not. To an MCP client that advertises the
+MCP Apps extension (`io.modelcontextprotocol/ui`), Executor's `/mcp` also lists
+each tool that has a `_meta.ui` page as `<app slug>.<tool>`, serves its `ui://`
+page, and runs a call of it as a `call` of that tool, with the same audience,
+grant and approval rules.
 
 To make a tool an MCP App:
 
@@ -799,15 +799,15 @@ To make a tool an MCP App:
   `ui/notifications/tool-result`.
 - **Render from `structuredContent`:** a Toolkit handler can't set the call
   result's own `_meta`, so put what the page needs in the tool's result.
-- **Executor's own `/mcp` drops a tool's `_meta`,** so an MCP App works only
-  through `/mcp/apps/<app slug>`.
+- **Only tools with a page are listed natively.** Every other tool stays behind
+  `search` and `call`.
 
 <!-- sample: samples/mcp-app.ts#mcp-app -->
 
 ```ts
 // An MCP App: a tool whose `_meta.ui` names a `ui://` page, and that page served as a resource.
-// A client that supports MCP Apps (through `/mcp/apps/<app slug>`) shows the page with the
-// tool's result; others get the result alone.
+// A client that supports MCP Apps (at Executor's `/mcp`) shows the page with the tool's result;
+// others get the result alone.
 const listUri = "ui://items/list.html";
 const mcpAppMimeType = "text/html;profile=mcp-app";
 

@@ -3,9 +3,9 @@ import {
   appHostHandlers,
   appRecordsHandlers,
   appsHostBackend,
+  appsHostNativeApps,
   appsHostDashboard,
   appsHostForwarder,
-  appsHostPassThrough,
   appsHostUiIcon,
   appsHostUiPages,
   appsHostMembers,
@@ -56,11 +56,7 @@ import { AppHostApi } from "@executor-js/apps-host/contracts/app-host-api";
 import { HttpApiBuilder, type HttpApi, type HttpApiGroup } from "effect/http-api";
 import { GroupDatabase } from "@executor-js/hosted-server/groups";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
-import {
-  authSettings,
-  hostedMcpPassThrough,
-  type McpBackendExtender,
-} from "@executor-js/hosted-server";
+import { authSettings, type McpBackendExtender } from "@executor-js/hosted-server";
 import {
   hostedAppsHostAccountRules,
   hostedAppsHostPagesAccess,
@@ -371,6 +367,7 @@ export const selfHostMcpExtension =
           Effect.map((picks) => picks === true),
           Effect.orElseSucceed(() => false),
         ),
+      nativeApps: appsHostNativeApps(gateway),
     } as unknown as typeof backend;
   };
 
@@ -404,45 +401,7 @@ type HostedAppsHostGroups =
     ? HttpApiGroup.ToService<Id, Groups>
     : never;
 
-const passThroughOf = (executor: Executor) => {
-  const pass = appsHostPassThrough(executor);
-  return hostedMcpPassThrough(({ app, access, request, allows, admit, events }) =>
-    Effect.gen(function* () {
-      const sql = yield* Effect.flatten(GroupDatabase);
-      const caller = yield* withAccount(sql, {
-        user: { id: access.userId },
-        organization: { id: access.access.organization },
-        role: access.access.role,
-      });
-      return yield* pass({
-        owner: access.access.owner,
-        slug: app,
-        request,
-        caller,
-        allows,
-        admit,
-        events,
-      });
-    }).pipe(
-      Effect.catchCause((cause) =>
-        Effect.logError("The MCP pass-through could not name its caller", { cause }).pipe(
-          Effect.as(
-            new Response(
-              JSON.stringify({
-                error: "AppHostUnavailable",
-                message: "The app host could not take this request. Try again shortly.",
-              }),
-              { status: 503, headers: { "content-type": "application/json" } },
-            ),
-          ),
-        ),
-      ),
-    ),
-  );
-};
-
 export const selfHostAppAddress = {
-  passThrough: passThroughOf,
   view: (executor: Executor) => viewAsExecutor(dashboardOf(executor).view(executor)),
   ui: (executor: Executor): HostedAppsHostUi => ({
     pages: (todays) => appsHostUiPages(executor, todays),

@@ -6,7 +6,7 @@ import type {
   ApprovalMode,
   GrantAccessChoice,
   GrantSettings,
-  GrantTarget,
+  RequestedTarget,
   LegacyMcpPath,
 } from "@executor-js/mcp-auth/grants";
 import type { OrganizationId } from "@executor-js/hosted-server/organization";
@@ -46,21 +46,18 @@ export function useGrantChoices({
   organizations,
   disabled,
 }: {
-  readonly target: GrantTarget;
+  readonly target: RequestedTarget;
   readonly legacy?: LegacyMcpPath | undefined;
   readonly organizations: readonly OrganizationSummary[];
   readonly disabled: boolean;
 }): { readonly rows: ReactNode; readonly decision: GrantDecision; readonly ready: boolean } {
   const named = target.kind === "mcp" ? target.connection : undefined;
-  const passThrough = target.kind === "mcp" ? target.app : undefined;
   const [chosen, setChosen] = useState<OrganizationId>();
   const [access, setAccess] = useState<GrantAccessChoice>(
     named === undefined ? { kind: "all" } : { kind: "connection", id: named },
   );
   const [mode, setMode] = useState<ApprovalMode | undefined>(
-    target.kind === "mcp" && passThrough === undefined
-      ? preselectedApprovalMode(target.mode)
-      : undefined,
+    target.kind === "mcp" ? preselectedApprovalMode(target.mode) : undefined,
   );
   const [pending, setPending] = useState<PendingConnection>();
   const lookup = named !== undefined && organizations.length > 1 && chosen === undefined;
@@ -118,9 +115,7 @@ export function useGrantChoices({
     ) : (
       <>
         {organizationRow}
-        {passThrough !== undefined ? (
-          <McpConsentRow label="Access">The app {passThrough}'s own MCP server</McpConsentRow>
-        ) : legacy?.toolkit !== undefined ? (
+        {legacy?.toolkit !== undefined ? (
           <McpConsentRow label="Access">Your copy of the toolkit {legacy.toolkit}</McpConsentRow>
         ) : fixedOrganization ? (
           <McpConsentRow label="Access">All apps</McpConsentRow>
@@ -136,7 +131,7 @@ export function useGrantChoices({
             disabled={disabled}
           />
         )}
-        {mode !== undefined && passThrough === undefined && (
+        {mode !== undefined && (
           <McpConsentApprovals mode={mode} onMode={setMode} disabled={disabled} />
         )}
       </>
@@ -146,7 +141,7 @@ export function useGrantChoices({
     decision: {
       organization: fixedOrganization ? undefined : organization,
       settings:
-        target.kind !== "mcp" || mode === undefined || passThrough !== undefined
+        target.kind !== "mcp" || mode === undefined
           ? undefined
           : legacy?.toolkit !== undefined
             ? { mode }

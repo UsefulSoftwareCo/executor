@@ -122,22 +122,14 @@ const mainEdits = [
     `      Layer.provide(frameworkDocumentation(authoring)),\n      Layer.provide(\n        newFormatFrameworkDocumentation(\n          Effect.flatMap(authoring, (files) => {\n            const file = files.find((item) => item.path === "new-format-framework-reference.json");\n            return file === undefined\n              ? Effect.die(\n                  new Error("The new-format framework reference is missing from Authoring"),\n                )\n              : Effect.succeed(file.content);\n          }),\n        ),\n      ),\n`,
   ],
   [
-    `import { cloudAuth } from "./infrastructure/auth.ts";\n`,
-    `import { cloudAuth } from "./infrastructure/auth-apps.ts";\n`,
-  ],
-  [
     `      "repository-recovery": repositoryRecovery,\n`,
     `      "repository-recovery": withOverdueAccountEvents(repositoryRecovery, executor),\n`,
   ],
   [
     `import { servedRequest } from "./infrastructure/served-request.ts";\n`,
-    `import { servedRequest } from "./infrastructure/served-request.ts";\nimport { appsHostAccountsRpc } from "./infrastructure/cloud-apps-capabilities.ts";\nimport { withMemberDeparture } from "./infrastructure/cloud-member-departure.ts";\nimport { withOverdueAccountEvents } from "./infrastructure/cloud-account-events-sweep.ts";\nimport { appsHostDashboardView, withAppsHostDashboardView } from "./implementation/api-apps.ts";\nimport { appsMcpPassThroughRoutes } from "./infrastructure/mcp-pass-through-routes.ts";\nimport { cloudAppsHostUi } from "./infrastructure/app-ui-apps-host.ts";\n`,
+    `import { servedRequest } from "./infrastructure/served-request.ts";\nimport { appsHostAccountsRpc } from "./infrastructure/cloud-apps-capabilities.ts";\nimport { withMemberDeparture } from "./infrastructure/cloud-member-departure.ts";\nimport { withOverdueAccountEvents } from "./infrastructure/cloud-account-events-sweep.ts";\nimport { appsHostDashboardView, withAppsHostDashboardView } from "./implementation/api-apps.ts";\nimport { cloudAppsHostUi } from "./infrastructure/app-ui-apps-host.ts";\n`,
   ],
   [`      appDomains.status,\n`, `      appDomains.status,\n      cloudAppsHostUi,\n`],
-  [
-    `      HttpRouter.add("*", "/org/:organization/mcp", mcp.http),\n`,
-    `      HttpRouter.add("*", "/org/:organization/mcp", mcp.http),\n      appsMcpPassThroughRoutes(executor),\n`,
-  ],
   [
     `    return {\n      fetch: handle.pipe(\n`,
     `    return {\n      ...appsHostAccountsRpc(executor, memoMap),\n      fetch: handle.pipe(\n`,
@@ -161,21 +153,6 @@ const mainEdits = [
   [
     `import { ExecutorCloudApi, executorCloudApiDocument } from "./contracts/api.ts";\n`,
     `import { ExecutorCloudApi, executorCloudApiDocument } from "./contracts/api.ts";\nimport { HostedRecordsApi } from "@executor-js/apps-host/contracts/records-api";\nimport { HostedAppsHostApi } from "@executor-js/hosted-server/apps-host";\n`,
-  ],
-] as const;
-
-const authEdits = [
-  [
-    `import { resolveLegacyResource } from "../implementation/v1-legacy-mcp.ts";\n`,
-    `import { resolveLegacyResource } from "../implementation/v1-legacy-mcp.ts";\nimport { appServedByAppHost } from "../implementation/app-oauth-resource.ts";\nimport { appGrant, bindAppGrant } from "@executor-js/apps-host/mcp-grants";\nimport { appGrantPlugin } from "@executor-js/mcp-auth/app-grants";\n`,
-  ],
-  [
-    `          runCallback(withSql(resolveLegacyResource(settings.resourceOrigins, input))),\n`,
-    `          runCallback(withSql(resolveLegacyResource(settings.resourceOrigins, input))),\n        appResource: (app, caller) => runCallback(withSql(appServedByAppHost(app, caller))),\n`,
-  ],
-  [
-    `          observation.plugin,\n`,
-    `          observation.plugin,\n          appGrantPlugin({\n            resourceOrigins: settings.resourceOrigins,\n            bindAppGrant: (input) =>\n              runCallback(\n                withSql(\n                  bindAppGrant({\n                    grant: input.grant,\n                    slug: input.app,\n                    owner: \`organization:\${input.organization}\`,\n                  }),\n                ),\n              ),\n            appGrant: (grant) => runCallback(withSql(appGrant(grant))),\n          }),\n`,
   ],
 ] as const;
 
@@ -368,7 +345,6 @@ const gitEdits = [
 ] as const;
 
 const derived = [
-  ["infrastructure/auth.ts", "infrastructure/auth-apps.ts", authEdits],
   ["infrastructure/executor.ts", "infrastructure/executor-apps.ts", edits],
   ["main.ts", "main-apps.ts", mainEdits],
   ["contracts/api.ts", "contracts/api-apps.ts", contractEdits],

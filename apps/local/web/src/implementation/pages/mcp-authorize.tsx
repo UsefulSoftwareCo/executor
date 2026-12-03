@@ -29,9 +29,7 @@ export function LocalMcpAuthorizePage() {
   const pending = useAtomValue(localMcpConsentAtom);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<ApprovalMode | undefined>(
-    target?.kind === "mcp" && target.app === undefined
-      ? preselectedApprovalMode(target.mode)
-      : undefined,
+    target?.kind === "mcp" ? preselectedApprovalMode(target.mode) : undefined,
   );
   const decide = async (accept: boolean) => {
     setError(null);

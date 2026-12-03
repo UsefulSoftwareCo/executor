@@ -7,7 +7,11 @@ import {
   FlashIcon,
   LaptopIcon,
 } from "@hugeicons/core-free-icons";
-import type { ApprovalMode, GrantAccessChoice, GrantTarget } from "@executor-js/mcp-auth/grants";
+import type {
+  ApprovalMode,
+  GrantAccessChoice,
+  RequestedTarget,
+} from "@executor-js/mcp-auth/grants";
 import { Button } from "../components/button.tsx";
 import {
   Select,
@@ -322,7 +326,7 @@ export function McpConsentTargetRows({
   onMode,
   disabled,
 }: {
-  readonly target: GrantTarget;
+  readonly target: RequestedTarget;
   readonly mode?: ApprovalMode | undefined;
   readonly onMode?: ((mode: ApprovalMode) => void) | undefined;
   readonly disabled?: boolean | undefined;
@@ -334,13 +338,11 @@ export function McpConsentTargetRows({
           ? "Executor API"
           : target.kind === "desktop"
             ? "Your Executor account"
-            : target.app !== undefined
-              ? `The app ${target.app}'s own MCP server`
-              : target.connection === undefined
-                ? "All apps"
-                : "One of your connections"}
+            : target.connection === undefined
+              ? "All apps"
+              : "One of your connections"}
       </McpConsentRow>
-      {target.kind === "mcp" && target.app === undefined && (
+      {target.kind === "mcp" && (
         <McpConsentApprovals mode={mode ?? target.mode} onMode={onMode} disabled={disabled} />
       )}
     </>

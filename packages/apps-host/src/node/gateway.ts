@@ -1,3 +1,4 @@
+import type { NativeApps } from "@executor-js/mcp";
 import {
   Cause,
   Clock,
@@ -120,6 +121,20 @@ const toolsSkill = (instructions: string): StoredSkill => ({
   files: {
     "SKILL.md": `---\nname: tools\ndescription: How to use this app's tools.\n---\n\n${instructions}\n`,
   },
+});
+
+const PageRead = Schema.Struct({
+  result: Schema.Struct({
+    contents: Schema.Array(
+      Schema.Struct({
+        uri: Schema.String,
+        mimeType: Schema.optionalKey(Schema.String),
+        text: Schema.optionalKey(Schema.String),
+        blob: Schema.optionalKey(Schema.String),
+        _meta: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
+      }),
+    ),
+  }),
 });
 
 const replacementsLogged = new Set<string>();
@@ -1675,6 +1690,38 @@ export const appsHostBackend = <E extends Error>(
       }),
   };
   const restricted = options.restrict(hosted);
+  const nativeDeclared = Effect.gen(function* () {
+    const active = yield* plane.activeIdsFor("all");
+    if (active.length === 0) return [];
+    const ids = active.map((row) => AppId.make(row.app));
+    const apps = yield* restricted.listApps({ ids });
+    const usable = new Set((yield* backend.listApps({ ids })).map((app) => app.id as string));
+    const slugs = new Map(
+      apps.flatMap((app) => (usable.has(app.id) ? [[app.id as string, app.slug as string]] : [])),
+    );
+    const deployments = yield* plane.activeFor([...slugs.keys()]);
+    return deployments.flatMap((deployment) => {
+      const slug = slugs.get(deployment.app);
+      const tools = deployment.tools.flatMap((tool) =>
+        tool.ui === undefined
+          ? []
+          : [
+              {
+                name: tool.name,
+                ...(tool.title === undefined ? {} : { title: tool.title }),
+                description: tool.description,
+                inputSchema: tool.inputSchema,
+                ...(tool.outputSchema === undefined ? {} : { outputSchema: tool.outputSchema }),
+                readOnly: tool.readOnly,
+                ui: tool.ui,
+              },
+            ],
+      );
+      return slug === undefined || tools.length === 0
+        ? []
+        : [{ app: deployment.app, id: deployment.app, slug, version: deployment.id, tools }];
+    });
+  });
   const isHosted = (app: string) => Effect.map(active(app), (row) => row !== undefined);
   const unavailable = (what: string) => (cause: unknown) =>
     Effect.logWarning(`The app host could not be asked ${what}; today's answer stands`, {
@@ -1745,6 +1792,64 @@ export const appsHostBackend = <E extends Error>(
         );
         return each.flat();
       }),
+    nativeApps: {
+      declared: nativeDeclared,
+      visible: Effect.gen(function* () {
+        const names = new Set<string>();
+        for (const app of yield* nativeDeclared) {
+          const listed = yield* restricted
+            .listTools({ app: AppId.make(app.id) })
+            .pipe(Effect.option);
+          if (listed._tag === "None") continue;
+          const pageBearing = new Set(app.tools.map((tool) => tool.name));
+          for (const tool of listed.value.items)
+            if (pageBearing.has(tool.name)) names.add(`${app.slug}.${tool.name}`);
+        }
+        return names as ReadonlySet<string>;
+      }),
+      readPage: ({ slug, uri }) =>
+        Effect.gen(function* () {
+          const app = (yield* nativeDeclared).find((found) => found.slug === slug);
+          if (app === undefined || !app.tools.some((tool) => tool.ui.resourceUri === uri))
+            return undefined;
+          const deployment = yield* plane.active(app.id);
+          if (deployment === undefined || deployment.mcp_path === null) return undefined;
+          const running = yield* plane.host;
+          const response = yield* running.call(
+            app.id,
+            new Request(`http://app.internal${deployment.mcp_path}`, {
+              method: "POST",
+              headers: {
+                accept: "application/json, text/event-stream",
+                "content-type": "application/json",
+                "mcp-protocol-version": "2026-07-28",
+                "mcp-method": "resources/read",
+                "mcp-name": uri,
+              },
+              body: JSON.stringify({
+                jsonrpc: "2.0",
+                id: 1,
+                method: "resources/read",
+                params: {
+                  uri,
+                  _meta: {
+                    "io.modelcontextprotocol/protocolVersion": "2026-07-28",
+                    "io.modelcontextprotocol/clientCapabilities": {},
+                  },
+                },
+              }),
+            }),
+            yield* options.caller,
+            { via: "page", from: "gateway" },
+          );
+          const answered = yield* Effect.tryPromise({
+            try: () => response.text(),
+            catch: () => new StorageError(),
+          });
+          const read = Schema.decodeUnknownOption(Schema.fromJsonString(PageRead))(answered);
+          return Option.isSome(read) ? read.value.result.contents : undefined;
+        }),
+    },
     describeTool: (input) =>
       Effect.flatMap(hostedOrToday(input.app), (yes) =>
         yes && restricted.describeTool !== undefined
@@ -1943,3 +2048,24 @@ export const appsHostBackend = <E extends Error>(
 };
 
 export type { ControlPlane };
+
+const nativeAppsOf = (extended: Record<string, unknown>) =>
+  extended["nativeApps"] as NativeApps<Error> | undefined;
+
+export const appsHostNativeApps = (
+  gateway: Effect.Effect<Record<string, unknown>, unknown>,
+): NativeApps<Error> => ({
+  declared: Effect.flatMap(
+    gateway,
+    (extended) => nativeAppsOf(extended)?.declared ?? Effect.succeed([]),
+  ).pipe(Effect.orElseSucceed(() => [])),
+  visible: Effect.flatMap(
+    gateway,
+    (extended) => nativeAppsOf(extended)?.visible ?? Effect.succeed(new Set<string>()),
+  ).pipe(Effect.orElseSucceed((): ReadonlySet<string> => new Set<string>())),
+  readPage: (input) =>
+    Effect.flatMap(
+      gateway,
+      (extended) => nativeAppsOf(extended)?.readPage(input) ?? Effect.succeed(undefined),
+    ).pipe(Effect.orElseSucceed(() => undefined)),
+});

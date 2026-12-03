@@ -572,6 +572,12 @@ export const migrateAppsHost = Effect.gen(function* () {
   });
 });
 
+export const McpToolUi = Schema.Struct({
+  resourceUri: Schema.String,
+  visibility: Schema.optionalKey(Schema.Array(Schema.Literals(["model", "app"]))),
+});
+export type McpToolUi = typeof McpToolUi.Type;
+
 export const McpTool = Schema.Struct({
   name: Schema.String,
   title: Schema.optionalKey(Schema.String),
@@ -582,6 +588,7 @@ export const McpTool = Schema.Struct({
   approval: Schema.optionalKey(Schema.Literal("per-call")),
   revision: Schema.optionalKey(Schema.String),
   perTool: Schema.optionalKey(Schema.Literal(true)),
+  ui: Schema.optionalKey(McpToolUi),
   icons: Schema.optionalKey(
     Schema.Array(
       Schema.Struct({

@@ -1,4 +1,4 @@
-import type { McpBackend } from "@executor-js/mcp";
+import type { McpBackend, NativeApp } from "@executor-js/mcp";
 import {
   ElicitationFailed,
   invocationAccounts,
@@ -231,7 +231,47 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
   const describeTool = backend.describeTool;
   const eventDefinitions = backend.eventDefinitions;
   const resumeLostQuestion = backend.resumeLostQuestion;
+  const native = backend.nativeApps;
+  const permittedNative = (policy: AuthorizationPolicy, apps: ReadonlyArray<NativeApp>) =>
+    apps.flatMap((app) => {
+      const id = app.app as AppId;
+      if (!permitsApp(policy, id)) return [];
+      const tools = app.tools.filter((tool) =>
+        discoversTool(policy, {
+          app: id,
+          tool: { name: tool.name as ToolName, readOnly: tool.readOnly },
+        }),
+      );
+      return tools.length === 0 ? [] : [{ ...app, tools }];
+    });
   return {
+    ...(native === undefined
+      ? {}
+      : {
+          nativeApps: {
+            declared: native.declared,
+            visible: Effect.gen(function* () {
+              const policy = yield* authority;
+              const permitted = new Set(
+                permittedNative(policy, yield* native.declared).flatMap((app) =>
+                  app.tools.map((tool) => `${app.slug}.${tool.name}`),
+                ),
+              );
+              const visible = yield* native.visible;
+              return new Set([...visible].filter((name) => permitted.has(name)));
+            }),
+            readPage: (input: { readonly slug: string; readonly uri: string }) =>
+              Effect.gen(function* () {
+                const policy = yield* authority;
+                const permitted = permittedNative(policy, yield* native.declared).some(
+                  (app) =>
+                    app.slug === input.slug &&
+                    app.tools.some((tool) => tool.ui.resourceUri === input.uri),
+                );
+                return permitted ? yield* native.readPage(input) : undefined;
+              }),
+          },
+        }),
     ...(acceptsUnlistedTools === undefined
       ? {}
       : {

@@ -56,4 +56,5 @@ export interface McpOptions {
   readonly sessions?: (mode: ElicitationMode) => McpServer.SessionStore;
   readonly maxSessions?: number;
   readonly interactions?: InteractionRecords;
+  readonly partition?: Effect.Effect<string>;
 }

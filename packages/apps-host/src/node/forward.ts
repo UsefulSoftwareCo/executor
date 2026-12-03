@@ -5,7 +5,7 @@ import type { CallerIdentity } from "../../../apps-next/src/contract.ts";
 import { appsHostAccountLink, appsHostPlane } from "./executor.ts";
 import { AppId } from "@executor-js/sdk/core";
 import { hostOnlyCookies } from "./host-only-cookies.ts";
-import { answerAppEvents, eventsMethodOf } from "./events-answer.ts";
+import { eventsMethodOf, refuseAppEvents } from "./events-answer.ts";
 import { AUTHORIZATION_WITHHELD_HEADER, HOST_FAILURE_HEADER } from "../contracts/host-api.ts";
 import {
   cacheHeader,
@@ -356,12 +356,9 @@ export const appsHostForwarder =
         if (eventsMethod !== undefined)
           return access.respond(
             HttpServerResponse.fromWeb(
-              yield* answerAppEvents(
+              yield* refuseAppEvents(
                 incoming,
-                eventsMethod,
-                "",
-                undefined,
-                "Event subscriptions are not held at an app's own address. Subscribe through Executor's MCP endpoint, at /mcp or /mcp/apps/<app>, with an authorised connection.",
+                "Event subscriptions are not held at an app's own address. Subscribe through Executor's MCP endpoint, /mcp, with an authorised connection.",
               ),
             ),
           );

@@ -11,7 +11,7 @@ import {
   GrantPolicy,
   grantAuthorization,
   grantScope,
-  grantTarget,
+  consentedTarget,
   recordedTarget,
   McpWhoami,
   type GrantTarget,
@@ -302,7 +302,7 @@ const oauthAccess = (
     )
       return yield* unauthorized("wrong_resource");
     const consented = row.consentResources === null ? [] : (strings(row.consentResources) ?? []);
-    const audience: GrantTarget | undefined = grantTarget(resourceOrigins, consented);
+    const audience: GrantTarget | undefined = consentedTarget(resourceOrigins, consented);
     if (audience === undefined) return yield* unauthorized("wrong_resource");
     if (
       audiences.length !== 1 ||
