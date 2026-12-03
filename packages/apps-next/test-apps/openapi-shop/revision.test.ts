@@ -143,3 +143,80 @@ it.effect(
       expect(sent).toEqual(["POST /items", "POST /items"]);
     }),
 );
+
+const documentReaching = (partType: "string" | "integer") => ({
+  openapi: "3.1.0",
+  info: { title: "Revision", version: "1.0.0" },
+  servers: [{ url: origin }],
+  paths: {
+    "/things": {
+      get: {
+        operationId: "Things",
+        responses: {
+          "200": {
+            description: "Things",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Thing" } } },
+          },
+        },
+      },
+    },
+    "/others": {
+      get: {
+        operationId: "Others",
+        responses: {
+          "200": {
+            description: "Others",
+            content: { "application/json": { schema: { $ref: "#/components/schemas/Other" } } },
+          },
+        },
+      },
+    },
+  },
+  components: {
+    schemas: {
+      Thing: { type: "object", properties: { part: { $ref: "#/components/schemas/Part" } } },
+      Part: { type: "object", properties: { size: { type: partType } } },
+      Other: { type: "object", properties: { id: { type: "string" } } },
+    },
+  },
+});
+
+const reaching = (partType: "string" | "integer") =>
+  OpenApi.tools({
+    prefix: "shop",
+    description: "Two operations, one reaching a definition through another.",
+    source: { document: documentReaching(partType) },
+    allowedOrigin: origin,
+  }).pipe(
+    Layer.provide(
+      McpServer.layerHttpRequestScoped({
+        name: "revision-tools",
+        version: "1.0.0",
+        path: "/mcp",
+        protocols: [McpProtocol.v2026_07_28],
+      }),
+    ),
+  );
+
+it.effect(
+  "a change to a definition an operation reaches through another changes that operation's revision and no other's",
+  () =>
+    Effect.gen(function* () {
+      const revisions = (answer: Answer) =>
+        Object.fromEntries(
+          (answer.result?.tools ?? []).map((tool) => [
+            tool.name,
+            tool._meta?.["io.executor/revision"],
+          ]),
+        );
+      const before = revisions(
+        yield* mcp(yield* Testing.make(reaching("string"), { print: "none" }), "tools/list", {}),
+      );
+      const after = revisions(
+        yield* mcp(yield* Testing.make(reaching("integer"), { print: "none" }), "tools/list", {}),
+      );
+      expect(Object.keys(before)).toEqual(["shop.Things", "shop.Others"]);
+      expect(after["shop.Things"]).not.toBe(before["shop.Things"]);
+      expect(after["shop.Others"]).toBe(before["shop.Others"]);
+    }),
+);

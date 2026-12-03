@@ -261,7 +261,8 @@ export const accounts = Accounts.declare({
 
 - **`source`:** `{ url }`, or `{ document }` with the parsed document.
   - The document is compiled when the app is deployed and kept in the app's key-value store. A call reads only its own operation.
-  - A `{ url }` document is used for `freshFor` (5 minutes). For `staleFor` (1 day) after that, the stored copy is still used while it reloads.
+  - A `{ url }` document is used for `freshFor` (5 minutes). For `staleFor` (1 day) after that, a listing answers the stored copy at once and reloads the document in the background; a failed reload is tried again after 30 seconds, doubling up to an hour.
+  - Each tool's input and output schema is listed with the definitions it reaches, up to 256 KB each. A larger output schema is left out, and a larger input schema names its definitions instead of including them; a call still checks its input against the whole schema.
   - A `{ url }` document is fetched following up to three redirects within its own origin, and must finish within 60 seconds. A relative server in it resolves against the address the document came from.
   - A document is refused past 40 MB, past 10,000 operations, when it nests deeper than 256 levels, when its YAML aliases expand it past 100 MB, or when its references expand past 2,000,000 objects or 256 levels. An answer nested deeper than 256 levels fails that call.
   - For a document that needs an account to fetch, fetch it in your own code and pass `{ document }`.

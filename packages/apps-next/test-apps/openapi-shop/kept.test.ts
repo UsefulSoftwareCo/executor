@@ -1,5 +1,6 @@
 import { expect, it } from "@effect/vitest";
 import { Duration, Effect } from "effect";
+import { KeyValueStore } from "effect/persistence";
 import { TestClock } from "effect/testing";
 import * as CatalogStore from "../../src/internal/catalog-store.ts";
 
@@ -67,3 +68,65 @@ it.effect(
       expect(yield* kept(Effect.fail("down"), true)).toBe("down");
     }),
 );
+
+it.effect(
+  "kept in the background: a stale listing answers the stored copy at once and refreshes apart from it; a failed refresh is noted on the pointer and not tried again until it is due, and a refresh that succeeds clears the note",
+  () =>
+    Effect.gen(function* () {
+      const store = yield* CatalogStore.make("apps/test/kept");
+      const first = yield* store.publish("r1", { page: [["a"]] });
+      const outcome = { fails: true, refreshes: 0 };
+      const keptInBackground = Effect.suspend(() =>
+        Effect.flatMap(store.pointer, (stored) =>
+          CatalogStore.kept(stored, {
+            freshFor: Duration.minutes(5),
+            staleFor: Duration.days(1),
+            waits: true,
+            background: true,
+            refresh: (held) =>
+              Effect.suspend(() => {
+                outcome.refreshes++;
+                return outcome.fails || held === undefined
+                  ? Effect.fail("down")
+                  : store.touch(held).pipe(Effect.mapError(String));
+              }),
+            failed: (error) => `failed: ${error}`,
+            noteFailure: (held, failure) => store.failed(held, failure),
+          }),
+        ),
+      );
+      yield* TestClock.adjust("6 minutes");
+      expect((yield* keptInBackground).revision, "the stale copy answers at once").toBe("r1");
+      yield* CatalogStore.backgroundSettled;
+      expect(outcome.refreshes).toBe(1);
+      const noted = yield* store.pointer;
+      expect(noted?.storedAt, "a failure does not make the copy fresher").toBe(first.storedAt);
+      expect(noted?.failures).toBe(1);
+      expect(noted?.retryAt).toBe(
+        Duration.toMillis(Duration.minutes(6)) + Duration.toMillis(CatalogStore.retryAfter(1)),
+      );
+      yield* keptInBackground;
+      yield* CatalogStore.backgroundSettled;
+      expect(outcome.refreshes, "not tried again before it is due").toBe(1);
+      yield* TestClock.adjust(CatalogStore.retryAfter(1));
+      yield* keptInBackground;
+      yield* CatalogStore.backgroundSettled;
+      expect(outcome.refreshes).toBe(2);
+      expect((yield* store.pointer)?.failures, "failures in a row add up").toBe(2);
+      yield* TestClock.adjust(CatalogStore.retryAfter(2));
+      outcome.fails = false;
+      yield* keptInBackground;
+      yield* CatalogStore.backgroundSettled;
+      expect(outcome.refreshes).toBe(3);
+      const cleared = yield* store.pointer;
+      expect(cleared?.failures, "a refresh that succeeds clears the note").toBeUndefined();
+      expect(cleared?.retryAt).toBeUndefined();
+      expect(cleared?.storedAt).toBeGreaterThan(first.storedAt);
+    }).pipe(Effect.provide(KeyValueStore.layerMemory)),
+);
+
+it("the wait after failed refreshes doubles from 30 seconds and stops at an hour", () => {
+  expect(
+    [1, 2, 3, 4, 7, 8, 40].map((failures) => Duration.toSeconds(CatalogStore.retryAfter(failures))),
+  ).toEqual([30, 60, 120, 240, 1920, 3600, 3600]);
+});

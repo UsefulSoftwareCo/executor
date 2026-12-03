@@ -1,4 +1,4 @@
-import { Clock, Duration, Effect, Option, Schema, Semaphore } from "effect";
+import { Cause, Clock, Deferred, Duration, Effect, Option, Schema, Semaphore } from "effect";
 import { KeyValueStore } from "effect/persistence";
 
 /**
@@ -9,7 +9,8 @@ import { KeyValueStore } from "effect/persistence";
  * it needs. Publishing writes every piece before the pointer and keeps the revision it
  * replaced, removing only the one before that, so a reader holding the last pointer while one
  * publish runs still finds its pieces. A touch refreshes the pointer only while it still names
- * the same revision.
+ * the same revision. A failed refresh is noted on the pointer (`failures`, `retryAt`) without
+ * changing `storedAt`, so the copy ages as before while the next refresh waits until `retryAt`.
  */
 export const Pointer = Schema.Struct({
   revision: Schema.String,
@@ -17,6 +18,8 @@ export const Pointer = Schema.Struct({
   pieces: Schema.Record(Schema.String, Schema.Number),
   meta: Schema.optionalKey(Schema.Unknown),
   previous: Schema.optionalKey(Schema.String),
+  failures: Schema.optionalKey(Schema.Number),
+  retryAt: Schema.optionalKey(Schema.Number),
 });
 export type Pointer = typeof Pointer.Type;
 
@@ -57,6 +60,14 @@ export interface CatalogStore {
     meta?: unknown,
   ) => Effect.Effect<Pointer, KeyValueStore.KeyValueStoreError>;
   readonly touch: (pointer: Pointer) => Effect.Effect<Pointer, KeyValueStore.KeyValueStoreError>;
+  /**
+   * Note a failed refresh of `pointer`: `failures` in a row, the next not before `retryAt`.
+   * Only while the store still names the same revision; `storedAt` is kept.
+   */
+  readonly failed: (
+    pointer: Pointer,
+    failure: { readonly failures: number; readonly retryAt: number },
+  ) => Effect.Effect<void, KeyValueStore.KeyValueStoreError>;
 }
 
 /**
@@ -87,16 +98,18 @@ export const make = (
       }
       return value;
     };
-    const writePointer = (pointer: Omit<Pointer, "storedAt">) =>
+    const writePointer = (pointer: Omit<Pointer, "storedAt" | "failures" | "retryAt">) =>
       Effect.gen(function* () {
-        const stored = { ...pointer, storedAt: yield* Clock.currentTimeMillis };
+        const { failures: _failures, retryAt: _retryAt, ...kept } = pointer as Pointer;
+        const stored: Pointer = { ...kept, storedAt: yield* Clock.currentTimeMillis };
         yield* store.set(pointerKey, JSON.stringify(stored));
         return stored;
       });
+    const readPointer = Effect.map(store.get(pointerKey), (text) =>
+      text === undefined ? undefined : Option.getOrUndefined(decodePointer(text)),
+    );
     return {
-      pointer: Effect.map(store.get(pointerKey), (text) =>
-        text === undefined ? undefined : Option.getOrUndefined(decodePointer(text)),
-      ),
+      pointer: readPointer,
       piece: (revision, kind, index) => {
         const key = pieceKey(revision, kind, index);
         if (cache.has(key)) return Effect.succeed(remember(key, cache.get(key)));
@@ -109,9 +122,7 @@ export const make = (
       publish: (revision, pieces, meta) =>
         lock.withPermit(
           Effect.gen(function* () {
-            const previous = yield* Effect.map(store.get(pointerKey), (text) =>
-              text === undefined ? undefined : Option.getOrUndefined(decodePointer(text)),
-            );
+            const previous = yield* readPointer;
             for (const [kind, values] of Object.entries(pieces))
               for (const [index, value] of values.entries())
                 yield* store.set(
@@ -141,12 +152,18 @@ export const make = (
       touch: (pointer) =>
         lock.withPermit(
           Effect.gen(function* () {
-            const current = yield* Effect.map(store.get(pointerKey), (text) =>
-              text === undefined ? undefined : Option.getOrUndefined(decodePointer(text)),
-            );
+            const current = yield* readPointer;
             if (current === undefined || current.revision !== pointer.revision)
               return current ?? pointer;
             return yield* writePointer(current);
+          }),
+        ),
+      failed: (pointer, failure) =>
+        lock.withPermit(
+          Effect.gen(function* () {
+            const current = yield* readPointer;
+            if (current === undefined || current.revision !== pointer.revision) return;
+            yield* store.set(pointerKey, JSON.stringify({ ...current, ...failure }));
           }),
         ),
     };
@@ -218,15 +235,45 @@ export const revisionOf = (text: string) =>
       ),
   );
 
+/** The first wait after a failed refresh; each failure in a row doubles it, up to `maxRetryAfter`. */
+export const firstRetryAfter = Duration.seconds(30);
+
+export const maxRetryAfter = Duration.hours(1);
+
+/** How long after `failures` failed refreshes in a row the next one may start. */
+export const retryAfter = (failures: number) =>
+  Duration.min(
+    Duration.times(firstRetryAfter, 2 ** Math.min(Math.max(failures - 1, 0), 16)),
+    maxRetryAfter,
+  );
+
+const inBackground = { count: 0, settled: Deferred.makeUnsafe<void>() };
+
+/**
+ * How many refreshes `kept` started in the background are still running in this isolate. The
+ * runtime counts them as work in flight, so the host keeps the app until they end.
+ */
+export const backgroundRefreshes = () => inBackground.count;
+
+/** Done once no refresh `kept` started in the background is running. */
+export const backgroundSettled: Effect.Effect<void> = Effect.suspend(() =>
+  inBackground.count === 0 ? Effect.void : Deferred.await(inBackground.settled),
+);
+
 /**
  * The pointer a reader uses, by the shared freshness rule: a stored copy younger than
- * `freshFor` is used as it is. Older, a request that `waits` (a listing) refreshes it inside
- * that request; if the refresh fails and the copy is younger than `freshFor + staleFor`, the
- * copy is used and the failure is logged as a warning, and older the failure is the answer.
- * A request that does not wait (a call) uses whatever is stored. With nothing stored, every
- * request refreshes. A failure `final` accepts (one caused by the caller, such as nobody being
- * signed in or an unlinked account) is the answer even when the copy is usable. Nothing runs
- * after the request ends.
+ * `freshFor` is used as it is. Older, a request that `waits` (a listing) refreshes it; if the
+ * refresh fails and the copy is younger than `freshFor + staleFor`, the copy is used and the
+ * failure is logged as a warning, and older the failure is the answer. A request that does not
+ * wait (a call) uses whatever is stored. With nothing stored, every request refreshes. A failure
+ * `final` accepts (one caused by the caller, such as nobody being signed in or an unlinked
+ * account) is the answer even when the copy is usable.
+ *
+ * With `background`, a listing given a usable copy answers it at once and refreshes in a
+ * detached fiber, which outlives the request ({@link backgroundRefreshes}); without it, the
+ * listing refreshes inside its request. With `noteFailure`, a failed refresh of a usable copy
+ * is noted on its pointer, and no listing refreshes that copy again before its `retryAt`
+ * ({@link retryAfter}): a dead document costs one attempt per wait, not one per listing.
  */
 export const kept = <E, R>(
   stored: Pointer | undefined,
@@ -237,20 +284,60 @@ export const kept = <E, R>(
     readonly refresh: (stored: Pointer | undefined) => Effect.Effect<Pointer, E, R>;
     readonly failed: (error: E) => string;
     readonly final?: ((error: E) => boolean) | undefined;
+    readonly background?: boolean | undefined;
+    readonly noteFailure?:
+      | ((
+          stored: Pointer,
+          failure: { readonly failures: number; readonly retryAt: number },
+        ) => Effect.Effect<void, unknown, R>)
+      | undefined;
   },
 ): Effect.Effect<Pointer, E, R> =>
   Effect.gen(function* () {
     if (stored === undefined) return yield* options.refresh(undefined);
-    const age = (yield* Clock.currentTimeMillis) - stored.storedAt;
+    const now = yield* Clock.currentTimeMillis;
+    const age = now - stored.storedAt;
     if (age < Duration.toMillis(options.freshFor) || !options.waits) return stored;
     const usable = age < Duration.toMillis(Duration.sum(options.freshFor, options.staleFor));
-    return yield* options
+    if (usable && stored.retryAt !== undefined && now < stored.retryAt) return stored;
+    const noted = (error: E) =>
+      Effect.gen(function* () {
+        yield* Effect.logWarning(options.failed(error));
+        if (options.noteFailure === undefined) return;
+        const failures = (stored.failures ?? 0) + 1;
+        const at = yield* Clock.currentTimeMillis;
+        yield* options
+          .noteFailure(stored, {
+            failures,
+            retryAt: at + Duration.toMillis(retryAfter(failures)),
+          })
+          .pipe(Effect.ignore);
+      });
+    const attempt = options
       .refresh(stored)
       .pipe(
         Effect.catch((error) =>
           usable && !(options.final?.(error) ?? false)
-            ? Effect.as(Effect.logWarning(options.failed(error)), stored)
+            ? Effect.as(noted(error), stored)
             : Effect.fail(error),
         ),
       );
+    if (!usable || options.background !== true) return yield* attempt;
+    if (inBackground.count++ === 0) inBackground.settled = Deferred.makeUnsafe<void>();
+    yield* attempt.pipe(
+      Effect.catchCause((cause) =>
+        Cause.hasInterruptsOnly(cause)
+          ? Effect.void
+          : Effect.logWarning("a background catalog refresh failed", cause),
+      ),
+      Effect.ensuring(
+        Effect.suspend(() =>
+          --inBackground.count === 0
+            ? Deferred.succeed(inBackground.settled, undefined)
+            : Effect.void,
+        ),
+      ),
+      Effect.forkDetach,
+    );
+    return stored;
   });

@@ -34,7 +34,7 @@ import * as Stored from "./stored.ts";
 import { isAccountError, sameOrigin } from "../same-origin-http.ts";
 import type { Patch } from "./patches.ts";
 import * as Provided from "./provided.ts";
-import { bundler, openapiToolsEffect } from "./copied/implementation/openapi.ts";
+import { openapiToolsEffect } from "./copied/implementation/openapi.ts";
 
 /** Where the document comes from: an address, or the document itself (parsed JSON). */
 export type Source = { readonly url: string } | { readonly document: unknown };
@@ -69,13 +69,16 @@ export interface Options<R = never> extends Parts.PartOptions<R> {
   /** The server every operation is called on, in place of the document's own `servers`. */
   readonly baseUrl?: string | undefined;
   /**
-   * How long a `{ url }` document is used before a listing fetches it again, inside that
-   * listing's request. A call uses the stored copy whatever its age. Default 5 minutes.
+   * How long a `{ url }` document is used before a listing fetches it again. Past it, a listing
+   * answers the stored copy and fetches the document in the background. A call uses the stored
+   * copy whatever its age. Default 5 minutes.
    */
   readonly freshFor?: Duration.Input | undefined;
   /**
    * How long after that the stored copy is still listed when fetching it again fails, with a
-   * warning in the app's log. Default 1 day.
+   * warning in the app's log; a failed fetch is tried again after 30 seconds, then twice as long
+   * each time, up to an hour. Past it, a listing fetches the document inside its request, and
+   * its failure is the listing's. Default 1 day.
    */
   readonly staleFor?: Duration.Input | undefined;
 }
@@ -387,23 +390,73 @@ export const tools = <R = never>(
             onSome: (call) => call.revision,
           }),
   );
-  const toolOf = (tool: Stored.ListedTool, placed: Readonly<Record<string, Provided.Group>>) =>
+  const placedFor = (resolved: Stored.Resolved) =>
+    Provided.placedIn(
+      Provided.fieldsOf(resolved.operation.input, resolved.definitions),
+      providedKeys,
+    );
+  const toolOf = (tool: Stored.Summary | Stored.ListedTool) =>
     Parts.markedForApproval(
       options.approval,
       new McpSchema.Tool({
         name: tool.name,
         description: tool.description,
-        inputSchema: Provided.withoutPlaced(
-          tool.inputSchema,
-          placed,
-        ) as McpSchema.Tool["inputSchema"],
-        ...(tool.outputSchema === undefined
+        inputSchema: (!("inputSchema" in tool)
+          ? { type: "object" }
+          : Provided.withoutPlaced(
+              tool.inputSchema,
+              Provided.placedIn(tool.fields, providedKeys),
+            )) as McpSchema.Tool["inputSchema"],
+        ...(!("outputSchema" in tool) || tool.outputSchema === undefined
           ? {}
           : { outputSchema: tool.outputSchema as McpSchema.Tool["outputSchema"] }),
         annotations: { readOnlyHint: tool.readOnly },
         _meta: { [Parts.REVISION_META]: tool.revision },
       }),
     );
+  /**
+   * The tools of a listing this request is served, each made by `toolOf`; a provided name no
+   * listed operation takes fails it, so the deploy that lists it says so.
+   */
+  const servedOf =
+    (prefixes: ReadonlyArray<string | null>) =>
+    <T extends Stored.Summary, RR>(
+      read: (part: Stored.Stored) => Effect.Effect<ReadonlyArray<T>, Stored.OpenapiLoadError, RR>,
+    ) =>
+      stored.pipe(
+        Effect.flatMap((part) => Parts.listedWhenLinked(options.http, read(part), false)),
+        Effect.tapError((error) =>
+          error.detail === undefined
+            ? Effect.void
+            : Effect.logWarning(
+                `OpenApi.tools: the document under ${label} could not be listed: ${error.message}. ${error.detail}`,
+              ),
+        ),
+        Effect.mapError(listFailure),
+        Effect.flatMap((listed) => {
+          const served = listed.filter(
+            (tool) => owns(prefixes, tool.name) && servesAny(tool.source),
+          );
+          const placedAnywhere = new Set(
+            served.flatMap((tool) => Object.keys(Provided.placedIn(tool.fields, providedKeys))),
+          );
+          const unused = providedKeys.filter((key) => !placedAnywhere.has(key));
+          return unused.length === 0
+            ? Effect.succeed(served.map(toolOf))
+            : Effect.fail(
+                new McpSchema.McpErrorBase({
+                  code: McpSchema.INTERNAL_ERROR_CODE,
+                  message: `OpenApi.tools under ${label}: no operation takes the provided ${unused.map((key) => `"${key}"`).join(", ")}; remove it or correct its name`,
+                  data: {
+                    reason: "provided-unused",
+                    kind: "failed",
+                    names: unused,
+                    prefix: prefix ?? null,
+                  },
+                }),
+              );
+        }),
+      );
   const catalogOf = (prefixes: ReadonlyArray<string | null>) =>
     McpServer.toolCatalog({
       ...(prefix === undefined ? {} : { name: prefix }),
@@ -412,15 +465,16 @@ export const tools = <R = never>(
           Effect.flatMap((resolved) =>
             resolved === undefined || "leftOut" in resolved
               ? Effect.succeed(undefined)
-              : Effect.map(stored, (part) => {
-                  const tool = part.listedOf(
-                    resolved.operation,
-                    resolved.definitions,
-                    name,
-                    resolved.revision,
-                  );
-                  return toolOf(tool, Provided.placements(tool.inputSchema, providedKeys));
-                }),
+              : Effect.map(stored, (part) =>
+                  toolOf(
+                    part.listedOf(
+                      resolved.operation,
+                      resolved.definitions,
+                      name,
+                      resolved.revision,
+                    ),
+                  ),
+                ),
           ),
           Effect.mapError(
             (error) =>
@@ -438,13 +492,7 @@ export const tools = <R = never>(
                   Parts.approvalOf(
                     options.approval,
                     bareName(name),
-                    Provided.withoutPlacedValues(
-                      args,
-                      Provided.placements(
-                        bundler(resolved.definitions)(resolved.operation.input),
-                        providedKeys,
-                      ),
-                    ),
+                    Provided.withoutPlacedValues(args, placedFor(resolved)),
                   ),
                   (approval): McpServer.DecidedApproval => ({
                     approval,
@@ -454,43 +502,8 @@ export const tools = <R = never>(
           ),
           Effect.orElseSucceed((): "ask" => "ask"),
         ),
-      list: stored.pipe(
-        Effect.flatMap((part) => Parts.listedWhenLinked(options.http, part.listed, false)),
-        Effect.tapError((error) =>
-          error.detail === undefined
-            ? Effect.void
-            : Effect.logWarning(
-                `OpenApi.tools: the document under ${label} could not be listed: ${error.message}. ${error.detail}`,
-              ),
-        ),
-        Effect.mapError(listFailure),
-        Effect.flatMap((listed) => {
-          const served = listed.filter(
-            (tool) => owns(prefixes, tool.name) && servesAny(tool.source),
-          );
-          const placedAnywhere = new Set<string>();
-          const tools = served.map((tool) => {
-            const placed = Provided.placements(tool.inputSchema, providedKeys);
-            for (const key of Object.keys(placed)) placedAnywhere.add(key);
-            return toolOf(tool, placed);
-          });
-          const unused = providedKeys.filter((key) => !placedAnywhere.has(key));
-          return unused.length === 0
-            ? Effect.succeed(tools)
-            : Effect.fail(
-                new McpSchema.McpErrorBase({
-                  code: McpSchema.INTERNAL_ERROR_CODE,
-                  message: `OpenApi.tools under ${label}: no operation takes the provided ${unused.map((key) => `"${key}"`).join(", ")}; remove it or correct its name`,
-                  data: {
-                    reason: "provided-unused",
-                    kind: "failed",
-                    names: unused,
-                    prefix: prefix ?? null,
-                  },
-                }),
-              );
-        }),
-      ),
+      list: servedOf(prefixes)((part) => part.listed),
+      summaries: servedOf(prefixes)((part) => part.summaries),
       call: (name, args) =>
         Effect.gen(function* () {
           const resolved = yield* resolve(prefixes, name);
@@ -508,11 +521,11 @@ export const tools = <R = never>(
             );
           }
           const { operation, definitions, revision } = resolved;
+          const placed = placedFor(resolved);
           const listedRevision = yield* calledRevision;
           if (listedRevision !== undefined && listedRevision !== revision)
             return failed(`The tool ${name} changed since it was listed`, { kind: "changed" });
           return yield* Effect.gen(function* () {
-            const placed = Provided.placements(bundler(definitions)(operation.input), providedKeys);
             const values = yield* Effect.forEach(Object.entries(placed), ([key, group]) =>
               Effect.map(
                 (options.provided ?? {})[key] ?? Effect.succeed(undefined),

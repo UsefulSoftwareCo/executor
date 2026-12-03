@@ -2,6 +2,7 @@ import { expect, it } from "@effect/vitest";
 import { Duration, Effect, Layer } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import { KeyValueStore } from "effect/persistence";
+import * as CatalogStore from "../../src/internal/catalog-store.ts";
 import * as Stored from "../../src/internal/openapi/stored.ts";
 
 const origin = "https://api.retry.example.test";
@@ -75,8 +76,14 @@ it.effect(
       expect((yield* listing).map((tool) => tool.description)).toEqual(["Items, version A"]);
       const pointerA = yield* inner.get(`${namespace}/pointer`);
       if (pointerA === undefined) return yield* Effect.die(new Error("nothing was published"));
+      expect(
+        (yield* listing).map((tool) => tool.description),
+        "a listing past freshFor answers the stored copy, and reloads it in the background",
+      ).toEqual(["Items, version A"]);
+      yield* CatalogStore.backgroundSettled;
       expect((yield* listing).map((tool) => tool.description)).toEqual(["Items, version B"]);
-      expect((yield* listing).map((tool) => tool.description)).toEqual(["Items, version C"]);
+      yield* CatalogStore.backgroundSettled;
+      expect(downloads, "version C is published, which removes version A's pieces").toBe(3);
 
       const lister = yield* part(Duration.hours(1)).pipe(
         Effect.provideService(KeyValueStore.KeyValueStore, holding(inner, pointerA)),

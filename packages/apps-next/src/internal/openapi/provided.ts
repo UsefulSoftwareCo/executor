@@ -9,12 +9,25 @@ const groups: ReadonlyArray<Group> = ["path", "query", "headers", "body"];
 const isSchema = (value: unknown): value is Schema =>
   Predicate.isObject(value) && !Array.isArray(value);
 
-const resolved = (root: Schema, schema: Schema): Schema => {
+type Definitions = Readonly<Record<string, unknown>>;
+
+/** A `#/$defs/` name's schema: in the input's own `$defs`, then in the given definitions. */
+type Lookup = (name: string) => unknown;
+
+const namedIn = (definitions: Definitions) => (name: string) =>
+  Object.hasOwn(definitions, name) ? definitions[name] : undefined;
+
+const lookupOf = (root: Schema, definitions: Definitions = {}): Lookup => {
+  const inRoot = namedIn(isSchema(root["$defs"]) ? root["$defs"] : {});
+  const given = namedIn(definitions);
+  return (name) => inRoot(name) ?? given(name);
+};
+
+const resolved = (lookup: Lookup, schema: Schema): Schema => {
   const ref = schema["$ref"];
   if (typeof ref !== "string" || !ref.startsWith("#/$defs/")) return schema;
   const name = JsonPointer.parseUriFragment(ref)?.[1];
-  const defs = root["$defs"];
-  const found = name !== undefined && isSchema(defs) ? defs[name] : undefined;
+  const found = name === undefined ? undefined : lookup(name);
   return isSchema(found) ? found : schema;
 };
 
@@ -27,12 +40,46 @@ const branches = (schema: Schema): ReadonlyArray<Schema> =>
     return Array.isArray(listed) ? listed.filter(isSchema) : [];
   });
 
-const shapesOf = (root: Schema, schema: Schema, group: Group): ReadonlyArray<Schema> => {
-  const own = propertiesOf(schema)[group];
+const shapesOf = (lookup: Lookup, schema: Schema, group: Group): ReadonlyArray<Schema> => {
+  const shape = propertiesOf(schema)[group];
   return [
-    ...(isSchema(own) ? [resolved(root, own)] : []),
-    ...branches(schema).flatMap((branch) => shapesOf(root, branch, group)),
+    ...(isSchema(shape) ? [resolved(lookup, shape)] : []),
+    ...branches(schema).flatMap((branch) => shapesOf(lookup, branch, group)),
   ];
+};
+
+/** The names each group of an operation's input declares, which a provided value may fill. */
+export type Fields = Readonly<Partial<Record<Group, ReadonlyArray<string>>>>;
+
+/**
+ * The property names of each group of `input`: path, query, headers, and top-level body
+ * properties (in any media type's body). A `#/$defs/` reference resolves in `input`'s own
+ * `$defs`, then in `definitions`, so an operation's input needs no bundling first.
+ */
+export const fieldsOf = (input: Schema, definitions?: Definitions): Fields => {
+  const lookup = lookupOf(input, definitions);
+  const fields: Partial<Record<Group, ReadonlyArray<string>>> = {};
+  for (const group of groups) {
+    const names = [
+      ...new Set(
+        shapesOf(lookup, input, group).flatMap((shape) => Object.keys(propertiesOf(shape))),
+      ),
+    ];
+    if (names.length > 0) fields[group] = names;
+  }
+  return fields;
+};
+
+/** {@link placements} from an input's {@link Fields}. */
+export const placedIn = (fields: Fields, keys: ReadonlyArray<string>) => {
+  const placed: Record<string, Group> = {};
+  for (const key of keys)
+    for (const group of groups)
+      if (fields[group]?.includes(key) === true) {
+        placed[key] = group;
+        break;
+      }
+  return placed;
 };
 
 /**
@@ -40,16 +87,8 @@ const shapesOf = (root: Schema, schema: Schema, group: Group): ReadonlyArray<Sch
  * query, headers, top-level body property (in any media type's body), whose schema declares a
  * property of that name.
  */
-export const placements = (input: Schema, keys: ReadonlyArray<string>) => {
-  const placed: Record<string, Group> = {};
-  for (const key of keys)
-    for (const group of groups)
-      if (shapesOf(input, input, group).some((shape) => Object.hasOwn(propertiesOf(shape), key))) {
-        placed[key] = group;
-        break;
-      }
-  return placed;
-};
+export const placements = (input: Schema, keys: ReadonlyArray<string>) =>
+  placedIn(fieldsOf(input), keys);
 
 const stripped = (
   root: Schema,
@@ -62,7 +101,7 @@ const stripped = (
   const listed = branches(schema);
   const out: Record<string, unknown> = { ...schema };
   if (isSchema(own)) {
-    const shape = resolved(root, own);
+    const shape = resolved(lookupOf(root), own);
     out["properties"] = {
       ...properties,
       [group]: {

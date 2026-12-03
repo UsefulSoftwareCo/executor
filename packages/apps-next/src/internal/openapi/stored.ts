@@ -5,6 +5,7 @@ import {
   Deferred,
   Duration,
   Effect,
+  Fiber,
   JsonPointer,
   Predicate,
   Schema,
@@ -22,6 +23,7 @@ import { CORE_SCHEMA, load as loadYaml } from "js-yaml";
 import * as Provider from "../../Provider.ts";
 import * as CatalogStore from "../catalog-store.ts";
 import { applyPatches, type Patch } from "./patches.ts";
+import * as Provided from "./provided.ts";
 import { compileOpenApiDocument } from "./copied/implementation/openapi-compile.ts";
 import { bundler, parameterDefaultsInput, references } from "./copied/implementation/openapi.ts";
 import type { OpenapiOperation } from "./copied/contracts/openapi.ts";
@@ -42,14 +44,23 @@ export class OpenapiLoadError extends Schema.TaggedError<OpenapiLoadError>()("Op
   detail: Schema.optionalKey(Schema.String),
 }) {}
 
-export interface ListedTool {
+/**
+ * One listed tool without its schemas, as the listing pages store it: what Executor's own
+ * listing needs, and the input's {@link Provided.Fields}, so a provided value is placed without
+ * reading the schemas. The schemas are built from the stored operation when asked for.
+ */
+export interface Summary {
   readonly name: string;
   readonly source: ReadonlyArray<string>;
   readonly description: string;
-  readonly inputSchema: JsonObject;
-  readonly outputSchema?: JsonObject;
   readonly readOnly: boolean;
   readonly revision: string;
+  readonly fields: Provided.Fields;
+}
+
+export interface ListedTool extends Summary {
+  readonly inputSchema: JsonObject;
+  readonly outputSchema?: JsonObject;
 }
 
 export interface Resolved {
@@ -71,35 +82,114 @@ const referencedBy = (operation: OpenapiOperation) => [
   ]),
 ];
 
-const reachedFrom = (
-  operation: OpenapiOperation,
-  definitions: Readonly<Record<string, JsonObject>>,
-) => {
-  const reached: Record<string, JsonObject> = {};
-  const pending = referencedBy(operation);
-  for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-    if (Object.hasOwn(reached, next) || !Object.hasOwn(definitions, next)) continue;
-    const definition = definitions[next];
-    if (definition === undefined) continue;
-    reached[next] = definition;
-    pending.push(...references(definition as JsonValue));
-  }
-  return reached;
+/**
+ * Each operation's revision, from one set of definitions: the digest of the operation and of
+ * the name and digest of every definition it reaches, so it changes exactly when either does.
+ * Each definition is digested once, however many operations reach it.
+ */
+const revisionsOf = (definitions: Readonly<Record<string, JsonObject>>) => {
+  const digests = new Map<string, string>();
+  const direct = new Map<string, ReadonlySet<string>>();
+  const digestOf = (name: string, definition: JsonObject) =>
+    Effect.suspend(() => {
+      const known = digests.get(name);
+      if (known !== undefined) return Effect.succeed(known);
+      return Effect.tap(CatalogStore.revisionOf(JSON.stringify(definition)), (digest) =>
+        Effect.sync(() => digests.set(name, digest)),
+      );
+    });
+  return (operation: OpenapiOperation) =>
+    Effect.gen(function* () {
+      const reached = new Set<string>();
+      const pending = referencedBy(operation);
+      for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
+        if (reached.has(next) || !Object.hasOwn(definitions, next)) continue;
+        const definition = definitions[next];
+        if (definition === undefined) continue;
+        reached.add(next);
+        let names = direct.get(next);
+        if (names === undefined) direct.set(next, (names = references(definition as JsonValue)));
+        pending.push(...names);
+      }
+      const named: Array<readonly [string, string]> = [];
+      for (const name of [...reached].toSorted())
+        named.push([name, yield* digestOf(name, definitions[name] as JsonObject)]);
+      return yield* CatalogStore.revisionOf(JSON.stringify([operation, named]));
+    });
 };
 
-const operationRevision = (
-  operation: OpenapiOperation,
-  definitions: Readonly<Record<string, JsonObject>>,
-) => {
-  const reached = reachedFrom(operation, definitions);
-  return CatalogStore.revisionOf(
-    JSON.stringify([
-      operation,
-      Object.keys(reached)
-        .toSorted()
-        .map((name) => [name, reached[name]]),
-    ]),
-  );
+/**
+ * The most JSON one listed schema may take, with the definitions it reaches bundled in. An
+ * operation whose bundled output schema is larger is listed without one (an output schema is
+ * optional, and a call still answers `structuredContent`); one whose bundled input schema is
+ * larger is listed with each definition it reaches named instead of bundled, and as an object
+ * when even that is too large. A call validates against the whole schema either way. The cap
+ * bounds what one tool adds to a listing, however a document's references fan out.
+ */
+export const maxListedSchemaBytes = 256 * 1024;
+
+const tooLargeNote = `Its schema is larger than ${maxListedSchemaBytes / 1024} KB, so it is not listed in full; the API's documentation describes it.`;
+
+/**
+ * The bundler and sizer for one set of definitions, shared by every tool built from it: each
+ * definition's size and direct references are worked out once.
+ */
+const schemasOf = (definitions: Readonly<Record<string, JsonObject>>) => {
+  const bundle = bundler(definitions);
+  const sizes = new Map<string, number>();
+  const direct = new Map<string, ReadonlySet<string>>();
+  const sizeOf = (name: string, definition: JsonObject) => {
+    let size = sizes.get(name);
+    if (size === undefined) sizes.set(name, (size = JSON.stringify(definition).length));
+    return size;
+  };
+  const bundledBytes = (schema: JsonObject) => {
+    let total = JSON.stringify(schema).length;
+    const reached = new Set<string>();
+    const pending = [...references(schema as JsonValue)];
+    for (let name = pending.pop(); name !== undefined; name = pending.pop()) {
+      if (reached.has(name) || !Object.hasOwn(definitions, name)) continue;
+      const definition = definitions[name];
+      if (definition === undefined) continue;
+      reached.add(name);
+      total += name.length + 4 + sizeOf(name, definition);
+      if (total > maxListedSchemaBytes) return total;
+      let names = direct.get(name);
+      if (names === undefined) direct.set(name, (names = references(definition as JsonValue)));
+      pending.push(...names);
+    }
+    return total;
+  };
+  const named = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(named);
+    if (!isRecord(value)) return value;
+    const out: Record<string, unknown> = {};
+    for (const [key, child] of Object.entries(value))
+      if (key !== "$ref" && key !== "$defs") out[key] = named(child);
+    const ref = value["$ref"];
+    if (typeof ref === "string" && ref.startsWith("#/$defs/")) {
+      const name = referencePath(ref)?.[1] ?? ref;
+      if (out["title"] === undefined) out["title"] = name;
+      out["description"] =
+        typeof out["description"] === "string"
+          ? `${out["description"]} ${tooLargeNote}`
+          : tooLargeNote;
+    }
+    return out;
+  };
+  return {
+    /** The input schema, bundled within the cap, or with its definitions named, or an object. */
+    input: (schema: JsonObject): JsonObject => {
+      if (bundledBytes(schema) <= maxListedSchemaBytes) return bundle(schema);
+      const shallow = named(schema) as JsonObject;
+      return JSON.stringify(shallow).length <= maxListedSchemaBytes
+        ? shallow
+        : { type: "object", description: tooLargeNote };
+    },
+    /** The output schema, bundled, or `undefined` past the cap. */
+    output: (schema: JsonObject): JsonObject | undefined =>
+      bundledBytes(schema) <= maxListedSchemaBytes ? bundle(schema) : undefined,
+  };
 };
 
 /** A declared operation the compiler left out, and why: what a call to it by name answers. */
@@ -383,40 +473,85 @@ const parsed = (text: string) =>
 
 /**
  * The compiled document of one part, kept in the app's `KeyValueStore`: summary pages for a
- * listing, and operations and definitions in hash buckets, so a call reads only its own
- * operation and the definitions it reaches. A `{ document }` source is compiled once per
- * document and kept until the document or the compile's settings change. A `{ url }` source
- * follows `CatalogStore.kept`: a listing past `freshFor` reloads it inside its request, and
- * serves the stored copy for `staleFor` when that fails. A call uses whatever is stored.
+ * listing, schema-free ({@link Summary}), and operations and definitions in hash buckets, so a
+ * call or a describe reads only its own operation and the definitions it reaches, and builds
+ * its schemas then. A `{ document }` source is compiled once per document and kept until the
+ * document or the compile's settings change. A `{ url }` source follows `CatalogStore.kept`: a
+ * listing past `freshFor` answers the stored copy and reloads it in the background, and serves
+ * that copy for `staleFor` while reloading fails, backing off between attempts. A call uses
+ * whatever is stored.
  */
 const CATALOG_LAYOUT =
-  "names resolved across every operation, relative servers against the document, operation revisions, 4";
+  "names resolved across every operation, relative servers against the document, operation revisions, schema-free summaries, 5";
+
+/** One load several requests wait on, run apart from all of them. */
+interface SharedLoad {
+  readonly done: Deferred.Deferred<CatalogStore.Pointer, OpenapiLoadError>;
+  waiting: number;
+  fiber?: Fiber.Fiber<CatalogStore.Pointer, OpenapiLoadError>;
+}
 
 export const make = (config: Config) => {
   const state: {
     revision?: string;
-    readonly running: Map<string, Deferred.Deferred<CatalogStore.Pointer, OpenapiLoadError>>;
+    /** Loads in flight, apart for each `KeyValueStore`, as each copy of the app has its own. */
+    readonly running: WeakMap<object, Map<string, SharedLoad>>;
     rechecked?: { readonly started: number; running: boolean };
-  } = { running: new Map() };
+  } = { running: new WeakMap() };
+  /**
+   * `work` run once for every request that asks for `key` of `store` while it runs. It runs in
+   * its own fiber, so a request that stops waiting (its caller went away) never ends it for the
+   * others; only when every request waiting on it has stopped is it interrupted.
+   */
   const once = <R>(
+    store: KeyValueStore.KeyValueStore,
     key: string,
     work: Effect.Effect<CatalogStore.Pointer, OpenapiLoadError, R>,
   ): Effect.Effect<CatalogStore.Pointer, OpenapiLoadError, R> =>
-    Effect.suspend(() => {
-      const running = state.running.get(key);
-      if (running !== undefined) return Deferred.await(running);
-      return Effect.flatMap(Deferred.make<CatalogStore.Pointer, OpenapiLoadError>(), (done) => {
-        state.running.set(key, done);
-        return work.pipe(
-          Effect.onExit((exit) =>
-            Effect.andThen(
-              Effect.sync(() => state.running.delete(key)),
-              Deferred.done(done, exit),
+    Effect.uninterruptibleMask((restore) =>
+      Effect.gen(function* () {
+        let running = state.running.get(store);
+        if (running === undefined) state.running.set(store, (running = new Map()));
+        const loads = running;
+        let load = loads.get(key);
+        if (load === undefined) {
+          const started: SharedLoad = {
+            done: Deferred.makeUnsafe<CatalogStore.Pointer, OpenapiLoadError>(),
+            waiting: 0,
+          };
+          load = started;
+          loads.set(key, started);
+          started.fiber = yield* work.pipe(
+            Effect.onExit((exit) =>
+              Effect.andThen(
+                Effect.sync(() => {
+                  if (loads.get(key) === started) loads.delete(key);
+                }),
+                Deferred.done(started.done, exit),
+              ),
             ),
+            Effect.forkDetach({ startImmediately: false }),
+          );
+        }
+        const joined = load;
+        joined.waiting++;
+        return yield* restore(Deferred.await(joined.done)).pipe(
+          Effect.onExit(() =>
+            Effect.suspend(() => {
+              joined.waiting--;
+              if (
+                joined.waiting > 0 ||
+                joined.fiber === undefined ||
+                Deferred.isDoneUnsafe(joined.done)
+              )
+                return Effect.void;
+              if (loads.get(key) === joined) loads.delete(key);
+              return Effect.asVoid(Effect.forkDetach(Fiber.interrupt(joined.fiber)));
+            }),
           ),
         );
-      });
-    });
+      }),
+    );
   const documentRevision = Effect.suspend(() =>
     state.revision !== undefined
       ? Effect.succeed(state.revision)
@@ -469,27 +604,41 @@ export const make = (config: Config) => {
       return name;
     });
   };
+  const summaryOf = (
+    operation: OpenapiOperation,
+    definitions: Readonly<Record<string, JsonObject>>,
+    name: string,
+    revision: string,
+  ): Summary => ({
+    name,
+    source: config.sourceNames(operation),
+    description: operation.description || name,
+    readOnly: config.readOnly(operation.method),
+    revision,
+    fields: Provided.fieldsOf(parameterDefaultsInput(operation, undefined, true), definitions),
+  });
+  /** Builds tools whole from their operations, sharing the work on `definitions` between them. */
+  const builderOf = (definitions: Readonly<Record<string, JsonObject>>) => {
+    const schemas = schemasOf(definitions);
+    return (operation: OpenapiOperation, summary: Summary): ListedTool => {
+      const bundledOutput =
+        operation.outputSchema === undefined ? undefined : schemas.output(operation.outputSchema);
+      const output = bundledOutput === undefined ? undefined : objectOutput(bundledOutput);
+      return {
+        ...summary,
+        inputSchema: schemas.input(parameterDefaultsInput(operation, undefined, true)),
+        ...(output === undefined ? {} : { outputSchema: output }),
+      };
+    };
+  };
+  /** One tool whole, from its operation and the definitions it reaches. */
   const listedOf = (
     operation: OpenapiOperation,
     definitions: Readonly<Record<string, JsonObject>>,
     name: string,
     revision: string,
-  ): ListedTool => {
-    const bundle = bundler(definitions);
-    const output =
-      operation.outputSchema === undefined
-        ? undefined
-        : objectOutput(bundle(operation.outputSchema));
-    return {
-      name,
-      source: config.sourceNames(operation),
-      description: operation.description || name,
-      inputSchema: bundle(parameterDefaultsInput(operation, undefined, true)),
-      ...(output === undefined ? {} : { outputSchema: output }),
-      readOnly: config.readOnly(operation.method),
-      revision,
-    };
-  };
+  ): ListedTool =>
+    builderOf(definitions)(operation, summaryOf(operation, definitions, name, revision));
   const compile = (input: JsonObject, documentUrl: string | undefined) =>
     Effect.gen(function* () {
       const patched = applyPatches(input, config.patches);
@@ -537,12 +686,10 @@ export const make = (config: Config) => {
         })),
       ]);
       const nameAt = (index: number) => names[index] ?? "";
-      const revisions = yield* Effect.forEach(callable, (operation) =>
-        operationRevision(operation, output.definitions),
-      );
+      const revisions = yield* Effect.forEach(callable, revisionsOf(output.definitions));
       const revisionAt = (index: number) => revisions[index] ?? "";
-      const listed: Array<ListedTool> = callable.map((operation, index) =>
-        listedOf(operation, output.definitions, nameAt(index), revisionAt(index)),
+      const listed: Array<Summary> = callable.map((operation, index) =>
+        summaryOf(operation, output.definitions, nameAt(index), revisionAt(index)),
       );
       const skipped = [
         ...streaming.map(
@@ -675,6 +822,7 @@ export const make = (config: Config) => {
       ),
     );
   return Effect.gen(function* () {
+    const kv = yield* KeyValueStore.KeyValueStore;
     const store = yield* CatalogStore.make(config.namespace);
     const publish = (revision: string, document: JsonObject, documentUrl?: string) =>
       Effect.flatMap(compile(document, documentUrl), (pieces) =>
@@ -682,6 +830,7 @@ export const make = (config: Config) => {
       );
     const reload = (stored: CatalogStore.Pointer | undefined, url: string) =>
       once(
+        kv,
         `url:${url}`,
         Effect.gen(function* () {
           const found = yield* download(url);
@@ -699,6 +848,7 @@ export const make = (config: Config) => {
           if (stored?.revision === revision) return stored;
           const document = config.source.document;
           return yield* once(
+            kv,
             `document:${revision}`,
             Schema.decodeUnknownEffect(JsonObject)(JSON.parse(JSON.stringify(document))).pipe(
               Effect.flatMap((decoded) => publish(revision, decoded)),
@@ -711,9 +861,11 @@ export const make = (config: Config) => {
           freshFor: config.freshFor,
           staleFor: config.staleFor,
           waits,
+          background: true,
           refresh: (kept) => reload(kept, url),
           failed: (error) =>
             `OpenApi.tools: reloading ${url} failed, so the stored copy is used: ${error.message}`,
+          noteFailure: (kept, failure) => store.failed(kept, failure),
         });
       }).pipe(Effect.mapError(describeError));
     const piece = <A>(pointer: CatalogStore.Pointer, kind: string, index: number) =>
@@ -741,17 +893,45 @@ export const make = (config: Config) => {
           ),
         ),
       );
-    const listed = Effect.gen(function* () {
-      const pointer = yield* current(true);
-      return yield* readAt(pointer, (held) =>
+    const every = <A>(held: CatalogStore.Pointer, kind: string) =>
+      Effect.gen(function* () {
+        const pieces: Array<A> = [];
+        for (let index = 0; index < (held.pieces[kind] ?? 0); index++)
+          pieces.push(yield* piece<A>(held, kind, index));
+        return pieces;
+      });
+    const summariesIn = (held: CatalogStore.Pointer) =>
+      Effect.map(every<ReadonlyArray<Summary>>(held, "summaries"), (pages) => pages.flat());
+    /** Every listed tool without its schemas: the summary pages alone. */
+    const summaries = Effect.flatMap(current(true), (pointer) => readAt(pointer, summariesIn)).pipe(
+      Effect.mapError(describeError),
+    );
+    /**
+     * Every listed tool whole: the summary pages, every operation and every definition read
+     * once, and each tool's schemas built from them within {@link maxListedSchemaBytes}.
+     */
+    const listed = Effect.flatMap(current(true), (pointer) =>
+      readAt(pointer, (held) =>
         Effect.gen(function* () {
-          const pages: Array<ReadonlyArray<ListedTool>> = [];
-          for (let index = 0; index < (held.pieces["summaries"] ?? 0); index++)
-            pages.push(yield* piece<ReadonlyArray<ListedTool>>(held, "summaries", index));
-          return pages.flat();
+          const listing = yield* summariesIn(held);
+          const operations: Record<string, StoredOperation> = Object.assign(
+            {},
+            ...(yield* every<Record<string, StoredOperation>>(held, "operations")),
+          );
+          const definitions: Record<string, JsonObject> = Object.assign(
+            {},
+            ...(yield* every<Record<string, JsonObject>>(held, "definitions")),
+          );
+          const build = builderOf(definitions);
+          return listing.flatMap((summary) => {
+            const stored = Object.hasOwn(operations, summary.name)
+              ? operations[summary.name]
+              : undefined;
+            return stored === undefined ? [] : [build(stored.operation, summary)];
+          });
         }),
-      );
-    }).pipe(Effect.mapError(describeError));
+      ),
+    ).pipe(Effect.mapError(describeError));
     const named = <A>(pointer: CatalogStore.Pointer, kind: string, name: string) =>
       Effect.gen(function* () {
         const count = pointer.pieces[kind] ?? 0;
@@ -818,7 +998,7 @@ export const make = (config: Config) => {
           ),
         );
       });
-    return { listed, operation, recheck, listedOf };
+    return { summaries, listed, operation, recheck, listedOf };
   });
 };
 

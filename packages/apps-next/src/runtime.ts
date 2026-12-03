@@ -46,6 +46,7 @@ import {
   Tracer,
 } from "effect";
 import * as Digest from "effect/crypto/Digest";
+import * as CatalogStore from "./internal/catalog-store.ts";
 import * as Defects from "./internal/defects.ts";
 import * as PublicRoutes from "./internal/public-routes.ts";
 import {
@@ -1318,6 +1319,8 @@ export const makeApp = (
         // external: until a ClusterCron's next run is stored, its schedule exists only in memory and an abort loses it.
         if (jobGuard && this.#unscheduledJobs() > 0) reasons.push("scheduling");
         if (now - this.#lastWrite < QUIET_MS) reasons.push("writing");
+        // external: a catalog refreshed after its listing answered runs in no request, so only this count keeps the host from stopping the app under it.
+        if (CatalogStore.backgroundRefreshes() > 0) reasons.push("refreshing");
       }
       const due = this.#due();
       const resume = resident === undefined && pending > 0 ? now : null;
@@ -1358,6 +1361,9 @@ export const makeApp = (
      */
     #schedule() {
       if (this.#active > 0) return;
+      // external: workerd may drop the pending timers of a call that has ended, so a catalog refresh a listing left running is waited on past the call that left it.
+      if (CatalogStore.backgroundRefreshes() > 0)
+        this.ctx.waitUntil(Effect.runPromise(CatalogStore.backgroundSettled));
       if (this.#pagesOwed) {
         this.#pagesOwed = false;
         this.#pagesChanged();

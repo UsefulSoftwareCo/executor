@@ -164,7 +164,7 @@ it.effect("a fresh copy of the app calls from the store without fetching the doc
 );
 
 it.effect(
-  "past five minutes a listing reloads inside its request; a failed reload serves the stored copy for a day, and a call never reloads",
+  "past five minutes a listing answers the stored copy and reloads it in the background; a failed reload serves the copy for a day, backing off between attempts, and a call never reloads",
   () =>
     Effect.gen(function* () {
       const { seen, http } = standIn();
@@ -182,18 +182,42 @@ it.effect(
       const called = yield* test.callTool("shop.GetCustomers", {}, { as: "ada" });
       expect(called.isError).toBe(false);
       expect(seen.documents, "a call past the fresh window does not reload").toBe(1);
+      expect(
+        yield* listed(test),
+        "a listing past the fresh window answers the stored copy without waiting",
+      ).toEqual(["shop.GetCustomers"]);
+      yield* test.settle;
+      expect(seen.documents, "and reloads it in the background").toBe(2);
       expect(yield* listed(test)).toEqual(["shop.GetCustomers", "shop.PostRefunds"]);
       expect(seen.documents).toBe(2);
       seen.down = true;
       yield* test.advance("6 minutes");
       expect(yield* listed(test)).toEqual(["shop.GetCustomers", "shop.PostRefunds"]);
+      yield* test.settle;
       expect(seen.documents).toBe(3);
       const logged = (yield* test.logs).map((line) => line.message).join("\n");
       expect(logged).toContain("failed, so the stored copy is used");
+      expect(yield* listed(test)).toEqual(["shop.GetCustomers", "shop.PostRefunds"]);
+      yield* test.settle;
+      expect(seen.documents, "a failed reload is not tried again for 30 seconds").toBe(3);
+      yield* test.advance("31 seconds");
+      yield* listed(test);
+      yield* test.settle;
+      expect(seen.documents, "then it is").toBe(4);
+      yield* test.advance("31 seconds");
+      yield* listed(test);
+      yield* test.settle;
+      expect(seen.documents, "and after a second failure the wait doubles").toBe(4);
+      yield* test.advance("30 seconds");
+      yield* listed(test);
+      yield* test.settle;
+      expect(seen.documents).toBe(5);
       yield* test.advance("2 days");
       const refused = yield* listed(test);
       expect(refused[0]).toContain("the document's address answered 503");
-      expect(seen.documents).toBe(4);
+      expect(seen.documents, "past the stale window the listing reloads inside its request").toBe(
+        6,
+      );
     }),
 );
 

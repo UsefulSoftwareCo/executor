@@ -65,6 +65,7 @@ import {
 import * as Access from "./Access.ts";
 import { isPublic } from "./Access.ts";
 import * as Accounts from "./Accounts.ts";
+import * as CatalogStore from "./internal/catalog-store.ts";
 import * as Events from "./internal/events.ts";
 import * as Settings from "./Settings.ts";
 import * as Files from "./internal/files.ts";
@@ -269,7 +270,7 @@ export interface TestApp {
   ) => Effect.Effect<ToolCall>;
   /** Move the clock forward and run everything that came due, until the app is quiet. */
   readonly advance: (duration: Duration.Input) => Effect.Effect<void>;
-  /** Run everything due now, until the app is quiet. */
+  /** Run everything due now, until the app is quiet: nothing due, and no catalog refreshing in the background. */
   readonly settle: Effect.Effect<void>;
   /** The app's database. */
   readonly sql: SqlClient.SqlClient;
@@ -701,7 +702,7 @@ export const make = (
         sql<{
           n: number;
         }>`SELECT count(*) AS n FROM cluster_messages WHERE processed = 0 AND (deliver_at IS NULL OR deliver_at <= ${clock.currentTimeMillisUnsafe()})`,
-    ).pipe(Effect.map((rows) => rows[0]!.n === 0));
+    ).pipe(Effect.map((rows) => rows[0]!.n === 0 && CatalogStore.backgroundRefreshes() === 0));
     const settle = Effect.gen(function* () {
       let quietRounds = 0;
       for (let round = 0; round < 400 && quietRounds < 3; round++) {
