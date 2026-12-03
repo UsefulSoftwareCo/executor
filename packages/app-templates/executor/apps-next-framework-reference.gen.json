@@ -1,6 +1,6 @@
 {
  "version": "2.0.0-next.4",
- "digest": "d650c9b25d85f49b30637c15114b71d398ad70c0d13d63c59574c360185be308",
+ "digest": "f1b8d91986b2b0a8041ec31691ae704610f0cb3cb655312b735aa9b7a8943cf8",
  "entries": [
   {
    "symbol": "apps.Access.AccessDeclaration",
@@ -2133,7 +2133,7 @@
    "kind": "type",
    "summary": "",
    "signatures": [],
-   "definition": "export interface Options<R = never> extends Parts.PartOptions<R> {\n  /**\n   * The first segment of every tool's name: `linear` lists `linear.create_issue`. Leave it\n   * out to pass the remote server's names through unchanged, so an MCP App's page can call\n   * back by its own names. One server may have one part without a prefix.\n   */\n  readonly prefix?: string | undefined;\n  /** The remote server's MCP endpoint, which speaks the 2025-11-25 revision. */\n  readonly url: string;\n  /**\n   * How to reach the remote server, run on each request so it is the caller's:\n   * `Effect.map(accounts.user.x.mine, (account) => account.http)` for each member's own\n   * account. `NoSession` (nobody signed in), `NotLinked` and `NeedsReconnection`, from this\n   * effect or from the client's requests, are answered as the details below say. Default:\n   * the app's own `HttpClient`, for an open server.\n   */\n  readonly http?:\n    | Effect.Effect<RemoteHttp, Session.NoSession | Accounts.AccountError, R>\n    | undefined;\n}",
+   "definition": "export interface Options<R = never> extends Parts.PartOptions<R> {\n  /**\n   * The first segment of every tool's name: `linear` lists `linear.create_issue`. Leave it\n   * out to pass the remote server's names through unchanged in this app's own MCP server, so\n   * an MCP App's page talking to that server calls back by its own names. One server may have\n   * one part without a prefix.\n   *\n   * Executor's `/mcp` serves every app on one connection and names each tool\n   * `<app slug>.<name>` (`<app slug>.<prefix>.<name>` with a prefix). It does not resolve a\n   * bare name a page calls back by: a page's `tools/call` does not say which app's page sent\n   * it, so a bare name would reach whichever app has a tool of that name, another app's when\n   * the page's own app has none, and a different one after an install. Through `/mcp` a page\n   * calls back by the full name; a remote page written for its own server's names shows its\n   * results there, and its calls back by a bare name fail as an unknown tool.\n   */\n  readonly prefix?: string | undefined;\n  /** The remote server's MCP endpoint, which speaks the 2025-11-25 revision. */\n  readonly url: string;\n  /**\n   * How to reach the remote server, run on each request so it is the caller's:\n   * `Effect.map(accounts.user.x.mine, (account) => account.http)` for each member's own\n   * account. `NoSession` (nobody signed in), `NotLinked` and `NeedsReconnection`, from this\n   * effect or from the client's requests, are answered as the details below say. Default:\n   * the app's own `HttpClient`, for an open server.\n   */\n  readonly http?:\n    | Effect.Effect<RemoteHttp, Session.NoSession | Accounts.AccountError, R>\n    | undefined;\n}",
    "tags": [],
    "docs": "mcp.md",
    "source": "packages/apps-next/src/RemoteMcp.ts",

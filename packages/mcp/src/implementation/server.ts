@@ -224,7 +224,7 @@ export const makeMcp = (options: McpOptions) =>
             Effect.flatMap(({ id, sessionId }) => {
               const program = callTools({ calls: { path, input } });
               if (mode === "native")
-                return executeNative(executions, id, options.backend, program, "client");
+                return executeNative(executions, id, options.backend, program, "client", "app");
               const run = executions.execute(
                 id,
                 options.backend,
@@ -232,6 +232,7 @@ export const makeMcp = (options: McpOptions) =>
                 "result",
                 approval,
                 "call",
+                "app",
               );
               return mode === "browser" && delivery !== undefined
                 ? Effect.flatMap(run, (result) => withLink(result, sessionId, delivery))

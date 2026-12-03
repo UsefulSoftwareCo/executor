@@ -800,6 +800,17 @@ To make a tool an MCP App:
   result's own `_meta`, so put what the page needs in the tool's result.
 - **Only tools with a page are listed natively.** Every other tool stays behind
   `search` and `call`.
+- **A tool only the page calls** declares `visibility: ["app"]` beside its
+  `resourceUri`. `/mcp` lists it natively with that visibility, so the MCP Apps
+  host keeps it from the model and lets the page call it; `search`, `describe`
+  and `call` leave it out.
+- **The page calls back by `<app slug>.<tool>`,** the name `/mcp` lists. `/mcp`
+  serves every app on one connection and a page's `tools/call` does not say
+  which app's page sent it, so a bare tool name is not resolved to an app. A
+  page that must not know its slug reads the name of the tool that opened it
+  from `hostContext.toolInfo.tool.name` in the host's `ui/initialize` answer
+  and keeps everything before the tool's own name; the specification lets a
+  host leave `toolInfo` out.
 
 <!-- sample: samples/mcp-app.ts#mcp-app -->
 

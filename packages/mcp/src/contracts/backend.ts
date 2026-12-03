@@ -30,9 +30,14 @@ import type {
 } from "@executor-js/sdk/core";
 import type { ElicitationHandler, ElicitationResponse } from "apps/contracts";
 import { Context, type Effect } from "effect";
+import type { McpCallAudience } from "./mcp-apps.ts";
 
 export interface PerTool {
   readonly perTool?: true | undefined;
+}
+
+export interface AppOnly {
+  readonly appOnly?: true | undefined;
 }
 
 export interface SkillsUnavailable {
@@ -173,6 +178,7 @@ export interface McpCall {
   readonly caller: string;
   readonly approval: McpApprovalMode;
   readonly origin: McpCallOrigin;
+  readonly audience: McpCallAudience;
   readonly path: string;
   readonly stopping: () => boolean;
   readonly insist: (requestId: string) => void;

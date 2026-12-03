@@ -7,6 +7,7 @@ import {
 } from "../contracts/host-api.ts";
 import { McpClient, McpClientError, McpProtocol } from "effect/ai";
 import { FetchHttpClient } from "effect/http";
+import { executorClientExtensions, visibleToModel } from "@executor-js/mcp";
 import { SqlClient } from "effect/sql";
 import {
   AppId,
@@ -161,9 +162,9 @@ const recordOf = (value: unknown): Record<string, unknown> | undefined =>
     ? (value as Record<string, unknown>)
     : undefined;
 
-const withCallParams = (
+const rewritten = (
   init: RequestInit | undefined,
-  extra: Readonly<Record<string, unknown>>,
+  change: (message: Record<string, unknown>) => Record<string, unknown> | undefined,
 ): RequestInit | undefined => {
   const body = init?.body;
   const text =
@@ -173,19 +174,25 @@ const withCallParams = (
         ? new TextDecoder().decode(body)
         : undefined;
   if (text === undefined) return init;
-  const message = recordOf(JSON.parse(text));
-  if (message?.method !== "tools/call") return init;
-  const params = recordOf(message.params) ?? {};
-  const meta = recordOf(params._meta) ?? {};
-  const extraMeta = recordOf(extra._meta) ?? {};
-  const merged: Record<string, unknown> = { ...meta };
-  for (const [key, value] of Object.entries(extraMeta))
-    merged[key] = { ...recordOf(meta[key]), ...recordOf(value) };
-  return {
-    ...init,
-    body: JSON.stringify({ ...message, params: { ...params, ...extra, _meta: merged } }),
-  };
+  const message = recordOf(parsedJson(text));
+  const changed = message === undefined ? undefined : change(message);
+  return changed === undefined ? init : { ...init, body: JSON.stringify(changed) };
 };
+
+const withCallParams = (
+  init: RequestInit | undefined,
+  extra: Readonly<Record<string, unknown>>,
+): RequestInit | undefined =>
+  rewritten(init, (message) => {
+    if (message.method !== "tools/call") return undefined;
+    const params = recordOf(message.params) ?? {};
+    const meta = recordOf(params._meta) ?? {};
+    const extraMeta = recordOf(extra._meta) ?? {};
+    const merged: Record<string, unknown> = { ...meta };
+    for (const [key, value] of Object.entries(extraMeta))
+      merged[key] = { ...recordOf(meta[key]), ...recordOf(value) };
+    return { ...message, params: { ...params, ...extra, _meta: merged } };
+  });
 
 const withExtra =
   (
@@ -194,6 +201,34 @@ const withExtra =
   ): typeof globalThis.fetch =>
   (input, init) =>
     send(input, withCallParams(init, extra));
+
+const CLIENT_CAPABILITIES = "io.modelcontextprotocol/clientCapabilities";
+
+const withExecutorExtensions =
+  (send: typeof globalThis.fetch): typeof globalThis.fetch =>
+  (input, init) =>
+    send(
+      input,
+      rewritten(init, (message) => {
+        if (typeof message.method !== "string") return undefined;
+        const params = recordOf(message.params) ?? {};
+        const meta = recordOf(params._meta) ?? {};
+        const capabilities = recordOf(meta[CLIENT_CAPABILITIES]) ?? {};
+        return {
+          ...message,
+          params: {
+            ...params,
+            _meta: {
+              ...meta,
+              [CLIENT_CAPABILITIES]: {
+                ...capabilities,
+                extensions: { ...recordOf(capabilities.extensions), ...executorClientExtensions },
+              },
+            },
+          },
+        };
+      }),
+    );
 
 const MCP_PENDING_TEXT_LIMIT = 4 * 1024 * 1024;
 
@@ -770,7 +805,7 @@ export const makeControlPlane = (options: {
               Layer.provide(
                 Layer.succeed(
                   FetchHttpClient.Fetch,
-                  extra === undefined ? watched : withExtra(watched, extra),
+                  withExecutorExtensions(extra === undefined ? watched : withExtra(watched, extra)),
                 ),
               ),
             ),
@@ -1012,12 +1047,14 @@ export const makeControlPlane = (options: {
         },
         {
           catalog: { version: row.id, accounts: noAccounts },
-          items: tools.map((tool) => ({
-            ...tool,
-            name: ToolName.make(tool.name),
-            app: AppId.make(row.app),
-            version: row.id,
-          })),
+          items: tools
+            .filter((tool) => visibleToModel(tool.ui))
+            .map((tool) => ({
+              ...tool,
+              name: ToolName.make(tool.name),
+              app: AppId.make(row.app),
+              version: row.id,
+            })),
           routers: [],
         },
       ).pipe(
@@ -1736,12 +1773,14 @@ export const makeControlPlane = (options: {
           },
           {
             catalog: { version: VersionId.make(deployment.id), accounts: noAccounts },
-            items: tools.map((tool) => ({
-              ...tool,
-              name: ToolName.make(tool.name),
-              app: AppId.make(deployment.app),
-              version: VersionId.make(deployment.id),
-            })),
+            items: tools
+              .filter((tool) => visibleToModel(tool.ui))
+              .map((tool) => ({
+                ...tool,
+                name: ToolName.make(tool.name),
+                app: AppId.make(deployment.app),
+                version: VersionId.make(deployment.id),
+              })),
             routers: [],
           },
         ).pipe(

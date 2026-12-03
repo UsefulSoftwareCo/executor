@@ -3,8 +3,7 @@ import { McpSchema, McpServer } from "effect/ai";
 import { HttpServerRequest } from "effect/http";
 import type { NativeApp, NativeApps, NativeTool } from "../contracts/backend.ts";
 import type { McpExecutionResult } from "../contracts/execute.ts";
-
-export const MCP_APP_MIME_TYPE = "text/html;profile=mcp-app";
+import { MCP_APP_MIME_TYPE } from "../contracts/mcp-apps.ts";
 
 export const NATIVE_RESULT_META = "io.executor/result";
 
@@ -25,6 +24,7 @@ const pageOf = (uri: string): { readonly slug: string; readonly uri: string } | 
 const JsonObject = Schema.Record(Schema.String, Schema.Unknown);
 const isJsonObject = Schema.is(JsonObject);
 const isJson = Schema.is(Schema.Json);
+const decodeCallResult = Schema.decodeUnknownOption(McpSchema.CallToolResult);
 
 export const nativeResult = (result: McpExecutionResult): McpSchema.CallToolResult => {
   const executor = new McpSchema.CallToolResult({
@@ -46,14 +46,25 @@ export const nativeResult = (result: McpExecutionResult): McpSchema.CallToolResu
   const inner = wrapped ? value["value"] : value;
   const other = wrapped && Array.isArray(value["content"]) ? value["content"] : [];
   const meta = wrapped && isJsonObject(value["_meta"]) ? value["_meta"] : undefined;
-  return new McpSchema.CallToolResult({
+  const decoded = decodeCallResult({
     content: [
       { type: "text", text: typeof inner === "string" ? inner : JSON.stringify(inner) },
-      ...(other as ReadonlyArray<McpSchema.CallToolResult["content"][number]>),
+      ...other,
     ],
     ...(isJsonObject(inner) ? { structuredContent: inner } : {}),
     ...(meta === undefined ? {} : { _meta: meta }),
   });
+  return Option.isSome(decoded)
+    ? decoded.value
+    : new McpSchema.CallToolResult({
+        content: [
+          {
+            type: "text",
+            text: "The tool answered with a content block that is not MCP content, so its result cannot be shown.",
+          },
+        ],
+        isError: true,
+      });
 };
 
 export const makeNativeApps = <E extends Error>(options: {

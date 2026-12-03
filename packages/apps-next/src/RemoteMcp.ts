@@ -65,8 +65,17 @@ export type RemoteHttp =
 export interface Options<R = never> extends Parts.PartOptions<R> {
   /**
    * The first segment of every tool's name: `linear` lists `linear.create_issue`. Leave it
-   * out to pass the remote server's names through unchanged, so an MCP App's page can call
-   * back by its own names. One server may have one part without a prefix.
+   * out to pass the remote server's names through unchanged in this app's own MCP server, so
+   * an MCP App's page talking to that server calls back by its own names. One server may have
+   * one part without a prefix.
+   *
+   * Executor's `/mcp` serves every app on one connection and names each tool
+   * `<app slug>.<name>` (`<app slug>.<prefix>.<name>` with a prefix). It does not resolve a
+   * bare name a page calls back by: a page's `tools/call` does not say which app's page sent
+   * it, so a bare name would reach whichever app has a tool of that name, another app's when
+   * the page's own app has none, and a different one after an install. Through `/mcp` a page
+   * calls back by the full name; a remote page written for its own server's names shows its
+   * results there, and its calls back by a bare name fail as an unknown tool.
    */
   readonly prefix?: string | undefined;
   /** The remote server's MCP endpoint, which speaks the 2025-11-25 revision. */
@@ -713,6 +722,17 @@ const fromTemplate = (template: string, uri: string) => {
   return new RegExp(`^${pattern}$`, "u").test(uri);
 };
 
+/**
+ * Whether a listed tool must run as a task, which a plain `tools/call` cannot do: Effect's client
+ * leaves such a tool out of its listing, and a listing by hand leaves it out too.
+ */
+const requiresTask = (tool: unknown) =>
+  Predicate.isReadonlyObject(tool) &&
+  Predicate.hasProperty(tool, "execution") &&
+  Predicate.isReadonlyObject(tool.execution) &&
+  Predicate.hasProperty(tool.execution, "taskSupport") &&
+  tool.execution.taskSupport === "required";
+
 const ListedPage = Schema.Struct({
   tools: Schema.Array(Schema.Unknown),
   nextCursor: Schema.optional(Schema.String),
@@ -1152,16 +1172,35 @@ export const proxy = <R = never>(
             `RemoteMcp.proxy: the part under ${label} provides ${unused.join(", ")}, which no tool it lists takes`,
           );
     });
+  /**
+   * The remote server's tools as a caller who declared `capabilities` sees them, which Effect's
+   * client cannot ask for: it declares only the extensions it implements. Like Effect's client,
+   * it leaves out a tool that must run as a task (`execution.taskSupport: "required"`), which a
+   * plain call cannot run, and keeps the remote server's instructions from a discovery of its own.
+   */
   const listedThrough = (capabilities: CallerCapabilities) =>
-    scanned(
-      "tools/list",
-      (cursor) =>
-        exchanged("tools/list", cursor === undefined ? {} : { cursor }, capabilities).pipe(
-          Effect.flatMap(Schema.decodeUnknownEffect(ListedPage)),
-          Effect.map((page) => ({ items: page.tools, next: page.nextCursor })),
-        ),
-      Schema.decodeUnknownEffect(McpSchema.Tool),
-    );
+    Effect.gen(function* () {
+      const store = yield* KeyValueStore.KeyValueStore;
+      const key = yield* Effect.option(instructionsKey);
+      const tools = scanned(
+        "tools/list",
+        (cursor) =>
+          exchanged("tools/list", cursor === undefined ? {} : { cursor }, capabilities).pipe(
+            Effect.flatMap(Schema.decodeUnknownEffect(ListedPage)),
+            Effect.map((page) => ({
+              items: page.tools.filter((tool) => !requiresTask(tool)),
+              next: page.nextCursor,
+            })),
+          ),
+        Schema.decodeUnknownEffect(McpSchema.Tool),
+      );
+      if (Option.isNone(key)) return yield* tools;
+      const [listed] = yield* Effect.all(
+        [tools, connected("server/discover", (client) => keepInstructions(store, key, client))],
+        { concurrency: 2 },
+      );
+      return listed;
+    });
   const remoteTools = Effect.flatMap(callerCapabilities, (capabilities) =>
     capabilities.extensions === undefined ? listedKeeping : listedThrough(capabilities),
   );

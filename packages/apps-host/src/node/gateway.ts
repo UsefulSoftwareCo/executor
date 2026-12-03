@@ -19,15 +19,18 @@ import {
   type CallPins,
 } from "../contracts/host-api.ts";
 import {
+  type AppOnly,
   CurrentMcpCall,
   defaultMcpRuntimeLimits,
   ElicitationRequestId,
+  executorClientCapabilities,
   failureReference,
   type LostQuestion,
   type McpBackend,
   type McpCallOrigin,
   type PerTool,
   type SkillsUnavailable,
+  visibleToModel,
 } from "@executor-js/mcp";
 import {
   AppEvaluationFailed,
@@ -104,7 +107,7 @@ import type {
 import { appListOf, appsHostPlane } from "./executor.ts";
 import { servedSkills } from "./served-skills.ts";
 
-const toolOf = (deployment: ActiveDeployment, tool: McpTool): Tool & PerTool => ({
+const toolOf = (deployment: ActiveDeployment, tool: McpTool): Tool & PerTool & AppOnly => ({
   name: ToolName.make(tool.name),
   description: tool.description,
   inputSchema: tool.inputSchema,
@@ -114,6 +117,7 @@ const toolOf = (deployment: ActiveDeployment, tool: McpTool): Tool & PerTool => 
   app: AppId.make(deployment.app),
   version: VersionId.make(deployment.id),
   ...(tool.perTool === true ? { perTool: true as const } : {}),
+  ...(visibleToModel(tool.ui) ? {} : { appOnly: true as const }),
 });
 
 const toolsSkill = (instructions: string): StoredSkill => ({
@@ -162,25 +166,41 @@ const asJson = (value: unknown): unknown =>
         ? Object.fromEntries(Object.entries(value).map(([key, field]) => [key, asJson(field)]))
         : value;
 
+const objectOf = (value: unknown): Record<string, unknown> | undefined =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : undefined;
+
+const readJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
+const parseJson = (text: string): unknown => Option.getOrUndefined(readJson(text));
+
 const callValue = (result: {
   readonly structuredContent?: unknown;
   readonly content: ReadonlyArray<unknown>;
   readonly _meta?: unknown;
 }) => {
-  const isText = (part: unknown) =>
-    typeof part === "object" && part !== null && "type" in part && part.type === "text";
-  const texts = result.content.flatMap((part) =>
-    isText(part) && typeof (part as { readonly text?: unknown }).text === "string"
-      ? [(part as { readonly text: string }).text]
-      : [],
-  );
-  const value =
-    result.structuredContent !== undefined
-      ? result.structuredContent
-      : texts.length === 1
-        ? texts[0]
-        : texts;
-  const other = result.content.filter((part) => !isText(part)).map(asJson);
+  const textOf = (part: unknown) => {
+    const block = objectOf(part);
+    return block?.type === "text" && typeof block.text === "string" ? block.text : undefined;
+  };
+  const texts = result.content.flatMap((part) => {
+    const text = textOf(part);
+    return text === undefined ? [] : [text];
+  });
+  const structured = result.structuredContent;
+  const written = structured === undefined ? undefined : JSON.stringify(structured);
+  const repeatsStructured = (text: string) => {
+    if (text === written) return true;
+    const parsed = readJson(text);
+    return Option.isSome(parsed) && JSON.stringify(parsed.value) === written;
+  };
+  const value = structured !== undefined ? structured : texts.length === 1 ? texts[0] : texts;
+  const other = result.content
+    .filter((part) => {
+      const text = textOf(part);
+      return text === undefined || (structured !== undefined && !repeatsStructured(text));
+    })
+    .map(asJson);
   const meta = Object.fromEntries(
     Object.entries(
       typeof result._meta === "object" && result._meta !== null ? result._meta : {},
@@ -221,14 +241,6 @@ type McpCallResult = {
   readonly _meta?: unknown;
   readonly isError?: boolean | undefined;
 };
-
-const objectOf = (value: unknown): Record<string, unknown> | undefined =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : undefined;
-
-const readJson = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown));
-const parseJson = (text: string): unknown => Option.getOrUndefined(readJson(text));
 
 type Form = Parameters<NonNullable<ToolInvocationOptions["elicitation"]>>[0];
 
@@ -607,7 +619,7 @@ export const appsHostBackend = <E extends Error>(
                 ...params,
                 _meta: {
                   "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-                  "io.modelcontextprotocol/clientCapabilities": {},
+                  "io.modelcontextprotocol/clientCapabilities": executorClientCapabilities,
                 },
               },
             }),
@@ -1174,6 +1186,15 @@ export const appsHostBackend = <E extends Error>(
         memberTool ?? found ?? (relisted === undefined ? undefined : yield* listed(relisted));
       if (tool === undefined)
         return yield* new ToolNotFound({ app: input.app, version, tool: input.tool });
+      const resuming = yield* ResumingQuestion;
+      const mcpCall = yield* CurrentMcpCall;
+      if (
+        !visibleToModel(tool.ui) &&
+        !approved &&
+        resuming === undefined &&
+        mcpCall?.audience !== "app"
+      )
+        return yield* new ToolNotFound({ app: input.app, version, tool: input.tool });
       yield* plane.freshenLater(input.app, deployment);
       if (options.authorizeCall !== undefined)
         yield* options.authorizeCall(input.app, {
@@ -1182,7 +1203,6 @@ export const appsHostBackend = <E extends Error>(
         });
       const identity = yield* options.caller;
       const pins = options.pins === undefined ? undefined : yield* options.pins(input.app);
-      const resuming = yield* ResumingQuestion;
       const asked =
         !approved && resuming === undefined && tool.approval === "per-call"
           ? yield* approvalOf(deployment, tool.name, input.input ?? {}, identity, via)
@@ -1191,7 +1211,6 @@ export const appsHostBackend = <E extends Error>(
       const revision = approved
         ? (approvedRevision ?? undefined)
         : (asked?.revision ?? tool.revision);
-      const mcpCall = yield* CurrentMcpCall;
       const ask =
         decided === "ask"
           ? true
@@ -1857,7 +1876,7 @@ export const appsHostBackend = <E extends Error>(
                   uri,
                   _meta: {
                     "io.modelcontextprotocol/protocolVersion": "2026-07-28",
-                    "io.modelcontextprotocol/clientCapabilities": {},
+                    "io.modelcontextprotocol/clientCapabilities": executorClientCapabilities,
                   },
                 },
               }),
