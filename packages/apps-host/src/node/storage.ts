@@ -630,7 +630,6 @@ export const ActiveDeployment = Schema.Struct({
   owner: Schema.String,
   build: Schema.String,
   source_commit: Schema.NullOr(Schema.String),
-  tools: Schema.Array(McpTool),
   instructions: Schema.NullOr(Schema.String),
   unavailable: Schema.NullOr(Schema.Array(UnavailablePart)),
   skills: Schema.Array(StoredSkill),
@@ -674,7 +673,7 @@ export const readActiveIds = (apps: ReadonlyArray<string> | "all") =>
 export const readActive = (apps: ReadonlyArray<string> | "all") =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const rows = yield* sql`select d.app, d.id, d.owner, d.build, d.source_commit, d.tools,
+    const rows = yield* sql`select d.app, d.id, d.owner, d.build, d.source_commit,
         d.instructions, d.unavailable, d.skills, d.mcp_path,
         coalesce(d.description -> 'publicPaths', '[]'::jsonb) as public_paths, d.created_at,
         d.tools_ttl_ms, d.listed_at, d.refreshed_at, d.needs_setup, d.description,
@@ -687,7 +686,6 @@ export const readActive = (apps: ReadonlyArray<string> | "all") =>
     return yield* decodeActive(
       rows.map((row) => ({
         ...row,
-        tools: parsed(row.tools),
         unavailable: row.unavailable === null ? null : parsed(row.unavailable),
         skills: parsed(row.skills),
         public_paths: parsed(row.public_paths),
@@ -712,6 +710,50 @@ export const readActive = (apps: ReadonlyArray<string> | "all") =>
         deploying: row.deploying === true || row.deploying === "t",
       })),
     );
+  });
+
+const decodeTools = Schema.decodeUnknownEffect(Schema.Array(McpTool));
+const decodeTool = Schema.decodeUnknownEffect(Schema.NullOr(McpTool));
+
+export const readListedTools = (deployment: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql`select d.tools from apps_host_deployments d
+      where d.id = ${deployment}`;
+    const row = rows[0];
+    return row === undefined ? [] : yield* decodeTools(parsed(row.tools));
+  });
+
+export const readListedTool = (deployment: string, name: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql`select jsonb_path_query_first(d.tools, '$[*] ? (@.name == $name)',
+        jsonb_build_object('name', ${name}::text)) as tool
+      from apps_host_deployments d where d.id = ${deployment}`;
+    const tool = rows[0]?.tool;
+    return tool === undefined || tool === null
+      ? undefined
+      : ((yield* decodeTool(parsed(tool))) ?? undefined);
+  });
+
+const PageTools = Schema.Struct({
+  app: Schema.String,
+  deployment: Schema.String,
+  tools: Schema.Array(McpTool),
+});
+export type PageTools = typeof PageTools.Type;
+const decodePageTools = Schema.decodeUnknownEffect(Schema.Array(PageTools));
+
+export const readPageTools = (apps: ReadonlyArray<string> | "all") =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql`select a.app, d.id as deployment,
+        jsonb_path_query_array(d.tools, '$[*] ? (exists(@.ui))') as tools
+      from apps_host_active a join apps_host_deployments d on d.id = a.deployment
+      join executor_apps e on e.id = a.app and e.active_deployment is null
+      where jsonb_path_exists(d.tools, '$[*] ? (exists(@.ui))')
+        and ${apps === "all" ? sql`true` : apps.length === 0 ? sql`false` : sql`a.app in ${sql.in(apps)}`}`;
+    return yield* decodePageTools(rows.map((row) => ({ ...row, tools: parsed(row.tools) })));
   });
 
 export const recordPending = (row: {

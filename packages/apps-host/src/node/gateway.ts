@@ -20,6 +20,7 @@ import {
 } from "../contracts/host-api.ts";
 import {
   CurrentMcpCall,
+  defaultMcpRuntimeLimits,
   ElicitationRequestId,
   failureReference,
   type LostQuestion,
@@ -379,7 +380,7 @@ export const newFormatApproval = (executor: Executor, requestId: string) =>
     if (stored === undefined) return undefined;
     const deployment = yield* plane.active(stored.app);
     if (deployment === undefined || deployment.id !== stored.deployment) return undefined;
-    const tool = deployment.tools.find((candidate) => candidate.name === stored.tool) ?? {
+    const tool = (yield* plane.tool(deployment, stored.tool)) ?? {
       name: stored.tool,
       readOnly: false,
     };
@@ -723,12 +724,12 @@ export const appsHostBackend = <E extends Error>(
   > =>
     deployment.per_member
       ? Effect.flatMap(options.caller, (caller) => plane.memberList(deployment, caller))
-      : Effect.succeed({
-          tools: deployment.tools,
-          listing: deployment.id as unknown as ToolSearchListing,
-          digest: undefined,
-          unavailable: deployment.unavailable,
-        });
+      : Effect.map(plane.tools(deployment), (tools) => ({ tools, ...sharedListing(deployment) }));
+  const sharedListing = (deployment: ActiveDeployment) => ({
+    listing: deployment.id as unknown as ToolSearchListing,
+    digest: undefined,
+    unavailable: deployment.unavailable,
+  });
   const appSummary = (app: Pick<App, "id" | "name" | "slug">) => ({
     id: app.id,
     name: app.name,
@@ -1148,10 +1149,10 @@ export const appsHostBackend = <E extends Error>(
             approval: "per-call",
           })
         : undefined;
-      const listed = (candidate: ActiveDeployment) =>
-        candidate.tools.find((entry) => entry.name === input.tool);
+      const listed = (candidate: ActiveDeployment) => plane.tool(candidate, input.tool);
+      const found = memberTool === undefined ? yield* listed(deployment) : undefined;
       const relisted =
-        memberTool === undefined && listed(deployment) === undefined
+        memberTool === undefined && found === undefined
           ? yield* plane.relist(input.app).pipe(
               Effect.timeout("10 seconds"),
               Effect.catch((failure) =>
@@ -1170,7 +1171,7 @@ export const appsHostBackend = <E extends Error>(
           : undefined;
       if (relisted !== undefined) (yield* lookups).delete(input.app);
       const tool =
-        memberTool ?? listed(deployment) ?? (relisted === undefined ? undefined : listed(relisted));
+        memberTool ?? found ?? (relisted === undefined ? undefined : yield* listed(relisted));
       if (tool === undefined)
         return yield* new ToolNotFound({ app: input.app, version, tool: input.tool });
       yield* plane.freshenLater(input.app, deployment);
@@ -1393,8 +1394,11 @@ export const appsHostBackend = <E extends Error>(
     listAccounts: () => Effect.succeed({}),
     listTools: (input) =>
       Effect.gen(function* () {
-        const deployment = yield* freshened(input.app, "5 seconds");
-        if (deployment === undefined) return yield* new StorageError();
+        const found = yield* active(input.app);
+        if (found === undefined) return yield* new StorageError();
+        const stored = found.listed_at !== null && found.needs_setup === null;
+        const deployment = stored ? found : ((yield* freshened(input.app, "5 seconds")) ?? found);
+        if (stored) yield* plane.freshenLater(input.app, deployment);
         if (deployment.deploying) return yield* notServingFailure(deployment, deployingState);
         if (deployment.needs_setup !== null)
           return yield* notServingFailure(deployment, deployment.needs_setup);
@@ -1425,26 +1429,29 @@ export const appsHostBackend = <E extends Error>(
         if (deployment.needs_setup !== null)
           return yield* notServingFailure(deployment, deployment.needs_setup);
         yield* plane.freshenLater(input.app, deployment);
-        const listed = yield* toolsFor(deployment).pipe(
-          Effect.catch((error) =>
-            Effect.fail(
-              error instanceof MemberListTooLarge
-                ? tooLarge(deployment, error)
-                : deployment.per_member && error instanceof ListingFailed
-                  ? listFailed(deployment, error)
-                  : error,
-            ),
-          ),
-        );
+        const member = deployment.per_member
+          ? yield* toolsFor(deployment).pipe(
+              Effect.catch((error) =>
+                Effect.fail(
+                  error instanceof MemberListTooLarge
+                    ? tooLarge(deployment, error)
+                    : error instanceof ListingFailed
+                      ? listFailed(deployment, error)
+                      : error,
+                ),
+              ),
+            )
+          : undefined;
+        const listed = member ?? sharedListing(deployment);
         return {
           listing: listed.listing,
           target: listed.digest,
           version: VersionId.make(deployment.id),
           accounts: noAccounts,
           routers: [],
-          ...(listed.listedTotal === undefined || listed.listedTotal === null
+          ...(member?.listedTotal === undefined || member.listedTotal === null
             ? {}
-            : { partialList: { listed: listed.listedTotal, held: listed.tools.length } }),
+            : { partialList: { listed: member.listedTotal, held: member.tools.length } }),
           ...(listed.unavailable === undefined || listed.unavailable === null
             ? {}
             : { unavailableParts: listed.unavailable }),
@@ -1701,7 +1708,9 @@ export const appsHostBackend = <E extends Error>(
     const slugs = new Map(
       apps.flatMap((app) => (usable.has(app.id) ? [[app.id as string, app.slug as string]] : [])),
     );
-    const deployments = yield* plane.activeFor([...slugs.keys()]);
+    const deployments = yield* plane.pageTools(
+      active.flatMap((row) => (slugs.has(row.app) ? [row.app] : [])),
+    );
     return deployments.flatMap((deployment) => {
       const slug = slugs.get(deployment.app);
       const tools = deployment.tools.flatMap((tool) =>
@@ -1721,7 +1730,15 @@ export const appsHostBackend = <E extends Error>(
       );
       return slug === undefined || tools.length === 0
         ? []
-        : [{ app: deployment.app, id: deployment.app, slug, version: deployment.id, tools }];
+        : [
+            {
+              app: deployment.app,
+              id: deployment.app,
+              slug,
+              version: deployment.deployment,
+              tools,
+            },
+          ];
     });
   });
   const isHosted = (app: string) => Effect.map(active(app), (row) => row !== undefined);
@@ -1797,17 +1814,21 @@ export const appsHostBackend = <E extends Error>(
     nativeApps: {
       declared: nativeDeclared,
       visible: Effect.gen(function* () {
-        const names = new Set<string>();
-        for (const app of yield* nativeDeclared) {
-          const listed = yield* restricted
-            .listTools({ app: AppId.make(app.id) })
-            .pipe(Effect.option);
-          if (listed._tag === "None") continue;
-          const pageBearing = new Set(app.tools.map((tool) => tool.name));
-          for (const tool of listed.value.items)
-            if (pageBearing.has(tool.name)) names.add(`${app.slug}.${tool.name}`);
-        }
-        return names as ReadonlySet<string>;
+        const listed = yield* Effect.forEach(
+          yield* nativeDeclared,
+          (app) =>
+            restricted.listTools({ app: AppId.make(app.id) }).pipe(
+              Effect.map((found) => {
+                const pageBearing = new Set(app.tools.map((tool) => tool.name));
+                return found.items.flatMap((tool) =>
+                  pageBearing.has(tool.name) ? [`${app.slug}.${tool.name}`] : [],
+                );
+              }),
+              Effect.orElseSucceed((): ReadonlyArray<string> => []),
+            ),
+          { concurrency: defaultMcpRuntimeLimits.discoveryConcurrency },
+        );
+        return new Set(listed.flat()) as ReadonlySet<string>;
       }),
       readPage: ({ slug, uri }) =>
         Effect.gen(function* () {
@@ -2021,14 +2042,17 @@ export const appsHostBackend = <E extends Error>(
               const forbidden = () => new ElicitationFailed({ reason: "forbidden" });
               if (options.admit !== undefined)
                 yield* options.admit(input.app).pipe(Effect.mapError(forbidden));
-              if (options.authorizeCall !== undefined)
+              if (options.authorizeCall !== undefined) {
+                const tool = yield* plane
+                  .tool(deployment, input.tool)
+                  .pipe(Effect.mapError(forbidden));
                 yield* options
                   .authorizeCall(input.app, {
                     name: ToolName.make(input.tool),
-                    readOnly:
-                      deployment.tools.find((tool) => tool.name === input.tool)?.readOnly ?? false,
+                    readOnly: tool?.readOnly ?? false,
                   })
                   .pipe(Effect.mapError(forbidden));
+              }
             }),
         ),
       ),

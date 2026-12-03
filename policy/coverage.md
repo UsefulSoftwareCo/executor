@@ -17,14 +17,14 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `apps`          | 56        | 5    | 44           | 0         | 7       |
 | `publishing`    | 15        | 0    | 8            | 0         | 7       |
 | `accounts`      | 39        | 0    | 29           | 0         | 10      |
-| `tools`         | 27        | 0    | 26           | 0         | 1       |
+| `tools`         | 27        | 1    | 25           | 0         | 1       |
 | `skills`        | 11        | 1    | 9            | 0         | 1       |
 | `automation`    | 25        | 0    | 22           | 0         | 3       |
 | `approvals`     | 13        | 0    | 11           | 0         | 2       |
 | `connections`   | 21        | 0    | 16           | 0         | 5       |
 | `activity`      | 7         | 0    | 6            | 0         | 1       |
 | `desktop`       | 33        | 0    | 0            | 0         | 33      |
-| all             | 357       | 7    | 240          | 0         | 110     |
+| all             | 357       | 8    | 239          | 0         | 110     |
 
 ## Entrypoints
 
@@ -32,16 +32,16 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | ---------------- | ----------- | ---- | ------------ | --------- | ------- |
 | `cli`            | 39          | 0    | 38           | 0         | 1       |
 | `http cloud`     | 234         | 123  | 28           | 6         | 77      |
-| `http local`     | 251         | 95   | 115          | 0         | 41      |
+| `http local`     | 251         | 96   | 114          | 0         | 41      |
 | `http self-host` | 168         | 123  | 18           | 2         | 25      |
 | `ipc`            | 10          | 0    | 0            | 0         | 10      |
-| `mcp`            | 6           | 1    | 5            | 0         | 0       |
+| `mcp`            | 6           | 2    | 4            | 0         | 0       |
 | `web cloud`      | 36          | 0    | 33           | 0         | 3       |
 | `web docs`       | 105         | 0    | 0            | 0         | 105     |
 | `web local`      | 18          | 0    | 17           | 0         | 1       |
 | `web marketing`  | 19          | 0    | 0            | 0         | 19      |
 | `web self-host`  | 32          | 0    | 29           | 0         | 3       |
-| all              | 918         | 342  | 283          | 8         | 285     |
+| all              | 918         | 344  | 281          | 8         | 285     |
 
 ## Invariants
 
@@ -551,7 +551,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `tools.executor-app/connection-link` (works; mcp): journey `executor-app.connection-link-mcp (mcp)`
 - `tools.executor-app/send-feedback` (works; mcp): neither
 - `tools.executor-app/feedback-disabled` (refuses; mcp): journey `executor-app.feedback-off (mcp)`
-- `tools.find-and-call/search-by-words` (works; cli, mcp): journey `find-and-call.search-cli (cli)`, `find-and-call.search-mcp (mcp)`
+- `tools.find-and-call/search-by-words` (works; cli, mcp): journey `find-and-call.search-cli (cli)`, `find-and-call.search-mcp (mcp)`; test `local-tool-search.ranks-by-tool-and-app-words`
 - `tools.find-and-call/search-pages` (works; cli, mcp): journey `find-and-call.search-cli (cli)`, `find-and-call.search-mcp (mcp)`
 - `tools.find-and-call/describe` (works; cli, mcp): journey `find-and-call.describe-cli (cli)`, `find-and-call.describe-mcp (mcp)`
 - `tools.find-and-call/describe-unknown-path` (refuses; cli, mcp): journey `find-and-call.describe-cli (cli)`, `find-and-call.describe-mcp (mcp)`
@@ -1021,7 +1021,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `http local GET /api/apps/:app/workspace/display`: feature journey `api-apps.commit-cloud`, `api-apps.commit-local`, `api-apps.commit-self-host`, `cli-sign-in.clone-cloud`, `cli-sign-in.clone-self-host`, `hosted-app.source-cloud`, `hosted-app.source-self-host`, `source.cli-files`, `source.cli-history`, `source.commit`, `source.out`, `source.stale-commit`, `source.web-files`, `source.web-history`
 - `http local GET /api/desktop/oauth-returns`: feature journey `api-connect.oauth-cloud`, `api-connect.oauth-local`, `api-connect.oauth-self-host`, `connect-oauth.cancelled`, `connect-oauth.ended`, `connect-oauth.sign-in`, `hosted-account-link.other-user-cloud`, `hosted-account-link.other-user-self-host`, `hosted-connect-oauth.cancelled-cloud`, `hosted-connect-oauth.cancelled-self-host`, `hosted-connect-oauth.details-cloud`, `hosted-connect-oauth.details-self-host`, `hosted-connect-oauth.ended-cloud`, `hosted-connect-oauth.ended-self-host`, `hosted-oauth.sign-in-cloud`, `hosted-oauth.sign-in-self-host`
 - `http local GET /api/framework/describe`: feature journey `api-apps.create-cloud`, `api-apps.create-local`, `api-apps.create-self-host`, `create-app.cli`, `create-app.web`, `hosted-manage-app.prompt-cloud`, `hosted-manage-app.prompt-self-host`
-- `http local GET /api/framework/release`: feature journey `api-apps.create-cloud`, `api-apps.create-local`, `api-apps.create-self-host`, `create-app.cli`, `create-app.web`, `hosted-manage-app.prompt-cloud`, `hosted-manage-app.prompt-self-host`
+- `http local GET /api/framework/release`: feature journey `api-apps.create-cloud`, `api-apps.create-local`, `api-apps.create-self-host`, `create-app.cli`, `create-app.web`, `hosted-manage-app.prompt-cloud`, `hosted-manage-app.prompt-self-host`; test `local-tool-search.ranks-by-tool-and-app-words`
 - `http local GET /api/framework/search`: feature journey `api-apps.create-cloud`, `api-apps.create-local`, `api-apps.create-self-host`, `create-app.cli`, `create-app.web`, `hosted-manage-app.prompt-cloud`, `hosted-manage-app.prompt-self-host`
 - `http local GET /api/oauth/callback`: feature journey `api-connect.oauth-cloud`, `api-connect.oauth-local`, `api-connect.oauth-self-host`, `connect-oauth.cancelled`, `connect-oauth.ended`, `connect-oauth.sign-in`, `hosted-account-link.other-user-cloud`, `hosted-account-link.other-user-self-host`, `hosted-connect-oauth.cancelled-cloud`, `hosted-connect-oauth.cancelled-self-host`, `hosted-connect-oauth.details-cloud`, `hosted-connect-oauth.details-self-host`, `hosted-connect-oauth.ended-cloud`, `hosted-connect-oauth.ended-self-host`, `hosted-oauth.sign-in-cloud`, `hosted-oauth.sign-in-self-host`
 - `http local GET /app-auth`: feature journey `api-runtime.data-cloud`, `api-runtime.data-local`, `api-runtime.data-self-host`
@@ -1212,7 +1212,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `http local POST /v1/apps/:app/workflow-runs`: feature journey `api-runtime.workflows-cloud`, `api-runtime.workflows-local`, `api-runtime.workflows-self-host`, `hosted-workflows.bad-input-cloud`, `hosted-workflows.bad-input-self-host`, `hosted-workflows.none-cloud`, `hosted-workflows.none-self-host`, `hosted-workflows.start-cloud`, `hosted-workflows.start-self-host`, `hosted-workflows.terminate-cloud`, `hosted-workflows.terminate-self-host`, `workflows.invalid-input`, `workflows.none`, `workflows.start`, `workflows.terminate`; test `local-api-generated.declared-responses-only`
 - `http local POST /v1/apps/:app/workflow-runs/:run/terminate`: feature journey `api-runtime.workflows-cloud`, `api-runtime.workflows-local`, `api-runtime.workflows-self-host`, `hosted-workflows.bad-input-cloud`, `hosted-workflows.bad-input-self-host`, `hosted-workflows.none-cloud`, `hosted-workflows.none-self-host`, `hosted-workflows.start-cloud`, `hosted-workflows.start-self-host`, `hosted-workflows.terminate-cloud`, `hosted-workflows.terminate-self-host`, `workflows.invalid-input`, `workflows.none`, `workflows.start`, `workflows.terminate`; test `local-api-generated.declared-responses-only`
 - `http local POST /v1/apps/copies`: feature journey `api-apps.copy-local`, `copy-app.cli`, `copy-app.web`, `copy-app.web-history`, `hosted-manage-app.copy-cloud`, `hosted-manage-app.copy-self-host`; test `local-api-generated.declared-responses-only`
-- `http local POST /v1/apps/deploy`: feature journey `api-apps.deploy-cloud`, `api-apps.deploy-local`, `api-apps.deploy-self-host`, `deploy.cli-failed`, `deploy.cli-files`, `deploy.cli-latest`, `deploy.web-latest`, `hosted-app.deploy-cloud`, `hosted-app.deploy-self-host`, `hosted-manage-app.activate-cloud`, `hosted-manage-app.activate-self-host`; test `local-api-generated.declared-responses-only`
+- `http local POST /v1/apps/deploy`: feature journey `api-apps.deploy-cloud`, `api-apps.deploy-local`, `api-apps.deploy-self-host`, `deploy.cli-failed`, `deploy.cli-files`, `deploy.cli-latest`, `deploy.web-latest`, `hosted-app.deploy-cloud`, `hosted-app.deploy-self-host`, `hosted-manage-app.activate-cloud`, `hosted-manage-app.activate-self-host`; test `local-api-generated.declared-responses-only`, `local-tool-search.ranks-by-tool-and-app-words`
 - `http local POST /v1/feedback`: neither
 - `http local POST /v1/oauth-clients`: feature journey `api-connect.clients-cloud`, `api-connect.clients-local`, `api-connect.clients-self-host`, `hosted-oauth-clients.edit-cloud`, `hosted-oauth-clients.register-cloud`, `hosted-oauth-clients.register-self-host`, `hosted-oauth-clients.who-can-use-cloud`, `hosted-oauth-clients.who-can-use-self-host`; test `local-api-generated.declared-responses-only`
 - `http local POST /v1/publications/removals`: feature journey `api-runtime.publish-cloud`, `cli-sign-in.publish-cloud`, `cli-sign-in.publish-refused-cloud`, `hosted-publish.fix-first`, `hosted-publish.member-cloud`, `hosted-publish.other-scope`, `hosted-publish.publish`; test `local-api-generated.declared-responses-only`
@@ -1418,7 +1418,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `mcp describe`: feature journey `api-runtime.call-cloud`, `api-runtime.call-self-host`, `find-and-call.approval-cli`, `find-and-call.approval-mcp`, `find-and-call.call-cli`, `find-and-call.call-mcp`, `find-and-call.describe-cli`, `find-and-call.describe-mcp`, `find-and-call.search-cli`, `find-and-call.search-mcp`, `find-and-call.unavailable-mcp`
 - `mcp execute`: feature journey `agent-approvals.answer-cli`, `agent-approvals.answer-mcp`, `agent-approvals.browser-approve`, `agent-approvals.browser-approve-mcp`, `agent-approvals.browser-decline`, `agent-approvals.cannot-open`, `agent-approvals.client-confirms`, `agent-approvals.resume-refused-cli`, `agent-approvals.resume-refused-mcp`, `api-runtime.resume-local`, `cli-sign-in.browser-approve-cloud`, `execute.chained-cli`, `execute.chained-mcp`, `execute.error-cli`, `execute.error-mcp`, `execute.limits-cli`, `execute.limits-mcp`, `execute.pause-cli`, `execute.pause-mcp`, `executor-app.connection-link-mcp`, `executor-app.feedback-off`, `executor-app.manage`, `hosted-agent-approvals.approve-cloud`, `hosted-agent-approvals.approve-self-host`, `hosted-agent-approvals.decline-cloud`, `hosted-agent-approvals.decline-self-host`, `hosted-agent-approvals.unknown-cloud`, `hosted-agent-approvals.unknown-self-host`
 - `mcp resume`: feature journey `agent-approvals.answer-cli`, `agent-approvals.answer-mcp`, `agent-approvals.browser-approve`, `agent-approvals.browser-approve-mcp`, `agent-approvals.browser-decline`, `agent-approvals.cannot-open`, `agent-approvals.client-confirms`, `agent-approvals.resume-refused-cli`, `agent-approvals.resume-refused-mcp`, `api-runtime.resume-local`, `cli-sign-in.browser-approve-cloud`, `hosted-agent-approvals.approve-cloud`, `hosted-agent-approvals.approve-self-host`, `hosted-agent-approvals.decline-cloud`, `hosted-agent-approvals.decline-self-host`, `hosted-agent-approvals.unknown-cloud`, `hosted-agent-approvals.unknown-self-host`
-- `mcp search`: feature journey `api-runtime.call-cloud`, `api-runtime.call-self-host`, `executor-app.connection-link-mcp`, `executor-app.feedback-off`, `executor-app.manage`, `find-and-call.approval-cli`, `find-and-call.approval-mcp`, `find-and-call.call-cli`, `find-and-call.call-mcp`, `find-and-call.describe-cli`, `find-and-call.describe-mcp`, `find-and-call.search-cli`, `find-and-call.search-mcp`, `find-and-call.unavailable-mcp`
+- `mcp search`: feature journey `api-runtime.call-cloud`, `api-runtime.call-self-host`, `executor-app.connection-link-mcp`, `executor-app.feedback-off`, `executor-app.manage`, `find-and-call.approval-cli`, `find-and-call.approval-mcp`, `find-and-call.call-cli`, `find-and-call.call-mcp`, `find-and-call.describe-cli`, `find-and-call.describe-mcp`, `find-and-call.search-cli`, `find-and-call.search-mcp`, `find-and-call.unavailable-mcp`; test `local-tool-search.ranks-by-tool-and-app-words`
 - `mcp skills`: feature journey `api-runtime.skills-cloud`, `api-runtime.skills-local`, `api-runtime.skills-self-host`, `hosted-skills.no-version-cloud`, `hosted-skills.no-version-self-host`, `hosted-skills.read-cloud`, `hosted-skills.read-self-host`, `read-skills.cli`, `read-skills.mcp`, `read-skills.web`; test `hosted-mcp.lists-tools-then-skills`, `local-mcp.lists-tools-then-skills`
 
 ### `web cloud`

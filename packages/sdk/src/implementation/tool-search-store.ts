@@ -304,6 +304,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
           return { total: 0, missing: [], items: [], definitions: [] } satisfies RankedPage;
         const { values, permitted } = targets(input.targets);
         const terms = input.terms.join(" ");
+        const listings = [...new Set(input.targets.map((target) => target.listing))];
         const scored =
           input.terms.length === 0
             ? sql`scored as (select ordinal, id, name, signature, 0::float8 as score from scope)`
@@ -311,12 +312,23 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
               stats as materialized (
                 select count(*)::float8 as n, coalesce(nullif(avg(length), 0), 1)::float8 as avgdl
                 from scope),
+              own as materialized (
+                select s.id, string_to_array(s.terms, ' ') as words
+                from executor_tool_search s
+                where s.listing in ${sql.in(listings)}
+                  and string_to_array(s.terms, ' ') && string_to_array(${terms}::text, ' ')),
+              labelled as materialized (
+                select t.ordinal from t
+                where string_to_array(t.labels, ' ') && string_to_array(${terms}::text, ' ')),
               hits as materialized (
                 select scope.ordinal, scope.id, scope.name, scope.signature, scope.length, w.term,
                   count(*)::float8 as tf
-                from scope, unnest(scope.own || scope.labels) as w(term)
-                where (scope.own && string_to_array(${terms}::text, ' ')
-                    or scope.labels && string_to_array(${terms}::text, ' '))
+                from scope
+                join t using (ordinal)
+                left join own using (id),
+                unnest(coalesce(own.words, '{}'::text[]) || string_to_array(t.labels, ' '))
+                  as w(term)
+                where (own.id is not null or scope.ordinal in (select ordinal from labelled))
                   and w.term in (select term from q)
                 group by scope.ordinal, scope.id, scope.name, scope.signature, scope.length, w.term),
               df as materialized (select term, count(*)::float8 as df from hits group by term),
@@ -334,8 +346,7 @@ export const makeToolSearchStore = (sql: SqlClient.SqlClient) => {
             join executor_tool_search_listings l
               on l.listing = t.listing and l.app = t.app and l.target = t.target),
           scope as materialized (
-            select t.ordinal, t.app, s.id, s.name, s.signature, string_to_array(s.terms, ' ') as own,
-              string_to_array(t.labels, ' ') as labels, s.length + t.length as length
+            select t.ordinal, t.app, s.id, s.name, s.signature, s.length + t.length as length
             from t
             join present using (ordinal)
             join executor_tool_search s on s.listing = t.listing

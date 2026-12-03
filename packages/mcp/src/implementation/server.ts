@@ -6,6 +6,7 @@ import {
   Exit,
   Layer,
   Match,
+  Option,
   Schema,
   Stream,
   Tracer,
@@ -32,11 +33,35 @@ import { eventsHandler } from "./events.ts";
 import { withOperationSpan } from "./telemetry.ts";
 import { makeNativeApps } from "./native-apps.ts";
 
-const nativeMethods = new Set(["tools/list", "tools/call", "resources/read"]);
+const NativeRequest = Schema.fromJsonString(
+  Schema.Struct({
+    method: Schema.String,
+    params: Schema.optional(
+      Schema.Struct({
+        name: Schema.optional(Schema.Unknown),
+        uri: Schema.optional(Schema.Unknown),
+      }),
+    ),
+  }),
+);
+const decodeNativeRequest = Schema.decodeUnknownOption(NativeRequest);
 
-const registersNative = (body: string) => {
-  const method = /"method"\s*:\s*"([^"]+)"/u.exec(body)?.[1];
-  return method !== undefined && nativeMethods.has(method);
+const registersNative = (
+  body: string,
+  known: { readonly tool: (name: string) => boolean; readonly page: (uri: string) => boolean },
+) => {
+  const request = decodeNativeRequest(body);
+  if (Option.isNone(request))
+    return /"method"\s*:\s*"(?:tools\/list|tools\/call|resources\/read)"/u.test(body);
+  const { method, params } = request.value;
+  if (method === "tools/list") return true;
+  if (method === "tools/call")
+    return (
+      typeof params?.name !== "string" || (params.name.includes(".") && !known.tool(params.name))
+    );
+  if (method === "resources/read")
+    return typeof params?.uri !== "string" || !known.page(params.uri);
+  return false;
 };
 
 const observeExecution =
@@ -215,13 +240,20 @@ export const makeMcp = (options: McpOptions) =>
             observeExecution("mcp.call"),
           );
         const native = options.backend.nativeApps;
-        const nativeRegistration: { current: Effect.Effect<void> } = { current: Effect.void };
+        const nativeRegistration: {
+          current: Effect.Effect<void>;
+          known: {
+            readonly tool: (name: string) => boolean;
+            readonly page: (uri: string) => boolean;
+          };
+        } = { current: Effect.void, known: { tool: () => false, page: () => false } };
         const nativeLayer =
           native === undefined
             ? Layer.empty
             : Layer.effectDiscard(
                 Effect.map(makeNativeApps({ native, call: nativeCall }), (made) => {
                   nativeRegistration.current = made.register;
+                  nativeRegistration.known = made.known;
                 }),
               );
         const toolkit =
@@ -401,7 +433,10 @@ export const makeMcp = (options: McpOptions) =>
             request.method === "POST"
               ? Effect.flatMap(
                   Effect.orElseSucceed(request.text, () => ""),
-                  (body) => (registersNative(body) ? nativeRegistration.current : Effect.void),
+                  (body) =>
+                    registersNative(body, nativeRegistration.known)
+                      ? nativeRegistration.current
+                      : Effect.void,
                 )
               : Effect.void,
             answer,

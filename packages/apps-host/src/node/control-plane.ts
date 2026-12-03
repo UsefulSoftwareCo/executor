@@ -78,7 +78,11 @@ import {
   forgetApp,
   readActive,
   readActiveIds,
+  readListedTool,
+  readListedTools,
+  readPageTools,
   type ActiveId,
+  type PageTools,
   liveBuilds,
   markFailed,
   readPending,
@@ -124,6 +128,10 @@ type ToolSearchStore = Parameters<typeof toolSearchIndex>[0];
 export { NEW_FORMAT_MAJOR };
 
 export const REFRESH_EVERY_MS = 60_000;
+// external: a 2026-07-28 MCP server answers tools/list with ttlMs 0 unless its author sets a cache hint, and earlier revisions send none; both mean no hint, not an already stale listing.
+export const LISTING_FRESH_FOR_MS = 5 * 60_000;
+const listingFreshForMs = (ttlMs: number | null) =>
+  ttlMs !== null && ttlMs > 0 ? ttlMs : LISTING_FRESH_FOR_MS;
 const memberListedTools = 50_000;
 const memberListedPages = 1_000;
 const memberListedBytes = 32 * 1024 * 1024;
@@ -400,6 +408,16 @@ export interface ControlPlane {
   readonly activeIdsFor: (
     apps: ReadonlyArray<string> | "all",
   ) => Effect.Effect<ReadonlyArray<ActiveId>, StorageError>;
+  readonly tools: (
+    deployment: ActiveDeployment,
+  ) => Effect.Effect<ReadonlyArray<McpTool>, StorageError>;
+  readonly tool: (
+    deployment: ActiveDeployment,
+    name: string,
+  ) => Effect.Effect<McpTool | undefined, StorageError>;
+  readonly pageTools: (
+    apps: ReadonlyArray<string> | "all",
+  ) => Effect.Effect<ReadonlyArray<PageTools>, StorageError>;
   readonly deploy: (input: {
     readonly app: App;
     readonly files: SourceFiles;
@@ -1011,7 +1029,7 @@ export const makeControlPlane = (options: {
       (deployment.needs_setup !== null ||
         deployment.unavailable !== null ||
         deployment.listed_at === null ||
-        now >= deployment.listed_at.getTime() + (deployment.tools_ttl_ms ?? 0));
+        now >= deployment.listed_at.getTime() + listingFreshForMs(deployment.tools_ttl_ms));
     const freshen = (app: string, known?: ActiveDeployment) =>
       Effect.gen(function* () {
         const deployment =
@@ -1856,8 +1874,9 @@ export const makeControlPlane = (options: {
         ) {
           yield* storage(touchMemberList(deployment.id, member, stored.digest));
           const ttl = stored.ttl_ms ?? 0;
-          if (ttl <= 0 || now < stored.listed_at.getTime() + ttl) {
-            if (ttl <= 0)
+          const current = now < stored.listed_at.getTime() + listingFreshForMs(stored.ttl_ms);
+          if (ttl <= 0 || current) {
+            if (!current)
               yield* background(
                 Effect.gen(function* () {
                   if (!(yield* storage(claimMemberRefresh(deployment.id, member, memberRefreshMs))))
@@ -1895,11 +1914,10 @@ export const makeControlPlane = (options: {
         if (row === undefined) return undefined;
         const links = yield* storage(memberLinks(deployment.app, caller.user.id));
         if (row.links !== stampOf(links)) return undefined;
-        const ttl = row.ttl_ms ?? 0;
-        const window = ttl > 0 ? ttl : memberRefreshMs;
         if (
           row.unavailable === null &&
-          (yield* Clock.currentTimeMillis) <= row.listed_at.getTime() + window
+          (yield* Clock.currentTimeMillis) <=
+            row.listed_at.getTime() + listingFreshForMs(row.ttl_ms)
         )
           return row.tools;
         yield* background(
@@ -1979,6 +1997,12 @@ export const makeControlPlane = (options: {
         apps !== "all" && apps.length === 0
           ? Effect.succeed([])
           : lookup(readActiveIds(apps === "all" ? "all" : [...apps])),
+      tools: (deployment) => lookup(readListedTools(deployment.id)),
+      tool: (deployment, name) => lookup(readListedTool(deployment.id, name)),
+      pageTools: (apps) =>
+        apps !== "all" && apps.length === 0
+          ? Effect.succeed([])
+          : lookup(readPageTools(apps === "all" ? "all" : [...apps])),
       deploy,
       remove: (app) =>
         Effect.gen(function* () {

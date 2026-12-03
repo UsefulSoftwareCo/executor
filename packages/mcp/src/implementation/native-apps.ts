@@ -191,5 +191,9 @@ export const makeNativeApps = <E extends Error>(options: {
       ),
       Effect.orElseSucceed(() => undefined),
     );
-    return { register };
+    const known = {
+      tool: (name: string) => registered.has(name),
+      page: (uri: string) => pages.has(uri),
+    };
+    return { register, known };
   });
