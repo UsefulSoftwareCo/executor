@@ -1462,11 +1462,7 @@ export const layerHttpRequestScoped = <
                 const neverRead = Effect.fail(
                   new McpSchema.InternalError({ message: "Never served" }),
                 );
-                const recordedUris = new Set(
-                  recorded.flatMap((entry) =>
-                    entry.kind === "resource" ? [entry.options.resource.uri] : [],
-                  ),
-                );
+                const servedUris = new Set(server.resources.map((entry) => entry.resource.uri));
                 if (listingFirst && listsResources)
                   yield* addResource({
                     resource: new McpSchema.Resource({
@@ -1491,7 +1487,7 @@ export const layerHttpRequestScoped = <
                   });
                 if (!listingFirst && found.resources !== undefined)
                   for (const resource of found.resources) {
-                    if (recordedUris.has(resource.uri)) continue;
+                    if (servedUris.has(resource.uri)) continue;
                     yield* addResource({
                       resource,
                       annotations: Context.empty(),
@@ -1511,7 +1507,7 @@ export const layerHttpRequestScoped = <
                 if (
                   method === "resources/read" &&
                   uri !== "" &&
-                  !recordedUris.has(uri) &&
+                  !servedUris.has(uri) &&
                   !readsSkill
                 ) {
                   let read: McpSchema.ReadResourceResult | undefined;

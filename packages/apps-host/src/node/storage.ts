@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Clock, Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import * as Migrator from "effect/sql/Migrator";
 import {
@@ -196,10 +196,11 @@ export type StoredApproval = typeof StoredApproval.Type;
 export const claimApproval = (id: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    const rows = yield* sql`update apps_host_approvals set consumed_at = now()
+    const at = new Date(yield* Clock.currentTimeMillis);
+    const rows = yield* sql`update apps_host_approvals set consumed_at = ${at}
       where id = ${id} and consumed_at is null
       returning id, app, deployment, tool, input, caller, issuer, origin, revision, expires_at,
-        expires_at <= now() as expired`;
+        expires_at <= ${at} as expired`;
     const [row] = yield* Schema.decodeUnknownEffect(Schema.Array(StoredApproval))(
       rows.map((row) => ({ ...row, input: parsed(row.input), caller: parsed(row.caller) })),
     );
@@ -209,10 +210,11 @@ export const claimApproval = (id: string) =>
 export const readApproval = (id: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    const at = new Date(yield* Clock.currentTimeMillis);
     const rows =
       yield* sql`select id, app, deployment, tool, input, caller, issuer, origin, revision, expires_at,
-        expires_at <= now() as expired
-      from apps_host_approvals where id = ${id} and consumed_at is null and expires_at > now()`;
+        expires_at <= ${at} as expired
+      from apps_host_approvals where id = ${id} and consumed_at is null and expires_at > ${at}`;
     const [row] = yield* Schema.decodeUnknownEffect(Schema.Array(StoredApproval))(
       rows.map((row) => ({ ...row, input: parsed(row.input), caller: parsed(row.caller) })),
     );
@@ -310,7 +312,7 @@ export const recordQuestion = (row: {
 }) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
-    yield* sql`delete from apps_host_questions where expires_at <= now()`;
+    yield* sql`delete from apps_host_questions where expires_at <= ${new Date(yield* Clock.currentTimeMillis)}`;
     yield* sql`insert into apps_host_questions
       (id, app, origin, caller, caller_user, caller_organization, resend, expires_at)
       values (${row.id}, ${row.app}, ${row.origin}, ${row.caller}, ${row.callerUser},
@@ -326,19 +328,21 @@ const decodeQuestions = (rows: ReadonlyArray<Record<string, unknown>>) =>
 export const readQuestion = (id: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    const at = new Date(yield* Clock.currentTimeMillis);
     return yield* decodeQuestions(
       yield* sql`select id, app, origin, caller, caller_user, caller_organization, resend,
-        expires_at <= now() as expired from apps_host_questions where id = ${id}`,
+        expires_at <= ${at} as expired from apps_host_questions where id = ${id}`,
     );
   });
 
 export const claimQuestion = (id: string) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    const at = new Date(yield* Clock.currentTimeMillis);
     return yield* decodeQuestions(
       yield* sql`delete from apps_host_questions where id = ${id}
         returning id, app, origin, caller, caller_user, caller_organization, resend,
-          expires_at <= now() as expired`,
+          expires_at <= ${at} as expired`,
     );
   });
 

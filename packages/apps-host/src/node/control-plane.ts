@@ -1967,9 +1967,11 @@ export const makeControlPlane = (options: {
         return row.tools.map((tool) => ({ ...tool, readOnly: false }));
       });
     const scope = yield* Effect.scope;
+    const built = yield* Effect.context<never>();
     const background =
       options.background ??
-      ((work: Effect.Effect<void>) => Effect.asVoid(Effect.forkIn(work, scope)));
+      ((work: Effect.Effect<void>) =>
+        Effect.asVoid(Effect.forkIn(Effect.setContext(work, built), scope)));
     const sweep = (vendorSets: boolean) =>
       Effect.gen(function* () {
         const running = yield* host;

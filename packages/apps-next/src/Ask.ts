@@ -12,7 +12,9 @@
  * - `Ask.layer`, a global MCP middleware, turns a stopped handler with recorded
  *   questions into `InputRequired`. Earlier answers ride in `requestState`,
  *   signed with a key kept in the app's own database, so a tool can ask several
- *   questions in turn and a question survives the app being stopped.
+ *   questions in turn and a question survives the app being stopped. It reads
+ *   only a `requestState` it sealed: another one, such as `RemoteMcp.proxy`'s,
+ *   goes on to its tool untouched and answers none of `ask`'s questions.
  *
  * The handler runs again from the top each round, so what it does before
  * `ask` must be safe to repeat.
@@ -61,6 +63,13 @@ const CurrentRound = Context.Reference<Round | undefined>("apps/Ask/CurrentRound
 });
 
 const KEY_NAME = "apps/ask/state-key";
+
+/**
+ * What every `requestState` `Ask.layer` seals starts with, so it can tell its own from another
+ * middleware's or tool's. A sealed body is base64url, which never holds a `.`, so no state sealed
+ * any other way here (`RemoteMcp.proxy`'s is `<base64url>.<signature>`) starts with it.
+ */
+const STATE_TAG = "ask.";
 
 const hmac = (key: string, text: string) =>
   Effect.promise(async () => {
@@ -130,7 +139,7 @@ export const layer = McpServer.middleware(
 
     const seal = (sealed: Sealed) => {
       const body = Base64Url.encode(JSON.stringify(sealed));
-      return Effect.map(hmac(key, body), (signature) => `${body}.${signature}`);
+      return Effect.map(hmac(key, body), (signature) => `${STATE_TAG}${body}.${signature}`);
     };
     const verified = Effect.fnUntraced(function* (body: string, signature: string) {
       if (signature === (yield* hmac(key, body))) return true;
@@ -138,9 +147,15 @@ export const layer = McpServer.middleware(
       return signature === (yield* hmac(key, body));
     });
     const unseal = Effect.fnUntraced(function* (scope: string, state: string | undefined) {
-      if (state === undefined) return { scope, answers: {}, asked: {} } as Sealed;
-      const [body, signature] = state.split(".");
-      if (body === undefined || signature === undefined || !(yield* verified(body, signature))) {
+      if (state === undefined || !state.startsWith(STATE_TAG))
+        return { scope, answers: {}, asked: {} } as Sealed;
+      const [body, signature, extra] = state.slice(STATE_TAG.length).split(".");
+      if (
+        body === undefined ||
+        signature === undefined ||
+        extra !== undefined ||
+        !(yield* verified(body, signature))
+      ) {
         return yield* new McpSchema.InvalidParams({ message: "requestState failed verification" });
       }
       const decoded = Base64Url.decodeString(body);

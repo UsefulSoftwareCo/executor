@@ -484,6 +484,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
     if (perProcess)
       yield* migrateAppsHost.pipe(Effect.provideService(SqlClient.SqlClient, options.sql));
     const scope = yield* Effect.scope;
+    const built = yield* Effect.context<never>();
     const accounts =
       options.accounts === undefined
         ? undefined
@@ -502,7 +503,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
       Effect.gen(function* () {
         const running = yield* Ref.get(started);
         if (running !== undefined) return running;
-        const services = yield* Effect.context<never>();
+        const services = perProcess ? built : yield* Effect.context<never>();
         const restarted = (restart: HostRestart, output: string) =>
           Effect.runForkWith(services)(
             Effect.gen(function* () {
@@ -535,6 +536,7 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
           .start({ capabilities, hostLimits: options.hostLimits, onRestart: restarted })
           .pipe(
             Scope.provide(scope),
+            Effect.setContext(services),
             Effect.mapError((cause) => new AppsHostUnavailable({ message: String(cause) })),
             Effect.timeoutOrElse({
               duration: HOST_START_LIMIT,

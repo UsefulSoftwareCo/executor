@@ -125,7 +125,7 @@ export const makeNativeApps = <E extends Error>(options: {
             ...(tool.outputSchema === undefined
               ? {}
               : { outputSchema: tool.outputSchema as McpSchema.Tool["inputSchema"] }),
-            annotations: { readOnlyHint: tool.readOnly },
+            annotations: { readOnlyHint: tool.readOnly, destructiveHint: !tool.readOnly },
             _meta: {
               ui: {
                 resourceUri: page,

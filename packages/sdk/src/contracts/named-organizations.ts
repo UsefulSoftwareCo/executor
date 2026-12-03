@@ -55,8 +55,14 @@ export const parseNamedOrganizations = (
 export const isNamedOrganization = (named: NamedOrganizations, organization: string) =>
   named.kind === "everyone" || named.ids.includes(organization);
 
+/**
+ * Whether an app's owner may use new-format apps. With no list every owner may, whatever its
+ * form: a Local or self-host app is owned by `local` or a user, not an organisation. With a list
+ * only an organisation it names may.
+ */
 export const isNamedOwner = (named: NamedOrganizations, owner: string) =>
-  owner.startsWith(ownerPrefix) && isNamedOrganization(named, owner.slice(ownerPrefix.length));
+  named.kind === "everyone" ||
+  (owner.startsWith(ownerPrefix) && named.ids.includes(owner.slice(ownerPrefix.length)));
 
 export const namedOwners = (named: NamedOrganizations): ReadonlyArray<string> | undefined =>
   named.kind === "everyone" ? undefined : named.ids.map((id) => `${ownerPrefix}${id}`);
