@@ -414,7 +414,12 @@ export const buildBundles = (
     const generated = path.join(cloud, ".generated");
     yield* fs.copy(path.join(generated, "site"), path.join(out, siteDirectory));
     yield* fs.makeDirectory(path.join(out, generatedDirectory), { recursive: true });
-    for (const file of ["executor-authoring.json", "executor-api-revision.json"])
+    for (const file of [
+      "executor-authoring.json",
+      "executor-authoring-apps.json",
+      "executor-api-revision.json",
+      "executor-api-revision-apps.json",
+    ])
       yield* fs.copyFile(path.join(generated, file), path.join(out, generatedDirectory, file));
     const manifest: DeployBundleManifest = {
       format: 4,

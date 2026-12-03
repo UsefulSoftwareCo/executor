@@ -4,7 +4,14 @@ import type { DeployRecord } from "../contracts/deploy.ts";
 import { stackOutput } from "./alchemy.ts";
 import { run } from "./run.ts";
 
-const mappedWorkers = ["Api", "AppPages", "McpServer"] as const;
+const mappedWorkers = [
+  "Api",
+  "ApiApps",
+  "AppPages",
+  "AppPagesApps",
+  "McpServer",
+  "McpServerApps",
+] as const;
 
 const SentryStackOutput = Schema.Struct({ cloudProject: Schema.NonEmptyString });
 

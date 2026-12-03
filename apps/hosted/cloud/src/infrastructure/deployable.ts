@@ -2,14 +2,18 @@ import * as Alchemy from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import * as Command from "alchemy/Command";
 import { Effect, Layer } from "effect";
-import { cloudWorkers } from "../../alchemy.run.ts";
+import { withTwins } from "../../alchemy.run.ts";
+import { ApiApps } from "../api-apps.ts";
+import { AppPagesApps } from "../app-pages-apps.ts";
 import AppPages from "../app-ui.ts";
 import { cloudAppUiBase } from "../contracts/app-ui.ts";
 import { Api } from "../main.ts";
+import { McpServerApps } from "../mcp-server-apps.ts";
 import { AppCards } from "./app-cards-worker.ts";
 import { AppCompiler } from "./compiler.ts";
 import { AppData } from "./app-data-worker.ts";
 import { AppDomainController } from "./app-domain-controller-worker.ts";
+import { appsPlatformEnabled, namedOrganizationsRequested } from "./apps-platform-setting.ts";
 import { ArtifactsCredentials } from "./artifacts-credentials-worker.ts";
 import { Authoring } from "./authoring-worker.ts";
 import { Dashboard } from "./dashboard-worker.ts";
@@ -41,6 +45,14 @@ export const deployableStack = Alchemy.Stack(
     yield* AppDomainController;
     yield* InvocationTelemetry;
     yield* McpServer;
-    if ((yield* cloudAppUiBase.pipe(Effect.orDie)) !== undefined) yield* AppPages;
-  }).pipe(Effect.provide(cloudWorkers)),
+    const appBase = yield* cloudAppUiBase.pipe(Effect.orDie);
+    if (appBase !== undefined) yield* AppPages;
+    const appsOn = yield* appsPlatformEnabled.pipe(Effect.orDie);
+    const named = yield* namedOrganizationsRequested.pipe(Effect.orDie);
+    if (appsOn && named.kind === "named") {
+      yield* ApiApps;
+      yield* McpServerApps;
+      if (appBase !== undefined) yield* AppPagesApps;
+    }
+  }).pipe(Effect.provide(withTwins)),
 );
