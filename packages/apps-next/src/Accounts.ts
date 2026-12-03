@@ -464,6 +464,15 @@ export const accountsReadBy = <A, E, R>(
     }));
   });
 
+/**
+ * Note `names` as read by the enclosing {@link accountsReadBy}, for work that read them on behalf
+ * of this request elsewhere, such as a listing shared with other requests of the same caller.
+ */
+export const notedRead = (names: ReadonlyArray<string>): Effect.Effect<void> =>
+  Effect.map(Effect.service(AccountsRead), (read) => {
+    for (const name of names) read?.add(name);
+  });
+
 const userAccount = (name: string): UserAccount => {
   const of = (userId: string) =>
     noted(name, makeAccount({ name, owner: { kind: "user", userId } }));

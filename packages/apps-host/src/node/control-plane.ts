@@ -885,20 +885,18 @@ export const makeControlPlane = (options: {
           { via },
         );
       const afterListing = <A extends { readonly instructions: string | null }>(listed: A) =>
-        caller === undefined
-          ? Effect.succeed(listed)
-          : Effect.map(
-              mcp(
-                app,
-                mcpPath,
-                caller,
-                (client) => Effect.succeed(client.instructions ?? declared),
-                undefined,
-                undefined,
-                { via: "internal" },
-              ),
-              (instructions) => ({ ...listed, instructions }),
-            );
+        Effect.map(
+          mcp(
+            app,
+            mcpPath,
+            caller,
+            (client) => Effect.succeed(client.instructions ?? declared),
+            undefined,
+            undefined,
+            { via: "internal" },
+          ),
+          (instructions) => ({ ...listed, instructions }),
+        );
       return listing("internal").pipe(
         Effect.catchIf(
           (error) =>

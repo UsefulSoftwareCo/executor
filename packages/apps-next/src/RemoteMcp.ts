@@ -53,6 +53,7 @@ import * as CatalogStore from "./internal/catalog-store.ts";
 import { maxNesting, nestsWithin } from "./internal/nesting.ts";
 import { residentContext } from "./internal/resident.ts";
 import * as SameOriginHttp from "./internal/same-origin-http.ts";
+import * as SharedWork from "./internal/shared-work.ts";
 import { sealedStates } from "./internal/sealed-state.ts";
 import { CALL_HEADER } from "./contract.ts";
 import * as Session from "./Session.ts";
@@ -90,7 +91,20 @@ export interface Options<R = never> extends Parts.PartOptions<R> {
   readonly http?:
     | Effect.Effect<RemoteHttp, Session.NoSession | Accounts.AccountError, R>
     | undefined;
+  /**
+   * How long, in milliseconds, one exchange with the remote server may take, its answer read
+   * whole: a listing (all its pages together), a discovery or a tool call. At most
+   * {@link MAX_TIMEOUT_MS}. Default: 30 seconds for a handshake, a discovery or a listing, and
+   * {@link MAX_TIMEOUT_MS} for anything else, as long as Executor lets a call run.
+   */
+  readonly timeoutMs?: number | undefined;
 }
+
+/** The longest `timeoutMs` a part takes: as long as Executor lets a call run. */
+export const MAX_TIMEOUT_MS = 5 * 60 * 1000;
+
+/** How long a caller's listing of the remote server's tools is answered again without asking it. */
+export const LISTING_FRESH_FOR_MS = 30_000;
 
 /** The JSON-RPC error code a listing fails with when it needs a caller or an account. */
 export const CALLER_REQUIRED_CODE = -32001 as const;
@@ -111,27 +125,29 @@ const remoteDiscoveryLimits = { maxItems: 50_000, maxPages: 1_000 } as const;
 
 const remoteMaxMessageBytes = ByteSize.mebibytes(32);
 
-/**
- * How long one exchange with the remote server may take, its body included: a listing or a
- * discovery as long as GraphQL's request, anything else (a tool call) as long as Executor lets
- * a call run.
- */
-const exchangeDeadline = (method: string): Duration.Input =>
-  method === "server/discover" || method === "initialize" || method.endsWith("/list")
-    ? "30 seconds"
-    : "5 minutes";
+/** How long one exchange with the remote server may take, by its method. */
+type Deadline = (method: string) => Duration.Duration;
 
-/** Fail an exchange with the remote server that outlasts its {@link exchangeDeadline}. */
+/**
+ * The default {@link Deadline}, its body included: a listing or a discovery as long as GraphQL's
+ * request, anything else (a tool call) as long as Executor lets a call run.
+ */
+const defaultDeadline: Deadline = (method) =>
+  method === "server/discover" || method === "initialize" || method.endsWith("/list")
+    ? Duration.seconds(30)
+    : Duration.millis(MAX_TIMEOUT_MS);
+
+/** Fail an exchange with the remote server that outlasts its deadline. */
 const withinDeadline =
-  (method: string) =>
+  (method: string, deadline: Deadline = defaultDeadline) =>
   <A, E, R>(exchange: Effect.Effect<A, E, R>) =>
     exchange.pipe(
       Effect.timeoutOrElse({
-        duration: exchangeDeadline(method),
+        duration: deadline(method),
         orElse: () =>
           Effect.fail(
             new RemoteRefused({
-              message: `The remote server did not answer ${method} within ${Duration.format(Duration.fromInputUnsafe(exchangeDeadline(method)))}`,
+              message: `The remote server did not answer ${method} within ${Duration.format(deadline(method))}`,
             }),
           ),
       }),
@@ -159,22 +175,40 @@ const Remembered = Schema.fromJsonString(
   Schema.Struct({ revision: Schema.Literals(remoteRevisions), at: Schema.Number }),
 );
 
+/** What each app's copy has read of `revisionMemory`, by key, so a call does not read it again. */
+const recalledOf = new WeakMap<
+  object,
+  Map<string, { readonly revision: RemoteRevision; readonly at: number }>
+>();
+
 const revisionMemory = (url: string) =>
   Effect.map(KeyValueStore.KeyValueStore, (store): RevisionMemory => {
     const key = `apps/remote-mcp/revision/${url}`;
+    const recalled = recalledOf.get(store) ?? new Map();
+    recalledOf.set(store, recalled);
     return {
       recall: Effect.gen(function* () {
+        const now = yield* Clock.currentTimeMillis;
+        const known = recalled.get(key);
+        if (known !== undefined && now - known.at <= REVISION_LIFETIME_MS) return known.revision;
         const raw = yield* store.get(key);
         if (raw === undefined) return undefined;
         const kept = yield* Schema.decodeUnknownEffect(Remembered)(raw);
-        const now = yield* Clock.currentTimeMillis;
-        return now - kept.at > REVISION_LIFETIME_MS ? undefined : kept.revision;
+        if (now - kept.at > REVISION_LIFETIME_MS) return undefined;
+        recalled.set(key, kept);
+        return kept.revision;
       }).pipe(Effect.orElseSucceed(() => undefined)),
       keep: (revision) =>
         Effect.flatMap(Clock.currentTimeMillis, (at) =>
-          store.set(key, JSON.stringify({ revision, at })),
+          Effect.andThen(
+            Effect.sync(() => recalled.set(key, { revision, at })),
+            store.set(key, JSON.stringify({ revision, at })),
+          ),
         ).pipe(Effect.ignore),
-      forget: store.remove(key).pipe(Effect.ignore),
+      forget: Effect.andThen(
+        Effect.sync(() => recalled.delete(key)),
+        store.remove(key),
+      ).pipe(Effect.ignore),
     };
   });
 
@@ -255,6 +289,7 @@ const scanned = <A, E, R>(
     R
   >,
   decode: (item: unknown) => Effect.Effect<A, Schema.SchemaError>,
+  deadline: Deadline = defaultDeadline,
 ) =>
   Effect.gen(function* () {
     const items: Array<A> = [];
@@ -284,7 +319,7 @@ const scanned = <A, E, R>(
     return yield* new RemoteRefused({
       message: `The remote server's ${method} went past ${remoteDiscoveryLimits.maxPages} pages`,
     });
-  }).pipe(withinDeadline(method));
+  }).pipe(withinDeadline(method, deadline));
 
 /** An answer that has no body by its status or method, which a rebuilt answer could not carry. */
 const bodyless = (response: HttpClientResponse.HttpClientResponse) =>
@@ -361,14 +396,37 @@ const boundedNesting = (
   );
 
 /**
+ * A request the remote server sent while answering, answered as Effect's client answers one:
+ * `ping` with an empty result, anything else as an unsupported method.
+ */
+type Reply = (request: {
+  readonly id: string | number;
+  readonly method: string;
+}) => Effect.Effect<void>;
+
+const replyTo = (request: { readonly id: string | number; readonly method: string }) =>
+  request.method === "ping"
+    ? { jsonrpc: "2.0", id: request.id, result: {} }
+    : {
+        jsonrpc: "2.0",
+        id: request.id,
+        error: {
+          code: McpSchema.METHOD_NOT_FOUND_ERROR_CODE,
+          message: `Unsupported MCP method: ${request.method}`,
+        },
+      };
+
+/**
  * The exchange's answer, read as it arrives: each message of an event stream in turn, every
- * notification before the answer handed to `notice`, the answer to "apps-exchange" returned.
+ * notification before the answer handed to `notice`, every request to `reply`, the answer to
+ * "apps-exchange" returned.
  */
 const readAnswer = (
   method: string,
   answered: HttpClientResponse.HttpClientResponse,
   notice: Notice,
   answerId = "apps-exchange",
+  reply?: Reply,
 ) =>
   Effect.gen(function* () {
     const found: { done: boolean; result?: unknown; error?: unknown } = { done: false };
@@ -379,6 +437,8 @@ const readAnswer = (
         if (!nestsWithin(message)) return yield* new RemoteRefused({ message: tooDeep(method) });
         if (message.method !== undefined && message.id === undefined)
           return yield* notice({ method: message.method, params: message.params ?? {} });
+        if (message.method !== undefined && message.id !== undefined && reply !== undefined)
+          return yield* reply({ id: message.id, method: message.method });
         if (message.id !== answerId) return;
         found.done = true;
         found.result = message.result;
@@ -627,8 +687,6 @@ const decodeCallRevision = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Struct({ revision: Schema.optional(Schema.String) })),
 );
 
-const ListedRevisions = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String));
-
 const definitionRevision = (tool: McpSchema.Tool) =>
   CatalogStore.revisionOf(
     JSON.stringify([
@@ -651,6 +709,63 @@ const changedSinceListed = (name: string) =>
   });
 
 const states = sealedStates("apps/remote-mcp/state-key");
+
+/** What the stored pieces of a caller's listed tools are; a revision names it with its content. */
+const LISTED_LAYOUT = "tools with revisions in buckets, 1";
+
+const decodeListedBucket = Schema.decodeUnknownOption(
+  Schema.Record(Schema.String, Schema.Struct({ tool: Schema.Unknown, revision: Schema.String })),
+);
+
+interface ListingAnswer {
+  readonly value: ReadonlyArray<{
+    readonly tool: McpSchema.Tool;
+    readonly revision: string | undefined;
+  }>;
+  readonly accounts: ReadonlyArray<string>;
+}
+
+const keptListings = 64;
+
+/** Keep a caller's listing, the most recent of at most {@link keptListings}. */
+const keepListing = (
+  kept: Map<string, { readonly at: number; readonly answer: ListingAnswer }>,
+  key: string,
+  entry: { readonly at: number; readonly answer: ListingAnswer },
+) => {
+  kept.delete(key);
+  kept.set(key, entry);
+  for (const oldest of kept.keys()) {
+    if (kept.size <= keptListings) break;
+    kept.delete(oldest);
+  }
+};
+
+/**
+ * What each app's copy keeps in memory for its parts, by its `KeyValueStore`: the listings that
+ * run and those answered lately, and the 2025-11-25 sessions open with remote servers. Every key
+ * names the part's url and prefix and the caller's view, so two callers or two parts never share.
+ */
+interface PartsState {
+  readonly listings: {
+    readonly listing: SharedWork.SharedWork;
+    readonly kept: Map<string, { readonly at: number; readonly answer: ListingAnswer }>;
+  };
+  readonly sessions: Pick<Sessions, "opened" | "opening">;
+}
+
+const statesOf = new WeakMap<object, PartsState>();
+
+const stateOf = (store: object): PartsState => {
+  const found = statesOf.get(store);
+  if (found !== undefined) return found;
+  const made: PartsState = {
+    listings: { listing: SharedWork.make(), kept: new Map() },
+    sessions: { opened: new Map<string, string | undefined>(), opening: SharedWork.make() },
+  };
+  statesOf.set(store, made);
+  return made;
+};
 
 const AskedInput = Schema.Struct({
   resultType: Schema.Literal("input_required"),
@@ -738,12 +853,42 @@ const ListedPage = Schema.Struct({
   nextCursor: Schema.optional(Schema.String),
 });
 
+/**
+ * The 2025-11-25 sessions a part keeps open with its remote server, by caller, so a call sends
+ * one request rather than opening and ending a session around it. Only the session's id is kept;
+ * every request still goes with the caller's own client.
+ */
+interface Sessions {
+  /** The caller's session key: the caller and the capabilities they send. */
+  readonly key: (capabilities: CallerCapabilities) => Effect.Effect<string>;
+  readonly opened: Map<string, string | undefined>;
+  readonly opening: SharedWork.SharedWork;
+}
+
+const keptSessions = 64;
+
+/** Keep `session` for `key`, the most recent of at most {@link keptSessions}. */
+const keepSession = (
+  opened: Map<string, string | undefined>,
+  key: string,
+  session: string | undefined,
+) => {
+  opened.delete(key);
+  opened.set(key, session);
+  for (const oldest of opened.keys()) {
+    if (opened.size <= keptSessions) break;
+    opened.delete(oldest);
+  }
+};
+
 const remoteClient = <R>(
   url: string,
   label: string,
   clientName: string,
   chosen: Effect.Effect<RemoteHttp, Session.NoSession | Accounts.AccountError, R>,
   memory: Effect.Effect<RevisionMemory | undefined, never, R>,
+  deadline: Deadline = defaultDeadline,
+  sessions: Effect.Effect<Sessions | undefined, never, R> = Effect.succeed(undefined),
 ) => {
   const origin = new URL(url).origin;
   const requested = Effect.flatMap(chosen, (author) =>
@@ -792,7 +937,7 @@ const remoteClient = <R>(
     refused: { message?: string | undefined } = {},
   ) =>
     negotiated(boundedNesting(http, refused), remembered).pipe(
-      withinDeadline("initialize"),
+      withinDeadline("initialize", deadline),
       Effect.mapError((error) =>
         refused.message === undefined ? error : new RemoteRefused({ message: refused.message }),
       ),
@@ -809,7 +954,7 @@ const remoteClient = <R>(
         const { client } = yield* negotiate(http, remembered, refused);
         return yield* Effect.flatMap(McpClient.McpClient, work).pipe(
           Effect.provideContext(client),
-          withinDeadline(method),
+          withinDeadline(method, deadline),
         );
       }).pipe(
         Effect.mapError((error) =>
@@ -825,6 +970,7 @@ const remoteClient = <R>(
     params: Readonly<Record<string, unknown>>,
     capabilities: CallerCapabilities,
     notice: Notice,
+    kept: Sessions | undefined,
   ) =>
     Effect.gen(function* () {
       const http = HttpClient.filterStatusOk(given);
@@ -841,7 +987,7 @@ const remoteClient = <R>(
             "application/json",
           ),
         );
-      const session = yield* Effect.gen(function* () {
+      const open = Effect.gen(function* () {
         const opened = yield* http.execute(
           post(
             {
@@ -857,25 +1003,72 @@ const remoteClient = <R>(
           ),
         );
         yield* readAnswer("initialize", opened, ignoreNotices, "apps-open");
-        return opened.headers["mcp-session-id"];
-      }).pipe(withinDeadline("initialize"));
-      const close =
-        session === undefined
-          ? Effect.void
-          : http
-              .execute(
-                HttpClientRequest.make("DELETE")(url).pipe(
-                  HttpClientRequest.setHeaders({ "mcp-session-id": session }),
-                ),
-              )
-              .pipe(Effect.timeout(sessionCloseDeadline), Effect.ignore);
-      return yield* Effect.gen(function* () {
+        const session = opened.headers["mcp-session-id"];
         yield* http.execute(post({ method: "notifications/initialized" }, session));
-        const answered = yield* http.execute(
-          post({ id: "apps-exchange", method, params }, session),
+        return session;
+      }).pipe(withinDeadline("initialize", deadline));
+      const reply =
+        (session: string | undefined): Reply =>
+        (request) =>
+          http.execute(post(replyTo(request), session)).pipe(Effect.ignore);
+      const sharedSessionId = `apps-exchange-${crypto.randomUUID()}`;
+      const id = kept === undefined ? "apps-exchange" : sharedSessionId;
+      const cancelled = (session: string | undefined) =>
+        http
+          .execute(
+            post(
+              {
+                method: "notifications/cancelled",
+                params: { requestId: id, reason: "The caller stopped waiting" },
+              },
+              session,
+            ),
+          )
+          .pipe(Effect.timeout(sessionCloseDeadline), Effect.ignore);
+      const exchange = (session: string | undefined) =>
+        Effect.flatMap(http.execute(post({ id, method, params }, session)), (answered) =>
+          readAnswer(method, answered, notice, id, reply(session)),
         );
-        return yield* readAnswer(method, answered, notice);
-      }).pipe(Effect.ensuring(close));
+      if (kept === undefined) {
+        const session = yield* open;
+        const close =
+          session === undefined
+            ? Effect.void
+            : http
+                .execute(
+                  HttpClientRequest.make("DELETE")(url).pipe(
+                    HttpClientRequest.setHeaders({ "mcp-session-id": session }),
+                  ),
+                )
+                .pipe(Effect.timeout(sessionCloseDeadline), Effect.ignore);
+        return yield* exchange(session).pipe(Effect.ensuring(close));
+      }
+      const key = yield* kept.key(capabilities);
+      const fresh = kept.opening.run(
+        key,
+        Effect.tap(open, (session) => Effect.sync(() => keepSession(kept.opened, key, session))),
+      );
+      const reused = kept.opened.has(key);
+      const session = reused ? kept.opened.get(key) : yield* fresh;
+      const forget = Effect.sync(() => {
+        if (kept.opened.get(key) === session) kept.opened.delete(key);
+      });
+      const sent = (session: string | undefined) =>
+        exchange(session).pipe(Effect.onInterrupt(() => cancelled(session)));
+      return yield* sent(session).pipe(
+        Effect.catchIf(
+          (error) =>
+            reused &&
+            Predicate.isTagged(error, "HttpClientError") &&
+            Predicate.hasProperty(error, "response") &&
+            Predicate.hasProperty(error.response, "status") &&
+            error.response.status === 404,
+          () => Effect.andThen(forget, Effect.flatMap(fresh, sent)),
+        ),
+        Effect.tapError((error) =>
+          Predicate.isTagged(error, "HttpClientError") ? forget : Effect.void,
+        ),
+      );
     });
   const modernExchange = (
     given: HttpClient.HttpClient,
@@ -922,12 +1115,28 @@ const remoteClient = <R>(
   ) =>
     (revision === "2026-07-28"
       ? modernExchange(http, method, params, capabilities, notice)
-      : legacyExchange(http, method, params, capabilities, notice)
-    ).pipe(withinDeadline(method));
+      : Effect.flatMap(sessions, (kept) =>
+          legacyExchange(http, method, params, capabilities, notice, kept),
+        )
+    ).pipe(withinDeadline(method, deadline));
   const unsupportedVersion = (error: unknown) =>
     Predicate.isTagged(error, "RemoteRefused") &&
     Predicate.hasProperty(error, "message") &&
     String(error.message).includes('"code":-32022');
+  /**
+   * The revision to speak, agreed afresh: once for every request of the same caller that asks
+   * while it runs, when the part keeps sessions.
+   */
+  const agreed = (http: HttpClient.HttpClient, remembered: RevisionMemory | undefined) =>
+    Effect.flatMap(sessions, (kept) => {
+      const agreeing = Effect.map(
+        scopedWithCloseDeadline(negotiate(http, remembered)),
+        (negotiation) => negotiation.revision,
+      );
+      return kept === undefined
+        ? agreeing
+        : Effect.flatMap(kept.key({}), (key) => kept.opening.run(`revision ${key}`, agreeing));
+    });
   const exchanged = (
     method: string,
     params: Readonly<Record<string, unknown>>,
@@ -939,37 +1148,20 @@ const remoteClient = <R>(
         Effect.gen(function* () {
           const remembered = yield* memory;
           const known = remembered === undefined ? undefined : yield* remembered.recall;
-          const revisionNow =
-            known ?? (yield* scopedWithCloseDeadline(negotiate(http, remembered))).revision;
+          const revisionNow = known ?? (yield* agreed(http, remembered));
           return yield* exchangeAt(http, revisionNow, method, params, capabilities, notice).pipe(
             Effect.catchIf(unsupportedVersion, () =>
               Effect.gen(function* () {
                 if (remembered !== undefined) yield* remembered.forget;
-                const again = yield* scopedWithCloseDeadline(negotiate(http, remembered));
-                return yield* exchangeAt(
-                  http,
-                  again.revision,
-                  method,
-                  params,
-                  capabilities,
-                  notice,
-                );
+                const again = yield* agreed(http, remembered);
+                return yield* exchangeAt(http, again, method, params, capabilities, notice);
               }),
             ),
           );
         }),
       ),
     );
-  const spoken = Effect.flatMap(requested, ({ http, surfaced }) =>
-    surfaced(
-      Effect.gen(function* () {
-        const remembered = yield* memory;
-        const known = remembered === undefined ? undefined : yield* remembered.recall;
-        return known ?? (yield* scopedWithCloseDeadline(negotiate(http, remembered))).revision;
-      }),
-    ),
-  );
-  return { connected, exchanged, spoken };
+  return { connected, exchanged };
 };
 
 /**
@@ -1015,10 +1207,25 @@ const remoteClient = <R>(
  * - Discovery carries the remote server's instructions, as the caller, after
  *   the app's own and only once Effect has answered the discovery: under a
  *   `## <prefix>: <title>` heading (`## <prefix>` without a title, `## <title>`
- *   or nothing for a part without a prefix). A caller who has not linked the
- *   account, or nobody signed in, gets none of them; a remote with no
- *   instructions adds nothing. Each part adds at most
+ *   or nothing for a part without a prefix). For an open server (no `http`)
+ *   they are kept once for everyone, nobody signed in included. Otherwise a
+ *   caller who has not linked the account, or nobody signed in, gets none of
+ *   them; a remote with no instructions adds nothing. Each part adds at most
  *   `McpServer.PART_INSTRUCTIONS_LIMIT` characters, and says what was left out.
+ * - Listing: listings by the same caller (the member, or anyone for an open
+ *   server) that arrive while one runs share it, and one that stops waiting
+ *   does not fail the others. Its answer is given again for
+ *   {@link LISTING_FRESH_FOR_MS}, each member's apart. The tools a caller was
+ *   last listed are kept in the app's `KeyValueStore`, once per content, so
+ *   Executor's own listing gets summaries and `executor/describe` answers a
+ *   tool's whole record from what was listed.
+ * - Sessions: a 2025-11-25 remote's session is kept open per caller while the
+ *   app's copy runs, so a call is one request; a session the remote answers 404
+ *   is opened again and the call sent once more, and a call the caller stops
+ *   waiting for is cancelled with `notifications/cancelled`.
+ * - Deadlines: `timeoutMs` bounds every exchange with the remote server;
+ *   without it a handshake, discovery or listing may take 30 seconds, and
+ *   anything else {@link MAX_TIMEOUT_MS}.
  * - Revisions: the part asks a remote server for 2026-07-28 first and falls
  *   back to 2025-11-25, and remembers which it speaks by its address in the
  *   app's `KeyValueStore` for {@link REVISION_LIFETIME_MS}. A handshake that
@@ -1043,9 +1250,37 @@ export const proxy = <R = never>(
       `RemoteMcp.proxy: "${options.prefix}" must start with a letter or _ and hold no dot`,
     );
   const { prefix, url } = options;
+  if (
+    options.timeoutMs !== undefined &&
+    (!Number.isInteger(options.timeoutMs) ||
+      options.timeoutMs <= 0 ||
+      options.timeoutMs > MAX_TIMEOUT_MS)
+  )
+    throw new Error(
+      `RemoteMcp.proxy: the timeoutMs of "${prefix ?? url}" must be a whole number of milliseconds from 1 to ${MAX_TIMEOUT_MS}`,
+    );
+  const deadline: Deadline =
+    options.timeoutMs === undefined
+      ? defaultDeadline
+      : (
+          (timeout) => () =>
+            timeout
+        )(Duration.millis(options.timeoutMs));
   const label =
     prefix === undefined ? `${new URL(url).origin}${new URL(url).pathname}` : `"${prefix}"`;
-  const { connected, exchanged, spoken } = remoteClient<
+  /**
+   * Whose view of the remote server a request gets: the signed-in member's when `http` gives
+   * the caller's client, and the app's own (`app`) for an open server or with nobody signed in.
+   */
+  const callerScope: Effect.Effect<string> =
+    options.http === undefined
+      ? Effect.succeed("app")
+      : Effect.map(Effect.option(Session.current), (session) =>
+          Option.isSome(session) ? `user:${session.value.user.id}` : "app",
+        );
+  const callerKey = (capabilities: CallerCapabilities) =>
+    Effect.map(callerScope, (scope) => JSON.stringify([url, prefix ?? null, scope, capabilities]));
+  const { connected, exchanged } = remoteClient<
     R | HttpClient.HttpClient | KeyValueStore.KeyValueStore
   >(
     url,
@@ -1054,6 +1289,11 @@ export const proxy = <R = never>(
     options.http ??
       (HttpClient.HttpClient as Effect.Effect<RemoteHttp, never, HttpClient.HttpClient>),
     revisionMemory(url),
+    deadline,
+    Effect.map(KeyValueStore.KeyValueStore, (store) => ({
+      key: callerKey,
+      ...stateOf(store).sessions,
+    })),
   );
   const claimed = Effect.gen(function* () {
     const catalogs = yield* McpServer.ToolCatalogs;
@@ -1093,28 +1333,54 @@ export const proxy = <R = never>(
     });
     return catalogs.prefixes;
   });
-  const revisionsKey = Effect.map(
-    Session.current,
-    (session) => `apps/remote-mcp/revisions/${url}/${prefix ?? ""}/${session.user.id}`,
+  const part = `${encodeURIComponent(url)}/${encodeURIComponent(prefix ?? "")}`;
+  /** The tools the caller was last listed, with their revisions, kept for describe and calls. */
+  const listedStore = Effect.flatMap(callerScope, (scope) =>
+    CatalogStore.makeShared(
+      `apps/remote-mcp/tools/${part}/${encodeURIComponent(scope)}`,
+      `apps/remote-mcp/tools/${part}/content`,
+    ),
   );
-  const keepRevisions = (tools: ReadonlyArray<McpSchema.Tool>) =>
+  const keepListed = (tools: ReadonlyArray<McpSchema.Tool>) =>
     Effect.gen(function* () {
-      const revisions = yield* Effect.forEach(tools, (tool) =>
-        Effect.map(definitionRevision(tool), (revision) => [tool.name, revision] as const),
+      const entries = yield* Effect.forEach(tools, (tool) =>
+        Effect.gen(function* () {
+          const revision = yield* definitionRevision(tool);
+          return [tool.name, { tool, revision }] as const;
+        }),
       );
-      const store = yield* KeyValueStore.KeyValueStore;
-      const key = yield* revisionsKey;
-      yield* store.set(key, JSON.stringify(Object.fromEntries(revisions)));
-      return new Map(revisions);
+      const store = yield* listedStore;
+      const revision = yield* CatalogStore.revisionOf(JSON.stringify([LISTED_LAYOUT, entries]));
+      const pointer = yield* store.pointer;
+      if (pointer?.revision === revision) yield* store.touch(pointer);
+      else yield* store.publish(revision, { tool: CatalogStore.bucketize(entries) });
+      return new Map(entries.map(([name, entry]) => [name, entry.revision]));
+    });
+  /** The tool the caller was last listed under its remote name, with its revision. */
+  const keptListed = (remote: string) =>
+    Effect.gen(function* () {
+      const store = yield* listedStore;
+      const pointer = yield* store.pointer;
+      const buckets = pointer?.pieces["tool"] ?? 0;
+      if (pointer === undefined) return { listed: false, found: undefined } as const;
+      if (buckets === 0) return { listed: true, found: undefined } as const;
+      const bucket = yield* store.piece(
+        pointer.revision,
+        "tool",
+        CatalogStore.bucketOf(remote, buckets),
+      );
+      const decoded = Option.flatMap(decodeListedBucket(bucket), (entries) =>
+        Option.fromNullishOr(entries[remote]),
+      );
+      if (Option.isNone(decoded)) return { listed: true, found: undefined } as const;
+      const tool = yield* Schema.decodeUnknownEffect(McpSchema.Tool)(decoded.value.tool);
+      return { listed: true, found: { tool, revision: decoded.value.revision } } as const;
     });
   const listedRevisionOf = (remote: string) =>
-    Effect.gen(function* () {
-      const store = yield* KeyValueStore.KeyValueStore;
-      const raw = yield* store.get(yield* revisionsKey);
-      if (raw === undefined) return undefined;
-      const kept = yield* Schema.decodeUnknownEffect(ListedRevisions)(raw);
-      return kept[remote];
-    }).pipe(Effect.orElseSucceed(() => undefined));
+    keptListed(remote).pipe(
+      Effect.map((kept) => kept.found?.revision),
+      Effect.orElseSucceed(() => undefined),
+    );
   const calledRevision = Effect.map(
     Effect.serviceOption(HttpServerRequest.HttpServerRequest),
     (request) =>
@@ -1126,32 +1392,26 @@ export const proxy = <R = never>(
           }),
   );
   const instructionsKey = Effect.map(
-    Session.current,
-    (session) => `apps/remote-mcp/instructions/${url}/${prefix ?? ""}/${session.user.id}`,
+    callerScope,
+    (scope) => `apps/remote-mcp/instructions/${url}/${prefix ?? ""}/${scope}`,
   );
-  const keepInstructions = (
-    store: KeyValueStore.KeyValueStore,
-    key: Option.Option<string>,
-    client: McpClient.McpClient,
-  ) =>
-    Option.isNone(key)
-      ? Effect.void
-      : (client.instructions === undefined && client.serverInfo?.icons === undefined
-          ? store.remove(key.value)
-          : store.set(
-              key.value,
-              JSON.stringify({
-                title: client.serverInfo?.title,
-                text: client.instructions ?? "",
-                icons: client.serverInfo?.icons,
-              }),
-            )
-        ).pipe(Effect.ignore);
+  const keepInstructions = (store: KeyValueStore.KeyValueStore, client: McpClient.McpClient) =>
+    Effect.flatMap(instructionsKey, (key) =>
+      client.instructions === undefined && client.serverInfo?.icons === undefined
+        ? store.remove(key)
+        : store.set(
+            key,
+            JSON.stringify({
+              title: client.serverInfo?.title,
+              text: client.instructions ?? "",
+              icons: client.serverInfo?.icons,
+            }),
+          ),
+    ).pipe(Effect.ignore);
   const listedKeeping = Effect.gen(function* () {
     const store = yield* KeyValueStore.KeyValueStore;
-    const key = yield* Effect.option(instructionsKey);
     return yield* connected("tools/list", (client) =>
-      Effect.tap(client.listTools(), () => keepInstructions(store, key, client)),
+      Effect.tap(client.listTools(), () => keepInstructions(store, client)),
     );
   });
   const owns = (prefixes: ReadonlyArray<string | null>, name: string) =>
@@ -1181,29 +1441,90 @@ export const proxy = <R = never>(
   const listedThrough = (capabilities: CallerCapabilities) =>
     Effect.gen(function* () {
       const store = yield* KeyValueStore.KeyValueStore;
-      const key = yield* Effect.option(instructionsKey);
-      const tools = scanned(
-        "tools/list",
-        (cursor) =>
-          exchanged("tools/list", cursor === undefined ? {} : { cursor }, capabilities).pipe(
-            Effect.flatMap(Schema.decodeUnknownEffect(ListedPage)),
-            Effect.map((page) => ({
-              items: page.tools.filter((tool) => !requiresTask(tool)),
-              next: page.nextCursor,
-            })),
-          ),
-        Schema.decodeUnknownEffect(McpSchema.Tool),
-      );
-      if (Option.isNone(key)) return yield* tools;
       const [listed] = yield* Effect.all(
-        [tools, connected("server/discover", (client) => keepInstructions(store, key, client))],
+        [
+          scanned(
+            "tools/list",
+            (cursor) =>
+              exchanged("tools/list", cursor === undefined ? {} : { cursor }, capabilities).pipe(
+                Effect.flatMap(Schema.decodeUnknownEffect(ListedPage)),
+                Effect.map((page) => ({
+                  items: page.tools.filter((tool) => !requiresTask(tool)),
+                  next: page.nextCursor,
+                })),
+              ),
+            Schema.decodeUnknownEffect(McpSchema.Tool),
+            deadline,
+          ),
+          connected("server/discover", (client) => keepInstructions(store, client)),
+        ],
         { concurrency: 2 },
       );
       return listed;
     });
-  const remoteTools = Effect.flatMap(callerCapabilities, (capabilities) =>
-    capabilities.extensions === undefined ? listedKeeping : listedThrough(capabilities),
-  );
+  /**
+   * The remote server's tools for the caller, as kept: each without Executor's own `_meta`, with
+   * the revision of its definition.
+   */
+  const remoteListing = (capabilities: CallerCapabilities) =>
+    (capabilities.extensions === undefined ? listedKeeping : listedThrough(capabilities)).pipe(
+      Effect.map((tools) => tools.filter((tool) => Parts.serves(options.operations, tool.name))),
+      Effect.tap(reportProvided),
+      Effect.map((tools) => tools.map(withoutExecutorMeta)),
+      Effect.flatMap((tools) =>
+        Effect.map(
+          keepListed(tools).pipe(Effect.orElseSucceed(() => new Map<string, string>())),
+          (revisions) => tools.map((tool) => ({ tool, revision: revisions.get(tool.name) })),
+        ),
+      ),
+    );
+  /**
+   * The caller's listing: one remote listing for every caller with the same view that asks while
+   * it runs, and the same answer again for {@link LISTING_FRESH_FOR_MS}. The member accounts the
+   * listing read are noted for each caller, so an account unlinked since is still left out.
+   */
+  const remoteTools: Effect.Effect<
+    ListingAnswer["value"],
+    Effect.Error<ReturnType<typeof remoteListing>>,
+    Effect.Services<ReturnType<typeof remoteListing>>
+  > = Effect.gen(function* () {
+    const capabilities = yield* callerCapabilities;
+    const key = yield* callerKey(capabilities);
+    const { listings } = stateOf(yield* KeyValueStore.KeyValueStore);
+    const now = yield* Clock.currentTimeMillis;
+    const hit = listings.kept.get(key);
+    const answer =
+      hit !== undefined && now - hit.at < LISTING_FRESH_FOR_MS
+        ? hit.answer
+        : yield* listings.listing.run(
+            key,
+            Accounts.accountsReadBy(remoteListing(capabilities)).pipe(
+              Effect.tap((answer) =>
+                Effect.map(Clock.currentTimeMillis, (at) =>
+                  keepListing(listings.kept, key, { at, answer }),
+                ),
+              ),
+            ),
+          );
+    yield* Accounts.notedRead(answer.accounts);
+    return answer.value;
+  });
+  const presented = (tool: McpSchema.Tool, revision: string | undefined) =>
+    listed(
+      prefix,
+      Parts.markedForApproval(
+        options.approval,
+        Parts.withoutProvided(
+          options.provided,
+          revision === undefined
+            ? tool
+            : new McpSchema.Tool({
+                ...tool,
+                _meta: { ...tool._meta, [Parts.REVISION_META]: revision },
+              }),
+        ),
+      ),
+    );
   const callScope = (name: string, args: Readonly<Record<string, unknown>>) =>
     Effect.gen(function* () {
       const session = yield* Effect.option(Session.current);
@@ -1269,22 +1590,46 @@ export const proxy = <R = never>(
     });
   const remoteCall = (name: string, args: Readonly<Record<string, unknown>>) =>
     Effect.flatMap(
-      Effect.all([callerCapabilities, callerContinuing, spoken]),
-      ([capabilities, continuing, revision]) =>
-        continuing !== undefined || revision === "2026-07-28"
-          ? exchangedCall(name, args, capabilities, continuing)
-          : capabilities.extensions === undefined
-            ? connected("tools/call", (client) =>
-                client.callTool({
-                  tool: new McpSchema.Tool({ name, inputSchema: { type: "object" } }),
-                  arguments: args as Record<string, unknown>,
-                }),
-              )
-            : Effect.flatMap(
-                exchanged("tools/call", { name, arguments: args }, capabilities),
-                callAnswer,
-              ),
+      Effect.all([callerCapabilities, callerContinuing]),
+      ([capabilities, continuing]) => exchangedCall(name, args, capabilities, continuing),
     );
+  const listFailed = (error: {
+    readonly _tag: string;
+    readonly message: string;
+  }): Effect.Effect<ReadonlyArray<McpSchema.Tool>, McpSchema.McpErrorBase> =>
+    error._tag === "NoSession"
+      ? Effect.fail(
+          new McpSchema.McpErrorBase({
+            code: CALLER_REQUIRED_CODE,
+            message: error.message,
+            data: { reason: "caller-required", prefix: prefix ?? null },
+          }),
+        )
+      : error._tag === "NotLinked"
+        ? Effect.succeed([])
+        : error._tag === "NeedsReconnection"
+          ? Effect.fail(
+              new McpSchema.McpErrorBase({
+                code: McpSchema.INTERNAL_ERROR_CODE,
+                message: `The account behind ${label} needs reconnecting`,
+                data: {
+                  reason: "remote-failed",
+                  kind: "needs-reconnection",
+                  prefix: prefix ?? null,
+                },
+              }),
+            )
+          : Effect.fail(
+              new McpSchema.McpErrorBase({
+                code: McpSchema.INTERNAL_ERROR_CODE,
+                message: listFailedText(label, "list its tools", error),
+                data: {
+                  reason: "remote-failed",
+                  kind: failureKind(error),
+                  prefix: prefix ?? null,
+                },
+              }),
+            );
   const catalogOf = (prefixes: ReadonlyArray<string | null>) =>
     McpServer.toolCatalog({
       approval: (name, args) =>
@@ -1296,74 +1641,39 @@ export const proxy = <R = never>(
               Parts.withoutProvidedValues(options.provided, args),
             ),
       list: Parts.listedWhenLinked(options.http, remoteTools, true).pipe(
-        Effect.map((tools) => tools.filter((tool) => Parts.serves(options.operations, tool.name))),
-        Effect.tap(reportProvided),
-        Effect.flatMap((tools) =>
-          Effect.map(
-            keepRevisions(tools.map(withoutExecutorMeta)).pipe(
-              Effect.orElseSucceed(() => new Map<string, string>()),
-            ),
-            (revisions) =>
-              tools
-                .map((tool) => {
-                  const revision = revisions.get(tool.name);
-                  const kept = withoutExecutorMeta(tool);
-                  return listed(
-                    prefix,
-                    Parts.markedForApproval(
-                      options.approval,
-                      Parts.withoutProvided(
-                        options.provided,
-                        revision === undefined
-                          ? kept
-                          : new McpSchema.Tool({
-                              ...kept,
-                              _meta: { ...kept._meta, [Parts.REVISION_META]: revision },
-                            }),
-                      ),
-                    ),
-                  );
-                })
-                .filter((tool) => owns(prefixes, tool.name)),
-          ),
+        Effect.map((tools) =>
+          tools
+            .map(({ tool, revision }) => presented(tool, revision))
+            .filter((tool) => owns(prefixes, tool.name)),
         ),
         Effect.tapError(warnUndecoded(label, "tools/list")),
-        Effect.catch((error) =>
-          error._tag === "NoSession"
-            ? Effect.fail(
-                new McpSchema.McpErrorBase({
-                  code: CALLER_REQUIRED_CODE,
-                  message: error.message,
-                  data: { reason: "caller-required", prefix: prefix ?? null },
-                }),
-              )
-            : error._tag === "NotLinked"
-              ? Effect.succeed([])
-              : error._tag === "NeedsReconnection"
-                ? Effect.fail(
-                    new McpSchema.McpErrorBase({
-                      code: McpSchema.INTERNAL_ERROR_CODE,
-                      message: `The account behind ${label} needs reconnecting`,
-                      data: {
-                        reason: "remote-failed",
-                        kind: "needs-reconnection",
-                        prefix: prefix ?? null,
-                      },
-                    }),
-                  )
-                : Effect.fail(
-                    new McpSchema.McpErrorBase({
-                      code: McpSchema.INTERNAL_ERROR_CODE,
-                      message: listFailedText(label, "list its tools", error),
-                      data: {
-                        reason: "remote-failed",
-                        kind: failureKind(error),
-                        prefix: prefix ?? null,
-                      },
-                    }),
-                  ),
-        ),
+        Effect.catch(listFailed),
       ),
+      describe: (name) =>
+        !owns(prefixes, name) || !Parts.serves(options.operations, remoteName(name))
+          ? Effect.succeed(undefined)
+          : Effect.gen(function* () {
+              const kept = yield* keptListed(remoteName(name));
+              if (kept.listed) return kept.found;
+              const tools = yield* Parts.listedWhenLinked(options.http, remoteTools, true);
+              return tools.find((listed) => listed.tool.name === remoteName(name));
+            }).pipe(
+              Effect.map((found) =>
+                found === undefined ? undefined : presented(found.tool, found.revision),
+              ),
+              Effect.catch((error) =>
+                Effect.fail(
+                  new McpSchema.InternalError({
+                    message:
+                      error._tag === "NoSession"
+                        ? error.message
+                        : error._tag === "NotLinked" || error._tag === "NeedsReconnection"
+                          ? `The account behind ${label} is not linked, so ${name} cannot be described`
+                          : failedText(label, `describe ${name}`, error),
+                  }),
+                ),
+              ),
+            ),
       call: (name, args) =>
         !owns(prefixes, name) || !Parts.serves(options.operations, remoteName(name))
           ? Effect.succeed(undefined)
@@ -1419,6 +1729,7 @@ export const proxy = <R = never>(
                 ),
         ),
       decode,
+      deadline,
     );
   const remoteResources = Effect.flatMap(callerCapabilities, (capabilities) =>
     capabilities.extensions === undefined

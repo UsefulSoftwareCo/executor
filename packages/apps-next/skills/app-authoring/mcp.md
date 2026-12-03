@@ -365,7 +365,16 @@ export const app = Layer.mergeAll(Linear).pipe(
   app otherwise.
   - Within five minutes a listing reads the kept catalog.
   - After that it introspects again. If that fails, a catalog under a day old still lists.
+    Listings that arrive while an introspection runs wait for that one, for the same member
+    (or the app); one of them going away does not fail the others.
+  - Members whose endpoint answers the same schema keep one copy of it.
   - A call never introspects: it reads its own field from the kept catalog.
+  - Executor's own listing gets each tool's summary, and asks for its input schema when it
+    needs it; other MCP clients list whole tools.
+  - Each tool's input schema holds the input types its arguments reach. Past 512 KiB for one
+    tool, or 8 MiB for them all (largest first), a tool's input object arguments are named by
+    their GraphQL type instead of described, and the app's log says which tools. Every field
+    stays listed and callable.
   - The kept catalog belongs to the account that listed it. After a member links another
     account in the slot, calls go out with the new account at once, and the listed operations
     catch up at their next listing. A call the new account's schema lacks is refused by the

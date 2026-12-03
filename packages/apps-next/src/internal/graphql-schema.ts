@@ -93,6 +93,12 @@ const invalid = (message: string) => new InvalidSchema({ message });
 const maxRootFields = 10_000;
 const maxSchemaBytes = 8 * 1024 * 1024;
 
+/**
+ * The most one tool's input schema may take whole. A field past it, or past what is left of
+ * {@link maxSchemaBytes}, is listed with its input types named instead of described.
+ */
+export const maxToolSchemaBytes = 512 * 1024;
+
 const wrapped = (type: TypeRef): TypeRef => {
   if (type.ofType === undefined || type.ofType === null)
     throw invalid(`a ${type.kind} type has no inner type`);
@@ -131,43 +137,104 @@ const isRequired = (arg: {
   readonly defaultValue?: string | null | undefined;
 }) => arg.type.kind === "NON_NULL" && (arg.defaultValue === undefined || arg.defaultValue === null);
 
-const fieldInput = (field: Field, types: ReadonlyMap<string, NamedType>) => {
-  const definitions = new Map<string, Record<string, unknown>>();
-  const convert = (ref: TypeRef): Record<string, unknown> =>
-    ref.kind === "NON_NULL" ? nonNull(wrapped(ref)) : { anyOf: [nonNull(ref), { type: "null" }] };
-  const nonNull = (ref: TypeRef): Record<string, unknown> => {
-    if (ref.kind === "LIST") return { type: "array", items: convert(wrapped(ref)) };
-    if (ref.name === null) throw invalid(`a ${ref.kind} type has no name`);
-    const type = types.get(ref.name);
-    if (type === undefined) throw invalid(`the type ${ref.name} is not in the schema`);
-    if (type.kind === "ENUM" && type.enumValues)
-      return { type: "string", enum: type.enumValues.map((item) => item.name) };
-    if (type.kind === "INPUT_OBJECT" && type.inputFields) {
-      if (!definitions.has(type.name)) {
-        definitions.set(type.name, {});
-        definitions.set(type.name, argsSchema(type.inputFields));
+type Args = Field["args"];
+
+/** An input object's own schema, its inputs by `$ref`, and the input objects it names. */
+interface InputType {
+  readonly schema: Record<string, unknown>;
+  readonly bytes: number;
+  readonly refers: ReadonlySet<string>;
+}
+
+/**
+ * Input schemas for the fields of one schema: each input object is converted once, and a field's
+ * schema puts the input objects it reaches under `$defs`. `abridged` names them instead: an
+ * input object argument is `{ type: "object" }` described by its GraphQL type.
+ */
+const inputSchemas = (types: ReadonlyMap<string, NamedType>) => {
+  const inputTypes = new Map<string, InputType>();
+  const argsSchema = (args: Args, refers: Set<string> | undefined): Record<string, unknown> => {
+    const convert = (ref: TypeRef): Record<string, unknown> =>
+      ref.kind === "NON_NULL" ? nonNull(wrapped(ref)) : { anyOf: [nonNull(ref), { type: "null" }] };
+    const nonNull = (ref: TypeRef): Record<string, unknown> => {
+      if (ref.kind === "LIST") return { type: "array", items: convert(wrapped(ref)) };
+      if (ref.name === null) throw invalid(`a ${ref.kind} type has no name`);
+      const type = types.get(ref.name);
+      if (type === undefined) throw invalid(`the type ${ref.name} is not in the schema`);
+      if (type.kind === "ENUM" && type.enumValues)
+        return { type: "string", enum: type.enumValues.map((item) => item.name) };
+      if (type.kind === "INPUT_OBJECT" && type.inputFields) {
+        if (refers === undefined)
+          return {
+            type: "object",
+            description: `A GraphQL ${type.name}, not described here: the full input schema of this field is too large to list`,
+          };
+        refers.add(type.name);
+        return { $ref: `#/$defs/${type.name}` };
       }
-      return { $ref: `#/$defs/${type.name}` };
-    }
-    if (type.kind !== "SCALAR") throw invalid(`the input type ${type.name} is a ${type.kind}`);
-    return scalarSchema(type.name);
+      if (type.kind !== "SCALAR") throw invalid(`the input type ${type.name} is a ${type.kind}`);
+      return scalarSchema(type.name);
+    };
+    return {
+      type: "object",
+      additionalProperties: false,
+      properties: Object.fromEntries(
+        args.map((arg) => [
+          arg.name,
+          {
+            ...convert(arg.type),
+            ...(typeof arg.description === "string" && arg.description.length > 0
+              ? { description: arg.description }
+              : {}),
+          },
+        ]),
+      ),
+      required: args.filter(isRequired).map((arg) => arg.name),
+    };
   };
-  const argsSchema = (args: Field["args"]): Record<string, unknown> => ({
-    type: "object",
-    additionalProperties: false,
-    properties: Object.fromEntries(
-      args.map((arg) => [
-        arg.name,
-        {
-          ...convert(arg.type),
-          ...(typeof arg.description === "string" && arg.description.length > 0
-            ? { description: arg.description }
-            : {}),
-        },
-      ]),
-    ),
-    required: args.filter(isRequired).map((arg) => arg.name),
-  });
+  const inputType = (name: string): InputType => {
+    const known = inputTypes.get(name);
+    if (known !== undefined) return known;
+    const refers = new Set<string>();
+    const schema = argsSchema(types.get(name)?.inputFields ?? [], refers);
+    const made = { schema, bytes: JSON.stringify(schema).length, refers };
+    inputTypes.set(name, made);
+    return made;
+  };
+  /** Every input object `args` reach, in the order first reached. */
+  const reached = (direct: ReadonlySet<string>) => {
+    const seen = new Set<string>();
+    const queue = [...direct];
+    for (let name = queue.shift(); name !== undefined; name = queue.shift()) {
+      if (seen.has(name)) continue;
+      seen.add(name);
+      for (const next of inputType(name).refers) if (!seen.has(next)) queue.push(next);
+    }
+    return [...seen];
+  };
+  return {
+    full: (args: Args) => {
+      const refers = new Set<string>();
+      const schema = argsSchema(args, refers);
+      const defs = reached(refers);
+      return {
+        schema,
+        defs,
+        bytes:
+          JSON.stringify(schema).length +
+          defs.reduce((sum, name) => sum + inputType(name).bytes + name.length + 4, 0),
+      };
+    },
+    abridged: (args: Args) => {
+      const schema = argsSchema(args, undefined);
+      return { schema, defs: [] as ReadonlyArray<string>, bytes: JSON.stringify(schema).length };
+    },
+    defsOf: (names: ReadonlyArray<string>) =>
+      Object.fromEntries(names.map((name) => [name, inputType(name).schema])),
+  };
+};
+
+const fieldShape = (field: Field, types: ReadonlyMap<string, NamedType>) => {
   const output = named(field.type);
   const composite =
     output.kind === "OBJECT" || output.kind === "INTERFACE" || output.kind === "UNION";
@@ -179,30 +246,54 @@ const fieldInput = (field: Field, types: ReadonlyMap<string, NamedType>) => {
         return (type.kind === "SCALAR" || type.kind === "ENUM") && !child.args.some(isRequired);
       })
       .map((child) => child.name) ?? [];
-  const schema = {
-    type: "object",
-    additionalProperties: false,
-    properties: {
-      arguments: argsSchema(field.args),
-      ...(composite
-        ? {
-            select: {
-              type: "string",
-              minLength: 1,
-              description:
-                "Fields to return, e.g. id name items { id title }. Omit to select scalar fields.",
-            },
-          }
-        : {}),
-    },
-    required: field.args.some(isRequired) ? ["arguments"] : [],
-    ...(definitions.size === 0 ? {} : { $defs: Object.fromEntries(definitions) }),
-  };
-  return { composite, selection: leaves.length > 0 ? leaves.join(" ") : "__typename", schema };
+  return { composite, selection: leaves.length > 0 ? leaves.join(" ") : "__typename" };
 };
 
-/** One definition per root query and mutation field, `query_<field>` and `mutation_<field>`. */
-export const definitions = (introspection: Introspection): ReadonlyArray<Definition> => {
+const toolSchema = (
+  field: Field,
+  composite: boolean,
+  args: Record<string, unknown>,
+  defs: Readonly<Record<string, unknown>>,
+) => ({
+  type: "object",
+  additionalProperties: false,
+  properties: {
+    arguments: args,
+    ...(composite
+      ? {
+          select: {
+            type: "string",
+            minLength: 1,
+            description:
+              "Fields to return, e.g. id name items { id title }. Omit to select scalar fields.",
+          },
+        }
+      : {}),
+  },
+  required: field.args.some(isRequired) ? ["arguments"] : [],
+  ...(Object.keys(defs).length === 0 ? {} : { $defs: defs }),
+});
+
+/** The definitions of a schema's root fields, and the fields whose input types are only named. */
+export interface Compiled {
+  readonly definitions: ReadonlyArray<Definition>;
+  readonly abridged: ReadonlyArray<string>;
+}
+
+/**
+ * One definition per root query and mutation field, `query_<field>` and `mutation_<field>`.
+ *
+ * **Details**
+ *
+ * - Each tool's input schema holds the input objects its arguments reach under `$defs`, so a
+ *   recursive input type is described once.
+ * - The input schemas together stay within 8 MiB and each within {@link maxToolSchemaBytes}: a
+ *   field past its own bound, and then the largest fields until the rest fit, are abridged, their
+ *   input object arguments named by GraphQL type instead of described. Every field stays listed
+ *   and callable; `abridged` names those fields. Only a schema whose fields do not fit even
+ *   abridged is refused.
+ */
+export const definitions = (introspection: Introspection): Compiled => {
   const types = new Map(introspection.__schema.types.map((type) => [type.name, type]));
   const roots = [
     { kind: "query" as const, type: introspection.__schema.queryType },
@@ -214,14 +305,39 @@ export const definitions = (introspection: Introspection): ReadonlyArray<Definit
     throw invalid(
       `it has ${roots.length} root fields, more than the ${maxRootFields} one listing holds`,
     );
-  let schemaBytes = 0;
-  return roots.map(({ kind, field }) => {
-    const input = fieldInput(field, types);
-    schemaBytes += JSON.stringify(input.schema).length;
-    if (schemaBytes > maxSchemaBytes)
-      throw invalid(`its tools' input schemas pass ${maxSchemaBytes} bytes`);
+  const schemas = inputSchemas(types);
+  const inputs = roots.map(({ field }) => {
+    const full = schemas.full(field.args);
+    return full.bytes <= maxToolSchemaBytes || full.defs.length === 0
+      ? { ...full, abridged: false }
+      : { ...schemas.abridged(field.args), abridged: true };
+  });
+  let total = inputs.reduce((sum, input) => sum + input.bytes, 0);
+  if (total > maxSchemaBytes) {
+    const largest = inputs
+      .map((input, index) => ({ index, bytes: input.bytes, named: input.defs.length > 0 }))
+      .filter((entry) => entry.named)
+      .sort((a, b) => b.bytes - a.bytes);
+    for (const { index } of largest) {
+      if (total <= maxSchemaBytes) break;
+      const field = roots[index]?.field;
+      const before = inputs[index];
+      if (field === undefined || before === undefined) continue;
+      const after = schemas.abridged(field.args);
+      inputs[index] = { ...after, abridged: true };
+      total += after.bytes - before.bytes;
+    }
+  }
+  if (total > maxSchemaBytes)
+    throw invalid(`its tools' input schemas pass ${maxSchemaBytes} bytes even abridged`);
+  const abridged: Array<string> = [];
+  const compiled = roots.map(({ kind, field }, index): Definition => {
+    const input = inputs[index] ?? { ...schemas.abridged(field.args), abridged: true };
+    const shape = fieldShape(field, types);
+    const name = `${kind}_${field.name}`;
+    if (input.abridged) abridged.push(name);
     return {
-      name: `${kind}_${field.name}`,
+      name,
       kind,
       field: field.name,
       description:
@@ -229,11 +345,12 @@ export const definitions = (introspection: Introspection): ReadonlyArray<Definit
           ? field.description
           : field.name,
       arguments: field.args.map((arg) => ({ name: arg.name, type: typeName(arg.type) })),
-      inputSchema: input.schema,
-      composite: input.composite,
-      selection: input.selection,
+      inputSchema: toolSchema(field, shape.composite, input.schema, schemas.defsOf(input.defs)),
+      composite: shape.composite,
+      selection: shape.selection,
     };
   });
+  return { definitions: compiled, abridged };
 };
 
 const selectionOf = (text: string): SelectionSetNode => {

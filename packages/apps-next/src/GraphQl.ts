@@ -34,7 +34,8 @@ import {
 import { nestsWithin } from "./internal/nesting.ts";
 import * as CatalogStore from "./internal/catalog-store.ts";
 import * as AccountIdentity from "./internal/account-identity.ts";
-import { accountOf, catalogStore, type Listed } from "./internal/graphql-store.ts";
+import { accountOf, catalogStore, type Summary } from "./internal/graphql-store.ts";
+import * as SharedWork from "./internal/shared-work.ts";
 import {
   failureKind,
   isAccountError,
@@ -183,13 +184,21 @@ const refusedErrors = (response: HttpClientResponse.HttpClientResponse) =>
     return Option.isSome(answer) ? stated(answer.value.errors ?? []) : [];
   });
 
-const listedTool = (prefix: string, tool: Listed) =>
+const listedTool = (
+  prefix: string,
+  tool: Summary & { readonly inputSchema?: Readonly<Record<string, unknown>> | undefined },
+) =>
   new McpSchema.Tool({
     name: `${prefix}.${tool.name}`,
     description: tool.description,
-    inputSchema: tool.inputSchema as McpSchema.Tool["inputSchema"],
+    inputSchema: (tool.inputSchema ?? { type: "object" }) as McpSchema.Tool["inputSchema"],
     annotations: { readOnlyHint: tool.readOnly, destructiveHint: !tool.readOnly },
   });
+
+/** The introspections running now, per app, shared by concurrent listings of one catalog. */
+const introspections = SharedWork.perOwner();
+
+const maxNamedAbridged = 10;
 
 const argumentsSchema = (tool: McpSchema.Tool) => {
   const schema = tool.inputSchema as Readonly<Record<string, unknown>>;
@@ -251,7 +260,16 @@ const decodeCallInput = Schema.decodeUnknownOption(CallInput);
  *   caller's client, once for the app otherwise. A listing within
  *   {@link FRESH_FOR_MS} of the last introspection reads the kept catalog;
  *   after that it introspects again, and when that fails a catalog under
- *   {@link STALE_FOR_MS} older still lists.
+ *   {@link STALE_FOR_MS} older still lists. Listings for the same member (or
+ *   the app) that arrive while an introspection runs share it, and one that
+ *   stops waiting does not fail the others. Members whose endpoint answers the
+ *   same schema keep one copy of it.
+ * - Executor's own listing gets summaries, and asks `executor/describe` for a
+ *   tool's input schema; other clients list whole tools.
+ * - A tool's input schema holds the input types its arguments reach, under
+ *   `$defs`. One past 512 KiB, and then the largest until all fit in 8 MiB,
+ *   name their input object arguments by GraphQL type instead, and a warning
+ *   names those tools: every field stays listed and callable.
  * - A call never introspects: it reads its field from the kept catalog, so a
  *   caller whose catalog has not been listed is told so.
  * - With no caller (a member's account and nobody signed in), a listing fails
@@ -368,13 +386,18 @@ export const tools = <R = never>(
           () => new InvalidSchema({ message: "the introspection answer is not a schema" }),
         ),
       );
-      return yield* Effect.try({
+      const compiled = yield* Effect.try({
         try: () => definitionsOf(introspection),
         catch: (error) =>
           error instanceof InvalidSchema
             ? error
             : new InvalidSchema({ message: "the schema could not be read" }),
       });
+      if (compiled.abridged.length > 0)
+        yield* Effect.logWarning(
+          `${part}: the endpoint under ${label} has input types too large to describe whole; ${compiled.abridged.length} of its ${compiled.definitions.length} tools name their input object arguments by GraphQL type instead (${compiled.abridged.slice(0, maxNamedAbridged).join(", ")}${compiled.abridged.length > maxNamedAbridged ? ", …" : ""})`,
+        );
+      return compiled.definitions;
     });
   const unmatched = (definitions: ReadonlyArray<Definition>) =>
     Effect.gen(function* () {
@@ -412,62 +435,85 @@ export const tools = <R = never>(
           : `The GraphQL endpoint under ${label} did not list its tools (${kindOf(error)})`,
       data: { reason: "remote-failed", kind: kindOf(error), prefix },
     });
-  const list = Effect.gen(function* () {
-    const store = yield* catalogStore(`${prefix} ${url}`, yield* scope);
-    const author = yield* authorClient;
-    const account =
-      options.http === undefined ? undefined : yield* AccountIdentity.identityOf(author);
-    if (options.http !== undefined) yield* AccountIdentity.checkOf(author);
-    const kept = yield* store.pointer;
-    const stored = kept !== undefined && accountOf(kept) === account ? kept : undefined;
-    const pointer = yield* CatalogStore.kept(stored, {
-      freshFor: Duration.millis(FRESH_FOR_MS),
-      staleFor: Duration.millis(STALE_FOR_MS),
-      waits: true,
-      refresh: () =>
-        Effect.gen(function* () {
-          const definitions = yield* introspect(author);
-          yield* unmatched(definitions);
-          return yield* store.replace(definitions, account);
-        }),
-      final: (error) =>
-        Predicate.isTagged(error, "NoSession") ||
-        Predicate.isTagged(error, "NotLinked") ||
-        Predicate.isTagged(error, "NeedsReconnection"),
-      failed: (error) =>
-        `${part}: introspecting the endpoint under ${label} failed (${kindOf(error)}); listing the catalog kept from ${new Date(stored?.storedAt ?? 0).toISOString()}`,
-    });
-    const listed = yield* store.listing(pointer, account);
-    if (Option.isNone(listed))
-      return yield* new InvalidSchema({ message: "the kept catalog could not be read" });
-    return listed.value;
-  }).pipe(
-    Effect.map((listed) =>
-      listed
-        .filter((tool) => Parts.serves(options.operations, tool.name))
-        .map((tool) => withoutProvidedArguments(options.provided, listedTool(prefix, tool))),
-    ),
-    Effect.catch((error) =>
-      Predicate.isTagged(error, "NoSession")
-        ? Effect.fail(
-            new McpSchema.McpErrorBase({
-              code: CALLER_REQUIRED_CODE,
-              message: (error as Session.NoSession).message,
-              data: { reason: "caller-required", prefix },
+  const listing = <A>(
+    read: (
+      store: Effect.Success<ReturnType<typeof catalogStore>>,
+      pointer: CatalogStore.Pointer,
+      account: string | undefined,
+    ) => Effect.Effect<Option.Option<ReadonlyArray<A>>, KeyValueStore.KeyValueStoreError>,
+  ) =>
+    Effect.gen(function* () {
+      const kv = yield* KeyValueStore.KeyValueStore;
+      const scoped = yield* scope;
+      const store = yield* catalogStore(`${prefix} ${url}`, scoped);
+      const author = yield* authorClient;
+      const account =
+        options.http === undefined ? undefined : yield* AccountIdentity.identityOf(author);
+      if (options.http !== undefined) yield* AccountIdentity.checkOf(author);
+      const kept = yield* store.pointer;
+      const stored = kept !== undefined && accountOf(kept) === account ? kept : undefined;
+      const pointer = yield* CatalogStore.kept(stored, {
+        freshFor: Duration.millis(FRESH_FOR_MS),
+        staleFor: Duration.millis(STALE_FOR_MS),
+        waits: true,
+        refresh: () =>
+          introspections(kv).run(
+            JSON.stringify([prefix, url, scoped, account ?? null]),
+            Effect.gen(function* () {
+              const definitions = yield* introspect(author);
+              yield* unmatched(definitions);
+              return yield* store.replace(definitions, account);
             }),
-          )
-        : Predicate.isTagged(error, "NotLinked")
-          ? Effect.succeed([])
-          : Predicate.isTagged(error, "NeedsReconnection")
-            ? Effect.fail(
-                new McpSchema.McpErrorBase({
-                  code: McpSchema.INTERNAL_ERROR_CODE,
-                  message: `The account behind ${label} needs reconnecting`,
-                  data: { reason: "remote-failed", kind: "needs-reconnection", prefix },
-                }),
-              )
-            : Effect.fail(listingFailure(error)),
-    ),
+          ),
+        final: (error) =>
+          Predicate.isTagged(error, "NoSession") ||
+          Predicate.isTagged(error, "NotLinked") ||
+          Predicate.isTagged(error, "NeedsReconnection"),
+        failed: (error) =>
+          `${part}: introspecting the endpoint under ${label} failed (${kindOf(error)}); listing the catalog kept from ${new Date(stored?.storedAt ?? 0).toISOString()}`,
+      });
+      const listed = yield* read(store, pointer, account);
+      if (Option.isNone(listed))
+        return yield* new InvalidSchema({ message: "the kept catalog could not be read" });
+      return listed.value;
+    });
+  const listed = <A extends Summary>(
+    read: Parameters<typeof listing<A>>[0],
+    toTool: (tool: A) => McpSchema.Tool,
+  ) =>
+    listing(read).pipe(
+      Effect.map((tools) =>
+        tools.filter((tool) => Parts.serves(options.operations, tool.name)).map(toTool),
+      ),
+      Effect.catch((error) =>
+        Predicate.isTagged(error, "NoSession")
+          ? Effect.fail(
+              new McpSchema.McpErrorBase({
+                code: CALLER_REQUIRED_CODE,
+                message: (error as Session.NoSession).message,
+                data: { reason: "caller-required", prefix },
+              }),
+            )
+          : Predicate.isTagged(error, "NotLinked")
+            ? Effect.succeed([])
+            : Predicate.isTagged(error, "NeedsReconnection")
+              ? Effect.fail(
+                  new McpSchema.McpErrorBase({
+                    code: McpSchema.INTERNAL_ERROR_CODE,
+                    message: `The account behind ${label} needs reconnecting`,
+                    data: { reason: "remote-failed", kind: "needs-reconnection", prefix },
+                  }),
+                )
+              : Effect.fail(listingFailure(error)),
+      ),
+    );
+  const list = listed(
+    (store, pointer, account) => store.listing(pointer, account),
+    (tool) => withoutProvidedArguments(options.provided, listedTool(prefix, tool)),
+  );
+  const summaries = listed(
+    (store, pointer, account) => store.summaries(pointer, account),
+    (tool) => listedTool(prefix, tool),
   );
   const run = (
     connected: Connected,
@@ -583,6 +629,40 @@ export const tools = <R = never>(
                     ),
           ),
         );
+  const describe = (name: string) =>
+    !name.startsWith(`${prefix}.`) ||
+    !Parts.serves(options.operations, name.slice(prefix.length + 1))
+      ? Effect.succeed(undefined)
+      : Effect.gen(function* () {
+          const store = yield* catalogStore(`${prefix} ${url}`, yield* scope);
+          const found = yield* store.definition(name.slice(prefix.length + 1));
+          if (!found.listed)
+            return yield* new McpSchema.InternalError({
+              message: `The GraphQL tools under ${label} have not been listed for this caller yet, so ${name} is not known`,
+            });
+          const definition = found.definition;
+          if (definition === undefined) return undefined;
+          return Parts.markedForApproval(
+            options.approval,
+            withoutProvidedArguments(
+              options.provided,
+              listedTool(prefix, {
+                name: definition.name,
+                description: definition.description,
+                readOnly: definition.kind === "query",
+                inputSchema: definition.inputSchema,
+              }),
+            ),
+          );
+        }).pipe(
+          Effect.catchTag("KeyValueStoreError", () =>
+            Effect.fail(
+              new McpSchema.InternalError({
+                message: `The GraphQL tools under ${label} could not be read to describe ${name}`,
+              }),
+            ),
+          ),
+        );
   const claimed = Effect.gen(function* () {
     const catalogs = yield* McpServer.ToolCatalogs;
     if (catalogs.prefixes.includes(prefix))
@@ -605,6 +685,10 @@ export const tools = <R = never>(
         list: Effect.map(Parts.listedWhenLinked(options.http, list, true), (tools) =>
           tools.map((tool) => Parts.markedForApproval(options.approval, tool)),
         ),
+        summaries: Effect.map(Parts.listedWhenLinked(options.http, summaries, true), (tools) =>
+          tools.map((tool) => Parts.markedForApproval(options.approval, tool)),
+        ),
+        describe,
         call,
         approval: (name, args) =>
           !name.startsWith(`${prefix}.`) ||
