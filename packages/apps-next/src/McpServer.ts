@@ -872,6 +872,41 @@ const withEventsCapability = (response: HttpServerResponse.HttpServerResponse) =
     return yield* HttpServerResponse.json(answer);
   });
 
+const DISCOVER_SERVER_INFO = "io.modelcontextprotocol/serverInfo";
+
+/**
+ * A `server/discover` answer with a part's instructions and icons, rewritten where Effect wrote
+ * the response's own, so the app answers discovery once instead of building a server again.
+ * Effect writes both at `result.instructions` and, encoded, at its server info in `_meta`;
+ * `docs/mcp-server-catalog.md` pins that shape.
+ */
+const withDiscoverInstructions = (
+  response: HttpServerResponse.HttpServerResponse,
+  details: {
+    readonly instructions: string;
+    readonly icons: ReadonlyArray<McpSchema.Icon> | undefined;
+  },
+) =>
+  Effect.gen(function* () {
+    if (response.status !== 200 || response.body._tag !== "Uint8Array") return response;
+    const answer = JSON.parse(new TextDecoder().decode(response.body.body)) as {
+      result?: { instructions?: string; _meta?: Record<string, unknown> };
+    };
+    const result = answer.result;
+    if (result === undefined) return response;
+    result.instructions = details.instructions;
+    const encoded = result._meta?.[DISCOVER_SERVER_INFO];
+    if (Predicate.isReadonlyObject(encoded)) {
+      const serverInfo = encoded as {
+        instructions?: string;
+        icons?: ReadonlyArray<McpSchema.Icon>;
+      };
+      serverInfo.instructions = details.instructions;
+      if (details.icons !== undefined) serverInfo.icons = details.icons;
+    }
+    return yield* HttpServerResponse.json(answer);
+  });
+
 const AnsweredUnknownMethod = Schema.fromJsonString(
   Schema.Struct({ error: Schema.Struct({ code: Schema.Literal(-32601) }) }),
 );
@@ -962,8 +997,11 @@ const listedApart = <C, A>(
   what: string,
 ) =>
   Effect.gen(function* () {
-    const answers = yield* Effect.forEach(catalogs, (catalog, index) =>
-      Effect.result(list(catalog).pipe(defectAsFailure(what, `catalog-${index + 1}`))),
+    const answers = yield* Effect.forEach(
+      catalogs,
+      (catalog, index) =>
+        Effect.result(list(catalog).pipe(defectAsFailure(what, `catalog-${index + 1}`))),
+      { concurrency: "unbounded" },
     );
     const failures = answers.flatMap((answer) =>
       answer._tag === "Failure" ? [answer.failure] : [],
@@ -1008,6 +1046,7 @@ const decodeCallContext = Schema.decodeUnknownOption(
 );
 
 const neverServed = Effect.fail(new McpSchema.InternalError({ message: "Never served" }));
+const neverRead = Effect.fail(new McpSchema.InternalError({ message: "Never served" }));
 
 const hidden = (name: string) => new McpSchema.Tool({ name, inputSchema: { type: "object" } });
 
@@ -1132,6 +1171,82 @@ export const layerHttpRequestScoped = <
         return yield* Effect.die(
           new Error("apps' McpServer.layerHttpRequestScoped was built without its recorder"),
         );
+      const recordsResource = (entry: Recorded) =>
+        entry.kind === "resource" || entry.kind === "template";
+      const declaresUserAccounts = Accounts.declarations.some(
+        (declaration) => declaration.owner === "user",
+      );
+      const connectingApp =
+        (options as { readonly title?: string | undefined }).title ?? options.name;
+      /**
+       * What every request gets: the app's own registrations, replayed, and one hidden item per
+       * catalog that holds something, so Effect still declares each capability. None of it is the
+       * caller's, so one transport built with it answers every request whose answer the caller's
+       * own catalogs do not change. A request a catalog answers builds its own, as before.
+       */
+      const replayStatic = (server: Service) =>
+        Effect.gen(function* () {
+          yield* replay(server, recorded);
+          if (entries.length > 0 && !recorded.some((entry) => entry.kind === "tool"))
+            yield* server.addTool({
+              tool: hidden("apps.catalog-presence"),
+              annotations: Context.make(McpSchema.EnabledWhen, () => false),
+              handle: () => neverServed,
+            });
+          if (prompts.length > 0 && !recorded.some((entry) => entry.kind === "prompt"))
+            yield* server.addPrompt({
+              prompt: new McpSchema.Prompt({ name: "apps.catalog-presence" }),
+              annotations: Context.make(McpSchema.EnabledWhen, () => false),
+              completions: {},
+              handle: () => neverServed,
+            });
+          if (resourceCatalogs.length > 0 && !recorded.some(recordsResource))
+            yield* server.addResource({
+              resource: new McpSchema.Resource({
+                uri: "apps-catalog:presence",
+                name: "apps.catalog-presence",
+              }),
+              annotations: Context.make(McpSchema.EnabledWhen, () => false),
+              handle: neverRead,
+            });
+          if (skillCatalogs.length > 0 && !recorded.some((entry) => entry.kind === "skill"))
+            yield* Base.registerSkill({
+              ...placeholderSkill("apps-catalog://presence/SKILL.md"),
+              annotations: Context.make(McpSchema.EnabledWhen, () => false),
+            }).pipe(Effect.orDie);
+        });
+      const transport = (
+        served: Effect.Effect<void, unknown, Base.McpServer | Scope.Scope>,
+        servedOptions: typeof options,
+        scope: Scope.Scope,
+      ) =>
+        Effect.gen(function* () {
+          const built = yield* Layer.buildWithMemoMap(
+            Layer.effectDiscard(served).pipe(
+              Layer.provideMerge(Base.layerHttpRequestScoped(servedOptions)),
+              Layer.provideMerge(HttpRouter.layer),
+            ) as unknown as Layer.Layer<HttpRouter.HttpRouter>,
+            yield* Layer.makeMemoMap,
+            scope,
+          );
+          return built as unknown as Context.Context<HttpRouter.HttpRouter | Base.McpServer>;
+        });
+      /**
+       * The one transport every request that the caller's own catalogs do not change is answered
+       * by. It is built on the first such request, when the app's registrations are complete, into
+       * this layer's scope so it outlives the request; nothing is awaited across requests, so a
+       * request that finds none builds its own and a dropped invocation strands no later one.
+       */
+      const baseScope = yield* Effect.scope;
+      let base: Context.Context<HttpRouter.HttpRouter | Base.McpServer> | undefined;
+      const baseTransport = () =>
+        base === undefined
+          ? transport(
+              Effect.flatMap(Base.McpServer, (server) => replayStatic(server)),
+              options,
+              baseScope,
+            ).pipe(Effect.tap((built) => Effect.sync(() => void (base = built))))
+          : Effect.succeed(base);
       const router = yield* HttpRouter.HttpRouter;
       yield* router.add(
         "*",
@@ -1146,19 +1261,14 @@ export const layerHttpRequestScoped = <
           const recordedTools = new Set(
             recorded.flatMap((entry) => (entry.kind === "tool" ? [entry.options.tool.name] : [])),
           );
-          const replayed = replayedFor(recorded, method, name);
           const recordedPrompts = new Set(
             recorded.flatMap((entry) =>
               entry.kind === "prompt" ? [entry.options.prompt.name] : [],
             ),
           );
-          const declaresUserAccounts = Accounts.declarations.some(
-            (declaration) => declaration.owner === "user",
-          );
+          const replayed = replayedFor(recorded, method, name);
           const listsTools =
             (entries.length > 0 || declaresUserAccounts) && method === "tools/list";
-          const connectingApp =
-            (options as { readonly title?: string | undefined }).title ?? options.name;
           const connectNow =
             declaresUserAccounts && method === "tools/call" && name === CONNECT_TOOL
               ? yield* Accounts.callerUnlinked
@@ -1187,6 +1297,16 @@ export const layerHttpRequestScoped = <
             requestedUri !== "" &&
             (method === "skills/get" ||
               (method === "resources/read" && requestedUri.startsWith("skill://")));
+          const referenced =
+            method === "completion/complete" && Predicate.isReadonlyObject(params.ref)
+              ? params.ref
+              : undefined;
+          const referencedPrompt =
+            referenced !== undefined &&
+            referenced.type === "ref/prompt" &&
+            typeof referenced.name === "string"
+              ? referenced.name
+              : "";
           const found: {
             tools?: ReadonlyArray<McpSchema.Tool>;
             prompts?: ReadonlyArray<McpSchema.Prompt>;
@@ -1279,6 +1399,7 @@ export const layerHttpRequestScoped = <
             listing: { readonly tools: ReadonlyArray<McpSchema.Tool> } | undefined,
             promptListing: { readonly prompts: ReadonlyArray<McpSchema.Prompt> } | undefined,
             listingFirst: boolean,
+            replayBase = true,
           ) =>
             Effect.gen(function* () {
               const server = yield* Base.McpServer;
@@ -1293,8 +1414,8 @@ export const layerHttpRequestScoped = <
                         !(entry.kind === "tool" && entry.options.tool.name === CONNECT_TOOL),
                     )
                   : replayed;
-              yield* replay(server, shown);
-              let served = shown.some((entry) => entry.kind === "tool");
+              if (replayBase) yield* replay(server, shown);
+              let served = !replayBase || shown.some((entry) => entry.kind === "tool");
               const register = (options: Parameters<Service["addTool"]>[0]) =>
                 Effect.andThen(
                   server.addTool(options),
@@ -1314,6 +1435,7 @@ export const layerHttpRequestScoped = <
               if (listing !== undefined) {
                 const taken = new Set([
                   ...recordedTools,
+                  ...(replayBase ? [] : server.tools.map((entry) => entry.tool.name)),
                   ...markers.map(markerName),
                   ...(connecting.length > 0 ? [CONNECT_TOOL] : []),
                 ]);
@@ -1408,7 +1530,7 @@ export const layerHttpRequestScoped = <
                 });
               }
               if (prompts.length > 0) {
-                let promptServed = replayed.some((entry) => entry.kind === "prompt");
+                let promptServed = !replayBase || replayed.some((entry) => entry.kind === "prompt");
                 const addPrompt = (options: Parameters<Service["addPrompt"]>[0]) =>
                   Effect.andThen(
                     server.addPrompt(options),
@@ -1426,7 +1548,10 @@ export const layerHttpRequestScoped = <
                   });
                 }
                 if (promptListing !== undefined) {
-                  const taken = new Set(recordedPrompts);
+                  const taken = new Set([
+                    ...recordedPrompts,
+                    ...(replayBase ? [] : server.prompts.map((entry) => entry.prompt.name)),
+                  ]);
                   for (const prompt of promptListing.prompts) {
                     if (taken.has(prompt.name)) {
                       yield* Effect.logWarning(
@@ -1443,17 +1568,7 @@ export const layerHttpRequestScoped = <
                     });
                   }
                 }
-                const reference = Predicate.isReadonlyObject(params.ref)
-                  ? (params.ref as Readonly<Record<string, unknown>>)
-                  : {};
-                const promptName =
-                  method === "prompts/get"
-                    ? name
-                    : method === "completion/complete" &&
-                        reference.type === "ref/prompt" &&
-                        typeof reference.name === "string"
-                      ? reference.name
-                      : "";
+                const promptName = method === "prompts/get" ? name : referencedPrompt;
                 if (promptName !== "" && !recordedPrompts.has(promptName)) {
                   const promptArgs = Predicate.isReadonlyObject(params.arguments)
                     ? (params.arguments as Readonly<Record<string, string>>)
@@ -1548,9 +1663,9 @@ export const layerHttpRequestScoped = <
                   });
               }
               if (resourceCatalogs.length > 0) {
-                let resourceServed = replayed.some(
-                  (entry) => entry.kind === "resource" || entry.kind === "template",
-                );
+                let resourceServed =
+                  !replayBase ||
+                  replayed.some((entry) => entry.kind === "resource" || entry.kind === "template");
                 const addResource = (resourceOptions: Parameters<Service["addResource"]>[0]) =>
                   Effect.andThen(
                     server.addResource(resourceOptions),
@@ -1563,9 +1678,6 @@ export const layerHttpRequestScoped = <
                     server.addResourceTemplate(templateOptions),
                     Effect.sync(() => void (resourceServed = true)),
                   );
-                const neverRead = Effect.fail(
-                  new McpSchema.InternalError({ message: "Never served" }),
-                );
                 const servedUris = new Set(server.resources.map((entry) => entry.resource.uri));
                 if (listingFirst && listsResources)
                   yield* addResource({
@@ -1619,8 +1731,13 @@ export const layerHttpRequestScoped = <
                   const owned = Base.visibility(() =>
                     Effect.gen(function* () {
                       const claimed = (fresh: boolean) =>
-                        Effect.filter(resourceCatalogs, (entry) =>
-                          entry.owns === undefined ? Effect.succeed(false) : entry.owns(uri, fresh),
+                        Effect.filter(
+                          resourceCatalogs,
+                          (entry) =>
+                            entry.owns === undefined
+                              ? Effect.succeed(false)
+                              : entry.owns(uri, fresh),
+                          { concurrency: "unbounded" },
                         );
                       const kept = yield* claimed(false);
                       const claims = kept.length > 0 ? kept : yield* claimed(true);
@@ -1677,7 +1794,7 @@ export const layerHttpRequestScoped = <
                   });
               }
               if (skillCatalogs.length > 0 && servesSkills(method)) {
-                let skillServed = replayed.some((entry) => entry.kind === "skill");
+                let skillServed = !replayBase || replayed.some((entry) => entry.kind === "skill");
                 const gatedSkill = (uri: string) =>
                   Effect.gen(function* () {
                     const gated = yield* Layer.build(lister.layer);
@@ -1733,19 +1850,8 @@ export const layerHttpRequestScoped = <
                   handle: () => neverServed,
                 });
             });
-          const answered = (
-            served: Effect.Effect<void, unknown, Base.McpServer | Scope.Scope>,
-            servedOptions: typeof options = options,
-          ) =>
+          const answer = (router: HttpRouter.HttpRouter) =>
             Effect.gen(function* () {
-              const built = yield* Layer.buildWithMemoMap(
-                Layer.effectDiscard(served).pipe(
-                  Layer.provideMerge(Base.layerHttpRequestScoped(servedOptions)),
-                  Layer.provideMerge(HttpRouter.layer),
-                ) as unknown as Layer.Layer<HttpRouter.HttpRouter>,
-                yield* Layer.makeMemoMap,
-                yield* Effect.scope,
-              );
               const forwarded = HttpServerRequest.fromWeb(
                 new Request(new URL(request.url, "http://app.internal"), {
                   method: request.method,
@@ -1754,12 +1860,62 @@ export const layerHttpRequestScoped = <
                   ...(request.method === "POST" ? { body } : {}),
                 }),
               );
-              return yield* Context.get(built, HttpRouter.HttpRouter)
+              return yield* router
                 .asHttpEffect()
                 .pipe(Effect.provideService(HttpServerRequest.HttpServerRequest, forwarded));
             });
+          /** The transport built once for this app, which the caller's own catalogs do not change. */
+          const answeredStatic = () =>
+            Effect.flatMap(baseTransport(), (built) =>
+              answer(Context.get(built, HttpRouter.HttpRouter)),
+            );
+          const answered = (served: Effect.Effect<void, unknown, Base.McpServer | Scope.Scope>) =>
+            Effect.gen(function* () {
+              const built = yield* transport(served, options, yield* Effect.scope);
+              return yield* answer(Context.get(built, HttpRouter.HttpRouter));
+            });
+          /**
+           * The gated placeholders the first answer listed by, replaced by disabled ones: a listing
+           * answered from the same server again must not run the catalogs a second time.
+           */
+          const settleListing = (server: Service) =>
+            Effect.gen(function* () {
+              if (listsTools)
+                yield* server.addTool({
+                  tool: hidden("apps.catalog-listing"),
+                  annotations: Context.make(McpSchema.EnabledWhen, () => false),
+                  handle: () => neverServed,
+                });
+              if (listsPrompts)
+                yield* server.addPrompt({
+                  prompt: new McpSchema.Prompt({ name: "apps.catalog-listing" }),
+                  annotations: Context.make(McpSchema.EnabledWhen, () => false),
+                  completions: {},
+                  handle: () => neverServed,
+                });
+              if (listsResources)
+                yield* server.addResource({
+                  resource: new McpSchema.Resource({
+                    uri: "apps-catalog:listing",
+                    name: "apps.catalog-listing",
+                  }),
+                  annotations: Context.make(McpSchema.EnabledWhen, () => false),
+                  handle: neverRead,
+                });
+              if (listsTemplates)
+                yield* server.addResourceTemplate({
+                  template: new McpSchema.ResourceTemplate({
+                    uriTemplate: "apps-catalog:listing/{never}",
+                    name: "apps.catalog-listing",
+                  }),
+                  annotations: Context.make(McpSchema.EnabledWhen, () => false),
+                  routerPath: "apps-catalog/listing",
+                  completions: {},
+                  handle: () => neverRead,
+                });
+            });
           if (method === DESCRIBE_METHOD) {
-            const plain = yield* answered(registrations(undefined, undefined, false));
+            const plain = yield* answeredStatic();
             if (!(yield* answeredUnknownMethod(plain))) return plain;
             const id = Option.isSome(message) ? message.value.id : null;
             let tool: McpSchema.Tool | undefined;
@@ -1790,7 +1946,7 @@ export const layerHttpRequestScoped = <
             });
           }
           if (method === APPROVAL_METHOD) {
-            const plain = yield* answered(registrations(undefined, undefined, false));
+            const plain = yield* answeredStatic();
             if (!(yield* answeredUnknownMethod(plain))) return plain;
             const args = Predicate.isReadonlyObject(params.arguments)
               ? (params.arguments as Readonly<Record<string, unknown>>)
@@ -1826,7 +1982,7 @@ export const layerHttpRequestScoped = <
               },
             });
           if (method === "events/list" && servesEvents) {
-            const plain = yield* answered(registrations(undefined, undefined, false));
+            const plain = yield* answeredStatic();
             if (!(yield* answeredUnknownMethod(plain))) return plain;
             const listed = yield* Effect.result(
               listedApart(eventCatalogs, (entry) => entry.list, "event"),
@@ -1849,7 +2005,7 @@ export const layerHttpRequestScoped = <
             (method === "events/subscribe" || method === "events/unsubscribe") &&
             eventCatalogs.length > 0
           ) {
-            const plain = yield* answered(registrations(undefined, undefined, false));
+            const plain = yield* answeredStatic();
             if (!(yield* answeredUnknownMethod(plain))) return plain;
             const request = Schema.decodeUnknownOption(EventsRequest)(params);
             if (
@@ -1906,7 +2062,7 @@ export const layerHttpRequestScoped = <
             );
           }
           const discover = Effect.gen(function* () {
-            const plain = yield* answered(registrations(undefined, undefined, false));
+            const plain = yield* answeredStatic();
             if (!(yield* answeredWithResult(plain))) return plain;
             const reads = yield* Effect.forEach(instructions, (part) =>
               Effect.map(part.read, (read) => ({ part, read })),
@@ -1922,21 +2078,35 @@ export const layerHttpRequestScoped = <
                     ?.icons
                 : undefined;
             if (parts.length === 0 && icons === undefined) return plain;
-            return yield* answered(registrations(undefined, undefined, false), {
-              ...options,
-              ...(icons === undefined ? {} : { icons }),
+            return yield* withDiscoverInstructions(plain, {
               instructions: [
                 ...(options.instructions === undefined || options.instructions === ""
                   ? []
                   : [options.instructions]),
                 ...parts,
               ].join("\n\n"),
+              icons,
             });
           });
           if (method === "server/discover" && (servesEvents || instructions.length > 0)) {
             const discovered = yield* discover;
             return servesEvents ? yield* withEventsCapability(discovered) : discovered;
           }
+          const usesCatalogs =
+            (entries.length > 0 &&
+              method === "tools/call" &&
+              name !== "" &&
+              !recordedTools.has(name)) ||
+            (declaresUserAccounts && method === "tools/call" && name === CONNECT_TOOL) ||
+            (prompts.length > 0 &&
+              ((method === "prompts/get" && name !== "" && !recordedPrompts.has(name)) ||
+                (method === "completion/complete" &&
+                  referencedPrompt !== "" &&
+                  !recordedPrompts.has(referencedPrompt)))) ||
+            (resourceCatalogs.length > 0 &&
+              method === "resources/read" &&
+              requestedUri !== "" &&
+              !readsSkill);
           if (
             !listsTools &&
             !listsPrompts &&
@@ -1945,8 +2115,15 @@ export const layerHttpRequestScoped = <
             !listsSkills &&
             !readsSkill
           )
-            return yield* answered(registrations(undefined, undefined, false));
-          const admitted = yield* answered(registrations(undefined, undefined, true));
+            return yield* usesCatalogs
+              ? answered(registrations(undefined, undefined, false))
+              : answeredStatic();
+          const admitted = yield* transport(
+            registrations(undefined, undefined, true),
+            options,
+            yield* Effect.scope,
+          );
+          const admittedAnswer = yield* answer(Context.get(admitted, HttpRouter.HttpRouter));
           if (skillRefusal !== undefined)
             return yield* HttpServerResponse.json({
               jsonrpc: "2.0",
@@ -1960,14 +2137,19 @@ export const layerHttpRequestScoped = <
             found.templates === undefined &&
             found.skills === undefined
           )
-            return admitted;
-          return yield* answered(
+            return admittedAnswer;
+          const listed = (replayBase: boolean) =>
             registrations(
               found.tools === undefined ? undefined : { tools: found.tools },
               found.prompts === undefined ? undefined : { prompts: found.prompts },
               false,
-            ),
-          );
+              replayBase,
+            );
+          if (found.skills !== undefined) return yield* answered(listed(true));
+          const admittedServer = Context.get(admitted, Base.McpServer);
+          yield* settleListing(admittedServer);
+          yield* listed(false).pipe(Effect.provideService(Base.McpServer, admittedServer));
+          return yield* answer(Context.get(admitted, HttpRouter.HttpRouter));
         }),
       );
     }),

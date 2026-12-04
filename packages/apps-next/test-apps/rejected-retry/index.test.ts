@@ -3,7 +3,7 @@ import { Accounts, Provider } from "apps";
 import { Effect, Exit, Redacted } from "effect";
 import { HttpClient, HttpClientResponse } from "effect/http";
 import type { HostCapabilities } from "../../src/contract.ts";
-import { Host } from "../../src/internal/host.ts";
+import { Host, HostInvocation } from "../../src/internal/host.ts";
 
 const Service = Provider.apiKey({
   name: "Retry service",
@@ -107,3 +107,103 @@ it.effect("reportRejected carries retryAfterMs too", () =>
     );
   }),
 );
+
+const counting = () => {
+  const counts = { tokens: 0, rejected: 0 };
+  const capabilities = {
+    accounts: {
+      token: async () => {
+        counts.tokens += 1;
+        return {
+          ok: true,
+          value: {
+            method: "key",
+            label: "Work",
+            token: `t${counts.tokens}`,
+            fields: {},
+            expiresAt: null,
+            scopes: [],
+          },
+        };
+      },
+      owners: async () => ({ ok: true, value: [] }),
+      list: async () => ({ ok: true, value: { accounts: [], url: null } }),
+      rejected: async () => {
+        counts.rejected += 1;
+        return { ok: true, value: { renewed: true } };
+      },
+    },
+  } as unknown as HostCapabilities;
+  return { counts, capabilities };
+};
+
+const answering = (statuses: ReadonlyArray<number>) => {
+  let seen = 0;
+  return HttpClient.make((request) =>
+    Effect.succeed(
+      HttpClientResponse.fromWeb(
+        request,
+        new Response(null, { status: statuses[Math.min(seen++, statuses.length - 1)] ?? 200 }),
+      ),
+    ),
+  );
+};
+
+const host = (capabilities: HostCapabilities) => ({
+  capabilities,
+  appId: "app_test",
+  appUrl: "http://app.test",
+});
+
+it.effect("requests one invocation makes share the token it resolved", () => {
+  const { counts, capabilities } = counting();
+  return Effect.gen(function* () {
+    const account = yield* accounts.user.service.of("u1");
+    const call = (invocation: string) =>
+      account.http
+        .get("https://service.example/me")
+        .pipe(Effect.provideService(HostInvocation, invocation));
+    yield* call("invocation-1");
+    yield* call("invocation-1");
+    expect(counts.tokens).toBe(1);
+    yield* call("invocation-2");
+    expect(counts.tokens).toBe(2);
+  }).pipe(
+    Effect.provideService(HttpClient.HttpClient, answering([200])),
+    Effect.provideService(Host, host(capabilities)),
+  );
+});
+
+it.effect("a service that refuses the token makes the retry resolve a fresh one", () => {
+  const { counts, capabilities } = counting();
+  return Effect.gen(function* () {
+    const account = yield* accounts.user.service.of("u1");
+    yield* account.http
+      .get("https://service.example/me")
+      .pipe(Effect.provideService(HostInvocation, "invocation-1"));
+    expect(counts.tokens).toBe(2);
+    expect(counts.rejected).toBe(1);
+  }).pipe(
+    Effect.provideService(HttpClient.HttpClient, answering([401, 200])),
+    Effect.provideService(Host, host(capabilities)),
+  );
+});
+
+it.effect("reportRejected drops the token the invocation held", () => {
+  const { counts, capabilities } = counting();
+  return Effect.gen(function* () {
+    const account = yield* accounts.user.service.of("u1");
+    const call = () =>
+      account.http
+        .get("https://service.example/me")
+        .pipe(Effect.provideService(HostInvocation, "invocation-1"));
+    yield* call();
+    yield* account.reportRejected(Redacted.make("t1"));
+    yield* call();
+    expect(counts.tokens).toBe(2);
+    expect(counts.rejected).toBe(1);
+  }).pipe(
+    Effect.provideService(HttpClient.HttpClient, answering([200])),
+    Effect.provideService(Host, host(capabilities)),
+  );
+});

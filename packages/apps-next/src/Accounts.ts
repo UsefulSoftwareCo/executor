@@ -19,7 +19,7 @@
  * command-line tool or a socket, use `accessToken` and call `reportRejected`
  * when the service refuses it.
  */
-import { Context, Duration, Effect, Option, Redacted, Schema, Stream } from "effect";
+import { Clock, Context, Duration, Effect, Option, Redacted, Ref, Schema, Stream } from "effect";
 import {
   FetchHttpClient,
   HttpBody,
@@ -308,45 +308,75 @@ const manualRedirects = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     ),
   );
 
+/** How long before a token's expiry a resolved copy is no longer reused, mirroring the broker's renewal window. */
+const TOKEN_MARGIN_MS = 30_000;
+
+/** The credential one invocation resolved, so every request it makes reuses it. */
+interface HeldCredential {
+  readonly invocation: string;
+  readonly credential: Credential;
+  readonly freshUntil: number;
+}
+
 const makeAccount = (
   ref: AccountRef,
   label?: string,
   given?: AccountCredential,
   id: string | undefined = ref.accountId,
 ): Effect.Effect<Account, never, HttpClient.HttpClient> =>
-  Effect.map(Effect.service(HttpClient.HttpClient), (base) => {
+  Effect.gen(function* () {
+    const base = yield* Effect.service(HttpClient.HttpClient);
+    const held = yield* Ref.make<HeldCredential | undefined>(undefined);
     const kept = (value: AccountCredential) => {
       remember(ref.name, ref.owner, [value.token, ...Object.values(value.fields)]);
       return redacted(value);
     };
+    const resolve = Effect.gen(function* () {
+      const use = { caller: yield* caller, invocation: yield* invocation };
+      if (use.invocation !== null) {
+        const now = yield* Clock.currentTimeMillis;
+        const current = yield* Ref.get(held);
+        if (
+          current !== undefined &&
+          current.invocation === use.invocation &&
+          now < current.freshUntil
+        )
+          return current.credential;
+      }
+      const result = yield* call(ref.name, (host) => host.accounts.token(ref, use));
+      if (!result.ok) return yield* Effect.fail(fromError(ref, result.error));
+      const value = kept(result.value);
+      if (use.invocation !== null)
+        yield* Ref.set(held, {
+          invocation: use.invocation,
+          credential: value,
+          freshUntil: value.expiresAt === null ? Infinity : value.expiresAt - TOKEN_MARGIN_MS,
+        });
+      return value;
+    });
     const credential: Effect.Effect<Credential, AccountError> =
-      given !== undefined
-        ? Effect.sync(() => kept(given))
-        : Effect.gen(function* () {
-            const use = { caller: yield* caller, invocation: yield* invocation };
-            const result = yield* call(ref.name, (host) => host.accounts.token(ref, use));
-            return result.ok
-              ? kept(result.value)
-              : yield* Effect.fail(fromError(ref, result.error));
-          });
+      given !== undefined ? Effect.sync(() => kept(given)) : resolve;
     const accessToken = Effect.map(credential, (value) => value.token);
     const reported = (token: Redacted.Redacted<string>) =>
       given !== undefined
         ? Effect.succeed(false)
-        : Effect.flatMap(
-            call(ref.name, (host) => host.accounts.rejected(ref, Redacted.value(token))),
-            (result) =>
-              result.ok
-                ? Effect.succeed(result.value.renewed)
-                : Effect.fail(
-                    new AccountUnavailable({
-                      account: ref.name,
-                      message: result.error.message,
-                      ...(result.error.retryAfterMs === undefined
-                        ? {}
-                        : { retryAfterMs: result.error.retryAfterMs }),
-                    }),
-                  ),
+        : Effect.andThen(
+            Ref.set(held, undefined),
+            Effect.flatMap(
+              call(ref.name, (host) => host.accounts.rejected(ref, Redacted.value(token))),
+              (result) =>
+                result.ok
+                  ? Effect.succeed(result.value.renewed)
+                  : Effect.fail(
+                      new AccountUnavailable({
+                        account: ref.name,
+                        message: result.error.message,
+                        ...(result.error.retryAfterMs === undefined
+                          ? {}
+                          : { retryAfterMs: result.error.retryAfterMs }),
+                      }),
+                    ),
+            ),
           );
     const offHost = (url: URL) =>
       new AccountUnavailable({

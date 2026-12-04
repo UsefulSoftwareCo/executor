@@ -781,9 +781,12 @@ export const makeApp = (
     /**
      * The one place the wrapper reads Effect's own tables: the next wake comes from
      * `cluster_messages`. Check the columns it reads, so a change in a later Effect
-     * fails loudly at start instead of silently losing wakes.
+     * fails loudly at start instead of silently losing wakes. An app that registered no
+     * entity code has no wake to lose, so it reads no table.
      */
     #checkClusterTables() {
+      if (this.#types.size === 0 && this.#crons.size === 0 && this.#startedWorkflows.length === 0)
+        return;
       const columns = new Set(
         [
           ...this.ctx.storage.sql.exec<{ name: string }>(
@@ -824,14 +827,37 @@ export const makeApp = (
     /**
      * The entity types this version's code registers, kept in the app's database so that
      * even a copy that has not started its runner can tell parked work from due work. Replaced
-     * at every start.
+     * at every start; a start that would record the same types writes nothing, so a restart of
+     * an app with no cluster work does not dirty its storage.
      */
     #storeTypes() {
       const sql = this.ctx.storage.sql;
+      const stored = this.#storedTypes();
+      if (
+        stored !== undefined &&
+        stored.size === this.#types.size &&
+        [...this.#types].every((type) => stored.has(type))
+      )
+        return;
+      if (stored === undefined && this.#types.size === 0) return;
       sql.exec("CREATE TABLE IF NOT EXISTS apps_entity_types (entity_type TEXT PRIMARY KEY)");
       sql.exec("DELETE FROM apps_entity_types");
       for (const type of this.#types)
         sql.exec("INSERT OR IGNORE INTO apps_entity_types (entity_type) VALUES (?)", type);
+    }
+
+    /** The entity types a previous start recorded, or `undefined` when the table is not there. */
+    #storedTypes(): Set<string> | undefined {
+      try {
+        return new Set(
+          this.ctx.storage.sql
+            .exec<{ entity_type: string }>("SELECT entity_type FROM apps_entity_types")
+            .toArray()
+            .map((row) => row.entity_type),
+        );
+      } catch {
+        return undefined;
+      }
     }
 
     #storeType(type: string) {
