@@ -2,18 +2,14 @@ import { PageFrame, PageHeader } from "./page.tsx";
 import { Option } from "effect";
 import { AppCardsSkeleton } from "./loading.tsx";
 import { Card } from "@executor-js/ui/components/card";
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { QueryResult, useQuery, useDashboard } from "./context.tsx";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { AlertCircleIcon, ArrowRight02Icon, Key01Icon } from "@hugeicons/core-free-icons";
-import { accountNeeds, hasDeclaredAccounts, type AccountId } from "@executor-js/sdk";
+import { accountNeeds, hasDeclaredAccounts, type AccountId, type AppId } from "@executor-js/sdk";
 import type { Inventory, QueryProps } from "../../contracts/dashboard.ts";
 import { accountNeedsSignIn } from "../../contracts/dashboard.ts";
-import {
-  linkedAccountIds,
-  missingRequirements,
-  requirementAccounts,
-} from "../../contracts/app-accounts.ts";
+import { missingRequirements, requirementAccounts } from "../../contracts/app-accounts.ts";
 
 import { AppIcon, Empty, SearchInput } from "./common.tsx";
 import { Button } from "../components/button.tsx";
@@ -92,6 +88,28 @@ function AppsList({
 }) {
   const { AppLink } = useDashboard();
   const apps = data.apps.filter((app) => app.name.toLowerCase().includes(search.toLowerCase()));
+  const accountsById = useMemo(
+    () => new Map(data.accounts.map((account) => [account.id, account])),
+    [data.accounts],
+  );
+  const userIds = useMemo(() => {
+    const byApp = new Map<AppId, AccountId[]>();
+    for (const link of data.links) {
+      const ids = byApp.get(link.app);
+      if (ids === undefined) byApp.set(link.app, [link.account]);
+      else ids.push(link.account);
+    }
+    return byApp;
+  }, [data.links]);
+  const sharedLinks = useMemo(() => {
+    const byApp = new Map<AppId, Inventory["appLinks"][number][]>();
+    for (const link of data.appLinks) {
+      const links = byApp.get(link.app);
+      if (links === undefined) byApp.set(link.app, [link]);
+      else links.push(link);
+    }
+    return byApp;
+  }, [data.appLinks]);
   return (
     <>
       {data.apps.length === 0 && !pending ? (
@@ -111,12 +129,12 @@ function AppsList({
         <div className="app-cards grid grid-cols-3 [grid-auto-rows:1fr] gap-4 max-[1100px]:grid-cols-2 max-[600px]:grid-cols-1 max-[600px]:gap-2">
           {pending}
           {apps.map((app) => {
-            const own = (id: AccountId) => data.accounts.find((item) => item.id === id);
-            const userLinked = linkedAccountIds(data.links, app.id).flatMap((id) => {
+            const own = (id: AccountId) => accountsById.get(id);
+            const userLinked = (userIds.get(app.id) ?? []).flatMap((id) => {
               const account = own(id);
               return account === undefined ? [] : [account];
             });
-            const shared = data.appLinks.filter((link) => link.app === app.id);
+            const shared = sharedLinks.get(app.id) ?? [];
             const user = Object.entries(app.requirements.accounts).flatMap(([slot, requirement]) =>
               requirement.scope === "user"
                 ? userLinked

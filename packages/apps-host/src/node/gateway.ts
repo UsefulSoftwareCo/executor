@@ -1231,9 +1231,7 @@ export const appsHostBackend = <E extends Error>(
       if (deployment.mcp_path === null)
         return yield* new ToolNotFound({ app: input.app, version, tool: input.tool });
       const memberTool: McpTool | undefined = deployment.per_member
-        ? ((yield* plane.memberTools(deployment, yield* options.caller))?.find(
-            (entry) => entry.name === input.tool,
-          ) ?? {
+        ? ((yield* plane.memberTool(deployment, yield* options.caller, input.tool)) ?? {
             name: input.tool,
             description: "",
             inputSchema: { type: "object" },
@@ -1331,19 +1329,16 @@ export const appsHostBackend = <E extends Error>(
       for (let round = 0; round <= MAX_QUESTION_ROUNDS; round++) {
         let asked: InputRequired | undefined;
         const reply = yield* plane
-          .mcp(
+          .callTool(
             input.app,
             deployment.mcp_path,
             identity,
-            (client) =>
-              client.callTool({
-                tool: {
-                  name: tool.name,
-                  inputSchema: tool.inputSchema as never,
-                  ...(tool.description === "" ? {} : { description: tool.description }),
-                } as never,
-                arguments: (input.input ?? {}) as never,
-              }),
+            {
+              name: tool.name,
+              inputSchema: tool.inputSchema,
+              ...(tool.description === "" ? {} : { description: tool.description }),
+              arguments: input.input ?? {},
+            },
             (message) => {
               asked = inputRequiredOf(message) ?? asked;
             },

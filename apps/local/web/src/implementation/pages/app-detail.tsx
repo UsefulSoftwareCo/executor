@@ -1,16 +1,13 @@
 import { activeId } from "@executor-js/sdk";
-import type { ComponentType } from "react";
+import { lazy, Suspense, type ComponentType } from "react";
 import type { FailureProps, Query } from "@executor-js/ui/contracts/dashboard";
-import { AppResources } from "./app-resources.tsx";
 import { useState, type ReactNode } from "react";
 import { AppAccounts } from "./app-accounts.tsx";
-import { AppSkills } from "@executor-js/ui/dashboard/app-skills";
 import {
   AppOverviewEntries,
   AppWorkflowPreview,
 } from "@executor-js/ui/dashboard/app-overview-entries";
 import { appBrowserBindings } from "../../contracts/app-browser.ts";
-import { AppSchedules } from "@executor-js/ui/dashboard/schedules";
 import { scheduleBindings } from "../../contracts/schedules.ts";
 import {
   allResults,
@@ -47,8 +44,8 @@ import { CopyApp } from "@executor-js/ui/dashboard/copy-app";
 import { AppSettings } from "@executor-js/ui/dashboard/app-settings";
 import { AppSetupNotice } from "@executor-js/ui/dashboard/app-setup-notice";
 import { AppDetailLayout, newFormatSections } from "@executor-js/ui/dashboard/app-detail";
-import { AppRuns, AppRunsPreview, type RunDetailView } from "@executor-js/ui/dashboard/app-runs";
-import { AppCalls } from "@executor-js/ui/dashboard/app-calls";
+import type { RunDetailView } from "@executor-js/ui/dashboard/app-runs";
+import { WorkflowRunsLoading } from "@executor-js/ui/dashboard/app-browser-loading";
 import {
   AppHostAccounts,
   AppHostOverviewAccounts,
@@ -75,7 +72,6 @@ import {
 } from "../../contracts/records.ts";
 import { DesktopAppActions, DesktopAppSection } from "@executor-js/ui/dashboard/desktop-app";
 import { AppTools } from "./app-tools.tsx";
-import { AppSource, AppVersions } from "./app-source.tsx";
 import {
   AppOverview,
   AppOverviewAccounts,
@@ -85,7 +81,44 @@ import {
 import { appManagement } from "../../contracts/app-management.ts";
 import { AppDetailLoading, OverviewCardLoading } from "@executor-js/ui/dashboard/app-loading";
 import { emptyManyRequirements, type AppView } from "@executor-js/ui/contracts/dashboard";
-import { useSettled } from "@executor-js/ui/hooks/settle";
+import { useSettled, useSettling } from "@executor-js/ui/hooks/settle";
+
+function TabLoading({ children }: { readonly children: ReactNode }) {
+  useSettling(true);
+  return <>{children}</>;
+}
+
+const AppResources = lazy(() =>
+  import("./app-resources.tsx").then((module) => ({ default: module.AppResources })),
+);
+const AppSkills = lazy(() =>
+  import("@executor-js/ui/dashboard/app-skills").then((module) => ({
+    default: module.AppSkills<DashboardError>,
+  })),
+);
+const AppSchedules = lazy(() =>
+  import("@executor-js/ui/dashboard/schedules").then((module) => ({
+    default: module.AppSchedules<DashboardError>,
+  })),
+);
+const AppRuns = lazy(() =>
+  import("@executor-js/ui/dashboard/app-runs").then((module) => ({ default: module.AppRuns })),
+);
+const AppRunsPreview = lazy(() =>
+  import("@executor-js/ui/dashboard/app-runs").then((module) => ({
+    default: module.AppRunsPreview,
+  })),
+);
+const AppCalls = lazy(() =>
+  import("@executor-js/ui/dashboard/app-calls").then((module) => ({ default: module.AppCalls })),
+);
+const AppSource = lazy(() =>
+  import("./app-source.tsx").then((module) => ({ default: module.AppSource })),
+);
+const AppVersions = lazy(() =>
+  import("./app-source.tsx").then((module) => ({ default: module.AppVersions })),
+);
+
 class PreviewKey extends Data.Class<{
   readonly app: AppId;
   readonly version: App["activeVersion"];
@@ -311,248 +344,252 @@ export function AppDetailPage({
           settings={query.data.value.needsSetup.settings}
         />
       )}
-      {appWideViews.has(tab) ? (
-        <QueryResult
-          result={query.result}
-          Failure={Failure}
-          retry={query.refresh}
-          pending={pending}
-        >
-          {(current) => {
-            if (tab === "settings")
-              return (
-                <AppSettings
-                  app={current.app}
-                  copyAction={
-                    current.format !== "next" && (
-                      <CopyApp
-                        key={current.app.id}
-                        Failure={Failure}
+      <Suspense fallback={<TabLoading>{pending}</TabLoading>}>
+        {appWideViews.has(tab) ? (
+          <QueryResult
+            result={query.result}
+            Failure={Failure}
+            retry={query.refresh}
+            pending={pending}
+          >
+            {(current) => {
+              if (tab === "settings")
+                return (
+                  <AppSettings
+                    app={current.app}
+                    copyAction={
+                      current.format !== "next" && (
+                        <CopyApp
+                          key={current.app.id}
+                          Failure={Failure}
+                          app={current.app}
+                          atoms={appManagement}
+                          onApp={acknowledgeApp}
+                          onCopied={(copy) =>
+                            navigate({
+                              to: "/apps/$appId",
+                              params: { appId: copy.id },
+                              search: { view: "source" },
+                            })
+                          }
+                        />
+                      )
+                    }
+                    renameAction={current.canDelete && <AppRename app={current.app} />}
+                    deleteAction={
+                      current.canDelete && (
+                        <Button variant="destructive" size="sm" asChild>
+                          <Link to="/apps/$appId/delete" params={{ appId: id }}>
+                            Delete app
+                          </Link>
+                        </Button>
+                      )
+                    }
+                    notice={
+                      !current.canDelete
+                        ? "This app is managed by Executor and cannot be renamed or deleted."
+                        : current.format === "next" &&
+                          "Copying an app built with apps 2 or later is not supported yet."
+                    }
+                  >
+                    {current.format === "next" && <NewFormatSettings app={id} />}
+                    <DesktopAppSection app={current.app.id} uiReady={current.uiUrl !== null} />
+                  </AppSettings>
+                );
+              if (tab === "runs")
+                return (
+                  <AppRuns
+                    runs={runsAtom(id)}
+                    detail={(run) => runAtom(id, run)}
+                    actions={(run) => <RunActions app={id} run={run} />}
+                    Failure={RecordsFailure}
+                    people={{ nameOf: (user) => (user === "local" ? "You" : undefined) }}
+                  />
+                );
+              if (tab === "calls")
+                return (
+                  <AppCalls
+                    calls={callsAtom(id)}
+                    trace={(trace) => traceAtom(id, trace)}
+                    Failure={RecordsFailure}
+                  />
+                );
+              if (tab === "versions") return <AppVersions data={current} />;
+              return <AppSource data={current} view={tab === "history" ? "history" : "source"} />;
+            }}
+          </QueryResult>
+        ) : (
+          <QueryResult
+            result={allResults({
+              current: query.result,
+              appRows: appLinks.result,
+              userRows: userLinks.result,
+            })}
+            Failure={Failure}
+            retry={() => {
+              query.refresh();
+              appLinks.refresh();
+              userLinks.refresh();
+            }}
+            pending={pending}
+          >
+            {({ current, appRows, userRows }) => {
+              const linked = {
+                app: withSummaries(appRows, overview.accounts),
+                user: withSummaries(userRows, overview.accounts),
+              };
+              const requirements = requirementAccounts(current.app, linked);
+              const version = String(activeId(current.app));
+              const ready = missingRequirements(requirements).length === 0;
+              const gate = (children: ReactNode) =>
+                ready
+                  ? children
+                  : missing(
+                      missingRequirements(requirements).some(
+                        (entry) => entry.requirement.scope === "app",
+                      ),
+                    );
+              if (tab === "skills")
+                return gate(
+                  <AppSkills
+                    canEdit
+                    app={current.app}
+                    bindings={appBrowserBindings(current.app)}
+                    Failure={Failure}
+                    editing={{
+                      atoms: appManagement,
+                      onApp: acknowledgeApp,
+                      onDirty: setSkillDirty,
+                    }}
+                  />,
+                );
+              if (tab === "tools")
+                return gate(
+                  <AppTools app={current.app} requirements={requirements} selected={tool} />,
+                );
+              if (tab === "workflows")
+                return gate(<AppResources app={current.app} view="workflows" />);
+              if (tab === "webhooks") return <AppResources app={current.app} view="webhooks" />;
+              if (tab === "schedules") {
+                return (
+                  <AppSchedules
+                    app={current.app}
+                    canEdit
+                    actor={undefined}
+                    bindings={scheduleBindings({ app: current.app.id })}
+                    Failure={Failure}
+                  />
+                );
+              }
+              const previewEmpty = (
+                <p className="py-5 text-sm text-muted-foreground">
+                  Connect an account in Accounts to load this preview.
+                </p>
+              );
+              if (tab === "overview")
+                return (
+                  <AppOverview
+                    app={current.app}
+                    entries={
+                      <AppOverviewEntries
                         app={current.app}
-                        atoms={appManagement}
-                        onApp={acknowledgeApp}
-                        onCopied={(copy) =>
-                          navigate({
-                            to: "/apps/$appId",
-                            params: { appId: copy.id },
-                            search: { view: "source" },
-                          })
+                        bindings={appBrowserBindings(current.app)}
+                        {...(current.format === "next" ? { workflowsView: "runs" as const } : {})}
+                        workflows={
+                          current.format === "next" ? (
+                            <Suspense fallback={<WorkflowRunsLoading />}>
+                              <AppRunsPreview runs={runsAtom(id)} Failure={RecordsFailure} />
+                            </Suspense>
+                          ) : (
+                            <AppWorkflowPreview
+                              empty={previewEmpty}
+                              Failure={Failure}
+                              sources={
+                                ready
+                                  ? [
+                                      {
+                                        key: version,
+                                        query: appBrowserBindings(current.app).workflows,
+                                      },
+                                    ]
+                                  : []
+                              }
+                            />
+                          )
+                        }
+                        Failure={Failure}
+                      />
+                    }
+                    accounts={
+                      current.format === "next" ? (
+                        <AppHostOverviewAccounts
+                          accounts={appAccountsAtom(id)}
+                          Failure={RecordsFailure}
+                        />
+                      ) : (
+                        <AppOverviewAccounts app={current.app} requirements={requirements} />
+                      )
+                    }
+                    tools={
+                      <AppOverviewTools
+                        app={current.app}
+                        Failure={Failure}
+                        empty={
+                          waitingForSetup ? (
+                            <p className="py-5 text-sm text-muted-foreground">
+                              Its tools are listed once the settings it waits for are set.
+                            </p>
+                          ) : (
+                            previewEmpty
+                          )
+                        }
+                        accountsNeeded={
+                          emptyManyRequirements(requirements).length === requirements.length &&
+                          requirements.length > 0
+                        }
+                        sources={
+                          ready && !waitingForSetup
+                            ? [
+                                {
+                                  key: version,
+                                  query: overviewToolsAtom(
+                                    new PreviewKey({
+                                      app: id,
+                                      version: activeId(current.app),
+                                    }),
+                                  ),
+                                },
+                              ]
+                            : []
                         }
                       />
-                    )
-                  }
-                  renameAction={current.canDelete && <AppRename app={current.app} />}
-                  deleteAction={
-                    current.canDelete && (
-                      <Button variant="destructive" size="sm" asChild>
-                        <Link to="/apps/$appId/delete" params={{ appId: id }}>
-                          Delete app
-                        </Link>
-                      </Button>
-                    )
-                  }
-                  notice={
-                    !current.canDelete
-                      ? "This app is managed by Executor and cannot be renamed or deleted."
-                      : current.format === "next" &&
-                        "Copying an app built with apps 2 or later is not supported yet."
-                  }
-                >
-                  {current.format === "next" && <NewFormatSettings app={id} />}
-                  <DesktopAppSection app={current.app.id} uiReady={current.uiUrl !== null} />
-                </AppSettings>
-              );
-            if (tab === "runs")
+                    }
+                    source={
+                      <QueryView
+                        query={appManagement.authoring(id)}
+                        Failure={Failure}
+                        pending={<OverviewCardLoading label="Loading source preview" />}
+                      >
+                        {(source) => <AppOverviewSource source={source} />}
+                      </QueryView>
+                    }
+                  />
+                );
+              if (current.format === "next") return <NewFormatAccounts app={id} />;
               return (
-                <AppRuns
-                  runs={runsAtom(id)}
-                  detail={(run) => runAtom(id, run)}
-                  actions={(run) => <RunActions app={id} run={run} />}
-                  Failure={RecordsFailure}
-                  people={{ nameOf: (user) => (user === "local" ? "You" : undefined) }}
-                />
+                <div className="max-w-3xl space-y-4 p-5 max-[740px]:p-4">
+                  <AppAccounts
+                    app={current.app}
+                    appLinks={linked.app}
+                    userLinks={linked.user}
+                    accounts={overview.accounts}
+                  />
+                </div>
               );
-            if (tab === "calls")
-              return (
-                <AppCalls
-                  calls={callsAtom(id)}
-                  trace={(trace) => traceAtom(id, trace)}
-                  Failure={RecordsFailure}
-                />
-              );
-            if (tab === "versions") return <AppVersions data={current} />;
-            return <AppSource data={current} view={tab === "history" ? "history" : "source"} />;
-          }}
-        </QueryResult>
-      ) : (
-        <QueryResult
-          result={allResults({
-            current: query.result,
-            appRows: appLinks.result,
-            userRows: userLinks.result,
-          })}
-          Failure={Failure}
-          retry={() => {
-            query.refresh();
-            appLinks.refresh();
-            userLinks.refresh();
-          }}
-          pending={pending}
-        >
-          {({ current, appRows, userRows }) => {
-            const linked = {
-              app: withSummaries(appRows, overview.accounts),
-              user: withSummaries(userRows, overview.accounts),
-            };
-            const requirements = requirementAccounts(current.app, linked);
-            const version = String(activeId(current.app));
-            const ready = missingRequirements(requirements).length === 0;
-            const gate = (children: ReactNode) =>
-              ready
-                ? children
-                : missing(
-                    missingRequirements(requirements).some(
-                      (entry) => entry.requirement.scope === "app",
-                    ),
-                  );
-            if (tab === "skills")
-              return gate(
-                <AppSkills
-                  canEdit
-                  app={current.app}
-                  bindings={appBrowserBindings(current.app)}
-                  Failure={Failure}
-                  editing={{
-                    atoms: appManagement,
-                    onApp: acknowledgeApp,
-                    onDirty: setSkillDirty,
-                  }}
-                />,
-              );
-            if (tab === "tools")
-              return gate(
-                <AppTools app={current.app} requirements={requirements} selected={tool} />,
-              );
-            if (tab === "workflows")
-              return gate(<AppResources app={current.app} view="workflows" />);
-            if (tab === "webhooks") return <AppResources app={current.app} view="webhooks" />;
-            if (tab === "schedules") {
-              return (
-                <AppSchedules
-                  app={current.app}
-                  canEdit
-                  actor={undefined}
-                  bindings={scheduleBindings({ app: current.app.id })}
-                  Failure={Failure}
-                />
-              );
-            }
-            const previewEmpty = (
-              <p className="py-5 text-sm text-muted-foreground">
-                Connect an account in Accounts to load this preview.
-              </p>
-            );
-            if (tab === "overview")
-              return (
-                <AppOverview
-                  app={current.app}
-                  entries={
-                    <AppOverviewEntries
-                      app={current.app}
-                      bindings={appBrowserBindings(current.app)}
-                      {...(current.format === "next" ? { workflowsView: "runs" as const } : {})}
-                      workflows={
-                        current.format === "next" ? (
-                          <AppRunsPreview runs={runsAtom(id)} Failure={RecordsFailure} />
-                        ) : (
-                          <AppWorkflowPreview
-                            empty={previewEmpty}
-                            Failure={Failure}
-                            sources={
-                              ready
-                                ? [
-                                    {
-                                      key: version,
-                                      query: appBrowserBindings(current.app).workflows,
-                                    },
-                                  ]
-                                : []
-                            }
-                          />
-                        )
-                      }
-                      Failure={Failure}
-                    />
-                  }
-                  accounts={
-                    current.format === "next" ? (
-                      <AppHostOverviewAccounts
-                        accounts={appAccountsAtom(id)}
-                        Failure={RecordsFailure}
-                      />
-                    ) : (
-                      <AppOverviewAccounts app={current.app} requirements={requirements} />
-                    )
-                  }
-                  tools={
-                    <AppOverviewTools
-                      app={current.app}
-                      Failure={Failure}
-                      empty={
-                        waitingForSetup ? (
-                          <p className="py-5 text-sm text-muted-foreground">
-                            Its tools are listed once the settings it waits for are set.
-                          </p>
-                        ) : (
-                          previewEmpty
-                        )
-                      }
-                      accountsNeeded={
-                        emptyManyRequirements(requirements).length === requirements.length &&
-                        requirements.length > 0
-                      }
-                      sources={
-                        ready && !waitingForSetup
-                          ? [
-                              {
-                                key: version,
-                                query: overviewToolsAtom(
-                                  new PreviewKey({
-                                    app: id,
-                                    version: activeId(current.app),
-                                  }),
-                                ),
-                              },
-                            ]
-                          : []
-                      }
-                    />
-                  }
-                  source={
-                    <QueryView
-                      query={appManagement.authoring(id)}
-                      Failure={Failure}
-                      pending={<OverviewCardLoading label="Loading source preview" />}
-                    >
-                      {(source) => <AppOverviewSource source={source} />}
-                    </QueryView>
-                  }
-                />
-              );
-            if (current.format === "next") return <NewFormatAccounts app={id} />;
-            return (
-              <div className="max-w-3xl space-y-4 p-5 max-[740px]:p-4">
-                <AppAccounts
-                  app={current.app}
-                  appLinks={linked.app}
-                  userLinks={linked.user}
-                  accounts={overview.accounts}
-                />
-              </div>
-            );
-          }}
-        </QueryResult>
-      )}
+            }}
+          </QueryResult>
+        )}
+      </Suspense>
     </AppDetailLayout>
   );
 }

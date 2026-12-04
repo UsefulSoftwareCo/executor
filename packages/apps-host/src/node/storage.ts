@@ -907,8 +907,18 @@ const MemberListRow = Schema.Struct({
   listed_at: Schema.Date,
   refreshed_at: Schema.NullOr(Schema.Date),
   links: Schema.String,
+  touch_needed: Schema.Boolean,
 });
 export type MemberListRow = typeof MemberListRow.Type;
+
+const MemberToolRow = Schema.Struct({
+  digest: Schema.String,
+  unavailable: Schema.NullOr(Schema.Array(UnavailablePart)),
+  ttl_ms: Schema.NullOr(Schema.Number),
+  listed_at: Schema.Date,
+  links: Schema.String,
+  touch_needed: Schema.Boolean,
+});
 
 const dateOf = (value: unknown) => (value instanceof Date ? value : new Date(String(value)));
 
@@ -932,7 +942,9 @@ export const readMemberList = (deployment: string, member: string) =>
     const rows = yield* sql`select m.digest, c.tools, c.instructions, c.unavailable, c.listed_total,
         m.ttl_ms,
         m.listed_at,
-        m.refreshed_at, m.links
+        m.refreshed_at, m.links,
+        (m.used_at < now() - interval '1 minute'
+          or c.used_at < now() - interval '1 minute') as touch_needed
       from apps_host_member_lists m
       join apps_host_list_contents c on c.deployment = m.deployment and c.digest = m.digest
       where m.deployment = ${deployment} and m.member = ${member}`;
@@ -946,7 +958,36 @@ export const readMemberList = (deployment: string, member: string) =>
       ttl_ms: row.ttl_ms === null ? null : Number(row.ttl_ms),
       listed_at: dateOf(row.listed_at),
       refreshed_at: row.refreshed_at === null ? null : dateOf(row.refreshed_at),
+      touch_needed: row.touch_needed === true || row.touch_needed === "t",
     });
+  });
+
+export const readMemberTool = (deployment: string, member: string, name: string) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql`select m.digest, c.unavailable, m.ttl_ms, m.listed_at, m.links,
+        (m.used_at < now() - interval '1 minute'
+          or c.used_at < now() - interval '1 minute') as touch_needed,
+        jsonb_path_query_first(c.tools, '$[*] ? (@.name == $name)',
+          jsonb_build_object('name', ${name}::text)) as tool
+      from apps_host_member_lists m
+      join apps_host_list_contents c on c.deployment = m.deployment and c.digest = m.digest
+      where m.deployment = ${deployment} and m.member = ${member}`;
+    const row = rows[0];
+    if (row === undefined) return undefined;
+    const meta = yield* Schema.decodeUnknownEffect(MemberToolRow)({
+      digest: row.digest,
+      unavailable: row.unavailable === null ? null : parsed(row.unavailable),
+      ttl_ms: row.ttl_ms === null ? null : Number(row.ttl_ms),
+      listed_at: dateOf(row.listed_at),
+      links: row.links,
+      touch_needed: row.touch_needed === true || row.touch_needed === "t",
+    });
+    const tool =
+      row.tool === undefined || row.tool === null
+        ? undefined
+        : ((yield* decodeTool(parsed(row.tool))) ?? undefined);
+    return { ...meta, tool };
   });
 
 const underDeploymentMemberListLock = <A, E, R>(

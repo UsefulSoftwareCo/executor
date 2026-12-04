@@ -222,15 +222,18 @@ export const membersAtom = Atom.family((organizationId: OrganizationId) =>
         const first = yield* request("members", (options) =>
           organizationOperations(options).members(organizationId, 0),
         );
-        const members = [...first.members];
-        while (members.length < first.total) {
-          const next = yield* request("members", (options) =>
-            organizationOperations(options).members(organizationId, members.length),
-          );
-          if (next.members.length === 0) break;
-          members.push(...next.members);
-        }
-        return members;
+        const pageSize = first.members.length;
+        if (pageSize === 0) return [...first.members];
+        const remainingPages = Math.ceil(Math.max(0, first.total - pageSize) / pageSize);
+        const rest = yield* Effect.forEach(
+          Array.from({ length: remainingPages }, (_, index) => pageSize * (index + 1)),
+          (offset) =>
+            request("members", (options) =>
+              organizationOperations(options).members(organizationId, offset),
+            ),
+          { concurrency: 4 },
+        );
+        return [...first.members, ...rest.flatMap((page) => page.members)];
       });
       const invitations =
         organization?.role === "owner" || organization?.role === "admin"

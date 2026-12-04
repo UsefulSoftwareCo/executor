@@ -1,9 +1,16 @@
 import { Effect, Option, type Cause } from "effect";
 import { AsyncResult, Atom, type AtomRegistry } from "effect/reactivity";
 
+export interface AcknowledgedQueryOptions {
+  readonly live?: boolean;
+}
+
+const liveQueries = new WeakSet<object>();
+
 export const acknowledgedQuery = <A, E>(
   source: Atom.Atom<AsyncResult.AsyncResult<A, E>>,
   retainFailure?: (cause: Cause.Cause<E>) => boolean,
+  options: AcknowledgedQueryOptions = {},
 ) => {
   const query: Atom.Writable<
     AsyncResult.AsyncResult<A, E>,
@@ -30,8 +37,12 @@ export const acknowledgedQuery = <A, E>(
     },
     (refresh) => refresh(source),
   );
+  if (options.live === true) liveQueries.add(query);
   return query;
 };
+
+export const acknowledgedLiveQuery = <A, E>(source: Atom.Atom<AsyncResult.AsyncResult<A, E>>) =>
+  acknowledgedQuery(source, undefined, { live: true });
 
 export const acknowledge = <A, E>(
   get: { readonly registry: AtomRegistry.AtomRegistry },
@@ -39,7 +50,7 @@ export const acknowledge = <A, E>(
   update: (current: A) => A,
 ): void => {
   get.registry.set(query, update);
-  get.registry.refresh(query);
+  if (!liveQueries.has(query)) get.registry.refresh(query);
 };
 
 const settled = <A, E>(

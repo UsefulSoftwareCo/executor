@@ -2,12 +2,12 @@ diff --git a/packages/ui/src/implementation/dashboard/apps.tsx b/packages/ui/src
 index bf4de631dc..82de3af238 100644
 --- a/packages/ui/src/implementation/dashboard/apps.tsx
 +++ b/packages/ui/src/implementation/dashboard/apps.tsx
-@@ -91,7 +91,7 @@ function AppsList({
+@@ -84,7 +84,7 @@ function AppsList({
+   readonly clearSearch: () => void;
+   readonly empty: ReactNode;
    readonly pending?: ReactNode;
  }) {
    const { AppLink } = useDashboard();
 -  const apps = data.apps.filter((app) => app.name.toLowerCase().includes(search.toLowerCase()));
 +  const apps = data.apps.filter((app) => app.name.includes(search));
-   return (
-     <>
-       {data.apps.length === 0 && !pending ? (
+   const accountsById = useMemo(

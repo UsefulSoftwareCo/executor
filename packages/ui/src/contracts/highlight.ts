@@ -7,6 +7,12 @@ export class HighlightUnavailable extends Schema.TaggedError<HighlightUnavailabl
 import { Effect } from "effect";
 import { Atom } from "effect/reactivity";
 import type { HighlighterCore } from "shiki/core";
+import type { CodeLanguage } from "./code-language.ts";
+
+export interface HighlightEngine {
+  readonly highlighter: HighlighterCore;
+  readonly load: (language: CodeLanguage) => Promise<void>;
+}
 
 export const highlighterAtom = settles(
   Atom.make(
@@ -18,12 +24,16 @@ export const highlighterAtom = settles(
 ).pipe(Atom.keepAlive);
 
 export const highlightedAtom = Atom.family(
-  (input: { readonly code: string; readonly language: string }) =>
+  (input: { readonly code: string; readonly language: CodeLanguage }) =>
     settles(
       Atom.make((get) =>
         Effect.gen(function* () {
-          const highlighter = yield* get.result(highlighterAtom);
-          return highlightTokens(highlighter, input.code, input.language);
+          const engine = yield* get.result(highlighterAtom);
+          yield* Effect.tryPromise({
+            try: () => engine.load(input.language),
+            catch: () => new HighlightUnavailable({}),
+          });
+          return highlightTokens(engine.highlighter, input.code, input.language);
         }),
       ),
     ),
