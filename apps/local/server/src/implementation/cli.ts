@@ -1,4 +1,4 @@
-import { appsCommand, LocalServerUnavailable } from "@executor-js/app-management/cli";
+import { appsCommand, loadModule, LocalServerUnavailable } from "@executor-js/app-management/cli";
 import { toolCommands } from "@executor-js/app-management/tools-cli";
 import { Config, Console, Effect, Option, Schema } from "effect";
 import { CliError, Command } from "effect/cli";
@@ -26,8 +26,6 @@ import {
 import { LocalConfigurationError } from "../contracts/auth.ts";
 import { exitLine } from "./exit-line.ts";
 import { processOutput } from "./process-output.ts";
-import { ensure, standalone } from "./service-client.ts";
-import { readSettings, serviceDirectory } from "./service-files.ts";
 
 const loaded = <M, A, E, R>(
   load: () => Promise<M>,
@@ -56,6 +54,10 @@ export const explained = Schema.is(
 
 const localServer = Effect.gen(function* () {
   const supplied = yield* Config.Redacted("EXECUTOR_API_KEY").pipe(Config.option);
+  const [{ ensure, standalone }, { readSettings, serviceDirectory }] = yield* loadModule(
+    "the local server client",
+    () => Promise.all([import("./service-client.ts"), import("./service-files.ts")]),
+  );
   const directory = yield* serviceDirectory;
   const service =
     (yield* readSettings(directory)).disabled === true

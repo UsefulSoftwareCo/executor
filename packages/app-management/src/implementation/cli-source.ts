@@ -19,6 +19,9 @@ import {
 } from "@executor-js/sdk/core";
 import { pushTree, type PushFile } from "@executor-js/app-source/git-client";
 import { SourceRejected } from "../client-error.ts";
+import { formatBytes, formatCount, ignoredSource } from "./format.ts";
+
+export { formatBytes, formatCount, ignoredSource };
 
 export interface LocalFile {
   readonly path: string;
@@ -27,14 +30,6 @@ export interface LocalFile {
   readonly read: Effect.Effect<Uint8Array, SourceError>;
 }
 
-export const ignoredSource = [".git", "node_modules", ".DS_Store"];
-export const formatBytes = (bytes: number) =>
-  bytes >= 1024 * 1024
-    ? `${Number((bytes / (1024 * 1024)).toFixed(1))} MiB`
-    : bytes >= 1024
-      ? `${Number((bytes / 1024).toFixed(1))} KiB`
-      : `${bytes} bytes`;
-export const formatCount = (count: number) => count.toLocaleString("en-US");
 const namedPaths = 20;
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const decodeText = (bytes: Uint8Array) =>

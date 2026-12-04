@@ -3,6 +3,7 @@ import "./implementation/e2e-process.ts";
 import {
   describeAppFailure,
   encodeAppFailure,
+  loadModule,
   renderAppFailure,
 } from "@executor-js/app-management/cli";
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
@@ -11,7 +12,6 @@ import { Cause, Console, Effect, Runtime } from "effect";
 import { CliError, Command } from "effect/cli";
 import { cli, entry, explained } from "./implementation/cli.ts";
 import { processOutput } from "./implementation/process-output.ts";
-import { outdatedCli } from "./implementation/update-notice.ts";
 
 NodeRuntime.runMain(
   Command.run(cli, { version: process.env.EXECUTOR_BUILD_VERSION ?? "0.0.0-dev" }).pipe(
@@ -19,9 +19,18 @@ NodeRuntime.runMain(
     Effect.raceFirst(processOutput.closed),
     Effect.catch((error) => {
       if (CliError.isCliError(error)) return Effect.fail(error);
-      const described = explained(error) ? undefined : describeAppFailure(error);
       return Effect.gen(function* () {
-        const update = described === undefined ? undefined : yield* outdatedCli(entry);
+        const described = explained(error) ? undefined : yield* describeAppFailure(error);
+        const update =
+          described === undefined
+            ? undefined
+            : yield* loadModule(
+                "the update check",
+                () => import("./implementation/update-notice.ts"),
+              ).pipe(
+                Effect.flatMap(({ outdatedCli }) => outdatedCli(entry)),
+                Effect.orElseSucceed(() => undefined),
+              );
         const failure =
           described === undefined || update === undefined ? described : { ...described, update };
         yield* Console.error(
