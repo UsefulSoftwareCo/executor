@@ -1548,6 +1548,7 @@ const remoteClient = <R>(
     capabilities: CallerCapabilities = {},
     notice: Notice = ignoreNotices,
     asked: Asked = [],
+    opened?: (answer: unknown) => Effect.Effect<void>,
   ) =>
     Effect.flatMap(requested, ({ http, surfaced }) =>
       surfaced(
@@ -1563,12 +1564,22 @@ const remoteClient = <R>(
             capabilities,
             notice,
             asked,
+            opened,
           ).pipe(
             Effect.catchIf(unsupportedVersion, () =>
               Effect.gen(function* () {
                 if (remembered !== undefined) yield* remembered.forget;
                 const again = yield* agreed(http, remembered);
-                return yield* exchangeAt(http, again, method, params, capabilities, notice, asked);
+                return yield* exchangeAt(
+                  http,
+                  again,
+                  method,
+                  params,
+                  capabilities,
+                  notice,
+                  asked,
+                  opened,
+                );
               }),
             ),
           );
@@ -1919,20 +1930,28 @@ export const proxy = <R = never>(
   const listedThrough = (capabilities: CallerCapabilities) =>
     Effect.gen(function* () {
       const store = yield* KeyValueStore.KeyValueStore;
-      const [listed] = yield* Effect.all(
-        [
-          toolPages((cursor) =>
-            exchanged("tools/list", cursor === undefined ? {} : { cursor }, capabilities),
-          ),
-          connected(
-            "server/discover",
-            (client) => keepInstructions(store, openedBy(client)),
-            (exchange) =>
-              exchange("ping", {}, (answer) => keepInstructions(store, openedOf(answer))),
-          ),
-        ],
-        { concurrency: 2 },
+      let captured = false;
+      const listed = yield* toolPages((cursor) =>
+        exchanged(
+          "tools/list",
+          cursor === undefined ? {} : { cursor },
+          capabilities,
+          undefined,
+          undefined,
+          cursor === undefined
+            ? (answer) => {
+                captured = true;
+                return keepInstructions(store, openedOf(answer));
+              }
+            : undefined,
+        ),
       );
+      if (!captured)
+        yield* connected(
+          "server/discover",
+          (client) => keepInstructions(store, openedBy(client)),
+          () => Effect.void,
+        ).pipe(Effect.ignore);
       return listed;
     });
   /**

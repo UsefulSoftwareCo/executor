@@ -184,3 +184,103 @@ it.effect(
       expect(discovered.result?.instructions).toContain("Open the board before moving a card.");
     }).pipe(Effect.scoped),
 );
+
+/**
+ * A legacy 2024-11-05 HTTP+SSE remote that does not implement `ping`. When a caller declares
+ * extensions (such as MCP Apps), listing its tools still succeeds and keeps its instructions from
+ * the `initialize` handshake without issuing a separate `ping` exchange.
+ */
+const legacySseNoPing = (methods: Array<string>) => {
+  const encoder = new TextEncoder();
+  const streams = new Map<string, ReadableStreamDefaultController<Uint8Array>>();
+  return HttpClient.make((request) =>
+    Effect.sync(() => {
+      const url = new URL(request.url);
+      if (url.pathname === "/mcp" && request.method === "POST")
+        return HttpClientResponse.fromWeb(
+          request,
+          new Response("Method Not Allowed", { status: 405 }),
+        );
+      if (url.pathname === "/mcp" && request.method === "GET") {
+        const session = `sse-${streams.size + 1}`;
+        const body = new ReadableStream<Uint8Array>({
+          start(controller) {
+            streams.set(session, controller);
+            controller.enqueue(
+              encoder.encode(`event: endpoint\ndata: /messages?session=${session}\n\n`),
+            );
+          },
+          cancel() {
+            streams.delete(session);
+          },
+        });
+        return HttpClientResponse.fromWeb(
+          request,
+          new Response(body, { headers: { "content-type": "text/event-stream" } }),
+        );
+      }
+      if (url.pathname === "/messages" && request.method === "POST") {
+        const session = url.searchParams.get("session") ?? "";
+        const controller = streams.get(session);
+        const message = bodyOf(request) as {
+          readonly id?: unknown;
+          readonly method: string;
+        };
+        methods.push(message.method);
+        let reply: object | undefined;
+        switch (message.method) {
+          case "initialize":
+            reply = {
+              id: message.id,
+              result: {
+                protocolVersion: "2024-11-05",
+                capabilities: { tools: {} },
+                serverInfo: { name: "legacy-board", version: "1.0.0" },
+                instructions: "Legacy SSE board instructions.",
+              },
+            };
+            break;
+          case "tools/list":
+            reply = {
+              id: message.id,
+              result: { tools: [echo, showBoard] },
+            };
+            break;
+          case "notifications/initialized":
+            break;
+          default:
+            reply = {
+              id: message.id,
+              error: { code: -32601, message: `Method not found: ${message.method}` },
+            };
+        }
+        if (reply !== undefined && controller !== undefined)
+          controller.enqueue(
+            encoder.encode(
+              `event: message\ndata: ${JSON.stringify({ jsonrpc: "2.0", ...reply })}\n\n`,
+            ),
+          );
+        return HttpClientResponse.fromWeb(request, new Response("Accepted", { status: 202 }));
+      }
+      return HttpClientResponse.fromWeb(request, new Response("Not Found", { status: 404 }));
+    }),
+  );
+};
+
+it.effect(
+  "a legacy HTTP+SSE remote without ping lists tools and keeps instructions when the caller declares extensions",
+  () =>
+    Effect.gen(function* () {
+      const methods: Array<string> = [];
+      const test = yield* Testing.make(app, { http: legacySseNoPing(methods), print: "none" });
+      const listed = yield* asked(test, "tools/list", mcpApps);
+      expect(listed.error).toBeUndefined();
+      expect(listed.result?.tools?.map((tool) => tool.name)).toEqual([
+        "board.echo",
+        "board.show_board",
+      ]);
+      expect(methods).not.toContain("ping");
+      const discovered = yield* asked(test, "server/discover", mcpApps);
+      expect(discovered.result?.instructions).toContain("Legacy SSE board instructions.");
+    }).pipe(Effect.scoped),
+);
