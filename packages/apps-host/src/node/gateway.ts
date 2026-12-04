@@ -95,6 +95,7 @@ const sizeOf = (bytes: number) =>
 import {
   RequestDeployments,
   RequestListedIds,
+  RequestPageTools,
   type RequestListing,
 } from "./request-deployments.ts";
 import type {
@@ -523,6 +524,8 @@ export const appsHostBackend = <E extends Error>(
     servedAsToday.set(listed, made);
     return made;
   };
+  const isServed = (listed: RequestListing, app: string) =>
+    !todayIn(listed).has(app) && listed.ids.get(app) !== undefined;
   const activeIds = (apps: ReadonlyArray<string> | "all") =>
     Effect.gen(function* () {
       const listed = yield* listing;
@@ -578,6 +581,38 @@ export const appsHostBackend = <E extends Error>(
       if (!relisted) return known;
       (yield* lookups).delete(app);
       return yield* active(app);
+    });
+  const searchBatchReads = new WeakMap<ReadonlyArray<AppId>, Effect.Effect<void>>();
+  const searchBatchDeployments = (
+    listOptions: Parameters<McpBackend<Error>["searchableTools"]>[1],
+  ): Effect.Effect<void> =>
+    Effect.gen(function* () {
+      const batch = listOptions?.searchBatch;
+      if (batch === undefined) return;
+      const known = searchBatchReads.get(batch);
+      if (known !== undefined) return yield* known;
+      const looked = yield* lookups;
+      const missing = batch.map((app) => String(app)).filter((app) => !looked.has(app));
+      const read =
+        missing.length === 0
+          ? Effect.void
+          : yield* Effect.cached(
+              Effect.suspend(() =>
+                Effect.map(plane.activeFor(missing), (rows) => {
+                  for (const app of missing) looked.set(app, undefined);
+                  for (const row of rows) looked.set(row.app, row);
+                }).pipe(
+                  Effect.catch((cause) =>
+                    Effect.logWarning(
+                      "The search batch's deployments could not be read together; each app reads its own",
+                      { reason: String(cause) },
+                    ),
+                  ),
+                ),
+              ),
+            );
+      searchBatchReads.set(batch, read);
+      return yield* read;
     });
   const tooLarge = (deployment: ActiveDeployment, over: MemberListTooLarge) => {
     const held =
@@ -784,6 +819,7 @@ export const appsHostBackend = <E extends Error>(
       .pipe(Effect.map((app) => appSummary(app)));
   const catalogSkills = (
     deployment: ActiveDeployment,
+    bodies: boolean,
   ): Effect.Effect<{
     readonly skills: ReadonlyArray<StoredSkill>;
     readonly failure?: string | undefined;
@@ -799,27 +835,40 @@ export const appsHostBackend = <E extends Error>(
         caller,
         (client) =>
           Effect.flatMap(client.listSkills(), (listed) =>
-            Effect.forEach(listed, (skill) =>
-              Effect.gen(function* () {
-                const directory = skill.uri.slice(0, skill.uri.length - "SKILL.md".length);
-                const uris =
-                  skill.resources === "dynamic"
-                    ? [skill.uri]
-                    : [...new Set([skill.uri, ...skill.resources.map((resource) => resource.uri)])];
-                const files: Record<string, string> = {};
-                for (const uri of uris) {
-                  const read = yield* client.readSkillResource({ skill, uri });
-                  const [content] = read.contents;
-                  files[uri.slice(directory.length)] =
-                    content !== undefined && "text" in content ? content.text : "";
-                }
-                return {
-                  name: skill.frontmatter.name,
-                  description: skill.frontmatter.description,
-                  files,
-                } satisfies StoredSkill;
-              }),
-            ),
+            bodies
+              ? Effect.forEach(listed, (skill) =>
+                  Effect.gen(function* () {
+                    const directory = skill.uri.slice(0, skill.uri.length - "SKILL.md".length);
+                    const uris =
+                      skill.resources === "dynamic"
+                        ? [skill.uri]
+                        : [
+                            ...new Set([
+                              skill.uri,
+                              ...skill.resources.map((resource) => resource.uri),
+                            ]),
+                          ];
+                    const files: Record<string, string> = {};
+                    for (const uri of uris) {
+                      const read = yield* client.readSkillResource({ skill, uri });
+                      const [content] = read.contents;
+                      files[uri.slice(directory.length)] =
+                        content !== undefined && "text" in content ? content.text : "";
+                    }
+                    return {
+                      name: skill.frontmatter.name,
+                      description: skill.frontmatter.description,
+                      files,
+                    } satisfies StoredSkill;
+                  }),
+                )
+              : Effect.succeed(
+                  listed.map((skill): StoredSkill => ({
+                    name: skill.frontmatter.name,
+                    description: skill.frontmatter.description,
+                    files: {},
+                  })),
+                ),
           ),
         undefined,
         undefined,
@@ -851,14 +900,14 @@ export const appsHostBackend = <E extends Error>(
       Effect.retry({ schedule: Schedule.spaced("200 millis"), times: 50 }),
       Effect.orElseSucceed(() => first),
     );
-  const catalogOf = (first: ActiveDeployment) =>
+  const catalogOf = (first: ActiveDeployment, bodies: boolean) =>
     Effect.gen(function* () {
-      const catalog = yield* catalogFrom(first);
+      const catalog = yield* catalogFrom(first, bodies);
       if (catalog.unavailable === undefined) return catalog;
       const now = yield* settledAfter(first);
-      return now === undefined || now.id === first.id ? catalog : yield* catalogFrom(now);
+      return now === undefined || now.id === first.id ? catalog : yield* catalogFrom(now, bodies);
     });
-  const catalogFrom = (deployment: ActiveDeployment) =>
+  const catalogFrom = (deployment: ActiveDeployment, bodies: boolean) =>
     Effect.gen(function* () {
       const instructions = deployment.per_member
         ? (yield* toolsFor(deployment).pipe(
@@ -873,7 +922,7 @@ export const appsHostBackend = <E extends Error>(
             ),
           )).instructions
         : deployment.instructions;
-      const catalog = yield* catalogSkills(deployment);
+      const catalog = yield* catalogSkills(deployment, bodies);
       const { skills, replaced, shadowed } = servedSkills(
         instructions === undefined || instructions === null ? [] : [toolsSkill(instructions)],
         deployment.skills,
@@ -1688,7 +1737,7 @@ export const appsHostBackend = <E extends Error>(
         const deployment = yield* active(input.app);
         if (deployment === undefined) return yield* new StorageError();
         if (deployment.deploying) return yield* notServingFailure(deployment, deployingState);
-        const catalog = yield* catalogOf(deployment);
+        const catalog = yield* catalogOf(deployment, false);
         const listed = {
           ...catalog,
           skills: catalog.skills.map(({ name, description }) => ({ name, description })),
@@ -1700,7 +1749,7 @@ export const appsHostBackend = <E extends Error>(
         const deployment = yield* active(input.app);
         if (deployment === undefined) return yield* new StorageError();
         if (deployment.deploying) return yield* notServingFailure(deployment, deployingState);
-        const { unavailable: _unavailable, ...catalog } = yield* catalogOf(deployment);
+        const { unavailable: _unavailable, ...catalog } = yield* catalogOf(deployment, true);
         const bundle: AppSkillBundle = {
           ...catalog,
           skills: catalog.skills.map(({ name, description, files }) => ({
@@ -1716,7 +1765,7 @@ export const appsHostBackend = <E extends Error>(
         const deployment = yield* active(input.app);
         if (deployment === undefined) return yield* new StorageError();
         if (deployment.deploying) return yield* notServingFailure(deployment, deployingState);
-        const catalog = yield* catalogOf(deployment);
+        const catalog = yield* catalogOf(deployment, true);
         const skill = catalog.skills.find((candidate) => candidate.name === input.name);
         const file = input.file ?? "SKILL.md";
         const content = skill?.files[file];
@@ -1819,6 +1868,14 @@ export const appsHostBackend = <E extends Error>(
         { concurrency: 4 },
       );
     });
+  const servedAppOf = (slug: string) =>
+    Effect.gen(function* () {
+      const slugs = yield* servedSlugs;
+      const found = [...slugs].find(([, served]) => served === slug)?.[0];
+      if (found === undefined) return undefined;
+      const deployment = yield* active(found);
+      return deployment === undefined ? undefined : { slug, deployment };
+    });
   const askServedApp = (
     slug: string,
     method: string,
@@ -1826,7 +1883,7 @@ export const appsHostBackend = <E extends Error>(
     name?: string,
   ) =>
     Effect.gen(function* () {
-      const found = (yield* servedApps).find((app) => app.slug === slug);
+      const found = yield* servedAppOf(slug);
       if (found === undefined || found.deployment.mcp_path === null) return undefined;
       const identity = yield* options.caller;
       const via = yield* viaOf(undefined);
@@ -1847,7 +1904,7 @@ export const appsHostBackend = <E extends Error>(
         ),
       );
     });
-  const nativeDeclared = Effect.gen(function* () {
+  const declaredNow = Effect.gen(function* () {
     const slugs = yield* servedSlugs;
     if (slugs.size === 0) return [];
     const deployments = yield* plane.pageTools([...slugs.keys()]);
@@ -1873,7 +1930,6 @@ export const appsHostBackend = <E extends Error>(
         : [
             {
               app: deployment.app,
-              id: deployment.app,
               slug,
               version: deployment.deployment,
               tools,
@@ -1881,16 +1937,31 @@ export const appsHostBackend = <E extends Error>(
           ];
     });
   });
+  const nativeDeclared = Effect.flatMap(RequestPageTools, (shared) =>
+    Effect.gen(function* () {
+      if (shared === undefined) return yield* declaredNow;
+      const known = shared.declared;
+      if (known !== undefined) return yield* known;
+      const read = yield* Effect.cached(declaredNow);
+      shared.declared = read;
+      return yield* read;
+    }),
+  );
   const isHosted = (app: string) => Effect.map(active(app), (row) => row !== undefined);
   const unavailable = (what: string) => (cause: unknown) =>
     Effect.logWarning(`The app host could not be asked ${what}; today's answer stands`, {
       reason: String(cause),
     });
   const hostedOrToday = (app: string) =>
-    isHosted(app).pipe(
-      Effect.tapError(unavailable(`whether ${app} is a new-format app`)),
-      Effect.orElseSucceed(() => false),
-    );
+    Effect.gen(function* () {
+      const listed = yield* listing;
+      if (todayIn(listed).has(app)) return false;
+      if (listed.ids.has(app)) return listed.ids.get(app) !== undefined;
+      return yield* isHosted(app).pipe(
+        Effect.tapError(unavailable(`whether ${app} is a new-format app`)),
+        Effect.orElseSucceed(() => false),
+      );
+    });
   const markedApprovalWhenHosted =
     (app: string) =>
     <A, Failure>(work: Effect.Effect<A, Failure>): Effect.Effect<A, Failure> =>
@@ -1908,25 +1979,31 @@ export const appsHostBackend = <E extends Error>(
   const tagOf = (error: unknown) => (error as { readonly _tag?: unknown } | null)?._tag;
   const notToday = (error: unknown) =>
     tagOf(error) === "AppNotDeployed" || tagOf(error) === "VersionNotFound";
+  const newFormatUnderAdmit = <A>(
+    app: string,
+    newFormat: () => Effect.Effect<A, Error>,
+  ): Effect.Effect<A, Error> =>
+    options.admit === undefined
+      ? newFormat()
+      : Effect.andThen(options.admit(app), Effect.suspend(newFormat));
   const dispatch = <A, Err>(
     app: string,
     newFormat: () => Effect.Effect<A, Error>,
     today: () => Effect.Effect<A, Err>,
     alsoNotToday: (error: unknown) => boolean = () => false,
   ): Effect.Effect<A, Err | Error> =>
-    today().pipe(
-      Effect.catchIf(
-        (error) => notToday(error) || alsoNotToday(error),
-        (error) =>
-          Effect.flatMap(hostedOrToday(app), (yes): Effect.Effect<A, Err | Error> =>
-            yes
-              ? options.admit === undefined
-                ? newFormat()
-                : Effect.andThen(options.admit(app), Effect.suspend(newFormat))
-              : Effect.fail(error),
-          ),
-      ),
-    );
+    Effect.gen(function* () {
+      if (isServed(yield* listing, app)) return yield* newFormatUnderAdmit(app, newFormat);
+      return yield* today().pipe(
+        Effect.catchIf(
+          (error) => notToday(error) || alsoNotToday(error),
+          (error) =>
+            Effect.flatMap(hostedOrToday(app), (yes): Effect.Effect<A, Err | Error> =>
+              yes ? newFormatUnderAdmit(app, newFormat) : Effect.fail(error),
+            ),
+        ),
+      );
+    });
   return {
     ...backend,
     hostPicksAccounts: (app) => hostedOrToday(app).pipe(Effect.orElseSucceed(() => false)),
@@ -1942,7 +2019,7 @@ export const appsHostBackend = <E extends Error>(
         const listed = yield* Effect.forEach(
           yield* nativeDeclared,
           (app) =>
-            restricted.listTools({ app: AppId.make(app.id) }).pipe(
+            restricted.listTools({ app: AppId.make(app.app) }).pipe(
               Effect.map((found) => {
                 const pageBearing = new Set(app.tools.map((tool) => tool.name));
                 return found.items.flatMap((tool) =>
@@ -1957,15 +2034,19 @@ export const appsHostBackend = <E extends Error>(
       }),
       readPage: ({ slug, uri }) =>
         Effect.gen(function* () {
-          const app = (yield* nativeDeclared).find((found) => found.slug === slug);
-          if (app === undefined || !app.tools.some((tool) => tool.ui.resourceUri === uri))
+          const found = yield* servedAppOf(slug);
+          if (found === undefined || found.deployment.mcp_path === null) return undefined;
+          const app = found.deployment.app;
+          const [pageTools] = yield* plane.pageTools([app]);
+          if (
+            pageTools === undefined ||
+            !pageTools.tools.some((tool) => tool.ui?.resourceUri === uri)
+          )
             return undefined;
-          const deployment = yield* plane.active(app.id);
-          if (deployment === undefined || deployment.mcp_path === null) return undefined;
           const running = yield* plane.host;
           const response = yield* running.call(
-            app.id,
-            new Request(`http://app.internal${deployment.mcp_path}`, {
+            app,
+            new Request(`http://app.internal${found.deployment.mcp_path}`, {
               method: "POST",
               headers: {
                 accept: "application/json, text/event-stream",
@@ -2073,11 +2154,14 @@ export const appsHostBackend = <E extends Error>(
         () => backend.listTools(input, listOptions),
       ),
     searchableTools: (input, listOptions) =>
-      dispatch(
-        input.app,
-        () => restricted.searchableTools(input, listOptions),
-        () => backend.searchableTools(input, listOptions),
-      ),
+      Effect.gen(function* () {
+        yield* searchBatchDeployments(listOptions);
+        return yield* dispatch(
+          input.app,
+          () => restricted.searchableTools(input, listOptions),
+          () => backend.searchableTools(input, listOptions),
+        );
+      }),
     callTool: (input, callOptions) => {
       const hostedCall = (
         otherwise: Effect.Effect<ToolCallResult, E | Error>,
@@ -2090,30 +2174,29 @@ export const appsHostBackend = <E extends Error>(
           );
           return options.recordCall === undefined ? work : options.recordCall(input, work);
         });
-      const pinned =
-        options.pins === undefined
-          ? Effect.succeed(false)
-          : Effect.flatMap(options.pins(input.app), (pins) =>
-              pins === undefined
-                ? Effect.succeed(false)
-                : hostedOrToday(input.app).pipe(Effect.orElseSucceed(() => false)),
-            );
+      const hostedFirst = Effect.gen(function* () {
+        if (isServed(yield* listing, input.app)) return true;
+        if (options.pins === undefined) return false;
+        const pins = yield* options.pins(input.app);
+        return (
+          pins !== undefined &&
+          (yield* hostedOrToday(input.app).pipe(Effect.orElseSucceed(() => false)))
+        );
+      });
       return markedApprovalWhenHosted(input.app)(
-        Effect.flatMap(
-          Effect.flatMap(pinned, (yes) =>
-            yes
-              ? Effect.succeed(true)
-              : options.unversioned === undefined
-                ? Effect.succeed(undefined)
-                : options.unversioned(input.app),
-          ),
-          (unversioned) =>
-            unversioned === true
-              ? hostedCall(backend.callTool(input, callOptions))
-              : backend
-                  .callTool(input, callOptions)
-                  .pipe(Effect.catchIf(notToday, (error) => hostedCall(Effect.fail(error)))),
-        ),
+        Effect.gen(function* () {
+          const hosted = yield* hostedFirst;
+          const routed = hosted
+            ? true
+            : options.unversioned === undefined
+              ? undefined
+              : yield* options.unversioned(input.app);
+          return routed === true
+            ? yield* hostedCall(backend.callTool(input, callOptions))
+            : yield* backend
+                .callTool(input, callOptions)
+                .pipe(Effect.catchIf(notToday, (error) => hostedCall(Effect.fail(error))));
+        }),
       );
     },
     listSkills: (input, listOptions) =>

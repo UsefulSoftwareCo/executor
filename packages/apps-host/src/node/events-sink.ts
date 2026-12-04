@@ -196,23 +196,35 @@ export const recordAppEvents =
       ),
     );
 
-export const declaredEventTypes = (
+export const declaredEventTypesByApp = (
   executor: Executor,
   apps: ReadonlyArray<{ readonly id: AppId; readonly slug: string }>,
-): Effect.Effect<ReadonlyArray<AppEventType>, StorageError> =>
+): Effect.Effect<
+  ReadonlyArray<{ readonly app: AppId; readonly events: ReadonlyArray<AppEventType> }>,
+  StorageError
+> =>
   Effect.forEach(
     apps,
     (app) =>
       executor.events.definitions({ app: app.id }).pipe(
-        Effect.map((definitions) =>
-          definitions.map((definition): AppEventType => ({
+        Effect.map((definitions) => ({
+          app: app.id,
+          events: definitions.map((definition): AppEventType => ({
             slug: app.slug,
             name: definition.name,
             description: definition.description,
             filters: definition.filters as Readonly<Record<string, unknown>>,
             payload: definition.payload as Readonly<Record<string, unknown>>,
           })),
-        ),
+        })),
       ),
     { concurrency: 4 },
-  ).pipe(Effect.map((each) => each.flat()));
+  );
+
+export const declaredEventTypes = (
+  executor: Executor,
+  apps: ReadonlyArray<{ readonly id: AppId; readonly slug: string }>,
+): Effect.Effect<ReadonlyArray<AppEventType>, StorageError> =>
+  declaredEventTypesByApp(executor, apps).pipe(
+    Effect.map((each) => each.flatMap((declared) => declared.events)),
+  );

@@ -1,4 +1,5 @@
 import { Context, Effect } from "effect";
+import type { NativeApp } from "@executor-js/mcp";
 import type { ActiveDeployment } from "./storage.ts";
 
 export const RequestDeployments = Context.Reference<
@@ -15,11 +16,21 @@ export const RequestListedIds = Context.Reference<RequestListing | undefined>(
   { defaultValue: () => undefined },
 );
 
+export interface RequestPageToolsState {
+  declared?: Effect.Effect<ReadonlyArray<NativeApp>, Error> | undefined;
+}
+
+export const RequestPageTools = Context.Reference<RequestPageToolsState | undefined>(
+  "apps-host/RequestPageTools",
+  { defaultValue: () => undefined },
+);
+
 export const withRequestLookups = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.suspend(() =>
     effect.pipe(
       Effect.provideService(RequestDeployments, new Map<string, ActiveDeployment | undefined>()),
       Effect.provideService(RequestListedIds, { ids: new Map(), all: false }),
+      Effect.provideService(RequestPageTools, {}),
     ),
   );
 

@@ -10,7 +10,7 @@ import {
 } from "@executor-js/sdk/core";
 import type { CallerIdentity } from "../../../apps-next/src/contract.ts";
 import type { ControlPlane } from "./control-plane.ts";
-import { declaredEventTypes } from "./events-sink.ts";
+import { declaredEventTypesByApp } from "./events-sink.ts";
 
 const EventName = /^[a-z][a-z0-9_]*(?:\.[a-z][a-z0-9_]*)*$/u;
 
@@ -136,9 +136,11 @@ export const relayedEvents = (input: {
       if ((yield* declaredNames(app)).has(event)) return undefined;
       return (yield* listedBy(app)).get(event);
     });
-  const relayedOf = (app: { readonly id: AppId; readonly slug: string }) =>
+  const relayedOf = (
+    app: { readonly id: AppId; readonly slug: string },
+    declared: ReadonlySet<string>,
+  ) =>
     Effect.gen(function* () {
-      const declared = yield* declaredNames(app.id);
       const listed = yield* listedBy(app.id);
       return [...listed.values()].flatMap((event): ReadonlyArray<AppEventType> =>
         declared.has(event.name)
@@ -171,13 +173,16 @@ export const relayedEvents = (input: {
     eventDefinitions: () =>
       Effect.gen(function* () {
         const apps = yield* backend.listApps();
-        const declared = yield* declaredEventTypes(executor, apps);
+        const declared = yield* declaredEventTypesByApp(executor, apps);
+        const declaredByApp = new Map<AppId, ReadonlySet<string>>(
+          declared.map((each) => [each.app, new Set(each.events.map((event) => event.name))]),
+        );
         const relayed = yield* Effect.forEach(
           apps.filter((app) => app.activeVersion === null),
-          relayedOf,
+          (app) => relayedOf(app, declaredByApp.get(app.id) ?? new Set<string>()),
           { concurrency: 4 },
         );
-        return [...declared, ...relayed.flat()];
+        return [...declared.flatMap((each) => each.events), ...relayed.flat()];
       }),
     subscribeEvent: (request) =>
       Effect.gen(function* () {
