@@ -1,10 +1,12 @@
-import { Clock, Context, Effect, Schema, Semaphore } from "effect";
+import { Clock, Context, Effect, Option, Schema, Semaphore, type Result } from "effect";
 import type { SqlClient } from "effect/sql/SqlClient";
 import {
   CoordinatorError,
   type DurableCoordinator,
   type DurableHost,
+  type DurableQueryResult,
   type HibernatingSocket,
+  type LiveQueryError,
   type LiveQueryResolver,
 } from "../contracts/durable.ts";
 import { SubscriptionDescriptor } from "../contracts/store.ts";
@@ -14,6 +16,7 @@ const Attachment = Schema.Struct({
   revision: Schema.Number,
   tables: Schema.Array(Schema.String),
 });
+type Attachment = Schema.Schema.Type<typeof Attachment>;
 const Revision = Schema.Struct({ revision: Schema.Number });
 const TableVersion = Schema.Struct({ table_key: Schema.String, revision: Schema.Number });
 const PendingWrites = Context.Reference<ReadonlyMap<symbol, Set<string>>>(
@@ -60,8 +63,35 @@ export const makeDurableCoordinator = (options: {
       Effect.mapError(() => new CoordinatorError({ operation: "read" })),
     );
 
+    const descriptorKey = (descriptor: SubscriptionDescriptor) => JSON.stringify(descriptor);
+
+    const deliver = (
+      socket: HibernatingSocket,
+      attachment: Attachment,
+      revision: number,
+      result: Result.Result<DurableQueryResult, LiveQueryError>,
+    ): Effect.Effect<void, CoordinatorError> =>
+      Effect.gen(function* () {
+        if (result._tag === "Failure") {
+          yield* socketEffect(() =>
+            socket.send(JSON.stringify({ type: "error", code: result.failure.code })),
+          );
+          yield* close(
+            socket,
+            result.failure.code === "unauthorized" ? 1008 : 1011,
+            "Subscription ended",
+          );
+          return;
+        }
+        yield* socketEffect(() =>
+          socket.send(JSON.stringify({ type: "snapshot", revision, value: result.success.value })),
+        );
+        yield* socketEffect(() =>
+          socket.serializeAttachment({ ...attachment, revision, tables: result.success.tables }),
+        );
+      });
+
     const drainLocked = Effect.gen(function* () {
-      yield* arm;
       const revision = yield* readRevision;
       const rows = yield* sql`SELECT table_key, revision FROM executor_live_tables`.pipe(
         Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(TableVersion))),
@@ -73,8 +103,18 @@ export const makeDurableCoordinator = (options: {
         catch: () => new CoordinatorError({ operation: "socket" }),
       });
       let retry = false;
+      const pending = new Map<
+        string,
+        {
+          readonly descriptor: SubscriptionDescriptor;
+          readonly targets: Array<{
+            readonly socket: HibernatingSocket;
+            readonly attachment: Attachment;
+          }>;
+        }
+      >();
       for (const socket of sockets) {
-        const delivered = yield* Effect.gen(function* () {
+        const inspected = yield* Effect.gen(function* () {
           const raw = yield* Effect.try({
             try: () => socket.deserializeAttachment(),
             catch: () => new CoordinatorError({ operation: "socket" }),
@@ -96,37 +136,67 @@ export const makeDurableCoordinator = (options: {
             yield* socketEffect(() => socket.serializeAttachment({ ...attachment, revision }));
             return;
           }
-          const result = yield* options.resolve(attachment.descriptor).pipe(Effect.result);
-          if (result._tag === "Failure") {
-            yield* socketEffect(() =>
-              socket.send(JSON.stringify({ type: "error", code: result.failure.code })),
-            );
-            yield* close(
-              socket,
-              result.failure.code === "unauthorized" ? 1008 : 1011,
-              "Subscription ended",
-            );
-            return;
+          const key = descriptorKey(attachment.descriptor);
+          const group = pending.get(key);
+          if (group === undefined) {
+            pending.set(key, {
+              descriptor: attachment.descriptor,
+              targets: [{ socket, attachment }],
+            });
+          } else {
+            group.targets.push({ socket, attachment });
           }
-          yield* socketEffect(() =>
-            socket.send(
-              JSON.stringify({ type: "snapshot", revision, value: result.success.value }),
-            ),
-          );
-          yield* socketEffect(() =>
-            socket.serializeAttachment({ ...attachment, revision, tables: result.success.tables }),
-          );
         }).pipe(Effect.result);
-        if (delivered._tag === "Failure") retry = true;
+        if (inspected._tag === "Failure") retry = true;
       }
-      if (!retry)
+      const groups = [...pending.values()];
+      const outcomes = yield* Effect.forEach(
+        groups,
+        (group) => options.resolve(group.descriptor).pipe(Effect.result),
+        { concurrency: "unbounded" },
+      );
+      for (let index = 0; index < groups.length; index++) {
+        const group = groups[index]!;
+        const outcome = outcomes[index]!;
+        for (const target of group.targets) {
+          const delivered = yield* deliver(
+            target.socket,
+            target.attachment,
+            revision,
+            outcome,
+          ).pipe(Effect.result);
+          if (delivered._tag === "Failure") retry = true;
+        }
+      }
+      if (retry) yield* arm;
+      else
         yield* Effect.tryPromise({
           try: () => host.deleteAlarm(),
           catch: () => new CoordinatorError({ operation: "alarm" }),
         });
     });
 
-    const recover = gate.withPermits(1)(drainLocked);
+    const recover = gate.withPermits(1)(
+      Effect.gen(function* () {
+        yield* arm;
+        yield* drainLocked;
+      }),
+    );
+    const socketBehind = (revision: number) =>
+      Effect.gen(function* () {
+        const sockets = yield* Effect.try({
+          try: () => host.getWebSockets(),
+          catch: () => new CoordinatorError({ operation: "socket" }),
+        });
+        for (const socket of sockets) {
+          const attachment = yield* Effect.try({
+            try: () => socket.deserializeAttachment(),
+            catch: () => new CoordinatorError({ operation: "socket" }),
+          }).pipe(Effect.flatMap(Schema.decodeUnknownEffect(Attachment)), Effect.option);
+          if (Option.isNone(attachment) || attachment.value.revision !== revision) return true;
+        }
+        return false;
+      });
     const subscribe: DurableCoordinator["subscribe"] = (socket, descriptor) =>
       gate.withPermits(1)(
         Effect.gen(function* () {
@@ -135,10 +205,18 @@ export const makeDurableCoordinator = (options: {
             return;
           }
           yield* arm;
-          yield* socketEffect(() =>
-            socket.serializeAttachment({ descriptor, revision: -1, tables: [] }),
+          const revision = yield* readRevision;
+          const attachment: Attachment = { descriptor, revision: -1, tables: [] };
+          yield* socketEffect(() => socket.serializeAttachment(attachment));
+          const result = yield* options.resolve(descriptor).pipe(Effect.result);
+          const delivered = yield* deliver(socket, attachment, revision, result).pipe(
+            Effect.result,
           );
-          yield* drainLocked;
+          if (delivered._tag === "Success" && !(yield* socketBehind(revision)))
+            yield* Effect.tryPromise({
+              try: () => host.deleteAlarm(),
+              catch: () => new CoordinatorError({ operation: "alarm" }),
+            });
         }),
       );
 

@@ -190,12 +190,18 @@ const streamAtoms = (
   router.options.dehydrate = async () => {
     const dehydrated = await original?.();
     const sent = new Map<string, string>();
-    const settled = () => {
+    const dirty = new Set<string>();
+    const settle = (keys: Iterable<string>) => {
       const values: Array<Hydration.DehydratedAtomValue> = [];
       const withheld = guards.withheld();
-      for (const [key, node] of registry.getNodes()) {
-        if (typeof key !== "string" || !Atom.isSerializable(node.atom) || withheld.has(key))
+      const nodes = registry.getNodes();
+      for (const key of keys) {
+        if (withheld.has(key)) {
+          dirty.add(key);
           continue;
+        }
+        const node = nodes.get(key);
+        if (node === undefined || !Atom.isSerializable(node.atom)) continue;
         const value = node.value();
         if (
           AsyncResult.isAsyncResult(value) &&
@@ -221,7 +227,9 @@ const streamAtoms = (
       }
       return values;
     };
-    const initial = settled();
+    const everyKey = () =>
+      [...registry.getNodes().keys()].filter((key): key is string => typeof key === "string");
+    const initial = settle(everyKey());
     let controller!: ReadableStreamDefaultController<ReadonlyArray<Hydration.DehydratedAtom>>;
     const stream = new ReadableStream<ReadonlyArray<Hydration.DehydratedAtom>>({
       start: (value) => {
@@ -233,7 +241,9 @@ const streamAtoms = (
     const flush = () => {
       scheduled = false;
       if (!open) return;
-      const values = settled();
+      const keys = [...dirty];
+      dirty.clear();
+      const values = settle(keys);
       if (values.length > 0) controller.enqueue(values);
     };
     const schedule = () => {
@@ -241,13 +251,26 @@ const streamAtoms = (
       scheduled = true;
       queueMicrotask(flush);
     };
-    for (const node of registry.getNodes().values()) registry.subscribe(node.atom, schedule);
-    registry.onNodeAdded = (node) => {
-      registry.subscribe(node.atom, schedule);
+    const track = (node: AtomRegistry.Node<unknown>) => {
+      const key = nodeKey(node.atom);
+      const changed =
+        typeof key === "string"
+          ? () => {
+              dirty.add(key);
+              schedule();
+            }
+          : schedule;
+      registry.subscribe(node.atom, changed);
+      return changed;
     };
+    for (const node of registry.getNodes().values()) track(node);
+    registry.onNodeAdded = (node) => track(node)();
     router.serverSsr?.onRenderFinished(() => {
-      flush();
+      if (!open) return;
       open = false;
+      dirty.clear();
+      const values = settle(everyKey());
+      if (values.length > 0) controller.enqueue(values);
       controller.close();
     });
     return { ...dehydrated, atoms: { initial, stream } satisfies DehydratedAtoms };
