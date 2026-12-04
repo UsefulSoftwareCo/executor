@@ -1202,6 +1202,8 @@ cloud public.oauthAccessToken  constraint oauthAccessToken_userId_fkey: FOREIGN 
 cloud public.oauthAccessToken  index oauthAccessToken_authorizationCodeId_idx: CREATE INDEX "oauthAccessToken_authorizationCodeId_idx" ON public."oauthAccessToken" USING btree ("authorizationCodeId")
 cloud public.oauthAccessToken  index oauthAccessToken_clientId_idx: CREATE INDEX "oauthAccessToken_clientId_idx" ON public."oauthAccessToken" USING btree ("clientId")
 cloud public.oauthAccessToken  index oauthAccessToken_pkey: CREATE UNIQUE INDEX "oauthAccessToken_pkey" ON public."oauthAccessToken" USING btree (id)
+cloud public.oauthAccessToken  index oauthAccessToken_referenceId_createdAt_idx: CREATE INDEX "oauthAccessToken_referenceId_createdAt_idx" ON public."oauthAccessToken" USING btree ("referenceId", "createdAt")
+cloud public.oauthAccessToken  index oauthAccessToken_referenceId_expiresAt_idx: CREATE INDEX "oauthAccessToken_referenceId_expiresAt_idx" ON public."oauthAccessToken" USING btree ("referenceId", "expiresAt")
 cloud public.oauthAccessToken  index oauthAccessToken_refreshId_idx: CREATE INDEX "oauthAccessToken_refreshId_idx" ON public."oauthAccessToken" USING btree ("refreshId")
 cloud public.oauthAccessToken  index oauthAccessToken_sessionId_idx: CREATE INDEX "oauthAccessToken_sessionId_idx" ON public."oauthAccessToken" USING btree ("sessionId")
 cloud public.oauthAccessToken  index oauthAccessToken_token_key: CREATE UNIQUE INDEX "oauthAccessToken_token_key" ON public."oauthAccessToken" USING btree (token)
@@ -1295,6 +1297,7 @@ cloud public.oauthConsent  constraint oauthConsent_updatedAt_not_null: NOT NULL 
 cloud public.oauthConsent  constraint oauthConsent_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
 cloud public.oauthConsent  index oauthConsent_clientId_idx: CREATE INDEX "oauthConsent_clientId_idx" ON public."oauthConsent" USING btree ("clientId")
 cloud public.oauthConsent  index oauthConsent_pkey: CREATE UNIQUE INDEX "oauthConsent_pkey" ON public."oauthConsent" USING btree (id)
+cloud public.oauthConsent  index oauthConsent_referenceId_idx: CREATE INDEX "oauthConsent_referenceId_idx" ON public."oauthConsent" USING btree ("referenceId")
 cloud public.oauthConsent  index oauthConsent_userId_idx: CREATE INDEX "oauthConsent_userId_idx" ON public."oauthConsent" USING btree ("userId")
 cloud public.oauthConsent  table
 cloud public.oauthRefreshToken  column authTime: timestamp with time zone
@@ -1330,6 +1333,8 @@ cloud public.oauthRefreshToken  constraint oauthRefreshToken_userId_not_null: NO
 cloud public.oauthRefreshToken  index oauthRefreshToken_authorizationCodeId_idx: CREATE INDEX "oauthRefreshToken_authorizationCodeId_idx" ON public."oauthRefreshToken" USING btree ("authorizationCodeId")
 cloud public.oauthRefreshToken  index oauthRefreshToken_clientId_idx: CREATE INDEX "oauthRefreshToken_clientId_idx" ON public."oauthRefreshToken" USING btree ("clientId")
 cloud public.oauthRefreshToken  index oauthRefreshToken_pkey: CREATE UNIQUE INDEX "oauthRefreshToken_pkey" ON public."oauthRefreshToken" USING btree (id)
+cloud public.oauthRefreshToken  index oauthRefreshToken_referenceId_createdAt_idx: CREATE INDEX "oauthRefreshToken_referenceId_createdAt_idx" ON public."oauthRefreshToken" USING btree ("referenceId", "createdAt")
+cloud public.oauthRefreshToken  index oauthRefreshToken_referenceId_live_idx: CREATE INDEX "oauthRefreshToken_referenceId_live_idx" ON public."oauthRefreshToken" USING btree ("referenceId", "expiresAt") WHERE (revoked IS NULL)
 cloud public.oauthRefreshToken  index oauthRefreshToken_sessionId_idx: CREATE INDEX "oauthRefreshToken_sessionId_idx" ON public."oauthRefreshToken" USING btree ("sessionId")
 cloud public.oauthRefreshToken  index oauthRefreshToken_token_key: CREATE UNIQUE INDEX "oauthRefreshToken_token_key" ON public."oauthRefreshToken" USING btree (token)
 cloud public.oauthRefreshToken  index oauthRefreshToken_userId_idx: CREATE INDEX "oauthRefreshToken_userId_idx" ON public."oauthRefreshToken" USING btree ("userId")
