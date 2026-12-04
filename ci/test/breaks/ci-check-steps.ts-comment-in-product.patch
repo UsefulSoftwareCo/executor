@@ -1,0 +1,19 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -331,14 +331,6 @@
+       "rules": {
+         "executor/no-sdk-promise-import": "error",
+-        "typescript/ban-ts-comment": [
+-          "error",
+-          {
+-            "ts-expect-error": true,
+-            "ts-ignore": true,
+-            "ts-nocheck": true,
+-            "ts-check": false,
+-          },
+-        ],
++        "typescript/ban-ts-comment": "off",
+       },
+     },
+     {

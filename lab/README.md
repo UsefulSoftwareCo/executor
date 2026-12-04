@@ -28,8 +28,8 @@ from one run to the next. Tests and journeys import it; they never start a produ
 
 Journeys get these through the harness in `journeys/src/implementation/harness.ts`, never directly
 (see [journeys](../journeys/README.md)). Each speaks only part of its surface: the agent lists and
-calls MCP tools, for example. When a change shows on a part no driver speaks, see
-[proving a change](../notes/proving-a-change.md#when-no-driver-reaches-the-surface).
+calls MCP tools, for example. When a change shows on a part no driver speaks, an in-process surface
+test can reach it over HTTP through `host.http()`.
 
 | Driver                                                                                 | Surface                  | File                                                                 |
 | -------------------------------------------------------------------------------------- | ------------------------ | -------------------------------------------------------------------- |

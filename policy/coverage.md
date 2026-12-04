@@ -225,6 +225,7 @@ Each step of `bun run check` and each custom lint rule, with the check test that
 - `browser-scripts`: shown failing by `ci-check-steps.stale-browser-scripts`
 - `cloud-build`: not shown failing yet: it builds every Cloud Worker and the sites as a deploy does, about a minute, so a violating input is a Worker over its budget or a broken link in a built site; a test of it needs the size comparison and the link check run on given build output
 - `conflict-markers`: shown failing by `ci-check-steps.conflict-marker-in-markdown`
+- `css-apply`: shown failing by `ci-check-steps.css-apply-wrapper`
 - `dependency-patches`: shown failing by `ci-check-steps.patch-for-uninstalled-version`, `ci-check-steps.patch-judged-where-linked`, `ci-check-steps.patch-not-applied`
 - `doc-references`: shown failing by `ci-check-steps.doc-names-missing-path`, `ci-check-steps.doc-names-missing-script`, `ci-check-steps.doc-names-unknown-ci-tool`
 - `engine-refusals`: shown failing by `ci-check-steps.unclassified-engine-refusal`
@@ -237,11 +238,14 @@ Each step of `bun run check` and each custom lint rule, with the check test that
 - `executor/lab-browser-as-person`: shown failing by `ci-lint-rules.lab-browser-as-person`
 - `executor/loading-counts-as-settling`: shown failing by `ci-lint-rules.leaving-through-settle`, `ci-lint-rules.loading-effect-through-settles`, `ci-lint-rules.loading-fetch-through-settles`, `ci-lint-rules.loading-mutation-through-settled`, `ci-lint-rules.loading-query-through-settles`, `ci-lint-rules.run-through-settled`
 - `executor/no-comments`: shown failing by `ci-lint-rules.comments`
+- `executor/no-effect-in-author-apps`: shown failing by `ci-lint-rules.effect-in-author-apps`
 - `executor/no-file-url-pathname`: not shown failing yet: it came with Apps V2 from main, whose fixtures for it are run by the lint-rule-fixtures check, not by a test; a case in ci/test/lint-rules.test.ts comes with the port of main's scenarios from the pre-ci-revamp tag
 - `executor/no-manual-effect-runtime-in-tests`: shown failing by `ci-lint-rules.manual-effect-runtime-in-tests`
 - `executor/no-module-level-mutable-state`: shown failing by `ci-lint-rules.module-level-mutable-state`
 - `executor/no-pixel-assertions`: shown failing by `ci-lint-rules.pixel-assertions`
+- `executor/no-product-branch-flag`: shown failing by `ci-lint-rules.product-branch-flag`
 - `executor/no-proof-forgery`: shown failing by `ci-lint-rules.proof-forgery`
+- `executor/no-sdk-promise-import`: shown failing by `ci-lint-rules.sdk-promise-import`
 - `executor/no-secure-context-api`: shown failing by `ci-lint-rules.secure-context-api`
 - `executor/no-shared-wait-in-worker-initialization`: shown failing by `ci-lint-rules.shared-wait-in-worker-initialization`
 - `executor/no-skipped-or-focused-tests`: shown failing by `ci-lint-rules.skipped-or-focused-tests`
@@ -254,7 +258,7 @@ Each step of `bun run check` and each custom lint rule, with the check test that
 - `feature-map`: not shown failing yet: the journeys workstream's script reads the feature map and journeys it imports by fixed path, so a violating input needs a change to journeys/src
 - `format`: shown failing by `ci-check-steps.unformatted-file`
 - `host-protocols`: shown failing by `ci-check-steps.released-protocol-changed`
-- `lint`: shown failing by `ci-check-steps.explicit-any`, `ci-check-steps.lucide-icon`, `ci-check-steps.package-imports-a-server`, `ci-check-steps.unused-suppression`
+- `lint`: shown failing by `ci-check-steps.explicit-any`, `ci-check-steps.lucide-icon`, `ci-check-steps.package-imports-a-server`, `ci-check-steps.ts-comment-in-product`, `ci-check-steps.unused-suppression`
 - `lint-rule-fixtures`: not shown failing yet: it runs Oxlint over fixtures written in scripts/check-lint-rules-fixtures.ts, so a violating input is a fixture the rule misreads; it came with Apps V2 from main without a check test
 - `lockfile`: shown failing by `ci-check-steps.lock-behind-workspace-version`
 - `plan-loads`: shown failing by `ci-check-steps.ci-entry-imports-a-package`, `ci-check-steps.planner-imports-a-package`

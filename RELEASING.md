@@ -255,8 +255,7 @@ New apps pin the `apps` version in `packages/apps/package.json`. Every change to
 the framework, including the workspace libraries bundled into it, bumps that
 version in its PR (and the host protocol when the host boundary changes).
 Merging allocates the numbers; the publish job on `main` publishes them to npm
-after the merge. Never publish `apps` from a branch or by hand; see
-[publishing apps](notes/apps-publishing.md).
+after the merge. Never publish `apps` from a branch or by hand.
 
 **Cloud does not wait for npm.** Cloud serves the framework it was built with
 from its own bundle to apps that declare exactly that version, so a bump goes

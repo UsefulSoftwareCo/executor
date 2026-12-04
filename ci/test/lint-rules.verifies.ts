@@ -118,5 +118,17 @@ export default {
       title: "a test registered with vitest's it instead of tests() is refused",
       check: "test-policy/declares-what-it-verifies",
     },
+    "product-branch-flag": {
+      title: "a shared package branching on isCloud is refused",
+      check: "executor/no-product-branch-flag",
+    },
+    "sdk-promise-import": {
+      title: "product code importing createExecutor from @executor-js/sdk is refused",
+      check: "executor/no-sdk-promise-import",
+    },
+    "effect-in-author-apps": {
+      title: "a demo app importing effect directly is refused",
+      check: "executor/no-effect-in-author-apps",
+    },
   },
 } as const satisfies TestFile;

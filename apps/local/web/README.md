@@ -1,7 +1,7 @@
 # Local dashboard
 
 A browser view of configured apps, account metadata, retained source,
-and live tool catalogs. The local server serves `dist/` after `bun run build`.
+and live tool catalogs. The local server serves `dist/` after `bun run web:build`.
 The CLI opens a one-use pairing link. `src/contracts/connection.ts` exchanges
 it through a typed Effect Atom client before dashboard reads begin. The server
 sets an HttpOnly session cookie; the reusable API key never enters browser

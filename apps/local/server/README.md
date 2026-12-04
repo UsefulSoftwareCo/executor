@@ -48,10 +48,10 @@ curl -H "Authorization: Bearer $(node -p 'require("./.local/dev/keys.json").apiK
 ```
 
 Press Ctrl+C to stop `bun run server` or `bun run dev`. Package-level
-`bun run start` reads its existing process environment only. Relative data paths
+`bun run --cwd apps/local/server start` reads its existing process environment only. Relative data paths
 are resolved from the process working directory. `bun run with:local …` loads
 1Password values instead; see
-[configuration](../../../DEVELOPMENT.md#development-configuration).
+[DEVELOPMENT.md](../../../DEVELOPMENT.md).
 
 ## Configuration
 
@@ -323,7 +323,7 @@ session cookie and a valid local Origin. Executor desktop uses this for **File �
 Open in browser**. A bearer key alone still cannot mint a link from browser requests.
 Repository commands run TypeScript source through Node. Released builds use the
 same commands with data in `~/.executor/v2/cli`. Build one with
-`bun run release:cli`; see [release packaging](../../../scripts/releases/README.md).
+`bun run ci release`; see [release packaging](../../../scripts/releases/README.md).
 
 The link expires after five minutes and is consumed once. Its token is carried
 in the URL fragment, removed from browser history before exchange, and replaced
@@ -346,7 +346,7 @@ The SDK and MCP expose the underlying operations to other clients.
 The React UI lives in `apps/local/web`. Effect Atom reads the shared HTTP API
 contract, including response schemas and typed errors. Dashboard reads use live
 SSE subscriptions driven by committed storage writes, including SDK and MCP writes.
-See [reactive storage](../../../notes/reactive-storage.md) for runtime limits. Development and built
+Development and built
 previews both use the local server origin. `src/dev.ts` owns Vite's lifetime;
 the production entry points do not load Vite.
 
@@ -468,7 +468,7 @@ are encrypted on the host. Apps receive only their declared access-token fields.
 
 Set `EXECUTOR_OAUTH_CLIENT_METADATA_URL` only when you have a public HTTPS client
 metadata document. There is no hosted Executor OAuth broker in the local app.
-See [OAuth notes](../../../notes/oauth.md) for the protocol library and limits.
+OAuth client configuration and refresh follow the host provider boundary.
 
 ### Add apps and accounts
 
@@ -478,7 +478,7 @@ See [OAuth notes](../../../notes/oauth.md) for the protocol library and limits.
 Choosing one installs the app's own source as a copy, the way a published app is
 installed, and then asks for an account through the app's own providers. Choose
 an unused app name; this flow never replaces an existing app. See
-[catalog imports](../../../notes/catalog-imports.md).
+catalog imports.
 
 **Apps → Add app → Custom app** also accepts MCP, GraphQL, and OpenAPI URLs.
 These templates generate source and deploy through the same SDK. API keys are
@@ -490,7 +490,7 @@ Automatic, OAuth, API key, or No authentication. Tools load live using the app's
 selected account. Streamable HTTP and legacy SSE servers are supported. Each
 discovery or tool call owns its connection; session state is not retained across
 separate calls. Remote prompts/resources, sampling, and elicitation are
-not included. See [catalog imports](../../../notes/catalog-imports.md).
+not included.
 
 Automatic import checks the server's Bearer OAuth metadata advertisement when
 the catalog does not already include OAuth. This supplements incomplete API-key
@@ -526,4 +526,4 @@ Existing `executor.sqlite` and `browser-auth.sqlite` files are untouched and are
 not imported automatically. The new directories start empty, so old browser
 cookies require a new pairing. To retain records, stop the host and plan a
 separate one-shot transfer that preserves IDs, selections, ciphertexts, keys,
-and session digests. See [storage](../../../notes/storage.md).
+and session digests.

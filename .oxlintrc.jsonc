@@ -320,6 +320,32 @@
       "files": ["packages/ui/src/implementation/hooks/settle.ts"],
       "rules": { "executor/loading-counts-as-settling": "off" },
     },
+    {
+      // Shared packages and views pass product-specific slots from the host instead of branching on product flags.
+      "files": ["packages/*/src/**", "apps/hosted/web/src/**", "apps/local/**/src/**"],
+      "rules": { "executor/no-product-branch-flag": "error" },
+    },
+    {
+      // Internal Effect code uses @executor-js/sdk/core and never silences the compiler with TS comment directives.
+      "files": ["apps/**/src/**", "packages/*/src/**"],
+      "rules": {
+        "executor/no-sdk-promise-import": "error",
+        "typescript/ban-ts-comment": [
+          "error",
+          {
+            "ts-expect-error": true,
+            "ts-ignore": true,
+            "ts-nocheck": true,
+            "ts-check": false,
+          },
+        ],
+      },
+    },
+    {
+      // Demo apps stay on apps constructors without importing Effect directly.
+      "files": ["playground/demo-apps/**"],
+      "rules": { "executor/no-effect-in-author-apps": "error" },
+    },
   ],
   "ignorePatterns": [
     ".alchemy/",

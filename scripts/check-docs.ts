@@ -17,6 +17,12 @@ const documented = [
   ":(glob)ci/**/README.md",
   ":(glob)surface/**/README.md",
   ":(glob)scripts/**/README.md",
+  ":(glob)apps/**/README.md",
+  ":(glob)packages/**/README.md",
+  ":(glob)packages/**/docs/**/*.md",
+  "packages/apps-host/HOSTING-APPROVALS.md",
+  "packages/apps-host/page-build-sandboxes.md",
+  "packages/apps-next/skills/NOTES.md",
 ];
 
 const git = (args: ReadonlyArray<string>) => {
@@ -58,7 +64,8 @@ for (const manifest of git(["ls-files", "-z", "--", ":(glob)**/package.json"])) 
     typeof parsed.exports === "object" && parsed.exports !== null
       ? Object.keys(parsed.exports).map((key) => key.replace(/^\.\/?/u, ""))
       : [];
-  packageExports.set(parsed.name, new Set(exported));
+  const existing = packageExports.get(parsed.name) ?? new Set<string>();
+  packageExports.set(parsed.name, new Set([...existing, ...exported]));
 }
 
 const ciHelp = spawnSync(process.execPath, ["ci/src/cli.ts", "--help"], { encoding: "utf8" });
@@ -100,7 +107,13 @@ const problems: Array<Problem> = [];
 
 const checkPath = (file: string, line: number, raw: string) => {
   const path = raw.replace(/:\d+(?:-\d+)?$/u, "").replace(/\/$/u, "");
-  if (path === "" || placeholder.test(path) || path.startsWith("-")) return;
+  if (
+    path === "" ||
+    placeholder.test(path) ||
+    path.startsWith("-") ||
+    /(?:^|\/)(?:dist|node_modules)(?:\/|$)/u.test(path)
+  )
+    return;
   const first = path.split("/")[0] ?? "";
   if (!topLevel.has(first) || (!path.includes("/") && !/\.\w+$/u.test(path))) return;
   if (tracked.has(path)) return;
@@ -148,7 +161,13 @@ const checkCommand = (file: string, line: number, text: string) => {
       checkPath(file, line, script);
       continue;
     }
-    const scripts = directory === undefined ? rootScripts : scriptsOf(directory);
+    const localScripts = directory === undefined ? scriptsOf(dirname(file)) : undefined;
+    const scripts =
+      directory === undefined
+        ? localScripts === undefined
+          ? rootScripts
+          : new Set([...rootScripts, ...localScripts])
+        : scriptsOf(directory);
     if (scripts === undefined) {
       problems.push({
         file,

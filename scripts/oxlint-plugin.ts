@@ -1581,6 +1581,88 @@ const labBrowserAsPerson = defineRule({
   }),
 });
 
+const productBranchFlags = new Set(["isCloud", "isSelfHost", "isLocal"]);
+
+const noProductBranchFlag = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Keep product branch flags (isCloud, isSelfHost, isLocal) out of shared packages and views.",
+    },
+    messages: {
+      flag: "Shared packages and views must not branch on {{name}}. Pass product-specific slots, callbacks, or components from the host instead.",
+    },
+  },
+  create: (context) => ({
+    Identifier(node) {
+      if (!productBranchFlags.has(node.name)) return;
+      if (node.parent?.type === "Property" && node.parent.shorthand && node.parent.value === node)
+        return;
+      context.report({ node, messageId: "flag", data: { name: node.name } });
+    },
+    JSXIdentifier(node) {
+      if (productBranchFlags.has(node.name))
+        context.report({ node, messageId: "flag", data: { name: node.name } });
+    },
+  }),
+});
+
+const sdkPromiseConstructors = new Set([
+  "createExecutor",
+  "createRemoteExecutor",
+  "createAppRuntime",
+]);
+
+const noSdkPromiseImport = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Import Effect-native SDK constructors from @executor-js/sdk/core inside product code instead of the Promise facade.",
+    },
+    messages: {
+      promiseFacade:
+        "{{name}} from @executor-js/sdk is the external Promise facade. Internal Effect code must import {{name}} from @executor-js/sdk/core.",
+    },
+  },
+  create: (context) => ({
+    ImportDeclaration(node) {
+      if (node.importKind === "type" || node.source.value !== "@executor-js/sdk") return;
+      for (const specifier of node.specifiers) {
+        if (specifier.type !== "ImportSpecifier" || specifier.importKind === "type") continue;
+        const imported =
+          specifier.imported.type === "Identifier"
+            ? specifier.imported.name
+            : String(specifier.imported.value);
+        if (sdkPromiseConstructors.has(imported))
+          context.report({ node: specifier, messageId: "promiseFacade", data: { name: imported } });
+      }
+    },
+  }),
+});
+
+const noEffectInAuthorApps = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Keep authored example apps on apps constructors without importing Effect directly.",
+    },
+    messages: {
+      effectImport:
+        "Author example apps declare schemas, providers, and tools with apps constructors instead of importing {{source}}.",
+    },
+  },
+  create: (context) => ({
+    ImportDeclaration(node) {
+      const source = String(node.source.value);
+      if (source === "effect" || source.startsWith("effect/") || source.startsWith("@effect/"))
+        context.report({ node, messageId: "effectImport", data: { source } });
+    },
+  }),
+});
+
 export default definePlugin({
   meta: { name: "executor" },
   rules: {
@@ -1605,5 +1687,8 @@ export default definePlugin({
     "harness-requests-on-fresh-connections": harnessRequestsOnFreshConnections,
     "lab-browser-as-person": labBrowserAsPerson,
     "no-file-url-pathname": noFileUrlPathname,
+    "no-product-branch-flag": noProductBranchFlag,
+    "no-sdk-promise-import": noSdkPromiseImport,
+    "no-effect-in-author-apps": noEffectInAuthorApps,
   },
 });

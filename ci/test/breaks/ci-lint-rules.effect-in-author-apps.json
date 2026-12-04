@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/no-effect-in-author-apps off, demo apps can import Effect directly instead of using apps constructors."
+}

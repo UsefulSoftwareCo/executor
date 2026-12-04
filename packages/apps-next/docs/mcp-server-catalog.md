@@ -20,7 +20,7 @@
 - **A catalog call keeps its error's meaning.** The catalog's own `InternalError` or `InvalidParams` is failed from the registered handler, so Effect answers it as it answers any tool's: an invalid continuation is its JSON-RPC error, other failures an error result. A prompt catalog's failure is an internal error, not "not found".
 - **What `apps` reads and writes:** it reads the method, `params.name`, `params.arguments`, and for prompts `params.ref` and `params.argument`, and writes no field of any answer.
 
-**When you upgrade Effect,** run `bun run e2e:apps-next` and `bun run e2e:member-tools`. Each Effect behaviour below is pinned by a scenario whose title names what it pins, so a change in Effect fails by name.
+**When you upgrade Effect,** run `bun run apps-next:test`. Each Effect behaviour below is pinned by a scenario whose title names what it pins, so a change in Effect fails by name.
 
 The scenarios are in:
 

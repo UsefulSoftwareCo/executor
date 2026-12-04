@@ -1,8 +1,8 @@
 diff --git a/scripts/check-docs.ts b/scripts/check-docs.ts
 --- a/scripts/check-docs.ts
 +++ b/scripts/check-docs.ts
-@@ -103,7 +103,7 @@
-   if (path === "" || placeholder.test(path) || path.startsWith("-")) return;
+@@ -116,7 +116,7 @@
+     return;
    const first = path.split("/")[0] ?? "";
    if (!topLevel.has(first) || (!path.includes("/") && !/\.\w+$/u.test(path))) return;
 -  if (tracked.has(path)) return;

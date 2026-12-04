@@ -35,7 +35,7 @@ self-host.
    - `surface/journeys.md`, each behavior on each surface with its journey, its block or neither;
    - `journeys/src/generated/behaviors.ts`, the `BehaviorId` type every journey and test is typed by.
 3. Prove each new behavior on each surface it names: a journey, an in-process test, or a block
-   that says why not yet ([proving a change](../../../notes/proving-a-change.md)).
+   that says why not yet.
 4. Commit the map and the regenerated files together. `bun run features:check` (a step of
    `bun run check`) fails when they are stale or when the map has a problem.
 

@@ -1,0 +1,12 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -329,7 +329,7 @@
+       // Internal Effect code uses @executor-js/sdk/core and never silences the compiler with TS comment directives.
+       "files": ["apps/**/src/**", "packages/*/src/**"],
+       "rules": {
+-        "executor/no-sdk-promise-import": "error",
++        "executor/no-sdk-promise-import": "off",
+         "typescript/ban-ts-comment": [
+           "error",
+           {

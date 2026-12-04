@@ -561,23 +561,6 @@ retained builds, the browser profile and the telemetry collector's store are nev
 redacted at the source; the export additionally masks bearer values, `pair`/`token`/`code`/`state`
 URL parameters, 64-digit hex runs and credential-named JSON fields.
 
-## References
-
-The background service follows OpenCode's desktop (`packages/desktop/src/main/service/`,
-MIT): stage the bundled CLI outside the app, then start or join the service with the
-bundled version winning on launch.
-
-Reviewed `pingdotgg/t3code` at `93e04160` (2026-09-18). The ignored checkout is
-`.reference/t3code-desktop/`. The main references are:
-
-- `apps/desktop/src/window/DesktopWindow.ts`: sandboxed window and native lifecycle.
-- `apps/desktop/vite.config.ts`: bundled CommonJS main entry with Electron external.
-- `apps/web/vite.config.ts` and `apps/web/vite/tailwind.ts`: bundled development,
-  entry warmup, and Tailwind hooks for Rolldown.
-- `apps/desktop/scripts/electron-launcher.mjs`: a branded development bundle with
-  framework-relative symlinks preserved and local code signing.
-- `scripts/build-desktop-artifact.ts`: reference for the later release pipeline.
-
 Executor keeps its existing same-origin HTTP/cookie protocol. Ordinary dashboard
 operations use no preload or IPC bridge; only installing apps does. Distribution builds,
 notarization, updates, and platform-specific release artifacts remain separate
@@ -587,15 +570,11 @@ from this workspace launcher. Windows and Linux have not been verified.
 
 The background server runs the telemetry collector and persists traces and logs under the
 data directory's `diagnostics/`. The Electron parent records startup, connections,
-recovery and renderer messages in `executor-desktop.jsonl` beside them. See
-[telemetry](../../../notes/telemetry.md#frontend-lifetime-and-local-diagnostics)
-for retention, query URLs, and the JSONL files an agent can inspect.
+recovery and renderer messages in `executor-desktop.jsonl` beside them.
 
 ## Packaged preview
 
-Build the CLI runtime with `bun run release:cli`, then run `bun run release:desktop`; both
-build the version recorded in `apps/cli/package.json`. Add `--dir` to build an unpacked
-application for inspection. Output lives in `.local/releases/`.
+Build release previews through `bun run ci release` (see [RELEASING.md](../../../RELEASING.md)). Output lives in `.local/releases/`.
 
 The preview is named **Executor Preview**, with a separate app ID and persistent
 Electron user-data directory. It contains the server, dashboard, framework,
@@ -614,8 +593,7 @@ Windows and Linux builds, and signed macOS builds, include the channel feed in
 points to the download page. See [desktop update channels](../../../RELEASING.md#desktop-update-channels).
 
 On first launch the background server creates its keys in the OS credential store,
-or `keys.json` where there is none. See
-[first launch](../../../notes/installable-releases.md#first-launch-os-credential-store-then-key-file).
+or `keys.json` where there is none.
 
 ```
 

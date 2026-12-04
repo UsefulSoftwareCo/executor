@@ -155,7 +155,7 @@ const cli = makeCli({ db: client, command: "chat", version: "1.0.0" });
 cli.run().pipe(Effect.provide(Database), Effect.provide(NodeServices.layer), NodeRuntime.runMain);
 ```
 
-Run it with `node scripts/chat.ts migrate:to latest`. Without a version, `migrate:to` prompts for one.
+Run the generated CLI with `migrate:to latest`. Without a version, `migrate:to` prompts for one.
 
 ## Errors
 
@@ -174,13 +174,9 @@ From the repository root:
 
 ```sh
 bun install
-bun run --cwd packages/fumadb-effect typecheck
-FUMADB_TEST_PROVIDERS=sqlite bun run --cwd packages/fumadb-effect test
+bun run typecheck
+bun run test packages/fumadb-effect
 ```
-
-For the full provider suite, start the package's Docker databases with
-`bun run --cwd packages/fumadb-effect db:up`, then run its tests without
-`FUMADB_TEST_PROVIDERS`. Use a separate `FUMADB_TEST_DATABASE` for concurrent runs.
 
 ## Differences from fumadb
 
