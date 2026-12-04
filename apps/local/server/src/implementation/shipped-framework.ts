@@ -16,21 +16,24 @@ export const shippedFramework = Effect.gen(function* () {
   const directory = path.dirname(runtime);
   const manifest = yield* fs.readFileString(path.join(directory, "package.json"));
   const { version, files } = yield* Schema.decodeUnknownEffect(PackedManifest)(manifest);
-  const read = Effect.gen(function* () {
-    const content: Record<string, string> = { "package.json": manifest };
-    for (const entry of files) {
-      const target = path.join(directory, entry);
-      if ((yield* fs.stat(target)).type === "File") {
-        content[entry] = yield* fs.readFileString(target);
-        continue;
+  const read = yield* Effect.cached(
+    Effect.gen(function* () {
+      const content: Record<string, string> = { "package.json": manifest };
+      for (const entry of files) {
+        const target = path.join(directory, entry);
+        if ((yield* fs.stat(target)).type === "File") {
+          content[entry] = yield* fs.readFileString(target);
+          continue;
+        }
+        for (const nested of (yield* fs.readDirectory(target, { recursive: true })).toSorted()) {
+          const file = path.join(target, nested);
+          if ((yield* fs.stat(file)).type === "File")
+            content[`${entry}/${nested.split(path.sep).join("/")}`] =
+              yield* fs.readFileString(file);
+        }
       }
-      for (const nested of (yield* fs.readDirectory(target, { recursive: true })).toSorted()) {
-        const file = path.join(target, nested);
-        if ((yield* fs.stat(file)).type === "File")
-          content[`${entry}/${nested.split(path.sep).join("/")}`] = yield* fs.readFileString(file);
-      }
-    }
-    return JSON.stringify(content);
-  });
+      return JSON.stringify(content);
+    }),
+  );
   return Option.some({ version, files: read });
 });

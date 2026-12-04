@@ -77,6 +77,7 @@ import type { HostEgress } from "@executor-js/utils/url-policy";
 import { HttpApiBuilder } from "effect/http-api";
 import type { LocalServerOptions } from "../contracts/server.ts";
 import type { ServerConfig } from "../contracts/config.ts";
+import { StartupFailed } from "../contracts/startup.ts";
 import { openStorage } from "./storage.ts";
 import { installExecutorApp } from "./executor-app.ts";
 import { shippedFramework } from "./shipped-framework.ts";
@@ -182,42 +183,42 @@ const installationIdentity = (directory: string) =>
 export const localApi = (
   config: ServerConfig,
   crypto: Crypto,
-  existingAuth: LocalAuth | undefined,
+  existingAuth: LocalAuth | Effect.Effect<LocalAuth, StartupFailed> | undefined,
   options: LocalServerOptions,
 ) =>
   Layer.unwrap(
     Effect.gen(function* () {
-      const auth = existingAuth ?? (yield* makeLocalAuth(crypto, config.directory));
       const path = yield* Path.Path;
       const directory = path.resolve(config.directory);
-      const serverId = yield* installationIdentity(directory);
-      const { storage, sql } = yield* openStorage(directory);
-      const appsPlatform = yield* appsPlatformOn;
+      const authWork =
+        existingAuth === undefined
+          ? makeLocalAuth(crypto, config.directory)
+          : Effect.isEffect(existingAuth)
+            ? existingAuth
+            : Effect.succeed(existingAuth);
+      const boot = yield* Effect.all(
+        {
+          auth: authWork,
+          serverId: installationIdentity(directory),
+          opened: openStorage(directory),
+          appsPlatform: appsPlatformOn,
+          httpClient: safeHttpClient(config.urlPolicy),
+          framework: shippedFramework.pipe(startupPhase("runtime")),
+          publicSkills: readExecutorSkills,
+        },
+        { concurrency: "unbounded" },
+      );
+      const auth = boot.auth;
+      const serverId = boot.serverId;
+      const { storage, sql } = boot.opened;
+      const appsPlatform = boot.appsPlatform;
+      const httpClient = boot.httpClient;
+      const framework = boot.framework;
+      const publicSkills = boot.publicSkills;
       const localAccounts = appsPlatform ? yield* localNewFormatAccounts(sql) : undefined;
-      const httpClient = yield* safeHttpClient(config.urlPolicy);
       const egress: HostEgress = { policy: config.urlPolicy, client: httpClient };
       const blobs = filesystemBlobStore({ directory: path.join(directory, "builds") });
       const ready = yield* Deferred.make<Executor>();
-      const framework = yield* shippedFramework.pipe(startupPhase("runtime"));
-      const { runtime, workflows, declarations } = yield* workerdApps({
-        directory: path.join(directory, "workerd"),
-        blobs,
-        executor: Deferred.await(ready),
-        legacyDataDirectories: [
-          path.join(directory, "app-data"),
-          path.join(directory, "workflow-engine"),
-        ],
-        allowPrivateAppFetch: true,
-        encryptionKey: config.encryptionKey,
-        ...Option.match(framework, {
-          onNone: () => ({}),
-          onSome: (shipped) => ({ framework: shipped }),
-        }),
-        ...Option.match(yield* Config.String("EXECUTOR_NPM_REGISTRY").pipe(Config.option), {
-          onNone: () => ({}),
-          onSome: (registry) => ({ npmRegistry: registry }),
-        }),
-      }).pipe(startupPhase("runtime"));
       const registry = remoteRegistry(
         yield* Config.String("EXECUTOR_REGISTRY_URL").pipe(
           Config.withDefault(hostedExecutorOrigin),
@@ -235,6 +236,49 @@ export const localApi = (
       const server = yield* Scope.Scope;
       const evaluation = yield* declarationConfig;
       const grants = yield* Deferred.make<LocalMcpOAuth>();
+      const booted = yield* Effect.all(
+        {
+          runtime: workerdApps({
+            directory: path.join(directory, "workerd"),
+            blobs,
+            executor: Deferred.await(ready),
+            legacyDataDirectories: [
+              path.join(directory, "app-data"),
+              path.join(directory, "workflow-engine"),
+            ],
+            allowPrivateAppFetch: true,
+            encryptionKey: config.encryptionKey,
+            ...Option.match(framework, {
+              onNone: () => ({}),
+              onSome: (shipped) => ({ framework: shipped }),
+            }),
+            ...Option.match(yield* Config.String("EXECUTOR_NPM_REGISTRY").pipe(Config.option), {
+              onNone: () => ({}),
+              onSome: (registry) => ({ npmRegistry: registry }),
+            }),
+          }).pipe(startupPhase("runtime")),
+          oauth: makeLocalMcpOAuth(
+            config,
+            auth,
+            crypto,
+            profileAccounts.pipe(Effect.provideService(SqlClient.SqlClient, sql)),
+          ),
+          analytics: localAnalytics({
+            directory,
+            product: options.product,
+            platform: options.platform ?? { os: "unknown", arch: "unknown" },
+            sql,
+          }),
+          newFormatReference: appsPlatform ? readNewFormatReference : Effect.succeed(undefined),
+          web: options.web === undefined ? webFiles : Effect.succeed(options.web),
+          catalogFeedUrl: catalogFeedSetting,
+          desktopReturns: makeDesktopReturns(config),
+        },
+        { concurrency: "unbounded" },
+      );
+      const { runtime, workflows, declarations } = booted.runtime;
+      const oauth = booted.oauth;
+      const analytics = booted.analytics;
       const executor = yield* createExecutor({
         database: storage,
         secret: config.encryptionKey,
@@ -285,20 +329,8 @@ export const localApi = (
         ),
       );
       yield* Deferred.succeed(ready, executor);
-      const analytics = yield* localAnalytics({
-        directory,
-        product: options.product,
-        platform: options.platform ?? { os: "unknown", arch: "unknown" },
-        sql,
-      });
       const observed = (source: "mcp" | "api" | "dashboard" | "app_ui") =>
         observeLocalExecutor(executor, analytics, source);
-      const oauth = yield* makeLocalMcpOAuth(
-        config,
-        auth,
-        crypto,
-        profileAccounts.pipe(Effect.provideService(SqlClient.SqlClient, sql)),
-      );
       const ownerMigration = yield* Ref.make<LocalOwnerMigration | null>(null);
       yield* runStartupDataSteps(
         {
@@ -549,7 +581,7 @@ export const localApi = (
         auth,
         egress,
         {
-          catalogFeedUrl: yield* catalogFeedSetting,
+          catalogFeedUrl: booted.catalogFeedUrl,
           managedApp: managed.app,
           managedAccount: managed.account,
           ownerMigration: Ref.get(ownerMigration),
@@ -561,16 +593,15 @@ export const localApi = (
           uiIcon: appsHostUiIcon(executor, ui.dashboardIcon),
         },
       );
-      const web = options.web ?? (yield* webFiles);
-      const desktopReturns = yield* makeDesktopReturns(config);
-      const publicSkills = yield* readExecutorSkills;
+      const web = booted.web;
+      const desktopReturns = booted.desktopReturns;
       const authoring = yield* localAppManagement(
         config,
         auth,
         managed.app,
         { executor: api },
         publicSkills,
-        appsPlatform ? yield* readNewFormatReference : undefined,
+        booted.newFormatReference,
       );
       const productRoutes = Layer.mergeAll(
         layerBuildHeader,

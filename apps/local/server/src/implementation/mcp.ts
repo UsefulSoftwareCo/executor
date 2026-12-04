@@ -38,6 +38,7 @@ import {
   appsHostPlane,
   declaredEventTypes,
 } from "@executor-js/apps-host";
+import { withRequestLookups } from "@executor-js/apps-host/portable";
 import { localAppsHostCalls } from "./apps-host.ts";
 import { SqlClient } from "effect/sql";
 import { Context, Effect, Schema } from "effect";
@@ -331,8 +332,9 @@ export const localMcp = (
         address,
       );
       const grant = yield* current;
-      const backend = localMcpBackend(sql, executor, grant.id, current, oauth.origin);
+      const backend = localMcpBackend(sql, executor, grant.id, Effect.succeed(grant), oauth.origin);
       return yield* host.http.pipe(
+        appsPlatform ? withRequestLookups : (effect) => effect,
         Effect.provideService(RequestBackend, backend),
         Effect.provideService(Caller, grant.id),
         Effect.provideService(Mode, grant.target.kind === "mcp" ? grant.target.mode : undefined),

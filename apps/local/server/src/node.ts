@@ -19,7 +19,13 @@ import {
   serviceStopPath,
 } from "./contracts/service.ts";
 import { StartupFailed } from "./contracts/startup.ts";
-import { bearerMatches, localRequest, makeLocalAuth, pairingUrl } from "./implementation/auth.ts";
+import {
+  bearerMatches,
+  localRequest,
+  makeLocalAuth,
+  pairingUrl,
+  type LocalAuth,
+} from "./implementation/auth.ts";
 import { localApi } from "./implementation/server.ts";
 import { lockDataDirectory, serviceProof, serviceVersion } from "./implementation/service-files.ts";
 import { closeStarted } from "./implementation/exit-line.ts";
@@ -155,16 +161,20 @@ export const composeLocalServer = (
     yield* Effect.logInfo("Starting local server");
     yield* Effect.addFinalizer(() => Effect.logInfo("Local server stopped"));
     const config = { ...settings, port: listener.port };
-    const auth = yield* makeLocalAuth(globalThis.crypto, config.directory).pipe(
+    const authentication = yield* Deferred.make<LocalAuth, StartupFailed>();
+    yield* makeLocalAuth(globalThis.crypto, config.directory).pipe(
       startupPhase("authentication"),
+      Deferred.into(authentication),
+      Effect.forkScoped,
     );
     const ready = yield* Deferred.make<void>();
     const handler = yield* HttpRouter.toHttpEffect(
-      localApi(config, globalThis.crypto, auth, {
+      localApi(config, globalThis.crypto, Deferred.await(authentication), {
         ...options,
         platform: { os: process.platform, arch: process.arch },
       }),
     ).pipe(Effect.provideService(ScheduleHostReady, Deferred.await(ready)));
+    const auth = yield* Deferred.await(authentication);
     yield* listener.ready(handler);
     yield* Deferred.succeed(ready, undefined);
     yield* Effect.logInfo("Local server ready").pipe(

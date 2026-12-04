@@ -1,6 +1,7 @@
 import { betterAuth } from "better-auth";
 import { APIError, isAPIError } from "better-auth/api";
 import { makeSignature } from "better-auth/crypto";
+import { getSchema } from "better-auth/db";
 import { getMigrations } from "better-auth/db/migration";
 import { authEndpointTemplates, grantExpiry, grantOAuthPlugins } from "@executor-js/mcp-auth/oauth";
 import {
@@ -29,7 +30,12 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { routeTemplates } from "@executor-js/telemetry";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import type { ServerConfig } from "../contracts/config.ts";
-import { convertProfileTargets, type ProfileAccount } from "./mcp-auth-profiles.ts";
+import {
+  authSchemaRecorded,
+  convertProfileTargets,
+  recordAuthSchema,
+  type ProfileAccount,
+} from "./mcp-auth-profiles.ts";
 import { localRequest, sessionCookie, type LocalAuth } from "./auth.ts";
 
 export class LocalMcpUnauthorized extends Schema.TaggedError<LocalMcpUnauthorized>()(
@@ -112,13 +118,32 @@ export const makeLocalMcpOAuth = <E>(
         customRules: { "/oauth2/token": false as const },
       },
     };
-    yield* Effect.tryPromise({
-      try: async () => {
-        const migration = await getMigrations(options);
-        await migration.runMigrations();
-      },
-      catch: () => new LocalMcpAuthUnavailable(),
+    const schema = JSON.stringify(getSchema(options), (key, value: unknown) =>
+      key === "validator" || typeof value === "function" ? undefined : value,
+    );
+    const fingerprint = yield* Effect.promise(async () => {
+      const bytes = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(schema));
+      return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join(
+        "",
+      );
     });
+    const schemaCurrent = yield* authSchemaRecorded(fingerprint).pipe(
+      Effect.provideContext(databaseContext),
+      Effect.mapError(() => new LocalMcpAuthUnavailable()),
+    );
+    if (!schemaCurrent) {
+      yield* Effect.tryPromise({
+        try: async () => {
+          const migration = await getMigrations(options);
+          await migration.runMigrations();
+        },
+        catch: () => new LocalMcpAuthUnavailable(),
+      });
+      yield* recordAuthSchema(fingerprint).pipe(
+        Effect.provideContext(databaseContext),
+        Effect.mapError(() => new LocalMcpAuthUnavailable()),
+      );
+    }
     yield* convertProfileTargets(profiles).pipe(
       Effect.provideContext(databaseContext),
       Effect.mapError(() => new LocalMcpAuthUnavailable()),
@@ -153,7 +178,7 @@ export const makeLocalMcpOAuth = <E>(
         try: () => context.internalAdapter.createSession(user.id),
         catch: () => new LocalMcpAuthUnavailable(),
       });
-    let session = yield* makeSession();
+    let session: Effect.Success<ReturnType<typeof makeSession>> | undefined;
     const semaphore = yield* Semaphore.make(1);
     const browserHeaders = (headers: Headers) =>
       Effect.gen(function* () {
@@ -167,13 +192,19 @@ export const makeLocalMcpOAuth = <E>(
         if (!(yield* pairing.valid(credential))) return yield* new LocalMcpUnauthorized();
         const cookie = yield* semaphore.withPermits(1)(
           Effect.gen(function* () {
-            if (session.expiresAt.getTime() <= (yield* Clock.currentTimeMillis))
-              session = yield* makeSession();
+            let active = session;
+            if (
+              active === undefined ||
+              active.expiresAt.getTime() <= (yield* Clock.currentTimeMillis)
+            ) {
+              active = yield* makeSession();
+              session = active;
+            }
             const signature = yield* Effect.tryPromise({
-              try: () => makeSignature(session.token, secret),
+              try: () => makeSignature(active.token, secret),
               catch: () => new LocalMcpAuthUnavailable(),
             });
-            return `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${session.token}.${signature}`)}`;
+            return `${context.authCookies.sessionToken.name}=${encodeURIComponent(`${active.token}.${signature}`)}`;
           }),
         );
         const result = new Headers(headers);

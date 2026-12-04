@@ -324,12 +324,19 @@ class AppApi extends RpcTarget {
       return Promise.reject(new Error("This app session already has an invocation"));
     const active = Effect.runPromise(work, { signal: this.#lifetime.signal });
     this.#active = active;
-    this.#context.waitUntil(
-      active.then(
-        () => undefined,
-        () => undefined,
-      ),
+    const settled = active.then(
+      () => {
+        if (this.#active === active) this.#active = undefined;
+      },
+      () => {
+        if (this.#active === active) this.#active = undefined;
+      },
     );
+    try {
+      this.#context.waitUntil(settled);
+    } catch {
+      // external: a finished workerd execution context may refuse more waitUntil work
+    }
     return active;
   }
   async cancel(): Promise<void> {
