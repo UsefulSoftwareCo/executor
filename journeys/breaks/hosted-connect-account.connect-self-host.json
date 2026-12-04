@@ -1,4 +1,4 @@
 {
-  "fails": "valid",
-  "why": "Credentials the service accepts are not reported as valid."
+  "fails": "connected",
+  "why": "Credentials the service accepts are checked but not saved until a second click."
 }

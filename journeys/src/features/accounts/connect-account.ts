@@ -69,7 +69,7 @@ export const feature: Feature = {
       id: "validate-credentials",
       outcome: "works",
       observed:
-        "While saving, the form checks the credentials and shows Valid credentials when the service accepts them.",
+        "Submitting the form checks the credentials and, when the service accepts them, saves the account in the same step.",
       proof: "The account's status is Working.",
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },

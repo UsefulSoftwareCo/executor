@@ -57,8 +57,7 @@ export const connectPlot = (web: Web, plot: string, name: string) =>
     await page.getByRole("button", { name: "Connect new account" }).click();
     const dialog = page.getByRole("dialog", { name: "Connect Garden service" });
     await dialog.getByRole("textbox", { name: /^Plot/ }).fill(plot);
-    await dialog.getByRole("button", { name: "Validate" }).click();
-    await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+    await dialog.getByRole("button", { name: /^(Add|Connect) account$/ }).click();
     const naming = page.getByRole("dialog", { name: "Name this account" });
     await naming.getByRole("textbox", { name: "Account name" }).fill(name);
     await naming.getByRole("button", { name: "Save name" }).click();

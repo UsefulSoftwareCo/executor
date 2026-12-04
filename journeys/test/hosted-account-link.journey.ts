@@ -32,8 +32,7 @@ for (const declaration of [fromLink.selfHost, fromLink.cloud])
       const form = yield* web.checkpoint("form");
       expect(form).toContain("Tokens that start with good are accepted.");
       yield* enterToken(web, "good-token");
-      yield* web.act("continue and see the account connected", async (page) => {
-        await page.getByRole("button", { name: "Continue", exact: true }).click();
+      yield* web.act("see the account connected", async (page) => {
         await page
           .getByRole("dialog", { name: "Name this account" })
           .getByRole("textbox", { name: "Account name" })

@@ -97,7 +97,7 @@ export function AccountForm<A, E>({
       : verdict.state === "checking"
         ? "Validating…"
         : verdict.state === "idle"
-          ? "Validate"
+          ? submitLabel
           : verdict.state === "done" && verdict.result.status === "healthy"
             ? "Continue"
             : "Continue anyway";
@@ -131,17 +131,17 @@ export function AccountForm<A, E>({
           fields: Redacted.make(credentialValues(fields, values)),
         };
         if (!validates || check === undefined || verdict.state !== "idle") return save(input);
+        updatePending(true);
         setVerdict({ state: "checking" });
         void check.run(input).then((exit) => {
-          if (Exit.isSuccess(exit) && exit.value === null) {
-            setVerdict({ state: "idle" });
-            save(input);
-          } else
-            setVerdict(
-              Exit.isSuccess(exit) && exit.value !== null
-                ? { state: "done", result: exit.value }
-                : { state: "unverified" },
-            );
+          if (Exit.isFailure(exit)) {
+            updatePending(false);
+            return setVerdict({ state: "unverified" });
+          }
+          if (exit.value === null) setVerdict({ state: "idle" });
+          else setVerdict({ state: "done", result: exit.value });
+          if (exit.value === null || exit.value.status === "healthy") save(input);
+          else updatePending(false);
         });
       }}
     >

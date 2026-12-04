@@ -18,14 +18,9 @@ export const connect = {
       caption: "The form shows the app's own setup guide",
     },
     {
-      id: "valid",
-      behavior: "accounts.connect-account/validate-credentials",
-      caption: "The form says the credentials are valid",
-    },
-    {
       id: "connected",
-      behavior: "accounts.connect-account/connect-with-fields",
-      caption: "The account is connected",
+      behavior: "accounts.connect-account/validate-credentials",
+      caption: "One click checks the token and connects the account",
     },
     {
       id: "tools-load",

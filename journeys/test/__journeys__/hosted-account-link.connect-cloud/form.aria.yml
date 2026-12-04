@@ -12,5 +12,5 @@
     - img
     - text: The app can read these values and send them anywhere. You can ask your agent to limit where they are sent.
   - status
-  - button "Validate" [disabled]
+  - button "Connect account" [disabled]
   - button "Close"

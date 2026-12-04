@@ -6,7 +6,7 @@ export const connect = onBoth({
   feature: "accounts.connect-account",
   selfHostBuildsApps: true,
   title: (product) =>
-    `On ${product}, the setup guide, a validated token and Continue connect an account to an app`,
+    `On ${product}, the setup guide and one click with a valid token connect an account to an app`,
   proves: [
     "accounts.connect-account/setup-guide",
     "accounts.connect-account/validate-credentials",
@@ -19,14 +19,9 @@ export const connect = onBoth({
       caption: "The form shows the app's own setup guide",
     },
     {
-      id: "valid",
-      behavior: "accounts.connect-account/validate-credentials",
-      caption: "A token the service accepts shows Valid credentials",
-    },
-    {
       id: "connected",
-      behavior: "accounts.connect-account/connect-with-fields",
-      caption: "Continue connects the account and offers to name it",
+      behavior: "accounts.connect-account/validate-credentials",
+      caption: "One click checks the token, connects the account and offers to name it",
     },
     {
       id: "linked",
