@@ -332,8 +332,14 @@ export const selfHostMcpExtension =
     const gateway = Effect.suspend(() =>
       built !== undefined
         ? Effect.succeed(built)
-        : Effect.map(request.executor, (executor) => {
-            built = appsHostBackend(executor, backend, {
+        : Effect.gen(function* () {
+            const executor = yield* request.executor;
+            // external: one backend per request, so the caller's name and email are
+            // read once rather than on each app operation.
+            const caller = yield* Effect.cached(
+              Effect.flatMap(request.caller, (caller) => withAccount(sql, caller)),
+            );
+            const extended = appsHostBackend(executor, backend, {
               restrict: (backend) => backend,
               admit: (app) => request.admit(AppId.make(app)),
               unversioned: (app) => request.unversioned(AppId.make(app)),
@@ -343,9 +349,10 @@ export const selfHostMcpExtension =
               pins: (app) => request.pins(AppId.make(app)),
               listing: "backend",
               eventRelayUrl: (subscription) => eventRelayUrl(origin, subscription),
-              caller: Effect.flatMap(request.caller, (caller) => withAccount(sql, caller)),
+              caller,
             }) as unknown as Record<string, Method | undefined>;
-            return built;
+            built = extended;
+            return extended;
           }),
     );
     const through =

@@ -32,6 +32,7 @@ import { organizationPublishers } from "../implementation/publishers.ts";
 import type { AppSources } from "./source.ts";
 import { isolateDeclarations } from "./isolate-memory.ts";
 import { CloudExecutorAccounts } from "./cloud-executor-accounts.ts";
+import { isolateCredentials } from "./isolate-credentials.ts";
 import { cloudBlobs } from "./blobs.ts";
 import { cloudWorkflows } from "./workflow-runtime.ts";
 import { cloudRuntime } from "./runtime.ts";
@@ -174,7 +175,7 @@ export const cloudExecutor = Effect.fn(function* (
       };
       const executor = yield* createExecutor({
         database: storage,
-        secret: key,
+        credentials: yield* isolateCredentials(key),
         origin,
         webhookOrigin,
         git: appSources(background),

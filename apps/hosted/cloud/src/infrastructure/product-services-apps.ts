@@ -203,23 +203,34 @@ export const cloudProductServices = Effect.fn(function* (
   );
   const overdue = yield* makeExecutionMemo(Effect.map(sdk, appsHostOverdue).pipe(Effect.orDie));
   const extension: McpBackendExtender = (backend, request) => {
-    const gateway = Effect.map(
-      request.executor,
-      (executor) =>
-        appsHostBackend(executor, backend, {
-          restrict: (restricted) => restricted,
-          admit: (app) => request.admit(AppId.make(app)),
-          unversioned: (app) => request.unversioned(AppId.make(app)),
-          authorizeCall: (app, tool) => request.authorizeCall(AppId.make(app), tool),
-          recordCall: request.recordCall,
-          recordResume: request.recordResume,
-          pins: (app) => request.pins(AppId.make(app)),
-          listing: "backend",
-          eventRelayUrl: (subscription) => eventRelayUrl(relayOrigin, subscription),
-          caller: Effect.flatMap(request.caller, (caller) =>
-            Effect.flatMap(today.sql, (sql) => withAccount(sql, caller)),
-          ),
-        }) as unknown as Record<string, Method | undefined>,
+    // external: one backend per request, so every method call shares the same gateway and
+    // the caller's name and email are read once instead of on each app operation.
+    let built: Record<string, Method | undefined> | undefined;
+    const gateway = Effect.suspend(() =>
+      built !== undefined
+        ? Effect.succeed(built)
+        : Effect.gen(function* () {
+            const executor = yield* request.executor;
+            const caller = yield* Effect.cached(
+              Effect.flatMap(request.caller, (caller) =>
+                Effect.flatMap(today.sql, (sql) => withAccount(sql, caller)),
+              ),
+            );
+            const extended = appsHostBackend(executor, backend, {
+              restrict: (restricted) => restricted,
+              admit: (app) => request.admit(AppId.make(app)),
+              unversioned: (app) => request.unversioned(AppId.make(app)),
+              authorizeCall: (app, tool) => request.authorizeCall(AppId.make(app), tool),
+              recordCall: request.recordCall,
+              recordResume: request.recordResume,
+              pins: (app) => request.pins(AppId.make(app)),
+              listing: "backend",
+              eventRelayUrl: (subscription) => eventRelayUrl(relayOrigin, subscription),
+              caller,
+            }) as unknown as Record<string, Method | undefined>;
+            built = extended;
+            return extended;
+          }),
     );
     const through =
       (name: string): Method =>

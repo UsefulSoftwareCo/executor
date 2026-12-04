@@ -4,6 +4,7 @@ import {
   dispatchProvisioning,
   provisionTeamNow,
 } from "./infrastructure/provisioning.ts";
+import { enqueuesProvisioning } from "./infrastructure/provisioning-writes.ts";
 import { previewActivity } from "./infrastructure/preview-activity.ts";
 import { previewLifetime } from "./infrastructure/test-stage-expiry.ts";
 import { ExecutorCloudApi, executorCloudApiDocument } from "./contracts/api.ts";
@@ -476,31 +477,33 @@ export const apiRuntime = Effect.suspend(() =>
     const apiRoutes = HttpRouter.addAll([
       HttpRouter.route("GET", "/openapi.json", apiRequest),
       HttpRouter.route("POST", dashboardBatchPath, apiRequest),
-      HttpRouter.route("*", "/dashboard/api/apps-host/*", dispatchAfterWrites(apiRequest)),
+      HttpRouter.route("*", "/dashboard/api/apps-host/*", apiRequest),
       ...Object.values(HostedRecordsApi.groups).flatMap((group) =>
         Object.values(group.endpoints).map((endpoint) =>
-          HttpRouter.route(endpoint.method, endpoint.path, dispatchAfterWrites(apiRequest)),
+          HttpRouter.route(endpoint.method, endpoint.path, apiRequest),
         ),
       ),
       ...Object.values(HostedAppsHostApi.groups).flatMap((group) =>
         Object.values(group.endpoints).map((endpoint) =>
-          HttpRouter.route(endpoint.method, endpoint.path, dispatchAfterWrites(apiRequest)),
+          HttpRouter.route(endpoint.method, endpoint.path, apiRequest),
         ),
       ),
       ...Object.values(ExecutorCloudApi.groups).flatMap((group) =>
-        Object.values(group.endpoints).map((endpoint) =>
-          HttpRouter.route(
+        Object.values(group.endpoints).map((endpoint) => {
+          const handler =
+            endpoint.path === oauthCallbackResolvePath
+              ? forwardWhenNamed((named) =>
+                  callbackResolveDecision(named).pipe(Effect.provide(executor)),
+                )(apiRequest)
+              : apiRequest;
+          return HttpRouter.route(
             endpoint.method,
             endpoint.path,
-            dispatchAfterWrites(
-              endpoint.path === oauthCallbackResolvePath
-                ? forwardWhenNamed((named) =>
-                    callbackResolveDecision(named).pipe(Effect.provide(executor)),
-                  )(apiRequest)
-                : apiRequest,
-            ),
-          ),
-        ),
+            enqueuesProvisioning(endpoint.method, endpoint.path)
+              ? dispatchAfterWrites(handler)
+              : handler,
+          );
+        }),
       ),
     ]);
     // RFC 8414 metadata, at the issuer's path and at the root for clients that look there.
