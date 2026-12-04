@@ -5871,6 +5871,8 @@
 @executor-js/sdk  ReactiveStore.subscribe: <A, E, R>(effect: Effect<A, E, R>) => Stream<QuerySnapshot<A>, E, Exclude<R, Scope>>
 @executor-js/sdk  ReactiveStore.transaction: <A, E, R>(effect: Effect<A, E, R>) => Effect<A, E, R>
 @executor-js/sdk  ReactiveStore.write: <A, E, R>(tables: ReadonlyArray<string>, effect: Effect<A, E, R>) => Effect<A, E, R>
+@executor-js/sdk  RecordApprovalKind  const
+@executor-js/sdk  RecordApprovalKind  value: Reference<boolean>
 @executor-js/sdk  Recovery  declared in packages/utils/src/user-facing-error.ts, not exported
 @executor-js/sdk  Recovery  value: Struct<{1}>
 @executor-js/sdk  Recovery  value{1}.action: String

@@ -19,11 +19,14 @@ import {
   type ApprovalMode,
   type McpAddress,
 } from "@executor-js/mcp-auth";
+import { permitsApp, permittedTargets, requiresToolMetadata } from "@executor-js/authorization";
 import {
   defaultMcpLimits,
+  ExpectedAppSlug,
   makeMcp,
   McpRequestAttributes,
   refusedMcpRequest,
+  SlugHintStale,
   type McpBackend,
   type McpOptions,
 } from "@executor-js/mcp";
@@ -55,6 +58,7 @@ import {
   ConcurrentStatements,
   HostedBackground,
   HostedExecutor,
+  SlugHintCache,
   StatementBatch,
   statementGroup,
   type CallState,
@@ -69,6 +73,7 @@ import { patGrantOf } from "./mcp-oauth.ts";
 type HostedBackend = Effect.Success<typeof hostedMcpBackend>;
 type RequestError =
   | GrantForbidden
+  | SlugHintStale
   | Effect.Error<ReturnType<HostedBackend[keyof HostedBackend]>>
   | Effect.Error<ReturnType<McpAuthentication["Service"]["authenticate"]>>;
 const unavailable = () => Effect.fail(new McpUnauthorized());
@@ -142,6 +147,16 @@ const requestBackend = (appsHost: boolean): McpBackend<RequestError> => ({
   searchTools: (input) => Effect.flatMap(RequestBackend, (backend) => backend.searchTools(input)),
   callTool: (input, options) =>
     Effect.flatMap(RequestBackend, (backend) => backend.callTool(input, options)),
+  resolvesCallAccounts: (app) =>
+    Effect.flatMap(
+      RequestBackend,
+      (backend) => backend.resolvesCallAccounts?.(app) ?? Effect.succeed(false),
+    ),
+  hintAppBySlug: (slug) =>
+    Effect.flatMap(
+      RequestBackend,
+      (backend) => backend.hintAppBySlug?.(slug) ?? Effect.succeed(undefined),
+    ),
   eventDefinitions: () =>
     Effect.flatMap(RequestBackend, (backend) => backend.eventDefinitions?.() ?? Effect.succeed([])),
   ...(appsHost
@@ -389,15 +404,16 @@ export const dispatchHostedMcp = <E, R>(
                 Effect.option,
                 Effect.map(Option.getOrUndefined),
               );
+        const expectedSlug = yield* ExpectedAppSlug;
+        const slugHints = yield* SlugHintCache;
+        const slugKey =
+          expectedSlug === undefined
+            ? undefined
+            : JSON.stringify([mcpSessionKey(access), expectedSlug]);
         const known = cache.get(key);
         let read = yield* round(known, true);
         let rounds = 1;
         const authorized = yield* recheck;
-        const live = yield* resolvedAccounts(read);
-        if (live !== undefined && (known === undefined || !sameAccounts(known.accounts, live))) {
-          read = yield* round({ accounts: live, hint: read.hint }, false);
-          rounds = 2;
-        }
         const failed =
           read.failed ||
           (fold !== undefined &&
@@ -405,18 +421,66 @@ export const dispatchHostedMcp = <E, R>(
             Cause.findErrorOption(fold.result.cause).pipe(
               Option.exists((error) => error._tag === "StorageError"),
             ));
-        if (!failed) {
+        const hasValidSlug = (target: typeof read, targetFailed: boolean) =>
+          !targetFailed &&
+          target.app !== undefined &&
+          Result.isSuccess(target.app) &&
+          target.app.success.slug === expectedSlug &&
+          target.app.success.activeVersion !== null &&
+          fold !== undefined &&
+          Exit.isSuccess(fold.result) &&
+          fold.result.value.access.canUse;
+        if (expectedSlug !== undefined && !hasValidSlug(read, failed)) {
+          if (slugKey !== undefined) slugHints?.delete(slugKey);
+          return yield* new SlugHintStale({ slug: expectedSlug });
+        }
+        const live = yield* resolvedAccounts(read);
+        if (live !== undefined && (known === undefined || !sameAccounts(known.accounts, live))) {
+          read = yield* round({ accounts: live, hint: read.hint }, false);
+          rounds = 2;
+        }
+        const secondFailed =
+          read.failed ||
+          (fold !== undefined &&
+            Exit.isFailure(fold.result) &&
+            Cause.findErrorOption(fold.result.cause).pipe(
+              Option.exists((error) => error._tag === "StorageError"),
+            ));
+        if (expectedSlug !== undefined && rounds === 2 && !hasValidSlug(read, secondFailed)) {
+          if (slugKey !== undefined) slugHints?.delete(slugKey);
+          return yield* new SlugHintStale({ slug: expectedSlug });
+        }
+        if (!secondFailed) {
           cache.delete(key);
           if (live !== undefined) {
             cache.set(key, { accounts: live, hint: read.hint });
             if (cache.size > callStateLimit) cache.delete(cache.keys().next().value!);
           }
+          if (
+            slugHints !== undefined &&
+            slugKey !== undefined &&
+            read.app !== undefined &&
+            Result.isSuccess(read.app) &&
+            read.app.success.activeVersion !== null &&
+            read.app.success.slug === expectedSlug
+          ) {
+            const currentApp = read.app.success;
+            slugHints.delete(slugKey);
+            slugHints.set(slugKey, {
+              id: currentApp.id,
+              name: currentApp.name,
+              slug: currentApp.slug,
+              activeVersion: currentApp.activeVersion,
+            });
+            if (slugHints.size > callStateLimit) slugHints.delete(slugHints.keys().next().value!);
+          }
         }
         yield* Effect.annotateCurrentSpan({
           "executor.mcp.call.batches": rounds,
-          "executor.mcp.call.batch_discarded": failed,
+          "executor.mcp.call.batch_discarded": secondFailed,
         });
-        if (failed || read.app === undefined) return yield* authorized.callTool(input, options);
+        if (secondFailed || read.app === undefined)
+          return yield* authorized.callTool(input, options);
         return yield* authorized.callTool(input, options).pipe(
           Effect.provideService(SelectionReadAhead, {
             owner,
@@ -427,8 +491,52 @@ export const dispatchHostedMcp = <E, R>(
           Effect.provideService(InvocationPrefetch, read.invocation),
         );
       });
+    const sessionKey = mcpSessionKey(access);
+    const grantPolicy = grantAuthorization(access.grant.policy);
     const authorized: McpBackend<RequestError> = {
       ...backend,
+      listApps: (input) =>
+        backend.listApps(input).pipe(
+          Effect.tap((listed) =>
+            Effect.gen(function* () {
+              if (appsHost || input?.ids !== undefined) return;
+              const slugHints = yield* SlugHintCache;
+              if (slugHints === undefined) return;
+              const counts = new Map<string, number>();
+              for (const app of listed) counts.set(app.slug, (counts.get(app.slug) ?? 0) + 1);
+              for (const app of listed) {
+                const k = JSON.stringify([sessionKey, app.slug]);
+                slugHints.delete(k);
+                if (counts.get(app.slug) === 1 && app.activeVersion !== null) {
+                  slugHints.set(k, {
+                    id: app.id,
+                    name: app.name,
+                    slug: app.slug,
+                    activeVersion: app.activeVersion,
+                  });
+                  if (slugHints.size > callStateLimit)
+                    slugHints.delete(slugHints.keys().next().value!);
+                }
+              }
+            }),
+          ),
+        ),
+      hintAppBySlug: (slug) =>
+        Effect.gen(function* () {
+          if (appsHost) return undefined;
+          const slugHints = yield* SlugHintCache;
+          const batch = yield* StatementBatch;
+          const cache = yield* CallStateCache;
+          if (slugHints === undefined || batch === undefined || cache === undefined)
+            return undefined;
+          const hint = slugHints.get(JSON.stringify([sessionKey, slug]));
+          if (hint === undefined || hint.activeVersion === null) return undefined;
+          if (!permitsApp(grantPolicy, hint.id) || requiresToolMetadata(grantPolicy.tools, hint.id))
+            return undefined;
+          const targets = permittedTargets(grantPolicy.tools, hint.id);
+          if (targets !== undefined && targets.accounts.size > 0) return undefined;
+          return hint;
+        }),
       listSkills: (input, options) =>
         current.pipe(Effect.flatMap((fresh) => fresh.listSkills(input, options))),
       bundleSkills: (input, options) =>

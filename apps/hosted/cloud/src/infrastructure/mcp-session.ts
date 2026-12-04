@@ -2,6 +2,8 @@ import {
   CallStateCache,
   type CallState,
   ConcurrentStatements,
+  SlugHintCache,
+  type SlugHint,
   StatementBatch,
   CurrentUserId,
   type McpAuthentication,
@@ -80,6 +82,7 @@ export const makeMcpSession = Effect.fn(function* ({
       };
     });
     const callState = new Map<string, CallState>();
+    const slugHints = new Map<string, SlugHint>();
     const clock = yield* Clock.Clock;
     const faults = interactionFaults(state.storage.kv);
     const firstUse = makeMcpFirstUse(state.storage);
@@ -148,6 +151,7 @@ export const makeMcpSession = Effect.fn(function* ({
             ),
           ),
           Effect.provideService(CallStateCache, callState),
+          Effect.provideService(SlugHintCache, slugHints),
         ),
       ),
     ).pipe(

@@ -134,6 +134,7 @@ export const localMcpBackend = <G extends Error>(
       ),
     callTool: (input, options) =>
       resolved(input, false).pipe(Effect.flatMap((input) => restricted.callTool(input, options))),
+    resolvesCallAccounts: () => Effect.succeed(true),
   };
   return appsHostPlane(executor) === undefined
     ? local
