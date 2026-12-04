@@ -7,6 +7,7 @@ import {
 import { enqueuesProvisioning } from "./infrastructure/provisioning-writes.ts";
 import { previewActivity } from "./infrastructure/preview-activity.ts";
 import { previewLifetime } from "./infrastructure/test-stage-expiry.ts";
+import { issuerAuthorizationPath, issuerBackChannelPaths } from "./contracts/issuer-endpoints.ts";
 import { ExecutorCloudApi, executorCloudApiDocument } from "./contracts/api.ts";
 import { hostedAppUi, appAddresses } from "@executor-js/hosted-server/app-ui";
 import { cloudAppUiBase } from "./contracts/app-ui.ts";
@@ -720,6 +721,14 @@ export const apiRuntime = Effect.suspend(() =>
       siteTelemetryRoutes,
       publishedSkillRoutes(authoring),
       HttpRouter.addAll([
+        HttpRouter.route("*", issuerAuthorizationPath, redirectTo(auth.origin, 307)),
+        ...issuerBackChannelPaths.map((path) =>
+          HttpRouter.route(
+            "*",
+            path,
+            dispatchAfterWrites(forwardWhenNamed(authForward)(auth.handler)),
+          ),
+        ),
         HttpRouter.route("GET", "/api/oauth/client-id-metadata.json", v1ClientIdMetadata),
         HttpRouter.route("GET", "/api/oauth/client-id-metadata/*", v1ClientIdMetadata),
         HttpRouter.route("GET", "/login", v1SignIn(auth.origin)),

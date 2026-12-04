@@ -16,6 +16,7 @@ import { betterAuth } from "better-auth";
 import { Effect, Layer, Option, Redacted } from "effect";
 import type { SqlClient } from "effect/sql";
 import { cloudSessionCookiePrefix } from "../contracts/browser.ts";
+import { endpointsOnIssuerOrigin } from "../contracts/issuer-endpoints.ts";
 import {
   isV1Forward,
   isV1ForwardGrant,
@@ -131,6 +132,9 @@ export const mcpAuthentication = (
               : Effect.die(error),
           ),
           Effect.mapError(() => new AuthenticationUnavailable()),
+          Effect.map((metadata) =>
+            endpointsOnIssuerOrigin(metadata, { browser: origins.origin, issuer: origins.issuer }),
+          ),
         ),
         connections: mcpConnectionStore((run) =>
           bound.pipe(

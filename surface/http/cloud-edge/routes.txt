@@ -1,4 +1,4 @@
-# HTTP routes Executor Cloud's API Worker mounts for the edge role host, which serves Executor v1 URLs and the marketing site: 47 routes.
+# HTTP routes Executor Cloud's API Worker mounts for the edge role host, which serves Executor v1 URLs and the marketing site: 53 routes.
 # Read from the source of apps/hosted/cloud/src/main.ts with the TypeScript checker, following each route layer
 # into the modules that define it; lists of pages computed at load time are read by importing their module.
 # Typed endpoints of ExecutorCloudApi are described in the API group files of http/cloud. The Worker cannot be
@@ -12,6 +12,12 @@
 * /api/auth/login  raw router handler
 * /api/auth/logout  raw router handler
 * /api/auth/me  raw router handler
+* /api/auth/oauth2/authorize  raw router handler
+* /api/auth/oauth2/device-authorization  raw router handler
+* /api/auth/oauth2/introspect  raw router handler
+* /api/auth/oauth2/register  raw router handler
+* /api/auth/oauth2/revoke  raw router handler
+* /api/auth/oauth2/token  raw router handler
 * /mcp  raw router handler
 * /mcp/toolkits/:toolkit  raw router handler
 GET /  raw router handler

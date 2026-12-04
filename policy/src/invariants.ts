@@ -1118,6 +1118,13 @@ export const invariants = {
       "Eviction runs only inside the test-stage deploy, against the real stage registry and account; no test can deploy stages, and the choice of which to tear down is a pure function of the registry it reads.",
     imports: ["../src/contracts/test-stage-lifetime.ts"],
   },
+  "cloud-sign-in-endpoints-on-the-issuer-origin": {
+    file: "apps/hosted/cloud/test/issuer-endpoints.test.ts",
+    rule: "Cloud's authorization-server metadata lists each sign-in endpoint the issuer host answers (authorize, token, register, introspect, revoke, device authorization) on the issuer's origin, with its path and query unchanged, when Better Auth wrote it on the browser origin; every other member, and every endpoint on another origin or path, is published exactly as Better Auth wrote it.",
+    whyNoSurface:
+      "Only a deployment with role hosts has an issuer on another origin than the browser origin, and lab starts Cloud on one loopback origin without them, so its metadata names the browser origin for both and no test reaches the split.",
+    imports: ["../src/contracts/issuer-endpoints.ts"],
+  },
   "cloud-stand-ins-never-on-production": {
     file: "apps/hosted/cloud/test/emulators.test.ts",
     rule: "Cloud uses stand-ins for its outside services only when its own origin is loopback, or on a test-e2e- stage with emulators.dev stand-ins; never on any other origin or stage, and never loopback stand-ins on a deployed stage.",

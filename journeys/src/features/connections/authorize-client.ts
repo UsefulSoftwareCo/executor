@@ -8,6 +8,23 @@ export const feature: Feature = {
     "When an MCP client signs in, choose what it can reach and how its approvals are answered, and allow it.",
   reaches: [
     reach(
+      "cloud-web",
+      [
+        "Add Executor in an MCP client that signs in only on the issuer's own origin",
+        "Connect to Executor",
+        "Organization, Access, Approvals",
+        "Connect",
+      ],
+      [
+        http("*", "/api/auth/oauth2/authorize"),
+        http("*", "/api/auth/oauth2/token"),
+        http("*", "/api/auth/oauth2/register"),
+        http("*", "/api/auth/oauth2/introspect"),
+        http("*", "/api/auth/oauth2/revoke"),
+        http("*", "/api/auth/oauth2/device-authorization"),
+      ],
+    ),
+    reach(
       "local-web",
       ["Add Executor in an MCP client", "Connect to Executor", "Access, Approvals", "Connect"],
       [
