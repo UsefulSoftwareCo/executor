@@ -12,7 +12,8 @@ import {
   type ToolListOptions,
   type ToolPage,
 } from "@executor-js/sdk/core";
-import { Effect } from "effect";
+import { Effect, Option } from "effect";
+import { HttpServerRequest } from "effect/http";
 import {
   appEntryPolicies,
   permitsApp,
@@ -244,11 +245,24 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
       );
       return tools.length === 0 ? [] : [{ ...app, tools }];
     });
+  const declaredPerRequest = new WeakMap<object, ReadonlyArray<NativeApp>>();
+  const declaredOncePerRequest: Effect.Effect<ReadonlyArray<NativeApp>, E> = Effect.gen(
+    function* () {
+      if (native === undefined) return [];
+      const request = yield* Effect.serviceOption(HttpServerRequest.HttpServerRequest);
+      const kept = Option.isSome(request) ? declaredPerRequest.get(request.value) : undefined;
+      if (kept !== undefined) return kept;
+      const apps = yield* native.declared;
+      if (Option.isSome(request)) declaredPerRequest.set(request.value, apps);
+      return apps;
+    },
+  );
   const permittedListing = <L extends { readonly app: string }, F>(
     listing: Effect.Effect<ReadonlyArray<L>, F>,
   ) =>
     Effect.gen(function* () {
       const policy = yield* authority;
+      if (permittedAppIds(policy)?.length === 0) return [];
       return (yield* listing).filter((app) => permitsApp(policy, app.app as AppId));
     });
   const whenSlugPermitted = <A, F>(slug: string, work: Effect.Effect<A | undefined, F>) =>
@@ -263,21 +277,22 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
       ? {}
       : {
           nativeApps: {
-            declared: native.declared,
+            declared: declaredOncePerRequest,
             visible: Effect.gen(function* () {
               const policy = yield* authority;
               const permitted = new Set(
-                permittedNative(policy, yield* native.declared).flatMap((app) =>
+                permittedNative(policy, yield* declaredOncePerRequest).flatMap((app) =>
                   app.tools.map((tool) => `${app.slug}.${tool.name}`),
                 ),
               );
+              if (permitted.size === 0) return new Set<string>();
               const visible = yield* native.visible;
               return new Set([...visible].filter((name) => permitted.has(name)));
             }),
             readPage: (input: { readonly slug: string; readonly uri: string }) =>
               Effect.gen(function* () {
                 const policy = yield* authority;
-                const permitted = permittedNative(policy, yield* native.declared).some(
+                const permitted = permittedNative(policy, yield* declaredOncePerRequest).some(
                   (app) =>
                     app.slug === input.slug &&
                     app.tools.some((tool) => tool.ui.resourceUri === input.uri),

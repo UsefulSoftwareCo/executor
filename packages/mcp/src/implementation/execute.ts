@@ -308,22 +308,67 @@ const singleLine = (pretty: string) => {
   return result;
 };
 
+const inputTypeOf = (rendered: string): string | undefined => {
+  const prefix = "(input: ";
+  const suffix = "): Promise<void>";
+  if (rendered === "(): Promise<void>") return "{}";
+  return rendered.startsWith(prefix) && rendered.endsWith(suffix)
+    ? singleLine(rendered.slice(prefix.length, -suffix.length))
+    : undefined;
+};
+
 const inputTypes = new WeakMap<RenderedSchemas, string>();
 const inputType = (schemas: RenderedSchemas) =>
   Effect.gen(function* () {
     const known = inputTypes.get(schemas);
     if (known !== undefined) return known;
     const rendered = yield* signatureOf(schemas.input, undefined);
-    const prefix = "(input: ";
-    const suffix = "): Promise<void>";
-    const computed =
-      rendered === "(): Promise<void>"
-        ? "{}"
-        : rendered.startsWith(prefix) && rendered.endsWith(suffix)
-          ? singleLine(rendered.slice(prefix.length, -suffix.length))
-          : yield* Effect.die(`Unexpected CodeMode input signature: ${rendered.slice(0, 80)}`);
+    const computed = inputTypeOf(rendered);
+    if (computed === undefined)
+      return yield* Effect.die(`Unexpected CodeMode input signature: ${rendered.slice(0, 80)}`);
     inputTypes.set(schemas, computed);
     return computed;
+  });
+const renderInputTypesTogether = (schemas: ReadonlyArray<RenderedSchemas>) =>
+  Effect.gen(function* () {
+    const missing = new Map<string, RenderedSchemas>();
+    for (const [index, item] of [...new Set(schemas)].entries())
+      if (!inputTypes.has(item)) missing.set(`t${index}`, item);
+    if (missing.size <= 1) return;
+    const described = yield* Effect.option(
+      Effect.try({
+        try: () =>
+          CodeMode.make({
+            tools: Object.fromEntries(
+              [...missing].map(([key, item]) => [
+                key,
+                Tool.make({
+                  description: "",
+                  input: item.input,
+                  output: undefined,
+                  execute: () => Effect.die("render only"),
+                }),
+              ]),
+            ),
+          }).catalog(),
+        catch: () => "unrenderable" as const,
+      }),
+    );
+    if (Option.isNone(described)) return;
+    const rendered = new Map(
+      described.value.map((entry) => {
+        const signature = entry.signature.slice("tools.".length);
+        const open = signature.indexOf("(");
+        return open === -1
+          ? ([signature, undefined] as const)
+          : ([signature.slice(0, open), signature.slice(open)] as const);
+      }),
+    );
+    for (const [key, item] of missing) {
+      const signature = rendered.get(key);
+      const computed = signature === undefined ? undefined : inputTypeOf(signature);
+      if (computed !== undefined) inputTypes.set(item, computed);
+    }
   });
 const signatures = new WeakMap<RenderedSchemas, string>();
 const signature = (schemas: RenderedSchemas) =>
@@ -509,10 +554,28 @@ const searchPage = <E extends Error>(
       offset,
       limit: input.limit ?? defaultSearchLimits.defaultItems,
     });
+    const used = jsonBytes({ items: [], namespaces: [], remaining: 0, next: { ...input, offset } });
+    const mayFitPage: Array<(typeof ranked.items)[number]> = [];
+    let leastBytes = used;
+    for (const candidate of ranked.items) {
+      leastBytes +=
+        jsonBytes({
+          path: CodeMode.toolExpression(candidate.first.path),
+          description: summary(candidate.found.tool),
+          input: "",
+        }) + 1;
+      if (mayFitPage.length > 0 && leastBytes > searchPageBytes) break;
+      mayFitPage.push(candidate);
+    }
+    yield* renderInputTypesTogether(
+      (yield* Effect.forEach(mayFitPage, ({ found }) =>
+        Effect.option(renderSchemas(found.tool)),
+      )).flatMap((schemas) => (Option.isSome(schemas) ? [schemas.value] : [])),
+    );
     const page = yield* fill(
       ranked.items,
       searchPageBytes,
-      jsonBytes({ items: [], namespaces: [], remaining: 0, next: { ...input, offset } }),
+      used,
       (
         { found, first },
         page: ReadonlyArray<{
@@ -837,6 +900,13 @@ function catalog(
       "executor.discovery.apps": apps.length,
       "executor.discovery.concurrency": concurrency,
     });
+    const acceptsUnlistedTools = backend.acceptsUnlistedTools;
+    const acceptsUnlistedOnce = new Map<AppId, Effect.Effect<boolean>>();
+    if (acceptsUnlistedTools !== undefined)
+      for (const app of apps)
+        acceptsUnlistedOnce.set(app.id, yield* Effect.cached(acceptsUnlistedTools(app.id)));
+    const acceptsUnlisted = (app: AppId) =>
+      acceptsUnlistedOnce.get(app) ?? acceptsUnlistedTools?.(app) ?? Effect.succeed(false);
     const counts = new Map<string, number>();
     for (const app of apps) counts.set(app.slug, (counts.get(app.slug) ?? 0) + 1);
     const unique = (app: ListedApp) => Schema.is(AppSlug)(app.slug) && counts.get(app.slug) === 1;
@@ -1298,12 +1368,7 @@ function catalog(
               (name) => !listedEntries.some((entry) => entry.path === `${app.slug}.${name}`),
             );
             const unlistedEntries =
-              target === undefined ||
-              wanted.length === 0 ||
-              backend.acceptsUnlistedTools === undefined ||
-              !(yield* backend
-                .acceptsUnlistedTools(target.id)
-                .pipe(Effect.orElseSucceed(() => false)))
+              target === undefined || wanted.length === 0 || !(yield* acceptsUnlisted(target.id))
                 ? []
                 : wanted.flatMap((name): Array<Entry> => {
                     const tool = toolName(name);
@@ -1363,7 +1428,7 @@ function catalog(
           (candidate) => unique(candidate) && path.startsWith(`${candidate.slug}.`),
         );
         if (app === undefined || app.activeVersion === null) return undefined;
-        if (!(yield* backend.acceptsUnlistedTools(app.id))) return undefined;
+        if (!(yield* acceptsUnlisted(app.id))) return undefined;
         const name = toolName(path.slice(app.slug.length + 1));
         if (!Schema.is(ToolName)(name)) return undefined;
         const accounts = accountsOf.get(app.id);
@@ -1448,7 +1513,7 @@ function catalog(
             path.startsWith(`${candidate.path}.`),
           );
           if (target === undefined) return undefined;
-          if (!(yield* backend.acceptsUnlistedTools(target.id))) return undefined;
+          if (!(yield* acceptsUnlisted(target.id))) return undefined;
           const name = toolName(path.slice(target.path.length + 1));
           if (!Schema.is(ToolName)(name)) return undefined;
           const tool: AppTool = {
@@ -1858,8 +1923,10 @@ export function callTools(input: typeof CallInput.Type): Program {
       return Effect.gen(function* () {
         const loaded = yield* Effect.gen(function* () {
           const discovered = yield* catalog(backend, progress, deadline);
-          const exact = yield* Effect.forEach(named, (path) =>
-            path === "" ? Effect.succeed(undefined) : discovered.exact(path),
+          const exact = yield* Effect.forEach(
+            named,
+            (path) => (path === "" ? Effect.succeed(undefined) : discovered.exact(path)),
+            { concurrency: "unbounded" },
           );
           const listedNames = named.filter(
             (path, index) => path !== "" && exact[index] === undefined,

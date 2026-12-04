@@ -34,27 +34,17 @@ import { withOperationSpan } from "./telemetry.ts";
 import { makeNativeApps } from "./native-apps.ts";
 import { type CatalogListing, CurrentCatalogListing, makeNativeCatalog } from "./native-catalog.ts";
 
-const NativeRequest = Schema.fromJsonString(
-  Schema.Struct({
-    method: Schema.String,
-    params: Schema.optional(
-      Schema.Struct({
-        name: Schema.optional(Schema.Unknown),
-        uri: Schema.optional(Schema.Unknown),
-      }),
-    ),
-  }),
-);
-const decodeNativeRequest = Schema.decodeUnknownOption(NativeRequest);
-
 const registersNative = (
   body: string,
+  message: Option.Option<{
+    readonly method: string;
+    readonly params?: Readonly<Record<string, unknown>> | undefined;
+  }>,
   known: { readonly tool: (name: string) => boolean; readonly page: (uri: string) => boolean },
 ) => {
-  const request = decodeNativeRequest(body);
-  if (Option.isNone(request))
+  if (Option.isNone(message))
     return /"method"\s*:\s*"(?:tools\/list|tools\/call|resources\/read)"/u.test(body);
-  const { method, params } = request.value;
+  const { method, params } = message.value;
   if (method === "tools/list") return true;
   if (method === "tools/call")
     return (
@@ -450,8 +440,9 @@ export const makeMcp = (options: McpOptions) =>
           Effect.gen(function* () {
             if (request.method !== "POST") return yield* answer;
             const body = yield* Effect.orElseSucceed(request.text, () => "");
-            if (registersNative(body, nativeRegistration.known)) yield* nativeRegistration.current;
             const message = decodeRequestMessage(body);
+            if (registersNative(body, message, nativeRegistration.known))
+              yield* nativeRegistration.current;
             if (Option.isNone(message)) return yield* answer;
             const { method, params } = message.value;
             const listing = yield* catalogPreparation.current(method, params ?? {});
