@@ -183,6 +183,40 @@ for (const transport of transports) {
 }
 
 it.effect(
+  "2025-11-25: prompts, templates and resources share one session with the caller's calls, opened once",
+  () =>
+    Effect.gen(function* () {
+      const { remote, test } = yield* started({ transport: "2025-11-25" });
+      yield* test.listTools({ as: "u1" });
+      remote.received.length = 0;
+      yield* rpc(test, "prompts/list");
+      yield* rpc(
+        test,
+        "prompts/get",
+        { name: "notes.summarise", arguments: { note: "readme" } },
+        "notes.summarise",
+      );
+      yield* rpc(test, "resources/list");
+      yield* rpc(test, "resources/templates/list");
+      yield* rpc(test, "resources/read", { uri: "notes://readme" }, "notes://readme");
+      yield* test.callTool("notes.echo", { text: "hi" }, { as: "u1" });
+      expect(
+        remote.received.map((request) => request.rpc),
+        "one handshake for every request, then the requests themselves",
+      ).toEqual([
+        "initialize",
+        "notifications/initialized",
+        "prompts/list",
+        "prompts/get",
+        "resources/list",
+        "resources/templates/list",
+        "resources/read",
+        "tools/call",
+      ]);
+    }).pipe(Effect.scoped),
+);
+
+it.effect(
   "a remote that serves only the HTTP+SSE transport is found after both Streamable HTTP handshakes fail with 405, and remembered",
   () =>
     Effect.gen(function* () {

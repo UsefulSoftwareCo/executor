@@ -128,6 +128,42 @@ const dynamicFiles = (client: McpClient.McpClient, skill: McpSchema.Skill) =>
     return [...files];
   });
 
+/** How many files of one skill are read from the remote at a time. */
+const FILES_AT_ONCE = 6;
+
+/** One file of a remote skill, as the app serves it, or why the skill is left out. */
+const readSkillFile = (
+  client: McpClient.McpClient,
+  skill: McpSchema.Skill,
+  namespace: string | undefined,
+  name: string,
+  root: string,
+  file: string,
+) =>
+  Effect.gen(function* () {
+    const read = yield* client.readSkillResource({ skill, uri: file });
+    const [content] = read.contents;
+    if (content === undefined)
+      return { uri: skill.uri, reason: `${file} read as nothing` } satisfies LeftOut;
+    const path = file.slice(root.length);
+    if (path === SKILL_FILE) {
+      const text = "text" in content ? content.text : new TextDecoder().decode(content.blob);
+      const renamed = namespace === undefined ? text : renamedSkillFile(text, name);
+      if (renamed === undefined)
+        return {
+          uri: skill.uri,
+          reason: "its SKILL.md has no frontmatter name to set",
+        } satisfies LeftOut;
+      return { path, body: renamed, bytes: new TextEncoder().encode(renamed).byteLength };
+    }
+    const body = "text" in content ? content.text : content.blob;
+    return {
+      path,
+      body: content.mimeType === undefined ? body : { content: body, mimeType: content.mimeType },
+      bytes: typeof body === "string" ? new TextEncoder().encode(body).byteLength : body.byteLength,
+    };
+  });
+
 /**
  * A remote skill as the app serves it, every file read and checked by Effect's client; or why it
  * is left out: a URI outside `skill://`, a served name past the Agent Skills limit, more files or
@@ -163,26 +199,21 @@ export const servedSkill = (
     const root = skill.uri.slice(0, -SKILL_FILE.length);
     const files: Record<string, Base.SkillFile> = {};
     let bytes = 0;
-    for (const file of uris) {
-      const read = yield* client.readSkillResource({ skill, uri: file });
-      const [content] = read.contents;
-      if (content === undefined) return leftOut(`${file} read as nothing`);
-      const path = file.slice(root.length);
-      if (path === SKILL_FILE) {
-        const text = "text" in content ? content.text : new TextDecoder().decode(content.blob);
-        const renamed = namespace === undefined ? text : renamedSkillFile(text, name);
-        if (renamed === undefined) return leftOut("its SKILL.md has no frontmatter name to set");
-        files[path] = renamed;
-        bytes += new TextEncoder().encode(renamed).byteLength;
-      } else {
-        const body = "text" in content ? content.text : content.blob;
-        bytes +=
-          typeof body === "string" ? new TextEncoder().encode(body).byteLength : body.byteLength;
-        files[path] =
-          content.mimeType === undefined ? body : { content: body, mimeType: content.mimeType };
+    for (let start = 0; start < uris.length; start += FILES_AT_ONCE) {
+      const batch = uris.slice(start, start + FILES_AT_ONCE);
+      const read = yield* Effect.forEach(
+        batch,
+        (file) => Effect.exit(readSkillFile(client, skill, namespace, name, root, file)),
+        { concurrency: FILES_AT_ONCE },
+      );
+      for (const exit of read) {
+        const found = yield* exit;
+        if ("reason" in found) return found;
+        bytes += found.bytes;
+        if (bytes > MAX_BYTES_PER_SKILL)
+          return leftOut(`it has more than ${MAX_BYTES_PER_SKILL} bytes`);
+        files[found.path] = found.body;
       }
-      if (bytes > MAX_BYTES_PER_SKILL)
-        return leftOut(`it has more than ${MAX_BYTES_PER_SKILL} bytes`);
     }
     return {
       uri,

@@ -1,3 +1,6 @@
+import { mkdtempSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { expect, it } from "@effect/vitest";
 import { McpServer, RemoteMcp } from "apps";
 import * as Testing from "apps/testing";
@@ -63,6 +66,8 @@ const older = (
     readonly instructions?: string;
     readonly listDelay?: Duration.Input;
     readonly callDelay?: Duration.Input;
+    /** The tool `tools/list` answers, read each time so a test can change it between listings. */
+    readonly definition?: (() => AnsweredTool) | undefined;
   } = {},
 ) => {
   let sessions = 0;
@@ -107,7 +112,10 @@ const older = (
           );
         case "tools/list":
           if (options.listDelay !== undefined) yield* Effect.sleep(options.listDelay);
-          return json(request, { id: message.id, result: { tools: [echo] } });
+          return json(request, {
+            id: message.id,
+            result: { tools: [options.definition?.() ?? echo] },
+          });
         case "tools/call":
           if (options.callDelay !== undefined) yield* Effect.sleep(options.callDelay);
           return json(request, {
@@ -139,6 +147,8 @@ interface Answered {
     readonly tools?: ReadonlyArray<AnsweredTool>;
     readonly tool?: AnsweredTool | null;
     readonly instructions?: string;
+    readonly content?: ReadonlyArray<{ readonly text?: string }>;
+    readonly isError?: boolean;
   };
   readonly error?: { readonly message: string };
 }
@@ -147,7 +157,12 @@ const rpc = (
   test: Testing.TestApp,
   method: string,
   params: Record<string, unknown>,
-  options: { readonly executor?: boolean; readonly as?: string } = {},
+  options: {
+    readonly executor?: boolean;
+    readonly as?: string;
+    /** The revision the caller was listed with, as Executor sends it on a call. */
+    readonly revision?: string;
+  } = {},
 ) =>
   Effect.gen(function* () {
     const response = yield* test.fetch(
@@ -159,9 +174,11 @@ const rpc = (
           "mcp-protocol-version": "2026-07-28",
           "mcp-method": method,
           ...(typeof params["name"] === "string" ? { "mcp-name": params["name"] } : {}),
-          ...(options.executor
+          ...(options.executor === true
             ? { "x-executor-call": JSON.stringify({ kind: "internal", via: "listing" }) }
-            : {}),
+            : options.revision === undefined
+              ? {}
+              : { "x-executor-call": JSON.stringify({ revision: options.revision }) }),
         },
         body: JSON.stringify({
           jsonrpc: "2.0",
@@ -294,6 +311,106 @@ it.effect("a caller who stops waiting does not fail the listing others wait for"
     expect(listed.map((tool) => tool.name)).toEqual(["remote.echo"]);
     expect(log.count("tools/list")).toBe(1);
   }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "a call carrying the revision of a listing the tool has changed since is refused, and one with the current revision runs",
+  () =>
+    Effect.gen(function* () {
+      const log = asked();
+      let definition: AnsweredTool = echo;
+      const test = yield* Testing.make(proxied(), {
+        http: older(log, { definition: () => definition }),
+        print: "none",
+      });
+      const revisionOf = (
+        tools: ReadonlyArray<{ readonly meta: Readonly<Record<string, unknown>> }>,
+      ) => tools[0]?.meta["io.executor/revision"];
+      const first = revisionOf(yield* test.listTools({ as: "u1" }));
+      expect(typeof first).toBe("string");
+      definition = {
+        ...echo,
+        inputSchema: {
+          type: "object",
+          properties: { text: { type: "string" }, loud: { type: "boolean" } },
+          required: ["text"],
+        },
+      };
+      yield* test.advance(`${RemoteMcp.LISTING_FRESH_FOR_MS} millis`);
+      const second = revisionOf(yield* test.listTools({ as: "u1" }));
+      expect(second, "a change to what the tool sends changes its revision").not.toBe(first);
+      const stale = yield* rpc(
+        test,
+        "tools/call",
+        { name: "remote.echo", arguments: { text: "x" } },
+        { revision: String(first) },
+      );
+      expect(stale.result?.isError, "a call with the earlier listing's revision is refused").toBe(
+        true,
+      );
+      expect(stale.result?.content?.[0]?.text).toBe(
+        "The tool remote.echo changed since it was listed",
+      );
+      const current = yield* rpc(
+        test,
+        "tools/call",
+        { name: "remote.echo", arguments: { text: "y" } },
+        { revision: String(second) },
+      );
+      expect(current.result?.isError).not.toBe(true);
+      expect(current.result?.content?.[0]?.text?.endsWith(":y")).toBe(true);
+    }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "a copy of the app checks a call against the stored listing once its own listing is past the fresh window, so another copy's newer listing is honoured",
+  () =>
+    Effect.gen(function* () {
+      const log = asked();
+      let definition: AnsweredTool = echo;
+      const http = older(log, { definition: () => definition });
+      const database = join(mkdtempSync(join(tmpdir(), "remote-reuse-")), "app.sqlite");
+      const now = new Date("2026-01-01T00:00:00Z");
+      const first = yield* Testing.make(proxied(), { http, database, now, print: "none" });
+      const second = yield* Testing.make(proxied(), { http, database, now, print: "none" });
+      const revisionOf = (
+        tools: ReadonlyArray<{ readonly meta: Readonly<Record<string, unknown>> }>,
+      ) => tools[0]?.meta["io.executor/revision"];
+      const earlier = revisionOf(yield* first.listTools({ as: "u1" }));
+      expect(typeof earlier).toBe("string");
+      definition = {
+        ...echo,
+        inputSchema: {
+          type: "object",
+          properties: { text: { type: "string" }, loud: { type: "boolean" } },
+          required: ["text"],
+        },
+      };
+      yield* first.advance(`${RemoteMcp.LISTING_FRESH_FOR_MS} millis`);
+      const newer = revisionOf(yield* second.listTools({ as: "u1" }));
+      expect(newer, "the other copy lists the changed tool under a new revision").not.toBe(earlier);
+      const current = yield* rpc(
+        first,
+        "tools/call",
+        { name: "remote.echo", arguments: { text: "y" } },
+        { revision: String(newer) },
+      );
+      expect(
+        current.result?.isError,
+        "a call with the other copy's newer revision runs on the copy whose own listing is stale",
+      ).not.toBe(true);
+      expect(current.result?.content?.[0]?.text?.endsWith(":y")).toBe(true);
+      const stale = yield* rpc(
+        first,
+        "tools/call",
+        { name: "remote.echo", arguments: { text: "x" } },
+        { revision: String(earlier) },
+      );
+      expect(
+        stale.result?.content?.[0]?.text,
+        "a call with the revision this copy listed earlier is refused once the stored listing is newer",
+      ).toBe("The tool remote.echo changed since it was listed");
+    }).pipe(Effect.scoped),
 );
 
 it.effect(

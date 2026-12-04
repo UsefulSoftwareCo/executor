@@ -673,18 +673,23 @@ const failureKind = (error: unknown): RemoteFailureKind => {
   return SameOriginHttp.failureKind(error);
 };
 
-const remoteAnswer = (error: unknown): string | undefined =>
-  Predicate.isTagged(error, "McpClientError") &&
-  Predicate.hasProperty(error, "reason") &&
-  Predicate.isTagged(error.reason, "ProtocolError") &&
-  Predicate.hasProperty(error.reason, "code") &&
-  typeof error.reason.code === "number" &&
-  Predicate.hasProperty(error.reason, "message") &&
-  typeof error.reason.message === "string"
+/**
+ * What the remote server said when it refused, when it said anything: a JSON-RPC error as its
+ * message and code, from Effect's client or from our own exchange, never the transport's text.
+ */
+const remoteAnswer = (error: unknown): string | undefined => {
+  const answered = answeredError(error);
+  if (answered !== undefined) return `${answered.message} (code ${answered.code})`;
+  return Predicate.isTagged(error, "McpClientError") &&
+    Predicate.hasProperty(error, "reason") &&
+    Predicate.isTagged(error.reason, "ProtocolError") &&
+    Predicate.hasProperty(error.reason, "message") &&
+    typeof error.reason.message === "string"
     ? error.reason.message
     : Predicate.isTagged(error, "RemoteRefused") && Predicate.hasProperty(error, "message")
       ? String(error.message)
       : undefined;
+};
 
 /** The schema issue behind a remote answer that did not decode, from Effect's client or our own read. */
 const decodeIssue = (error: unknown): SchemaIssue.Issue | undefined => {
@@ -849,6 +854,12 @@ const states = sealedStates("apps/remote-mcp/state-key");
 
 /** What the stored pieces of a caller's listed tools are; a revision names it with its content. */
 const LISTED_LAYOUT = "tools with revisions in buckets, 1";
+
+/** One entry of a stored listing: its tool as it was listed, and the revision of its definition. */
+type ListedEntry = {
+  readonly tool: unknown;
+  readonly revision: string;
+};
 
 const decodeListedBucket = Schema.decodeUnknownOption(
   Schema.Record(Schema.String, Schema.Struct({ tool: Schema.Unknown, revision: Schema.String })),
@@ -1812,34 +1823,62 @@ export const proxy = <R = never>(
         });
       return new Map(entries.map(([name, entry]) => [name, entry.revision]));
     });
-  /** The tool the caller was last listed under its remote name, with its revision. */
-  const keptListed = (remote: string) =>
+  /**
+   * The entry the caller's stored listing keeps for `remote`, its tool still undecoded so a
+   * revision check never validates a whole schema; `listed` says whether a listing is stored.
+   */
+  const keptEntry = (remote: string) =>
     Effect.gen(function* () {
       const store = yield* listedStore;
       const pointer = yield* store.pointer;
-      const buckets = pointer?.pieces["tool"] ?? 0;
-      if (pointer === undefined) return { listed: false, found: undefined } as const;
-      if (buckets === 0) return { listed: true, found: undefined } as const;
+      if (pointer === undefined)
+        return { listed: false, entry: Option.none<ListedEntry>() } as const;
+      const buckets = pointer.pieces["tool"] ?? 0;
+      if (buckets === 0) return { listed: true, entry: Option.none<ListedEntry>() } as const;
       const bucket = yield* store.piece(
         pointer.revision,
         "tool",
         CatalogStore.bucketOf(remote, buckets),
       );
-      const decoded = Option.flatMap(decodeListedBucket(bucket), (entries) =>
-        Option.fromNullishOr(entries[remote]),
-      );
-      if (Option.isNone(decoded)) return { listed: true, found: undefined } as const;
-      const tool = yield* Schema.decodeUnknownEffect(McpSchema.Tool)(decoded.value.tool);
       return {
         listed: true,
-        found: { tool, revision: decoded.value.revision },
+        entry: Option.flatMap(decodeListedBucket(bucket), (entries) =>
+          Option.fromNullishOr(entries[remote]),
+        ),
       } as const;
     });
+  /** The tool the caller was last listed under its remote name, with its revision. */
+  const keptListed = (remote: string) =>
+    Effect.gen(function* () {
+      const kept = yield* keptEntry(remote);
+      if (Option.isNone(kept.entry)) return { listed: kept.listed, found: undefined } as const;
+      const tool = yield* Schema.decodeUnknownEffect(McpSchema.Tool)(kept.entry.value.tool);
+      return {
+        listed: kept.listed,
+        found: { tool, revision: kept.entry.value.revision },
+      } as const;
+    });
+  /**
+   * The revision the caller was listed with for `remote`, as a call checks it: from the listing
+   * this copy of the app answered within {@link LISTING_FRESH_FOR_MS} when it has one, and
+   * otherwise from the stored listing, reading only the revision and never decoding the tool for
+   * it. An older answer in memory is not asked: another copy of the app may have listed the caller
+   * since and stored a newer revision.
+   */
   const listedRevisionOf = (remote: string) =>
-    keptListed(remote).pipe(
-      Effect.map((kept) => kept.found?.revision),
-      Effect.orElseSucceed(() => undefined),
-    );
+    Effect.gen(function* () {
+      const key = yield* callerKey(yield* callerCapabilities);
+      const { listings } = stateOf(yield* KeyValueStore.KeyValueStore);
+      const now = yield* Clock.currentTimeMillis;
+      const hit = listings.kept.get(key);
+      const answered =
+        hit !== undefined && now - hit.at < LISTING_FRESH_FOR_MS
+          ? hit.answer.value.find((entry) => entry.tool.name === remote)
+          : undefined;
+      if (answered !== undefined) return answered.revision;
+      const kept = yield* keptEntry(remote);
+      return Option.isNone(kept.entry) ? undefined : kept.entry.value.revision;
+    }).pipe(Effect.orElseSucceed(() => undefined));
   const calledRevision = Effect.map(
     Effect.serviceOption(HttpServerRequest.HttpServerRequest),
     (request) =>
@@ -2276,50 +2315,44 @@ export const proxy = <R = never>(
     );
   const cursorOf = (cursor: string | undefined) => (cursor === undefined ? {} : { cursor });
   const decodeResource = (item: unknown) => Schema.decodeUnknownEffect(McpSchema.Resource)(item);
+  /**
+   * A listing a remote answers with "method not found" is empty, as Effect's client answers for a
+   * capability the remote does not advertise: a server that serves no resources or prompts says
+   * so that way, and it is not a failure to reach it.
+   */
+  const unserved = <A, E, R>(list: Effect.Effect<ReadonlyArray<A>, E, R>) =>
+    list.pipe(
+      Effect.catchIf(
+        (error) => answeredError(error)?.code === McpSchema.METHOD_NOT_FOUND_ERROR_CODE,
+        () => Effect.succeed([] as ReadonlyArray<A>),
+      ),
+    );
   const remoteResources = Effect.flatMap(callerCapabilities, (capabilities) =>
-    capabilities.extensions === undefined
-      ? connected(
-          "resources/list",
-          (client) => client.listResources(),
-          (exchange) =>
-            pages(
-              "resources/list",
-              "resources",
-              (cursor) => exchange("resources/list", cursorOf(cursor)),
-              decodeResource,
-            ),
-        )
-      : pages(
-          "resources/list",
-          "resources",
-          (cursor) => exchanged("resources/list", cursorOf(cursor), capabilities),
-          decodeResource,
-        ),
+    unserved(
+      pages(
+        "resources/list",
+        "resources",
+        (cursor) => exchanged("resources/list", cursorOf(cursor), capabilities),
+        decodeResource,
+      ),
+    ),
   );
   const remoteTemplates = Effect.flatMap(callerCapabilities, (capabilities) =>
-    pages(
-      "resources/templates/list",
-      "resourceTemplates",
-      (cursor) => exchanged("resources/templates/list", cursorOf(cursor), capabilities),
-      (item) => Schema.decodeUnknownEffect(McpSchema.ResourceTemplate)(item),
+    unserved(
+      pages(
+        "resources/templates/list",
+        "resourceTemplates",
+        (cursor) => exchanged("resources/templates/list", cursorOf(cursor), capabilities),
+        (item) => Schema.decodeUnknownEffect(McpSchema.ResourceTemplate)(item),
+      ),
     ),
   );
   const remoteRead = (uri: string) =>
     Effect.flatMap(callerCapabilities, (capabilities) =>
-      capabilities.extensions === undefined
-        ? connected(
-            "resources/read",
-            (client) => client.readResource({ uri }),
-            (exchange) =>
-              Effect.flatMap(
-                exchange("resources/read", { uri }),
-                Schema.decodeUnknownEffect(McpSchema.ReadResourceResult),
-              ),
-          )
-        : Effect.flatMap(
-            exchanged("resources/read", { uri }, capabilities),
-            Schema.decodeUnknownEffect(McpSchema.ReadResourceResult),
-          ),
+      Effect.flatMap(
+        exchanged("resources/read", { uri }, capabilities),
+        Schema.decodeUnknownEffect(McpSchema.ReadResourceResult),
+      ),
     );
   const listFailure =
     (what: string) => (error: { readonly _tag: string; readonly message: string }) =>
@@ -2438,14 +2471,12 @@ export const proxy = <R = never>(
   };
   const promptsOf = (prefixes: ReadonlyArray<string | null>) =>
     McpServer.promptCatalog({
-      list: connected(
-        "prompts/list",
-        (client) => client.listPrompts(),
-        (exchange) =>
+      list: Effect.flatMap(callerCapabilities, (capabilities) =>
+        unserved(
           scanned(
             "prompts/list",
             (cursor) =>
-              exchange("prompts/list", cursorOf(cursor)).pipe(
+              exchanged("prompts/list", cursorOf(cursor), capabilities).pipe(
                 Effect.flatMap(Schema.decodeUnknownEffect(PromptPage)),
                 Effect.map((page) => ({
                   items: page.prompts,
@@ -2454,6 +2485,7 @@ export const proxy = <R = never>(
               ),
             Schema.decodeUnknownEffect(McpSchema.Prompt),
           ),
+        ),
       ).pipe(
         Effect.map((listed) =>
           listed.map(
@@ -2492,21 +2524,18 @@ export const proxy = <R = never>(
       get: (name, args) =>
         !owns(prefixes, name)
           ? Effect.succeed(undefined)
-          : connected(
-              "prompts/get",
-              (client) =>
-                client.getPrompt({
-                  prompt: new McpSchema.Prompt({ name: remoteName(name) }),
-                  arguments: args,
-                }),
-              (exchange) =>
-                Effect.flatMap(
-                  exchange("prompts/get", {
+          : Effect.flatMap(callerCapabilities, (capabilities) =>
+              Effect.flatMap(
+                exchanged(
+                  "prompts/get",
+                  {
                     name: remoteName(name),
                     ...(args === undefined ? {} : { arguments: args }),
-                  }),
-                  Schema.decodeUnknownEffect(McpSchema.GetPromptResult),
+                  },
+                  capabilities,
                 ),
+                Schema.decodeUnknownEffect(McpSchema.GetPromptResult),
+              ),
             ).pipe(
               Effect.mapError(
                 (error) =>
@@ -2635,6 +2664,11 @@ export const proxy = <R = never>(
             undefined,
           ),
     );
+  /**
+   * The remote's skills, through Effect's client: its `readSkillResource` checks every file
+   * against the digest, size and frontmatter the remote listed, and the client keeps that
+   * listing's session, so a part reads its skills as one handshake and then a read per file.
+   */
   const remoteSkills = connected(
     "skills/list",
     (client) =>
@@ -2656,7 +2690,8 @@ export const proxy = <R = never>(
   /**
    * The skill holding `uri`, read from the remote without listing: each remote `SKILL.md` the URI
    * may belong to, nearest first, asked by `skills/get` until one holds it. A remote that answers
-   * one with a JSON-RPC error (no such skill) is asked the next.
+   * one with a JSON-RPC error (no such skill) is asked the next. Like the listing, it stays on
+   * Effect's client: serving the skill reads its files with the client's digest checks.
    */
   const remoteSkillAt = (uri: string) =>
     connected(

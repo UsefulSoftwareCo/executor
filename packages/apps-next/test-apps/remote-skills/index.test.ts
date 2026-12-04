@@ -69,6 +69,28 @@ const server = AppServer.layerHttpRequestScoped({
   protocols: [McpProtocol.v2026_07_28],
 });
 
+/** The same client, noting how many skill file reads are in flight at once. */
+const counting = (http: HttpClient.HttpClient) => {
+  const reads = { inFlight: 0, peak: 0 };
+  return {
+    reads,
+    http: HttpClient.make((request) =>
+      Effect.suspend(() => {
+        const message =
+          request.body._tag === "Uint8Array"
+            ? (JSON.parse(new TextDecoder().decode(request.body.body)) as { method?: string })
+            : {};
+        if (message.method !== "resources/read") return http.execute(request);
+        reads.inFlight += 1;
+        reads.peak = Math.max(reads.peak, reads.inFlight);
+        return http
+          .execute(request)
+          .pipe(Effect.ensuring(Effect.sync(() => void (reads.inFlight -= 1))));
+      }),
+    ),
+  };
+};
+
 const twoParts = Layer.mergeAll(
   RemoteMcp.proxy({ url: "https://acme.example.test/mcp", prefix: "Acme_Billing" }),
   RemoteMcp.proxy({ url: "https://other.example.test/mcp", prefix: "other" }),
@@ -140,6 +162,22 @@ it.effect(
       expect(brand.text).toBe(
         "---\nname: brand\ndescription: The brand's voice\n---\n\nBe brief.\n",
       );
+    }).pipe(Effect.scoped),
+);
+
+it.effect(
+  "a skill's files are read from the remote a few at once, not one after another, and served as before",
+  () =>
+    Effect.gen(function* () {
+      const { http, reads } = counting(yield* upstream(McpProtocol.v2026_07_28));
+      const test = yield* Testing.make(unprefixed, { http, print: "none" });
+      const skills = yield* test.listSkills({ as: "u1" });
+      expect(skills.map((skill) => skill.uri).sort()).toEqual([
+        "skill://billing/refunds/SKILL.md",
+        "skill://brand/SKILL.md",
+      ]);
+      expect(reads.peak, "more than one file read runs at a time").toBeGreaterThan(1);
+      expect(reads.inFlight, "every read has finished").toBe(0);
     }).pipe(Effect.scoped),
 );
 
