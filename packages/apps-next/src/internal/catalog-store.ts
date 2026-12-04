@@ -1,5 +1,6 @@
 import { Cause, Clock, Deferred, Duration, Effect, Option, Schema, Semaphore } from "effect";
 import { KeyValueStore } from "effect/persistence";
+import { keep, type Bound, type Sized } from "./bounded-memory.ts";
 
 /**
  * A compiled catalog kept in the app's `KeyValueStore` (the `apps_key_value` table), in
@@ -27,9 +28,16 @@ export type Pointer = typeof Pointer.Type;
 
 const decodePointer = Schema.decodeUnknownOption(Schema.fromJsonString(Pointer));
 
-const remembered = 32;
+/**
+ * How many decoded pieces each `KeyValueStore` keeps, and how much JSON text they may hold
+ * between them. A large document's operation reaches more than a hundred definition buckets, so
+ * a small count lets an operation evict the buckets it reads for itself; 256 pieces within 8 MB
+ * keeps a document that size hot while bounding what one isolate holds.
+ */
+const remembered: Bound = { entries: 256, size: 8_000_000 };
 
-const cachesOf = new WeakMap<object, Map<string, unknown>>();
+/** Decoded pieces kept per `KeyValueStore`, each sized by the length of its JSON text. */
+const cachesOf = new WeakMap<object, Map<string, Sized<unknown>>>();
 
 const locksOf = new WeakMap<object, Map<string, Semaphore.Semaphore>>();
 
@@ -50,7 +58,7 @@ const gunzip = (bytes: Uint8Array) =>
   );
 
 const memoryOf = (store: object) => {
-  const cache = cachesOf.get(store) ?? new Map<string, unknown>();
+  const cache = cachesOf.get(store) ?? new Map<string, Sized<unknown>>();
   cachesOf.set(store, cache);
   return cache;
 };
@@ -81,23 +89,17 @@ const writePointer = (
     return stored;
   });
 
-/** One piece, decoded, through the memory of the 32 most recently read on `store`. */
+/** One piece, decoded, through the memory of the most recently read on `store`. */
 const readPiece = (store: KeyValueStore.KeyValueStore, key: string) => {
   const cache = memoryOf(store);
-  const remember = (value: unknown) => {
-    cache.delete(key);
-    cache.set(key, value);
-    for (const oldest of cache.keys()) {
-      if (cache.size <= remembered) break;
-      cache.delete(oldest);
-    }
-    return value;
-  };
-  if (cache.has(key)) return Effect.succeed(remember(cache.get(key)));
+  const kept = cache.get(key);
+  if (kept !== undefined) return Effect.succeed(keep(cache, key, kept, remembered));
   return Effect.flatMap(store.getUint8Array(key), (bytes) =>
     bytes === undefined
       ? Effect.succeed(undefined)
-      : Effect.map(gunzip(bytes), (text) => remember(JSON.parse(text))),
+      : Effect.map(gunzip(bytes), (text) =>
+          keep(cache, key, { value: JSON.parse(text), size: text.length }, remembered),
+        ),
   );
 };
 
@@ -125,8 +127,9 @@ export interface CatalogStore {
 }
 
 /**
- * The store for one catalog, under `namespace`. Decoded pieces are kept in memory, the 32 most
- * recently read across every catalog on the same `KeyValueStore`, however many catalogs (one
+ * The store for one catalog, under `namespace`. Decoded pieces are kept in memory, the most
+ * recently read across every catalog on the same `KeyValueStore` within
+ * {@link remembered} pieces and characters of JSON, however many catalogs (one
  * per member, for a catalog read with each member's account) the app's copy has read; a piece
  * never changes once written, as its key names its namespace and revision.
  */

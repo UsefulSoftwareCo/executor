@@ -74,6 +74,13 @@ interface StoredOperation {
   readonly revision: string;
 }
 
+/**
+ * How many definition buckets one call reads at once. Each read may take a database connection,
+ * and a self-hosted Postgres pool is small, so a wave over a large document's buckets is spread
+ * over this many reads rather than all at once.
+ */
+const definitionReads = 16;
+
 const referencedBy = (operation: OpenapiOperation) => [
   ...references(operation.input as JsonValue),
   ...(operation.outputSchema === undefined ? [] : references(operation.outputSchema as JsonValue)),
@@ -956,17 +963,40 @@ export const make = (config: Config) => {
         }
         const found = stored.operation;
         const definitions: Record<string, JsonObject> = {};
-        const pending = referencedBy(found);
-        for (let next = pending.pop(); next !== undefined; next = pending.pop()) {
-          if (Object.hasOwn(definitions, next) || count("definitions") === 0) continue;
-          const held: Record<string, JsonObject> | undefined = yield* piece<
-            Record<string, JsonObject>
-          >(pointer, "definitions", CatalogStore.bucketOf(next, count("definitions")));
-          const definition =
-            held !== undefined && Object.hasOwn(held, next) ? held[next] : undefined;
-          if (definition === undefined) continue;
-          definitions[next] = definition;
-          pending.push(...references(definition as JsonValue));
+        const buckets = count("definitions");
+        if (buckets > 0) {
+          const visited = new Set<string>();
+          let frontier = referencedBy(found);
+          while (frontier.length > 0) {
+            const wanted = new Map<number, string[]>();
+            for (const name of frontier) {
+              if (visited.has(name)) continue;
+              visited.add(name);
+              const bucket = CatalogStore.bucketOf(name, buckets);
+              const names = wanted.get(bucket);
+              if (names === undefined) wanted.set(bucket, [name]);
+              else names.push(name);
+            }
+            frontier = [];
+            if (wanted.size === 0) break;
+            const read = yield* Effect.forEach(
+              [...wanted],
+              ([bucket, names]) =>
+                Effect.map(
+                  piece<Record<string, JsonObject>>(pointer, "definitions", bucket),
+                  (held) => [names, held] as const,
+                ),
+              { concurrency: definitionReads },
+            );
+            for (const [names, held] of read)
+              for (const name of names) {
+                const definition =
+                  held !== undefined && Object.hasOwn(held, name) ? held[name] : undefined;
+                if (definition === undefined) continue;
+                definitions[name] = definition;
+                frontier.push(...references(definition as JsonValue));
+              }
+          }
         }
         return { operation: found, definitions, revision: stored.revision } satisfies Resolved;
       });

@@ -33,6 +33,7 @@ import { maxNesting, nestsWithin } from "../nesting.ts";
 import * as Stored from "./stored.ts";
 import { isAccountError, sameOrigin } from "../same-origin-http.ts";
 import type { Patch } from "./patches.ts";
+import { preparedFor } from "./prepared.ts";
 import * as Provided from "./provided.ts";
 import { openapiToolsEffect } from "./copied/implementation/openapi.ts";
 
@@ -535,13 +536,17 @@ export const tools = <R = never>(
             const sent = Provided.withPlaced(args, values);
             const { fetch, surfaced } = yield* requested;
             const unsecured = { ...operation, request: { ...operation.request, security: [] } };
-            const built = yield* openapiToolsEffect({
-              operations: [unsecured],
-              definitions,
-              methods: {},
-              oauth: [],
-              fetch,
-            });
+            const prepared = yield* preparedFor(revision, unsecured, definitions);
+            const built = yield* openapiToolsEffect(
+              {
+                operations: [unsecured],
+                definitions,
+                methods: {},
+                oauth: [],
+                fetch,
+              },
+              new Map([[unsecured.name, prepared]]),
+            );
             const tool = built[operation.name];
             if (tool === undefined) return undefined;
             return yield* tool.run(undefined, sent as Schema.Json).pipe(
