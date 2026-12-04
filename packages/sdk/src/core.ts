@@ -13,6 +13,7 @@ export { declarationConfig } from "./implementation/declaration-config.ts";
 export { evaluatedDeclarations } from "./implementation/evaluated-declarations.ts";
 export { executorHandlers } from "./implementation/handlers.ts";
 export { DescribedAppList, shownApp } from "./implementation/shown-app.ts";
+export { AccountHealthReadAhead } from "./implementation/account-health.ts";
 export { rejectRequest, requestRejections } from "./implementation/request-rejection.ts";
 export { probeOAuthChallenge } from "./implementation/oauth-probe.ts";
 export { setupHelp, setupHelpProblems } from "./implementation/help-text.ts";

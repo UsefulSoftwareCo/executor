@@ -1,7 +1,10 @@
 import {
+  checkWorkflowAccountsAs,
+  pinnedWorkflowRun,
   requireWorkflowAccess,
   requireWorkflowReplayAccess,
-  workflowRunAccessAs,
+  workflowAccessReads,
+  workflowRunVisibleTo,
 } from "./workflow-access.ts";
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
@@ -45,16 +48,34 @@ export const hostedWorkflowHandlers = HttpApiBuilder.group(HostedApi, "workflows
           executor = yield* Effect.flatten(HostedExecutor);
         const { actor } = yield* requireCurrentAppAccess(params.app, "use");
         const page = yield* executor.apps.workflowRuns.list({ ...params, ...query });
-        const items = yield* Effect.filter(page.items, (run) =>
-          workflowRunAccessAs(executor, owner, params.app, actor, run.id).pipe(
-            Effect.as(true),
-            Effect.catchTags({
-              OrganizationForbidden: () => Effect.succeed(false),
-              AccountNotFound: () => Effect.succeed(false),
-            }),
-          ),
+        const pinned = yield* Effect.forEach(
+          page.items,
+          (run) => pinnedWorkflowRun(executor, owner, params.app, run.id),
+          { concurrency: 8 },
         );
-        return { ...page, items };
+        const visible = pinned.filter((saved) => workflowRunVisibleTo(actor, saved));
+        const reads = yield* workflowAccessReads(
+          params.app,
+          actor,
+          visible.map((saved) => saved.accounts),
+        );
+        const items = yield* Effect.filter(
+          page.items.flatMap((run, index) => {
+            const saved = pinned[index];
+            return saved === undefined ? [] : [{ run, saved }];
+          }),
+          ({ saved }) =>
+            workflowRunVisibleTo(actor, saved)
+              ? checkWorkflowAccountsAs(owner, actor, reads, saved.accounts).pipe(
+                  Effect.as(true),
+                  Effect.catchTags({
+                    OrganizationForbidden: () => Effect.succeed(false),
+                    AccountNotFound: () => Effect.succeed(false),
+                  }),
+                )
+              : Effect.succeed(false),
+        );
+        return { ...page, items: items.map(({ run }) => run) };
       }),
     )
     .handle("terminate", ({ params }) =>

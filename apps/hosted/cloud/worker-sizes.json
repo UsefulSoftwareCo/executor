@@ -1,8 +1,8 @@
 {
   "api": {
-    "bytes": 5359570,
-    "staticBytes": 3819228,
-    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+    "bytes": 5412668,
+    "staticBytes": 3871554,
+    "why": "Cumulative growth from hosted auth, dashboard N+1 batching, Apps V2 direct calls, and provisioning optimizations"
   },
   "app-cards": {
     "bytes": 713080,

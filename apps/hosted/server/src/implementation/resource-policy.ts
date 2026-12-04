@@ -178,13 +178,17 @@ export const resourceAuthorityForApp = (
     return { actor, access: policy };
   });
 
+export type LinkScope = { readonly apps: readonly AppId[] } | { readonly account: AccountId };
+const linkScope = (sql: SqlClient.SqlClient, scope: LinkScope) =>
+  "apps" in scope ? sql.in("l.app", scope.apps) : sql`l.account = ${scope.account}`;
+
 export const usableLinks = (
   sql: SqlClient.SqlClient,
-  input: { readonly subject: string; readonly apps: readonly AppId[] },
+  input: { readonly subject: string } & LinkScope,
 ) => sql`(select l.app, l.requirement, l.account, l.subject, l.created_at, app.owner
         from hosted_app_account_links l
         join executor_apps app on app.id = l.app
-        where l.subject = ${input.subject} and ${sql.in("l.app", input.apps)}
+        where l.subject = ${input.subject} and ${linkScope(sql, input)}
         offset 0) l
       join executor_accounts a on a.id = l.account and a.owner = l.owner
       join hosted_account_access p on p.account_id = a.id
@@ -192,11 +196,14 @@ export const usableLinks = (
       join member m on m."organizationId" = p.organization_id and m."userId" = l.subject
       where p.personal_user_id = m."userId"`;
 
-export const usableAppLinks = (sql: SqlClient.SqlClient, apps: readonly AppId[]) =>
+export const usableAppLinks = (
+  sql: SqlClient.SqlClient,
+  scope: readonly AppId[] | { readonly account: AccountId },
+) =>
   sql`(select l.app, l.requirement, l.account, l.created_at, app.owner
         from hosted_app_account_links l
         join executor_apps app on app.id = l.app
-        where l.subject is null and ${sql.in("l.app", apps)}
+        where l.subject is null and ${linkScope(sql, "account" in scope ? scope : { apps: scope })}
         offset 0) l
       join executor_accounts a on a.id = l.account and a.owner = l.owner
       join hosted_account_access p on p.account_id = a.id
