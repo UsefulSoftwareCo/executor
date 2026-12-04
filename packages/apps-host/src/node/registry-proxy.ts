@@ -6,6 +6,47 @@ import { Effect } from "effect";
 export const REGISTRY_ANSWER_BYTES = 32 * 1024 * 1024;
 export const REGISTRY_REQUEST_MS = 180_000;
 
+const TARBALLS_HELD_BYTES = 256 * 1024 * 1024;
+const TARBALL_BYTES = 32 * 1024 * 1024;
+const TARBALLS_KEPT_AT_ONCE_BYTES = 64 * 1024 * 1024;
+
+interface CachedTarball {
+  readonly type: string;
+  readonly bytes: Uint8Array;
+}
+
+const tarballs = new Map<string, CachedTarball>();
+// external: a page build's registry proxy runs in this host process, and a version tarball is the same bytes for every build that asks for its URL, so the process keeps the last of them for later builds.
+// oxlint-disable-next-line executor/no-module-level-mutable-state -- public tarball bytes and their running total, shared by every page build in this process
+let tarballsHeld = 0;
+// oxlint-disable-next-line executor/no-module-level-mutable-state -- bytes of tarballs being kept right now, shared by every page build in this process
+let tarballsKeptAtOnce = 0;
+
+const tarballUrl = (target: URL) =>
+  /\.(?:tgz|tar\.gz)$/u.test(target.pathname) ? target.href : undefined;
+
+const keepTarballOf = (bytes: number) => {
+  if (tarballsKeptAtOnce + bytes > TARBALLS_KEPT_AT_ONCE_BYTES) return undefined;
+  tarballsKeptAtOnce += bytes;
+  return () => {
+    tarballsKeptAtOnce -= bytes;
+  };
+};
+
+const holdTarball = (url: string, type: string, bytes: Uint8Array) => {
+  if (tarballs.has(url)) return;
+  while (tarballsHeld + bytes.byteLength > TARBALLS_HELD_BYTES) {
+    const oldest = tarballs.keys().next();
+    if (oldest.done === true) break;
+    const entry = tarballs.get(oldest.value);
+    tarballs.delete(oldest.value);
+    tarballsHeld -= entry?.bytes.byteLength ?? 0;
+  }
+  if (tarballsHeld + bytes.byteLength > TARBALLS_HELD_BYTES) return;
+  tarballs.set(url, { type, bytes });
+  tarballsHeld += bytes.byteLength;
+};
+
 export interface RegistryProxy {
   readonly url: string;
   readonly port: number;
@@ -50,6 +91,14 @@ const forward = (
   const target = new URL(path.slice(1), upstream);
   if (target.origin !== upstream.origin || !target.pathname.startsWith(upstream.pathname))
     return refuse(400, "Only paths on the package registry are forwarded.");
+  const held = tarballUrl(target);
+  const cached = held === undefined ? undefined : tarballs.get(held);
+  if (cached !== undefined) {
+    response.statusCode = 200;
+    if (cached.type !== "") response.setHeader("content-type", cached.type);
+    response.setHeader("content-length", String(cached.bytes.byteLength));
+    return response.end(method === "HEAD" ? undefined : cached.bytes);
+  }
   fetch(target, {
     method,
     headers: { accept: request.headers.accept ?? "*/*", "accept-encoding": "identity" },
@@ -68,9 +117,52 @@ const forward = (
       if (!type.includes("json")) {
         response.statusCode = answer.status;
         if (type !== "") response.setHeader("content-type", type);
-        return Readable.fromWeb(answer.body as unknown as NodeReadableStream<Uint8Array>)
-          .on("error", () => refuse(502, "The package registry's answer did not finish."))
-          .pipe(response);
+        const length = Number(answer.headers.get("content-length") ?? "");
+        const release =
+          held !== undefined &&
+          answer.status === 200 &&
+          answer.headers.get("content-encoding") === null &&
+          Number.isInteger(length) &&
+          length > 0 &&
+          length <= TARBALL_BYTES
+            ? keepTarballOf(length)
+            : undefined;
+        const room = release === undefined ? undefined : new Uint8Array(length);
+        let received = 0;
+        const body = answer.body;
+        const streamed =
+          room === undefined
+            ? body
+            : body.pipeThrough(
+                new TransformStream<Uint8Array, Uint8Array>({
+                  transform: (chunk, controller) => {
+                    if (received + chunk.byteLength <= room.byteLength) room.set(chunk, received);
+                    received += chunk.byteLength;
+                    controller.enqueue(chunk);
+                  },
+                  flush: () => {
+                    if (held !== undefined && received === room.byteLength)
+                      holdTarball(held, type, room);
+                  },
+                }),
+              );
+        const forwarded = Readable.fromWeb(
+          streamed as unknown as NodeReadableStream<Uint8Array>,
+        ).on("error", () => refuse(502, "The package registry's answer did not finish."));
+        if (release !== undefined) {
+          let finished = false;
+          const done = () => {
+            if (finished) return;
+            finished = true;
+            release();
+          };
+          forwarded.once("end", done);
+          forwarded.once("close", done);
+        }
+        response.once("close", () => {
+          if (!response.writableFinished) forwarded.destroy();
+        });
+        return forwarded.pipe(response);
       }
       return boundedText(answer.body, REGISTRY_ANSWER_BYTES).then((text) => {
         if (text === undefined)

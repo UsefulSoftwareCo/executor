@@ -285,7 +285,7 @@ const inputDeadline = (
   };
 };
 
-const boundedJson = async (response: Response, heard: () => void) => {
+const boundedText = async (response: Response, heard: () => void) => {
   const reader = response.body?.getReader();
   if (reader === undefined) return null;
   const chunks: Array<Uint8Array> = [];
@@ -309,7 +309,80 @@ const boundedJson = async (response: Response, heard: () => void) => {
     bytes.set(chunk, offset);
     offset += chunk.length;
   }
-  return JSON.parse(new TextDecoder().decode(bytes)) as unknown;
+  return new TextDecoder().decode(bytes);
+};
+
+// external: npm encodings differ for the same scoped package, so its path is decoded before it is a key.
+const packumentKey = (url: string) => {
+  const parsed = URL.parse(url);
+  if (parsed === null) return url;
+  let path = parsed.pathname;
+  try {
+    path = decodeURIComponent(path);
+  } catch {
+    path = parsed.pathname;
+  }
+  return `${parsed.origin}${path}`;
+};
+
+interface Packuments {
+  readonly read: (url: string) => string | undefined;
+  readonly keep: (url: string, text: string) => void;
+  readonly serving: <A>(signal: AbortSignal, work: () => Promise<A>) => Promise<A>;
+}
+
+const servingWrappers = new WeakMap<typeof fetch, typeof fetch>();
+
+const packumentsFor = (registry: string): Packuments => {
+  const origin = URL.parse(registry)?.origin;
+  const texts = new Map<string, string>();
+  const metadata = (url: URL) =>
+    origin !== undefined && url.origin === origin && !url.pathname.includes("/-/");
+  return {
+    read: (url) => texts.get(packumentKey(url)),
+    keep: (url, text) => {
+      texts.set(packumentKey(url), text);
+    },
+    // external: the installer reads registry metadata through the global fetch and offers no fetch option.
+    // external: an install a deadline or cancel abandons keeps running and holds the global fetch, so the
+    // wrapper passes through once the build settles or aborts, and later builds wrap what it wrapped.
+    serving: async (signal, work) => {
+      if (texts.size === 0 || signal.aborted) return work();
+      let outer = globalThis.fetch;
+      while (servingWrappers.has(outer)) outer = servingWrappers.get(outer) ?? outer;
+      let live = true;
+      const settle = () => {
+        live = false;
+        texts.clear();
+      };
+      signal.addEventListener("abort", settle, { once: true });
+      const wrapper: typeof fetch = async (input, init) => {
+        if (!live) return outer(input, init);
+        const request = input instanceof Request ? input : undefined;
+        (init?.signal ?? request?.signal)?.throwIfAborted();
+        const url = URL.parse(request?.url ?? String(input));
+        const method = (init?.method ?? request?.method ?? "GET").toUpperCase();
+        if (url !== null && method === "GET" && metadata(url)) {
+          const text = texts.get(packumentKey(url.href));
+          if (text !== undefined)
+            return new Response(text, {
+              status: 200,
+              headers: { "content-type": "application/json" },
+            });
+        }
+        return outer(input, init);
+      };
+      servingWrappers.set(wrapper, outer);
+      globalThis.fetch = wrapper;
+      try {
+        return await work();
+      } finally {
+        signal.removeEventListener("abort", settle);
+        settle();
+        if (globalThis.fetch === wrapper) globalThis.fetch = outer;
+      }
+    },
+  };
 };
 
 const registryRead = async (
@@ -317,7 +390,10 @@ const registryRead = async (
   step: (what: string) => void,
   signal: AbortSignal,
   heard: () => void,
+  packuments: Packuments,
 ): Promise<unknown> => {
+  const known = packuments.read(url);
+  if (known !== undefined) return JSON.parse(known) as unknown;
   const origin = new URL(url).origin;
   const attempt = async () => {
     let current = url;
@@ -335,7 +411,7 @@ const registryRead = async (
           await response.body?.cancel();
           return { answered: false } as const;
         }
-        return { answered: true, metadata: await boundedJson(response, heard) } as const;
+        return { answered: true, metadata: await boundedText(response, heard) } as const;
       }
       await response.body?.cancel();
       const next = URL.parse(location, current);
@@ -357,7 +433,11 @@ const registryRead = async (
       );
     });
   });
-  return read.answered ? read.metadata : undefined;
+  if (!read.answered) return undefined;
+  if (read.metadata === null) return null;
+  const parsed = JSON.parse(read.metadata) as unknown;
+  packuments.keep(url, read.metadata);
+  return parsed;
 };
 
 interface Resolved {
@@ -373,6 +453,7 @@ const resolvedTree = async (
   shared: ReadonlyArray<string>,
   signal: AbortSignal,
   heard: () => void,
+  packuments: Packuments,
 ): Promise<ReadonlyArray<Resolved> | undefined> => {
   const base = registry.endsWith("/") ? registry : `${registry}/`;
   const seen = new Set<string>();
@@ -386,7 +467,13 @@ const resolvedTree = async (
         const at = alias === undefined ? -1 : alias.lastIndexOf("@");
         const name = alias === undefined ? declared : at > 0 ? alias.slice(0, at) : alias;
         const range = alias === undefined ? specifier : at > 0 ? alias.slice(at + 1) : "latest";
-        const read = await registryRead(`${base}${name.replace("/", "%2f")}`, step, signal, heard);
+        const read = await registryRead(
+          `${base}${name.replace("/", "%2f")}`,
+          step,
+          signal,
+          heard,
+          packuments,
+        );
         if (read === undefined) return undefined;
         const metadata = record(read);
         const versions = record(metadata?.versions) ?? {};
@@ -650,8 +737,9 @@ export const buildApp = async (
     wanted,
     locked,
   );
-  const shipped =
-    candidate !== undefined && (await options.vendor.get(candidate.key)) ? candidate : undefined;
+  const shippedCandidate =
+    candidate === undefined ? false : await options.vendor.get(candidate.key);
+  const shipped = shippedCandidate ? candidate : undefined;
   const shared: ReadonlyArray<string> =
     shipped === undefined ? VENDORED : [...VENDORED, ...subpathPackages];
   const pinned =
@@ -686,17 +774,20 @@ export const buildApp = async (
     options.signal,
   );
   inputs.heard();
+  const registry = options.registry === "" ? "https://registry.npmjs.org/" : options.registry;
+  const packuments = packumentsFor(registry);
   try {
     const fileSystem = new InMemoryFileSystem(input);
     if (shipped !== undefined && Object.keys(others).length > 0) {
       const tree = await inputs.by(
         resolvedTree(
-          options.registry === "" ? "https://registry.npmjs.org/" : options.registry,
+          registry,
           Object.entries(others),
           step,
           shared,
           inputs.signal,
           inputs.heard,
+          packuments,
         ),
       );
       const total = tree?.reduce((sum, entry) => sum + (entry.bytes ?? 0), 0) ?? 0;
@@ -725,16 +816,18 @@ export const buildApp = async (
       shipped !== undefined && Object.keys(others).length === 0
         ? { warnings: [] }
         : await inputs.by(
-            installDependencies(fileSystem, {
-              ...(options.registry === "" ? {} : { registry: options.registry }),
-              limits: defaultInstallLimits,
-              tarballFetch: (input: RequestInfo | URL) =>
-                Promise.reject(
-                  new Error(
-                    `The build fetches packages only from the registry, not from ${new URL(input instanceof Request ? input.url : String(input)).origin}.`,
+            packuments.serving(inputs.signal, () =>
+              installDependencies(fileSystem, {
+                ...(options.registry === "" ? {} : { registry: options.registry }),
+                limits: defaultInstallLimits,
+                tarballFetch: (input: RequestInfo | URL) =>
+                  Promise.reject(
+                    new Error(
+                      `The build fetches packages only from the registry, not from ${new URL(input instanceof Request ? input.url : String(input)).origin}.`,
+                    ),
                   ),
-                ),
-            }),
+              }),
+            ),
           );
     inputs.done();
     const offered = options.vendor.shipped?.[0];
@@ -908,7 +1001,8 @@ export const buildApp = async (
       `vendor set ${key ?? "none"} chosen (${vendored.length} imports, ${shipped === undefined ? "not shipped" : "shipped"})`,
     );
     const vendorStarted = Date.now();
-    const cached = set === undefined || (await options.vendor.get(set.key));
+    const cached =
+      set === undefined || shipped !== undefined || (await options.vendor.get(set.key));
     step(`vendor set ${cached ? "found stored" : "not stored yet"}`);
     if (set !== undefined && !cached) {
       if (options.vendor.put === undefined) {

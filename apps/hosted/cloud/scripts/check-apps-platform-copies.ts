@@ -299,8 +299,7 @@ const gitEdits = [
               !built ||
               !formatOf(
                 today.manifest ??
-                  (yield* tokens.blobs(id, [manifest.object], "bytes", sourceLimits.bytes))[0]
-                    ?.bytes,
+                  (yield* read([manifest.object], "bytes", sourceLimits.bytes))[0]?.bytes,
               )
             ? today
             : yield* gather(true);

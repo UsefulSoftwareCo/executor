@@ -41,7 +41,7 @@ export const defaultHostLimits: HostLimits = {
 export const cloudHostLimits: HostLimits = {
   ...defaultHostLimits,
   idleGapMs: 2_000,
-  idleHoldMs: 0,
+  idleHoldMs: 30_000,
 };
 
 export interface MemberListLimits {

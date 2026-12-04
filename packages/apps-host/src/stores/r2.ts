@@ -209,7 +209,11 @@ export const r2VendorStore = (bucket: R2BucketLike, organization: string): Vendo
         }),
       ),
     get,
-    has: (key) => Effect.map(get(key), Option.isSome),
+    has: (key) =>
+      Effect.map(
+        Effect.tryPromise(() => bucket.head(`${prefix}${nameOf(key)}`)),
+        (object) => object !== null && object.customMetadata?.sha256 !== undefined,
+      ),
     list: Effect.map(listAll(bucket, prefix), (objects) =>
       objects.map((object) => ({
         name: object.key.slice(prefix.length),
@@ -290,19 +294,26 @@ export const r2PageStore = (bucket: R2BucketLike): Layer.Layer<PageStore> =>
           Effect.gen(function* () {
             const base = yield* buildPrefix(app, build);
             const stale = yield* listAll(bucket, base).pipe(Effect.mapError(unknown));
-            yield* deleteAll(
-              bucket,
-              stale.map((object) => object.key),
-            ).pipe(Effect.mapError(unknown));
-            for (const file of page.files)
-              yield* write(
-                bucket,
-                yield* fileKey(base, file.path),
-                yield* file.read.pipe(Effect.mapError(unknown)),
-              ).pipe(Effect.mapError(unknown));
-            yield* write(bucket, `${base}manifest.json`, JSON.stringify(manifestOf(page))).pipe(
+            const written = yield* Effect.forEach(
+              page.files,
+              (file) =>
+                Effect.gen(function* () {
+                  const key = yield* fileKey(base, file.path);
+                  const content = yield* file.read.pipe(Effect.mapError(unknown));
+                  yield* write(bucket, key, content).pipe(Effect.mapError(unknown));
+                  return key;
+                }),
+              { concurrency: 12 },
+            );
+            const manifestKey = `${base}manifest.json`;
+            yield* write(bucket, manifestKey, JSON.stringify(manifestOf(page))).pipe(
               Effect.mapError(unknown),
             );
+            const kept = new Set([...written, manifestKey]);
+            yield* deleteAll(
+              bucket,
+              stale.map((object) => object.key).filter((key) => !kept.has(key)),
+            ).pipe(Effect.mapError(unknown));
           }),
         manifest: (app, build) =>
           Effect.gen(function* () {

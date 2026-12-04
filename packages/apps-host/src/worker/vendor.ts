@@ -29,6 +29,21 @@ const record = (value: unknown): Record<string, unknown> | undefined =>
     ? (value as Record<string, unknown>)
     : undefined;
 
+const manifests = new WeakMap<InMemoryFileSystem, Map<string, Record<string, unknown>>>();
+
+const manifestAt = (files: InMemoryFileSystem, path: string) => {
+  let cache = manifests.get(files);
+  if (cache === undefined) {
+    cache = new Map();
+    manifests.set(files, cache);
+  }
+  const known = cache.get(path);
+  if (known !== undefined) return known;
+  const parsed = record(JSON.parse(files.read(path) ?? "null"));
+  if (parsed !== undefined) cache.set(path, parsed);
+  return parsed;
+};
+
 const packageOf = (specifier: string) => {
   const parts = specifier.split("/");
   const name = specifier.startsWith("@") ? parts.slice(0, 2).join("/") : (parts[0] ?? "");
@@ -93,7 +108,7 @@ const dirname = (path: string) => path.split("/").slice(0, -1).join("/");
 
 export const resolveBare = (files: InMemoryFileSystem, specifier: string) => {
   const { name, subpath } = packageOf(specifier);
-  const manifest = record(JSON.parse(files.read(`node_modules/${name}/package.json`) ?? "null"));
+  const manifest = manifestAt(files, `node_modules/${name}/package.json`);
   const exports = record(manifest?.exports);
   const target =
     exports === undefined
@@ -109,7 +124,7 @@ const browserMapped = (files: InMemoryFileSystem, path: string) => {
   const at = parts.lastIndexOf("node_modules");
   const width = parts[at + 1]?.startsWith("@") === true ? 2 : 1;
   const root = parts.slice(0, at + 1 + width).join("/");
-  const browser = record(record(JSON.parse(files.read(`${root}/package.json`) ?? "null"))?.browser);
+  const browser = record(manifestAt(files, `${root}/package.json`)?.browser);
   const mapped = browser?.[`./${path.slice(root.length + 1)}`];
   return typeof mapped === "string" ? normalize(`${root}/${mapped}`) : path;
 };
@@ -220,7 +235,7 @@ const packagesBehind = (files: InMemoryFileSystem, roots: ReadonlyArray<string>)
   while (pending.length > 0) {
     const name = pending.pop() ?? "";
     if (found.has(name)) continue;
-    const manifest = record(JSON.parse(files.read(`node_modules/${name}/package.json`) ?? "null"));
+    const manifest = manifestAt(files, `node_modules/${name}/package.json`);
     if (manifest === undefined) continue;
     found.add(name);
     for (const field of ["dependencies", "peerDependencies", "optionalDependencies"])
@@ -229,22 +244,30 @@ const packagesBehind = (files: InMemoryFileSystem, roots: ReadonlyArray<string>)
   return [...found].sort();
 };
 
+const HASH_CONCURRENCY = 8;
+
 const contentHash = async (files: InMemoryFileSystem, packages: ReadonlyArray<string>) => {
-  const lines: Array<string> = [];
-  for (const name of packages) {
-    const prefix = `node_modules/${name}/`;
-    for (const path of files.list(prefix).sort()) {
-      const bytes = files.readBinary(path) ?? new TextEncoder().encode(files.read(path) ?? "");
-      lines.push(`${path} ${hex(await crypto.subtle.digest("SHA-256", bytes))}`);
+  const encoder = new TextEncoder();
+  const paths = packages.flatMap((name) => files.list(`node_modules/${name}/`).sort());
+  const lines = Array.from({ length: paths.length }, () => "");
+  let next = 0;
+  const worker = async () => {
+    for (;;) {
+      const index = next++;
+      const path = paths[index];
+      if (path === undefined) return;
+      const bytes = files.readBinary(path) ?? encoder.encode(files.read(path) ?? "");
+      lines[index] = `${path} ${hex(await crypto.subtle.digest("SHA-256", bytes))}`;
     }
-  }
+  };
+  await Promise.all(
+    Array.from({ length: Math.min(HASH_CONCURRENCY, paths.length) }, () => worker()),
+  );
   return sha256(lines.join("\n"));
 };
 
 export const publicEntryPoints = (files: InMemoryFileSystem, name: string) => {
-  const exports = record(
-    record(JSON.parse(files.read(`node_modules/${name}/package.json`) ?? "null"))?.exports,
-  );
+  const exports = record(manifestAt(files, `node_modules/${name}/package.json`)?.exports);
   if (exports === undefined)
     return files.read(`node_modules/${name}/package.json`) === null ? [] : [name];
   const entries = new Set<string>();

@@ -54,8 +54,10 @@ The self-host released runtime is workerd and cannot start a process at all.
      `node_modules`;
    - the runtime (Bun or Node) and the system libraries it loads.
 
-   There is no shared package cache: each build starts with an empty cache of
-   its own and downloads its whole tree.
+   There is no shared package cache on disk: each build starts with an empty
+   cache of its own and downloads its whole tree, except that the host's
+   registry proxy serves version tarballs it fetched for an earlier build
+   again (see **The proxy** below).
 
    It can write only its scratch directory and a private temporary directory.
    Nothing else is readable: not `$HOME`, not Executor's data directory, not
@@ -125,6 +127,12 @@ here.
     limits. So tarballs are streamed, a JSON answer (which it reads whole to
     rewrite) is refused over 32 MB, and each request to the registry is given
     up after 3 minutes.
+  - **What it keeps:** a versioned package's tarball is immutable, so the
+    proxy holds the last 256 MB of them in memory (each at most 32 MB, keyed
+    by its registry URL) and serves a later build of the same app from there
+    instead of downloading them again. It keeps a tarball only when exactly
+    its `content-length` arrived, and drops the download when the build hangs
+    up. A metadata answer can change, so it is fetched every time.
   - **Lockfiles:** a lockfile's addresses must already be the configured
     registry's (the source check refuses others). The build rewrites them to
     the proxy's address in its own copy, so a frozen install goes through the
@@ -152,11 +160,14 @@ here.
 **Writes** are confined to the build's own directory (`app/`, `home/`, `tmp/`,
 `out/`) and, for the install, its own `cache/`.
 
-**Disk while it runs.** Every half second during `vite build` the host
-measures the build's directory with `du -sk`, counts its files with `find`,
-and looks under `out/` with `find -size` for a file over 32 MB. The budgets are
-the directory's size and file count right after the install plus 1 GB and
-10,000 files. Past any limit, the host stops the whole
+**Disk while it runs.** Every half second during `bun install` and `vite build`
+the host measures the build's directory with `du -sk` and counts its files
+with `find`, and during `vite build` it also looks under `out/` with
+`find -size` for a file over 32 MB; the checks run at once, so one takes as
+long as its slowest walk rather than their sum. The build's budgets are the
+directory's size and file count right after the install plus 1 GB and 10,000
+files; the install's are what its directory held when it started plus 1 GB and
+100,000 files. Past any limit, the host stops the whole
 process tree with `SIGKILL` (on Linux through the build's systemd scope, so a
 process that left the process group is stopped too; on macOS through the
 process group and then the sandbox sweep below), the deploy fails with
@@ -167,7 +178,7 @@ permissions away), the build is stopped the same way, saying its directory
 could not be measured. Before removing the directory the host gives itself
 back read and write permission on all of it, so a build cannot leave it
 behind. A build can write up to half a second's worth past the budget before
-it is stopped. The install is not measured: it runs none of the app's code.
+it is stopped.
 
 **Output only.** The host reads only `out/`. It refuses a symbolic link or a
 hard-linked file there, because the host reads the output outside the sandbox.

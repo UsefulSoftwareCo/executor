@@ -403,10 +403,33 @@ export const cloudflareRepositories = (
           Array.from({ length: Math.ceil(items.length / blobsPerCall) }, (_, index) =>
             items.slice(index * blobsPerCall, (index + 1) * blobsPerCall),
           );
+        const blobsReadSoFar = new Map<
+          string,
+          { readonly size: number; readonly bytes?: Uint8Array | undefined }
+        >();
         const read = (objects: ReadonlyArray<string>, mode: "sizes" | "bytes", budget: number) =>
-          Effect.forEach(chunks(objects), (chunk) => tokens.blobs(id, chunk, mode, budget)).pipe(
-            Effect.map((pages) => pages.flat()),
-          );
+          Effect.gen(function* () {
+            const wanted = [...new Set(objects)].filter((object) => {
+              const known = blobsReadSoFar.get(object);
+              if (known === undefined) return true;
+              return mode === "bytes" && known.bytes === undefined;
+            });
+            for (const page of wanted.length === 0
+              ? []
+              : yield* Effect.forEach(
+                  chunks(wanted),
+                  (chunk) => tokens.blobs(id, chunk, mode, budget),
+                  { concurrency: 4 },
+                ).pipe(Effect.map((pages) => pages.flat())))
+              blobsReadSoFar.set(page.object, {
+                size: page.size,
+                bytes: page.bytes ?? blobsReadSoFar.get(page.object)?.bytes,
+              });
+            return objects.map((object) => {
+              const known = blobsReadSoFar.get(object);
+              return { object, size: known?.size ?? 0, bytes: known?.bytes ?? null };
+            });
+          });
         const classify = (newFormat: boolean) => {
           const servedAsIs = (path: string) => isServedAsIsPath(newFormat, path);
           return {
@@ -490,8 +513,7 @@ export const cloudflareRepositories = (
               !built ||
               !formatOf(
                 today.manifest ??
-                  (yield* tokens.blobs(id, [manifest.object], "bytes", sourceLimits.bytes))[0]
-                    ?.bytes,
+                  (yield* read([manifest.object], "bytes", sourceLimits.bytes))[0]?.bytes,
               )
             ? today
             : yield* gather(true);
