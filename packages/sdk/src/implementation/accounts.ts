@@ -47,6 +47,21 @@ export const storedAccount = (db: Query, account: AccountId, owner?: OwnerId) =>
     );
   });
 
+export const storedAccountMetadata = (db: Query, account: AccountId, owner?: OwnerId) =>
+  Effect.gen(function* () {
+    const row = yield* query(() =>
+      db.findFirst("accounts", {
+        select: ["id", "provider", "method", "label", "description", "owner", "createdAt"],
+        where: (b) =>
+          b.and(b("id", "=", account), owner === undefined ? true : b("owner", "=", owner)),
+      }),
+    );
+    if (row === null) return yield* Effect.fail(new AccountNotFound({ account }));
+    return yield* Schema.decodeUnknownEffect(Account)(row).pipe(
+      Effect.mapError(() => new StorageError()),
+    );
+  });
+
 export const resumeWaitingSources = (tx: Query, account: AccountId) =>
   query(() =>
     tx.updateMany("webhookSources", {
@@ -103,6 +118,11 @@ export const defaultLabel = (tx: Query, owner: OwnerId, provider: ProviderId) =>
 
 export const ownedAccount = (db: Query, input: Parameters<Executor["accounts"]["get"]>[0]) =>
   storedAccount(db, input.account, input.owner);
+
+export const ownedAccountMetadata = (
+  db: Query,
+  input: Parameters<Executor["accounts"]["get"]>[0],
+) => storedAccountMetadata(db, input.account, input.owner);
 
 export const lockedAccount = (tx: Query, input: Parameters<Executor["accounts"]["get"]>[0]) =>
   Effect.gen(function* () {
@@ -168,15 +188,10 @@ export const makeAccounts = (
       );
     }).pipe(Effect.withSpan("sdk.accounts.add")),
   get: (input: Parameters<Executor["accounts"]["get"]>[0]) =>
-    Effect.gen(function* () {
-      const row = yield* ownedAccount(db, input);
-      return yield* Schema.decodeUnknownEffect(Account)(row).pipe(
-        Effect.mapError(() => new StorageError()),
-      );
-    }).pipe(Effect.withSpan("sdk.accounts.get")),
+    ownedAccountMetadata(db, input).pipe(Effect.withSpan("sdk.accounts.get")),
   provider: (input: Parameters<Executor["accounts"]["provider"]>[0]) =>
     Effect.gen(function* () {
-      const account = yield* ownedAccount(db, input);
+      const account = yield* ownedAccountMetadata(db, input);
       const row = yield* query(() =>
         db.findFirst("providers", { where: (b) => b("id", "=", account.provider) }),
       );

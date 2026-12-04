@@ -73,21 +73,38 @@ export function bindOrm<S extends AnySchema>(
 ): Orm<S, never> {
   const provide = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.provideService(effect, SqlClient.SqlClient, sql);
+  const transactionMisuse = (message: string) =>
+    new SqlError({
+      reason: new UnknownError({ cause: undefined, message, operation: "transaction" }),
+    });
+  const outsideTrackedTransaction = () =>
+    transactionMisuse(
+      "Use the tracked ORM transaction boundary instead of wrapping it in an outer raw SQL transaction.",
+    );
+  const detachedFromTrackedTransaction = () =>
+    transactionMisuse(
+      "Run ORM writes on the tracked ORM transaction's SQL connection instead of outside the fiber that opened it.",
+    );
   const trackedTransaction = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
     Effect.uninterruptibleMask((restore) =>
       Effect.gen(function* () {
         const connection = yield* Effect.serviceOption(sql.transactionService);
         if (Option.isSome(connection) && !(yield* reactive.inTransaction)) {
-          return yield* new SqlError({
-            reason: new UnknownError({
-              cause: undefined,
-              message:
-                "Use the tracked ORM transaction boundary instead of wrapping it in an outer raw SQL transaction.",
-              operation: "transaction",
-            }),
-          });
+          return yield* outsideTrackedTransaction();
         }
         return yield* reactive.transaction(sql.withTransaction(restore(effect)));
+      }),
+    );
+  const trackedWrite = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+    Effect.uninterruptibleMask((restore) =>
+      Effect.gen(function* () {
+        const connection = yield* Effect.serviceOption(sql.transactionService);
+        if (yield* reactive.inTransaction) {
+          if (Option.isNone(connection)) return yield* detachedFromTrackedTransaction();
+          return yield* restore(effect);
+        }
+        if (Option.isSome(connection)) return yield* outsideTrackedTransaction();
+        return yield* reactive.transaction(restore(effect));
       }),
     );
   const read = <A, E>(
@@ -114,7 +131,7 @@ export function bindOrm<S extends AnySchema>(
   ) =>
     provide(
       Effect.flatMap(AppRecordPartition, (partition) =>
-        trackedTransaction(
+        trackedWrite(
           reactive.write(
             name !== "appRecords"
               ? writes(orm.schema, String(name), action)

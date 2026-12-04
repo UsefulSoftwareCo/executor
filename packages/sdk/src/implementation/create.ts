@@ -21,7 +21,7 @@ import { AppId, CredentialsError, NotImplemented, StorageError } from "../contra
 import { makeWebhooks } from "./webhooks.ts";
 import { makeAppData } from "./app-storage.ts";
 import { makeAccountConnections } from "./account-connections.ts";
-import { makeAccounts, storedAccount } from "./accounts.ts";
+import { makeAccounts, storedAccountMetadata } from "./accounts.ts";
 import { makeSavedOAuthClients } from "./saved-oauth-clients.ts";
 import { makeOwnerMoves } from "./owner-moves.ts";
 import { SavedOAuthClientsHost } from "../contracts/oauth-clients.ts";
@@ -246,7 +246,7 @@ export const createExecutor = (
         ...accountOperations,
         ...accountHealth,
         revocation: (input) =>
-          storedAccount(db, input.account, input.owner).pipe(
+          storedAccountMetadata(db, input.account, input.owner).pipe(
             Effect.flatMap((account) => oauth.revocation(account.id)),
             Effect.withSpan("sdk.accounts.revocation"),
           ),
