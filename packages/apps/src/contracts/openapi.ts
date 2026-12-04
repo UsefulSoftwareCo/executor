@@ -201,7 +201,7 @@ export const isOpenapiJsonMedia = (type: string): boolean => jsonMedia.test(type
 /** Media returned as text rather than a base64 file. JSON sequences remain unparsed text. */
 export const isOpenapiTextMedia = (type: string): boolean =>
   isOpenapiJsonSequence(type) ||
-  /^(?:text\/|application\/(?:[\w.-]+\+)?(?:json|xml)|application\/(?:hujson|javascript|x-www-form-urlencoded))/i.test(
+  /^(?:text\/|application\/(?:[\w.-]+\+)?(?:json|xml|yaml)|application\/(?:hujson|javascript|x-www-form-urlencoded|x-yaml))/i.test(
     type,
   );
 /** A form field that carries raw file bytes: OpenAPI 3.1 `contentMediaType` without an
