@@ -214,7 +214,11 @@ const prepare = (state: DurableObjectState, env: Environment) =>
             ? Layer.empty
             : Layer.effect(
                 McpBackendExtension,
-                Effect.map(SqlClient.SqlClient, selfHostMcpExtension),
+                Effect.gen(function* () {
+                  const sql = yield* SqlClient.SqlClient;
+                  const origin = yield* Config.String("BETTER_AUTH_URL").pipe(Effect.orDie);
+                  return selfHostMcpExtension(sql, origin);
+                }),
               ),
         ),
       );

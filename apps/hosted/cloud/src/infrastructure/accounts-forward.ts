@@ -206,6 +206,22 @@ export const organizationPathDecision =
       return membership.length > 0;
     });
 
+const eventRelayRoute = /^\/api\/events\/relay\/([^/]+)/u;
+
+export const eventRelayDecision =
+  (withSql: WithSql): Decision<HttpServerRequest.HttpServerRequest> =>
+  (named) =>
+    Effect.gen(function* () {
+      const match = eventRelayRoute.exec((yield* pathOf).pathname);
+      if (match === null) return false;
+      const id = decodeURIComponent(match[1] ?? "");
+      const owners = yield* ownersOf(
+        withSql,
+        (sql) => sql`select owner from executor_event_subscriptions where id = ${id}`,
+      );
+      return owners.some((owner) => isNamedOwner(named, owner));
+    });
+
 export const notFoundHere = Effect.gen(function* () {
   return yield* new HttpServerError.HttpServerError({
     reason: new HttpServerError.RouteNotFound({ request: yield* request }),

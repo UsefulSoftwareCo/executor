@@ -12,7 +12,7 @@ import { HostedAppsHostApi } from "@executor-js/hosted-server/apps-host";
 import { hostedAppUi, appAddresses } from "@executor-js/hosted-server/app-ui";
 import { cloudAppUiBase } from "./contracts/app-ui.ts";
 import { cloudAppDomains } from "./infrastructure/app-domains.ts";
-import { AppRepositoryRecovery, WorkflowHost } from "@executor-js/sdk/core";
+import { AppRepositoryRecovery, EVENT_RELAY_PATH, WorkflowHost } from "@executor-js/sdk/core";
 import { AppWorkflows } from "./infrastructure/workflows.ts";
 import { cloudDataSteps } from "./infrastructure/data-steps.ts";
 import { expireIdleAgentGrants } from "@executor-js/app-management/data-steps";
@@ -53,6 +53,7 @@ import {
   browserTelemetry,
   clientMetadataDocument,
   clientMetadataDocumentPath,
+  hostedEventRelayCallback,
   hostedWebhookCallback,
   catalogLive,
   hostedMiddlewareLive,
@@ -184,6 +185,7 @@ import {
   organizationRouteLive,
 } from "./infrastructure/organization-route.ts";
 import {
+  eventRelayDecision,
   appAuthDecision,
   authDecision,
   callbackResolveDecision,
@@ -547,10 +549,13 @@ export const apiRuntime = Effect.suspend(() =>
         desktopProtectedResource,
       ),
     ).pipe(HttpRouter.provideRequest(auth.apiIdentity));
-    const appWebhookRoutes = HttpRouter.add(
-      "*",
-      "/api/webhooks/:appId/:subscriptionId",
-      hostedWebhookCallback,
+    const appWebhookRoutes = Layer.mergeAll(
+      HttpRouter.add("*", "/api/webhooks/:appId/:subscriptionId", hostedWebhookCallback),
+      HttpRouter.add(
+        "POST",
+        `${EVENT_RELAY_PATH}/:subscriptionId`,
+        forwardWhenNamed(eventRelayDecision(withSql))(hostedEventRelayCallback),
+      ),
     ).pipe(HttpRouter.provideRequest(executor), HttpRouter.provideRequest(schedules.layer));
     const withGitAccess = <A, E, R>(layer: Layer.Layer<A, E, R>) =>
       layer.pipe(

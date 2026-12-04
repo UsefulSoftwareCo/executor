@@ -16,6 +16,7 @@ import {
   AppId,
   NamedOrganizationsList,
   StorageError,
+  eventRelayUrl,
   namedOwners,
   type MarkdownReader,
   type VersionId,
@@ -80,6 +81,8 @@ const newFormatMethods = [
   "resumeInvocation",
   "resumeLostQuestion",
   "authorizeElicitation",
+  "subscribeEvent",
+  "unsubscribeEvent",
 ] as const;
 
 type Method = (...args: ReadonlyArray<unknown>) => Effect.Effect<unknown, unknown>;
@@ -116,7 +119,9 @@ export const cloudProductServices = Effect.fn(function* (
     return yield* todaysProductServices(databases, sources, markdown);
   const bindings = yield* appsHostBindings;
   const base = yield* cloudAppUiBase.pipe(Effect.orDie);
-  const addresses = appAddresses((yield* cloudHosts.pipe(Effect.orDie)).browser, base);
+  const hosts = yield* cloudHosts.pipe(Effect.orDie);
+  const addresses = appAddresses(hosts.browser, base);
+  const relayOrigin = hosts.resourceOrigins.api[0];
   const addressStatusOf = yield* cloudAddressStatus(environment.AppDomainCoordinator, base);
   const settingsKey = yield* cloudSettingsKey(environment.APPS_SETTINGS_KEY);
   const { accountsFor, accountsIn } = cloudAccountsPerExecution({
@@ -197,6 +202,7 @@ export const cloudProductServices = Effect.fn(function* (
           recordResume: request.recordResume,
           pins: (app) => request.pins(AppId.make(app)),
           listing: "backend",
+          eventRelayUrl: (subscription) => eventRelayUrl(relayOrigin, subscription),
           caller: Effect.flatMap(request.caller, (caller) =>
             Effect.flatMap(today.sql, (sql) => withAccount(sql, caller)),
           ),

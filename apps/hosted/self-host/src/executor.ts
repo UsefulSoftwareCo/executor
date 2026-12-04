@@ -54,6 +54,13 @@ export const selfHostExecutor = (egress: HostEgress, appsPlatform: boolean) =>
   appsPlatform
     ? Layer.merge(
         selfHostExecutorServices(egress, acquire(true), selfHostAppsHostOnBun),
-        Layer.effect(McpBackendExtension, Effect.map(SqlClient.SqlClient, selfHostMcpExtension)),
+        Layer.effect(
+          McpBackendExtension,
+          Effect.gen(function* () {
+            const sql = yield* SqlClient.SqlClient;
+            const origin = yield* Config.String("BETTER_AUTH_URL").pipe(Effect.orDie);
+            return selfHostMcpExtension(sql, origin);
+          }),
+        ),
       )
     : selfHostExecutorServices(egress, acquire(false));

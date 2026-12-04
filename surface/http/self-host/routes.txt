@@ -1,4 +1,4 @@
-# Every HTTP route the self-hosted server serves to requests for its product host: 154 routes,
+# Every HTTP route the self-hosted server serves to requests for its product host: 155 routes,
 # 129 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
@@ -495,6 +495,9 @@ PATCH /api/organizations/:organization/oauth-clients/:client  router middleware 
 POST /api/dashboard/batch  anonymous: rejected 403
 POST /api/dashboard/batch  raw router handler
 POST /api/dashboard/batch  router middleware layers 6
+POST /api/events/relay/:subscriptionId  anonymous: rejected 401
+POST /api/events/relay/:subscriptionId  raw router handler
+POST /api/events/relay/:subscriptionId  router middleware layers 1
 POST /api/mcp/approvals/:requestId  anonymous: rejected 403
 POST /api/mcp/approvals/:requestId  raw router handler
 POST /api/mcp/approvals/:requestId  router middleware layers 2

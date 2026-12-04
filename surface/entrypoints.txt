@@ -226,6 +226,7 @@ http cloud PATCH /api/organizations/:organization/groups/:group  organizations.g
 http cloud PATCH /api/organizations/:organization/oauth-clients/:client  accounts.oauth-clients
 http cloud POST /api/:channel/submit  not a feature, telemetry: The analytics proxy and the browser error tunnel of the website and dashboard.
 http cloud POST /api/dashboard/batch  not a feature, internal: The dashboard batches its reads into one request here.
+http cloud POST /api/events/relay/:subscriptionId  automation.webhooks
 http cloud POST /api/internal/app-domains/drain  not a feature, internal: Controls the Worker's scheduled jobs and app-domain stack call with a shared secret.
 http cloud POST /api/internal/app-domains/resume  not a feature, internal: Controls the Worker's scheduled jobs and app-domain stack call with a shared secret.
 http cloud POST /api/internal/jobs/:job  not a feature, internal: Controls the Worker's scheduled jobs and app-domain stack call with a shared secret.
@@ -653,6 +654,7 @@ http self-host POST /_executor/api/subscribe  apps.app-ui
 http self-host POST /_executor/api/telemetry/logs  not a feature, telemetry: Browser telemetry an app's page sends.
 http self-host POST /_executor/api/telemetry/traces  not a feature, telemetry: Browser telemetry an app's page sends.
 http self-host POST /api/dashboard/batch  not a feature, internal: The dashboard batches its reads into one request here.
+http self-host POST /api/events/relay/:subscriptionId  automation.webhooks
 http self-host POST /api/mcp/approvals/:requestId  approvals.agent-approvals
 http self-host POST /api/oauth/callback/resolve  accounts.connect-oauth
 http self-host POST /api/organizations/:organization/accounts/:account/health  accounts.manage-account

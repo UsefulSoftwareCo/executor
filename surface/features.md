@@ -37,8 +37,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - claimed docs routes: 2
 - claimed marketing routes: 6
 - claimed local HTTP endpoints: 212
-- claimed Cloud HTTP endpoints: 175
-- claimed self-host HTTP endpoints: 142
+- claimed Cloud HTTP endpoints: 176
+- claimed self-host HTTP endpoints: 143
 - claimed CLI commands: 38
 - claimed MCP tools: 6
 - claimed IPC channels: 9
@@ -1224,6 +1224,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cloud-web` 1 http: `* /api/webhooks/:appId/:subscriptionId`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
+- reach `cloud-web` 1 http: `POST /api/events/relay/:subscriptionId`
 - reach `cloud-web` 1 http: `POST /api/organizations/:organization/apps/:app/webhooks/:subscription/reconcile`
 - reach `cloud-web` 1 http: `PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config`
 - reach `self-host-web` 1: An app › Webhooks
@@ -1231,6 +1232,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `self-host-web` 1 http: `* /api/webhooks/:appId/:subscriptionId`
 - reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhook-sources`
 - reach `self-host-web` 1 http: `GET /api/organizations/:organization/apps/:app/webhooks`
+- reach `self-host-web` 1 http: `POST /api/events/relay/:subscriptionId`
 - reach `self-host-web` 1 http: `POST /api/organizations/:organization/apps/:app/webhooks/:subscription/reconcile`
 - reach `self-host-web` 1 http: `PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config`
 - reach `local-api` 1: Call the local HTTP API with the server's API key

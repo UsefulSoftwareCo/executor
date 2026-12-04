@@ -1,4 +1,4 @@
-# HTTP routes Executor Cloud's API Worker mounts for the dashboard origin, which also answers any host no role claims: 218 routes.
+# HTTP routes Executor Cloud's API Worker mounts for the dashboard origin, which also answers any host no role claims: 219 routes.
 # Read from the source of apps/hosted/cloud/src/main.ts with the TypeScript checker, following each route layer
 # into the modules that define it; lists of pages computed at load time are read by importing their module.
 # Typed endpoints of ExecutorCloudApi are described in the API group files of http/cloud. The Worker cannot be
@@ -165,6 +165,7 @@ PATCH /api/organizations/:organization/groups/:group  endpoint groups.update (Ex
 PATCH /api/organizations/:organization/oauth-clients/:client  endpoint oauthClients.update (ExecutorCloudApi)
 POST /api/:channel/submit  raw router handler
 POST /api/dashboard/batch  raw router handler
+POST /api/events/relay/:subscriptionId  raw router handler
 POST /api/internal/app-domains/drain  raw router handler
 POST /api/internal/app-domains/resume  raw router handler
 POST /api/internal/jobs/:job  raw router handler

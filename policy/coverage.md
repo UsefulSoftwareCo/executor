@@ -31,9 +31,9 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | Scope            | Entrypoints | both | journey only | test only | neither |
 | ---------------- | ----------- | ---- | ------------ | --------- | ------- |
 | `cli`            | 39          | 0    | 38           | 0         | 1       |
-| `http cloud`     | 234         | 123  | 28           | 6         | 77      |
+| `http cloud`     | 235         | 123  | 29           | 6         | 77      |
 | `http local`     | 252         | 96   | 115          | 0         | 41      |
-| `http self-host` | 168         | 123  | 18           | 2         | 25      |
+| `http self-host` | 169         | 123  | 19           | 2         | 25      |
 | `ipc`            | 10          | 0    | 0            | 0         | 10      |
 | `mcp`            | 6           | 2    | 4            | 0         | 0       |
 | `web cloud`      | 36          | 0    | 33           | 0         | 3       |
@@ -41,7 +41,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `web local`      | 18          | 0    | 17           | 0         | 1       |
 | `web marketing`  | 19          | 0    | 0            | 0         | 19      |
 | `web self-host`  | 32          | 0    | 29           | 0         | 3       |
-| all              | 919         | 344  | 282          | 8         | 285     |
+| all              | 921         | 344  | 284          | 8         | 285     |
 
 ## Invariants
 
@@ -916,6 +916,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `http cloud PATCH /api/organizations/:organization/oauth-clients/:client`: feature journey `api-connect.clients-cloud`, `api-connect.clients-local`, `api-connect.clients-self-host`, `hosted-oauth-clients.edit-cloud`, `hosted-oauth-clients.register-cloud`, `hosted-oauth-clients.register-self-host`, `hosted-oauth-clients.who-can-use-cloud`, `hosted-oauth-clients.who-can-use-self-host`; test `hosted-api-conformance.declared-responses-only`
 - `http cloud POST /api/:channel/submit`: neither
 - `http cloud POST /api/dashboard/batch`: neither
+- `http cloud POST /api/events/relay/:subscriptionId`: feature journey `hosted-webhook-config.invalid-cloud`, `hosted-webhooks.delivery-cloud`, `webhooks.delivery`, `webhooks.invalid-configuration`, `webhooks.retry`, `webhooks.subscribe`
 - `http cloud POST /api/internal/app-domains/drain`: neither
 - `http cloud POST /api/internal/app-domains/resume`: neither
 - `http cloud POST /api/internal/jobs/:job`: neither
@@ -1349,6 +1350,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `http self-host POST /_executor/api/telemetry/logs`: neither
 - `http self-host POST /_executor/api/telemetry/traces`: neither
 - `http self-host POST /api/dashboard/batch`: neither
+- `http self-host POST /api/events/relay/:subscriptionId`: feature journey `hosted-webhook-config.invalid-cloud`, `hosted-webhooks.delivery-cloud`, `webhooks.delivery`, `webhooks.invalid-configuration`, `webhooks.retry`, `webhooks.subscribe`
 - `http self-host POST /api/mcp/approvals/:requestId`: feature journey `agent-approvals.answer-cli`, `agent-approvals.answer-mcp`, `agent-approvals.browser-approve`, `agent-approvals.browser-approve-mcp`, `agent-approvals.browser-decline`, `agent-approvals.cannot-open`, `agent-approvals.client-confirms`, `agent-approvals.resume-refused-cli`, `agent-approvals.resume-refused-mcp`, `api-runtime.resume-local`, `cli-sign-in.browser-approve-cloud`, `hosted-agent-approvals.approve-cloud`, `hosted-agent-approvals.approve-self-host`, `hosted-agent-approvals.decline-cloud`, `hosted-agent-approvals.decline-self-host`, `hosted-agent-approvals.unknown-cloud`, `hosted-agent-approvals.unknown-self-host`
 - `http self-host POST /api/oauth/callback/resolve`: feature journey `api-connect.oauth-cloud`, `api-connect.oauth-local`, `api-connect.oauth-self-host`, `connect-oauth.cancelled`, `connect-oauth.ended`, `connect-oauth.sign-in`, `hosted-account-link.other-user-cloud`, `hosted-account-link.other-user-self-host`, `hosted-connect-oauth.cancelled-cloud`, `hosted-connect-oauth.cancelled-self-host`, `hosted-connect-oauth.details-cloud`, `hosted-connect-oauth.details-self-host`, `hosted-connect-oauth.ended-cloud`, `hosted-connect-oauth.ended-self-host`, `hosted-oauth.sign-in-cloud`, `hosted-oauth.sign-in-self-host`; test `hosted-api-conformance.declared-responses-only`
 - `http self-host POST /api/organizations/:organization/accounts/:account/health`: feature journey `api-accounts.manage-cloud`, `api-accounts.manage-local`, `manage-account.disconnect-unused`, `manage-account.health`, `manage-account.rename`; test `hosted-api-conformance.declared-responses-only`

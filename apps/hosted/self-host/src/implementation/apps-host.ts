@@ -29,6 +29,7 @@ import {
   AppId,
   CurrentActor,
   OwnerId,
+  eventRelayUrl,
   requestRejections,
   type App,
   type Executor,
@@ -312,12 +313,14 @@ const newFormatMethods = [
   "resumeInvocation",
   "resumeLostQuestion",
   "authorizeElicitation",
+  "subscribeEvent",
+  "unsubscribeEvent",
 ] as const;
 
 type Method = (...args: ReadonlyArray<unknown>) => Effect.Effect<unknown, unknown>;
 
 export const selfHostMcpExtension =
-  (sql: SqlClient.SqlClient): McpBackendExtender =>
+  (sql: SqlClient.SqlClient, origin: string): McpBackendExtender =>
   (backend, request) => {
     let built: Record<string, Method | undefined> | undefined;
     const gateway = Effect.suspend(() =>
@@ -333,6 +336,7 @@ export const selfHostMcpExtension =
               recordResume: request.recordResume,
               pins: (app) => request.pins(AppId.make(app)),
               listing: "backend",
+              eventRelayUrl: (subscription) => eventRelayUrl(origin, subscription),
               caller: Effect.flatMap(request.caller, (caller) => withAccount(sql, caller)),
             }) as unknown as Record<string, Method | undefined>;
             return built;

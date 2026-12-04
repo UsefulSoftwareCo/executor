@@ -149,7 +149,7 @@ export {
 
 export { browserTelemetry } from "./implementation/telemetry.ts";
 
-export { hostedWebhookCallback } from "./implementation/webhooks.ts";
+export { hostedEventRelayCallback, hostedWebhookCallback } from "./implementation/webhooks.ts";
 export { browserMcpRequest, hostedMcpApproval } from "./implementation/mcp-approvals.ts";
 
 export { makeOrganizationIcons } from "./implementation/organization-icons.ts";

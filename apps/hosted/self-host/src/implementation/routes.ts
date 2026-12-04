@@ -28,6 +28,7 @@ import {
   clientMetadataDocumentPath,
   clientMetadataSetting,
   authSettings,
+  hostedEventRelayCallback,
   hostedWebhookCallback,
   catalogLive,
   hostedMiddlewareLive,
@@ -68,7 +69,7 @@ import { selfHostMcp } from "../mcp.ts";
 import { SelfHostAuth } from "../auth.ts";
 import { selfHostAnalytics } from "./product-analytics.ts";
 
-import type { SourceTextFile as SourceFile } from "@executor-js/sdk/core";
+import { EVENT_RELAY_PATH, type SourceTextFile as SourceFile } from "@executor-js/sdk/core";
 import { SelfHostRegistry, type selfHostExecutorServices } from "./executor-services.ts";
 import type { selfHostAppAddress } from "./apps-host.ts";
 import {
@@ -214,6 +215,9 @@ export const selfHostRouteMap = <DashboardE, DashboardR>(options: {
       appsHostApi,
       browserTelemetry.pipe(HttpRouter.provideRequest(auth.identity)),
       HttpRouter.add("*", "/api/webhooks/:appId/:subscriptionId", hostedWebhookCallback).pipe(
+        HttpRouter.provideRequest(executorServices),
+      ),
+      HttpRouter.add("POST", `${EVENT_RELAY_PATH}/:subscriptionId`, hostedEventRelayCallback).pipe(
         HttpRouter.provideRequest(executorServices),
       ),
       HttpRouter.add("*", "/api/auth/*", auth.handler),

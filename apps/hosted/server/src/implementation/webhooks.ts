@@ -7,6 +7,7 @@ import { permitsAction, permitsApp } from "@executor-js/authorization";
 import {
   AccountWebhooksActive,
   WebhookNotFound,
+  eventRelayCallback,
   webhookCallback,
   type Executor,
   type AccountId,
@@ -33,6 +34,13 @@ import {
 export const hostedWebhookCallback = Effect.flatMap(
   Effect.flatten(HostedExecutor),
   webhookCallback,
+).pipe(
+  Effect.catchTag("StorageError", () => Effect.succeed(HttpServerResponse.empty({ status: 503 }))),
+);
+
+export const hostedEventRelayCallback = Effect.flatMap(
+  Effect.flatten(HostedExecutor),
+  eventRelayCallback,
 ).pipe(
   Effect.catchTag("StorageError", () => Effect.succeed(HttpServerResponse.empty({ status: 503 }))),
 );

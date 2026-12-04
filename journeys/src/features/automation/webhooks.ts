@@ -37,6 +37,7 @@ export const feature: Feature = {
         orgApi("PUT", "/apps/:app/webhook-sources/:account/config"),
         orgApi("POST", "/apps/:app/webhooks/:subscription/reconcile"),
         http("*", "/api/webhooks/:appId/:subscriptionId"),
+        http("POST", "/api/events/relay/:subscriptionId"),
       ],
     ),
     reach(
