@@ -25,7 +25,7 @@ import {
   deleteOrganizationRecords,
   deleteUserRecords,
   lookupOrganizationSlug,
-  resolveOrganizationReference,
+  lookupOrganization,
   BearerAuthentication,
   apiBearerAccess,
   callerSpanAttributes,
@@ -222,7 +222,7 @@ export const cloudAuth = (send: SendAuthEmail) =>
               .pipe(Effect.withSpan("auth.current")),
           organization: (reference) =>
             adapter
-              .pipe(Effect.flatMap((adapter) => resolveOrganizationReference(adapter, reference)))
+              .pipe(Effect.flatMap((adapter) => lookupOrganization(adapter, reference)))
               .pipe(Effect.withSpan("auth.organization")),
           organizationSlug: (headers, organizationId) =>
             bound

@@ -35,8 +35,13 @@ import {
   type ConnectionPolicy,
 } from "@executor-js/mcp-auth/connections";
 import { ConnectedAgent, ConnectedAgentNotFound } from "@executor-js/mcp-auth/agents";
-import { OrganizationId, OrganizationRole, organizationOwner } from "../contracts/organization.ts";
-const Member = Schema.Struct({ role: OrganizationRole });
+import {
+  OrganizationId,
+  OrganizationMemberId,
+  OrganizationRole,
+  organizationOwner,
+} from "../contracts/organization.ts";
+const Member = Schema.Struct({ id: OrganizationMemberId, role: OrganizationRole });
 const membership = (
   context: GenericEndpointContext["context"],
   userId: string,
@@ -170,7 +175,12 @@ const projectPatAccess = (
         policy: { kind: "all" },
         target: { kind: "mcp", mode },
       },
-      access: { organization, owner: organizationOwner(organization), role: member.role },
+      access: {
+        organization,
+        owner: organizationOwner(organization),
+        role: member.role,
+        memberId: member.id,
+      },
     });
   });
 
@@ -197,7 +207,12 @@ export const mcpOAuthPlugins = (options: HostedOAuthOptions) => {
         userId: grant.userId,
         clientId: grant.clientId,
         grant: grant.grant,
-        access: { organization, owner: organizationOwner(organization), role: member.role },
+        access: {
+          organization,
+          owner: organizationOwner(organization),
+          role: member.role,
+          memberId: member.id,
+        },
       });
     });
   const hosted = {

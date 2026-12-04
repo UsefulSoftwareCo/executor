@@ -25,14 +25,19 @@ import type {
 import type { ToolIdentity } from "@executor-js/authorization";
 import { Context, Schema } from "effect";
 import type { Effect } from "effect";
-import { OrganizationAccess, type OrganizationReference } from "./organization.ts";
+import {
+  CurrentOrganizationAccess,
+  OrganizationAccess,
+  type OrganizationReference,
+} from "./organization.ts";
 import { AuthenticationUnavailable } from "./auth.ts";
 
 export const McpAccess = Schema.Struct({
   userId: Schema.NonEmptyString,
   clientId: Schema.NonEmptyString,
-  access: OrganizationAccess,
+  access: CurrentOrganizationAccess,
   grant: Grant,
+  user: Schema.optionalKey(Schema.Struct({ name: Schema.String, email: Schema.String })),
 });
 export type McpAccess = typeof McpAccess.Type;
 
@@ -171,7 +176,11 @@ export class McpAuthentication extends Context.Service<
 >()("hosted/McpAuthentication") {}
 
 export interface HostedMcpCaller {
-  readonly user: { readonly id: string };
+  readonly user: {
+    readonly id: string;
+    readonly name?: string | undefined;
+    readonly email?: string | undefined;
+  };
   readonly organization: { readonly id: string };
   readonly role: typeof OrganizationAccess.Type.role;
 }

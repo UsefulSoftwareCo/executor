@@ -86,6 +86,16 @@ export const OrganizationAccess = Schema.Struct({
   owner: OwnerId,
 });
 export type OrganizationAccess = typeof OrganizationAccess.Type;
+export const OrganizationMemberId = Schema.NonEmptyString.pipe(
+  Schema.brand("OrganizationMemberId"),
+);
+export type OrganizationMemberId = typeof OrganizationMemberId.Type;
+export const CurrentOrganizationAccess = Schema.Struct({
+  ...OrganizationAccess.fields,
+  memberId: Schema.optionalKey(OrganizationMemberId),
+  slug: Schema.optionalKey(Schema.NonEmptyString),
+});
+export type CurrentOrganizationAccess = typeof CurrentOrganizationAccess.Type;
 export const OrganizationForbidden = UserFacingError.define({
   tag: "OrganizationForbidden",
   status: 403,
@@ -99,9 +109,10 @@ export const OrganizationForbidden = UserFacingError.define({
   },
 });
 export type OrganizationForbidden = typeof OrganizationForbidden.Type;
-export class CurrentOrganization extends Context.Service<CurrentOrganization, OrganizationAccess>()(
-  "hosted/CurrentOrganization",
-) {}
+export class CurrentOrganization extends Context.Service<
+  CurrentOrganization,
+  CurrentOrganizationAccess
+>()("hosted/CurrentOrganization") {}
 export const publishingScope = (slug: string) => `${slug}.${publishingDomain}`;
 export const publishingSlug = (scope: string) =>
   scope.endsWith(`.${publishingDomain}`) ? scope.slice(0, -publishingDomain.length - 1) : undefined;

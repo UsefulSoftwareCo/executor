@@ -25,7 +25,7 @@ import {
   sessionPrincipal,
   lookupMembership,
   lookupOrganizationSlug,
-  resolveOrganizationReference,
+  lookupOrganization,
   deleteOrganizationRecords,
   deleteUserRecords,
   grantExpiry,
@@ -82,7 +82,7 @@ export const selfHostAuth = Effect.gen(function* () {
       })
         .pipe(Effect.flatMap(sessionPrincipal))
         .pipe(Effect.withSpan("auth.current")),
-    organization: (reference) => resolveOrganizationReference(context.adapter, reference),
+    organization: (reference) => lookupOrganization(context.adapter, reference),
     organizationSlug: (headers, organizationId) =>
       lookupOrganizationSlug(() =>
         auth.api.getOrganization({ headers, query: { organizationId } }),

@@ -60,25 +60,38 @@ const Bindings = Schema.declare(
     "AUTH" in value,
 );
 
-const withAccount = <Caller extends { readonly user: { readonly id: string } }>(
+const withAccount = <
+  Caller extends {
+    readonly user: {
+      readonly id: string;
+      readonly name?: string | undefined;
+      readonly email?: string | undefined;
+    };
+  },
+>(
   sql: Effect.Success<Effect.Success<typeof GroupDatabase>>,
   caller: Caller,
 ) =>
-  Effect.gen(function* () {
-    const rows = yield* sql<{
-      readonly name: string | null;
-      readonly email: string | null;
-    }>`select name, email from "user" where id = ${caller.user.id}`;
-    const account = rows[0];
-    return {
-      ...caller,
-      user: {
-        id: caller.user.id,
-        ...(account?.name == null ? {} : { name: account.name }),
-        ...(account?.email == null ? {} : { email: account.email }),
-      },
-    };
-  });
+  caller.user.name !== undefined && caller.user.email !== undefined
+    ? Effect.succeed({
+        ...caller,
+        user: { id: caller.user.id, name: caller.user.name, email: caller.user.email },
+      })
+    : Effect.gen(function* () {
+        const rows = yield* sql<{
+          readonly name: string | null;
+          readonly email: string | null;
+        }>`select name, email from "user" where id = ${caller.user.id}`;
+        const account = rows[0];
+        return {
+          ...caller,
+          user: {
+            id: caller.user.id,
+            ...(account?.name == null ? {} : { name: account.name }),
+            ...(account?.email == null ? {} : { email: account.email }),
+          },
+        };
+      });
 
 const Admitted = Schema.Union([
   Schema.Struct({ admitted: Schema.Literal(true) }),

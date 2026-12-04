@@ -282,24 +282,30 @@ class CallerUnknown extends Schema.TaggedError<CallerUnknown>()("CallerUnknown",
 type HostedCaller = Effect.Success<Parameters<McpBackendExtender>[1]["caller"]>;
 
 const withAccount = (sql: SqlClient.SqlClient, caller: HostedCaller) =>
-  Effect.gen(function* () {
-    const rows = yield* sql<{
-      readonly name: string | null;
-      readonly email: string | null;
-    }>`select name, email from "user" where id = ${caller.user.id}`.pipe(
-      Effect.mapError(() => new CallerUnknown()),
-    );
-    const account = rows[0];
-    return {
-      user: {
-        id: caller.user.id,
-        ...(account?.name == null ? {} : { name: account.name }),
-        ...(account?.email == null ? {} : { email: account.email }),
-      },
-      organization: caller.organization,
-      role: caller.role,
-    };
-  });
+  caller.user.name !== undefined && caller.user.email !== undefined
+    ? Effect.succeed({
+        user: { id: caller.user.id, name: caller.user.name, email: caller.user.email },
+        organization: caller.organization,
+        role: caller.role,
+      })
+    : Effect.gen(function* () {
+        const rows = yield* sql<{
+          readonly name: string | null;
+          readonly email: string | null;
+        }>`select name, email from "user" where id = ${caller.user.id}`.pipe(
+          Effect.mapError(() => new CallerUnknown()),
+        );
+        const account = rows[0];
+        return {
+          user: {
+            id: caller.user.id,
+            ...(account?.name == null ? {} : { name: account.name }),
+            ...(account?.email == null ? {} : { email: account.email }),
+          },
+          organization: caller.organization,
+          role: caller.role,
+        };
+      });
 
 const newFormatMethods = [
   "listApps",

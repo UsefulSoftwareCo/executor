@@ -87,25 +87,38 @@ const newFormatMethods = [
 
 type Method = (...args: ReadonlyArray<unknown>) => Effect.Effect<unknown, unknown>;
 
-export const withAccount = <Caller extends { readonly user: { readonly id: string } }>(
+export const withAccount = <
+  Caller extends {
+    readonly user: {
+      readonly id: string;
+      readonly name?: string | undefined;
+      readonly email?: string | undefined;
+    };
+  },
+>(
   sql: SqlClient.SqlClient,
   caller: Caller,
 ) =>
-  Effect.gen(function* () {
-    const rows = yield* sql<{
-      readonly name: string | null;
-      readonly email: string | null;
-    }>`select name, email from "user" where id = ${caller.user.id}`;
-    const account = rows[0];
-    return {
-      ...caller,
-      user: {
-        id: caller.user.id,
-        ...(account?.name == null ? {} : { name: account.name }),
-        ...(account?.email == null ? {} : { email: account.email }),
-      },
-    };
-  });
+  caller.user.name !== undefined && caller.user.email !== undefined
+    ? Effect.succeed({
+        ...caller,
+        user: { id: caller.user.id, name: caller.user.name, email: caller.user.email },
+      })
+    : Effect.gen(function* () {
+        const rows = yield* sql<{
+          readonly name: string | null;
+          readonly email: string | null;
+        }>`select name, email from "user" where id = ${caller.user.id}`;
+        const account = rows[0];
+        return {
+          ...caller,
+          user: {
+            id: caller.user.id,
+            ...(account?.name == null ? {} : { name: account.name }),
+            ...(account?.email == null ? {} : { email: account.email }),
+          },
+        };
+      });
 
 export const mcpAppsHost = true;
 

@@ -62,12 +62,13 @@ export const currentOrganizationSlug = (
   api: BearerAuthentication["Service"],
 ) =>
   Effect.gen(function* () {
+    const current = yield* CurrentOrganization;
+    if (current.slug !== undefined) return current.slug;
     const request = yield* HttpServerRequest.HttpServerRequest;
     const headers = new Headers(request.headers);
-    const { organization } = yield* CurrentOrganization;
     return headers.has("authorization")
-      ? (yield* api.authenticate(headers, organization)).organizationSlug
-      : yield* auth.organizationSlug(headers, organization);
+      ? (yield* api.authenticate(headers, current.organization)).organizationSlug
+      : yield* auth.organizationSlug(headers, current.organization);
   });
 export const requireOrganizationAdmin = Effect.gen(function* () {
   const organization = yield* CurrentOrganization;
@@ -254,10 +255,8 @@ export const checkedToolCall = <E, R>(
     const first = yield* check({ version, accounts });
     if (first.tool === undefined) return { version, accounts, kind: first.kind };
     const live = yield* callerAccounts(app);
-    const { kind } = yield* check(
-      { version, accounts: live },
-      sameAccounts(live, accounts) ? first.tool : undefined,
-    );
+    if (sameAccounts(live, accounts)) return { version, accounts: live, kind: first.kind };
+    const { kind } = yield* check({ version, accounts: live });
     return { version, accounts: live, kind };
   });
 

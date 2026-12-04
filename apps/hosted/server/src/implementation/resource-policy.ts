@@ -10,12 +10,13 @@ import {
 import type { OAuthClientAccess } from "../contracts/oauth-clients.ts";
 import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
-import { GroupDatabase, GroupId, GroupMemberId } from "../contracts/groups.ts";
+import { GroupDatabase, GroupId } from "../contracts/groups.ts";
 import { CurrentUserId, Principal } from "../contracts/auth.ts";
 import {
   CurrentOrganization,
   OrganizationForbidden,
   OrganizationId,
+  OrganizationMemberId,
   OrganizationRole,
   organizationOwner,
 } from "../contracts/organization.ts";
@@ -24,7 +25,7 @@ import { AccessRevision, AppAccess, type AppAudience } from "../contracts/resour
 export const policyDatabase = Effect.flatten(GroupDatabase).pipe(
   Effect.mapError(() => new StorageError()),
 );
-const Membership = Schema.Struct({ id: GroupMemberId, role: OrganizationRole });
+const Membership = Schema.Struct({ id: OrganizationMemberId, role: OrganizationRole });
 const membership = (organization: OrganizationId, user: string | undefined, lock: boolean) =>
   Effect.gen(function* () {
     if (user === undefined) return yield* new OrganizationForbidden();
@@ -41,7 +42,17 @@ const membership = (organization: OrganizationId, user: string | undefined, lock
 export const resourceAuthority = (organization: OrganizationId, user: string | undefined) =>
   membership(organization, user, false);
 export const currentResourceAuthority = Effect.gen(function* () {
-  return yield* resourceAuthority((yield* CurrentOrganization).organization, yield* CurrentUserId);
+  const organization = yield* CurrentOrganization;
+  if (organization.memberId === undefined)
+    return yield* resourceAuthority(organization.organization, yield* CurrentUserId);
+  const user = yield* CurrentUserId;
+  if (user === undefined) return yield* new OrganizationForbidden();
+  return {
+    organization: organization.organization,
+    user,
+    member: organization.memberId,
+    role: organization.role,
+  };
 });
 export type ResourceAuthority = Effect.Success<ReturnType<typeof resourceAuthority>>;
 export const lockCurrentActor = Effect.gen(function* () {

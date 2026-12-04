@@ -1,10 +1,9 @@
 import { withRequestLookups } from "@executor-js/apps-host/portable";
 import { CurrentPolicy } from "../contracts/authorization.ts";
 import { CurrentUsage } from "../contracts/product-analytics.ts";
-import { requiresToolMetadata } from "@executor-js/authorization";
 import { grantAuthorization } from "@executor-js/mcp-auth";
 import { GroupDatabase } from "../contracts/groups.ts";
-import { CurrentUserId, callerSpanAttributes } from "../contracts/auth.ts";
+import { CurrentUserId, CurrentUserProfile, callerSpanAttributes } from "../contracts/auth.ts";
 import { recordAuthFailure } from "./auth-telemetry.ts";
 import {
   restrictMcpBackend,
@@ -31,7 +30,7 @@ import {
 
 type NativeAppsOf = NonNullable<McpBackend<Error>["nativeApps"]>;
 import { annotateSkillRead, executorIntro } from "@executor-js/app-templates/executor";
-import { Cause, Context, Effect, Exit, Option, Result, Schema } from "effect";
+import { Cause, Context, Effect, Exit, Option, Ref, Result, Schema } from "effect";
 import {
   ElicitationFailed,
   InvocationPrefetch,
@@ -290,6 +289,7 @@ export const dispatchHostedMcp = <E, R>(
           Effect.provideService(CurrentOrganization, fresh.access),
           Effect.provideService(CurrentPolicy, grantAuthorization(fresh.grant.policy)),
           Effect.provideService(CurrentUserId, fresh.userId),
+          Effect.provideService(CurrentUserProfile, fresh.user),
           Effect.provideService(CurrentMcpGrant, fresh.grant.id),
           Effect.provideService(CurrentMcpSession, session),
         );
@@ -308,7 +308,7 @@ export const dispatchHostedMcp = <E, R>(
     const caller = callerSpanAttributes(access.access.organization, access.userId);
     yield* Effect.annotateCurrentSpan(caller);
     const named = namedApprovalMode(new URL(request.url, authentication.origin));
-    const current = Effect.annotateCurrentSpan(caller).pipe(
+    const authenticate = Effect.annotateCurrentSpan(caller).pipe(
       Effect.andThen(
         authentication
           .authenticate(headers, named, access.access.organization)
@@ -316,6 +316,10 @@ export const dispatchHostedMcp = <E, R>(
       ),
       Effect.flatMap(scoped),
       Effect.provideContext(services),
+    );
+    const firstUse = yield* Ref.make<McpBackend<RequestError> | undefined>(backend);
+    const current = Effect.flatMap(Ref.getAndSet(firstUse, undefined), (fresh) =>
+      fresh === undefined ? authenticate : Effect.succeed(fresh),
     );
     const readAhead = (app: AppId) =>
       Effect.flatten(HostedExecutor).pipe(
@@ -444,10 +448,7 @@ export const dispatchHostedMcp = <E, R>(
         ),
       callTool: (input, options) =>
         Effect.gen(function* () {
-          if (
-            (yield* ConcurrentStatements) === undefined ||
-            requiresToolMetadata(grantAuthorization(access.grant.policy).tools, input.app)
-          )
+          if ((yield* ConcurrentStatements) === undefined)
             return yield* current.pipe(Effect.flatMap((fresh) => fresh.callTool(input, options)));
           const batch = yield* StatementBatch;
           const cache = yield* CallStateCache;

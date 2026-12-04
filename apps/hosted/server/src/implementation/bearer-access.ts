@@ -22,10 +22,11 @@ import { SqlClient } from "effect/sql";
 import { ApiKeyId, ApiKeyMetadata } from "../contracts/api-keys.ts";
 import {
   OrganizationId,
+  OrganizationMemberId,
   OrganizationReference,
   OrganizationRole,
   organizationOwner,
-  type OrganizationAccess,
+  type CurrentOrganizationAccess,
 } from "../contracts/organization.ts";
 import { McpAccess, McpForbidden, McpForbiddenReason, McpUnauthorized } from "../contracts/mcp.ts";
 import { AuthFailureReason, AuthenticationUnavailable, Unauthorized } from "../contracts/auth.ts";
@@ -54,8 +55,9 @@ export interface BearerRequest {
 
 export interface ApiBearerAccess {
   readonly userId: string;
-  readonly access: OrganizationAccess;
+  readonly access: CurrentOrganizationAccess;
   readonly organizationSlug: string;
+  readonly user: { readonly name: string; readonly email: string };
   readonly policy: AuthorizationPolicy;
   readonly key?: { readonly id: typeof ApiKeyId.Type };
   readonly grant?: { readonly id: GrantId };
@@ -162,6 +164,10 @@ const OAuthRow = Schema.Struct({
   consentResources: Schema.NullOr(Schema.String),
   role: Schema.NullOr(Schema.String),
   organizationSlug: Schema.NullOr(Schema.String),
+  organizationActive: Schema.Boolean,
+  memberId: Schema.NullOr(Schema.String),
+  userName: Schema.NullOr(Schema.String),
+  userEmail: Schema.NullOr(Schema.String),
   connectionId: Schema.NullOr(Schema.String),
   connectionUser: Schema.NullOr(Schema.String),
   connectionResource: Schema.NullOr(Schema.String),
@@ -213,7 +219,13 @@ const loadOAuth = (
     g.mode as "grantMode",
     consent.resources::text as "consentResources",
     m.role as role,
+    m.id as "memberId",
     o.slug as "organizationSlug",
+    not exists (
+      select 1 from hosted_organization_removal r where r.organization_id = g.resource
+    ) as "organizationActive",
+    u.name as "userName",
+    u.email as "userEmail",
     mc.id as "connectionId",
     mc."userId" as "connectionUser",
     mc.resource as "connectionResource",
@@ -325,9 +337,24 @@ const oauthAccess = (
     const organization = yield* Schema.decodeUnknownEffect(OrganizationId)(row.grantResource).pipe(
       Effect.mapError(() => forbidden("membership", "not_member")),
     );
+    if (!row.organizationActive) return yield* forbidden("membership", "organization_not_found");
     const role = yield* Schema.decodeUnknownEffect(OrganizationRole)(row.role).pipe(
       Effect.mapError(() => forbidden("membership", "not_member")),
     );
+    const memberId = yield* Schema.decodeUnknownEffect(OrganizationMemberId)(row.memberId).pipe(
+      Effect.mapError(() => forbidden("membership", "not_member")),
+    );
+    const slug = yield* Schema.decodeUnknownEffect(Schema.NonEmptyString)(
+      row.organizationSlug,
+    ).pipe(Effect.mapError(() => forbidden("membership", "not_member")));
+    const user = {
+      name: yield* Schema.decodeUnknownEffect(Schema.String)(row.userName).pipe(
+        Effect.mapError(() => unauthorized("revoked")),
+      ),
+      email: yield* Schema.decodeUnknownEffect(Schema.String)(row.userEmail).pipe(
+        Effect.mapError(() => unauthorized("revoked")),
+      ),
+    };
     yield* recordCaller(organization, row.subject);
     const connection = record.connection ?? undefined;
     const policy =
@@ -357,8 +384,9 @@ const oauthAccess = (
       userId: row.subject,
       clientId: row.tokenClient,
       grant: { id: grantId, policy, target },
-      access: { organization, owner: organizationOwner(organization), role },
-      organizationSlug: row.organizationSlug,
+      access: { organization, owner: organizationOwner(organization), role, memberId, slug },
+      organizationSlug: slug,
+      user,
     };
   });
 
@@ -370,15 +398,19 @@ const PatRow = Schema.Struct({
   usable: Schema.Boolean,
   contended: Schema.Boolean,
   userExists: Schema.Boolean,
+  userName: Schema.NullOr(Schema.String),
+  userEmail: Schema.NullOr(Schema.String),
   memberships: Schema.String,
   urlOrganizations: Schema.String,
   headerOrganizations: Schema.String,
 });
 const Memberships = Schema.Array(
   Schema.Struct({
+    id: Schema.String,
     organization: Schema.String,
     role: Schema.String,
     slug: Schema.NullOr(Schema.String),
+    removed: Schema.Boolean,
   }),
 );
 
@@ -420,14 +452,19 @@ const loadPat = (
       and (coalesce(k.recorded, false) or exists (select 1 from used)) as usable,
     k.usable and not coalesce(k.expired, false) and not coalesce(k.recorded, false)
       and not exists (select 1 from used) as contended,
-    exists (select 1 from "user" u where u.id = k."referenceId") as "userExists",
+    u.id is not null as "userExists",
+    u.name as "userName",
+    u.email as "userEmail",
     (select coalesce(json_agg(json_build_object(
-        'organization', m."organizationId", 'role', m.role, 'slug', o.slug)), '[]'::json)::text
+        'id', m.id, 'organization', m."organizationId", 'role', m.role, 'slug', o.slug,
+        'removed', exists (
+          select 1 from hosted_organization_removal r where r.organization_id = m."organizationId"))),
+      '[]'::json)::text
       from member m left join organization o on o.id = m."organizationId"
       where m."userId" = k."referenceId") as memberships,
     ${matches(sql, url)} as "urlOrganizations",
     ${matches(sql, header)} as "headerOrganizations"
-  from k`.pipe(Effect.mapError(() => unavailable));
+  from k left join "user" u on u.id = k."referenceId"`.pipe(Effect.mapError(() => unavailable));
 
 const KeyMetadata = Schema.NullOr(ApiKeyMetadata);
 
@@ -436,7 +473,10 @@ const holdsRole = (memberships: string, organization: string) =>
     onNone: () => false,
     onSome: (items) =>
       items.some(
-        (item) => item.organization === organization && Schema.is(OrganizationRole)(item.role),
+        (item) =>
+          item.organization === organization &&
+          !item.removed &&
+          Schema.is(OrganizationRole)(item.role),
       ),
   });
 
@@ -512,16 +552,37 @@ const patAccess = (
     const memberships = yield* Schema.decodeUnknownEffect(Memberships)(
       jsonText(row.memberships),
     ).pipe(Effect.mapError(() => unavailable));
-    const membership = memberships.find((item) => item.organization === organization);
-    const role = yield* Schema.decodeUnknownEffect(OrganizationRole)(membership?.role).pipe(
+    const membership = memberships.find(
+      (item) => item.organization === organization && !item.removed,
+    );
+    if (membership === undefined)
+      return yield* memberships.some((item) => item.organization === organization)
+        ? forbidden("membership", "organization_not_found")
+        : forbidden("membership", "not_member");
+    const role = yield* Schema.decodeUnknownEffect(OrganizationRole)(membership.role).pipe(
       Effect.mapError(() => forbidden("membership", "not_member")),
     );
+    const memberId = yield* Schema.decodeUnknownEffect(OrganizationMemberId)(membership.id).pipe(
+      Effect.mapError(() => forbidden("membership", "not_member")),
+    );
+    const slug = yield* Schema.decodeUnknownEffect(Schema.NonEmptyString)(membership.slug).pipe(
+      Effect.mapError(() => forbidden("membership", "not_member")),
+    );
+    const user = {
+      name: yield* Schema.decodeUnknownEffect(Schema.String)(row.userName).pipe(
+        Effect.mapError(() => unauthorized("revoked")),
+      ),
+      email: yield* Schema.decodeUnknownEffect(Schema.String)(row.userEmail).pipe(
+        Effect.mapError(() => unauthorized("revoked")),
+      ),
+    };
     if (pinned === undefined) yield* recordCaller(organization, row.userId);
     return {
       userId: row.userId,
       id,
-      access: { organization, owner: organizationOwner(organization), role },
-      organizationSlug: membership?.slug ?? null,
+      access: { organization, owner: organizationOwner(organization), role, memberId, slug },
+      organizationSlug: slug,
+      user,
     };
   });
 
@@ -541,6 +602,7 @@ export const mcpBearerAccess = (
         clientId: grant.clientId,
         grant: grant.grant,
         access: grant.access,
+        user: grant.user,
       });
     }
     const key = yield* patAccess(sql, token, request, unknownKeys);
@@ -554,6 +616,7 @@ export const mcpBearerAccess = (
         target: { kind: "mcp", mode },
       },
       access: key.access,
+      user: key.user,
     });
   }).pipe(
     Effect.tapError(recordRefusal),
@@ -614,9 +677,7 @@ export const apiBearerAccess = (
   return Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     if (token === undefined) return yield* noBearer(request.headers);
-    const access: Omit<ApiBearerAccess, "organizationSlug"> & {
-      readonly organizationSlug: string | null;
-    } = isApiKey(token)
+    const access: ApiBearerAccess = isApiKey(token)
       ? yield* patAccess(sql, token, request, unknownKeys).pipe(
           Effect.map((key) => ({
             userId: key.userId,
@@ -624,6 +685,7 @@ export const apiBearerAccess = (
             policy: fullAuthority,
             access: key.access,
             organizationSlug: key.organizationSlug,
+            user: key.user,
           })),
         )
       : yield* oauthAccess(
@@ -645,12 +707,11 @@ export const apiBearerAccess = (
               ? { policy: desktopAuthority, desktop: true as const }
               : { policy: grantAuthorization(grant.grant.policy) }),
             organizationSlug: grant.organizationSlug,
+            user: grant.user,
           })),
         );
-    const organizationSlug = access.organizationSlug;
-    if (organizationSlug === null || organizationSlug.length === 0)
-      return yield* forbidden("membership", "not_member");
-    return { ...access, organizationSlug } satisfies ApiBearerAccess;
+    if (access.organizationSlug.length === 0) return yield* forbidden("membership", "not_member");
+    return access satisfies ApiBearerAccess;
   }).pipe(
     Effect.tapError(recordRefusal),
     Effect.mapError(({ reason, failure }) =>
