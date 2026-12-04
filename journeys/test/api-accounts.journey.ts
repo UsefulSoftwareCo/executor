@@ -56,11 +56,10 @@ for (const declaration of [link.cloud, link.selfHost])
       const created = yield* linkBefore(api);
       yield* openSignedIn(web, hosted);
       yield* web.act("open the link the API returned", (page) => page.goto(created.url));
-      yield* web.act("enter a working token, validate it and continue", async (page) => {
+      yield* web.act("enter a working token and submit it", async (page) => {
         const dialog = page.getByRole("dialog", { name: "Connect Notebook service" });
         await dialog.getByRole("textbox", { name: /^Token/u }).fill("good-token");
-        await dialog.getByRole("button", { name: "Validate" }).click();
-        await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+        await dialog.getByRole("button", { name: /^(Add|Connect) account$/ }).click();
       });
       yield* web.act("keep the account's name", async (page) => {
         const naming = page.getByRole("dialog", { name: "Name this account" });

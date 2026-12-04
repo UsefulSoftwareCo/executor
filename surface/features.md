@@ -209,7 +209,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `connect-with-fields` works: Filling the fields the app asks for and saving connects the account and links it to the app.
 - behavior `connect-with-fields` proof: The account appears on the Accounts page and on the app's Accounts tab, and the app's tools load.
 - behavior `connect-with-fields` only on: `local-web`, `cloud-web`, `self-host-web`
-- behavior `validate-credentials` works: While saving, the form checks the credentials and shows Valid credentials when the service accepts them.
+- behavior `validate-credentials` works: Submitting the form checks the credentials and, when the service accepts them, saves the account in the same step.
 - behavior `validate-credentials` proof: The account's status is Working.
 - behavior `validate-credentials` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `rejected-credentials` refuses: Credentials the service rejects are reported on the form, with a fix prompt to copy.

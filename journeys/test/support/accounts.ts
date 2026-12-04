@@ -10,10 +10,10 @@ interface Web {
 }
 
 export const enterToken = (web: Web, token: string) =>
-  web.act(`enter the token ${token} and validate it`, async (page) => {
+  web.act(`enter the token ${token} and submit it`, async (page) => {
     const dialog = page.getByRole("dialog", { name: "Connect Notebook service" });
     await dialog.getByRole("textbox", { name: /^Token/ }).fill(token);
-    await dialog.getByRole("button", { name: "Validate" }).click();
+    await dialog.getByRole("button", { name: /^(Add|Connect) account$/ }).click();
     await dialog.getByRole("button", { name: "Validating…" }).waitFor({ state: "detached" });
   });
 
@@ -22,8 +22,7 @@ export const connectAccount = (web: Web, name: string) =>
     await page.getByRole("button", { name: "Connect new account" }).click();
     const dialog = page.getByRole("dialog", { name: "Connect Notebook service" });
     await dialog.getByRole("textbox", { name: /^Token/ }).fill("good-token");
-    await dialog.getByRole("button", { name: "Validate" }).click();
-    await dialog.getByRole("button", { name: "Continue", exact: true }).click();
+    await dialog.getByRole("button", { name: /^(Add|Connect) account$/ }).click();
     const naming = page.getByRole("dialog", { name: "Name this account" });
     await naming.getByRole("textbox", { name: "Account name" }).fill(name);
     await naming.getByRole("button", { name: "Save name" }).click();

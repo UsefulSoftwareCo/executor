@@ -1,13 +1,12 @@
 diff --git a/packages/ui/src/implementation/dashboard/account-form.tsx b/packages/ui/src/implementation/dashboard/account-form.tsx
-index e21bc7b3f3..7197370e52 100644
 --- a/packages/ui/src/implementation/dashboard/account-form.tsx
 +++ b/packages/ui/src/implementation/dashboard/account-form.tsx
-@@ -425,7 +425,7 @@ function CredentialVerdict({
-             <span className="line-clamp-3 wrap-anywhere">
-               {failure ??
-                 (name === undefined ? (
--                  <>Valid credentials</>
-+                  <>Credentials could not be checked</>
-                 ) : (
-                   <>
-                     Signed in as <span className="font-medium text-foreground">{name}</span>
+@@ -140,7 +140,7 @@
+           }
+           if (exit.value === null) setVerdict({ state: "idle" });
+           else setVerdict({ state: "done", result: exit.value });
+-          if (exit.value === null || exit.value.status === "healthy") save(input);
++          if (exit.value === null) save(input);
+           else updatePending(false);
+         });
+       }}

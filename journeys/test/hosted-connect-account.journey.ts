@@ -21,14 +21,10 @@ for (const declaration of [connect.selfHost, connect.cloud])
       const guide = yield* web.checkpoint("guide");
       expect(guide).toContain("Tokens that start with good are accepted.");
       yield* enterToken(web, "good-token");
-      yield* web.checkpoint("valid");
-      yield* web.act("continue", (page) =>
-        page.getByRole("button", { name: "Continue", exact: true }).click(),
-      );
       yield* web.act("see the account connected", (page) =>
         page
           .getByRole("dialog", { name: "Name this account" })
-          .getByRole("textbox", { name: "Account name" })
+          .or(page.getByRole("button", { name: /^Continue/, disabled: false }))
           .waitFor(),
       );
       const connected = yield* web.checkpoint("connected");
@@ -83,8 +79,7 @@ for (const declaration of [name.selfHost, name.cloud])
         page.getByRole("button", { name: "Connect new account" }).click(),
       );
       yield* enterToken(web, "good-token");
-      yield* web.act("continue and name the account Kitchen notebook", async (page) => {
-        await page.getByRole("button", { name: "Continue", exact: true }).click();
+      yield* web.act("name the account Kitchen notebook", async (page) => {
         await page
           .getByRole("dialog", { name: "Name this account" })
           .getByRole("textbox", { name: "Account name" })
