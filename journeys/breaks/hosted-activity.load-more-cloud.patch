@@ -1,9 +1,9 @@
-diff --git a/apps/hosted/server/src/contracts/tool-call-log.ts b/apps/hosted/server/src/contracts/tool-call-log.ts
-index 6e7275b..33e1a84 100644
---- a/apps/hosted/server/src/contracts/tool-call-log.ts
-+++ b/apps/hosted/server/src/contracts/tool-call-log.ts
-@@ -131,7 +131,7 @@ export const ToolCallRange = Schema.Literals(["24h", "7d", "30d"]);
- export type ToolCallRange = typeof ToolCallRange.Type;
+diff --git a/packages/sdk/src/contracts/tool-call-log.ts b/packages/sdk/src/contracts/tool-call-log.ts
+index 8ed1ad173d..5a61567b11 100644
+--- a/packages/sdk/src/contracts/tool-call-log.ts
++++ b/packages/sdk/src/contracts/tool-call-log.ts
+@@ -38,7 +38,7 @@ export type ToolCallRange = typeof ToolCallRange.Type;
+ export const toolCallRetentionDays = 30;
  export const toolCallCountLimit = 10_000;
  export const toolCallFilterChoices = 200;
 -export const toolCallPage = { default: 50, maximum: 200 } as const;

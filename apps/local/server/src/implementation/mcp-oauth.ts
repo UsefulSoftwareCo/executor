@@ -13,6 +13,7 @@ import {
   singleResourceOrigin,
 } from "@executor-js/mcp-auth";
 import { makeAuthDatabase } from "@executor-js/mcp-auth/node-database";
+import { ConnectedAgent } from "@executor-js/mcp-auth/agents";
 import type { ConnectionId, ConnectionPolicy } from "@executor-js/mcp-auth/connections";
 import { localDatabase } from "./local-database.ts";
 import {
@@ -331,6 +332,10 @@ export const makeLocalMcpOAuth = <E>(
       revoke: (id: ConnectionId) =>
         connectionCall(() => auth.api.revokeMcpConnection({ body: { ...connectionOwner, id } })),
     };
+    const agents = connectionCall(() => auth.api.listMcpAgents({ body: connectionOwner })).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(ConnectedAgent))),
+      Effect.mapError(() => new LocalMcpAuthUnavailable()),
+    );
     return {
       origin,
       authenticate,
@@ -342,6 +347,7 @@ export const makeLocalMcpOAuth = <E>(
       challenge,
       invalidAddress,
       connections,
+      agents,
       agentGrants: grantExpiry((run) =>
         Effect.tryPromise({ try: () => run(auth.api), catch: (cause) => cause }),
       ),

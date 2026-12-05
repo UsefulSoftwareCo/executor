@@ -324,6 +324,7 @@ http local GET /account-connect/:connection  not a feature, document: The server
 http local GET /accounts  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http local GET /accounts/:account  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http local GET /accounts/:account/disconnect  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /activity  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http local GET /api/app-publications  publishing.publish
 http local GET /api/app-publications/published  publishing.publish
 http local GET /api/apps  apps.browse-apps
@@ -385,6 +386,8 @@ http local GET /dashboard/api/overview  accounts.browse-accounts, apps.browse-ap
 http local GET /dashboard/api/owner-migration  local.owner-migration
 http local GET /dashboard/api/scheduled-runs  approvals.scheduled-run-approvals
 http local GET /dashboard/api/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
+http local GET /dashboard/api/tool-calls  activity.tool-calls
+http local GET /dashboard/api/tool-calls/filters  activity.tool-calls
 http local GET /favicon.png  not a feature, asset: Static files of the dashboard and of app pages.
 http local GET /git/:owner/:repo/info/refs  apps.source
 http local GET /mcp/*  not a feature, internal: An app's own host refuses Executor's paths so an app page cannot reach the product's API.
@@ -872,6 +875,7 @@ web local /  apps.browse-apps, desktop.updates, local.open-dashboard, local.owne
 web local /$  not a feature, content: The page shown for an address that matches nothing.
 web local /account-connect/$connectionId  accounts.connect-from-link
 web local /accounts  accounts.browse-accounts, accounts.manage-account
+web local /activity  activity.tool-calls
 web local /api/oauth/callback  accounts.connect-oauth
 web local /app-auth  apps.app-ui
 web local /approvals  approvals.scheduled-run-approvals

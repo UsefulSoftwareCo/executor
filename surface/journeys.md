@@ -4,7 +4,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 133       | 102            | 25      | 6       |
+| `local-web`     | 138       | 107            | 25      | 6       |
 | `cloud-web`     | 215       | 128            | 82      | 5       |
 | `self-host-web` | 194       | 115            | 74      | 5       |
 | `local-api`     | 26        | 19             | 7       | 0       |
@@ -44,6 +44,11 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.manage-account/disconnect` (works): blocked: product defect: after Disconnect account, the app's Accounts tab still lists the deleted account as linked on a settled page, while the accounts API already returns none; a reload clears it (2 of 3 probe runs, 3 of 9 journey runs)
 - `accounts.manage-account/disconnect-unused` (works): journey `manage-account.disconnect-unused`
 - `accounts.manage-account/rename` (works): journey `manage-account.rename`
+- `activity.tool-calls/empty` (works): journey `local-activity.empty`
+- `activity.tool-calls/filter-local` (works): journey `local-activity.filter`
+- `activity.tool-calls/list` (works): journey `local-activity.empty`
+- `activity.tool-calls/load-more` (works): journey `local-activity.load-more`
+- `activity.tool-calls/statuses` (works): journey `local-activity.statuses`
 - `approvals.agent-approvals/approve-in-browser` (works): journey `agent-approvals.browser-approve`
 - `approvals.agent-approvals/cannot-open` (refuses): journey `agent-approvals.cannot-open`
 - `approvals.agent-approvals/decline` (works): journey `agent-approvals.browser-decline`

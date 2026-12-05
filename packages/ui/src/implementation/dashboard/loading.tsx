@@ -1,6 +1,7 @@
 import { Skeleton } from "../components/skeleton.tsx";
 import { Spinner } from "../components/spinner.tsx";
-import type { ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
+import { useHydrated } from "../hooks/hydrated.ts";
 import { useSettling } from "../hooks/settle.ts";
 import { LoadingRows } from "./context.tsx";
 import { PageFrame, PageHeader } from "./page.tsx";
@@ -264,4 +265,20 @@ export function WebhookSetupFrame({ children }: { readonly children: ReactNode }
 
 export function WebhookSetupLoading() {
   return <p className="muted">Loading webhook setup…</p>;
+}
+
+const announceAfterMs = 100;
+
+export function LoadingAnnouncement({ children }: { readonly children: string }) {
+  const hydrated = useHydrated();
+  const [said, setSaid] = useState(!hydrated);
+  useEffect(() => {
+    const timer = setTimeout(() => setSaid(true), announceAfterMs);
+    return () => clearTimeout(timer);
+  }, []);
+  return (
+    <p role="status" className="sr-only">
+      {said ? children : ""}
+    </p>
+  );
 }

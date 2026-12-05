@@ -13,6 +13,8 @@
       - /url: /accounts
     - link "Approvals":
       - /url: /approvals
+    - link "Activity":
+      - /url: /activity
   - link "Docs":
     - /url: https://executor.sh/docs/
   - link "Feedback":

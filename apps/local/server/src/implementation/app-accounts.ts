@@ -1,3 +1,4 @@
+import { recordCallDetails } from "@executor-js/sdk/tool-call-log";
 import {
   AccountChoiceUnsupported,
   AccountId,
@@ -264,6 +265,7 @@ export const linkedOperation =
       const app = yield* executor.apps.get({ app: input.app });
       const version = yield* appVersion(executor, app, input.version);
       const accounts = yield* versionAccounts(sql, executor, version);
+      yield* recordCallDetails({ version: version.version ?? undefined, accounts });
       return yield* operation({ ...input, accounts }, ...rest);
     });
 

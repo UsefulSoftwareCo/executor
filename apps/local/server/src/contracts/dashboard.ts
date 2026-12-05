@@ -19,6 +19,7 @@ import {
 } from "@executor-js/sdk/core";
 import { DashboardSchedules } from "./schedules.ts";
 import { DashboardMcpConnections } from "./mcp-connections.ts";
+import { DashboardToolCalls } from "./tool-calls.ts";
 import { AccountWebhooksActive } from "@executor-js/sdk/core";
 import { AppWebhooksActive } from "@executor-js/sdk/core";
 import {
@@ -837,5 +838,6 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
   DashboardWorkflows.middleware(DashboardAccess),
   DashboardWebhooks.middleware(DashboardAccess),
   DashboardMcpConnections.middleware(DashboardAccess),
+  DashboardToolCalls.middleware(DashboardAccess),
 );
 export const DashboardApi = dashboardApi.middleware(RequestRejection);

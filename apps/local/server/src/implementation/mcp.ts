@@ -17,7 +17,15 @@ import { Connection } from "@executor-js/mcp-auth/connections";
 import { localBearer, localRequest } from "./auth.ts";
 import type { ServerConfig } from "../contracts/config.ts";
 import { LocalMcpAuthUnavailable, LocalMcpUnauthorized, type LocalMcpOAuth } from "./mcp-oauth.ts";
-import { makeMcp, refusedMcpRequest, type McpBackend, type McpLimits } from "@executor-js/mcp";
+import {
+  CurrentMcpExecution,
+  makeMcp,
+  refusedMcpRequest,
+  type McpBackend,
+  type McpLimits,
+} from "@executor-js/mcp";
+import { recordCallDetails, type ToolCallCaller } from "@executor-js/sdk/tool-call-log";
+import type { LocalToolCallLog } from "./tool-call-log.ts";
 
 type NativeAppsOf = NonNullable<McpBackend<Error>["nativeApps"]>;
 import { annotateSkillRead, executorIntro } from "@executor-js/app-templates/executor";
@@ -26,9 +34,14 @@ import {
   eventRelayUrl,
   resolveLinkedAccounts,
   type AppId,
+  type ApprovalRequestId,
   type VersionId,
   type Executor,
+  type ToolCallResult,
   type ToolInvocationOptions,
+  type ToolKind,
+  type ToolName,
+  type ToolResumeResult,
 } from "@executor-js/sdk/core";
 import { appVersion, versionRequirementAccounts } from "./app-accounts.ts";
 import { localOwner } from "./owners.ts";
@@ -43,6 +56,10 @@ import { localAppsHostCalls } from "./apps-host.ts";
 import { SqlClient } from "effect/sql";
 import { Context, Effect, Schema } from "effect";
 import { HttpServerResponse } from "effect/http";
+
+const LoggedMcpCall = Context.Reference<boolean>("local/LoggedMcpCall", {
+  defaultValue: () => false,
+});
 
 const grantedBackend = (sql: SqlClient.SqlClient, executor: Executor, principal: string) =>
   ({
@@ -85,6 +102,7 @@ export const localMcpBackend = <G extends Error>(
   principal: string,
   current: Effect.Effect<Grant, G>,
   origin?: string,
+  log?: LocalToolCallLog,
 ): McpBackend<Error | G | GrantForbidden> => {
   const restricted = restrictMcpBackend<Error, G>(
     grantedBackend(sql, executor, principal),
@@ -113,7 +131,13 @@ export const localMcpBackend = <G extends Error>(
   ) =>
     executor.apps.get({ app: input.app }).pipe(
       Effect.flatMap((app) => appVersion(executor, app, pinned ? input.version : undefined)),
-      Effect.flatMap(accounts),
+      Effect.flatMap((version) =>
+        accounts(version).pipe(
+          Effect.tap((accounts) =>
+            recordCallDetails({ version: version.version ?? undefined, accounts }),
+          ),
+        ),
+      ),
       Effect.map((accounts) => ({ ...input, accounts })),
     );
   const local: McpBackend<Error | G | GrantForbidden> = {
@@ -136,14 +160,54 @@ export const localMcpBackend = <G extends Error>(
       resolved(input, false).pipe(Effect.flatMap((input) => restricted.callTool(input, options))),
     resolvesCallAccounts: () => Effect.succeed(true),
   };
-  return appsHostPlane(executor) === undefined
-    ? local
-    : appsHostBackend(executor, local, {
-        ...localAppsHostCalls(current),
-        ...(origin === undefined
-          ? {}
-          : { eventRelayUrl: (subscription: string) => eventRelayUrl(origin, subscription) }),
-      });
+  const caller = Effect.map(CurrentMcpExecution, (execution): ToolCallCaller => ({
+    source: "agent",
+    sourceId: principal,
+    ...(execution === undefined ? {} : { execution }),
+  }));
+  const recordCall = <E, R>(
+    input: { readonly app: AppId; readonly tool: ToolName; readonly kind?: ToolKind | undefined },
+    work: Effect.Effect<ToolCallResult, E, R>,
+  ) =>
+    Effect.gen(function* () {
+      if (log === undefined || (yield* LoggedMcpCall)) return yield* work;
+      const logged = yield* log.call(
+        yield* caller,
+        input,
+        work.pipe(Effect.provideService(LoggedMcpCall, true)),
+      );
+      return yield* logged.exit;
+    });
+  const recordResume = <E, R>(
+    requestId: ApprovalRequestId,
+    work: Effect.Effect<ToolResumeResult, E, R>,
+  ) =>
+    Effect.gen(function* () {
+      if (log === undefined || (yield* LoggedMcpCall)) return yield* work;
+      const logged = yield* log.resume(
+        requestId,
+        work.pipe(Effect.provideService(LoggedMcpCall, true)),
+      );
+      return yield* logged.exit;
+    });
+  const served =
+    appsHostPlane(executor) === undefined
+      ? local
+      : appsHostBackend(executor, local, {
+          ...localAppsHostCalls(current),
+          recordCall,
+          recordResume,
+          ...(origin === undefined
+            ? {}
+            : { eventRelayUrl: (subscription: string) => eventRelayUrl(origin, subscription) }),
+        });
+  if (log === undefined) return served;
+  return {
+    ...served,
+    callTool: (input, options) => recordCall(input, served.callTool(input, options)),
+    resumeInvocation: (request, response, options) =>
+      recordResume(request.requestId, served.resumeInvocation(request, response, options)),
+  };
 };
 
 export const localMcp = (
@@ -153,6 +217,7 @@ export const localMcp = (
   config: ServerConfig,
   oauth: LocalMcpOAuth,
   appsPlatform: boolean,
+  logFor: (grant: string) => Effect.Effect<LocalToolCallLog>,
 ) =>
   Effect.gen(function* () {
     const RequestBackend = Context.Reference<McpBackend<Error>>("local/McpBackend", {
@@ -333,7 +398,14 @@ export const localMcp = (
         address,
       );
       const grant = yield* current;
-      const backend = localMcpBackend(sql, executor, grant.id, Effect.succeed(grant), oauth.origin);
+      const backend = localMcpBackend(
+        sql,
+        executor,
+        grant.id,
+        Effect.succeed(grant),
+        oauth.origin,
+        yield* logFor(grant.id),
+      );
       return yield* host.http.pipe(
         appsPlatform ? withRequestLookups : (effect) => effect,
         Effect.provideService(RequestBackend, backend),

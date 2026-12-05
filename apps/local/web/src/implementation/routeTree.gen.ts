@@ -12,6 +12,7 @@ import { Route as rootRouteImport } from './routes/__root'
 import { Route as DashboardRouteImport } from './routes/_dashboard'
 import { Route as AppAuthRouteImport } from './routes/app-auth'
 import { Route as DashboardInventoryRouteImport } from './routes/_dashboard._inventory'
+import { Route as DashboardActivityRouteImport } from './routes/_dashboard.activity'
 import { Route as DashboardConnectionsRouteImport } from './routes/_dashboard.connections'
 import { Route as AccountConnectConnectionIdRouteImport } from './routes/account-connect.$connectionId'
 import { Route as McpAuthorizeRouteImport } from './routes/mcp.authorize'
@@ -41,6 +42,11 @@ const AppAuthRoute = AppAuthRouteImport.update({
 } as any)
 const DashboardInventoryRoute = DashboardInventoryRouteImport.update({
   id: '/_inventory',
+  getParentRoute: () => DashboardRoute,
+} as any)
+const DashboardActivityRoute = DashboardActivityRouteImport.update({
+  id: '/activity',
+  path: '/activity',
   getParentRoute: () => DashboardRoute,
 } as any)
 const DashboardConnectionsRoute = DashboardConnectionsRouteImport.update({
@@ -142,6 +148,7 @@ const DashboardInventoryAppsAppIdSetupRoute =
 export interface FileRoutesByFullPath {
   '/': typeof DashboardInventoryIndexRoute
   '/app-auth': typeof AppAuthRoute
+  '/activity': typeof DashboardActivityRoute
   '/connections': typeof DashboardConnectionsRoute
   '/account-connect/$connectionId': typeof AccountConnectConnectionIdRoute
   '/mcp/authorize': typeof McpAuthorizeRoute
@@ -162,6 +169,7 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof DashboardInventoryIndexRoute
   '/app-auth': typeof AppAuthRoute
+  '/activity': typeof DashboardActivityRoute
   '/connections': typeof DashboardConnectionsRoute
   '/account-connect/$connectionId': typeof AccountConnectConnectionIdRoute
   '/mcp/authorize': typeof McpAuthorizeRoute
@@ -184,6 +192,7 @@ export interface FileRoutesById {
   '/_dashboard': typeof DashboardRouteWithChildren
   '/app-auth': typeof AppAuthRoute
   '/_dashboard/_inventory': typeof DashboardInventoryRouteWithChildren
+  '/_dashboard/activity': typeof DashboardActivityRoute
   '/_dashboard/connections': typeof DashboardConnectionsRoute
   '/account-connect/$connectionId': typeof AccountConnectConnectionIdRoute
   '/mcp/authorize': typeof McpAuthorizeRoute
@@ -207,6 +216,7 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/app-auth'
+    | '/activity'
     | '/connections'
     | '/account-connect/$connectionId'
     | '/mcp/authorize'
@@ -227,6 +237,7 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/app-auth'
+    | '/activity'
     | '/connections'
     | '/account-connect/$connectionId'
     | '/mcp/authorize'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/_dashboard'
     | '/app-auth'
     | '/_dashboard/_inventory'
+    | '/_dashboard/activity'
     | '/_dashboard/connections'
     | '/account-connect/$connectionId'
     | '/mcp/authorize'
@@ -296,6 +308,13 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof DashboardInventoryRouteImport
+      parentRoute: typeof DashboardRoute
+    }
+    '/_dashboard/activity': {
+      id: '/_dashboard/activity'
+      path: '/activity'
+      fullPath: '/activity'
+      preLoaderRoute: typeof DashboardActivityRouteImport
       parentRoute: typeof DashboardRoute
     }
     '/_dashboard/connections': {
@@ -451,6 +470,7 @@ const DashboardInventoryRouteWithChildren =
 
 interface DashboardRouteChildren {
   DashboardInventoryRoute: typeof DashboardInventoryRouteWithChildren
+  DashboardActivityRoute: typeof DashboardActivityRoute
   DashboardConnectionsRoute: typeof DashboardConnectionsRoute
   DashboardApprovalsRunIdRoute: typeof DashboardApprovalsRunIdRoute
   DashboardConnectionsConnectionIdRoute: typeof DashboardConnectionsConnectionIdRoute
@@ -460,6 +480,7 @@ interface DashboardRouteChildren {
 
 const DashboardRouteChildren: DashboardRouteChildren = {
   DashboardInventoryRoute: DashboardInventoryRouteWithChildren,
+  DashboardActivityRoute: DashboardActivityRoute,
   DashboardConnectionsRoute: DashboardConnectionsRoute,
   DashboardApprovalsRunIdRoute: DashboardApprovalsRunIdRoute,
   DashboardConnectionsConnectionIdRoute: DashboardConnectionsConnectionIdRoute,

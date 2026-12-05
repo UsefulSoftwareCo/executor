@@ -1,5 +1,5 @@
-# Every HTTP route the local server serves to requests for its product host: 237 routes,
-# 200 of them typed endpoints described in the API group file of the same name.
+# Every HTTP route the local server serves to requests for its product host: 240 routes,
+# 202 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
 # and each GET, HEAD or any-method route also got one request as each of these callers: API key, dashboard session.
@@ -123,6 +123,11 @@ GET /accounts/:account/disconnect  anonymous: admitted 200
 GET /accounts/:account/disconnect  dashboard session: admitted 200
 GET /accounts/:account/disconnect  raw router handler
 GET /accounts/:account/disconnect  router middleware layers 0
+GET /activity  API key: admitted 200
+GET /activity  anonymous: admitted 200
+GET /activity  dashboard session: admitted 200
+GET /activity  raw router handler
+GET /activity  router middleware layers 0
 GET /api/app-publications  API key: admitted 200
 GET /api/app-publications  anonymous: rejected 401 DashboardUnauthorized
 GET /api/app-publications  dashboard session: admitted 200
@@ -418,6 +423,16 @@ GET /dashboard/api/scheduled-runs/:run/approval  anonymous: rejected 401 Dashboa
 GET /dashboard/api/scheduled-runs/:run/approval  dashboard session: admitted 200
 GET /dashboard/api/scheduled-runs/:run/approval  endpoint schedules.approval
 GET /dashboard/api/scheduled-runs/:run/approval  router middleware layers 1
+GET /dashboard/api/tool-calls  API key: admitted 200
+GET /dashboard/api/tool-calls  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/tool-calls  dashboard session: admitted 200
+GET /dashboard/api/tool-calls  endpoint toolCalls.list
+GET /dashboard/api/tool-calls  router middleware layers 1
+GET /dashboard/api/tool-calls/filters  API key: admitted 200
+GET /dashboard/api/tool-calls/filters  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/tool-calls/filters  dashboard session: admitted 200
+GET /dashboard/api/tool-calls/filters  endpoint toolCalls.filters
+GET /dashboard/api/tool-calls/filters  router middleware layers 1
 GET /favicon.png  API key: admitted
 GET /favicon.png  anonymous: admitted
 GET /favicon.png  dashboard session: admitted

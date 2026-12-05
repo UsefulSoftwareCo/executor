@@ -1,12 +1,29 @@
 import type { Feature } from "../../contracts/feature.ts";
-import { hosted, hostedApi, orgApi, orgRoute } from "../../implementation/build.ts";
+import {
+  hosted,
+  hostedApi,
+  http,
+  orgApi,
+  orgRoute,
+  reach,
+  route,
+} from "../../implementation/build.ts";
 
 export const feature: Feature = {
   id: "activity.tool-calls",
   title: "Activity",
   summary:
-    "Look through the organization's tool calls: who made them, through which agent and app, and how each ended.",
+    "Look through the tool calls made through Executor: who made them, through which agent and app, and how each ended.",
   reaches: [
+    reach(
+      "local-web",
+      ["Sidebar", "Activity", "Filters"],
+      [
+        route("/activity"),
+        http("GET", "/dashboard/api/tool-calls"),
+        http("GET", "/dashboard/api/tool-calls/filters"),
+      ],
+    ),
     ...hosted(
       ["Sidebar", "Activity", "Filters"],
       [orgRoute("/activity"), orgApi("GET", "/tool-calls"), orgApi("GET", "/tool-calls/filters")],
@@ -23,7 +40,7 @@ export const feature: Feature = {
       observed:
         "Activity lists tool calls with the tool, app, who called it, when it started, how long it took, and its status.",
       proof: "A call made by an agent appears at the top with status Succeeded or Failed.",
-      surfaces: ["cloud-web", "self-host-web"],
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
       id: "filter",
@@ -34,11 +51,19 @@ export const feature: Feature = {
       surfaces: ["cloud-web", "self-host-web"],
     },
     {
+      id: "filter-local",
+      outcome: "works",
+      observed:
+        "On Local, filters by App, Status, Agent, Connection and Time range narrow the list; Clear filters restores it. Local has one person, so there is no Member filter.",
+      proof: "Every listed call matches the chosen filters.",
+      surfaces: ["local-web"],
+    },
+    {
       id: "statuses",
       outcome: "works",
       observed: "Each call shows Succeeded, Failed, Needs approval, Denied or Expired.",
       proof: "A declined approval appears as Denied.",
-      surfaces: ["cloud-web", "self-host-web"],
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
       id: "find-by-reference",
@@ -53,14 +78,14 @@ export const feature: Feature = {
       outcome: "works",
       observed: "Load more tool calls adds older calls to the list.",
       proof: "No call repeats after loading more.",
-      surfaces: ["cloud-web", "self-host-web"],
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
       id: "empty",
       outcome: "works",
       observed: "With no calls yet, the page offers Connect an agent.",
       proof: "The first agent call replaces the empty state.",
-      surfaces: ["cloud-web", "self-host-web"],
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
       id: "api-list",

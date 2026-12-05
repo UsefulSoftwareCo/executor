@@ -1,13 +1,13 @@
-diff --git a/apps/hosted/web/src/implementation/pages/activity.tsx b/apps/hosted/web/src/implementation/pages/activity.tsx
-index 00c46d7..bc37678 100644
---- a/apps/hosted/web/src/implementation/pages/activity.tsx
-+++ b/apps/hosted/web/src/implementation/pages/activity.tsx
-@@ -1074,7 +1074,7 @@ function EmptyRange({
- function FirstVisit({ admin, slug }: { readonly admin: boolean; readonly slug: string }) {
+diff --git a/packages/ui/src/implementation/dashboard/activity.tsx b/packages/ui/src/implementation/dashboard/activity.tsx
+index 83ba1653b3..7026722560 100644
+--- a/packages/ui/src/implementation/dashboard/activity.tsx
++++ b/packages/ui/src/implementation/dashboard/activity.tsx
+@@ -1159,7 +1159,7 @@ function FirstVisit({
+   readonly connect: ReactNode;
+ }) {
    return (
-     <EmptyState
--      title="No tool calls yet"
-+      title="Loading tool calls"
-       action={
-         <Button asChild variant="outline" size="sm">
-           <Link to="/org/$organizationSlug/connect" params={{ organizationSlug: slug }}>
+-    <EmptyState title="No tool calls yet" action={connect}>
++    <EmptyState title="Loading tool calls" action={connect}>
+       {people.kind === "organization" && people.everyone
+         ? "When people or their agents call an app's tools through Executor, each call is listed here."
+         : "When you or your agents call an app's tools through Executor, each call is listed here."}

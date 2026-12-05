@@ -236,6 +236,7 @@ export const unclaimedEntrypoints: ReadonlyArray<Unclaimed> = [
     "GET /accounts",
     "GET /accounts/:account",
     "GET /accounts/:account/disconnect",
+    "GET /activity",
     "GET /approvals",
     "GET /approvals/:run",
     "GET /apps",

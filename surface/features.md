@@ -19,8 +19,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 357
-- features on `local-web`: 35
+- behaviors: 358
+- features on `local-web`: 36
 - features on `cloud-web`: 54
 - features on `self-host-web`: 49
 - features on `local-api`: 26
@@ -31,12 +31,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - features on `mcp`: 6
 - features on `docs`: 1
 - features on `marketing`: 2
-- claimed local web routes: 17
+- claimed local web routes: 18
 - claimed Cloud web routes: 36
 - claimed self-host web routes: 32
 - claimed docs routes: 2
 - claimed marketing routes: 6
-- claimed local HTTP endpoints: 212
+- claimed local HTTP endpoints: 214
 - claimed Cloud HTTP endpoints: 182
 - claimed self-host HTTP endpoints: 143
 - claimed CLI commands: 38
@@ -432,8 +432,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## activity.tool-calls
 
 - title: Activity
-- summary: Look through the organization's tool calls: who made them, through which agent and app, and how each ended.
-- surfaces: `cloud-web`, `self-host-web`, `cloud-api`, `self-host-api`
+- summary: Look through the tool calls made through Executor: who made them, through which agent and app, and how each ended.
+- surfaces: `local-web`, `cloud-web`, `self-host-web`, `cloud-api`, `self-host-api`
+- reach `local-web` 1: Sidebar › Activity › Filters
+- reach `local-web` 1 web-route: `/activity`
+- reach `local-web` 1 http: `GET /dashboard/api/tool-calls`
+- reach `local-web` 1 http: `GET /dashboard/api/tool-calls/filters`
 - reach `cloud-web` 1: Sidebar › Activity › Filters
 - reach `cloud-web` 1 web-route: `/org/$organizationSlug/activity`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/tool-calls`
@@ -450,22 +454,25 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `self-host-api` 1 http: `GET /api/organizations/:organization/tool-calls/filters`
 - behavior `list` works: Activity lists tool calls with the tool, app, who called it, when it started, how long it took, and its status.
 - behavior `list` proof: A call made by an agent appears at the top with status Succeeded or Failed.
-- behavior `list` only on: `cloud-web`, `self-host-web`
+- behavior `list` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `filter` works: Filters by Member, App, Status, Agent, Connection and Time range narrow the list; Clear filters restores it.
 - behavior `filter` proof: Every listed call matches the chosen filters.
 - behavior `filter` only on: `cloud-web`, `self-host-web`
+- behavior `filter-local` works: On Local, filters by App, Status, Agent, Connection and Time range narrow the list; Clear filters restores it. Local has one person, so there is no Member filter.
+- behavior `filter-local` proof: Every listed call matches the chosen filters.
+- behavior `filter-local` only on: `local-web`
 - behavior `statuses` works: Each call shows Succeeded, Failed, Needs approval, Denied or Expired.
 - behavior `statuses` proof: A declined approval appears as Denied.
-- behavior `statuses` only on: `cloud-web`, `self-host-web`
+- behavior `statuses` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `find-by-reference` works: Searching for a call reference from the tool runner shows that call; filters do not apply to a reference.
 - behavior `find-by-reference` proof: The call shown has the copied reference.
 - behavior `find-by-reference` only on: `cloud-web`, `self-host-web`
 - behavior `load-more` works: Load more tool calls adds older calls to the list.
 - behavior `load-more` proof: No call repeats after loading more.
-- behavior `load-more` only on: `cloud-web`, `self-host-web`
+- behavior `load-more` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `empty` works: With no calls yet, the page offers Connect an agent.
 - behavior `empty` proof: The first agent call replaces the empty state.
-- behavior `empty` only on: `cloud-web`, `self-host-web`
+- behavior `empty` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `api-list` works: With a token, the organization's tool calls are listed the same way the Activity page lists them.
 - behavior `api-list` proof: A call made over MCP appears in the list.
 - behavior `api-list` only on: `cloud-api`, `self-host-api`

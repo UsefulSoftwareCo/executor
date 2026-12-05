@@ -1,13 +1,13 @@
 diff --git a/apps/hosted/web/src/contracts/tool-calls.ts b/apps/hosted/web/src/contracts/tool-calls.ts
-index 16c9db6..811509e 100644
+index 5a5867917f..29f173c6b5 100644
 --- a/apps/hosted/web/src/contracts/tool-calls.ts
 +++ b/apps/hosted/web/src/contracts/tool-calls.ts
-@@ -94,7 +94,7 @@ export const toolCallPageKey = (
-     organization,
-     range: search.range ?? defaultToolCallRange,
-     member: search.member,
--    app: search.app,
+@@ -28,7 +28,7 @@ export const toolCallPageAtom = Atom.family((key: ToolCallPageKey) => {
+   const query: ToolCallQuery = {
+     range: key.range,
+     member: key.member,
+-    app: key.app,
 +    app: undefined,
-     status: search.status,
-     agent: search.agent,
-     connection: search.connection,
+     status: key.status,
+     agent: key.agent,
+     connection: key.connection,

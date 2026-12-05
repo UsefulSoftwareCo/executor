@@ -17,6 +17,13 @@ import {
   deliverEvents,
 } from "@executor-js/sdk/scheduling";
 import { localScheduleHandlers } from "./schedules.ts";
+import {
+  localToolCallHandlers,
+  localToolCallLog,
+  localToolCallReads,
+  oauthAgentIcons,
+  oauthAgentLookup,
+} from "./tool-call-log.ts";
 import { localMcpApproval } from "./mcp-approvals.ts";
 import { makeLocalMcpOAuth, type LocalMcpOAuth } from "./mcp-oauth.ts";
 import { localEventAuthority } from "./events.ts";
@@ -410,7 +417,27 @@ export const localApi = (
       );
       yield* Deferred.succeed(grants, oauth);
       yield* Effect.forkScoped(deliverEvents(executor));
-      const mcp = yield* localMcp(sql, observed("mcp"), config.mcp, config, oauth, appsPlatform);
+      const toolCallLog = localToolCallLog(sql, () => Effect.succeed(undefined));
+      const agentLookup = oauthAgentLookup(oauth);
+      const agentToolCallLog = (grant: string) =>
+        Effect.map(Effect.cached(agentLookup(grant)), (agent) =>
+          localToolCallLog(sql, () => agent),
+        );
+      yield* Effect.forkScoped(
+        toolCallLog.prune.pipe(
+          Effect.catch(() => Effect.logWarning("Tool call log pruning failed")),
+          Effect.repeat(Schedule.spaced("1 day")),
+        ),
+      );
+      const mcp = yield* localMcp(
+        sql,
+        observed("mcp"),
+        config.mcp,
+        config,
+        oauth,
+        appsPlatform,
+        agentToolCallLog,
+      );
       const api = observed("api");
       const linked = linkedOperation(sql, api);
       const programmatic = Layer.mergeAll(
@@ -428,7 +455,14 @@ export const localApi = (
                 list: linked(api.tools.list),
                 index: linked(api.tools.index),
                 get: linked(api.tools.get),
-                call: linked(api.tools.call),
+                call: (input, options) =>
+                  toolCallLog
+                    .call({ source: "api-key" }, input, linked(api.tools.call)(input, options))
+                    .pipe(Effect.flatMap(({ exit }) => exit)),
+                resume: (input, options) =>
+                  toolCallLog
+                    .resume(input.requestId, api.tools.resume(input, options))
+                    .pipe(Effect.flatMap(({ exit }) => exit)),
               },
               skills: annotatedSkillReads(localSkills(sql, api)),
               appData: {
@@ -586,6 +620,7 @@ export const localApi = (
           managedAccount: managed.account,
           ownerMigration: Ref.get(ownerMigration),
           wakeWebhookSources,
+          toolCallLog,
           ...(newFormat === undefined
             ? {}
             : { appsHost: { facts: newFormat.facts, setup: newFormat.setup } }),
@@ -674,6 +709,9 @@ export const localApi = (
           Layer.provide(localScheduleHandlers(shown(executor), sql, config, auth)),
           Layer.provide(localAppBrowserHandlers(shown(executor), sql)),
           Layer.provide(localMcpConnectionHandlers(executor, sql, oauth)),
+          Layer.provide(
+            localToolCallHandlers(localToolCallReads(sql, executor, oauthAgentIcons(oauth))),
+          ),
           Layer.provide(dashboardApi.access),
           HttpRouter.provideRequest(localSourceFormatter),
         ),
@@ -689,6 +727,7 @@ export const localApi = (
         HttpRouter.add("GET", "/apps/:app/delete", web.document),
         HttpRouter.add("GET", "/connections", web.document),
         HttpRouter.add("GET", "/connections/:connection", web.document),
+        HttpRouter.add("GET", "/activity", web.document),
         HttpRouter.add("GET", "/approvals", web.document),
         HttpRouter.add("GET", "/approvals/:run", web.document),
         HttpRouter.add("GET", "/account-connect/:connection", web.document),

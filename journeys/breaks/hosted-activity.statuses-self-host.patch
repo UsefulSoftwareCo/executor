@@ -1,8 +1,8 @@
-diff --git a/apps/hosted/web/src/implementation/pages/activity.tsx b/apps/hosted/web/src/implementation/pages/activity.tsx
-index 00c46d7..ba167b5 100644
---- a/apps/hosted/web/src/implementation/pages/activity.tsx
-+++ b/apps/hosted/web/src/implementation/pages/activity.tsx
-@@ -189,7 +189,7 @@ const statuses: Record<
+diff --git a/packages/ui/src/implementation/dashboard/activity.tsx b/packages/ui/src/implementation/dashboard/activity.tsx
+index 83ba1653b3..7a380300e1 100644
+--- a/packages/ui/src/implementation/dashboard/activity.tsx
++++ b/packages/ui/src/implementation/dashboard/activity.tsx
+@@ -274,7 +274,7 @@ const statuses: Record<
      ink: "text-amber-600 dark:text-amber-400",
    },
    denied: {

@@ -635,6 +635,52 @@ executor public.local_app_account_links  index local_app_account_links_account: 
 executor public.local_app_account_links  index local_app_account_links_app: CREATE UNIQUE INDEX local_app_account_links_app ON public.local_app_account_links USING btree (app, requirement, account) WHERE (subject IS NULL)
 executor public.local_app_account_links  index local_app_account_links_user: CREATE UNIQUE INDEX local_app_account_links_user ON public.local_app_account_links USING btree (app, subject, requirement, account) WHERE (subject IS NOT NULL)
 executor public.local_app_account_links  table
+executor public.local_tool_call_accounts  column account_id: text not null
+executor public.local_tool_call_accounts  column account_name: text not null
+executor public.local_tool_call_accounts  column call_id: text not null
+executor public.local_tool_call_accounts  constraint local_tool_call_accounts_account_id_not_null: NOT NULL account_id
+executor public.local_tool_call_accounts  constraint local_tool_call_accounts_account_name_not_null: NOT NULL account_name
+executor public.local_tool_call_accounts  constraint local_tool_call_accounts_call_id_fkey: FOREIGN KEY (call_id) REFERENCES local_tool_calls(id) ON DELETE CASCADE
+executor public.local_tool_call_accounts  constraint local_tool_call_accounts_call_id_not_null: NOT NULL call_id
+executor public.local_tool_call_accounts  constraint local_tool_call_accounts_pkey: PRIMARY KEY (call_id, account_id)
+executor public.local_tool_call_accounts  index local_tool_call_accounts_pkey: CREATE UNIQUE INDEX local_tool_call_accounts_pkey ON public.local_tool_call_accounts USING btree (call_id, account_id)
+executor public.local_tool_call_accounts  table
+executor public.local_tool_calls  column app_id: text not null
+executor public.local_tool_calls  column app_name: text not null
+executor public.local_tool_calls  column approval_expires_at: timestamp with time zone
+executor public.local_tool_calls  column approval_id: text
+executor public.local_tool_calls  column connection_id: text
+executor public.local_tool_calls  column connection_name: text
+executor public.local_tool_calls  column decided_at: timestamp with time zone
+executor public.local_tool_calls  column duration_ms: integer
+executor public.local_tool_calls  column error_type: text
+executor public.local_tool_calls  column id: text not null
+executor public.local_tool_calls  column kind: text
+executor public.local_tool_calls  column run_id: text
+executor public.local_tool_calls  column source: text not null
+executor public.local_tool_calls  column source_id: text
+executor public.local_tool_calls  column source_name: text
+executor public.local_tool_calls  column started_at: timestamp with time zone not null
+executor public.local_tool_calls  column status: text not null
+executor public.local_tool_calls  column status_code: integer
+executor public.local_tool_calls  column tool: text
+executor public.local_tool_calls  column trace_id: text
+executor public.local_tool_calls  column version_id: text
+executor public.local_tool_calls  constraint local_tool_calls_app_id_not_null: NOT NULL app_id
+executor public.local_tool_calls  constraint local_tool_calls_app_name_not_null: NOT NULL app_name
+executor public.local_tool_calls  constraint local_tool_calls_check: CHECK (((approval_id IS NULL) = (approval_expires_at IS NULL)))
+executor public.local_tool_calls  constraint local_tool_calls_id_not_null: NOT NULL id
+executor public.local_tool_calls  constraint local_tool_calls_kind_check: CHECK ((kind = ANY (ARRAY['query'::text, 'mutation'::text])))
+executor public.local_tool_calls  constraint local_tool_calls_pkey: PRIMARY KEY (id)
+executor public.local_tool_calls  constraint local_tool_calls_source_check: CHECK ((source = ANY (ARRAY['agent'::text, 'api-key'::text, 'dashboard'::text, 'schedule'::text, 'webhook'::text, 'workflow'::text])))
+executor public.local_tool_calls  constraint local_tool_calls_source_not_null: NOT NULL source
+executor public.local_tool_calls  constraint local_tool_calls_started_at_not_null: NOT NULL started_at
+executor public.local_tool_calls  constraint local_tool_calls_status_check: CHECK ((status = ANY (ARRAY['awaiting-approval'::text, 'succeeded'::text, 'failed'::text, 'denied'::text, 'expired'::text])))
+executor public.local_tool_calls  constraint local_tool_calls_status_not_null: NOT NULL status
+executor public.local_tool_calls  index local_tool_calls_approval: CREATE INDEX local_tool_calls_approval ON public.local_tool_calls USING btree (approval_id) WHERE (approval_id IS NOT NULL)
+executor public.local_tool_calls  index local_tool_calls_pkey: CREATE UNIQUE INDEX local_tool_calls_pkey ON public.local_tool_calls USING btree (id)
+executor public.local_tool_calls  index local_tool_calls_started: CREATE INDEX local_tool_calls_started ON public.local_tool_calls USING btree (started_at DESC, id DESC)
+executor public.local_tool_calls  table
 executor public.private_executor_settings  column key: character varying(255) not null
 executor public.private_executor_settings  column value: text not null
 executor public.private_executor_settings  constraint private_executor_settings_key_not_null: NOT NULL key
