@@ -33,12 +33,7 @@ import {
   type FacetInvocation,
 } from "@executor-js/app-data/cloudflare";
 import { reachableModules, workerModules } from "@executor-js/app-data/worker-bundle";
-import {
-  CacheCommand,
-  CacheError,
-  CacheReply,
-  type CacheTransport,
-} from "@executor-js/app-cache/contracts";
+import { CacheCommand, CacheError, type CacheTransport } from "@executor-js/app-cache/contracts";
 import { holdLeases } from "@executor-js/app-cache";
 import { discardsEvaluated } from "@executor-js/app-cache/changes";
 import {
@@ -52,8 +47,7 @@ import type { StartedPart } from "../contracts/runtime.ts";
 import { appCacheNamespace, type HostApiCheck } from "../contracts/host-api.ts";
 import { appProtocol, type AppProtocol } from "./app-protocols.ts";
 import {
-  cacheAcquireHint,
-  prefetchedAcquire,
+  makePrefetchSession,
   type CachePrefetchEntry,
   type CachePrefetchHint,
 } from "../contracts/cache-prefetch.ts";
@@ -135,6 +129,59 @@ const writeOperations: ReadonlySet<HostRequest["operation"]> = new Set([
   "webhook-handle",
   "webhook-unregister",
 ]);
+const TrustedJson = Schema.declare((value: unknown): value is Schema.Json => value !== undefined, {
+  toJsonSchema: () => ({}),
+});
+const FastCacheReply = Schema.Union([
+  Schema.Struct({ ok: Schema.Literal(true), value: TrustedJson }),
+  Schema.Struct({ ok: Schema.Literal(false), error: CacheError }),
+]);
+
+const isJsonValue = (value: unknown, seen?: Set<object>): value is Schema.Json => {
+  if (value === null) return true;
+  const kind = typeof value;
+  if (kind === "string" || kind === "boolean") return true;
+  if (kind === "number") return Number.isFinite(value);
+  if (kind !== "object") return false;
+  const target = value as object;
+  const active = seen ?? new Set<object>();
+  if (active.has(target)) return false;
+  active.add(target);
+  if (Array.isArray(target)) {
+    for (let i = 0; i < target.length; i++) {
+      if (!isJsonValue(target[i], active)) {
+        active.delete(target);
+        return false;
+      }
+    }
+    active.delete(target);
+    return true;
+  }
+  const proto = Object.getPrototypeOf(target);
+  if (proto !== Object.prototype && proto !== null) {
+    active.delete(target);
+    return false;
+  }
+  for (const key in target) {
+    if (
+      Object.prototype.hasOwnProperty.call(target, key) &&
+      !isJsonValue((target as Record<string, unknown>)[key], active)
+    ) {
+      active.delete(target);
+      return false;
+    }
+  }
+  active.delete(target);
+  return true;
+};
+
+const isJsonRecord = (value: unknown): value is Record<string, Schema.Json> => {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const proto = Object.getPrototypeOf(value);
+  if (proto !== Object.prototype && proto !== null) return false;
+  return isJsonValue(value);
+};
+
 const compatibilityDate = "2026-07-30";
 const releaseLimit = "35 seconds";
 
@@ -679,7 +726,9 @@ export const makeAppRunner = (host: AppRunnerHost) => {
           Effect.onInterrupt(() => target.cancel(id).pipe(Effect.catchCause(() => Effect.void))),
         );
       const value = yield* protocol.response(command, result.value).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Record(Schema.String, Schema.Json))),
+        Effect.flatMap((response) =>
+          isJsonRecord(response) ? Effect.succeed(response) : failed("invalid-reply"),
+        ),
         Effect.catch(() => failed("invalid-reply")),
       );
       return {
@@ -779,47 +828,26 @@ export const makeAppRunner = (host: AppRunnerHost) => {
             }),
           );
         let cacheChanged = false;
-        let firstAcquire = true;
         const namespace = appCacheNamespace(invocation.build, invocation.hostApi);
+        const prefetchSession = makePrefetchSession(capabilities.prefetch, namespace);
         const store =
           (lanes: Semaphore.Semaphore): CacheTransport =>
-          (command) => {
-            const canUsePrefetch = firstAcquire;
-            firstAcquire = false;
-            if (canUsePrefetch && command.operation === "acquire") {
-              const prefetched = capabilities.prefetch;
-              if (prefetched !== undefined && prefetched.namespace === namespace) {
-                return Clock.currentTimeMillis.pipe(
-                  Effect.flatMap((now) => {
-                    const hit = prefetchedAcquire(prefetched, command, now);
-                    if (hit !== undefined) return Effect.succeed(hit);
-                    const hint = cacheAcquireHint(command);
-                    if (hint !== undefined) capabilities.onCacheAcquireHint?.(hint);
-                    return lanes
-                      .withPermits(1)(data.cache(namespace, command))
-                      .pipe(
-                        Effect.flatMap(Schema.decodeUnknownEffect(CacheReply)),
-                        Effect.mapError(() => new CacheError({ reason: "storage" })),
-                        Effect.flatMap((reply) =>
-                          reply.ok ? Effect.succeed(reply.value) : Effect.fail(reply.error),
-                        ),
-                      );
-                  }),
-                );
-              }
-              const hint = cacheAcquireHint(command);
-              if (hint !== undefined) capabilities.onCacheAcquireHint?.(hint);
-            }
-            return lanes
-              .withPermits(1)(data.cache(namespace, command))
-              .pipe(
-                Effect.flatMap(Schema.decodeUnknownEffect(CacheReply)),
-                Effect.mapError(() => new CacheError({ reason: "storage" })),
-                Effect.flatMap((reply) =>
-                  reply.ok ? Effect.succeed(reply.value) : Effect.fail(reply.error),
-                ),
-              );
-          };
+          (command) =>
+            Clock.currentTimeMillis.pipe(
+              Effect.flatMap((now) => {
+                const hit = prefetchSession.tryServe(command, now);
+                if (hit !== undefined) return Effect.succeed(hit);
+                return lanes
+                  .withPermits(1)(data.cache(namespace, command))
+                  .pipe(
+                    Effect.flatMap(Schema.decodeUnknownEffect(FastCacheReply)),
+                    Effect.mapError(() => new CacheError({ reason: "storage" })),
+                    Effect.flatMap((reply) =>
+                      reply.ok ? Effect.succeed(reply.value) : Effect.fail(reply.error),
+                    ),
+                  );
+              }),
+            );
         const cache = Effect.suspend(() =>
           holdLeases(store(Semaphore.makeUnsafe(cacheLanes))),
         ).pipe(
@@ -838,7 +866,7 @@ export const makeAppRunner = (host: AppRunnerHost) => {
                     onSuccess: (value) => ({ ok: true as const, value }),
                     onFailure: (error) => ({ ok: false as const, error }),
                   }),
-                  Effect.flatMap(Schema.encodeEffect(CacheReply)),
+                  Effect.flatMap(Schema.encodeEffect(FastCacheReply)),
                 ),
               ),
             close: leases.close,
@@ -871,6 +899,12 @@ export const makeAppRunner = (host: AppRunnerHost) => {
             started(part);
             if (part === "app") wakeSupervisor("app");
           }),
+          Effect.ensuring(
+            Effect.sync(() => {
+              const hint = prefetchSession.hintToEmit();
+              if (hint !== undefined) capabilities.onCacheAcquireHint?.(hint);
+            }),
+          ),
         );
         const result = yield* protocol.response(invocation.command, reply);
         return cacheChanged &&

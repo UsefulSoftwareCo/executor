@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If executionResultContent clones objects unconditionally instead of copy-on-write, plain results lose referential identity."
+}

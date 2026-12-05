@@ -925,6 +925,7 @@ export const makeTools = (
             refreshStale: false,
             followChanges: false,
             resolved: context,
+            authorized: true,
           })
           .pipe(
             Effect.map((listing) => listing.items.find((tool) => tool.name === name)),
@@ -1450,12 +1451,14 @@ export const makeTools = (
         const parsed = yield* Schema.decodeUnknownEffect(ToolInputs.call)(input).pipe(
           Effect.mapError(() => new RequestInvalid()),
         );
-        const args = yield* Schema.encodeEffect(Schema.fromJsonString(Json))(
-          parsed.input === undefined ? {} : parsed.input,
-        ).pipe(
-          Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Json))),
-          Effect.mapError(() => new RequestInvalid()),
-        );
+        const args = yield* Effect.try({
+          try: () => {
+            const raw = JSON.stringify(parsed.input === undefined ? {} : parsed.input);
+            if (raw === undefined) throw new Error("non-json");
+            return JSON.parse(raw) as Json;
+          },
+          catch: () => new RequestInvalid(),
+        });
         const hintKey = cacheHintKey(parsed.app, parsed.accounts, parsed.tool);
         const hintBook = yield* CacheHintBook;
         const prefetcher = yield* CachePrefetcher;

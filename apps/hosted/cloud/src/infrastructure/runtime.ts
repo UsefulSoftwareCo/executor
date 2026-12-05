@@ -2,6 +2,7 @@ import { traceHeaders } from "@executor-js/telemetry";
 import {
   BlobStoreError,
   BuildId,
+  PrefetchedCacheEntry,
   type CachePrefetchEntry,
   type CachePrefetcherShape,
   RuntimeBuildFailed,
@@ -24,7 +25,6 @@ import { HostRequirementsError, DeclaredRequirements, HostResponse } from "apps/
 import { RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, FiberSet, Option, Schema } from "effect";
-import { CacheEntry } from "@executor-js/app-cache/contracts";
 import { dataChanges } from "../implementation/data-changes.ts";
 import { runtimeActor } from "../implementation/runtime-actor.ts";
 import { cacheRuntimeBuild, cachedRuntimeBuilds } from "../implementation/runtime-build-cache.ts";
@@ -90,7 +90,7 @@ const outboundGroup = (unserved: object) =>
 
 const PrefetchedRead = Schema.Struct({
   ok: Schema.Literal(true),
-  value: Schema.NonEmptyArray(Schema.NullOr(CacheEntry)),
+  value: Schema.NonEmptyArray(Schema.NullOr(PrefetchedCacheEntry)),
 });
 
 export const cloudCachePrefetcher = Effect.fn(function* (
@@ -103,19 +103,21 @@ export const cloudCachePrefetcher = Effect.fn(function* (
         const trace = yield* currentTrace;
         const reply = yield* databases
           .getByName(app, location)
-          .cache(namespace, { operation: "read", keys: [hint.key, ...hint.reads] }, trace)
+          .cache(namespace, { operation: "read", keys: hint.keys }, trace)
           .pipe(Effect.provide(RuntimeContext.phantom));
-        const [entry, ...readEntries] = (yield* Schema.decodeUnknownEffect(PrefetchedRead)(reply))
-          .value;
-        if (readEntries.length !== hint.reads.length) return undefined;
-        yield* Effect.annotateCurrentSpan("cache.prefetch.found", entry !== null);
+        const entries = (yield* Schema.decodeUnknownEffect(PrefetchedRead)(reply)).value;
+        if (entries.length !== hint.keys.length) return undefined;
+        let hits = 0;
+        for (const entry of entries) if (entry !== null) hits += 1;
+        yield* Effect.annotateCurrentSpan({
+          "cache.prefetch.found": hits > 0,
+          "cache.prefetch.hits": hits,
+        });
         const prefetched: CachePrefetchEntry = {
           app,
           namespace,
-          key: hint.key,
-          reads: hint.reads,
-          entry,
-          readEntries,
+          keys: hint.keys,
+          entries,
         };
         return prefetched;
       }).pipe(
@@ -123,7 +125,7 @@ export const cloudCachePrefetcher = Effect.fn(function* (
           Effect.annotateCurrentSpan("cache.prefetch.failed", true).pipe(Effect.as(undefined)),
         ),
         Effect.withSpan("runtime.cloud.cache.prefetch", {
-          attributes: { "executor.app.id": app, "cache.reads": hint.reads.length },
+          attributes: { "executor.app.id": app, "cache.prefetch.keys": hint.keys.length },
         }),
       ),
   };

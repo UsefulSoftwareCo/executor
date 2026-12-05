@@ -216,9 +216,17 @@ export const McpErrorResponse = Schema.Struct({
   reference: Schema.optionalKey(FailureReference),
 });
 export type McpErrorResponse = typeof McpErrorResponse.Type;
+const TrustedJson = Schema.declare((value: unknown): value is Schema.Json => value !== undefined, {
+  toJsonSchema: () => ({}),
+});
+
 export const ExecuteResult = Schema.Struct({
   execution: Schema.Union([
-    Schema.Struct({ ...CodeMode.Success.fields, toolCalls: Schema.Array(McpToolCall) }),
+    Schema.Struct({
+      ...CodeMode.Success.fields,
+      value: TrustedJson,
+      toolCalls: Schema.Array(McpToolCall),
+    }),
     Schema.Struct({
       ...CodeMode.Failure.fields,
       error: Schema.Struct({

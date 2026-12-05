@@ -95,23 +95,69 @@ const mediaBlock = (value: Record<string, unknown>): Lifted | undefined => {
   };
 };
 
+const setProperty = (target: Record<string, unknown>, key: string, value: unknown) => {
+  if (key === "__proto__") {
+    Object.defineProperty(target, key, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  } else {
+    target[key] = value;
+  }
+};
+
 export const executionResultContent: McpServer.ResultContent["Service"] = (encoded) => {
   const media: Array<MediaBlock> = [];
-  const indexes = new Map<string, number>();
+  let indexes: Map<string, number> | undefined;
   const lift = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(lift);
-    if (!isRecord(value)) return value;
-    const lifted = mediaBlock(value);
-    if (lifted !== undefined) {
-      let contentIndex = indexes.get(lifted.key);
-      if (contentIndex === undefined) {
-        media.push(lifted.block);
-        contentIndex = media.length;
-        indexes.set(lifted.key, contentIndex);
+    if (typeof value !== "object" || value === null) return value;
+    if (Array.isArray(value)) {
+      let copy: Array<unknown> | undefined;
+      for (let i = 0; i < value.length; i++) {
+        const item = value[i];
+        const lifted = lift(item);
+        if (lifted !== item) {
+          copy ??= value.slice(0, i);
+        }
+        if (copy !== undefined) copy.push(lifted);
       }
-      return lifted.placeholder(contentIndex);
+      return copy ?? value;
     }
-    return Object.fromEntries(Object.entries(value).map(([key, field]) => [key, lift(field)]));
+    const record = value as Record<string, unknown>;
+    const type = record.type;
+    if (type === "image" || type === "audio" || type === "resource_link" || type === "resource") {
+      const lifted = mediaBlock(record);
+      if (lifted !== undefined) {
+        indexes ??= new Map();
+        let contentIndex = indexes.get(lifted.key);
+        if (contentIndex === undefined) {
+          media.push(lifted.block);
+          contentIndex = media.length;
+          indexes.set(lifted.key, contentIndex);
+        }
+        return lifted.placeholder(contentIndex);
+      }
+    }
+    let copy: Record<string, unknown> | undefined;
+    for (const key in record) {
+      if (!Object.prototype.hasOwnProperty.call(record, key)) continue;
+      const field = record[key];
+      const lifted = lift(field);
+      if (lifted !== field) {
+        if (copy === undefined) {
+          copy = {};
+          for (const prev in record) {
+            if (prev === key) break;
+            if (Object.prototype.hasOwnProperty.call(record, prev))
+              setProperty(copy, prev, record[prev]);
+          }
+        }
+      }
+      if (copy !== undefined) setProperty(copy, key, lifted);
+    }
+    return copy ?? record;
   };
   const structured = lift(encoded) as typeof Schema.Json.Type;
   return {

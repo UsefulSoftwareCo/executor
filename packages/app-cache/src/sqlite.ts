@@ -103,7 +103,7 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
             row === undefined || row.value === null
               ? null
               : {
-                  value: Schema.decodeUnknownSync(Schema.fromJsonString(Schema.Json))(row.value),
+                  value: JSON.parse(row.value) as Schema.Json,
                   version: row.version,
                   freshUntil: row.fresh,
                   staleUntil: row.stale,

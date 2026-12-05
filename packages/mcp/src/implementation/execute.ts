@@ -267,6 +267,44 @@ type Entry = {
   readonly speculative?: true;
 };
 
+const isJsonValue = (value: unknown, seen?: Set<object>): value is Json => {
+  if (value === null) return true;
+  const kind = typeof value;
+  if (kind === "string" || kind === "boolean") return true;
+  if (kind === "number") return Number.isFinite(value);
+  if (kind !== "object") return false;
+  const target = value as object;
+  const active = seen ?? new Set<object>();
+  if (active.has(target)) return false;
+  active.add(target);
+  if (Array.isArray(target)) {
+    for (let i = 0; i < target.length; i++) {
+      if (!isJsonValue(target[i], active)) {
+        active.delete(target);
+        return false;
+      }
+    }
+    active.delete(target);
+    return true;
+  }
+  const proto = Object.getPrototypeOf(target);
+  if (proto !== Object.prototype && proto !== null) {
+    active.delete(target);
+    return false;
+  }
+  for (const key in target) {
+    if (
+      Object.prototype.hasOwnProperty.call(target, key) &&
+      !isJsonValue((target as Record<string, unknown>)[key], active)
+    ) {
+      active.delete(target);
+      return false;
+    }
+  }
+  active.delete(target);
+  return true;
+};
+
 const hasAccountsKey = (value: unknown) =>
   Schema.is(JsonObject)(value) && Object.hasOwn(value, accountsKey);
 
@@ -2325,10 +2363,7 @@ export function callTools(input: typeof CallInput.Type): Program {
                 });
               return yield* Effect.gen(function* () {
                 const recorded = yield* callRecorder(progress);
-                const decoded = yield* Effect.result(
-                  Schema.decodeUnknownEffect(Json)(request.input),
-                );
-                if (decoded._tag === "Failure") {
+                if (!isJsonValue(request.input)) {
                   yield* finish("failure");
                   return callFailure(expr, "ToolFailure", "Tool arguments must be JSON");
                 }
@@ -2338,7 +2373,7 @@ export function callTools(input: typeof CallInput.Type): Program {
                       app: hint.id,
                       accounts: { app: {} },
                       tool,
-                      input: decoded.success,
+                      input: request.input,
                     })
                     .pipe(
                       Effect.provideService(ExpectedAppSlug, slug),
