@@ -58,6 +58,7 @@ export {
 export { webhookCallback } from "./implementation/webhook-http.ts";
 
 export * from "./contracts/workflows.ts";
+export * from "./contracts/cache-prefetch.ts";
 export {
   WorkflowHost,
   WorkflowSeed,

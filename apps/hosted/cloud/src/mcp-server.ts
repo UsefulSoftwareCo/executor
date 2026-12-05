@@ -21,6 +21,8 @@ import {
 } from "./infrastructure/telemetry.ts";
 import { frontsBuildAppsPlatform } from "./infrastructure/apps-platform-setting.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
+import { coloBindings } from "./infrastructure/colo.ts";
+import { doLocationHintBinding } from "./infrastructure/location-hint.ts";
 import { identityBindings } from "./infrastructure/release.ts";
 import { workerCode } from "./infrastructure/deploy-bundles.ts";
 
@@ -72,6 +74,8 @@ export default McpServer.make(
         ...(yield* telemetryBindings("McpServer")),
         ...(yield* sentryBindings("McpServer")).env,
         ...(yield* identityBindings("McpServer")),
+        ...(yield* coloBindings),
+        ...(yield* doLocationHintBinding),
       },
     };
   }),

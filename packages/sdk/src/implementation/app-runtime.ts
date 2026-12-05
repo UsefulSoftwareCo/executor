@@ -41,6 +41,7 @@ import {
   type RuntimeBuildUnavailable,
 } from "../contracts/runtime.ts";
 import type { HostApiCheck } from "../contracts/host-api.ts";
+import { CachePrefetchCalls, type CachePrefetchCall } from "../contracts/cache-prefetch.ts";
 import { Json, type BuildId } from "../contracts/shared.ts";
 import type { LoadedWorkerBuild } from "../contracts/worker-build.ts";
 import type { BlobStore } from "../contracts/blobs.ts";
@@ -172,7 +173,11 @@ export const appRuntime = (host: AppRuntimeHost) =>
             ...(run === undefined ? {} : { run }),
           };
           const loader = yield* invocationBuildLoader(invocation, host.loadBuild(build));
+          const prefetchCall = yield* CachePrefetchCalls;
+          const prefetched: CachePrefetchCall =
+            prefetchCall === undefined || command.operation !== "call" ? {} : prefetchCall;
           const capabilities: AppCapabilities = {
+            ...prefetched,
             load: loader.load,
             elicit:
               input.elicitation === undefined

@@ -143,6 +143,26 @@ and the Bun TypeScript entry points (`src/`). It carries:
   remote service. The runtime side is in the Cloudflare runtime patch;
   [alchemy-local-artifacts.md](alchemy-local-artifacts.md) explains both.
   Deploys are unchanged.
+- **Keep `props.build` plugins during `diff`.** `LiveWorkerProvider.diff` calls
+  `stripEffects(desired)` before `hasChanged`, which also replaced function-valued
+  Rolldown plugin hooks inside `props.build` with `undefined` and cached the
+  un-plugged bundle in `Artifacts.cached("build")` whenever metadata was unchanged
+  (skipping `uploadedModules` chunk pruning). `hasChanged` now receives
+  `desired.build` intact.
+- **Worker, Durable Object, and HTTP fast path.** `WorkerBridge` and
+  `DurableObjectBridge` assemble each event's `Context` directly with
+  `Context.add` / `Context.merge` and `Effect.runPromiseExitWith` instead of
+  building a per-request 6-node `Layer` graph (`DurableObjectBridge` also
+  caches `fromDurableObjectState` and the static base `Context` per instance).
+  `TelemetryRuntime` caches isolate contexts whose `fromBoundConfig` resolves
+  to an empty layer in a `WeakSet`, skipping the seven per-request `Config`
+  lookups on warm requests. `HttpServer` runs `EffectHttp.toHandled` inline on
+  the current fiber (no `forkScoped` or `Deferred`), lazily attaches the
+  `AbortSignal` listener only for genuine streams, and skips `Stream.onExit` /
+  `Stream.interruptWhen` wrapping on zero-copy `HttpServerResponse.fromWeb`
+  bodies (`Symbol.for("effect/http/HttpServerResponse/webStream")`). Both
+  bridges also skip scheduling a `waitUntil` scope-close timer when the request
+  scope has no finalizers.
 
 Upstream beta.80 now provides what the beta.79 patch also carried: storing a
 no-op resource before signalling dependents

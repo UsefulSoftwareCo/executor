@@ -51,6 +51,12 @@ import type { LoadedWorkerBuild, WorkerBundle } from "../contracts/worker-build.
 import type { StartedPart } from "../contracts/runtime.ts";
 import { appCacheNamespace, type HostApiCheck } from "../contracts/host-api.ts";
 import { appProtocol, type AppProtocol } from "./app-protocols.ts";
+import {
+  cacheAcquireHint,
+  prefetchedAcquire,
+  type CachePrefetchEntry,
+  type CachePrefetchHint,
+} from "../contracts/cache-prefetch.ts";
 import { appFacetBridge, appNetworkModuleName, appRpcBridge } from "./worker-bridge.ts";
 import { appNetworkModule, outboundGroupHeader } from "./app-network.ts";
 import { sealAccounts, unsealedAccounts } from "./credential-handles.ts";
@@ -106,6 +112,8 @@ export interface AppCapabilities {
   readonly elicit: Callback | null;
   readonly controls: Callback | null;
   readonly workflow?: WorkflowExecution;
+  readonly prefetch?: CachePrefetchEntry;
+  readonly onCacheAcquireHint?: (hint: CachePrefetchHint) => void;
 }
 
 const dataOperations: ReadonlySet<HostRequest["operation"]> = new Set([
@@ -303,13 +311,42 @@ const protocolOf = (
 
 class ColdStartFailed extends Schema.TaggedError<ColdStartFailed>()("ColdStartFailed", {}) {}
 
+const identities = new Map<string, string>();
+const identityLimit = 4096;
+
+const selectedIdentity = (build: string, accounts: HostAccounts) => {
+  const slots = Object.fromEntries(scopedSlots(accounts));
+  const key = JSON.stringify([
+    build,
+    Object.entries(slots)
+      .sort(([left], [right]) => (left < right ? -1 : 1))
+      .map(([slot, selected]) => [
+        slot,
+        "id" in selected ? selected.id : selected.map((account) => account.id),
+      ]),
+  ]);
+  const known = identities.get(key);
+  if (known !== undefined) return Effect.succeed(known);
+  return facetIdentity(build, slots).pipe(
+    Effect.tap((identity) =>
+      Effect.sync(() => {
+        identities.set(key, identity);
+        if (identities.size > identityLimit) {
+          const oldest = identities.keys().next();
+          if (oldest.done !== true) identities.delete(oldest.value);
+        }
+      }),
+    ),
+  );
+};
+
 export const appWorker = (
   invocation: Pick<
     AppInvocation,
     "app" | "build" | "database" | "command" | "accounts" | "hostApi"
   >,
 ) =>
-  facetIdentity(invocation.build, Object.fromEntries(scopedSlots(invocation.accounts))).pipe(
+  selectedIdentity(invocation.build, invocation.accounts).pipe(
     Effect.map((selection) => {
       const identity =
         invocation.hostApi === undefined
@@ -742,13 +779,39 @@ export const makeAppRunner = (host: AppRunnerHost) => {
             }),
           );
         let cacheChanged = false;
+        let firstAcquire = true;
+        const namespace = appCacheNamespace(invocation.build, invocation.hostApi);
         const store =
           (lanes: Semaphore.Semaphore): CacheTransport =>
-          (command) =>
-            lanes
-              .withPermits(1)(
-                data.cache(appCacheNamespace(invocation.build, invocation.hostApi), command),
-              )
+          (command) => {
+            const canUsePrefetch = firstAcquire;
+            firstAcquire = false;
+            if (canUsePrefetch && command.operation === "acquire") {
+              const prefetched = capabilities.prefetch;
+              if (prefetched !== undefined && prefetched.namespace === namespace) {
+                return Clock.currentTimeMillis.pipe(
+                  Effect.flatMap((now) => {
+                    const hit = prefetchedAcquire(prefetched, command, now);
+                    if (hit !== undefined) return Effect.succeed(hit);
+                    const hint = cacheAcquireHint(command);
+                    if (hint !== undefined) capabilities.onCacheAcquireHint?.(hint);
+                    return lanes
+                      .withPermits(1)(data.cache(namespace, command))
+                      .pipe(
+                        Effect.flatMap(Schema.decodeUnknownEffect(CacheReply)),
+                        Effect.mapError(() => new CacheError({ reason: "storage" })),
+                        Effect.flatMap((reply) =>
+                          reply.ok ? Effect.succeed(reply.value) : Effect.fail(reply.error),
+                        ),
+                      );
+                  }),
+                );
+              }
+              const hint = cacheAcquireHint(command);
+              if (hint !== undefined) capabilities.onCacheAcquireHint?.(hint);
+            }
+            return lanes
+              .withPermits(1)(data.cache(namespace, command))
               .pipe(
                 Effect.flatMap(Schema.decodeUnknownEffect(CacheReply)),
                 Effect.mapError(() => new CacheError({ reason: "storage" })),
@@ -756,6 +819,7 @@ export const makeAppRunner = (host: AppRunnerHost) => {
                   reply.ok ? Effect.succeed(reply.value) : Effect.fail(reply.error),
                 ),
               );
+          };
         const cache = Effect.suspend(() =>
           holdLeases(store(Semaphore.makeUnsafe(cacheLanes))),
         ).pipe(

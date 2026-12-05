@@ -16,6 +16,11 @@ import {
   type RuntimeBuildUnavailable,
 } from "../contracts/runtime.ts";
 import { BuildId } from "../contracts/shared.ts";
+import {
+  CachePrefetchEntry,
+  CachePrefetchHint,
+  type CachePrefetchEntry as CachePrefetchEntryType,
+} from "../contracts/cache-prefetch.ts";
 import { LoadedWorkerBuild } from "../contracts/worker-build.ts";
 import { WorkerInvocation } from "../contracts/workerd-host.ts";
 import {
@@ -48,6 +53,8 @@ export interface RemoteCapabilities {
   readonly elicit: Callback | null;
   readonly controls: Callback | null;
   readonly workflow: RemoteWorkflow | null;
+  readonly prefetch?: unknown;
+  readonly onCacheAcquireHint?: ((hint: unknown) => Promise<void>) | null;
 }
 
 export type RemoteAppRunner<Result> = {
@@ -55,6 +62,12 @@ export type RemoteAppRunner<Result> = {
   readonly declare: (bundle: string, headers: Readonly<Record<string, string>>) => Result;
 };
 
+const RemoteRefusal = Schema.Struct({
+  ok: Schema.Literal(false),
+  reason: Schema.optionalKey(RuntimeFailure),
+  message: Schema.optionalKey(Schema.String),
+  unsupported: Schema.optionalKey(RuntimeProtocolUnsupported),
+});
 const RemoteResult = Schema.fromJsonString(
   Schema.Union([
     Schema.Struct({
@@ -62,12 +75,17 @@ const RemoteResult = Schema.fromJsonString(
       value: Schema.Json,
       hostApi: Schema.optionalKey(Schema.NonEmptyString),
     }),
+    RemoteRefusal,
+  ]),
+);
+const ParsedRemoteResult = Schema.fromJsonString(
+  Schema.Union([
     Schema.Struct({
-      ok: Schema.Literal(false),
-      reason: Schema.optionalKey(RuntimeFailure),
-      message: Schema.optionalKey(Schema.String),
-      unsupported: Schema.optionalKey(RuntimeProtocolUnsupported),
+      ok: Schema.Literal(true),
+      value: Schema.Unknown,
+      hostApi: Schema.optionalKey(Schema.NonEmptyString),
     }),
+    RemoteRefusal,
   ]),
 );
 const encodedInvocation = Schema.fromJsonString(WorkerInvocation);
@@ -89,6 +107,7 @@ const releaseCapabilities = (remote: RemoteCapabilities) => {
   release(remote.load);
   release(remote.elicit);
   release(remote.controls);
+  release(remote.onCacheAcquireHint);
   if (remote.workflow !== null)
     for (const callback of [
       remote.workflow.do,
@@ -187,6 +206,17 @@ export const remoteCapabilities = (capabilities: AppCapabilities, signal: AbortS
       elicit: capabilities.elicit,
       controls: capabilities.controls,
       workflow,
+      ...(capabilities.prefetch === undefined
+        ? {}
+        : { prefetch: Schema.encodeSync(CachePrefetchEntry)(capabilities.prefetch) }),
+      ...(capabilities.onCacheAcquireHint === undefined
+        ? {}
+        : {
+            onCacheAcquireHint: async (raw: unknown) => {
+              const decoded = Schema.decodeUnknownOption(CachePrefetchHint)(raw);
+              if (decoded._tag === "Some") capabilities.onCacheAcquireHint?.(decoded.value);
+            },
+          }),
     } satisfies RemoteCapabilities;
   });
 
@@ -221,11 +251,26 @@ const localCapabilities = (remote: RemoteCapabilities, load: () => Promise<Loade
               ),
             invoke: (input) => settle(() => workflow.invoke(input)),
           };
+    const prefetch: CachePrefetchEntryType | undefined =
+      remote.prefetch === undefined || remote.prefetch === null
+        ? undefined
+        : Schema.decodeUnknownOption(CachePrefetchEntry)(remote.prefetch).pipe((decoded) =>
+            decoded._tag === "Some" ? decoded.value : undefined,
+          );
+    const hintCallback = remote.onCacheAcquireHint;
     return {
       load,
       elicit: remote.elicit,
       controls: remote.controls,
       ...(execution === undefined ? {} : { workflow: execution }),
+      ...(prefetch === undefined ? {} : { prefetch }),
+      ...(hintCallback === undefined || hintCallback === null
+        ? {}
+        : {
+            onCacheAcquireHint: (hint) => {
+              void hintCallback(Schema.encodeSync(CachePrefetchHint)(hint)).catch(() => undefined);
+            },
+          }),
     } satisfies AppCapabilities;
   });
 
@@ -300,7 +345,7 @@ export const serveAppRunner = (
 const replyResult =
   (hostApi?: string) =>
   (reply: string): Effect.Effect<unknown, RuntimeProtocolFailed | RuntimeProtocolUnsupported> =>
-    Schema.decodeUnknownEffect(RemoteResult)(reply).pipe(
+    Schema.decodeUnknownEffect(ParsedRemoteResult)(reply).pipe(
       Effect.catch(() => Effect.fail(new RuntimeProtocolFailed({ reason: "invalid-reply" }))),
       Effect.flatMap(
         (reply): Effect.Effect<unknown, RuntimeProtocolFailed | RuntimeProtocolUnsupported> =>

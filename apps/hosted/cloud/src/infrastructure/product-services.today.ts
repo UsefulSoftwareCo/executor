@@ -6,7 +6,7 @@ import {
 } from "@executor-js/hosted-server";
 import { GroupDatabase, GroupsUnavailable } from "@executor-js/hosted-server/groups";
 import { HostedAppRuntime } from "@executor-js/hosted-server/app-ui";
-import { BlobStore, type MarkdownReader } from "@executor-js/sdk/core";
+import { BlobStore, CachePrefetcher, type MarkdownReader } from "@executor-js/sdk/core";
 import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo";
 import { RuntimeContext } from "alchemy";
 import type * as Cloudflare from "alchemy/Cloudflare";
@@ -16,6 +16,7 @@ import { cloudBuildAsset } from "../implementation/build-storage.ts";
 import { cachedBuildAssets } from "../implementation/asset-cache.ts";
 import { cloudBlobs } from "./blobs.ts";
 import { cloudExecutor } from "./executor.ts";
+import { cloudCachePrefetcher } from "./runtime.ts";
 import type { AppSources } from "./source.ts";
 import { cloudOrigin } from "./stage.ts";
 import type { AppDataSupervisor } from "./app-data.ts";
@@ -30,6 +31,7 @@ export const cloudProductServices = Effect.fn(function* (
   const origin = yield* cloudOrigin.pipe(Effect.orDie);
   const blobs = yield* cloudBlobs;
   const { executor, database, background } = yield* cloudExecutor(databases, sources, markdown);
+  const prefetcher = yield* cloudCachePrefetcher(databases);
   const assets = yield* makeExecutionMemo(
     cachedBuildAssets(
       origin,
@@ -56,6 +58,7 @@ export const cloudProductServices = Effect.fn(function* (
       background(work).pipe(Effect.provide(RuntimeContext.phantom)),
     ),
     Layer.succeed(GroupDatabase, sql.pipe(Effect.mapError(() => new GroupsUnavailable()))),
+    Layer.succeed(CachePrefetcher, prefetcher),
     Layer.succeed(HostedAppRuntime, {
       asset: ({ build, path }) =>
         assets.pipe(

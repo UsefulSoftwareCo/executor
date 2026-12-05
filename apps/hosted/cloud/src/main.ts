@@ -40,6 +40,7 @@ import {
 import { BillingMeter } from "./contracts/billing-meter.ts";
 import { billingBindings } from "./infrastructure/billing-settings.ts";
 import { coloBindings } from "./infrastructure/colo.ts";
+import { doLocationHintBinding } from "./infrastructure/location-hint.ts";
 import { frameworkDocumentation, registryRoutes, gitRoutes } from "@executor-js/app-management";
 import { hostedAppGitAccess } from "@executor-js/hosted-server/app-management";
 import { publishedSkillRoutes } from "@executor-js/app-templates/executor";
@@ -845,6 +846,7 @@ export default Api.make(
         ...(yield* billingBindings),
         ...(yield* removalStallBindings),
         ...(yield* coloBindings),
+        ...(yield* doLocationHintBinding),
         ...(yield* authRateLimitSwitchBindings),
         ...(yield* removalRevocationBudgetBindings),
         ...(origin === undefined ? {} : yield* clientMetadataBinding.pipe(Effect.orDie)),
