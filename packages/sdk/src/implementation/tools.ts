@@ -16,15 +16,6 @@ import {
   Schema,
 } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
-import { appCacheNamespace } from "../contracts/host-api.ts";
-import {
-  CacheHintBook,
-  CachePrefetchCalls,
-  CachePrefetcher,
-  InFlightCachePrefetch,
-  cacheHintKey,
-  type CachePrefetchCall,
-} from "../contracts/cache-prefetch.ts";
 import { recordedCause } from "@executor-js/telemetry/recorded-failure";
 import {
   type WorkflowHostControls,
@@ -1456,20 +1447,6 @@ export const makeTools = (
           Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Json))),
           Effect.mapError(() => new RequestInvalid()),
         );
-        const hintKey = cacheHintKey(parsed.app, parsed.accounts, parsed.tool);
-        const hintBook = yield* CacheHintBook;
-        const prefetcher = yield* CachePrefetcher;
-        const existingPrefetch = yield* InFlightCachePrefetch;
-        const remembered = existingPrefetch === undefined ? hintBook?.recall(hintKey) : undefined;
-        const prefetching =
-          existingPrefetch ??
-          (prefetcher === undefined || remembered === undefined
-            ? undefined
-            : yield* Effect.forkChild(
-                prefetcher
-                  .prefetch(parsed.app, remembered.namespace, remembered)
-                  .pipe(Effect.withSpan("sdk.cache.prefetch")),
-              ));
         const { ahead, state } = yield* Effect.gen(function* () {
           const ahead = yield* readAhead(parsed);
           const state = yield* snapshot(db, parsed, ahead?.reads);
@@ -1518,54 +1495,21 @@ export const makeTools = (
                 )
               : undefined;
           let toolError = false;
-          const hostApi = listings.hostApi(state.version);
-          const namespace = appCacheNamespace(state.version.build, hostApi);
-          const prefetchedEntry =
-            prefetching === undefined
-              ? undefined
-              : yield* Fiber.await(prefetching).pipe(
-                  Effect.timeoutOption("25 millis"),
-                  Effect.map((waited) =>
-                    Option.isSome(waited) && Exit.isSuccess(waited.value)
-                      ? waited.value.value
-                      : undefined,
-                  ),
-                );
-          let prefetchUnused = prefetchedEntry !== undefined;
-          const prefetchCall = (): CachePrefetchCall | undefined => {
-            if (hintBook === undefined) return undefined;
-            const prefetched = prefetchUnused ? prefetchedEntry : undefined;
-            prefetchUnused = false;
-            const usable =
-              prefetched !== undefined &&
-              prefetched.app === state.app.id &&
-              prefetched.namespace === namespace
-                ? prefetched
-                : undefined;
-            return {
-              ...(usable === undefined ? {} : { prefetch: usable }),
-              onCacheAcquireHint: (hint) => hintBook.remember(hintKey, { ...hint, namespace }),
-            };
-          };
           const execute = (context: InvocationContext) =>
             Effect.suspend(() => {
               toolError = false;
-              return runtime
-                .call({
-                  app: state.app.id,
-                  ...(workflows === undefined ? {} : { workflowControls: workflows(state) }),
-                  build: state.version.build,
-                  hostApi,
-                  database,
-                  ...context,
-                  tool: parsed.tool,
-                  ...(kind === undefined ? {} : { kind }),
-                  input: args,
-                  ...(options?.elicitation === undefined
-                    ? {}
-                    : { elicitation: options.elicitation }),
-                })
-                .pipe(Effect.provideService(CachePrefetchCalls, prefetchCall()));
+              return runtime.call({
+                app: state.app.id,
+                ...(workflows === undefined ? {} : { workflowControls: workflows(state) }),
+                build: state.version.build,
+                hostApi: listings.hostApi(state.version),
+                database,
+                ...context,
+                tool: parsed.tool,
+                ...(kind === undefined ? {} : { kind }),
+                input: args,
+                ...(options?.elicitation === undefined ? {} : { elicitation: options.elicitation }),
+              });
             }).pipe(
               Effect.provideService(ToolResultObservation, {
                 failed: () => {

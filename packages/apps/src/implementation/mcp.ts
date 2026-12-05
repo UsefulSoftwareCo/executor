@@ -6,10 +6,8 @@ import { bodyUpstreamError } from "./upstream-error.ts";
 import { UnauthorizedError } from "@modelcontextprotocol/sdk/client/auth.js";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
 import {
-  CallToolResultSchema,
   ErrorCode,
   type JSONRPCMessage,
-  JSONRPCMessageSchema,
   McpError as ProtocolError,
   type RequestId,
   ToolListChangedNotificationSchema,
@@ -19,13 +17,11 @@ import {
   StreamableHTTPClientTransport,
   StreamableHTTPError,
 } from "@modelcontextprotocol/sdk/client/streamableHttp.js";
-import {
-  fetchWithinOrigin,
-  type FetchLike,
-  type Transport,
-  type TransportSendOptions,
+import type {
+  FetchLike,
+  Transport,
+  TransportSendOptions,
 } from "@modelcontextprotocol/sdk/shared/transport.js";
-import { mediaTypeEssence } from "@modelcontextprotocol/sdk/shared/mediaType.js";
 import { captureTelemetry, owned, traceHeaders } from "@executor-js/telemetry";
 import {
   Clock,
@@ -58,9 +54,7 @@ import {
   networkRefusalHeader,
   networkRefusalStatus,
 } from "../contracts/network.ts";
-import { answeredError, mcpClient, mcpJsonSchemaValidator, type McpClient } from "./mcp-client.ts";
-import { mcpCall, mcpToolResult } from "./mcp-call.ts";
-import type { JsonObject } from "../contracts/schema.ts";
+import { answeredError, mcpClient, mcpJsonSchemaValidator } from "./mcp-client.ts";
 import {
   type CachedMcpSession,
   deleteIsolateSession,
@@ -215,10 +209,9 @@ const isExpiredSessionError = (
   return false;
 };
 
-const uniqueRequestIds = (inner: StreamableHTTPClientTransport, sentId?: string): Transport => {
+const uniqueRequestIds = (inner: StreamableHTTPClientTransport): Transport => {
   const localToWire = new Map<RequestId, string>();
   const wireToLocal = new Map<string, RequestId>();
-  let unsent = sentId;
   const wrapper: Transport = {
     setProtocolVersion: (version) => inner.setProtocolVersion(version),
     start: () => inner.start(),
@@ -233,9 +226,7 @@ const uniqueRequestIds = (inner: StreamableHTTPClientTransport, sentId?: string)
             }
           : options;
       if ("method" in message && "id" in message) {
-        const sent = message.method === "tools/call" ? unsent : undefined;
-        if (sent !== undefined) unsent = undefined;
-        const wireId = sent ?? crypto.randomUUID();
+        const wireId = crypto.randomUUID();
         localToWire.set(message.id, wireId);
         wireToLocal.set(wireId, message.id);
         return inner.send({ ...message, id: wireId }, mappedOptions);
@@ -285,41 +276,6 @@ const uniqueRequestIds = (inner: StreamableHTTPClientTransport, sentId?: string)
 
 const rawMcpFetch = (target: URL, init: RequestInit): Promise<Response> =>
   globalThis.fetch(target, init);
-
-interface SentCall {
-  readonly id: string;
-  readonly response: Response;
-}
-
-const answering = (fetch: FetchLike, sent: SentCall): FetchLike => {
-  const pending: { response: Response | undefined } = { response: sent.response };
-  const marker = JSON.stringify(sent.id);
-  return (url, init) => {
-    const response = pending.response;
-    const body = init?.body;
-    if (
-      response !== undefined &&
-      (init?.method ?? "GET").toUpperCase() === "POST" &&
-      typeof body === "string" &&
-      body.includes(`"method":"tools/call"`) &&
-      body.includes(marker)
-    ) {
-      pending.response = undefined;
-      return Promise.resolve(response);
-    }
-    return fetch(url, init);
-  };
-};
-
-interface DirectCall<A, E> {
-  readonly name: string;
-  readonly input: JsonObject;
-  readonly answer: (result: unknown) => Effect.Effect<A, E>;
-}
-
-const cancelBody = (response: Response) =>
-  // oxlint-disable-next-line executor/authored-code-through-adapter -- Response.body.cancel
-  Effect.promise(() => response.body?.cancel().catch(() => undefined) ?? Promise.resolve());
 
 const transportFetch =
   (
@@ -466,19 +422,16 @@ const explained =
 function withClient<A, E>(
   connection: McpConnection,
   mode: "discover" | "call",
-  use: (client: Client, timeoutMs?: number) => Effect.Effect<A, E>,
+  use: (client: Client) => Effect.Effect<A, E>,
   changed?: Effect.Effect<void, unknown>,
   sessionStore?: McpSessionStore,
   accountId?: string,
-  direct?: DirectCall<A, E>,
 ) {
   const attempt = (
     kind: "http" | "sse",
     reused?: CachedMcpSession,
     onFreshSession?: (session: CachedMcpSession) => Effect.Effect<void>,
     onResponses?: (responses: ErrorResponses) => void,
-    sent?: SentCall,
-    timeoutMs = connection.timeoutMs,
   ) =>
     Effect.scoped(
       Effect.gen(function* () {
@@ -490,15 +443,7 @@ function withClient<A, E>(
         let persisted = false;
         const { client, transport } = yield* Effect.acquireRelease(
           Effect.sync(() => {
-            const transported = transportFetch(
-              connection,
-              telemetry,
-              rejected,
-              answered,
-              kind,
-              mode,
-            );
-            const fetch = sent === undefined ? transported : answering(transported, sent);
+            const fetch = transportFetch(connection, telemetry, rejected, answered, kind, mode);
             const client = new Client(
               { name: "executor-apps", version: "0.1.0" },
               {
@@ -580,21 +525,21 @@ function withClient<A, E>(
         );
         const wire: Transport =
           transport instanceof StreamableHTTPClientTransport
-            ? uniqueRequestIds(transport, sent?.id)
+            ? uniqueRequestIds(transport)
             : transport;
         // oxlint-disable-next-line executor/authored-code-through-adapter -- MCP SDK
         const connect = Effect.tryPromise({
-          try: (signal) => client.connect(wire, { signal, timeout: timeoutMs }),
+          try: (signal) => client.connect(wire, { signal, timeout: connection.timeoutMs }),
           catch: (error) => failure("connect", error),
         }).pipe(
           Effect.raceFirst(Deferred.await(rejected)),
           Effect.catch(explained("connect", answered)),
-          Effect.timeout(timeoutMs),
+          Effect.timeout(connection.timeoutMs),
         );
         yield* reused !== undefined
           ? connect
           : connect.pipe(owned("upstream", "provider.mcp.connect"));
-        const result = yield* use(client, timeoutMs).pipe(
+        const result = yield* use(client).pipe(
           Effect.raceFirst(Deferred.await(rejected)),
           Effect.catch(explained(mode, answered)),
           Effect.tapError(() =>
@@ -629,187 +574,6 @@ function withClient<A, E>(
           "mcp.session.reused": reused !== undefined,
           "server.address": connection.url.hostname,
         },
-      }),
-    );
-
-  const isCatalogChanged = (message: JSONRPCMessage) =>
-    changed !== undefined &&
-    "method" in message &&
-    !("id" in message) &&
-    ToolListChangedNotificationSchema.safeParse(message).success;
-
-  const invalidateCatalog =
-    changed === undefined
-      ? Effect.void
-      : changed.pipe(
-          Effect.timeout("5 seconds"),
-          Effect.catchCause(() => Effect.logWarning("MCP catalog invalidation failed")),
-        );
-
-  const sendDirect = (cached: CachedMcpSession, call: DirectCall<A, E>, id: string) =>
-    Effect.gen(function* () {
-      const telemetry = yield* captureTelemetry;
-      const rejected = yield* Deferred.make<never, ProviderError | NetworkRefused>();
-      const answered = yield* Ref.make<ErrorResponses>(new Map());
-      const lifetime = yield* Effect.acquireRelease(
-        Effect.sync(() => new AbortController()),
-        (controller) => Effect.sync(() => controller.abort()),
-      );
-      const fetch = fetchWithinOrigin(
-        transportFetch(connection, telemetry, rejected, answered, "http", "call"),
-      );
-      const postHeaders = {
-        "content-type": "application/json",
-        accept: "application/json, text/event-stream",
-        "mcp-protocol-version": cached.protocolVersion,
-        ...(cached.stateless || cached.sessionId === undefined
-          ? {}
-          : { "mcp-session-id": cached.sessionId }),
-      };
-      let responded = false;
-      const notifyCancelled = (reason: string) =>
-        // oxlint-disable-next-line executor/authored-code-through-adapter -- MCP JSON-RPC cancellation notification
-        Effect.promise(async () => {
-          const cancelAbort = new AbortController();
-          const timer = setTimeout(() => cancelAbort.abort(), 1_000);
-          try {
-            const response = await fetch(connection.url, {
-              method: "POST",
-              headers: postHeaders,
-              body: JSON.stringify({
-                jsonrpc: "2.0",
-                method: "notifications/cancelled",
-                params: { requestId: id, reason },
-              }),
-              signal: cancelAbort.signal,
-            });
-            await response.body?.cancel();
-          } catch {
-          } finally {
-            clearTimeout(timer);
-          }
-        });
-      const sending = Effect.gen(function* () {
-        // oxlint-disable-next-line executor/authored-code-through-adapter -- MCP Streamable HTTP POST
-        const response = yield* Effect.tryPromise({
-          try: () =>
-            fetch(connection.url, {
-              method: "POST",
-              headers: postHeaders,
-              body: JSON.stringify({
-                jsonrpc: "2.0",
-                id,
-                method: "tools/call",
-                params: { name: call.name, arguments: call.input },
-              }),
-              signal: lifetime.signal,
-            }),
-          catch: (error) => failure("call", error),
-        });
-        responded = true;
-        if (!response.ok) {
-          yield* cancelBody(response);
-          return yield* Effect.fail(
-            failure("call", new StreamableHTTPError(response.status, "Error POSTing to endpoint")),
-          );
-        }
-        const media = mediaTypeEssence(response.headers.get("content-type"));
-        if (response.status === 202) {
-          yield* cancelBody(response);
-          return yield* new McpError({ phase: "call", reason: "invalid_response" });
-        }
-        if (media === "text/event-stream") return { streamed: response } as const;
-        if (media !== "application/json") {
-          yield* cancelBody(response);
-          return yield* Effect.fail(
-            failure("call", new StreamableHTTPError(-1, "Unexpected content type")),
-          );
-        }
-        // oxlint-disable-next-line executor/authored-code-through-adapter -- Response.json
-        const data = yield* Effect.tryPromise({
-          try: () => response.json(),
-          catch: (error) => failure("call", error),
-        }).pipe(owned("upstream", "provider.mcp.body", { kind: "client" }));
-        const messages = yield* Effect.try({
-          try: () =>
-            (Array.isArray(data) ? data : [data]).map((message) =>
-              JSONRPCMessageSchema.parse(message),
-            ),
-          catch: (error) => failure("call", error),
-        });
-        const catalogChanged = messages.some(isCatalogChanged);
-        const reply = messages.find(
-          (message) => !("method" in message) && "id" in message && message.id === id,
-        );
-        if (reply === undefined)
-          return yield* new McpError({ phase: "call", reason: "invalid_response" });
-        if ("error" in reply)
-          return yield* Effect.fail(
-            failure(
-              "call",
-              ProtocolError.fromError(reply.error.code, reply.error.message, reply.error.data),
-            ),
-          );
-        if (!("result" in reply))
-          return yield* new McpError({ phase: "call", reason: "invalid_response" });
-        const parsed = CallToolResultSchema.safeParse(reply.result);
-        if (!parsed.success) return yield* Effect.fail(failure("call", parsed.error));
-        return { answered: parsed.data, catalogChanged } as const;
-      }).pipe(
-        Effect.raceFirst(Deferred.await(rejected)),
-        Effect.timeoutOrElse({
-          duration: connection.timeoutMs,
-          orElse: () =>
-            (responded ? Effect.void : notifyCancelled("Request timed out")).pipe(
-              Effect.andThen(Effect.fail(new McpError({ phase: "call", reason: "timeout" }))),
-            ),
-        }),
-        Effect.onInterrupt(() => (responded ? Effect.void : notifyCancelled("Request cancelled"))),
-        Effect.catch(explained("call", answered)),
-      );
-      return { sending, answered };
-    });
-
-  const directCall = (
-    cached: CachedMcpSession,
-    call: DirectCall<A, E>,
-    onResponses: (responses: ErrorResponses) => void,
-  ) =>
-    Effect.scoped(
-      Effect.gen(function* () {
-        const startedAt = yield* Clock.currentTimeMillis;
-        const id = crypto.randomUUID();
-        const { sending, answered } = yield* sendDirect(cached, call, id);
-        const sent = yield* sending.pipe(
-          Effect.tapError(() =>
-            Ref.get(answered).pipe(Effect.map((responses) => onResponses(responses))),
-          ),
-          owned("upstream", "provider.mcp.request", {
-            kind: "client",
-            attributes: {
-              "rpc.system.name": "jsonrpc",
-              "rpc.method": "tools/call",
-              "mcp.tool.name": call.name,
-              "mcp.transport": "http",
-              "mcp.operation": "call",
-              "mcp.session.reused": true,
-            },
-          }),
-        );
-        if ("streamed" in sent) {
-          const elapsed = (yield* Clock.currentTimeMillis) - startedAt;
-          const remainingMs = Math.max(1, connection.timeoutMs - elapsed);
-          return yield* attempt(
-            "http",
-            cached,
-            undefined,
-            onResponses,
-            { id, response: sent.streamed },
-            remainingMs,
-          );
-        }
-        if (sent.catalogChanged) yield* invalidateCatalog;
-        return yield* call.answer(sent.answered);
       }),
     );
 
@@ -896,13 +660,10 @@ function withClient<A, E>(
           if (cached !== undefined) {
             if (isolateHit === undefined) writeIsolateSession(digest, cached);
             let errorResponses: ErrorResponses = new Map();
-            const onResponses = (responses: ErrorResponses) => {
-              errorResponses = responses;
-            };
             const reusedResult = yield* Effect.result(
-              direct === undefined
-                ? attempt("http", cached, undefined, onResponses)
-                : directCall(cached, direct, onResponses),
+              attempt("http", cached, undefined, (responses) => {
+                errorResponses = responses;
+              }),
             );
             if (reusedResult._tag === "Success") {
               if (now - cached.savedAt >= sessionTtlMs / 2) {
@@ -957,34 +718,18 @@ export const mcpClientEffect = (input: McpToolsOptions, changed?: Effect.Effect<
       headers: Redacted.make({ ...options.headers }),
       timeoutMs: options.timeoutMs ?? defaultMcpClientLimits.timeoutMs,
     };
-    const forAccount = <A, E>(
-      effect: Effect.Effect<A, E | McpError | ProviderError | NetworkRefused>,
-    ) =>
-      effect.pipe(
-        Effect.mapError((error) =>
-          options.accountId === undefined ? error : accountProviderError(error, options.accountId),
-        ),
-      );
-    const shared = mcpClient(
+    return mcpClient(
       (mode, use) =>
-        forAccount(withClient(connection, mode, use, changed, sessionStore, options.accountId)),
+        withClient(connection, mode, use, changed, sessionStore, options.accountId).pipe(
+          Effect.mapError((error) =>
+            options.accountId === undefined
+              ? error
+              : accountProviderError(error, options.accountId),
+          ),
+        ),
       connection.timeoutMs,
       failure,
     );
-    const call: McpClient["call"] = (name, input, context) =>
-      forAccount(
-        withClient(
-          connection,
-          "call",
-          (client, timeoutMs) =>
-            mcpCall(client, name, input, context, timeoutMs ?? connection.timeoutMs, failure),
-          changed,
-          sessionStore,
-          options.accountId,
-          { name, input, answer: mcpToolResult },
-        ),
-      ).pipe(owned("upstream", "provider.mcp.call", { attributes: { "mcp.tool.name": name } }));
-    return { ...shared, call };
   });
 
 /**

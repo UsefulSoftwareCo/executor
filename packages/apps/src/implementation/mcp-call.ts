@@ -85,15 +85,6 @@ const withoutStructuredCopy = (result: McpToolResult): McpToolResult => {
   return content.length === result.content.length ? result : { ...result, content };
 };
 
-export const mcpToolResult = (result: unknown) =>
-  Schema.decodeUnknownEffect(McpToolResult)(result).pipe(
-    Effect.mapError(() => new McpError({ phase: "call", reason: "invalid_response" })),
-    Effect.map(withoutStructuredCopy),
-    Effect.tap((decoded) =>
-      Effect.annotateCurrentSpan("mcp.tool.is_error", decoded.isError === true),
-    ),
-  );
-
 /** Register prompts only around tools/call, preserve metadata, and close every callback with the call. Never retries. */
 export const mcpCall = (
   client: Client,
@@ -177,7 +168,15 @@ export const mcpCall = (
       }).pipe(
         Effect.raceFirst(Deferred.await(failed)),
         Effect.raceFirst(budget.expired),
-        Effect.flatMap(mcpToolResult),
+        Effect.flatMap((result) =>
+          Schema.decodeUnknownEffect(McpToolResult)(result).pipe(
+            Effect.mapError(() => new McpError({ phase: "call", reason: "invalid_response" })),
+            Effect.map(withoutStructuredCopy),
+          ),
+        ),
+        Effect.tap((result) =>
+          Effect.annotateCurrentSpan("mcp.tool.is_error", result.isError === true),
+        ),
       );
     }),
   ).pipe(

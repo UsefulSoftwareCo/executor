@@ -23,6 +23,7 @@ const Row = Schema.Struct({
   bytes: Schema.Number,
 });
 const Usage = Schema.Struct({ bytes: Schema.Number, count: Schema.Number });
+const Count = Schema.Struct({ count: Schema.Number });
 
 const initialize = (storage: CacheSqlStorage) =>
   storage.transactionSync(() => {
@@ -69,24 +70,21 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
         const now = Date.now();
         let replaced = false;
         const reply = storage.transactionSync((): Schema.Json => {
-          const sweep = () => {
-            if (
-              !replaced &&
-              storage.sql
-                .exec(
-                  "SELECT 1 FROM executor_cache WHERE stale < ? AND lease_until < ? AND value IS NOT NULL LIMIT 1",
-                  now,
-                  now,
-                )
-                .toArray().length > 0
-            )
-              replaced = true;
-            storage.sql.exec(
-              "DELETE FROM executor_cache WHERE stale < ? AND lease_until < ?",
-              now,
-              now,
-            );
-          };
+          const expired = Schema.decodeUnknownSync(Count)(
+            storage.sql
+              .exec(
+                "SELECT count(*) AS count FROM executor_cache WHERE stale < ? AND lease_until < ? AND value IS NOT NULL",
+                now,
+                now,
+              )
+              .one(),
+          );
+          if (expired.count > 0) replaced = true;
+          storage.sql.exec(
+            "DELETE FROM executor_cache WHERE stale < ? AND lease_until < ?",
+            now,
+            now,
+          );
           const read = (key: string) => {
             const row = storage.sql
               .exec(
@@ -95,9 +93,7 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
                 key,
               )
               .toArray()[0];
-            if (row === undefined) return undefined;
-            const decoded = Schema.decodeUnknownSync(Row)(row);
-            return decoded.stale < now && decoded.lease_until < now ? undefined : decoded;
+            return row === undefined ? undefined : Schema.decodeUnknownSync(Row)(row);
           };
           const entry = (row: typeof Row.Type | undefined): CacheEntry | null =>
             row === undefined || row.value === null
@@ -142,7 +138,6 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
               throw new CacheError({ reason: "capacity", limit: "totalEntries" });
           };
           const claim = (key: string) => {
-            sweep();
             const lease = crypto.randomUUID();
             storage.sql.exec(
               `INSERT INTO executor_cache VALUES (?, ?, NULL, ?, 0, ?, ?, ?, 0, ?)
@@ -209,7 +204,6 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
               const row = read(command.key);
               if (row?.lease !== command.lease || row.lease_until <= now) return false;
               write(command.key, command.entry);
-              sweep();
               bound();
               return true;
             }
@@ -221,24 +215,12 @@ export const sqliteCache = (storage: CacheSqlStorage) => {
                 cacheLimits.batchBytes
               )
                 throw new CacheError({ reason: "capacity", limit: "batchBytes" });
-              sweep();
               for (const { key, entry } of command.entries) write(key, entry);
               bound();
               return null;
             }
             case "invalidate":
-              sweep();
-              if (
-                !replaced &&
-                storage.sql
-                  .exec(
-                    "SELECT 1 FROM executor_cache WHERE namespace = ? AND key = ? AND value IS NOT NULL LIMIT 1",
-                    namespace,
-                    command.key,
-                  )
-                  .toArray().length > 0
-              )
-                replaced = true;
+              if ((read(command.key)?.value ?? null) !== null) replaced = true;
               storage.sql.exec(
                 "DELETE FROM executor_cache WHERE namespace = ? AND key = ?",
                 namespace,

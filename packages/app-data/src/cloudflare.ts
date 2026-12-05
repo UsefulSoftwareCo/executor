@@ -519,18 +519,9 @@ export const makeFacetSupervisor = (
       observedCache: (namespace: string, command: unknown, trace?: string, invocation?: string) =>
         runningIn(trace, invocation).pipe(
           Effect.flatMap(({ supervisor, wokeEarlier, wokeByWake, isolateWoke }) =>
-            Effect.gen(function* () {
-              const from = yield* Clock.currentTimeNanos;
-              const reply = yield* cache(namespace, command);
-              const handleMs = Number((yield* Clock.currentTimeNanos) - from) / 1_000_000;
-              return {
-                reply,
-                supervisor: { ...supervisor, handleMs },
-                wokeEarlier,
-                wokeByWake,
-                isolateWoke,
-              };
-            }),
+            cache(namespace, command).pipe(
+              Effect.map((reply) => ({ reply, supervisor, wokeEarlier, wokeByWake, isolateWoke })),
+            ),
           ),
         ),
       wake: (trace?: string, invocation?: string) =>

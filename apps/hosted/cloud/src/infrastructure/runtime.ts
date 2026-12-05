@@ -2,8 +2,6 @@ import { traceHeaders } from "@executor-js/telemetry";
 import {
   BlobStoreError,
   BuildId,
-  type CachePrefetchEntry,
-  type CachePrefetcherShape,
   RuntimeBuildFailed,
   BuildMemoryExceeded,
   RuntimeProtocolUnsupported,
@@ -23,8 +21,7 @@ import {
 import { HostRequirementsError, DeclaredRequirements, HostResponse } from "apps/contracts";
 import { RuntimeContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
-import { Effect, FiberSet, Option, Schema } from "effect";
-import { CacheEntry } from "@executor-js/app-cache/contracts";
+import { Effect, FiberSet, Schema } from "effect";
 import { dataChanges } from "../implementation/data-changes.ts";
 import { runtimeActor } from "../implementation/runtime-actor.ts";
 import { cacheRuntimeBuild, cachedRuntimeBuilds } from "../implementation/runtime-build-cache.ts";
@@ -33,7 +30,6 @@ import { CloudCompileResult } from "../contracts/builds.ts";
 import { AppCompiler } from "./compiler.ts";
 import { AppData } from "./app-data-worker.ts";
 import { CurrentRequest } from "./served-request.ts";
-import { doLocationHintFromEnv } from "./location-hint.ts";
 import type { AppDataSupervisor } from "./app-data.ts";
 import {
   loadCloudBuildRecord,
@@ -71,12 +67,6 @@ const NativeNamespace = Schema.declare(
 
 const SupervisorRun = Schema.UndefinedOr(Schema.String);
 
-const currentTrace = Effect.currentSpan.pipe(
-  Effect.map((span) => span.traceId),
-  Effect.option,
-  Effect.map(Option.getOrUndefined),
-);
-
 const outboundGroups = new WeakMap<object, string>();
 const outboundGroup = (unserved: object) =>
   Effect.map(CurrentRequest, (request) => {
@@ -87,48 +77,6 @@ const outboundGroup = (unserved: object) =>
     outboundGroups.set(key, named);
     return named;
   });
-
-const PrefetchedRead = Schema.Struct({
-  ok: Schema.Literal(true),
-  value: Schema.NonEmptyArray(Schema.NullOr(CacheEntry)),
-});
-
-export const cloudCachePrefetcher = Effect.fn(function* (
-  databases: Cloudflare.DurableObject<AppDataSupervisor>,
-) {
-  const location = doLocationHintFromEnv(yield* Cloudflare.WorkerEnvironment);
-  const prefetcher: CachePrefetcherShape = {
-    prefetch: (app, namespace, hint) =>
-      Effect.gen(function* () {
-        const trace = yield* currentTrace;
-        const reply = yield* databases
-          .getByName(app, location)
-          .cache(namespace, { operation: "read", keys: [hint.key, ...hint.reads] }, trace)
-          .pipe(Effect.provide(RuntimeContext.phantom));
-        const [entry, ...readEntries] = (yield* Schema.decodeUnknownEffect(PrefetchedRead)(reply))
-          .value;
-        if (readEntries.length !== hint.reads.length) return undefined;
-        yield* Effect.annotateCurrentSpan("cache.prefetch.found", entry !== null);
-        const prefetched: CachePrefetchEntry = {
-          app,
-          namespace,
-          key: hint.key,
-          reads: hint.reads,
-          entry,
-          readEntries,
-        };
-        return prefetched;
-      }).pipe(
-        Effect.catch(() =>
-          Effect.annotateCurrentSpan("cache.prefetch.failed", true).pipe(Effect.as(undefined)),
-        ),
-        Effect.withSpan("runtime.cloud.cache.prefetch", {
-          attributes: { "executor.app.id": app, "cache.reads": hint.reads.length },
-        }),
-      ),
-  };
-  return prefetcher;
-});
 
 export const cloudRuntime = Effect.fn(function* (
   origin: string,
@@ -146,7 +94,7 @@ export const cloudRuntime = Effect.fn(function* (
       remoteAppRunner({
         invoke: (invocation, capabilities) =>
           databases
-            .getByName(app, doLocationHintFromEnv(environment))
+            .getByName(app)
             .run(invocation, capabilities)
             .pipe(
               Effect.provide(RuntimeContext.phantom),

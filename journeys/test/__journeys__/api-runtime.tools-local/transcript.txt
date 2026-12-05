@@ -2,7 +2,7 @@
   authorization: Bearer <the server's API key>
 ← 200
   {
-    "version": "0.0.1-beta.150"
+    "version": "0.0.1-beta.149"
   }
 
 → POST /v1/apps
@@ -21,7 +21,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"notebook\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.150\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"notebook\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.149\"\n  }\n}\n"
       }
     ]
   }
@@ -75,7 +75,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"notebook\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.150\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"notebook\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.149\"\n  }\n}\n"
       }
     ]
   }

@@ -137,8 +137,6 @@ export {
   mcpSessionKey,
   dispatchHostedMcp,
   authenticatedMcp,
-  rememberedMcp,
-  type RememberedMcpAccess,
   mcpChallenge,
   mcpProtectedResource,
   mcpAuthorizationServer,

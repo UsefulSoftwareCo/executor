@@ -73,7 +73,6 @@ export const appSpanNames: ReadonlySet<string> = new Set([
   "provider.mcp.connect",
   "provider.mcp.close",
   "provider.mcp.http",
-  "provider.mcp.body",
   "provider.mcp.request",
   "provider.mcp.call",
   "provider.mcp.discover",

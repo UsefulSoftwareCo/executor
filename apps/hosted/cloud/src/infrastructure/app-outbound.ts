@@ -84,12 +84,11 @@ const withoutGroup = (request: Request) => {
   return new Request(request, { headers });
 };
 
-const credentialKeyId = "AppCredentialKey";
-
 type Loopback = (options: { readonly props: typeof OutboundProps.Type }) => Fetcher;
-const LoopbackExport = Schema.declare((value): value is Loopback => typeof value === "function");
 const Exports = Schema.Struct({
-  exports: Schema.Struct({ default: LoopbackExport }),
+  exports: Schema.Struct({
+    default: Schema.declare((value): value is Loopback => typeof value === "function"),
+  }),
 });
 
 export const appCredentialOutbound = Effect.gen(function* () {
@@ -110,63 +109,16 @@ export const appCredentialOutbound = Effect.gen(function* () {
     ],
   });
   const environment = yield* Cloudflare.WorkerEnvironment;
-  const secret = yield* (yield* Random(credentialKeyId)).text;
-  const derived: { secret?: string; key?: CryptoKey } = {};
-  const key = Effect.suspend(() =>
-    secret.pipe(
-      Effect.flatMap((value) => {
-        const raw = Redacted.value(value);
-        if (derived.key !== undefined && derived.secret === raw) return Effect.succeed(derived.key);
-        return credentialKey(raw).pipe(
-          Effect.tap((built) =>
-            Effect.sync(() => {
-              derived.secret = raw;
-              derived.key = built;
-            }),
-          ),
-        );
-      }),
-    ),
-  );
+  const secret = yield* (yield* Random("AppCredentialKey")).text;
+  const key = secret.pipe(Effect.flatMap((value) => credentialKey(Redacted.value(value))));
   const reportErrors = yield* cloudSentry;
   const report = (failure: AppEgressFailed) =>
     reportCloudFailure(Cause.fail(failure)).pipe(reportErrors, Effect.scoped);
   const loopback = Effect.promise(() => import("cloudflare:workers")).pipe(
     Effect.flatMap((module) => Schema.decodeUnknownEffect(Exports)(module)),
-    Effect.map(({ exports }) => exports.default),
+    Effect.map(({ exports }) => exports),
     Effect.orDie,
   );
-  let cachedBindings:
-    | {
-        readonly transport: {
-          readonly direct: (request: Request) => Promise<Response>;
-          readonly relay: (slot: number, request: Request) => Promise<Response>;
-        };
-        readonly privateFetch: boolean;
-      }
-    | undefined;
-  const resolveBindings = Effect.suspend(() => {
-    if (cachedBindings !== undefined) return Effect.succeed(cachedBindings);
-    return Effect.gen(function* () {
-      const network = yield* Schema.decodeUnknownEffect(NativeNetwork)(
-        environment.AppOutbound,
-      ).pipe(Effect.orDie);
-      const relay = yield* Schema.decodeUnknownEffect(NativeRelayObjects)(
-        environment.AppOutboundRelay,
-      ).pipe(Effect.orDie);
-      const privateFetch = yield* Schema.decodeUnknownEffect(Schema.Boolean)(
-        environment.APPS_PRIVATE_FETCH,
-      ).pipe(Effect.orDie);
-      cachedBindings = {
-        transport: {
-          direct: (request: Request) => network.fetch(request),
-          relay: (slot: number, request: Request) => relayed(relay, slot, request),
-        },
-        privateFetch,
-      };
-      return cachedBindings;
-    });
-  });
   return {
     key,
     outboundGroup: (group: string) =>
@@ -174,14 +126,13 @@ export const appCredentialOutbound = Effect.gen(function* () {
         Effect.sync(() => routes.hold(group)),
         (release) => Effect.sync(release),
       ).pipe(Effect.asVoid),
-    outbound: loopback.pipe(
-      Effect.map(
-        (self) => (app: string, hostApi: HostApiCheck | undefined) =>
-          self({
-            props: hostApi === undefined ? { appOutbound: app } : { appOutbound: app, hostApi },
-          }),
-      ),
-    ),
+    outbound: Effect.gen(function* () {
+      const exports = yield* loopback;
+      return (app: string, hostApi: HostApiCheck | undefined) =>
+        exports.default({
+          props: hostApi === undefined ? { appOutbound: app } : { appOutbound: app, hostApi },
+        });
+    }),
     serve: <E, R>(
       handler: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
     ): Effect.Effect<
@@ -201,10 +152,22 @@ export const appCredentialOutbound = Effect.gen(function* () {
           return yield* Effect.die("App request is not a Request");
         const group = received.headers.get(outboundGroupHeader);
         const source = group === null ? received : withoutGroup(received);
-        const { transport, privateFetch } = yield* resolveBindings;
+        const network = yield* Schema.decodeUnknownEffect(NativeNetwork)(
+          environment.AppOutbound,
+        ).pipe(Effect.orDie);
+        const relay = yield* Schema.decodeUnknownEffect(NativeRelayObjects)(
+          environment.AppOutboundRelay,
+        ).pipe(Effect.orDie);
         const sent: Array<Sent> = [];
+        const transport = {
+          direct: (request: Request) => network.fetch(request),
+          relay: (slot: number, request: Request) => relayed(relay, slot, request),
+        };
         const send = (request: Request) => routes.send(group, request, transport, sent);
         const sealing = yield* key;
+        const privateFetch = yield* Schema.decodeUnknownEffect(Schema.Boolean)(
+          environment.APPS_PRIVATE_FETCH,
+        ).pipe(Effect.orDie);
         let unsent: AppEgressFailed | undefined;
         const response = yield* Effect.tryPromise({
           try: () =>
