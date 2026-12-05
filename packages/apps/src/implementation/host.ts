@@ -271,6 +271,27 @@ function canonical(value: JsonValue): string {
 }
 
 /**
+ * Drop the `undefined` a handler result may carry, the way `JSON.stringify` does: an
+ * `undefined` property is absent, an `undefined` array element is `null`. Effect's JSON codec
+ * rejects `undefined` at any depth, so without this a handler that returns
+ * `{ owner: row.owner ?? undefined }` fails output validation even though it succeeded. Only
+ * plain objects and arrays are walked; anything else (a `Date`, a class instance, a top-level
+ * `undefined`) is left for the checks below to judge as before.
+ */
+const stripUndefined = (value: unknown): unknown => {
+  if (Array.isArray(value))
+    return value.map((item) => (item === undefined ? null : stripUndefined(item)));
+  if (typeof value !== "object" || value === null) return value;
+  const prototype = Object.getPrototypeOf(value);
+  if (prototype !== Object.prototype && prototype !== null) return value;
+  return Object.fromEntries(
+    Object.entries(value as Record<string, unknown>)
+      .filter(([, item]) => item !== undefined)
+      .map(([key, item]) => [key, stripUndefined(item)]),
+  );
+};
+
+/**
  * What matching an account to its slot compares: the provider without its hosts, placements and
  * setup help. The host sends each account's granted hosts and placements, which can differ from
  * the app's declaration. Help is not part of the provider, and a host whose protocol predates a
@@ -977,11 +998,15 @@ function dispatch(
             }),
           );
           const outputSchema = tool.output;
+          const jsonOutput = yield* safe(
+            () => Effect.sync(() => stripUndefined(output)),
+            new HostOutputInvalid(),
+          );
           const decoded =
             outputSchema === undefined
-              ? output
+              ? jsonOutput
               : yield* safe(
-                  () => Schema.decodeUnknownEffect(outputSchema)(output),
+                  () => Schema.decodeUnknownEffect(outputSchema)(jsonOutput),
                   new HostOutputInvalid(),
                 );
           return yield* safe(
