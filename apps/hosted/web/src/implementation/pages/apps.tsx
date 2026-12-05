@@ -131,7 +131,7 @@ export function AppsPage({ appsHost = false }: { readonly appsHost?: boolean } =
             </Button>
           </PopoverTrigger>
           <PopoverContent aria-label="App filters" className="w-72 space-y-4">
-            <div className="flex items-center justify-between gap-3">
+            <div className="flex h-8 items-center justify-between gap-3">
               <h2 className="text-sm font-medium">Filters</h2>
               {activeFilters > 0 && (
                 <Button
