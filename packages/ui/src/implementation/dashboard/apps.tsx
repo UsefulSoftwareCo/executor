@@ -18,6 +18,7 @@ export function AppsPage<E>({
   action,
   connect,
   filters,
+  filtered = false,
   empty,
   pending,
   query,
@@ -26,11 +27,13 @@ export function AppsPage<E>({
   readonly action?: ReactNode;
   readonly connect: ReactNode;
   readonly filters?: ReactNode;
+  readonly filtered?: boolean;
   readonly empty?: ReactNode;
   readonly pending?: ReactNode;
 }) {
   const { result, data, refresh } = useQuery(query);
   const [search, setSearch] = useState("");
+  const hasApps = !Option.isSome(data) || data.value.apps.length > 0 || pending || filtered;
   return (
     <PageFrame>
       <PageHeader
@@ -39,10 +42,10 @@ export function AppsPage<E>({
         {...(Option.isSome(data) ? { count: data.value.apps.length } : {})}
       >
         {connect}
-        {(!Option.isSome(data) || data.value.apps.length > 0 || pending) && action}
+        {hasApps && action}
       </PageHeader>
       <div className="list-toolbar apps-toolbar mb-4 flex flex-wrap items-center gap-4 max-[600px]:mb-3 max-[600px]:flex-nowrap max-[600px]:gap-2">
-        {(!Option.isSome(data) || data.value.apps.length > 0 || pending || search.length > 0) && (
+        {(hasApps || search.length > 0) && (
           <div className="w-[calc((100%_-_2rem)/3)] shrink-0 max-[1100px]:w-[calc((100%_-_1rem)/2)] max-[600px]:w-auto max-[600px]:min-w-0 max-[600px]:flex-1">
             <SearchInput value={search} onChange={setSearch} placeholder="Search apps…" />
           </div>
