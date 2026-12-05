@@ -159,5 +159,20 @@ export default {
         "a push to the base branch plans no admission and runs its journeys on the merged commit only; every other run plans admission and both sides",
       invariant: "gate-a-push-to-the-base-plans-no-admission",
     },
+    "failed-admission-clears-on-new-commit": {
+      title:
+        "a failed admission unit stays latched on the tested commit that failed it, clears on any new commit (along with legacy unscoped failures), and keeps passed and unfinishable units across commits",
+      invariant: "gate-failed-admission-clears-on-new-commit",
+    },
+    "recordings-do-not-readmit-journeys": {
+      title:
+        "changing a journey's recorded aria snapshots leaves its admission slice key unchanged, while editing the journey's own source still changes it",
+      invariant: "gate-recordings-do-not-readmit-journeys",
+    },
+    "harness-lockfile-ignores-product-deps": {
+      title:
+        "the harness admission digest ignores workspace version bumps, product dependencies, and product patches while still changing on any harness package, transitive harness dependency, or harness patch change",
+      invariant: "gate-harness-lockfile-ignores-product-deps",
+    },
   },
 } as const satisfies TestFile;

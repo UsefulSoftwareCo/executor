@@ -66,6 +66,32 @@ export const journeyHarnessPaths = [
   "ci/src/implementation/gate/journey-evidence.ts",
 ] as const;
 
+export const harnessPackages = {
+  tests: ["vitest", "@effect/vitest", "@effect/platform-node", "@executor-js/emulate"],
+  hosted: [
+    "vitest",
+    "@effect/vitest",
+    "@effect/platform-node",
+    "@executor-js/emulate",
+    "@embedded-postgres/darwin-arm64",
+    "@embedded-postgres/linux-arm64",
+    "@embedded-postgres/linux-x64",
+  ],
+  journeys: [
+    "vitest",
+    "@effect/vitest",
+    "@effect/platform-node",
+    "@executor-js/emulate",
+    "@embedded-postgres/darwin-arm64",
+    "@embedded-postgres/linux-arm64",
+    "@embedded-postgres/linux-x64",
+    "playwright",
+    "playwright-core",
+  ],
+} as const;
+
+export const harnessExcludedPeers: ReadonlySet<string> = new Set(["effect"]);
+
 export const hostedProductRoots = [
   "apps/hosted/server",
   "apps/hosted/cloud",

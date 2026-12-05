@@ -1,3 +1,8 @@
+import { execFileSync } from "node:child_process";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { NodeServices } from "@effect/platform-node";
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect, Schema } from "effect";
@@ -9,8 +14,10 @@ import {
 } from "../src/implementation/gate/attempt-clock.ts";
 import type { Journey } from "../../journeys/src/contracts/journey.ts";
 import {
+  AdmissionUnitResultJson,
   StepId,
   type AdmissionUnit,
+  type GatePlan,
   type JourneySideRun,
   type KnownResult,
   type StepResult,
@@ -19,6 +26,7 @@ import {
 } from "../src/contracts/gate.ts";
 import {
   journeyHarnessPaths,
+  hostedHarnessPaths,
   admissionMachineMemoryMb,
   admissionMemoryReserveMb,
   admissionRunsPerFile,
@@ -47,15 +55,20 @@ import {
 } from "../src/contracts/proof-manifest.ts";
 import {
   finishedUnitKey,
+  finishedUnitsFile,
   finishedUnitsOf,
   harnessCheckUnits,
+  harnessLockfileDigest,
   journeyFiles,
   journeyAdmission,
   journeyRunsPerCell,
   journeyRecordKey,
+  journeySliceKeys,
   admissionInputs,
   planHosted,
   planJourneys,
+  readFinishedUnits,
+  rootManifestDigest,
   journeyStepsOf,
   shardJourneys,
   journeyBatchUnits,
@@ -84,6 +97,7 @@ import {
 } from "../src/implementation/gate/plan.ts";
 import { journeyHarnessCheck as listedJourneys } from "../src/implementation/gate/plan.ts";
 import { handRunOf } from "../src/implementation/gate/hand-run.ts";
+import { admissionResults, recordBacklogUnits } from "../src/implementation/gate/commands.ts";
 import { journeySlices } from "../src/implementation/gate/journey-slices.ts";
 import {
   imageWaitOf,
@@ -1952,6 +1966,506 @@ tests(declarations, {
           expect(schedule.units.now.length + schedule.units.later.length).toBeLessThanOrEqual(
             budgets[index]!,
           );
+      }),
+  ),
+  "failed-admission-clears-on-new-commit": property(
+    {
+      commitA: Schema.String.check(Schema.isPattern(/^[0-9a-f]{8}$/u)),
+      commitB: Schema.String.check(Schema.isPattern(/^[0-9a-f]{8}$/u)),
+      failedRuns: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 10 })),
+      includeLegacy: Schema.Boolean,
+    },
+    ({ commitA, commitB, failedRuns, includeLegacy }) =>
+      Effect.gen(function* () {
+        const shaA = `${commitA}${"0".repeat(32)}`;
+        const shaB = `${commitA === commitB ? `${commitB.slice(0, 7)}${commitB[7] === "a" ? "b" : "a"}` : commitB}${"1".repeat(32)}`;
+        const units = unitsOfFile("tests", "a.test.ts", "k".repeat(64), {
+          totalMs: 2_000,
+          longestMs: 2_000,
+        });
+        const unfinishableUnits = unitsOfFile("tests", "b.test.ts", "u".repeat(64), {
+          totalMs: 2_000,
+          longestMs: 2_000,
+        });
+        const [first, second, third] = units;
+        const [unfinishableUnit] = unfinishableUnits;
+        expect(first).toBeDefined();
+        expect(second).toBeDefined();
+        expect(third).toBeDefined();
+        expect(unfinishableUnit).toBeDefined();
+        const keys = [
+          finishedUnitKey(first!.cacheKey, { outcome: "failed", runs: failedRuns }, shaA),
+          ...(includeLegacy
+            ? [finishedUnitKey(second!.cacheKey, { outcome: "failed", runs: failedRuns })]
+            : []),
+          finishedUnitKey(third!.cacheKey, { outcome: "passed", runs: third!.runs }, shaA),
+          finishedUnitKey(
+            unfinishableUnit!.cacheKey,
+            { outcome: "unfinishable", runs: 0, runningMs: admissionUnitBudgetMs.tests },
+            shaA,
+          ),
+        ];
+        const groupA = { kind: "tests" as const, file: "a.test.ts", key: "k".repeat(64), units };
+        const groupB = {
+          kind: "tests" as const,
+          file: "b.test.ts",
+          key: "u".repeat(64),
+          units: unfinishableUnits,
+        };
+        const sameCommit = finishedUnitsOf(keys, shaA);
+        expect(sameCommit.get(first!.cacheKey)?.outcome).toBe("failed");
+        expect(sameCommit.get(third!.cacheKey)?.outcome).toBe("passed");
+        expect(sameCommit.get(unfinishableUnit!.cacheKey)?.outcome).toBe("unfinishable");
+        expect(sameCommit.has(second!.cacheKey)).toBe(false);
+        const onSame = scheduleAdmission([groupA, groupB], sameCommit, 100);
+        expect(onSame.plans[0]!.state).toBe("failed");
+        expect(onSame.plans[1]!.state).toBe("unfinishable");
+        expect(onSame.units.now.length + onSame.units.later.length).toBe(0);
+
+        const newerCommit = finishedUnitsOf(keys, shaB);
+        expect(newerCommit.has(first!.cacheKey)).toBe(false);
+        expect(newerCommit.has(second!.cacheKey)).toBe(false);
+        expect(newerCommit.get(third!.cacheKey)?.outcome).toBe("passed");
+        expect(newerCommit.get(unfinishableUnit!.cacheKey)?.outcome).toBe("unfinishable");
+        const onNewer = scheduleAdmission([groupA, groupB], newerCommit, 100);
+        expect(onNewer.plans[0]!.state).toBe("pending");
+        expect(onNewer.plans[1]!.state).toBe("unfinishable");
+        const scheduledKeys = [...onNewer.units.now, ...onNewer.units.later].map(
+          (unit) => unit.cacheKey,
+        );
+        expect(scheduledKeys).toContain(first!.cacheKey);
+        expect(scheduledKeys).toContain(second!.cacheKey);
+        expect(scheduledKeys).not.toContain(third!.cacheKey);
+        expect(scheduledKeys).not.toContain(unfinishableUnit!.cacheKey);
+
+        const root = mkdtempSync(join(tmpdir(), "gate-failed-commit-"));
+        try {
+          const reportsA = join(root, "reports-a");
+          const reportsB = join(root, "reports-b");
+          const known = join(root, "known");
+          mkdirSync(join(reportsA, "u0"), { recursive: true });
+          mkdirSync(join(reportsA, "u1"), { recursive: true });
+          mkdirSync(join(reportsB, "u0"), { recursive: true });
+          mkdirSync(known, { recursive: true });
+          if (includeLegacy)
+            writeFileSync(
+              join(known, finishedUnitsFile),
+              JSON.stringify([
+                finishedUnitKey(second!.cacheKey, { outcome: "failed", runs: failedRuns }),
+              ]),
+            );
+          const journeyKey = "j".repeat(64);
+          const buildFailedUnit = {
+            kind: "journeys" as const,
+            file: "journeys/test/demo.journey.ts",
+            key: "b".repeat(64),
+            cacheKey: `gate-adm-v2-journeys-${"b".repeat(40)}-c0-p0`,
+            plannedRuns: 10,
+            cell: 0,
+            part: 0,
+            outcome: "failed" as const,
+            runs: 10,
+            failedRuns: 10,
+            durationMs: 5_000,
+            commit: shaA,
+            recordedAt: "2026-12-01T00:00:00.000Z",
+            journeys: [
+              { journey: "demo.web", key: journeyKey, runs: 0, failedRuns: 0, longestMs: 0 },
+            ],
+          };
+          writeFileSync(
+            join(reportsA, "u0", "admission-unit.json"),
+            Schema.encodeSync(AdmissionUnitResultJson)({
+              kind: "tests",
+              file: first!.file,
+              key: first!.key,
+              cacheKey: first!.cacheKey,
+              plannedRuns: first!.runs,
+              cell: first!.cell,
+              part: first!.part,
+              outcome: "failed",
+              runs: failedRuns,
+              failedRuns: 1,
+              durationMs: 1_000,
+              commit: shaA,
+              recordedAt: "2026-12-01T00:00:00.000Z",
+            }),
+          );
+          writeFileSync(
+            join(reportsA, "u1", "admission-unit.json"),
+            Schema.encodeSync(AdmissionUnitResultJson)(buildFailedUnit),
+          );
+          yield* recordBacklogUnits(reportsA, known, undefined, shaA);
+          const buildJourneyKey = journeyRecordKey({
+            journeyKey,
+            cell: 0,
+            unitKey: buildFailedUnit.key,
+            part: 0,
+            members: 1,
+          });
+          expect(readFinishedUnits(known, shaA).get(first!.cacheKey)?.outcome).toBe("failed");
+          expect(readFinishedUnits(known, shaA).get(buildJourneyKey)?.outcome).toBe("failed");
+          expect(readFinishedUnits(known, shaB).has(first!.cacheKey)).toBe(false);
+          expect(readFinishedUnits(known, shaB).has(buildJourneyKey)).toBe(false);
+          const buildVerdict = admissionResults(
+            {
+              admission: [
+                {
+                  kind: "journeys",
+                  file: "journeys/test/demo.journey.ts",
+                  journey: "demo.web",
+                  key: journeyKey,
+                  units: 6,
+                  done: 0,
+                  passes: { earned: 0, required: 60 },
+                  owed: [{ cell: 0, passes: 10 }],
+                  failed: [],
+                  unfinishable: [],
+                  state: "pending",
+                },
+              ],
+              admissionUnits: { now: [], later: [], deferred: 0 },
+            } as unknown as GatePlan,
+            [buildFailedUnit],
+          );
+          expect(buildVerdict[0]!.state).toBe("failed");
+
+          writeFileSync(
+            join(reportsB, "u0", "admission-unit.json"),
+            Schema.encodeSync(AdmissionUnitResultJson)({
+              kind: "tests",
+              file: third!.file,
+              key: third!.key,
+              cacheKey: third!.cacheKey,
+              plannedRuns: third!.runs,
+              cell: third!.cell,
+              part: third!.part,
+              outcome: "passed",
+              runs: third!.runs,
+              failedRuns: 0,
+              durationMs: 1_000,
+              commit: shaB,
+              recordedAt: "2026-12-01T00:01:00.000Z",
+            }),
+          );
+          mkdirSync(join(reportsB, "u1"), { recursive: true });
+          writeFileSync(
+            join(reportsB, "u1", "admission-unit.json"),
+            Schema.encodeSync(AdmissionUnitResultJson)({
+              kind: "tests",
+              file: first!.file,
+              key: first!.key,
+              cacheKey: first!.cacheKey,
+              plannedRuns: first!.runs,
+              cell: first!.cell,
+              part: first!.part,
+              outcome: "failed",
+              runs: failedRuns,
+              failedRuns: 1,
+              durationMs: 1_000,
+              commit: shaA,
+              recordedAt: "2026-12-01T00:00:30.000Z",
+            }),
+          );
+          yield* recordBacklogUnits(reportsB, known, undefined, shaB);
+          const persisted = JSON.parse(
+            readFileSync(join(known, finishedUnitsFile), "utf8"),
+          ) as ReadonlyArray<string>;
+          expect(persisted.some((entry) => entry.includes("--failed--"))).toBe(false);
+          expect(readFinishedUnits(known, shaB).get(third!.cacheKey)?.outcome).toBe("passed");
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }).pipe(Effect.provide(NodeServices.layer)),
+    { runs: 10 },
+  ),
+  "recordings-do-not-readmit-journeys": property(
+    {
+      beforeAria: Schema.String.check(Schema.isPattern(/^[a-z0-9 ]{1,24}$/u)),
+      afterAria: Schema.String.check(Schema.isPattern(/^[a-z0-9 ]{1,24}$/u)),
+      editMark: Schema.String.check(Schema.isPattern(/^[a-z0-9]{1,12}$/u)),
+    },
+    ({ beforeAria, afterAria, editMark }) =>
+      Effect.sync(() => {
+        const root = mkdtempSync(join(tmpdir(), "gate-recordings-"));
+        try {
+          const git = (args: ReadonlyArray<string>) =>
+            execFileSync("git", [...args], {
+              cwd: root,
+              encoding: "utf8",
+              env: {
+                ...process.env,
+                GIT_AUTHOR_NAME: "Test",
+                GIT_AUTHOR_EMAIL: "test@example.com",
+                GIT_COMMITTER_NAME: "Test",
+                GIT_COMMITTER_EMAIL: "test@example.com",
+              },
+            }).trim();
+          git(["init", "-q"]);
+          const write = (rel: string, content: string) => {
+            const full = join(root, rel);
+            mkdirSync(join(full, ".."), { recursive: true });
+            writeFileSync(full, content);
+          };
+          const commit = (message: string) => {
+            git(["add", "-A"]);
+            git(["commit", "-q", "-m", message]);
+            return git(["rev-parse", "HEAD^{tree}"]);
+          };
+          const file = "journeys/test/demo.journey.ts";
+          const journeyId = "demo.web";
+          const journeySource = (tag: string) =>
+            [
+              `import { journey } from "../src/implementation/harness.ts";`,
+              `import { web } from "../src/journeys/demo.ts";`,
+              `journey(web, () => "${tag}");`,
+              "",
+            ].join("\n");
+          write("journeys/src/journeys/demo.ts", `export const web = { id: "${journeyId}" };\n`);
+          write(file, journeySource("base"));
+          write(
+            `journeys/test/__journeys__/${journeyId}/listed.aria.yml`,
+            `- text: ${beforeAria}\n`,
+          );
+          const baseTree = commit("base");
+
+          write(
+            `journeys/test/__journeys__/${journeyId}/listed.aria.yml`,
+            `- text: ${afterAria}-updated\n`,
+          );
+          write(`journeys/test/__journeys__/${journeyId}/extra.aria.yml`, `- text: ${editMark}\n`);
+          const rerecordedTree = commit("rerecord");
+
+          write(file, journeySource(`edited-${editMark}`));
+          const editedTree = commit("edit-journey");
+
+          const journeysNamed = (module: string, exported: string) =>
+            module === "journeys/src/journeys/demo.ts" && exported === "web"
+              ? [journeyId]
+              : undefined;
+          const baseKey = journeySliceKeys({
+            root,
+            tree: baseTree,
+            files: [file],
+            side: "head",
+            journeysNamed,
+          }).get(journeyId);
+          const rerecordedKey = journeySliceKeys({
+            root,
+            tree: rerecordedTree,
+            files: [file],
+            side: "head",
+            journeysNamed,
+          }).get(journeyId);
+          const editedKey = journeySliceKeys({
+            root,
+            tree: editedTree,
+            files: [file],
+            side: "head",
+            journeysNamed,
+          }).get(journeyId);
+
+          expect(baseKey).toBeDefined();
+          expect(rerecordedKey).toBe(baseKey);
+          expect(editedKey).not.toBe(baseKey);
+        } finally {
+          rmSync(root, { recursive: true, force: true });
+        }
+      }),
+    { runs: 6 },
+  ),
+  "harness-lockfile-ignores-product-deps": property(
+    {
+      kind: Schema.Literals(["tests", "hosted", "journeys"]),
+      appsVersion: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 500 })),
+      effectPatch: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 500 })),
+      playwrightPatch: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 500 })),
+      vitestPatch: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 500 })),
+      trustedPostgres: Schema.Boolean,
+    },
+    ({ kind, appsVersion, effectPatch, playwrightPatch, vitestPatch, trustedPostgres }) =>
+      Effect.sync(() => {
+        const makeLock = (options: {
+          readonly appsVer: number;
+          readonly effectVer: string;
+          readonly vitestVer: string;
+          readonly chaiVer: string;
+          readonly viteVer: string;
+          readonly rolldownVer: string;
+          readonly jsdomVer: string;
+          readonly playwrightVer: string;
+          readonly pgVer: string;
+          readonly trustedPg: boolean;
+          readonly trustedWorkerd: boolean;
+          readonly bom?: boolean;
+        }) =>
+          `${options.bom === true ? "\uFEFF" : ""}{\r// cr-only comment\r
+          "lockfileVersion": 1,
+          "workspaces": {
+            "packages/apps": { "name": "apps", "version": "0.0.1-beta.${options.appsVer}", },
+          },
+          "trustedDependencies": [
+            ${options.trustedPg ? '"@embedded-postgres/linux-x64",' : ""}
+            ${options.trustedWorkerd ? '"workerd",' : ""}
+          ],
+          "patchedDependencies": {
+            "effect@${options.effectVer}": "patches/effect@${options.effectVer}.patch",
+            "playwright-core@${options.playwrightVer}": "patches/playwright-core@${options.playwrightVer}.patch",
+          },
+          "packages": {
+            "effect": ["effect@${options.effectVer}", "", {}, "sha512-eff-${options.effectVer}"],
+            "jsdom": ["jsdom@${options.jsdomVer}", "", {}, "sha512-jsdom-${options.jsdomVer}"],
+            "vitest": ["vitest@${options.vitestVer}", "", { "dependencies": { "chai": "^6.0.0" }, "peerDependencies": { "vite": "^7.0.0", "jsdom": "*" }, "optionalPeers": ["jsdom"] }, "sha512-vit-${options.vitestVer}"],
+            "vitest/vite": ["vite@${options.viteVer}", "", { "dependencies": { "rolldown": "^1.0.0" } }, "sha512-vite-${options.viteVer}"],
+            "vitest/vite/rolldown": ["rolldown@${options.rolldownVer}", "", {}, "sha512-rd-${options.rolldownVer}"],
+            "chai": ["chai@${options.chaiVer}", "", {}, "sha512-chai-${options.chaiVer}"],
+            "@effect/vitest": ["@effect/vitest@4.1.4", "", { "peerDependencies": { "effect": "^4.1.4" } }, "sha512-ev"],
+            "@executor-js/emulate": ["@executor-js/emulate@0.16.0", "", {}, "sha512-emu"],
+            "@embedded-postgres/linux-x64": ["@embedded-postgres/linux-x64@${options.pgVer}", "", {}, "sha512-pg-${options.pgVer}"],
+            "playwright": ["playwright@${options.playwrightVer}", "", { "dependencies": { "playwright-core": "${options.playwrightVer}" } }, "sha512-pw-${options.playwrightVer}"],
+            "playwright-core": ["playwright-core@${options.playwrightVer}", "", {}, "sha512-pwc-${options.playwrightVer}"],
+          },
+        }`;
+        const baseOpts = {
+          appsVer: appsVersion,
+          effectVer: "4.1.4",
+          vitestVer: "5.0.1",
+          chaiVer: "6.2.2",
+          viteVer: "7.3.0",
+          rolldownVer: "1.0.0",
+          jsdomVer: "26.0.0",
+          playwrightVer: "1.63.0",
+          pgVer: "17.12.0",
+          trustedPg: trustedPostgres,
+          trustedWorkerd: true,
+        };
+        const basePatches = new Map<string, string>([
+          ["patches/effect@4.1.4.patch", `eff-${effectPatch}`],
+          ["patches/playwright-core@1.63.0.patch", `pw-${playwrightPatch}`],
+        ]);
+        const baseDigest = harnessLockfileDigest({
+          lockfile: makeLock(baseOpts),
+          kind,
+          patchHashes: basePatches,
+        });
+        expect(
+          harnessLockfileDigest({
+            lockfile: makeLock({ ...baseOpts, bom: true }),
+            kind,
+            patchHashes: basePatches,
+          }),
+        ).toBe(baseDigest);
+
+        const productChangedDigest = harnessLockfileDigest({
+          lockfile: makeLock({
+            ...baseOpts,
+            appsVer: appsVersion + 1,
+            effectVer: "4.1.5",
+            jsdomVer: "26.0.1",
+            trustedWorkerd: false,
+          }),
+          kind,
+          patchHashes: new Map<string, string>([
+            ["patches/effect@4.1.5.patch", `eff-${effectPatch + 1}`],
+            ["patches/playwright-core@1.63.0.patch", `pw-${playwrightPatch}`],
+          ]),
+        });
+        expect(productChangedDigest).toBe(baseDigest);
+
+        const vitestChangedDigest = harnessLockfileDigest({
+          lockfile: makeLock({ ...baseOpts, vitestVer: `5.0.${vitestPatch + 2}` }),
+          kind,
+          patchHashes: basePatches,
+        });
+        expect(vitestChangedDigest).not.toBe(baseDigest);
+
+        const chaiChangedDigest = harnessLockfileDigest({
+          lockfile: makeLock({ ...baseOpts, chaiVer: `6.2.${vitestPatch + 3}` }),
+          kind,
+          patchHashes: basePatches,
+        });
+        expect(chaiChangedDigest).not.toBe(baseDigest);
+
+        const viteChangedDigest = harnessLockfileDigest({
+          lockfile: makeLock({ ...baseOpts, viteVer: `7.3.${vitestPatch + 1}` }),
+          kind,
+          patchHashes: basePatches,
+        });
+        expect(viteChangedDigest).not.toBe(baseDigest);
+
+        const rolldownChangedDigest = harnessLockfileDigest({
+          lockfile: makeLock({ ...baseOpts, rolldownVer: `1.0.${vitestPatch + 1}` }),
+          kind,
+          patchHashes: basePatches,
+        });
+        expect(rolldownChangedDigest).not.toBe(baseDigest);
+
+        const pwPatchChangedDigest = harnessLockfileDigest({
+          lockfile: makeLock(baseOpts),
+          kind,
+          patchHashes: new Map<string, string>([
+            ["patches/effect@4.1.4.patch", `eff-${effectPatch}`],
+            ["patches/playwright-core@1.63.0.patch", `pw-${playwrightPatch + 1}`],
+          ]),
+        });
+        if (kind === "journeys") expect(pwPatchChangedDigest).not.toBe(baseDigest);
+        else expect(pwPatchChangedDigest).toBe(baseDigest);
+
+        const trustedPgChangedDigest = harnessLockfileDigest({
+          lockfile: makeLock({ ...baseOpts, trustedPg: !trustedPostgres }),
+          kind,
+          patchHashes: basePatches,
+        });
+        if (kind === "tests") expect(trustedPgChangedDigest).toBe(baseDigest);
+        else expect(trustedPgChangedDigest).not.toBe(baseDigest);
+
+        const baseManifest = rootManifestDigest(
+          JSON.stringify({
+            workspaces: ["packages/*"],
+            type: "module",
+            scripts: { "apps:build": "echo a", "journeys:build": "echo j" },
+            devDependencies: { effect: "4.1.4" },
+            patchedDependencies: { "effect@4.1.4": "patches/effect@4.1.4.patch" },
+            overrides: { effect: "4.1.4" },
+            trustedDependencies: ["workerd"],
+          }),
+          kind,
+        );
+        const productManifest = rootManifestDigest(
+          JSON.stringify({
+            workspaces: ["packages/*"],
+            type: "module",
+            scripts: { "apps:build": "echo a", "journeys:build": "echo j" },
+            devDependencies: { effect: "4.1.5", alchemy: "2.0.0" },
+            patchedDependencies: { "effect@4.1.5": "patches/effect@4.1.5.patch" },
+            overrides: { effect: "4.1.5" },
+            trustedDependencies: ["workerd", "electron"],
+          }),
+          kind,
+        );
+        expect(productManifest).toBe(baseManifest);
+
+        expect(admissionInputs[kind]).not.toContain("bun.lock");
+        expect(admissionInputs[kind]).not.toContain("patches");
+        expect(journeyHarnessPaths).toContain("bun.lock");
+        expect(journeyHarnessPaths).toContain("patches/");
+        expect(hostedHarnessPaths).toContain("bun.lock");
+        expect(hostedHarnessPaths).toContain("patches/");
+
+        expect(() =>
+          harnessLockfileDigest({
+            lockfile: '{"packages":{,}}',
+            kind,
+            patchHashes: basePatches,
+          }),
+        ).toThrow();
+        expect(() =>
+          harnessLockfileDigest({
+            lockfile: '{"packages":{"vitest":false}}',
+            kind,
+            patchHashes: basePatches,
+          }),
+        ).toThrow();
       }),
   ),
 });
