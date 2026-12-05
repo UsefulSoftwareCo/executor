@@ -14,7 +14,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `organizations` | 30        | 0    | 21           | 0         | 9       |
 | `profile`       | 21        | 0    | 14           | 0         | 7       |
 | `billing`       | 5         | 0    | 2            | 0         | 3       |
-| `apps`          | 56        | 5    | 44           | 0         | 7       |
+| `apps`          | 57        | 5    | 44           | 0         | 8       |
 | `publishing`    | 40        | 3    | 10           | 10        | 17      |
 | `accounts`      | 40        | 0    | 29           | 0         | 11      |
 | `tools`         | 27        | 1    | 25           | 0         | 1       |
@@ -24,7 +24,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `connections`   | 21        | 0    | 16           | 0         | 5       |
 | `activity`      | 8         | 0    | 7            | 0         | 1       |
 | `desktop`       | 33        | 0    | 0            | 0         | 33      |
-| all             | 385       | 12   | 241          | 13        | 119     |
+| all             | 386       | 12   | 241          | 13        | 120     |
 
 ## Entrypoints
 
@@ -537,6 +537,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `apps.app-ui/api-app-data` (works; local-api, cloud-api, self-host-api): journey `api-runtime.data-cloud (cloud-api)`, `api-runtime.data-local (local-api)`, `api-runtime.data-self-host (self-host-api)`
 - `apps.browse-apps/list` (works; local-web, cloud-web, self-host-web, cli): journey `browse-apps.cli (cli)`, `browse-apps.web (local-web)`
 - `apps.browse-apps/search` (works; local-web, cloud-web, self-host-web): journey `browse-apps.web (local-web)`
+- `apps.browse-apps/filter` (works; cloud-web, self-host-web): neither
 - `apps.browse-apps/empty` (works; local-web, cloud-web, self-host-web): neither
 - `apps.browse-apps/cli-list` (works; cli): journey `browse-apps.cli (cli)`
 - `apps.browse-apps/api-list` (works; local-api, cloud-api, self-host-api): journey `api-apps.list-cloud (cloud-api)`, `api-apps.list-local (local-api)`, `api-apps.list-self-host (self-host-api)`; test `local-apps-model.agrees-with-model`

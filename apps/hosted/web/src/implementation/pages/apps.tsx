@@ -70,6 +70,7 @@ export function AppsPage({ appsHost = false }: { readonly appsHost?: boolean } =
   const installing = Option.isSome(data) && data.value.pendingApp;
   useSettling(installing);
   const activeFilters = Number(group !== "all") + Number(view !== "available");
+  const filtered = group !== "all" || view === "managed";
   return (
     <SharedPage
       query={atoms.query}
@@ -90,13 +91,9 @@ export function AppsPage({ appsHost = false }: { readonly appsHost?: boolean } =
       }
       empty={
         <EmptyState
-          title={
-            group !== "all" || view === "managed"
-              ? "No apps match these filters"
-              : "No apps available"
-          }
+          title={filtered ? "No apps match these filters" : "No apps available"}
           action={
-            group !== "all" || view === "managed" ? (
+            filtered ? (
               <Button
                 variant="outline"
                 onClick={() => {
@@ -110,12 +107,13 @@ export function AppsPage({ appsHost = false }: { readonly appsHost?: boolean } =
             )
           }
         >
-          {group !== "all" || view === "managed"
+          {filtered
             ? "Choose another view to see your apps."
             : "Add an app or ask a teammate to share one with you."}
         </EmptyState>
       }
       action={<AddAppMenu />}
+      filtered={filtered}
       filters={
         <Popover>
           <PopoverTrigger asChild>
