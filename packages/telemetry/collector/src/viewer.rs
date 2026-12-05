@@ -109,17 +109,9 @@ fn file(bytes: Bytes, content_type: &'static str, cache: &'static str) -> Respon
 #[cfg(unix)]
 fn open_regular(path: &Path) -> std::io::Result<std::fs::File> {
     use std::os::unix::fs::OpenOptionsExt;
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    const NO_FOLLOW: i32 = 0o400_000;
-    #[cfg(any(target_os = "linux", target_os = "android"))]
-    const NON_BLOCK: i32 = 0o4000;
-    #[cfg(target_vendor = "apple")]
-    const NO_FOLLOW: i32 = 0x0100;
-    #[cfg(target_vendor = "apple")]
-    const NON_BLOCK: i32 = 0x0004;
     std::fs::OpenOptions::new()
         .read(true)
-        .custom_flags(NO_FOLLOW | NON_BLOCK)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK)
         .open(path)
 }
 
@@ -247,5 +239,26 @@ fn content_type(name: &str) -> &'static str {
         "woff" => "font/woff",
         "txt" => "text/plain; charset=utf-8",
         _ => "application/octet-stream",
+    }
+}
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::Viewer;
+
+    #[test]
+    fn an_index_that_is_a_symbolic_link_ends_the_start() {
+        let root = std::env::temp_dir().join(format!("viewer-index-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("real.html"), "<html></html>").unwrap();
+        std::os::unix::fs::symlink(root.join("real.html"), root.join("index.html")).unwrap();
+        let loaded = Viewer::load(&root);
+        let _ = std::fs::remove_dir_all(&root);
+        let message = loaded.err().expect("a linked index.html is refused");
+        assert!(
+            message.ends_with("index.html is a symbolic link"),
+            "{message}"
+        );
     }
 }
