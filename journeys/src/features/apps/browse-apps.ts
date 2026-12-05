@@ -55,6 +55,14 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "filter",
+      outcome: "works",
+      observed:
+        "Filters by Group and Access narrow the list; when no app matches, the page says No apps match these filters and still shows Search apps and Add app.",
+      proof: "Clear filters, or Reset in the Filters panel, restores the full list.",
+      surfaces: ["cloud-web", "self-host-web"],
+    },
+    {
       id: "empty",
       outcome: "works",
       observed:

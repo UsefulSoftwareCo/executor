@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 358
+- behaviors: 359
 - features on `local-web`: 36
 - features on `cloud-web`: 54
 - features on `self-host-web`: 49
@@ -796,6 +796,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `search` works: Typing in Search apps narrows the list to matching apps, and No matching apps when none match.
 - behavior `search` proof: Clear search restores the full list.
 - behavior `search` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `filter` works: Filters by Group and Access narrow the list; when no app matches, the page says No apps match these filters and still shows Search apps and Add app.
+- behavior `filter` proof: Clear filters, or Reset in the Filters panel, restores the full list.
+- behavior `filter` only on: `cloud-web`, `self-host-web`
 - behavior `empty` works: With no apps, the page says No apps yet and offers to connect your agent or add an app.
 - behavior `empty` proof: Adding an app replaces the empty state with the app.
 - behavior `empty` only on: `local-web`, `cloud-web`, `self-host-web`
