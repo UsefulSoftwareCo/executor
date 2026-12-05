@@ -251,10 +251,15 @@ index e89caad90222691d243ead0316af8fc9c0e8d39c..a74cf96af5f63be2407edf1396e2dcdf
   * Cloudflare providers, bindings, and credentials for Worker-based stacks.
   */
 diff --git a/lib/Cloudflare/Workers/DurableObjectBridge.js b/lib/Cloudflare/Workers/DurableObjectBridge.js
-index b4cb603211e72e569a27265729ee8bc35c33e5af..52b2682d7a111918256108ef87daa3120d99e6cf 100644
+index b4cb603..a71d1c5 100644
 --- a/lib/Cloudflare/Workers/DurableObjectBridge.js
 +++ b/lib/Cloudflare/Workers/DurableObjectBridge.js
-@@ -12,6 +12,7 @@ import { buildEventTelemetry } from "../../TelemetryRuntime.js";
+@@ -8,10 +8,11 @@ import * as Stream from "effect/Stream";
+ import { HttpServerResponse } from "effect/http";
+ import { dispatchAlarmCallbacks, initializeAlarmCallbacks, makeDurableObjectCallbackFactory, } from "./AlarmCallback.js";
+ import { RuntimeContext } from "../../RuntimeContext.js";
+-import { buildEventTelemetry } from "../../TelemetryRuntime.js";
++import { buildEventTelemetry, hasCachedEmptyTelemetry } from "../../TelemetryRuntime.js";
  import { DurableObjectState, fromDurableObjectState, } from "./DurableObjectState.js";
  import { isScopeEjected, makeRequestEffect } from "./HttpServer.js";
  import { fromWebSocket } from "./WebSocket.js";
@@ -262,7 +267,7 @@ index b4cb603211e72e569a27265729ee8bc35c33e5af..52b2682d7a111918256108ef87daa312
  import { getWorkerExport, handleRpcExit } from "./WorkerBridge.js";
  /**
   * Create a DurableObjectBridge class that proxies RPC method calls through
-@@ -36,24 +37,27 @@ export const makeDurableObjectBridge = (DurableObject, { entrypoint, stack, }) =
+@@ -36,24 +37,29 @@ export const makeDurableObjectBridge = (DurableObject, { entrypoint, stack, }) =
          constructor(state, env) {
              super(state, env);
              this.#state = state;
@@ -277,7 +282,9 @@ index b4cb603211e72e569a27265729ee8bc35c33e5af..52b2682d7a111918256108ef87daa312
                      makeCallback: makeDurableObjectCallbackFactory(this.#state),
                  };
 -                const doContext = Layer.succeed(DurableObjectState, fromDurableObjectState(this.#state)).pipe(Layer.provideMerge(Layer.succeedContext(services)), Layer.provideMerge(Layer.succeedContext(context)));
-+                const doContext = Layer.mergeAll(Layer.succeed(DurableObjectState, fromDurableObjectState(this.#state)), Layer.succeed(Scope.Scope, instanceScope)).pipe(Layer.provideMerge(Layer.succeedContext(services)), Layer.provideMerge(Layer.succeedContext(context)));
++                const doState = fromDurableObjectState(this.#state);
++                const doContext = Layer.mergeAll(Layer.succeed(DurableObjectState, doState), Layer.succeed(Scope.Scope, instanceScope)).pipe(Layer.provideMerge(Layer.succeedContext(services)), Layer.provideMerge(Layer.succeedContext(context)));
++                const baseContext = Context.add(Context.add(services.mapUnsafe.size === 0 ? context : Context.merge(context, services), RuntimeContext, instanceRuntimeContext), DurableObjectState, doState);
                  return constructor.pipe(Effect.provide(doContext), Effect.flatMap((instance) => Effect.suspend(() => {
                      const seal = initializeAlarmCallbacks(this.#state);
                      const instanceContext = Layer.succeed(RuntimeContext, instanceRuntimeContext).pipe(Layer.provideMerge(doContext));
@@ -285,7 +292,8 @@ index b4cb603211e72e569a27265729ee8bc35c33e5af..52b2682d7a111918256108ef87daa312
 -                })), Effect.map((instance) => ({
 +                })), Effect.onExit((exit) => Exit.isFailure(exit) ? Scope.close(instanceScope, exit) : Effect.void), Effect.map((instance) => ({
                      instance,
-                     services: Context.add(services, RuntimeContext, instanceRuntimeContext),
+-                    services: Context.add(services, RuntimeContext, instanceRuntimeContext),
++                    baseContext,
                      context,
                      telemetry,
                  })), Effect.runPromise);
@@ -294,24 +302,34 @@ index b4cb603211e72e569a27265729ee8bc35c33e5af..52b2682d7a111918256108ef87daa312
              return new Proxy(this, {
                  get: (target, prop) => {
                      const bind = (f) => typeof f === "function" ? f.bind(target) : f;
-@@ -89,8 +93,8 @@ export const makeDurableObjectBridge = (DurableObject, { entrypoint, stack, }) =
+@@ -89,26 +95,26 @@ export const makeDurableObjectBridge = (DurableObject, { entrypoint, stack, }) =
          }
          async #execute(fn, onExit) {
              const scope = Scope.makeUnsafe();
 -            const { instance, services, context, telemetry } = await this.#instance;
 -            return fn(instance)
-+            const { instance, services, context, telemetry } = await platformSpan("alchemy.do.wait", () => this.#instance);
-+            return platformSpan("alchemy.do.response", () => fn(instance)
-                 .pipe(Effect.provide(Layer.mergeAll(Layer.succeed(DurableObjectState, fromDurableObjectState(this.#state)), Layer.succeed(Scope.Scope, scope), 
-             // The configured telemetry exporters, attached to the *call*
-             // scope by `buildEventTelemetry` so buffered telemetry
-@@ -101,14 +105,14 @@ export const makeDurableObjectBridge = (DurableObject, { entrypoint, stack, }) =
+-                .pipe(Effect.provide(Layer.mergeAll(Layer.succeed(DurableObjectState, fromDurableObjectState(this.#state)), Layer.succeed(Scope.Scope, scope), 
+-            // The configured telemetry exporters, attached to the *call*
+-            // scope by `buildEventTelemetry` so buffered telemetry
+-            // flushes when the scope closes into `waitUntil` below (the
+-            // isolate scope never finalizes on workerd).
+-            Layer.effectContext(buildEventTelemetry(context, scope, telemetry()))).pipe(Layer.provideMerge(Layer.succeedContext(services)), Layer.provideMerge(Layer.succeedContext(context)))), Effect.runPromiseExit)
++            const { instance, baseContext, context, telemetry } = await platformSpan("alchemy.do.wait", () => this.#instance);
++            const eff = fn(instance);
++            const eventContext = Context.add(baseContext, Scope.Scope, scope);
++            const override = telemetry();
++            const eventEffect = hasCachedEmptyTelemetry(context, override)
++                ? eff
++                : Effect.flatMap(buildEventTelemetry(context, scope, override), (telemetryContext) => telemetryContext.mapUnsafe.size === 0 ? eff : Effect.provideContext(eff, telemetryContext));
++            return platformSpan("alchemy.do.response", () => Effect.runPromiseExitWith(eventContext)(eventEffect)
+                 .then((exit) => onExit
                  ? onExit(exit, scope)
                  : exit._tag === "Success"
                      ? Promise.resolve(exit.value)
 -                    : Promise.reject(Cause.squash(exit.cause)))
+-                .finally(() => isScopeEjected(scope)
 +                    : Promise.reject(Cause.squash(exit.cause))))
-                 .finally(() => isScopeEjected(scope)
++                .finally(() => isScopeEjected(scope) || scope.state._tag === "Empty"
                  ? undefined
                  : this.ctx.waitUntil(
                  // Match WorkerBridge: yield one macrotask so the
@@ -323,11 +341,11 @@ index b4cb603211e72e569a27265729ee8bc35c33e5af..52b2682d7a111918256108ef87daa312
          async fetch(request) {
              return this.#execute((instance) => instance.fetch
 diff --git a/lib/Cloudflare/Workers/HttpServer.js b/lib/Cloudflare/Workers/HttpServer.js
-index 968cab24040e446f672d210c8a2e4bc469a176c5..9d8ccabd04e30c39efb17f041c48097da7a27e35 100644
+index 968cab2..c0df2fe 100644
 --- a/lib/Cloudflare/Workers/HttpServer.js
 +++ b/lib/Cloudflare/Workers/HttpServer.js
-@@ -1,7 +1,9 @@
- import * as Deferred from "effect/Deferred";
+@@ -1,45 +1,71 @@
+-import * as Deferred from "effect/Deferred";
  import * as Effect from "effect/Effect";
 -import * as Layer from "effect/Layer";
  import * as Option from "effect/Option";
@@ -337,7 +355,25 @@ index 968cab24040e446f672d210c8a2e4bc469a176c5..9d8ccabd04e30c39efb17f041c48097d
  import * as EffectHttp from "effect/http/HttpEffect";
  import * as HttpServerRequest from "effect/http/HttpServerRequest";
  import * as HttpServerResponse from "effect/http/HttpServerResponse";
-@@ -22,23 +24,41 @@ export const makeRequestEffect = (webRequest, handler) => {
+ import * as Http from "../../Http.js";
+ import { Request } from "./Request.js";
+ import { isWorkerEvent } from "./WorkerRuntime.js";
++const webStreamSymbol = Symbol.for("effect/http/HttpServerResponse/webStream");
+ export const makeRequestHandler = (handler) => (event) => isWorkerEvent(event) && event.type === "fetch"
+     ? makeRequestEffect(event.input, handler)
+     : undefined;
+ export const makeRequestEffect = (webRequest, handler) => {
+     const safeHandler = Http.safeHttpEffect(handler);
+     return Effect.gen(function* () {
+-        const request = HttpServerRequest.fromWeb(webRequest).modify({
+-            remoteAddress: Option.fromUndefinedOr(webRequest.headers.get("cf-connecting-ip") ?? undefined),
++        const baseRequest = HttpServerRequest.fromWeb(webRequest);
++        const ip = webRequest.headers.get("cf-connecting-ip");
++        const request = ip === null ? baseRequest : baseRequest.modify({
++            remoteAddress: Option.some(ip),
+         });
+         Object.defineProperty(request, "raw", {
+             get: () => Object.assign(request.stream, {
                  raw: webRequest.body,
              }),
          });
@@ -353,21 +389,30 @@ index 968cab24040e446f672d210c8a2e4bc469a176c5..9d8ccabd04e30c39efb17f041c48097d
      // `toHandled` exposes the final response through this callback, not its
      // return value. Keep the assignment isolated here so callers get Response.
      const context = yield* Effect.context();
+-    const webResponse = yield* Deferred.make();
+-    yield* EffectHttp.toHandled(handler, (request, response) => Deferred.succeed(webResponse, 
+-    // Conversion to web response with options matches `EffectHttp.toWebHandler`'s callback.
+-    HttpServerResponse.toWeb(EffectHttp.scopeTransferToStream(response), {
+-        withoutBody: request.method === "HEAD",
+-        context,
+-    })));
+-    return yield* Deferred.await(webResponse);
 +    const eventScope = yield* Scope.Scope;
-     const webResponse = yield* Deferred.make();
-+    // Idle streams must release their request and event scopes on disconnect,
-+    // even when there is no next notification to expose the closed socket.
-+    const disconnected = Effect.callback((resume) => {
-+      const onAbort = () => resume(Effect.void);
-+      if (signal.aborted) return onAbort();
-+      signal.addEventListener("abort", onAbort, { once: true });
-+      return Effect.sync(() => signal.removeEventListener("abort", onAbort));
-+    });
 +    const toWeb = (request, response) => {
-+        let transferred = request.method === "HEAD" ? response : EffectHttp.scopeTransferToStream(response);
-+        const streaming = request.method !== "HEAD" && transferred.body instanceof HttpBody.Stream;
++        const withoutBody = request.method === "HEAD";
++        const omitBody = HttpServerResponse.omitsBody(response, withoutBody);
++        let transferred = omitBody ? response : EffectHttp.scopeTransferToStream(response);
++        const streaming = !omitBody && transferred.body instanceof HttpBody.Stream && !(webStreamSymbol in transferred.body);
 +        if (streaming && transferred.body instanceof HttpBody.Stream) {
 +            const body = transferred.body;
++            // Idle streams must release their request and event scopes on disconnect,
++            // even when there is no next notification to expose the closed socket.
++            const disconnected = Effect.callback((resume) => {
++                const onAbort = () => resume(Effect.void);
++                if (signal.aborted) return onAbort();
++                signal.addEventListener("abort", onAbort, { once: true });
++                return Effect.sync(() => signal.removeEventListener("abort", onAbort));
++            });
 +            transferred = HttpServerResponse.setBodyKeepHeaders(transferred, HttpBody.stream(
 +                body.stream.pipe(
 +            Stream.interruptWhen(disconnected),
@@ -375,20 +420,20 @@ index 968cab24040e446f672d210c8a2e4bc469a176c5..9d8ccabd04e30c39efb17f041c48097d
 +          ),
 +                body.contentType, body.contentLength));
 +        }
-+        const web = HttpServerResponse.toWeb(transferred, { withoutBody: request.method === "HEAD", context });
++        const web = HttpServerResponse.toWeb(transferred, { withoutBody, context });
 +        if (streaming) EffectHttp.scopeDisableClose(eventScope);
 +        return web;
 +    };
-     yield* EffectHttp.toHandled(handler, (request, response) => Deferred.succeed(webResponse, 
--    // Conversion to web response with options matches `EffectHttp.toWebHandler`'s callback.
--    HttpServerResponse.toWeb(EffectHttp.scopeTransferToStream(response), {
--        withoutBody: request.method === "HEAD",
--        context,
--    })));
-+    toWeb(request, response))).pipe(Effect.forkScoped);
-     return yield* Deferred.await(webResponse);
++    let webResponse;
++    yield* EffectHttp.toHandled(handler, (request, response) => {
++        webResponse = toWeb(request, response);
++        return Effect.void;
++    });
++    return webResponse;
  });
  export { isScopeEjected } from "../../Http.js";
+ //# sourceMappingURL=HttpServer.js.map
+\ No newline at end of file
 diff --git a/lib/Cloudflare/Workers/LocalWorkerProvider.js b/lib/Cloudflare/Workers/LocalWorkerProvider.js
 index 53bd66d331382b36ee33fc0488ce613579629fd9..92e0aa39bebb25d2dc1ec3e24033d99fa1f93a90 100644
 --- a/lib/Cloudflare/Workers/LocalWorkerProvider.js
@@ -406,7 +451,7 @@ index 53bd66d331382b36ee33fc0488ce613579629fd9..92e0aa39bebb25d2dc1ec3e24033d99f
                              binding.namespaceId ??
                                  encodeURIComponent(`${binding.scriptName}-${binding.className}`);
 diff --git a/lib/Cloudflare/Workers/WorkerBridge.js b/lib/Cloudflare/Workers/WorkerBridge.js
-index 1d27a07a4da06307c0b8113999cf33585c0bd1d1..df00744967e16a7b5d97ec4ae45d9acb7cd216d0 100644
+index 1d27a07..ccd297b 100644
 --- a/lib/Cloudflare/Workers/WorkerBridge.js
 +++ b/lib/Cloudflare/Workers/WorkerBridge.js
 @@ -1,9 +1,10 @@
@@ -421,16 +466,19 @@ index 1d27a07a4da06307c0b8113999cf33585c0bd1d1..df00744967e16a7b5d97ec4ae45d9acb
  import * as Layer from "effect/Layer";
  import * as Logger from "effect/Logger";
  import { MinimumLogLevel } from "effect/References";
-@@ -17,7 +18,7 @@ import { Self } from "../../Self.js";
+@@ -15,9 +16,9 @@ import { makeEntrypointLayer, reifyBoundConfigProvider, } from "../../Runtime.js
+ import { RuntimeContext } from "../../RuntimeContext.js";
+ import { Self } from "../../Self.js";
  import { StackContext } from "../../StackContext.js";
- import { buildEventTelemetry } from "../../TelemetryRuntime.js";
+-import { buildEventTelemetry } from "../../TelemetryRuntime.js";
++import { buildEventTelemetry, hasCachedEmptyTelemetry } from "../../TelemetryRuntime.js";
  import { CloudflareEnvironment } from "../CloudflareEnvironmentService.js";
 -import cloudflare_workers from "./cloudflare_workers.js";
 +import cloudflare_workers, { platformSpan } from "./cloudflare_workers.js";
  import { isScopeEjected } from "./HttpServer.js";
  import { ErrorTag, encodeRpcError, toRpcStream, } from "./Rpc.js";
  import { ExportedHandlerMethods, WorkerEnvironment, WorkerExecutionContext, deferredExecutionContext, fromExecutionContext, } from "./WorkerRuntime.js";
-@@ -32,10 +33,10 @@ export const makeWorkerBridge = (Base, { stack, entrypoint, }) => {
+@@ -32,32 +33,21 @@ export const makeWorkerBridge = (Base, { stack, entrypoint, }) => {
      });
      const processEvent = (makeEffect, ctx, env, onExit) => {
          const scope = Scope.makeUnsafe();
@@ -439,26 +487,40 @@ index 1d27a07a4da06307c0b8113999cf33585c0bd1d1..df00744967e16a7b5d97ec4ae45d9acb
              .then((built) => {
              const [eff, services] = makeEffect(built);
 -            return eff.pipe(
-+            return platformSpan("alchemy.handler", () => eff.pipe(
-             // Per-event services take precedence over the captured services
-             // and the built isolate context: the isolate context carries the
-             // *deferred* WorkerExecutionContext (yieldable in the top-level
-@@ -51,12 +52,12 @@ export const makeWorkerBridge = (Base, { stack, entrypoint, }) => {
-             // so buffered telemetry flushes when the scope closes into
-             // `ctx.waitUntil` below — never on workerd's ephemeral
-             // isolate scope.
+-            // Per-event services take precedence over the captured services
+-            // and the built isolate context: the isolate context carries the
+-            // *deferred* WorkerExecutionContext (yieldable in the top-level
+-            // closure), which must be shadowed by the real per-event one
+-            // here, and the fresh request `Scope` so `Effect.addFinalizer`
+-            // in a handler attaches to the request scope (closed into
+-            // `ctx.waitUntil` below).
+-            Effect.provide(Layer.mergeAll(Layer.succeed(WorkerExecutionContext, fromExecutionContext(ctx, env)), Layer.succeed(Scope.Scope, scope), Layer.succeed(RuntimeContext, built.runtimeContext), 
+-            // The configured telemetry exporters. Constructed as part
+-            // of this per-event layer, but `buildEventTelemetry`
+-            // attaches their batching fibers and flush finalizers to
+-            // the request `scope` (not this build's transient scope),
+-            // so buffered telemetry flushes when the scope closes into
+-            // `ctx.waitUntil` below — never on workerd's ephemeral
+-            // isolate scope.
 -            Layer.effectContext(buildEventTelemetry(built.context, scope, built.telemetry()))).pipe(Layer.provideMerge(Layer.succeedContext(services)), Layer.provideMerge(Layer.succeedContext(built.context)))), Effect.runPromiseExit);
-+            Layer.effectContext(buildEventTelemetry(built.context, scope, built.telemetry()))).pipe(Layer.provideMerge(Layer.succeedContext(services)), Layer.provideMerge(Layer.succeedContext(built.context)))), Effect.runPromiseExit));
++            const eventContext = Context.add(Context.add(Context.add(services.mapUnsafe.size === 0 ? built.context : Context.merge(built.context, services), WorkerExecutionContext, fromExecutionContext(ctx, env)), Scope.Scope, scope), RuntimeContext, built.runtimeContext);
++            const override = built.telemetry();
++            const eventEffect = hasCachedEmptyTelemetry(built.context, override)
++                ? eff
++                : Effect.flatMap(buildEventTelemetry(built.context, scope, override), (telemetry) => telemetry.mapUnsafe.size === 0 ? eff : Effect.provideContext(eff, telemetry));
++            return platformSpan("alchemy.handler", () => Effect.runPromiseExitWith(eventContext)(eventEffect));
          }, 
          // A failed isolate build reaches callers as a defect exit so the RPC
          // path can envelope-encode it like any other handler defect.
          (error) => Exit.die(error))
 -            .then((exit) => onExit(exit, scope))
+-            .finally(() => isScopeEjected(scope)
 +            .then((exit) => onExit(exit, scope)))
-             .finally(() => isScopeEjected(scope)
++            .finally(() => isScopeEjected(scope) || scope.state._tag === "Empty"
              ? undefined
              : ctx.waitUntil(
-@@ -65,7 +66,7 @@ export const makeWorkerBridge = (Base, { stack, entrypoint, }) => {
+             // The HttpMiddleware tracer ends the request's root span in a
+@@ -65,7 +55,7 @@ export const makeWorkerBridge = (Base, { stack, entrypoint, }) => {
              // Yield one macrotask before closing the scope so that span
              // reaches the telemetry exporter's buffer before the scope's
              // flush finalizer runs.
@@ -467,7 +529,7 @@ index 1d27a07a4da06307c0b8113999cf33585c0bd1d1..df00744967e16a7b5d97ec4ae45d9acb
      };
      class WorkerBridge extends Base {
          ctx;
-@@ -143,7 +144,11 @@ const getSharedBuild = (entrypoint, stack) => {
+@@ -143,7 +133,11 @@ const getSharedBuild = (entrypoint, stack) => {
      }
      const tag = Self;
      const layer = makeEntrypointLayer(tag, entrypoint);
@@ -480,7 +542,7 @@ index 1d27a07a4da06307c0b8113999cf33585c0bd1d1..df00744967e16a7b5d97ec4ae45d9acb
      // TODO(sam): wire this up to telemetry more directly
      Logger.layer([Logger.consolePretty()]));
      // Private scope for the isolate-lifetime layer build. Never closed —
-@@ -195,12 +200,12 @@ const getSharedBuild = (entrypoint, stack) => {
+@@ -195,12 +189,12 @@ const getSharedBuild = (entrypoint, stack) => {
       * `Config` read in user init) resets the memo and heals on the next event.
       */
      shared = (pin) => {
@@ -857,10 +919,22 @@ index 1db2c4b09ad3cf4929cda741294fb19996798130..ab1c872fd5379b756b65d8ffb415b15c
  export type ProviderRequirements = Layer.Services<ReturnType<typeof providers>>;
  
 diff --git a/src/Cloudflare/Workers/DurableObjectBridge.ts b/src/Cloudflare/Workers/DurableObjectBridge.ts
-index dcee2e55642885796fdc7b43e2c28a75cbbb3d80..1063667a480b32c4f468d400c3db575dc3a2529e 100644
+index dcee2e5..fa57103 100644
 --- a/src/Cloudflare/Workers/DurableObjectBridge.ts
 +++ b/src/Cloudflare/Workers/DurableObjectBridge.ts
-@@ -27,6 +27,7 @@ import {
+@@ -16,7 +16,10 @@ import {
+   makeDurableObjectCallbackFactory,
+ } from "./AlarmCallback.ts";
+ import { RuntimeContext } from "../../RuntimeContext.ts";
+-import { buildEventTelemetry } from "../../TelemetryRuntime.ts";
++import {
++  buildEventTelemetry,
++  hasCachedEmptyTelemetry,
++} from "../../TelemetryRuntime.ts";
+ import type {
+   DurableObjectExport,
+   DurableObjectShape,
+@@ -27,6 +30,7 @@ import {
  } from "./DurableObjectState.ts";
  import { isScopeEjected, makeRequestEffect } from "./HttpServer.ts";
  import { fromWebSocket } from "./WebSocket.ts";
@@ -868,7 +942,7 @@ index dcee2e55642885796fdc7b43e2c28a75cbbb3d80..1063667a480b32c4f468d400c3db575d
  import { getWorkerExport, handleRpcExit } from "./WorkerBridge.ts";
  
  /**
-@@ -67,18 +68,21 @@ export const makeDurableObjectBridge =
+@@ -67,22 +71,37 @@ export const makeDurableObjectBridge =
        constructor(state: cf.DurableObjectState, env: any) {
          super(state as any, env);
          this.#state = state;
@@ -888,13 +962,29 @@ index dcee2e55642885796fdc7b43e2c28a75cbbb3d80..1063667a480b32c4f468d400c3db575d
 -              const doContext = Layer.succeed(
 -                DurableObjectState,
 -                fromDurableObjectState(this.#state),
++              const doState = fromDurableObjectState(this.#state);
 +              const doContext = Layer.mergeAll(
-+                Layer.succeed(DurableObjectState, fromDurableObjectState(this.#state)),
++                Layer.succeed(DurableObjectState, doState),
 +                Layer.succeed(Scope.Scope, instanceScope),
                ).pipe(
                  Layer.provideMerge(Layer.succeedContext(services)),
                  Layer.provideMerge(Layer.succeedContext(context)),
-@@ -98,6 +102,9 @@ export const makeDurableObjectBridge =
+               );
++              const baseContext = Context.add(
++                Context.add(
++                  services.mapUnsafe.size === 0
++                    ? context
++                    : Context.merge(context, services),
++                  RuntimeContext,
++                  instanceRuntimeContext,
++                ),
++                DurableObjectState,
++                doState,
++              );
+               return constructor.pipe(
+                 Effect.provide(doContext),
+                 Effect.flatMap((instance) =>
+@@ -98,20 +117,19 @@ export const makeDurableObjectBridge =
                      );
                    }),
                  ),
@@ -903,8 +993,15 @@ index dcee2e55642885796fdc7b43e2c28a75cbbb3d80..1063667a480b32c4f468d400c3db575d
 +                ),
                  Effect.map((instance) => ({
                    instance,
-                   services: Context.add(
-@@ -111,7 +118,7 @@ export const makeDurableObjectBridge =
+-                  services: Context.add(
+-                    services,
+-                    RuntimeContext,
+-                    instanceRuntimeContext,
+-                  ),
++                  baseContext,
+                   context,
+                   telemetry,
+                 })),
                  Effect.runPromise,
                );
              },
@@ -913,28 +1010,67 @@ index dcee2e55642885796fdc7b43e2c28a75cbbb3d80..1063667a480b32c4f468d400c3db575d
          );
  
          return new Proxy(this, {
-@@ -155,9 +162,9 @@ export const makeDurableObjectBridge =
+@@ -155,47 +173,41 @@ export const makeDurableObjectBridge =
        ) {
          const scope = Scope.makeUnsafe();
  
 -        const { instance, services, context, telemetry } = await this.#instance;
-+        const { instance, services, context, telemetry } = await platformSpan("alchemy.do.wait", () => this.#instance);
++        const { instance, baseContext, context, telemetry } = await platformSpan("alchemy.do.wait", () => this.#instance);
++        const eff = fn(instance);
++        const eventContext = Context.add(baseContext, Scope.Scope, scope);
++        const override = telemetry();
++        // The configured telemetry exporters attach to the *call* scope by
++        // `buildEventTelemetry` so buffered telemetry flushes when the scope
++        // closes into `waitUntil` below (the isolate scope never finalizes).
++        const eventEffect = hasCachedEmptyTelemetry(context, override)
++          ? eff
++          : Effect.flatMap(
++              buildEventTelemetry(context, scope, override),
++              (telemetryContext) =>
++                telemetryContext.mapUnsafe.size === 0
++                  ? eff
++                  : Effect.provideContext(eff, telemetryContext),
++            );
  
 -        return fn(instance)
-+        return platformSpan("alchemy.do.response", () => fn(instance)
-           .pipe(
-             Effect.provide(
-               Layer.mergeAll(
-@@ -186,7 +193,7 @@ export const makeDurableObjectBridge =
+-          .pipe(
+-            Effect.provide(
+-              Layer.mergeAll(
+-                Layer.succeed(
+-                  DurableObjectState,
+-                  fromDurableObjectState(this.#state),
+-                ),
+-                Layer.succeed(Scope.Scope, scope),
+-                // The configured telemetry exporters, attached to the *call*
+-                // scope by `buildEventTelemetry` so buffered telemetry
+-                // flushes when the scope closes into `waitUntil` below (the
+-                // isolate scope never finalizes on workerd).
+-                Layer.effectContext(
+-                  buildEventTelemetry(context, scope, telemetry()),
+-                ),
+-              ).pipe(
+-                Layer.provideMerge(Layer.succeedContext(services)),
+-                Layer.provideMerge(Layer.succeedContext(context)),
+-              ),
+-            ),
+-            Effect.runPromiseExit,
+-          )
++        return platformSpan("alchemy.do.response", () =>
++          Effect.runPromiseExitWith(eventContext)(eventEffect)
+           .then((exit) =>
+             onExit
+               ? onExit(exit, scope)
                : exit._tag === "Success"
                  ? Promise.resolve(exit.value)
                  : Promise.reject(Cause.squash(exit.cause)),
 -          )
 +          ))
            .finally(() =>
-             isScopeEjected(scope)
+-            isScopeEjected(scope)
++            isScopeEjected(scope) || scope.state._tag === "Empty"
                ? undefined
-@@ -195,7 +202,7 @@ export const makeDurableObjectBridge =
+               : this.ctx.waitUntil(
+                   // Match WorkerBridge: yield one macrotask so the
                    // HttpMiddleware tracer's late span-end reaches the
                    // telemetry exporter before the scope's flush finalizer.
                    new Promise((resolve) => setTimeout(resolve, 0)).then(() =>
@@ -944,12 +1080,12 @@ index dcee2e55642885796fdc7b43e2c28a75cbbb3d80..1063667a480b32c4f468d400c3db575d
                  ),
            );
 diff --git a/src/Cloudflare/Workers/HttpServer.ts b/src/Cloudflare/Workers/HttpServer.ts
-index 8591c6fada9d49235ac0a11f8e56d8a7b058c639..cf1890debe96261e37959da1356924c4bd71555e 100644
+index 8591c6f..aec3ef6 100644
 --- a/src/Cloudflare/Workers/HttpServer.ts
 +++ b/src/Cloudflare/Workers/HttpServer.ts
-@@ -1,8 +1,10 @@
+@@ -1,8 +1,9 @@
  import type * as cf from "@cloudflare/workers-types";
- import * as Deferred from "effect/Deferred";
+-import * as Deferred from "effect/Deferred";
  import * as Effect from "effect/Effect";
 -import * as Layer from "effect/Layer";
  import * as Option from "effect/Option";
@@ -959,7 +1095,39 @@ index 8591c6fada9d49235ac0a11f8e56d8a7b058c639..cf1890debe96261e37959da1356924c4
  import * as EffectHttp from "effect/http/HttpEffect";
  import * as HttpServerRequest from "effect/http/HttpServerRequest";
  import * as HttpServerResponse from "effect/http/HttpServerResponse";
-@@ -43,34 +45,55 @@ export const makeRequestEffect = <Req = never>(
+@@ -13,6 +14,8 @@ import { isWorkerEvent } from "./WorkerRuntime.ts";
+ 
+ export type HttpEffect = Http.HttpEffect<WorkerServices>;
+ 
++const webStreamSymbol = Symbol.for("effect/http/HttpServerResponse/webStream");
++
+ export const makeRequestHandler =
+   <Req = never>(
+     handler: Http.HttpEffect<Req> | Effect.Effect<Http.HttpEffect<Req>>,
+@@ -28,13 +31,16 @@ export const makeRequestEffect = <Req = never>(
+ ) => {
+   const safeHandler = Http.safeHttpEffect(handler);
+   return Effect.gen(function* () {
+-    const request = HttpServerRequest.fromWeb(
++    const baseRequest = HttpServerRequest.fromWeb(
+       webRequest as any as globalThis.Request,
+-    ).modify({
+-      remoteAddress: Option.fromUndefinedOr(
+-        webRequest.headers.get("cf-connecting-ip") ?? undefined,
+-      ),
+-    });
++    );
++    const ip = webRequest.headers.get("cf-connecting-ip");
++    const request =
++      ip === null
++        ? baseRequest
++        : baseRequest.modify({
++            remoteAddress: Option.some(ip),
++          });
+ 
+     Object.defineProperty(request, "raw", {
+       get: () =>
+@@ -43,35 +49,62 @@ export const makeRequestEffect = <Req = never>(
          }),
      });
  
@@ -983,22 +1151,38 @@ index 8591c6fada9d49235ac0a11f8e56d8a7b058c639..cf1890debe96261e37959da1356924c4
      // `toHandled` exposes the final response through this callback, not its
      // return value. Keep the assignment isolated here so callers get Response.
      const context = yield* Effect.context();
+-    const webResponse = yield* Deferred.make<Response>();
 +    const eventScope = yield* Scope.Scope;
-     const webResponse = yield* Deferred.make<Response>();
-+    // Idle streams must release their request and event scopes on disconnect,
-+    // even when there is no next notification to expose the closed socket.
-+    const disconnected = Effect.callback<void>((resume) => {
-+      const onAbort = () => resume(Effect.void);
-+      if (signal.aborted) return onAbort();
-+      signal.addEventListener("abort", onAbort, { once: true });
-+      return Effect.sync(() => signal.removeEventListener("abort", onAbort));
-+    });
  
+-    yield* EffectHttp.toHandled(handler, (request, response) =>
+-      Deferred.succeed(
+-        webResponse,
+-        // Conversion to web response with options matches `EffectHttp.toWebHandler`'s callback.
+-        HttpServerResponse.toWeb(EffectHttp.scopeTransferToStream(response), {
+-          withoutBody: request.method === "HEAD",
+-          context,
+-        }),
+-      ),
+-    );
+-    return yield* Deferred.await(webResponse);
 +    const toWeb = (request: HttpServerRequest.HttpServerRequest, response: HttpServerResponse.HttpServerResponse) => {
-+      let transferred = request.method === "HEAD" ? response : EffectHttp.scopeTransferToStream(response);
-+      const streaming = request.method !== "HEAD" && transferred.body instanceof HttpBody.Stream;
++      const withoutBody = request.method === "HEAD";
++      const omitBody = HttpServerResponse.omitsBody(response, withoutBody);
++      let transferred = omitBody ? response : EffectHttp.scopeTransferToStream(response);
++      const streaming =
++        !omitBody &&
++        transferred.body instanceof HttpBody.Stream &&
++        !(webStreamSymbol in transferred.body);
 +      if (streaming && transferred.body instanceof HttpBody.Stream) {
 +        const body = transferred.body;
++        // Idle streams must release their request and event scopes on disconnect,
++        // even when there is no next notification to expose the closed socket.
++        const disconnected = Effect.callback<void>((resume) => {
++          const onAbort = () => resume(Effect.void);
++          if (signal.aborted) return onAbort();
++          signal.addEventListener("abort", onAbort, { once: true });
++          return Effect.sync(() => signal.removeEventListener("abort", onAbort));
++        });
 +        // The HTTP scope (and its root span) closes first. The outer event
 +        // exporter closes only after that stream finalizer has completed.
 +        transferred = HttpServerResponse.setBodyKeepHeaders(transferred, HttpBody.stream(
@@ -1010,25 +1194,19 @@ index 8591c6fada9d49235ac0a11f8e56d8a7b058c639..cf1890debe96261e37959da1356924c4
 +          body.contentLength,
 +        ));
 +      }
-+      const web = HttpServerResponse.toWeb(transferred, { withoutBody: request.method === "HEAD", context });
++      const web = HttpServerResponse.toWeb(transferred, { withoutBody, context });
 +      if (streaming) EffectHttp.scopeDisableClose(eventScope);
 +      return web;
 +    };
-     yield* EffectHttp.toHandled(handler, (request, response) =>
--      Deferred.succeed(
--        webResponse,
--        // Conversion to web response with options matches `EffectHttp.toWebHandler`'s callback.
--        HttpServerResponse.toWeb(EffectHttp.scopeTransferToStream(response), {
--          withoutBody: request.method === "HEAD",
--          context,
--        }),
--      ),
--    );
-+      Deferred.succeed(webResponse, toWeb(request, response)),
-+    ).pipe(Effect.forkScoped);
-     return yield* Deferred.await(webResponse);
++    let webResponse: Response | undefined;
++    yield* EffectHttp.toHandled(handler, (request, response) => {
++      webResponse = toWeb(request, response);
++      return Effect.void;
++    });
++    return webResponse!;
    });
  
+ export { isScopeEjected } from "../../Http.ts";
 diff --git a/src/Cloudflare/Workers/LocalWorkerProvider.ts b/src/Cloudflare/Workers/LocalWorkerProvider.ts
 index 109a8af6b4ece7c5fe3279e7275bfecce12ed3fc..7b2d1dc594bb4a33940c3570fd9b02551ddc0987 100644
 --- a/src/Cloudflare/Workers/LocalWorkerProvider.ts
@@ -1046,7 +1224,7 @@ index 109a8af6b4ece7c5fe3279e7275bfecce12ed3fc..7b2d1dc594bb4a33940c3570fd9b0255
                    binding.namespaceId ??
                    encodeURIComponent(
 diff --git a/src/Cloudflare/Workers/WorkerBridge.ts b/src/Cloudflare/Workers/WorkerBridge.ts
-index 362b4bd36d26880af3c96ab42e8831030552a97c..6469ae17a31eb006b2331cabcaac3afc4302eb61 100644
+index 362b4bd..3270839 100644
 --- a/src/Cloudflare/Workers/WorkerBridge.ts
 +++ b/src/Cloudflare/Workers/WorkerBridge.ts
 @@ -1,11 +1,12 @@
@@ -1063,16 +1241,22 @@ index 362b4bd36d26880af3c96ab42e8831030552a97c..6469ae17a31eb006b2331cabcaac3afc
  import * as Layer from "effect/Layer";
  import * as Logger from "effect/Logger";
  import { MinimumLogLevel } from "effect/References";
-@@ -22,7 +23,7 @@ import { Self } from "../../Self.ts";
+@@ -20,9 +21,12 @@ import {
+ import { RuntimeContext } from "../../RuntimeContext.ts";
+ import { Self } from "../../Self.ts";
  import { StackContext } from "../../StackContext.ts";
- import { buildEventTelemetry } from "../../TelemetryRuntime.ts";
+-import { buildEventTelemetry } from "../../TelemetryRuntime.ts";
++import {
++  buildEventTelemetry,
++  hasCachedEmptyTelemetry,
++} from "../../TelemetryRuntime.ts";
  import { CloudflareEnvironment } from "../CloudflareEnvironmentService.ts";
 -import cloudflare_workers from "./cloudflare_workers.ts";
 +import cloudflare_workers, { platformSpan } from "./cloudflare_workers.ts";
  import { isScopeEjected } from "./HttpServer.ts";
  import {
    ErrorTag,
-@@ -90,11 +91,12 @@ export const makeWorkerBridge = (
+@@ -90,51 +94,58 @@ export const makeWorkerBridge = (
      ) => T | Promise<T>,
    ): Promise<T> => {
      const scope = Scope.makeUnsafe();
@@ -1083,16 +1267,74 @@ index 362b4bd36d26880af3c96ab42e8831030552a97c..6469ae17a31eb006b2331cabcaac3afc
          (built) => {
            const [eff, services] = makeEffect(built);
 -          return eff.pipe(
-+          return platformSpan("alchemy.handler", () => eff.pipe(
-             // Per-event services take precedence over the captured services
-             // and the built isolate context: the isolate context carries the
-             // *deferred* WorkerExecutionContext (yieldable in the top-level
-@@ -126,13 +128,13 @@ export const makeWorkerBridge = (
+-            // Per-event services take precedence over the captured services
+-            // and the built isolate context: the isolate context carries the
+-            // *deferred* WorkerExecutionContext (yieldable in the top-level
+-            // closure), which must be shadowed by the real per-event one
+-            // here, and the fresh request `Scope` so `Effect.addFinalizer`
+-            // in a handler attaches to the request scope (closed into
+-            // `ctx.waitUntil` below).
+-            Effect.provide(
+-              Layer.mergeAll(
+-                Layer.succeed(
+-                  WorkerExecutionContext,
+-                  fromExecutionContext(ctx, env),
+-                ),
+-                Layer.succeed(Scope.Scope, scope),
+-                Layer.succeed(RuntimeContext, built.runtimeContext),
+-                // The configured telemetry exporters. Constructed as part
+-                // of this per-event layer, but `buildEventTelemetry`
+-                // attaches their batching fibers and flush finalizers to
+-                // the request `scope` (not this build's transient scope),
+-                // so buffered telemetry flushes when the scope closes into
+-                // `ctx.waitUntil` below — never on workerd's ephemeral
+-                // isolate scope.
+-                Layer.effectContext(
+-                  buildEventTelemetry(built.context, scope, built.telemetry()),
+-                ),
+-              ).pipe(
+-                Layer.provideMerge(Layer.succeedContext(services)),
+-                Layer.provideMerge(Layer.succeedContext(built.context)),
++          // Per-event services take precedence over the captured services
++          // and the built isolate context: the isolate context carries the
++          // *deferred* WorkerExecutionContext (yieldable in the top-level
++          // closure), which must be shadowed by the real per-event one
++          // here, and the fresh request `Scope` so `Effect.addFinalizer`
++          // in a handler attaches to the request scope (closed into
++          // `ctx.waitUntil` below).
++          const eventContext = Context.add(
++            Context.add(
++              Context.add(
++                services.mapUnsafe.size === 0
++                  ? built.context
++                  : Context.merge(built.context, services),
++                WorkerExecutionContext,
++                fromExecutionContext(ctx, env),
                ),
++              Scope.Scope,
++              scope,
              ),
-             Effect.runPromiseExit,
--          );
-+          ));
+-            Effect.runPromiseExit,
++            RuntimeContext,
++            built.runtimeContext,
++          );
++          const override = built.telemetry();
++          // The configured telemetry exporters attach their batching fibers
++          // and flush finalizers to the request `scope`, so buffered telemetry
++          // flushes when the scope closes into `ctx.waitUntil` below — never
++          // on workerd's ephemeral isolate scope.
++          const eventEffect = hasCachedEmptyTelemetry(built.context, override)
++            ? eff
++            : Effect.flatMap(
++                buildEventTelemetry(built.context, scope, override),
++                (telemetry) =>
++                  telemetry.mapUnsafe.size === 0
++                    ? eff
++                    : Effect.provideContext(eff, telemetry),
++              );
++          return platformSpan("alchemy.handler", () =>
++            Effect.runPromiseExitWith(eventContext)(eventEffect),
+           );
          },
          // A failed isolate build reaches callers as a defect exit so the RPC
          // path can envelope-encode it like any other handler defect.
@@ -1101,9 +1343,12 @@ index 362b4bd36d26880af3c96ab42e8831030552a97c..6469ae17a31eb006b2331cabcaac3afc
 -      .then((exit) => onExit(exit, scope))
 +      .then((exit) => onExit(exit, scope)))
        .finally(() =>
-         isScopeEjected(scope)
+-        isScopeEjected(scope)
++        isScopeEjected(scope) || scope.state._tag === "Empty"
            ? undefined
-@@ -143,7 +145,7 @@ export const makeWorkerBridge = (
+           : ctx.waitUntil(
+               // The HttpMiddleware tracer ends the request's root span in a
+@@ -143,7 +154,7 @@ export const makeWorkerBridge = (
                // reaches the telemetry exporter's buffer before the scope's
                // flush finalizer runs.
                new Promise((resolve) => setTimeout(resolve, 0)).then(() =>
@@ -1112,7 +1357,7 @@ index 362b4bd36d26880af3c96ab42e8831030552a97c..6469ae17a31eb006b2331cabcaac3afc
                ),
              ),
        );
-@@ -264,8 +266,13 @@ const getSharedBuild = (
+@@ -264,8 +275,13 @@ const getSharedBuild = (
  
    const layer = makeEntrypointLayer(tag, entrypoint);
  
@@ -1127,7 +1372,7 @@ index 362b4bd36d26880af3c96ab42e8831030552a97c..6469ae17a31eb006b2331cabcaac3afc
      FetchHttpClient.layer,
      // TODO(sam): wire this up to telemetry more directly
      Logger.layer([Logger.consolePretty()]),
-@@ -359,7 +366,7 @@ const getSharedBuild = (
+@@ -359,7 +375,7 @@ const getSharedBuild = (
     * `Config` read in user init) resets the memo and heals on the next event.
     */
    shared = (pin) => {
@@ -1136,7 +1381,7 @@ index 362b4bd36d26880af3c96ab42e8831030552a97c..6469ae17a31eb006b2331cabcaac3afc
        Layer.buildWithMemoMap(globalContext, memoMap, instanceScope).pipe(
          // Strip the build's memo map from the exposed context so a Layer the
          // user `Effect.provide`s *inside a handler* builds per event instead
-@@ -367,7 +374,7 @@ const getSharedBuild = (
+@@ -367,7 +383,7 @@ const getSharedBuild = (
          // across concurrent events.
          Effect.map(Context.omit(Layer.CurrentMemoMap)),
        ),
@@ -3280,6 +3525,15 @@ diff --git a/lib/Cloudflare/Workers/WorkerProvider.js b/lib/Cloudflare/Workers/W
              versionId = created.id ?? undefined;
              if (versionId === undefined) {
                  return yield* Effect.fail(new WorkerVersionConfigError({
+@@ -3759,7 +3839,7 @@ export const LiveWorkerProvider = () => Provider.effect(Worker, Effect.gen(funct
+                 domainsChanged ||
+                 routesChanged ||
+                 cronsChanged ||
+-                (yield* hasChanged(id, fqn, news, output, Array.isArray(newBindings)
++                (yield* hasChanged(id, fqn, desired.build === undefined ? news : { ...news, build: desired.build }, output, Array.isArray(newBindings)
+                     ? newBindings
+                     : undefined, accountId))) {
+                 // The immutable script ID is always stable across an update —
 diff --git a/src/Cloudflare/Workers/WorkerProvider.ts b/src/Cloudflare/Workers/WorkerProvider.ts
 --- a/src/Cloudflare/Workers/WorkerProvider.ts
 +++ b/src/Cloudflare/Workers/WorkerProvider.ts
@@ -3539,6 +3793,15 @@ diff --git a/src/Cloudflare/Workers/WorkerProvider.ts b/src/Cloudflare/Workers/W
            versionId = created.id ?? undefined;
            if (versionId === undefined) {
              return yield* Effect.fail(
+@@ -5107,7 +5226,7 @@ export const LiveWorkerProvider = () =>
+             (yield* hasChanged(
+               id,
+               fqn,
+-              news,
++              desired.build === undefined ? news : { ...news, build: desired.build },
+               output,
+               Array.isArray(newBindings)
+                 ? (newBindings as ResourceBinding<Worker["Binding"]>[])
 diff --git a/lib/Cloudflare/Workers/RuntimeBindings.js b/lib/Cloudflare/Workers/RuntimeBindings.js
 index 02a924ff437e10655ee19a7d6b264ac1d985fc51..60880580e713b05c2c4e9943022e22c20c8e27c7 100644
 --- a/lib/Cloudflare/Workers/RuntimeBindings.js
@@ -3571,3 +3834,391 @@ index ab858c9b4033c5be20262467824aa8372cb9c4c7..f1ac50da9fdfd030cb0f30653511885c
      case "assets":
        return Assets.local(b.name);
      case "browser":
+diff --git a/lib/TelemetryRuntime.d.ts b/lib/TelemetryRuntime.d.ts
+index b468729..8b7a270 100644
+--- a/lib/TelemetryRuntime.d.ts
++++ b/lib/TelemetryRuntime.d.ts
+@@ -60,6 +60,7 @@ export declare const fromBoundConfig: TelemetryLayer;
+  * see the module documentation.
+  */
+ export declare const Telemetry: Context.Reference<TelemetryLayer>;
++export declare const hasCachedEmptyTelemetry: (context: Context.Context<never>, override?: TelemetryLayer | undefined, base?: TelemetryLayer | undefined) => boolean;
+ /**
+  * Build the configured {@link Telemetry} Layer into an event's request
+  * scope, returning the Context of telemetry services to provide to the
+diff --git a/lib/TelemetryRuntime.js b/lib/TelemetryRuntime.js
+index a2f9cae..dda0248 100644
+--- a/lib/TelemetryRuntime.js
++++ b/lib/TelemetryRuntime.js
+@@ -159,7 +159,7 @@ const fanoutClient = (routes) => Layer.effect(HttpClient.HttpClient, Effect.gen(
+         });
+     });
+ }));
+-const makeExporterLayer = (options) => Layer.unwrap(Effect.gen(function* () {
++const resolveBoundDestinations = Effect.gen(function* () {
+     // Depending on the secret/plain packing path, the bound list arrives
+     // as a JSON string or already parsed into an array.
+     const rawList = yield* readBoundValue(EXPORTERS_KEY);
+@@ -184,12 +184,13 @@ const makeExporterLayer = (options) => Layer.unwrap(Effect.gen(function* () {
+         const resolved = destination[signal];
+         return resolved !== undefined ? [resolved] : [];
+     });
+-    const traces = targets("traces");
+-    const logs = targets("logs");
+-    const metrics = targets("metrics");
+-    if (traces.length === 0 && logs.length === 0 && metrics.length === 0) {
+-        return Layer.empty;
+-    }
++    return {
++        traces: targets("traces"),
++        logs: targets("logs"),
++        metrics: targets("metrics"),
++    };
++});
++const buildExporterLayerFromTargets = ({ traces, logs, metrics }, options) => Effect.gen(function* () {
+     const resource = yield* defaultResource;
+     const routes = new Map();
+     const layers = [];
+@@ -221,6 +222,13 @@ const makeExporterLayer = (options) => Layer.unwrap(Effect.gen(function* () {
+         }));
+     }
+     return Layer.mergeAll(...layers).pipe(Layer.provide(OtlpSerialization.layerJson), Layer.provide(fanoutClient(routes)));
++});
++const makeExporterLayer = (options) => Layer.unwrap(Effect.gen(function* () {
++    const resolved = yield* resolveBoundDestinations;
++    if (resolved.traces.length === 0 && resolved.logs.length === 0 && resolved.metrics.length === 0) {
++        return Layer.empty;
++    }
++    return yield* buildExporterLayerFromTargets(resolved, options);
+ }).pipe(Effect.catchCause((cause) => Effect.logWarning("Invalid telemetry configuration; telemetry disabled", cause).pipe(Effect.as(Layer.empty)))));
+ /**
+  * The runtime half of the {@link layerOtlp} binding, and the default
+@@ -241,10 +249,11 @@ const makeExporterLayer = (options) => Layer.unwrap(Effect.gen(function* () {
+  * A malformed configuration degrades to `Layer.empty` with a warning
+  * instead of failing the event.
+  */
+-export const fromBoundConfig = makeExporterLayer({
++const eventExporterOptions = {
+     exportInterval: "1 hour",
+     shutdownTimeout: "10 seconds",
+-});
++};
++export const fromBoundConfig = makeExporterLayer(eventExporterOptions);
+ /**
+  * The process-runtime half of the binding: same bound-value resolution with
+  * the standard periodic export intervals, since a server's root scope only
+@@ -261,6 +270,8 @@ export const Telemetry = Context.Reference("alchemy/Telemetry", {
+     defaultValue: () => fromBoundConfig,
+ });
+ const reference = Telemetry;
++const emptyBoundContexts = new WeakSet();
++export const hasCachedEmptyTelemetry = (context, override, base) => override === undefined && base === undefined && emptyBoundContexts.has(context) && Context.get(context, reference) === fromBoundConfig;
+ /**
+  * Build the configured {@link Telemetry} Layer into an event's request
+  * scope, returning the Context of telemetry services to provide to the
+@@ -288,6 +299,24 @@ const reference = Telemetry;
+  */
+ export const buildEventTelemetry = (context, scope, override, base) => Effect.suspend(() => {
+     const bound = base ?? Context.get(context, reference);
++    if (bound === fromBoundConfig) {
++        if (emptyBoundContexts.has(context)) {
++            return override === undefined ? Effect.succeed(Context.empty()) : Layer.buildWithScope(override, scope);
++        }
++        return Effect.gen(function* () {
++            const resolved = yield* resolveBoundDestinations.pipe(Effect.catchCause((cause) => Effect.logWarning("Invalid telemetry configuration; telemetry disabled", cause).pipe(Effect.as({
++                traces: [],
++                logs: [],
++                metrics: [],
++            }))));
++            if (resolved.traces.length === 0 && resolved.logs.length === 0 && resolved.metrics.length === 0) {
++                emptyBoundContexts.add(context);
++                return override === undefined ? Context.empty() : yield* Layer.buildWithScope(override, scope);
++            }
++            const boundLayer = yield* buildExporterLayerFromTargets(resolved, eventExporterOptions);
++            return yield* Layer.buildWithScope(override === undefined ? boundLayer : Layer.mergeAll(boundLayer, override), scope);
++        });
++    }
+     return Layer.buildWithScope(override === undefined ? bound : Layer.mergeAll(bound, override), scope);
+ }).pipe(Effect.catchCause((cause) => Effect.logWarning("Failed to build telemetry layer", cause).pipe(Effect.as(Context.empty()))));
+ /**
+diff --git a/src/TelemetryRuntime.ts b/src/TelemetryRuntime.ts
+index 592682a..263fcd2 100644
+--- a/src/TelemetryRuntime.ts
++++ b/src/TelemetryRuntime.ts
+@@ -240,85 +240,114 @@ const fanoutClient = (
+     }),
+   );
+ 
++const resolveBoundDestinations = Effect.gen(function* () {
++  // Depending on the secret/plain packing path, the bound list arrives
++  // as a JSON string or already parsed into an array.
++  const rawList = yield* readBoundValue(EXPORTERS_KEY);
++  const bound: ResolvedDestination[] = Array.isArray(rawList)
++    ? (rawList as ResolvedDestination[])
++    : typeof rawList === "string" && rawList !== ""
++      ? yield* Effect.try(
++          () => JSON.parse(rawList) as ResolvedDestination[],
++        )
++      : [];
++  // The standard OTEL_* env vars form an implicit extra destination.
++  const [stdTraces, stdLogs, stdMetrics] = yield* Effect.all([
++    signalConfig("TRACES"),
++    signalConfig("LOGS"),
++    signalConfig("METRICS"),
++  ]);
++  const destinations: ResolvedDestination[] = [
++    ...bound,
++    ...(stdTraces || stdLogs || stdMetrics
++      ? [{ traces: stdTraces, logs: stdLogs, metrics: stdMetrics }]
++      : []),
++  ];
++  const targets = (signal: keyof ResolvedDestination) =>
++    destinations.flatMap((destination) => {
++      const resolved = destination[signal];
++      return resolved !== undefined ? [resolved] : [];
++    });
++  return {
++    traces: targets("traces"),
++    logs: targets("logs"),
++    metrics: targets("metrics"),
++  };
++});
++
++const buildExporterLayerFromTargets = (
++  {
++    traces,
++    logs,
++    metrics,
++  }: {
++    readonly traces: ResolvedSignal[];
++    readonly logs: ResolvedSignal[];
++    readonly metrics: ResolvedSignal[];
++  },
++  options?: {
++    exportInterval?: Duration.Input;
++    shutdownTimeout?: Duration.Input;
++  },
++) =>
++  Effect.gen(function* () {
++    const resource = yield* defaultResource;
++    const routes = new Map<string, ResolvedSignal[]>();
++    const layers: Layer.Layer<never, never, any>[] = [];
++    if (traces.length > 0) {
++      routes.set(SENTINEL.traces, traces);
++      layers.push(
++        OtlpTracer.layer({
++          url: SENTINEL.traces,
++          resource,
++          exportInterval: options?.exportInterval,
++          shutdownTimeout: options?.shutdownTimeout,
++        }),
++      );
++    }
++    if (logs.length > 0) {
++      routes.set(SENTINEL.logs, logs);
++      layers.push(
++        OtlpLogger.layer({
++          url: SENTINEL.logs,
++          resource,
++          exportInterval: options?.exportInterval,
++          shutdownTimeout: options?.shutdownTimeout,
++        }),
++      );
++    }
++    if (metrics.length > 0) {
++      routes.set(SENTINEL.metrics, metrics);
++      layers.push(
++        OtlpMetrics.layer({
++          url: SENTINEL.metrics,
++          resource,
++          exportInterval: options?.exportInterval,
++          shutdownTimeout: options?.shutdownTimeout,
++        }),
++      );
++    }
++    return Layer.mergeAll(...(layers as [Layer.Layer<never>])).pipe(
++      Layer.provide(OtlpSerialization.layerJson),
++      Layer.provide(fanoutClient(routes)),
++    );
++  });
++
+ const makeExporterLayer = (options?: {
+   exportInterval?: Duration.Input;
+   shutdownTimeout?: Duration.Input;
+ }): TelemetryLayer =>
+   Layer.unwrap(
+     Effect.gen(function* () {
+-      // Depending on the secret/plain packing path, the bound list arrives
+-      // as a JSON string or already parsed into an array.
+-      const rawList = yield* readBoundValue(EXPORTERS_KEY);
+-      const bound: ResolvedDestination[] = Array.isArray(rawList)
+-        ? (rawList as ResolvedDestination[])
+-        : typeof rawList === "string" && rawList !== ""
+-          ? yield* Effect.try(
+-              () => JSON.parse(rawList) as ResolvedDestination[],
+-            )
+-          : [];
+-      // The standard OTEL_* env vars form an implicit extra destination.
+-      const [stdTraces, stdLogs, stdMetrics] = yield* Effect.all([
+-        signalConfig("TRACES"),
+-        signalConfig("LOGS"),
+-        signalConfig("METRICS"),
+-      ]);
+-      const destinations: ResolvedDestination[] = [
+-        ...bound,
+-        ...(stdTraces || stdLogs || stdMetrics
+-          ? [{ traces: stdTraces, logs: stdLogs, metrics: stdMetrics }]
+-          : []),
+-      ];
+-      const targets = (signal: keyof ResolvedDestination) =>
+-        destinations.flatMap((destination) => {
+-          const resolved = destination[signal];
+-          return resolved !== undefined ? [resolved] : [];
+-        });
+-      const traces = targets("traces");
+-      const logs = targets("logs");
+-      const metrics = targets("metrics");
+-      if (traces.length === 0 && logs.length === 0 && metrics.length === 0) {
++      const resolved = yield* resolveBoundDestinations;
++      if (
++        resolved.traces.length === 0 &&
++        resolved.logs.length === 0 &&
++        resolved.metrics.length === 0
++      ) {
+         return Layer.empty;
+       }
+-      const resource = yield* defaultResource;
+-      const routes = new Map<string, ResolvedSignal[]>();
+-      const layers: Layer.Layer<never, never, any>[] = [];
+-      if (traces.length > 0) {
+-        routes.set(SENTINEL.traces, traces);
+-        layers.push(
+-          OtlpTracer.layer({
+-            url: SENTINEL.traces,
+-            resource,
+-            exportInterval: options?.exportInterval,
+-            shutdownTimeout: options?.shutdownTimeout,
+-          }),
+-        );
+-      }
+-      if (logs.length > 0) {
+-        routes.set(SENTINEL.logs, logs);
+-        layers.push(
+-          OtlpLogger.layer({
+-            url: SENTINEL.logs,
+-            resource,
+-            exportInterval: options?.exportInterval,
+-            shutdownTimeout: options?.shutdownTimeout,
+-          }),
+-        );
+-      }
+-      if (metrics.length > 0) {
+-        routes.set(SENTINEL.metrics, metrics);
+-        layers.push(
+-          OtlpMetrics.layer({
+-            url: SENTINEL.metrics,
+-            resource,
+-            exportInterval: options?.exportInterval,
+-            shutdownTimeout: options?.shutdownTimeout,
+-          }),
+-        );
+-      }
+-      return Layer.mergeAll(...(layers as [Layer.Layer<never>])).pipe(
+-        Layer.provide(OtlpSerialization.layerJson),
+-        Layer.provide(fanoutClient(routes)),
+-      );
++      return yield* buildExporterLayerFromTargets(resolved, options);
+     }).pipe(
+       Effect.catchCause((cause) =>
+         Effect.logWarning(
+@@ -348,10 +377,14 @@ const makeExporterLayer = (options?: {
+  * A malformed configuration degrades to `Layer.empty` with a warning
+  * instead of failing the event.
+  */
+-export const fromBoundConfig: TelemetryLayer = makeExporterLayer({
++const eventExporterOptions = {
+   exportInterval: "1 hour",
+   shutdownTimeout: "10 seconds",
+-});
++} as const;
++
++export const fromBoundConfig: TelemetryLayer = makeExporterLayer(
++  eventExporterOptions,
++);
+ 
+ /**
+  * The process-runtime half of the binding: same bound-value resolution with
+@@ -375,6 +408,23 @@ export const Telemetry = Context.Reference<TelemetryLayer>(
+ 
+ const reference = Telemetry;
+ 
++const emptyBoundContexts = new WeakSet<Context.Context<never>>();
++
++/**
++ * Synchronously checks whether `fromBoundConfig` was already resolved to an
++ * empty layer for `context` and no custom override or base layer is present,
++ * letting runtime bridges skip per-event telemetry layer construction.
++ */
++export const hasCachedEmptyTelemetry = (
++  context: Context.Context<never>,
++  override?: TelemetryLayer | undefined,
++  base?: TelemetryLayer | undefined,
++): boolean =>
++  override === undefined &&
++  base === undefined &&
++  emptyBoundContexts.has(context) &&
++  Context.get(context, reference) === fromBoundConfig;
++
+ /**
+  * Build the configured {@link Telemetry} Layer into an event's request
+  * scope, returning the Context of telemetry services to provide to the
+@@ -408,6 +458,49 @@ export const buildEventTelemetry = (
+ ): Effect.Effect<Context.Context<never>> =>
+   Effect.suspend(() => {
+     const bound = base ?? Context.get(context, reference);
++    if (bound === fromBoundConfig) {
++      if (emptyBoundContexts.has(context)) {
++        return override === undefined
++          ? Effect.succeed(Context.empty())
++          : Layer.buildWithScope(override, scope);
++      }
++      return Effect.gen(function* () {
++        const resolved = yield* resolveBoundDestinations.pipe(
++          Effect.catchCause((cause) =>
++            Effect.logWarning(
++              "Invalid telemetry configuration; telemetry disabled",
++              cause,
++            ).pipe(
++              Effect.as({
++                traces: [] as ResolvedSignal[],
++                logs: [] as ResolvedSignal[],
++                metrics: [] as ResolvedSignal[],
++              }),
++            ),
++          ),
++        );
++        if (
++          resolved.traces.length === 0 &&
++          resolved.logs.length === 0 &&
++          resolved.metrics.length === 0
++        ) {
++          emptyBoundContexts.add(context);
++          return override === undefined
++            ? Context.empty()
++            : yield* Layer.buildWithScope(override, scope);
++        }
++        const boundLayer = yield* buildExporterLayerFromTargets(
++          resolved,
++          eventExporterOptions,
++        );
++        return yield* Layer.buildWithScope(
++          override === undefined
++            ? boundLayer
++            : Layer.mergeAll(boundLayer, override),
++          scope,
++        );
++      });
++    }
+     return Layer.buildWithScope(
+       override === undefined ? bound : Layer.mergeAll(bound, override),
+       scope,

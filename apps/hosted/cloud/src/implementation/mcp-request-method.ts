@@ -64,6 +64,7 @@ const isResponse = Schema.is(
 );
 
 export const mcpMethodHeader = "x-executor-mcp-method";
+export const mcpToolHeader = "x-executor-mcp-tool";
 
 const Json = Schema.fromJsonString(Schema.Unknown);
 export const parseMcpBody = (body: string | undefined): Option.Option<unknown> =>

@@ -1,4 +1,4 @@
-import { Context, Effect, Logger, Metric, Option, Stream, Tracer } from "effect";
+import { Context, Effect, Logger, Metric, Option, Scheduler, Stream, Tracer } from "effect";
 import {
   FetchHttpClient,
   Headers,
@@ -18,6 +18,7 @@ export const captureTelemetry: Effect.Effect<InvocationTelemetry> = Effect.gen(f
   let context = Context.make(Tracer.Tracer, yield* Tracer.Tracer).pipe(
     Context.add(Logger.CurrentLoggers, yield* Logger.CurrentLoggers),
     Context.add(Metric.MetricRegistry, yield* Metric.MetricRegistry),
+    Context.add(Scheduler.Scheduler, yield* Scheduler.Scheduler),
   );
   const span = yield* Effect.currentSpan.pipe(Effect.option);
   if (Option.isSome(span)) context = Context.add(context, Tracer.ParentSpan, span.value);

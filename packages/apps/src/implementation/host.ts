@@ -291,6 +291,47 @@ function comparable(provider: DeclaredProvider): JsonValue {
 
 type BoundSlots = BoundAccounts<AccountSlots>;
 
+const declaredComparisons = new WeakMap<DeclaredProvider, string>();
+const declaredComparison = (provider: DeclaredProvider) => {
+  const known = declaredComparisons.get(provider);
+  if (known !== undefined) return known;
+  const computed = canonical(comparable(provider));
+  declaredComparisons.set(provider, computed);
+  return computed;
+};
+
+const declaredRequirements = new WeakMap<object, Map<boolean, DeclaredRequirements>>();
+const memoizedRequirements = (
+  app: object,
+  slots: ScopedSlots,
+  sql: boolean,
+  events: Readonly<Record<string, AppEvent>> | undefined,
+  icons: AppIcons | undefined,
+) => {
+  const known = declaredRequirements.get(app)?.get(sql);
+  if (known !== undefined) return Effect.succeed(known);
+  return requirements(slots, sql, events, icons).pipe(
+    Effect.tap((declared) =>
+      Effect.sync(() => {
+        const bySql = declaredRequirements.get(app) ?? new Map<boolean, DeclaredRequirements>();
+        bySql.set(sql, declared);
+        declaredRequirements.set(app, bySql);
+      }),
+    ),
+  );
+};
+
+const decodedFiles = new WeakMap<readonly unknown[], readonly SkillFile[]>();
+const skillFiles = (files: HostContext["files"]) => {
+  if (files === undefined) return Effect.succeed([]);
+  const known = decodedFiles.get(files);
+  if (known !== undefined) return Effect.succeed(known);
+  return Schema.decodeUnknownEffect(Schema.Array(SkillFile))(files).pipe(
+    Effect.tap((decoded) => Effect.sync(() => decodedFiles.set(files, decoded))),
+    Effect.mapError(() => new HostDeclarationInvalid()),
+  );
+};
+
 /** Bind one scope's supplied accounts to its declared slots. Every slot must be supplied. */
 function bindScope(
   slots: AccountSlots,
@@ -317,8 +358,7 @@ function bindScope(
         if (ids.has(account.id)) return yield* Effect.fail(new HostAccountsInvalid());
         ids.add(account.id);
         if (
-          canonical(comparable(account.provider)) !==
-            canonical(comparable(requirement.definition)) ||
+          canonical(comparable(account.provider)) !== declaredComparison(requirement.definition) ||
           !Object.hasOwn(provider.auth, account.method)
         )
           return yield* Effect.fail(new HostAccountsInvalid());
@@ -449,7 +489,13 @@ function dispatch(
       const native = toEffectApp(app);
       const secrets = accountSecrets(context.accounts);
       const ownsSql = hasMigrations(context.files ?? []);
-      const declared = yield* requirements(native.accounts, ownsSql, native.events, native.icons);
+      const declared = yield* memoizedRequirements(
+        app,
+        native.accounts,
+        ownsSql,
+        native.events,
+        native.icons,
+      );
       if (request.operation === "requirements")
         return yield* safe(
           () => Schema.decodeUnknownEffect(JsonValue)(declared),
@@ -462,9 +508,7 @@ function dispatch(
           return yield* new HostOperationFailed(
             failureDetail(new Error("This host gave the app no SQL storage."), secrets),
           );
-        const sources = yield* Schema.decodeUnknownEffect(Schema.Array(SkillFile))(
-          context.files ?? [],
-        ).pipe(Effect.mapError(() => new HostDeclarationInvalid()));
+        const sources = yield* skillFiles(context.files);
         const applied = yield* migrate(storage, sources).pipe(
           Effect.mapError((error) => new HostOperationFailed(failureDetail(error, secrets))),
           Effect.withSpan("app.sql.migrate"),
@@ -603,9 +647,7 @@ function dispatch(
         get: workflowControls.get,
         list: workflowControls.list,
       };
-      const files = yield* Schema.decodeUnknownEffect(Schema.Array(SkillFile))(
-        context.files ?? [],
-      ).pipe(Effect.mapError(() => new HostDeclarationInvalid()));
+      const files = yield* skillFiles(context.files);
       let cacheCommands = 0;
       const hostCache = context.cache ?? unavailableCache;
       const fetching = yield* fetchLifetime(signal, hostCache.background);

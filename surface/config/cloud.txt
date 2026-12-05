@@ -40,6 +40,7 @@ CLOUD_DEV_DATABASE_PORT  Config.Number in apps/hosted/cloud/src/contracts/develo
 CLOUD_DEV_EXTERNAL_DATABASE  Config.Boolean in apps/hosted/cloud/src/infrastructure/development.ts
 CLOUD_DEV_SITE_ORIGIN  Config.String in apps/hosted/cloud/src/infrastructure/site.ts
 CLOUD_DEV_WEB_PORT  Config.Number in apps/hosted/cloud/src/contracts/development.ts
+CLOUD_PLACEMENT_REGION  Config.NonEmptyString in apps/hosted/cloud/src/infrastructure/location-hint.ts
 CLOUD_PLACEMENT_REGION  Config.NonEmptyString in apps/hosted/cloud/src/main.ts
 CONTEXT_DEV_API_KEY  Config.Redacted in apps/hosted/cloud/src/infrastructure/onboarding-service.ts
 EXECUTOR_ANALYTICS_TEST_PORT  Config.Number in packages/telemetry/src/product-analytics.ts
