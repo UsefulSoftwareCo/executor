@@ -8,6 +8,7 @@ import {
   Effect,
   ErrorReporter,
   Exit,
+  Fiber,
   Match,
   Option,
   Redacted,
@@ -96,6 +97,7 @@ import {
   type ToolSummary,
   InvocationPrefetch,
   InvocationSelection,
+  RecordApprovalKind,
   ToolCallKindObserved,
   type PrefetchedInvocation,
   type PrefetchHost,
@@ -1469,12 +1471,29 @@ export const makeTools = (
         const appCode = appEntries(() => {
           enteredApp = true;
         });
-        const named = parsed.kind;
+        let named = parsed.kind;
         const read = yield* readOf(state, parsed.tool, named);
         const declaredRead = yield* declaredReadOf(state, parsed.tool, named);
+        const database = ownsDatabase(state.version.requirements);
         return yield* Effect.gen(function* () {
-          const kind = yield* kindOf(state, context, parsed.tool, named);
-          if (kind !== undefined) (yield* ToolCallKindObserved)?.(kind);
+          const observeKind = yield* ToolCallKindObserved;
+          const kind = database ? yield* kindOf(state, context, parsed.tool, named) : named;
+          if (kind !== undefined) {
+            observeKind?.(kind);
+          }
+          const kindFiber =
+            !database && named === undefined && observeKind !== undefined
+              ? yield* Effect.forkChild(
+                  kindOf(state, context, parsed.tool, undefined).pipe(
+                    Effect.tap((foundKind) =>
+                      foundKind === undefined
+                        ? Effect.void
+                        : Effect.sync(() => observeKind(foundKind)),
+                    ),
+                    Effect.ignore,
+                  ),
+                )
+              : undefined;
           let toolError = false;
           const execute = (context: InvocationContext) =>
             Effect.suspend(() => {
@@ -1484,7 +1503,7 @@ export const makeTools = (
                 ...(workflows === undefined ? {} : { workflowControls: workflows(state) }),
                 build: state.version.build,
                 hostApi: listings.hostApi(state.version),
-                database: ownsDatabase(state.version.requirements),
+                database,
                 ...context,
                 tool: parsed.tool,
                 ...(kind === undefined ? {} : { kind }),
@@ -1499,13 +1518,27 @@ export const makeTools = (
               }),
               Effect.result,
             );
-          const { result, renewal } = yield* executeRenewing(state, context, read, execute);
+          const { result, renewal } = yield* executeRenewing(state, context, read, execute).pipe(
+            Effect.ensuring(
+              kindFiber === undefined
+                ? Effect.void
+                : Fiber.await(kindFiber).pipe(Effect.timeoutOption("50 millis"), Effect.asVoid),
+            ),
+          );
           if (
             Result.isSuccess(result) ||
             (result.failure._tag !== "HostToolNotFound" &&
               result.failure._tag !== "HostOperationNotFound")
           )
             yield* Effect.annotateCurrentSpan("executor.tool.name", parsed.tool);
+          if (
+            Result.isFailure(result) &&
+            Schema.is(HostToolApprovalRequired)(result.failure) &&
+            named === undefined &&
+            (yield* RecordApprovalKind)
+          ) {
+            named = kind ?? (yield* kindOf(state, context, parsed.tool, undefined));
+          }
           if (Result.isSuccess(result)) {
             if (toolError)
               yield* Effect.annotateCurrentSpan({

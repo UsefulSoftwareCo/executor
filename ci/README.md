@@ -15,7 +15,7 @@ A pull request has one required result: the `gate` check. For the pushed commit 
   it merges into (the **base** side), in a pinned browser image. A head-side failure fails the gate;
   a base-side failure only leaves that comparison without a "before";
 - **admission**: new or changed test files and journeys, run many times across the conditions in
-  `ci/src/contracts/admission.ts` (see [proving a change](../notes/proving-a-change.md#admission)).
+  `ci/src/contracts/admission.ts`.
 
 **The plan.** `bun run ci gate-plan --base-ref <branch>` prints what the gate would run for your
 commits and why each journey was chosen. A journey is planned when its own files, its feature's map
@@ -62,7 +62,7 @@ These no longer exist, and nothing replaces them:
 `bun run ci verdict --sha $(git rev-parse HEAD) --pr <number>` waits for the gate's verdict on that
 commit and prints it with what to do next, and the address of its proof page; its exit codes are in
 `bun run ci verdict --help`. `bun run ci proof show --pr <number>` reads the same proof in a
-terminal (see [proving a change](../notes/proving-a-change.md#after-pushing)). The page is built by
+terminal. The page is built by
 `ci/src/implementation/proof-build.ts` and drawn by `ci/src/implementation/proof-viewer.ts`.
 
 A change to the code that produces proof can only get an inconclusive verdict, which the owner

@@ -51,8 +51,6 @@ The seams, all in `packages/apps-host`:
 
 - An app can ask for any linked member's token (`accounts.user.x.of(userId)`, `.all`), not only the
   caller's. Decide whether a multi-member host allows that for every app or only some.
-- When a member leaves the organisation, their links to its apps should be unlinked, running the
-  unlink hooks. Not built yet.
 
 ## Tests that would prove it
 

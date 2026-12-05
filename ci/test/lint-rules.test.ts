@@ -170,4 +170,19 @@ tests(declarations, {
     "apps/example/test/plain.test.ts",
     'import { it } from "vitest";\n\nit("runs", () => undefined);\n',
   ),
+  "product-branch-flag": refuses(
+    "executor/no-product-branch-flag",
+    "packages/ui/src/implementation/header.tsx",
+    "export const Header = ({ isCloud }: { isCloud: boolean }) => (isCloud ? 'a' : 'b');\n",
+  ),
+  "sdk-promise-import": refuses(
+    "executor/no-sdk-promise-import",
+    "apps/example/src/server.ts",
+    'import { createExecutor } from "@executor-js/sdk";\n\nexport const start = createExecutor;\n',
+  ),
+  "effect-in-author-apps": refuses(
+    "executor/no-effect-in-author-apps",
+    "playground/demo-apps/example/index.ts",
+    'import { Schema } from "effect";\n\nexport const Name = Schema.String;\n',
+  ),
 });

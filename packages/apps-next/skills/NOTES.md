@@ -3,7 +3,7 @@
 Not part of the skill: nothing here is served to authors.
 
 - The test apps (Gmail and Google Calendar, X direct messages, the
-  Friday digest) live under `e2e/apps/<name>/` as real app directories, and
+  Friday digest) live under `packages/apps-next/test-apps/` as real app directories, and
   scenarios deploy them with `readAppDirectory`. Their tests are the best
   samples of `apps/testing` there are; quote from them when a page needs one.
 - Every code block in `app-authoring/` is quoted from `app-authoring/samples/`

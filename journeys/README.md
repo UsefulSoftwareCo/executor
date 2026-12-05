@@ -3,8 +3,7 @@
 A **journey** proves one or more behaviors of the [feature map](src/features/README.md) by doing
 what a person or an agent does, through a public surface of a running product, and comparing what
 it shows with a recording. Journeys run the built product as separate processes; the in-process
-tests in each package's `test/` run it inside the test (see [policy](../policy/README.md)). Which
-of the two a change needs is in [proving a change](../notes/proving-a-change.md).
+tests in each package's `test/` run it inside the test (see [policy](../policy/README.md)).
 
 ## Where things are
 
@@ -136,9 +135,8 @@ proves the journey tests what it claims. `journeys/breaks/<id>.patch` changes on
 `{ "fails": "<checkpoint id or transcript>", "why": "<one sentence>" }`.
 `journeys/breaks/rename-app.rename.json` is an example.
 
-- Write it as [proving a change](../notes/proving-a-change.md#breaks) says, saving the patch as
-  `journeys/breaks/<id>.patch`. That section also says what to do when the behavior was random
-  before the change.
+- Commit the product change first, make the smallest breaking edit, save `git diff` as
+  `journeys/breaks/<id>.patch`, then restore the edit.
 - Prove it: `bun run journeys:breaks <id>` copies `HEAD` with your uncommitted product changes to a
   scratch directory, applies the patch there, builds what it touches and runs the journey. It passes
   only when the journey fails at the named place by a tree or assertion difference, never by a

@@ -63,6 +63,7 @@ const memoryRefusalsOf = (count: number) => (count === 1 ? "1 run" : `${count} r
 import {
   finishedUnitCount,
   finishedUnitKey,
+  parseFinishedUnitKey,
   journeyBatchUnits,
   journeyBudgetOf,
   journeyCostKey,
@@ -698,6 +699,7 @@ const admission = Command.make(
       const begin = yield* Clock.currentTimeMillis;
       let failedRuns = 0;
       let doneRuns = 0;
+      let buildFailed = false;
       let failure = "";
       let offNetwork: string | undefined;
       let journeyRuns: ReadonlyArray<AdmissionRun> = [];
@@ -751,6 +753,7 @@ const admission = Command.make(
       } else {
         const build = yield* runLogged(root, "bun", ["run", "journeys:build"], log);
         if (build !== 0) {
+          buildFailed = true;
           failedRuns = flags.runs;
           doneRuns = flags.runs;
           failure = `bun run journeys:build exited ${build}; see admission.log`;
@@ -857,12 +860,12 @@ const admission = Command.make(
           const outside = run.failures.length > 0 && run.journeys.every((result) => result.passed);
           return outside ? [{ failed: true, ms: 0 }] : [];
         });
+        const wholeUnitFailed = offNetwork !== undefined || buildFailed;
         return {
           journey: member.journey,
           key: member.key,
-          runs: offNetwork !== undefined ? doneRuns : ran.length,
-          failedRuns:
-            offNetwork !== undefined ? doneRuns : ran.filter((result) => result.failed).length,
+          runs: wholeUnitFailed ? doneRuns : ran.length,
+          failedRuns: wholeUnitFailed ? doneRuns : ran.filter((result) => result.failed).length,
           longestMs: Math.max(0, ...ran.map((result) => result.ms)),
         };
       });
@@ -990,8 +993,11 @@ export const admissionResults = (
         unit.kind === entry.kind &&
         (byJourney || harnessJourneys ? memberOf(unit) !== undefined : unit.key === entry.key),
     );
+    const wholeUnitFailed = (unit: AdmissionUnitResult) =>
+      unit.outcome === "failed" &&
+      (unit.journeys ?? []).every((member) => member.failedRuns === 0 && member.runs === 0);
     const failedHere = here.filter((unit) =>
-      byJourney ? failedRunsOf(unit) > 0 : unit.outcome === "failed",
+      byJourney ? failedRunsOf(unit) > 0 || wholeUnitFailed(unit) : unit.outcome === "failed",
     );
     const unfinishableHere = [
       ...entry.unfinishable,
@@ -1253,6 +1259,7 @@ const recordKnown = (
   units: ReadonlyArray<AdmissionUnitResult>,
   tooBig: ReadonlyArray<readonly [string, number]> = [],
   harnessKey?: string,
+  commit?: string,
 ) =>
   Effect.gen(function* () {
     const fs = yield* FileSystem.FileSystem;
@@ -1306,30 +1313,46 @@ const recordKnown = (
         JSON.stringify(report.tests.files.map((file) => [file.file, file.durationMs])),
       );
     const finishedFile = path.join(known, finishedUnitsFile);
+    const scopedCommit = commit !== undefined && commit !== "" ? commit : undefined;
+    const earlierFinished: ReadonlyArray<string> = (yield* fs.exists(finishedFile))
+      ? (JSON.parse(yield* fs.readFileString(finishedFile)) as ReadonlyArray<string>)
+      : [];
     const finished = new Set<string>(
-      (yield* fs.exists(finishedFile))
-        ? (JSON.parse(yield* fs.readFileString(finishedFile)) as ReadonlyArray<string>)
-        : [],
+      earlierFinished.filter((entry) => {
+        if (scopedCommit === undefined) return true;
+        const parsed = parseFinishedUnitKey(entry);
+        return (
+          parsed === undefined || parsed.outcome !== "failed" || parsed.commit === scopedCommit
+        );
+      }),
     );
     for (const unit of units) {
+      const unitCommit = unit.commit !== "" ? unit.commit : scopedCommit;
+      const keepFailure = scopedCommit === undefined || unitCommit === scopedCommit;
       const recorded = (unit.journeys ?? []).filter((member) => member.key !== "");
       if (recorded.length === 0) {
-        finished.add(finishedUnitKey(unit.cacheKey, unit));
-        if (isHarnessFileUnit(unit.cacheKey) && unit.outcome !== "unfinishable")
-          for (const file of unit.file.split(admissionFileSeparator))
-            finished.add(
-              finishedUnitKey(
-                harnessFileRecordKey({
-                  checkKey: unit.key,
-                  file,
-                  cell: unit.cell,
-                  unitCacheKey: unit.cacheKey,
-                }),
-                unit,
-              ),
-            );
+        if (unit.outcome !== "failed" || keepFailure) {
+          finished.add(finishedUnitKey(unit.cacheKey, unit, unitCommit));
+          if (isHarnessFileUnit(unit.cacheKey) && unit.outcome !== "unfinishable")
+            for (const file of unit.file.split(admissionFileSeparator))
+              finished.add(
+                finishedUnitKey(
+                  harnessFileRecordKey({
+                    checkKey: unit.key,
+                    file,
+                    cell: unit.cell,
+                    unitCacheKey: unit.cacheKey,
+                  }),
+                  unit,
+                  unitCommit,
+                ),
+              );
+        }
         continue;
       }
+      const unitFailedBeforeRun =
+        unit.outcome === "failed" &&
+        (unit.journeys ?? []).every((member) => member.failedRuns === 0 && member.runs === 0);
       for (const member of recorded) {
         const cacheKey = journeyRecordKey({
           journeyKey: member.key,
@@ -1338,11 +1361,24 @@ const recordKnown = (
           part: unit.part,
           members: unit.journeys!.length,
         });
-        if (member.failedRuns > 0)
-          finished.add(finishedUnitKey(cacheKey, { outcome: "failed", runs: member.runs }));
-        else if (unit.outcome === "unfinishable") finished.add(finishedUnitKey(cacheKey, unit));
+        if (member.failedRuns > 0 || unitFailedBeforeRun) {
+          if (keepFailure)
+            finished.add(
+              finishedUnitKey(
+                cacheKey,
+                {
+                  outcome: "failed",
+                  runs: Math.max(member.runs, unitFailedBeforeRun ? unit.runs : 0),
+                },
+                unitCommit,
+              ),
+            );
+        } else if (unit.outcome === "unfinishable")
+          finished.add(finishedUnitKey(cacheKey, unit, unitCommit));
         else if (member.runs > 0)
-          finished.add(finishedUnitKey(cacheKey, { outcome: "passed", runs: member.runs }));
+          finished.add(
+            finishedUnitKey(cacheKey, { outcome: "passed", runs: member.runs }, unitCommit),
+          );
       }
     }
     yield* fs.writeFileString(finishedFile, JSON.stringify([...finished].toSorted()));
@@ -1380,10 +1416,15 @@ const recordKnown = (
     }
   });
 
-export const recordBacklogUnits = (reports: string, known: string, harnessKey?: string) =>
+export const recordBacklogUnits = (
+  reports: string,
+  known: string,
+  harnessKey?: string,
+  commit?: string,
+) =>
   Effect.gen(function* () {
     const found = yield* readReports(reports);
-    yield* recordKnown(known, undefined, found.units, found.tooBig, harnessKey);
+    yield* recordKnown(known, undefined, found.units, found.tooBig, harnessKey, commit);
     return found.units.length;
   });
 
@@ -1393,6 +1434,7 @@ const recordUnits = Command.make(
     reports: Flag.Directory("reports", { mustExist: true }),
     known: Flag.String("known"),
     harnessKey: Flag.String("harness-key").pipe(Flag.withDefault("")),
+    commit: Flag.String("commit").pipe(Flag.withDefault("")),
   },
   (flags) =>
     Effect.gen(function* () {
@@ -1401,6 +1443,7 @@ const recordUnits = Command.make(
         flags.reports,
         path.resolve(flags.known),
         flags.harnessKey === "" ? undefined : flags.harnessKey,
+        flags.commit === "" ? undefined : flags.commit,
       );
       yield* Console.log(
         `gate: recorded ${recorded} admission unit${recorded === 1 ? "" : "s"} from the backlog into the known store, so the next plan finds them`,
@@ -1562,6 +1605,7 @@ const finish = Command.make(
             found.units,
             found.tooBig,
             plan?.journeys.harnessKey,
+            plan?.commits.tested,
           );
         process.exitCode = 1;
         return;
@@ -1578,6 +1622,7 @@ const finish = Command.make(
           found.units,
           found.tooBig,
           plan?.journeys.harnessKey,
+          plan?.commits.tested,
         );
       const context = github ? yield* githubContext : undefined;
       const runUrl = context?.run?.url ?? "";

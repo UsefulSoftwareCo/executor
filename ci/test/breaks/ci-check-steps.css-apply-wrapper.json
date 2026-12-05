@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without failing on @apply matches, semantic CSS wrapper classes return in product stylesheets."
+}

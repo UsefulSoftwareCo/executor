@@ -401,4 +401,24 @@ tests(declarations, {
     },
     ".github/workflows/build.yml: job test needs biuld, which is not a job of this workflow",
   ),
+  "css-apply-wrapper": fails(
+    "css-apply",
+    {
+      files: {
+        "packages/ui/src/implementation/button.css": ".btn {\n  @apply px-2 py-1;\n}\n",
+      },
+    },
+    "packages/ui/src/implementation/button.css:2: @apply px-2 py-1;",
+  ),
+  "ts-comment-in-product": fails(
+    "lint",
+    {
+      links: [".oxlintrc.jsonc"],
+      files: {
+        "packages/example/src/answer.ts": "// @ts-ignore\nexport const answer: number = '42';\n",
+      },
+    },
+    "packages/example/src/answer.ts",
+    "typescript(ban-ts-comment)",
+  ),
 });

@@ -116,20 +116,30 @@ export const hostedMcpBackend = Effect.gen(function* () {
       );
     });
   const refusedElicitations = new Set<AppId>();
+  const appIds = permittedAppIds(policy);
+  const toolAppIds = permittedToolAppIds(policy);
+  const sameAppIds =
+    appIds === toolAppIds ||
+    (appIds !== undefined &&
+      toolAppIds !== undefined &&
+      appIds.length === toolAppIds.length &&
+      appIds.every((id, index) => id === toolAppIds[index]));
   const discoveryApps = yield* Effect.cached(
     Effect.flatMap(sdk, (executor) =>
-      appListOf(executor)({ ids: permittedAppIds(policy), owner: organization.owner }).pipe(
+      appListOf(executor)({ ids: appIds, owner: organization.owner }).pipe(
         Effect.flatMap(visibleApps),
       ),
     ).pipe(Effect.provideContext(context)),
   );
-  const discoveryToolApps = yield* Effect.cached(
-    Effect.flatMap(sdk, (executor) =>
-      appListOf(executor)({ ids: permittedToolAppIds(policy), owner: organization.owner }).pipe(
-        Effect.flatMap(visibleApps),
-      ),
-    ).pipe(Effect.provideContext(context)),
-  );
+  const discoveryToolApps = sameAppIds
+    ? discoveryApps
+    : yield* Effect.cached(
+        Effect.flatMap(sdk, (executor) =>
+          appListOf(executor)({ ids: toolAppIds, owner: organization.owner }).pipe(
+            Effect.flatMap(visibleApps),
+          ),
+        ).pipe(Effect.provideContext(context)),
+      );
   const discoveryAccounts = yield* Effect.cached(
     Effect.flatMap(discoveryApps, (apps) => callerLinkedAccounts(apps.map((app) => app.id))).pipe(
       Effect.provideContext(context),
@@ -416,6 +426,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
     searchTools: (input) => observe("searchTools", searchTools(input), "read"),
     callTool: (input, options?: ToolInvocationOptions) =>
       recordedCall(input, grantRefusal(startCall(input, options))),
+    resolvesCallAccounts: () => Effect.succeed(true),
     resumeInvocation: (request, response, options?: ToolInvocationOptions) =>
       loggedToolResume(
         request.requestId,

@@ -229,6 +229,8 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
     );
   const acceptsUnlistedTools = backend.acceptsUnlistedTools;
   const hostPicksAccounts = backend.hostPicksAccounts;
+  const resolvesCallAccounts = backend.resolvesCallAccounts;
+  const hintAppBySlug = backend.hintAppBySlug;
   const describeTool = backend.describeTool;
   const eventDefinitions = backend.eventDefinitions;
   const resumeLostQuestion = backend.resumeLostQuestion;
@@ -334,6 +336,42 @@ export const restrictMcpBackend = <E extends Error, G extends Error>(
     ...(resumeLostQuestion === undefined ? {} : { resumeLostQuestion }),
     ...(eventDefinitions === undefined ? {} : { eventDefinitions }),
     ...(hostPicksAccounts === undefined ? {} : { hostPicksAccounts }),
+    ...(resolvesCallAccounts === undefined
+      ? {}
+      : {
+          resolvesCallAccounts: (app: AppId) =>
+            authority.pipe(
+              Effect.flatMap((policy) => {
+                if (!permitsApp(policy, app) || requiresToolMetadata(policy.tools, app))
+                  return Effect.succeed(false);
+                const targets = permittedTargets(policy.tools, app);
+                if (targets !== undefined && targets.accounts.size > 0)
+                  return Effect.succeed(false);
+                return resolvesCallAccounts(app);
+              }),
+              Effect.orElseSucceed(() => false),
+            ),
+        }),
+    ...(hintAppBySlug === undefined
+      ? {}
+      : {
+          hintAppBySlug: (slug: string) =>
+            authority.pipe(
+              Effect.flatMap((policy) =>
+                hintAppBySlug(slug).pipe(
+                  Effect.map((app) => {
+                    if (app === undefined) return undefined;
+                    if (!permitsApp(policy, app.id) || requiresToolMetadata(policy.tools, app.id))
+                      return undefined;
+                    const targets = permittedTargets(policy.tools, app.id);
+                    if (targets !== undefined && targets.accounts.size > 0) return undefined;
+                    return app;
+                  }),
+                ),
+              ),
+              Effect.orElseSucceed(() => undefined),
+            ),
+        }),
     findEventSubscription: (key) => backend.findEventSubscription(key),
     subscribeEvent: (input) =>
       (input.target.app === null

@@ -15,6 +15,12 @@ export const checkSteps: ReadonlyArray<CheckStep> = [
     needsAppsBuild: false,
   },
   {
+    id: "css-apply",
+    name: "CSS @apply wrappers",
+    command: "node scripts/check-css-apply.ts",
+    needsAppsBuild: false,
+  },
+  {
     id: "dependency-patches",
     name: "dependency patches",
     command: "bun run patches:check",

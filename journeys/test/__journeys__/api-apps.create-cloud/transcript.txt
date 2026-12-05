@@ -2,7 +2,7 @@
   authorization: Bearer <this organization's token>
 ← 200
   {
-    "version": "0.0.1-beta.148"
+    "version": "0.0.1-beta.149"
   }
 
 → GET /api/organizations/<organization>/framework/search?text=defineApp
@@ -10,7 +10,7 @@
 ← 200
   {
     "reference": {
-      "version": "0.0.1-beta.148",
+      "version": "0.0.1-beta.149",
       "digest": "<id:1>"
     },
     "items": [
@@ -95,7 +95,7 @@
 ← 200
   {
     "reference": {
-      "version": "0.0.1-beta.148",
+      "version": "0.0.1-beta.149",
       "digest": "<id:1>"
     },
     "entry": {
@@ -236,7 +236,7 @@
           },
           {
             "path": "package.json",
-            "content": "{\n  \"name\": \"@executor-js/app-live-inbox\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\",\n    \"react\": \"19.3.0\",\n    \"react-dom\": \"19.3.0\"\n  },\n  \"devDependencies\": {\n    \"@types/react\": \"19.3.0\",\n    \"@types/react-dom\": \"19.3.0\"\n  }\n}\n"
+            "content": "{\n  \"name\": \"@executor-js/app-live-inbox\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.149\",\n    \"react\": \"19.3.0\",\n    \"react-dom\": \"19.3.0\"\n  },\n  \"devDependencies\": {\n    \"@types/react\": \"19.3.0\",\n    \"@types/react-dom\": \"19.3.0\"\n  }\n}\n"
           }
         ]
       }
@@ -255,7 +255,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.148\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.149\"\n  }\n}\n"
       }
     ]
   }

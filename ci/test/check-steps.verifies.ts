@@ -121,5 +121,13 @@ export default {
       title: "a workflow job that needs a job the workflow does not have is named",
       check: "workflows",
     },
+    "css-apply-wrapper": {
+      title: "a CSS file under apps/ or packages/ using @apply is named with its line",
+      check: "css-apply",
+    },
+    "ts-comment-in-product": {
+      title: "a @ts-ignore comment in product source fails the lint step",
+      check: "lint",
+    },
   },
 } as const satisfies TestFile;

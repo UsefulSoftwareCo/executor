@@ -318,6 +318,39 @@ export const invariants = {
       "../src/implementation/gate/journey-evidence.ts",
     ],
   },
+  "gate-failed-admission-clears-on-new-commit": {
+    file: "ci/test/gate-plan.test.ts",
+    rule: "A failed admission unit is latched only for the tested commit that failed it: re-running the same commit skips the failed unit, while a new commit ignores prior-commit and legacy unscoped failures and re-schedules it; passed and unfinishable records remain reused across commits.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; how recorded admission outcomes filter by commit is a pure function of the recorded keys and tested commit.",
+    imports: [
+      "@effect/platform-node",
+      "../src/contracts/gate.ts",
+      "../src/contracts/gate-paths.ts",
+      "../src/implementation/gate/commands.ts",
+      "../src/implementation/gate/plan.ts",
+    ],
+  },
+  "gate-recordings-do-not-readmit-journeys": {
+    file: "ci/test/gate-plan.test.ts",
+    rule: "Updating a journey's recorded aria snapshots does not change its admission slice key, so re-recording a journey or updating product output never triggers journey admission, while editing the journey's source still changes its key.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; a journey's slice key is computed directly from the git tree it reads.",
+    imports: [
+      "../src/implementation/gate/plan.ts",
+      "node:child_process",
+      "node:fs",
+      "node:os",
+      "node:path",
+    ],
+  },
+  "gate-harness-lockfile-ignores-product-deps": {
+    file: "ci/test/gate-plan.test.ts",
+    rule: "The harness admission key tracks only test-harness packages, their transitive runtime dependencies, their patches, and their trusted-dependency status in bun.lock, ignoring workspace versions and product dependencies or patches; bun.lock and patches still trigger normal full test and journey runs.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; harness lockfile and root manifest digests are pure functions of the lockfile, manifest, and patch blob hashes.",
+    imports: ["../src/contracts/gate-paths.ts", "../src/implementation/gate/plan.ts"],
+  },
   "gate-harness-check-covers-every-file": {
     file: "ci/test/gate-plan.test.ts",
     rule: "A change to what the suites read is checked before it merges by a pooled sample: every file of the kind runs under every condition, at least the pooled number of runs in all, so a failure the change brings to any file at the pooled rate is caught; a batch of files never outgrows its unit.",

@@ -48,9 +48,11 @@ export {
   ConcurrentStatements,
   HostedBackground,
   HostedExecutor,
+  SlugHintCache,
   StatementBatch,
   type CallState,
   type HostedBackgroundWork,
+  type SlugHint,
   type StatementGroups,
 } from "./contracts/executor.ts";
 export { OrganizationDefaults } from "./contracts/organization-defaults.ts";

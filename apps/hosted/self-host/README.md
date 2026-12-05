@@ -215,8 +215,7 @@ name is historical, from Motel, the collector earlier images ran. Container repl
 telemetry by default. Mount a separate volume there only if retention is wanted. The collector
 neither reads nor removes the `motel/` directory Motel left there (up to about 1 GiB); an image that
 runs Motel again finds it as it was. Without a volume there it goes with the old container; with
-one, `docker exec <container> rm -rf /app/motel-data/motel` deletes it. See [workerd storage and rollback](../../../notes/self-host-workerd.md)
-for the native PostgreSQL import and an export that preserves later product writes.
+one, `docker exec <container> rm -rf /app/motel-data/motel` deletes it.
 
 Before an upgrade, stop the server and back up the whole volume, including the
 key files. Keep any explicit secret overrides in your secret manager. An existing

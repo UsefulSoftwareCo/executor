@@ -1,17 +1,25 @@
 import {
+  Array as Arr,
+  Cause,
+  Clock,
   Context,
   Effect,
   FiberSet,
+  Layer,
+  Logger,
+  Metric,
   Option,
   Redacted,
+  References,
   Schema,
   Scope,
   Semaphore,
   Tracer,
 } from "effect";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import { HttpClient, HttpClientRequest } from "effect/http";
+import { OtlpResource } from "effect/observability";
 import { CurrentTelemetryConfig } from "./config.ts";
-import { telemetryLayer } from "./layer.ts";
+import { spanAttributes } from "./span-attributes.ts";
 import { retryTelemetryExport, telemetryHttpClient } from "./transport.ts";
 import { recordExportFailure } from "./measurements.ts";
 import { appLog, appSpan } from "./app-records.ts";
@@ -112,48 +120,224 @@ export const TelemetryBatch = Schema.Struct({
 });
 export type TelemetryBatch = typeof TelemetryBatch.Type;
 
+const randomHex = (length: number): string => {
+  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(length / 2));
+  let out = "";
+  for (let i = 0; i < bytes.length; i++) out += bytes[i]!.toString(16).padStart(2, "0");
+  return out;
+};
+
+const spanKindCode: Record<Tracer.SpanKind, number> = {
+  internal: 1,
+  server: 2,
+  client: 3,
+  producer: 4,
+  consumer: 5,
+};
+
+const severityNumberOf = (level: string): number => {
+  switch (level) {
+    case "Trace":
+      return 1;
+    case "Debug":
+      return 5;
+    case "Info":
+      return 9;
+    case "Warn":
+      return 13;
+    case "Error":
+      return 17;
+    case "Fatal":
+      return 21;
+    default:
+      return 0;
+  }
+};
+
+const nanosPerMilli = 1_000_000n;
+
 export const collectTelemetry = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
+    const clockService = yield* Clock.Clock;
     const traces = recordPacker('{"resourceSpans":[{"scopeSpans":[{"spans":[', "]}]}]}");
     const logs = recordPacker('{"resourceLogs":[{"scopeLogs":[{"logRecords":[', "]}]}]}");
     let dropped = 0;
-    const capture: typeof fetch = async (input, init) => {
-      const request = new Request(input, init);
-      // oxlint-disable-next-line executor/authored-code-through-adapter -- the exporter's own request
-      const body = await request.text();
-      if (new URL(request.url).pathname === "/v1/traces") {
-        const payload = Schema.decodeUnknownSync(TracePayload)(body);
-        dropped += traces.append(
-          payload.resourceSpans.flatMap((resource) =>
-            resource.scopeSpans.flatMap((scope) => scope.spans),
-          ),
-        );
-      } else {
-        const payload = Schema.decodeUnknownSync(LogPayload)(body);
-        dropped += logs.append(
-          payload.resourceLogs.flatMap((resource) =>
-            resource.scopeLogs.flatMap((scope) => scope.logRecords),
-          ),
-        );
-      }
-      return Response.json({});
+    const clockType =
+      "WebSocketPair" in globalThis ? ("cloudflare-io" as const) : ("system" as const);
+    const config = {
+      service: "executor-app",
+      version: "invocation",
+      environment: "isolated",
+      clock: clockType,
+      traces: { url: "http://telemetry.internal/v1/traces" },
+      logs: { url: "http://telemetry.internal/v1/logs" },
     };
-    const value = yield* effect.pipe(
-      Effect.provide(
-        telemetryLayer(
-          {
-            service: "executor-app",
-            version: "invocation",
-            environment: "isolated",
-            clock: "WebSocketPair" in globalThis ? "cloudflare-io" : "system",
-            traces: { url: "http://telemetry.internal/v1/traces" },
-            logs: { url: "http://telemetry.internal/v1/logs" },
+    const directTracer = Tracer.make({
+      span(options) {
+        let traceIdValue: string | undefined;
+        let spanIdValue: string | undefined;
+        let attributesMap: Map<string, unknown> | undefined;
+        let eventsList:
+          | Array<readonly [string, bigint, Record<string, unknown> | undefined]>
+          | undefined;
+        const linksList: Array<Tracer.SpanLink> = [...options.links];
+        let status: Tracer.SpanStatus = { _tag: "Started", startTime: options.startTime };
+        const span: Tracer.Span = {
+          _tag: "Span",
+          name: options.name,
+          parent: options.parent,
+          annotations: options.annotations,
+          links: linksList,
+          kind: options.kind,
+          sampled: options.sampled,
+          get traceId() {
+            return (traceIdValue ??= Option.isSome(options.parent)
+              ? options.parent.value.traceId
+              : randomHex(32));
           },
-          "event",
-        ),
+          get spanId() {
+            return (spanIdValue ??= randomHex(16));
+          },
+          get attributes() {
+            return (attributesMap ??= new Map());
+          },
+          get status() {
+            return status;
+          },
+          attribute(key, value) {
+            if (status._tag === "Ended") return;
+            (attributesMap ??= new Map()).set(key, value);
+          },
+          event(name, startTime, attributes) {
+            if (status._tag === "Ended") return;
+            (eventsList ??= []).push([name, startTime, attributes]);
+          },
+          addLinks(links) {
+            if (status._tag === "Ended") return;
+            linksList.push(...links);
+          },
+          end(endTime, exit) {
+            if (status._tag === "Ended") return;
+            status = { _tag: "Ended", startTime: status.startTime, endTime, exit };
+            if (!options.sampled) return;
+            const attributes =
+              attributesMap === undefined ? [] : OtlpResource.entriesToAttributes(attributesMap);
+            const events: Array<Record<string, unknown>> = [];
+            if (eventsList !== undefined) {
+              for (let i = 0; i < eventsList.length; i++) {
+                const [name, startTime, evAttrs] = eventsList[i]!;
+                events.push({
+                  name,
+                  timeUnixNano: String(startTime),
+                  attributes: evAttrs
+                    ? OtlpResource.entriesToAttributes(Object.entries(evAttrs))
+                    : [],
+                  droppedAttributesCount: 0,
+                });
+              }
+            }
+            let otelStatus: { code: number; message?: string };
+            if (exit._tag === "Success") {
+              otelStatus = { code: 0 };
+            } else if (Cause.hasInterruptsOnly(exit.cause)) {
+              otelStatus = { code: 0 };
+              attributes.push({ key: "effect.fiber.interrupted", value: { boolValue: true } });
+            } else {
+              const errors = Cause.prettyErrors(exit.cause, { includeCauseInStack: true });
+              otelStatus =
+                errors.length > 0 ? { code: 2, message: errors[0]!.message } : { code: 0 };
+              for (const error of errors) {
+                events.push({
+                  name: "exception",
+                  timeUnixNano: String(endTime),
+                  droppedAttributesCount: 0,
+                  attributes: [
+                    { key: "exception.type", value: { stringValue: error.name } },
+                    { key: "exception.message", value: { stringValue: error.message } },
+                    {
+                      key: "exception.stacktrace",
+                      value: { stringValue: error.stack ?? "No stack trace available" },
+                    },
+                  ],
+                });
+              }
+            }
+            const links = linksList.map((link) => ({
+              traceId: link.span.traceId.padStart(32, "0"),
+              spanId: link.span.spanId,
+              attributes: OtlpResource.entriesToAttributes(Object.entries(link.attributes)),
+              droppedAttributesCount: 0,
+            }));
+            const record: Record<string, unknown> = {
+              traceId: span.traceId.padStart(32, "0"),
+              spanId: span.spanId,
+              ...(Option.isSome(options.parent)
+                ? { parentSpanId: options.parent.value.spanId }
+                : {}),
+              name: options.name,
+              kind: spanKindCode[options.kind] ?? 1,
+              startTimeUnixNano: String(status.startTime),
+              endTimeUnixNano: String(endTime),
+              attributes,
+              droppedAttributesCount: 0,
+              events,
+              droppedEventsCount: 0,
+              status: otelStatus,
+              links,
+              droppedLinksCount: 0,
+            };
+            dropped += traces.append([record as unknown as Schema.Json]);
+          },
+        };
+        return span;
+      },
+    });
+    const directLogger = Logger.make((options) => {
+      const observedTime = clockService.currentTimeNanosUnsafe().toString();
+      const eventMillis = options.date.getTime();
+      const eventTime = (BigInt(eventMillis) * nanosPerMilli).toString();
+      const attributes: Record<string, unknown> = {
+        ...options.fiber.getRef(References.CurrentLogAnnotations),
+      };
+      attributes["effect.fiberId"] = options.fiber.id;
+      for (const [label, startTime] of options.fiber.getRef(References.CurrentLogSpans)) {
+        attributes[`effect.log_span.${label}`] = eventMillis - startTime;
+      }
+      const errors = Cause.prettyErrors(options.cause, { includeCauseInStack: true });
+      if (errors.length > 0) {
+        attributes["exception.type"] = errors[0]!.name;
+        attributes["exception.message"] = errors[0]!.message;
+        attributes["exception.stacktrace"] = errors.map((error) => error.stack).join("\n");
+      }
+      const message = Arr.ensure(options.message);
+      const fiberSpan = Option.getOrUndefined(
+        Context.getOption(options.fiber.context, Tracer.ParentSpan),
+      );
+      const logRecord: Record<string, unknown> = {
+        severityNumber: severityNumberOf(options.logLevel),
+        severityText: options.logLevel,
+        timeUnixNano: eventTime,
+        observedTimeUnixNano: observedTime,
+        attributes: OtlpResource.entriesToAttributes(Object.entries(attributes)),
+        body: OtlpResource.unknownToAttributeValue(message.length === 1 ? message[0] : message),
+        droppedAttributesCount: 0,
+      };
+      if (fiberSpan !== undefined) {
+        logRecord.traceId = fiberSpan.traceId.padStart(32, "0");
+        logRecord.spanId = fiberSpan.spanId;
+      }
+      dropped += logs.append([logRecord as unknown as Schema.Json]);
+    });
+    const console = Logger.withConsoleError(Logger.formatJson);
+    const layer = Layer.mergeAll(
+      Layer.succeed(CurrentTelemetryConfig, config),
+      spanAttributes(clockType, true).pipe(
+        Layer.provideMerge(Layer.succeed(Tracer.Tracer, directTracer)),
       ),
-      Effect.provideService(FetchHttpClient.Fetch, capture),
+      Logger.layer([console, directLogger]),
+      Layer.sync(Metric.MetricRegistry, () => new Map()),
     );
+    const value = yield* effect.pipe(Effect.provide(layer));
     return { value, telemetry: { traces: traces.finish(), logs: logs.finish(), dropped } };
   });
 

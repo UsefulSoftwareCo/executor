@@ -18,8 +18,7 @@ Every `x.test.ts` has a sibling `x.verifies.ts` whose default export declares it
   (`area.feature/behavior`) or entrypoints as `surface/entrypoints.txt` writes them
   (`http local POST /auth/pair`). Example: `apps/local/server/test/sign-in-link-expiry.verifies.ts`.
   When a change shows on a part of a surface no journey driver speaks, a surface test can reach it
-  over HTTP through `host.http()`; when that is right, and what it may import, is in
-  [proving a change](../notes/proving-a-change.md#when-no-driver-reaches-the-surface).
+  over HTTP through `host.http()`.
 - `invariant`: each test states a rule from `policy/src/invariants.ts`, a rule over pure code that
   no surface shows, with the reason. These are usually written as a `property` (from `lab`) over
   generated inputs. Example: `packages/utils/test/url-policy.verifies.ts`.
@@ -41,9 +40,8 @@ A surface test's break changes product code under `apps/` or `packages/`; an inv
 change `lab/src/` or `ci/src/`; a check test's break disables the check. A break never changes a
 test. `apps/local/server/test/breaks/local-apps-model.agrees-with-model.patch` is an example.
 
-- Write it as [proving a change](../notes/proving-a-change.md#breaks) says: commit the product
-  change, make the breaking edit, save it with `git diff`, undo it. That section also says what to
-  do when the behavior was random before the change.
+- Commit the product change first, make the smallest breaking edit, save `git diff` as the
+  `.patch`, and restore the edit.
 - `bun run tests:break <file id>.<test name>` applies the break to a scratch copy, runs the test
   there and passes only when the test fails the way the `.json` says. A test that passes under its
   break does not test what it claims.
@@ -59,14 +57,14 @@ test's `knownDefects` with its smallest case until it is fixed; the list is prin
 
 ## Commands
 
-| Command                                    | What it does                                                                                                                                                                                                                                                                  |
-| ------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `bun run test`                             | every in-process test (one package or file: `bun run test <path>`)                                                                                                                                                                                                            |
-| `bun run test:hosted`                      | the hosted tests, against a real Cloud and self-host                                                                                                                                                                                                                          |
-| `bun run tests`                            | regenerates `policy/coverage.md` and the generated lists in `policy/src/generated/`                                                                                                                                                                                           |
-| `bun run tests:check`                      | the policy check: declarations, breaks, invariants, and the generated files are current                                                                                                                                                                                       |
-| `bun run tests:break <id>`                 | proves one break                                                                                                                                                                                                                                                              |
-| `bun run test:admission <files> --runs 12` | runs new or changed test files once in each of the conditions the gate admits them under. Without `--runs` it starts the full count, which takes hours and outlasts a remote machine; leave that to the gate (see [proving a change](../notes/proving-a-change.md#admission)) |
+| Command                                    | What it does                                                                                                                                                                                                 |
+| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `bun run test`                             | every in-process test (one package or file: `bun run test <path>`)                                                                                                                                           |
+| `bun run test:hosted`                      | the hosted tests, against a real Cloud and self-host                                                                                                                                                         |
+| `bun run tests`                            | regenerates `policy/coverage.md` and the generated lists in `policy/src/generated/`                                                                                                                          |
+| `bun run tests:check`                      | the policy check: declarations, breaks, invariants, and the generated files are current                                                                                                                      |
+| `bun run tests:break <id>`                 | proves one break                                                                                                                                                                                             |
+| `bun run test:admission <files> --runs 12` | runs new or changed test files once in each of the conditions the gate admits them under. Without `--runs` it starts the full count, which takes hours and outlasts a remote machine; leave that to the gate |
 
 Run `bun run tests` after adding, renaming or removing a test, a check step or an invariant, and
 commit what it regenerates with the change.

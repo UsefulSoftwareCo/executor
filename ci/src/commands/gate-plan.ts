@@ -71,7 +71,10 @@ const plan = makePlan({
   ...(clock === undefined ? {} : { plannedAtMs: Date.now() - Date.parse(clock.startedAt) }),
   kind: environment?.kind ?? "local",
   known: values.known === undefined ? undefined : resolve(values.known),
-  finished: readFinishedUnits(values.known === undefined ? undefined : resolve(values.known)),
+  finished: readFinishedUnits(
+    values.known === undefined ? undefined : resolve(values.known),
+    commits.tested,
+  ),
   platform: { os: process.platform, arch: process.arch, node: process.versions.node },
   budget:
     environment?.kind === "scheduled"

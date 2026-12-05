@@ -114,7 +114,7 @@ made while anything but a readable config file sits at a config path. In such an
 builds with the same identity have produced the same bytes in every case tested, and `build`
 skips a build whose `identity` already matches. If any Cargo config file is in effect, `build`
 says which in one line, runs cargo without that shortcut (cargo makes its own up-to-date decision), and writes an
-identity that no key can equal; `--key` fails, and `.github/actions/collector` treats that as an
+identity that no key can equal; `--key` fails, and CI treats that as an
 error.
 
 ## Run
