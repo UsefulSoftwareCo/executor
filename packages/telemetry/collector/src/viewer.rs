@@ -241,3 +241,24 @@ fn content_type(name: &str) -> &'static str {
         _ => "application/octet-stream",
     }
 }
+
+#[cfg(all(test, unix))]
+mod tests {
+    use super::Viewer;
+
+    #[test]
+    fn an_index_that_is_a_symbolic_link_ends_the_start() {
+        let root = std::env::temp_dir().join(format!("viewer-index-link-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(&root).unwrap();
+        std::fs::write(root.join("real.html"), "<html></html>").unwrap();
+        std::os::unix::fs::symlink(root.join("real.html"), root.join("index.html")).unwrap();
+        let loaded = Viewer::load(&root);
+        let _ = std::fs::remove_dir_all(&root);
+        let message = loaded.err().expect("a linked index.html is refused");
+        assert!(
+            message.ends_with("index.html is a symbolic link"),
+            "{message}"
+        );
+    }
+}
