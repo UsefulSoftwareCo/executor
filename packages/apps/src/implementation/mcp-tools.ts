@@ -88,13 +88,59 @@ const resultSchema = (structuredContent: JsonObject | undefined): JsonObject => 
   };
 };
 
+const compiledSchemaLimit = 512;
+const compiledInputDecoders = new Map<
+  string,
+  Effect.Success<ReturnType<typeof jsonSchemaDecoder>>
+>();
+const compiledOutputDecoders = new Map<string, ReturnType<typeof preparedJsonSchemaDecoder>>();
+
+const cachedInputDecoder = (inputSchema: JsonObject) =>
+  Effect.suspend(() => {
+    const key = JSON.stringify(inputSchema);
+    const hit = compiledInputDecoders.get(key);
+    if (hit !== undefined) {
+      compiledInputDecoders.delete(key);
+      compiledInputDecoders.set(key, hit);
+      return Effect.succeed(hit);
+    }
+    return jsonSchemaDecoder(inputSchema).pipe(
+      Effect.tap((decoder) =>
+        Effect.sync(() => {
+          compiledInputDecoders.set(key, decoder);
+          if (compiledInputDecoders.size > compiledSchemaLimit) {
+            const oldest = compiledInputDecoders.keys().next();
+            if (oldest.done !== true) compiledInputDecoders.delete(oldest.value);
+          }
+        }),
+      ),
+    );
+  });
+
+const cachedOutputDecoder = (outputSchema: JsonObject | undefined) => {
+  const key = outputSchema === undefined ? "" : JSON.stringify(outputSchema);
+  const hit = compiledOutputDecoders.get(key);
+  if (hit !== undefined) {
+    compiledOutputDecoders.delete(key);
+    compiledOutputDecoders.set(key, hit);
+    return hit;
+  }
+  const prepared = preparedJsonSchemaDecoder(resultSchema(outputSchema));
+  compiledOutputDecoders.set(key, prepared);
+  if (compiledOutputDecoders.size > compiledSchemaLimit) {
+    const oldest = compiledOutputDecoders.keys().next();
+    if (oldest.done !== true) compiledOutputDecoders.delete(oldest.value);
+  }
+  return prepared;
+};
+
 /** Compile only the selected tool and bind its executable to the current invocation. */
 export const adaptMcpTool = (client: McpClient, tool: McpToolMetadata) =>
   Effect.gen(function* () {
-    const decoder = yield* jsonSchemaDecoder(tool.inputSchema).pipe(
+    const decoder = yield* cachedInputDecoder(tool.inputSchema).pipe(
       Effect.mapError(() => new McpError({ phase: "schema", reason: "invalid_response" })),
     );
-    const output = preparedJsonSchemaDecoder(resultSchema(tool.outputSchema));
+    const output = cachedOutputDecoder(tool.outputSchema);
     const { outputSchema: _upstream, ...metadata } = tool;
     const adapted: McpTools[string] = {
       ...metadata,

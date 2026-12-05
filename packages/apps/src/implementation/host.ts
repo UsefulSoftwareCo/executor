@@ -11,6 +11,7 @@ import {
   HostedWorkflow,
   WorkflowReplay,
 } from "../contracts/workflows.ts";
+import { ResolveAccountHint } from "./account-router.ts";
 import { makeWorkflowContext, workflowSafe } from "./workflow-context.ts";
 /** Framework-owned dispatch. Each inspect/call binds accounts and evaluates afresh. */
 import { Cause, Clock, Effect, Match, Option, Redacted, Schema } from "effect";
@@ -46,6 +47,7 @@ import {
   HostedTool,
   HostedToolSummary,
   ResolvedAccounts,
+  scopedSlots,
   type ResolvedAccountSlots,
   HostError,
   TrustedToolApproval,
@@ -81,6 +83,7 @@ import type { AppEvent, EmittedEvent } from "../contracts/events.ts";
 import { authorSql, hasMigrations, migrate, noDatabase, type StepReplay } from "./sql.ts";
 import { isApp, toEffectApp } from "./app.ts";
 import { authorCache, unavailableCache } from "./cache.ts";
+import { AccountGenerations } from "./mcp-session.ts";
 import type { HostCache } from "../contracts/cache.ts";
 import {
   accountSecrets,
@@ -416,6 +419,18 @@ const fetchLifetime = (signal: AbortSignal, background: HostCache["background"])
     }),
     (lifetime) => Effect.sync(lifetime.close),
   );
+
+const accountGenerations = (
+  accounts: Redacted.Redacted<ResolvedAccounts>,
+): ReadonlyMap<string, number> => {
+  const decoded = Schema.decodeUnknownOption(ResolvedAccounts)(Redacted.value(accounts));
+  if (Option.isNone(decoded)) return new Map();
+  return new Map(
+    scopedSlots(decoded.value)
+      .flatMap(([, value]) => (Array.isArray(value) ? value : [value]))
+      .map((account) => [account.id, account.generation] as const),
+  );
+};
 
 function dispatch(
   app: unknown,
@@ -808,6 +823,19 @@ function dispatch(
         );
       }
       const toolName = request.operation === "call" ? request.tool : request.name;
+      const requested =
+        request.operation === "call"
+          ? request.kind
+          : request.operation === "query"
+            ? "query"
+            : "mutation";
+      const resolveAccountHint =
+        typeof request.input === "object" &&
+        request.input !== null &&
+        !Array.isArray(request.input) &&
+        typeof (request.input as Record<string, unknown>).accountId === "string"
+          ? ((request.input as Record<string, unknown>).accountId as string)
+          : undefined;
       const location = locate(definition.tools, toolName);
       const tool =
         location === undefined
@@ -815,18 +843,13 @@ function dispatch(
           : location.kind === "operation"
             ? location.operation
             : yield* evaluationSafe(location.source.resolve(location.name), secrets).pipe(
+                Effect.provideService(ResolveAccountHint, resolveAccountHint),
                 Effect.withSpan("app.tool.resolve"),
               );
       if (tool === undefined)
         return yield* request.operation === "call"
           ? new HostToolNotFound()
           : new HostOperationNotFound();
-      const requested =
-        request.operation === "call"
-          ? request.kind
-          : request.operation === "query"
-            ? "query"
-            : "mutation";
       if (requested !== undefined && tool.kind !== requested)
         return yield* new HostKindMismatch({ tool: toolName, requested, actual: tool.kind });
       const kind = tool.kind === "query" ? "query" : "mutate";
@@ -968,7 +991,7 @@ function dispatch(
         });
       return yield* withinDeadline(execute());
     }),
-  );
+  ).pipe(Effect.provideService(AccountGenerations, accountGenerations(context.accounts)));
 }
 
 /**
@@ -1082,10 +1105,15 @@ const errorStatus = Match.type<HostError>().pipe(
   }),
 );
 
-/** Construct a lazy native handler; requirements never evaluate the app factory. */
-export const createAppHandler =
-  (app: unknown): AppHandler =>
-  (request, context) =>
+export interface AppHandlerResult {
+  readonly status: number;
+  readonly body: Record<string, unknown>;
+}
+
+/** Construct a lazy native result handler without double-encoding JSON at the isolated boundary. */
+export const createAppResultHandler =
+  (app: unknown) =>
+  (request: Request, context: HostContext): Effect.Effect<AppHandlerResult> =>
     Effect.gen(function* () {
       if (request.method !== "POST") return yield* Effect.fail(new HostRequestInvalid());
       // oxlint-disable-next-line executor/authored-code-through-adapter -- the host's Request
@@ -1131,18 +1159,22 @@ export const createAppHandler =
           "executor.outcome": "failed",
           "error.type": "McpToolError",
         });
-      return Response.json({
-        ok: true,
-        value,
-        ...(toolError ? { toolError: true } : {}),
-        ...(emitted.length === 0 ? {} : { events: emitted }),
-      });
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          value,
+          ...(toolError ? { toolError: true } : {}),
+          ...(emitted.length === 0 ? {} : { events: emitted }),
+        },
+      };
     }).pipe(
       Effect.catch((error) =>
         Schema.encodeEffect(HostError)(error).pipe(
-          Effect.map((encoded) =>
-            Response.json({ ok: false, error: encoded }, { status: errorStatus(error) }),
-          ),
+          Effect.map((encoded) => ({
+            status: errorStatus(error),
+            body: { ok: false, error: encoded },
+          })),
           Effect.orDie,
         ),
       ),
@@ -1159,8 +1191,17 @@ export const createAppHandler =
                   ),
                 ),
               ),
-              Effect.map((error) => Response.json({ ok: false, error }, { status: 500 })),
+              Effect.map((error) => ({ status: 500, body: { ok: false, error } })),
               Effect.orDie,
             ),
       ),
     );
+
+/** Construct a lazy native handler; requirements never evaluate the app factory. */
+export const createAppHandler = (app: unknown): AppHandler => {
+  const handle = createAppResultHandler(app);
+  return (request, context) =>
+    handle(request, context).pipe(
+      Effect.map(({ status, body }) => Response.json(body, { status })),
+    );
+};

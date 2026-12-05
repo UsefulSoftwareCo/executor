@@ -130,7 +130,7 @@ const writeOperations: ReadonlySet<HostRequest["operation"]> = new Set([
 const compatibilityDate = "2026-07-30";
 const releaseLimit = "35 seconds";
 
-const cacheLanes = 2;
+const cacheLanes = 8;
 
 const loadedModules = <Module>(main: string, modules: Readonly<Record<string, Module>>) => ({
   modules: reachableModules(main, modules),

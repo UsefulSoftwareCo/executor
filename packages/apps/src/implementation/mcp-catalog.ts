@@ -1,6 +1,6 @@
 /** Revisioned MCP metadata is persistent; selected executables remain invocation-owned. */
 import { cacheKey } from "@executor-js/app-cache";
-import { Effect, Schema } from "effect";
+import { Clock, Effect, Option, Schema } from "effect";
 import type { DynamicRouter, RouterMeta } from "../contracts/router.ts";
 import { McpError, McpServerHeader, McpToolMetadata, McpToolsOptions } from "../contracts/mcp.ts";
 import { type JsonValue } from "../contracts/schema.ts";
@@ -12,6 +12,13 @@ import {
 } from "./catalog-cache.ts";
 import { fromPromise, method } from "./authoring.ts";
 import { mcpClientEffect } from "./mcp.ts";
+import {
+  CachedMcpSession,
+  hasIsolateMcpSession,
+  mcpEndpointDigest,
+  type McpSessionStore,
+  McpSessionStoreService,
+} from "./mcp-session.ts";
 import { adaptMcpTool } from "./mcp-tools.ts";
 import { protocolOperations, type OperationKinds } from "./protocol-operations.ts";
 import { nativeOperation } from "./operations.ts";
@@ -59,12 +66,49 @@ export const mcpCatalog = (options: McpCatalogOptions, kinds: OperationKinds) =>
     const key: JsonValue = ["mcp-catalog-v3", id, "current"];
     const changed =
       cache === undefined ? undefined : fromPromise(method(cache, "invalidate"), "cache")(key);
-    const client = yield* mcpClientEffect(parsed, changed);
+    let prefetchedSession: CachedMcpSession | undefined;
+    let sessionCacheKey: JsonValue | undefined;
+    let endpointDigest: string | undefined;
+    if (cache !== undefined) {
+      const url = new URL(parsed.url);
+      endpointDigest = yield* mcpEndpointDigest(url, parsed.headers ?? {}, parsed.accountId);
+      sessionCacheKey = ["mcp-catalog-v3", id, "session", endpointDigest];
+    }
+    const sessionStore: McpSessionStore | undefined =
+      cache === undefined || sessionCacheKey === undefined
+        ? undefined
+        : {
+            read: () => prefetchedSession,
+            save: (session) =>
+              fromPromise(method(cache, "write"), "cache")(
+                [{ key: sessionCacheKey, value: Schema.encodeSync(CachedMcpSession)(session) }],
+                "15 minutes",
+              ),
+            clear: () =>
+              fromPromise(method(cache, "write"), "cache")(
+                [{ key: sessionCacheKey, value: null }],
+                "1 second",
+              ),
+          };
+    const client = yield* mcpClientEffect(parsed, changed).pipe(
+      Effect.provideService(McpSessionStoreService, sessionStore),
+    );
+    const nowMs = yield* Clock.currentTimeMillis;
     const catalog = yield* catalogCache({
       ...options,
       cache,
       prefix: ["mcp-catalog-v3", id],
       schema: McpToolMetadata,
+      extraReads: () =>
+        sessionCacheKey === undefined ||
+        endpointDigest === undefined ||
+        hasIsolateMcpSession(endpointDigest, nowMs)
+          ? []
+          : [sessionCacheKey],
+      onExtraReads: (values) => {
+        const decoded = Schema.decodeUnknownOption(CachedMcpSession)(values[0]);
+        prefetchedSession = Option.isSome(decoded) ? decoded.value : undefined;
+      },
       summary: {
         schema: McpToolSummary,
         of: ({ inputSchema: _input, outputSchema: _output, _meta, ...summary }) => summary,
