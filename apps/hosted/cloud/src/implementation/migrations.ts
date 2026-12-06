@@ -12,7 +12,7 @@ import {
 } from "@executor-js/hosted-server/migrations";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
-import { migrateAppsHost } from "@executor-js/apps-host/storage";
+import { migrateAppsHost } from "@executor-js/apps-host/storage-migrations";
 import { guardAppsSettingsKey } from "../infrastructure/apps-settings-key.ts";
 import { cloudAuthSetup } from "./auth-provisioning.ts";
 import { migrateAppDomainRecords } from "./app-domain-records.ts";

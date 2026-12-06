@@ -10,7 +10,7 @@ import { GroupDatabase } from "@executor-js/hosted-server/groups";
 import { hostedAppsHostAccountRules } from "@executor-js/hosted-server/apps-host-accounts";
 import { migrateHostedSchemas } from "@executor-js/hosted-server/migrations";
 import { makeAuthDatabase } from "@executor-js/mcp-auth/node-database";
-import { migrateAppsHost } from "@executor-js/apps-host/storage";
+import { migrateAppsHost } from "@executor-js/apps-host/storage-migrations";
 import {
   createExecutor,
   makeExecutorStorage,

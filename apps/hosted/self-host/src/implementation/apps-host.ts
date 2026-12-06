@@ -25,6 +25,7 @@ import {
   withAccountConnectToken,
   viewAsExecutor,
 } from "@executor-js/apps-host/portable";
+import { migrateAppsHost } from "@executor-js/apps-host/storage-migrations";
 import {
   AppId,
   CurrentActor,
@@ -142,6 +143,7 @@ export const withSelfHostAppsHost =
             )
           : undefined;
       return yield* withAppsHost({
+        migrate: migrateAppsHost,
         markdown: markdownRefusals,
         start: platform.start,
         sql,

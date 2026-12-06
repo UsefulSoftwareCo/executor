@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the twin's crons also schedule billing reconciliation, Api and ApiApps both reconcile every organisation's seats against the same database each night, as main did since the twin was deployed."
+}

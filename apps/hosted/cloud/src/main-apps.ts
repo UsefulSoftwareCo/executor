@@ -378,23 +378,7 @@ export const apiRuntime = Effect.suspend(() =>
       handledJob(Effect.logWarning("Tool call log pruning failed")),
     );
     const jobs = yield* cloudBackgroundJobs;
-    yield* jobs.schedule(
-      "* * * * *",
-      "organization-removal",
-      "provisioning",
-      "data-steps",
-      "repository-recovery",
-      "schedule-wake",
-      "site-assets",
-    );
-    yield* jobs.schedule(
-      "*/5 * * * *",
-      "welcome-emails",
-      "workflow-reconcile",
-      "app-domain-heartbeat",
-      "tool-call-log",
-    );
-    yield* jobs.schedule("17 4 * * *", "billing-reconcile", "agent-grant-expiry");
+    yield* jobs.scheduleCrons("twin");
     const backgroundJobs = {
       "organization-removal": organizationRemovals,
       provisioning: dispatch,

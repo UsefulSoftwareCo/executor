@@ -26,6 +26,7 @@ import {
   type SourceBlob,
   memoryPublicRateLimit,
 } from "@executor-js/apps-host";
+import { migrateAppsHost } from "@executor-js/apps-host/storage-migrations";
 import {
   defaultPublicRateLimits,
   MemberListLimitsJson,
@@ -412,6 +413,7 @@ export const withLocalAppsHost =
         idleHoldMs: idleHoldMs ?? defaultHostLimits.idleHoldMs,
       };
       return yield* withAppsHost({
+        migrate: migrateAppsHost,
         markdown: markdownRefusals,
         start: nodeAppsHost({
           directory: path.join(directory, "apps-host"),

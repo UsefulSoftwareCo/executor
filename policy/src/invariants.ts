@@ -1158,6 +1158,13 @@ export const invariants = {
       "Only a deployment with role hosts has an issuer on another origin than the browser origin, and lab starts Cloud on one loopback origin without them, so its metadata names the browser origin for both and no test reaches the split.",
     imports: ["../src/contracts/issuer-endpoints.ts"],
   },
+  "cloud-background-jobs-run-once": {
+    file: "apps/hosted/cloud/test/job-crons.test.ts",
+    rule: "Api's crons schedule every Cloud background job, each on exactly one cron. When the Apps V2 twin (ApiApps) is deployed beside Api against the same database, the twin's crons schedule only the jobs whose work is its own (waking its own schedule coordinator, and repository recovery with its sweep of overdue account events); every job that works on the whole database (organization removal, provisioning, data steps, site assets, welcome emails, workflow reconciliation, app domain heartbeat, tool call log pruning, billing reconciliation, agent grant expiry) is scheduled by Api alone, so it runs once per tick.",
+    whyNoSurface:
+      "Crons fire only on a deployed Cloud with the twin, which lab never starts: lab runs one Api with no twin and triggers jobs by hand, so no journey can see a job run twice.",
+    imports: ["../src/contracts/job-crons.ts"],
+  },
   "desktop-sign-in-endpoints-on-the-auth-origin": {
     file: "apps/local/desktop/test/sign-in-endpoints.test.ts",
     rule: "The desktop app accepts a server's authorization-server metadata for sign-in exactly when every endpoint it sends to (authorize, token, register and, when listed, revoke) is a URL on the auth origin the server declares, whether the server's dashboard and API are on that origin or on others.",

@@ -16,6 +16,7 @@
     "./stores/control": "./src/stores/control.ts",
     "./stores/r2": "./src/stores/r2.ts",
     "./storage": "./src/node/storage.ts",
+    "./storage-migrations": "./src/node/storage-migrations.ts",
     "./worker/entry": "./src/worker/entry.ts",
     "./contracts/host-api": "./src/contracts/host-api.ts",
     "./contracts/page-vendor": "./src/contracts/page-vendor.ts",

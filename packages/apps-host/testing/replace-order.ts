@@ -14,7 +14,7 @@ import { memoryRegistry, memoryRepositories } from "@executor-js/sdk/testing";
 import { appRuntime } from "../../sdk/src/implementation/app-runtime.ts";
 import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
 import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
-import { migrateAppsHost } from "../src/node/storage.ts";
+import { migrateAppsHost } from "../src/node/storage-migrations.ts";
 import { makeNewFormatAccounts } from "../src/node/accounts.ts";
 import { makeAccountEvents, makeDoorbell } from "../src/node/account-events.ts";
 import type { AppDescription } from "../../apps-next/src/contract.ts";

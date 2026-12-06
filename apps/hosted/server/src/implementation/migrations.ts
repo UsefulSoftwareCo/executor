@@ -13,7 +13,7 @@ import { migrateOrganizationRemovals } from "./organization-removal-schema.ts";
 import { migrateApiKeyMemberships } from "./api-key-membership-schema.ts";
 import { queueExecutorAppUpgrades } from "./executor-app-upgrades.ts";
 import { migrateAppAccountLinks } from "./app-account-schema.ts";
-import { migrateToolCallLog } from "./tool-call-log.ts";
+import { migrateToolCallLog } from "./tool-call-log-migration.ts";
 import { migratePersonalAccounts } from "./personal-account-schema.ts";
 import {
   buildOAuthTokenIndexesConcurrently,

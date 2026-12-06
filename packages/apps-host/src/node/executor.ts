@@ -55,10 +55,10 @@ import {
   type MemberListLimits,
 } from "../contracts/limits.ts";
 import type { HostRestart } from "../contracts/host-api.ts";
+import type { migrateAppsHost } from "./storage-migrations.ts";
 import {
   admitDeployAttempt,
   claimFormat,
-  migrateAppsHost,
   readActive,
   readAppIcons,
   readIconBytes,
@@ -272,7 +272,13 @@ const unlessVersioned = (app: { readonly activeVersion: unknown }) =>
 
 const tagOf = (error: unknown) => (error as { readonly _tag?: unknown } | null)?._tag;
 
-export interface AppsHostOptions {
+export type AppsHostStartup =
+  | { readonly startup: "request"; readonly migrate?: undefined }
+  | { readonly startup?: "process" | undefined; readonly migrate: typeof migrateAppsHost };
+
+export type AppsHostOptions = AppsHostServing & AppsHostStartup;
+
+interface AppsHostServing {
   readonly start: (control: HostStart) => Effect.Effect<AppsHost, unknown, Scope.Scope>;
   readonly sql: SqlClient.SqlClient;
   readonly toolSearch: Parameters<typeof toolSearchIndex>[0];
@@ -299,7 +305,6 @@ export interface AppsHostOptions {
   readonly hostLimits?: HostLimits | undefined;
   readonly deployLimits?: DeployLimits | undefined;
   readonly storeGraceMs?: number | undefined;
-  readonly startup?: "process" | "request" | undefined;
   readonly background?: ((work: Effect.Effect<void>) => Effect.Effect<void>) | undefined;
   readonly backgroundOutlivesRequests?: boolean | undefined;
 }
@@ -481,8 +486,8 @@ interface Narrowed {
 export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =>
   Effect.gen(function* () {
     const perProcess = options.startup !== "request";
-    if (perProcess)
-      yield* migrateAppsHost.pipe(Effect.provideService(SqlClient.SqlClient, options.sql));
+    if (options.startup !== "request")
+      yield* options.migrate.pipe(Effect.provideService(SqlClient.SqlClient, options.sql));
     const scope = yield* Effect.scope;
     const built = yield* Effect.context<never>();
     const accounts =
