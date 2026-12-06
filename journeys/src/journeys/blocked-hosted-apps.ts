@@ -14,6 +14,10 @@ const copyPrompt =
   "map and product disagree: on Cloud and self-host no skill has a Copy prompt; the only Copy prompt is on the No skills yet panel of an app with no skills, where it copies a prompt to add skills to the app (and is disabled for someone who cannot edit it), not one that points an agent at a skill (evidence: the No skills yet panel in packages/ui/src/implementation/dashboard/app-skills.tsx, the only Copy prompt in the Skills tab)";
 const appPage =
   "needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin";
+const browserInstall =
+  "Install as app shows only on an app whose authored ui/ page is ready, and no web journey opens such an app; and Open in Executor needs a desktop driver to receive the install link";
+const otherPlatforms =
+  "Install as app shows only on an app whose authored ui/ page is ready, and no web journey opens such an app; and Other platforms shows only in a browser that reads as Mac or Windows, while journeys drive Linux Chromium, where the dialog shows its Mac and Windows downloads inline and no Other platforms";
 const cloudAppDomain =
   "needs control of Cloud's app domain while it is still being prepared; the lab's Cloud has no stand-in for the step that prepares an app's domain";
 const selfHostAppDomain =
@@ -103,6 +107,8 @@ export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
     "apps.app-ui/not-deployed",
     "apps.app-ui/ended-sign-in",
   ]),
+  ...both(browserInstall, ["desktop.installed-apps/install-from-browser"]),
+  ...both(otherPlatforms, ["desktop.installed-apps/other-platforms-over-dialog"]),
   ...on("cloud-web", cloudAppDomain, ["apps.app-ui/domain-being-prepared"]),
   ...on("self-host-web", selfHostAppDomain, ["apps.app-ui/no-app-domain"]),
   ...on("cloud-web", backgroundRegistration, [

@@ -187,6 +187,7 @@ export const behaviorIds = [
   "desktop.installed-apps/install-in-desktop",
   "desktop.installed-apps/link-needs-sign-in",
   "desktop.installed-apps/not-available",
+  "desktop.installed-apps/other-platforms-over-dialog",
   "desktop.installed-apps/uninstall",
   "desktop.reset-data/cancel",
   "desktop.reset-data/reset",

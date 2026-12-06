@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 383
+- behaviors: 384
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -1631,6 +1631,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `install-from-browser` works: In a browser, Install as app offers the desktop download, or Open in Executor, which installs it in the desktop app.
 - behavior `install-from-browser` proof: The desktop app lists the app as installed and opens it.
 - behavior `install-from-browser` only on: `local-web`, `cloud-web`, `self-host-web`, `desktop`
+- behavior `other-platforms-over-dialog` works: In a Mac or Windows browser, Other platforms in the Install as app dialog opens the other downloads in a list over the dialog; the dialog does not scroll and keeps its title in view.
+- behavior `other-platforms-over-dialog` proof: Both other downloads are fully visible and each opens that platform's download.
+- behavior `other-platforms-over-dialog` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `link-needs-sign-in` works: An install link for a server the desktop app is not signed in to says to sign in and it opens as an app here.
 - behavior `link-needs-sign-in` proof: After signing in, the app is installed.
 - behavior `link-needs-sign-in` only on: `desktop`
