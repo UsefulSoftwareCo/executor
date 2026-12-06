@@ -2,7 +2,7 @@ import { usePageUrl } from "@executor-js/dashboard-start/page";
 import { EmptyState } from "@executor-js/ui/dashboard/empty-state";
 import { reportBrowserUsage } from "../../contracts/product-analytics.ts";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Cause, Exit } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import {
@@ -84,6 +84,7 @@ function McpConsent({
   const state = useAtomValue(mcpConsentAtom);
   const [error, setError] = useState<string | null>(null);
   const choices = useGrantChoices({ target, legacy, organizations, disabled: state.waiting });
+  useEffect(() => reportBrowserUsage({ area: "mcp", action: "consent", outcome: "viewed" }), []);
   const decide = async (accept: boolean) => {
     const action = accept ? "approve_connection" : "decline_connection";
     reportBrowserUsage({ area: "mcp", action, outcome: "started" });
