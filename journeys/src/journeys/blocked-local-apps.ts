@@ -9,6 +9,9 @@ const on = (
 const appPage =
   "needs an app with a page: an authored ui/ page is built and served on the app's own *.localhost origin with its own sign-in; lab has no app with a page and the browser driver does not yet follow Open app into a new tab on another origin";
 
+const otherPlatforms =
+  "Install as app shows only on an app with a page, which lab does not have; and Other platforms shows only in a browser that reads as Mac or Windows, while journeys drive Linux Chromium, where the dialog shows its Mac and Windows downloads inline and no Other platforms";
+
 const gitHelper =
   "product defect: on Local, executor apps credential (the helper the Clone dialog and executor apps git tell you to configure) answers NotSignedIn, because it only knows hosted sign-ins; cloning works only with the API key as the password";
 
@@ -37,6 +40,16 @@ export const localAppsBlocked: ReadonlyArray<Blocked> = [
     "apps.app-ui/not-deployed",
     "apps.app-ui/ended-sign-in",
   ]),
+  {
+    behavior: "desktop.installed-apps/install-from-browser",
+    surface: "local-web",
+    seam: "Install as app shows only on an app with a page, which lab does not have; and Open in Executor needs a desktop driver to receive the install link",
+  },
+  {
+    behavior: "desktop.installed-apps/other-platforms-over-dialog",
+    surface: "local-web",
+    seam: otherPlatforms,
+  },
   { behavior: "apps.source/clone-with-git", surface: "local-web", seam: gitHelper },
   { behavior: "apps.source/push-does-not-deploy", surface: "local-web", seam: gitHelper },
   {

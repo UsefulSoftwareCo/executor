@@ -23,8 +23,8 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `approvals`     | 13        | 0    | 11           | 0         | 2       |
 | `connections`   | 21        | 0    | 16           | 0         | 5       |
 | `activity`      | 8         | 0    | 7            | 0         | 1       |
-| `desktop`       | 33        | 0    | 0            | 0         | 33      |
-| all             | 385       | 12   | 241          | 13        | 119     |
+| `desktop`       | 34        | 0    | 0            | 0         | 34      |
+| all             | 386       | 12   | 241          | 13        | 120     |
 
 ## Entrypoints
 
@@ -798,6 +798,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `desktop.diagnostics/export-fails` (fails; desktop): neither
 - `desktop.installed-apps/install-in-desktop` (works; local-web, cloud-web, self-host-web, desktop): neither
 - `desktop.installed-apps/install-from-browser` (works; local-web, cloud-web, self-host-web, desktop): neither
+- `desktop.installed-apps/other-platforms-over-dialog` (works; local-web, cloud-web, self-host-web): neither
 - `desktop.installed-apps/link-needs-sign-in` (works; desktop): neither
 - `desktop.installed-apps/bad-link-refused` (refuses; desktop): neither
 - `desktop.installed-apps/not-available` (refuses; local-web, cloud-web, self-host-web): neither
