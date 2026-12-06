@@ -20,6 +20,7 @@ import {
   OwnerId,
   ProviderId,
   HttpUrl,
+  RequestInvalid,
   StorageError,
   publishingDomain,
 } from "@executor-js/sdk/core";
@@ -126,7 +127,13 @@ export class RequireOrganization extends HttpApiMiddleware.Service<
   RequireOrganization,
   { provides: CurrentOrganization | CurrentOrganizationNamespace }
 >()("hosted/RequireOrganization", {
-  error: [Unauthorized, Forbidden, AuthenticationUnavailable, OrganizationForbidden],
+  error: [
+    Unauthorized,
+    Forbidden,
+    AuthenticationUnavailable,
+    OrganizationForbidden,
+    RequestInvalid,
+  ],
 }) {}
 
 export type OrganizationRouting = (

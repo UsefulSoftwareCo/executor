@@ -143,6 +143,7 @@ export const HostedApps = HttpApiGroup.make("apps")
       success: Schema.Struct({ app: AppId }),
       error: [
         StorageError,
+        AppNotFound,
         AppWebhooksActive,
         AppWorkflowsActive,
         NewFormatAppsOff,

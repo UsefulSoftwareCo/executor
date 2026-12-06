@@ -2,12 +2,19 @@ import { AppIdentity, appManagementApi, frameworkApi } from "@executor-js/app-ma
 import { HttpApiMiddleware } from "effect/http-api";
 import { AuthenticationUnavailable, Forbidden, Unauthorized } from "./auth.ts";
 import { OrganizationForbidden } from "./organization.ts";
+import { RequestInvalid } from "@executor-js/sdk/core";
 
 export class HostedAppAccess extends HttpApiMiddleware.Service<
   HostedAppAccess,
   { provides: AppIdentity }
 >()("hosted/AppAccess", {
-  error: [Unauthorized, Forbidden, AuthenticationUnavailable, OrganizationForbidden],
+  error: [
+    Unauthorized,
+    Forbidden,
+    AuthenticationUnavailable,
+    OrganizationForbidden,
+    RequestInvalid,
+  ],
 }) {}
 export const HostedAppManagementApi = appManagementApi(
   "/api/organizations/:organization",
