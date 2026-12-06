@@ -8,6 +8,9 @@ const SourceFilesJson = Schema.fromJsonString(Schema.Record(Schema.String, Schem
 
 export const copyTree = (from: string, to: string) =>
   Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const path = yield* Path.Path;
+    yield* fs.makeDirectory(path.dirname(to), { recursive: true }).pipe(Effect.orDie);
     const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
     const args =
       process.platform === "linux" ? ["-a", "--reflink=auto", from, to] : ["-Rp", from, to];
