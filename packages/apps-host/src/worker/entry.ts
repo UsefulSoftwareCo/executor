@@ -1685,13 +1685,23 @@ export class AppHost extends DurableObject<Environment> {
   }
 
   async #code(app: string, build: string) {
+    const started = Date.now();
+    const step = (what: string) =>
+      console.log(`[apps-host load] ${app} build ${build}: ${what} (${Date.now() - started} ms)`);
+    step("reading its code");
     const response = await this.env.CONTROL.fetch(
       `https://control.internal${HostPaths.build(build)}`,
     );
     if (!response.ok) throw new Error(`Build ${build} could not be read (${response.status})`);
     const stored = (await response.json()) as StoredBuild;
+    step(`code read: ${Object.keys(stored.modules).length} modules`);
     const shared: Record<string, string> = {};
-    if (stored.vendor !== null) Object.assign(shared, await this.#vendor(stored.vendor, build));
+    if (stored.vendor !== null) {
+      step(`reading vendor set ${stored.vendor}`);
+      const vendor = await this.#vendor(stored.vendor, build);
+      step(`vendor set read: ${Object.keys(vendor).length} files`);
+      Object.assign(shared, vendor);
+    }
     const env: AppEnv = {
       EXECUTOR: this.#exports().Capabilities({
         props: { app, build },
@@ -2667,7 +2677,9 @@ export class AppHost extends DurableObject<Environment> {
     const known = this.#described.get(build);
     if (known !== undefined) return known;
     const entrypoint = (await this.#worker(app, build)).getEntrypoint() as unknown as AppEntrypoint;
+    console.log(`[apps-host load] ${app} build ${build}: loaded; calling describe()`);
     const description = await within(DESCRIBE_MS, "describe()", entrypoint.describe());
+    console.log(`[apps-host load] ${app} build ${build}: describe() answered`);
     this.#described.clear();
     this.#described.set(build, description);
     return description;

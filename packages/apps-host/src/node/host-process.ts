@@ -8,10 +8,11 @@ import {
 import * as AlchemyPlugin from "@alchemy.run/cloudflare-runtime/core/Plugin";
 import { Internet, InternetLive } from "@alchemy.run/cloudflare-runtime/core/globals/Internet";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { ConfigProvider, Effect, FileSystem, Layer, Path, Schema } from "effect";
+import { ConfigProvider, Duration, Effect, FileSystem, Layer, Path, Schema } from "effect";
 import { FetchHttpClient } from "effect/http";
 import type { BuildFailure } from "../contracts/host-api.ts";
 import {
+  appLoadLimit,
   defaultFileLimits,
   defaultHostLimits,
   type FileLimits,
@@ -22,6 +23,7 @@ import {
   fileSystemStores,
   makeAppsHost,
   type AppEgress,
+  type AppsHost,
   type CapabilitiesHandler,
   type HostSocket,
   type HostStart,
@@ -171,6 +173,8 @@ export const startAppsHost = (options: {
           Effect.logInfo(line).pipe(Effect.annotateLogs("source", "app host")),
         );
     };
+    let workerd: { readonly stop: () => void } | undefined;
+    let replaced: (() => void) | undefined;
     const runtime = yield* Layer.build(
       layerLocalRuntime({ directory: options.directory }).pipe(
         Layer.provide(publicEgress),
@@ -278,11 +282,18 @@ export const startAppsHost = (options: {
           }),
         ],
         logging: { onOutput: options.onOutput ?? output },
-        onRestart: (exit: { exitCode: number | null; signal: string | null; stderr: string }) =>
-          options.onRestart?.(
+        onProcess: (process: { readonly stop: () => void }) => {
+          workerd = process;
+        },
+        onRestart: (exit: { exitCode: number | null; signal: string | null; stderr: string }) => {
+          const waiting = replaced;
+          replaced = undefined;
+          waiting?.();
+          return options.onRestart?.(
             { at: Date.now(), exitCode: exit.exitCode, signal: exit.signal },
             exit.stderr,
-          ),
+          );
+        },
       })
       .pipe(Effect.provideContext(runtime));
     yield* Effect.logInfo("The app host's workerd answers", { origin: origin.toString() }).pipe(
@@ -299,7 +310,21 @@ export const startAppsHost = (options: {
       },
       stores,
     );
-    return host;
+    return {
+      ...host,
+      restartHost: Effect.gen(function* () {
+        yield* Effect.logWarning(
+          "Restarting the app host's workerd: a step outlived its bound",
+        ).pipe(Effect.annotateLogs("source", "app host"));
+        yield* Effect.callback<void>((resume) => {
+          replaced = () => resume(Effect.void);
+          workerd?.stop();
+        }).pipe(Effect.timeout(Duration.millis(appLoadLimit.ms)), Effect.ignore);
+        yield* Effect.logInfo("The app host's workerd was replaced and answers again").pipe(
+          Effect.annotateLogs("source", "app host"),
+        );
+      }),
+    } satisfies AppsHost;
   }).pipe(Effect.provide(Layer.mergeAll(NodeServices.layer, FetchHttpClient.layer)));
 
 export type { BuildFailure };

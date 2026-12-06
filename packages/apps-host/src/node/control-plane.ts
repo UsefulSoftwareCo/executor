@@ -66,6 +66,7 @@ import type { PublicRateLimit } from "./rate-limit.ts";
 import type { VersionStore } from "./version-store.ts";
 import { AppsHostUnavailable } from "../contracts/errors.ts";
 import {
+  appLoadLimit,
   defaultHostLimits,
   defaultMemberListLimits,
   type HostLimits,
@@ -1546,10 +1547,35 @@ export const makeControlPlane = (options: {
           );
           publishedPage = page.success;
         }
+        const deployStep = (step: string) =>
+          Effect.logInfo(`[apps-host deploy] ${step}`, { app: app.id, build }).pipe(
+            Effect.annotateLogs("source", "app host"),
+          );
+        yield* deployStep("storing the build");
         yield* running
           .storeBuild(build, { ...built.value, url: yield* options.appUrl(app) })
           .pipe(Effect.mapError(hostFailed));
-        const described = yield* running.describe(app.id, build).pipe(Effect.mapError(hostFailed));
+        yield* deployStep("build stored; asking the app host to describe it");
+        const described = yield* running.describe(app.id, build).pipe(
+          Effect.mapError(hostFailed),
+          Effect.timeoutOrElse({
+            duration: Duration.millis(appLoadLimit.ms),
+            orElse: () =>
+              Effect.gen(function* () {
+                yield* deployStep(
+                  `the load did not finish within ${Duration.format(Duration.millis(appLoadLimit.ms))}; restarting the app host`,
+                );
+                if (running.restartHost !== undefined) yield* running.restartHost;
+                return yield* failed(
+                  "declaration",
+                  `The app host did not finish loading this build within ${Duration.format(Duration.millis(appLoadLimit.ms))}, so nothing was deployed${running.restartHost === undefined ? "" : " and Executor restarted the app host"}. Deploy again; the server's log, under the source "app host", names the step it stopped at.`,
+                );
+              }),
+          }),
+        );
+        yield* deployStep(
+          described.ok ? "described" : `describe refused: ${described.error.message}`,
+        );
         if (!described.ok) return yield* failed("declaration", described.error.message);
         const startFailure = described.value.startFailure;
         if (startFailure !== null && startFailure.reason === "start-failed")
@@ -1579,6 +1605,7 @@ export const makeControlPlane = (options: {
             Effect.tapError(() => storage(markFailed(version)).pipe(Effect.ignore)),
             Effect.mapError(() => new StorageError()),
           );
+        yield* deployStep("asking the app host to deploy it");
         const deployed = yield* running.deploy(app.id, build, app.owner).pipe(
           Effect.timeoutOrElse({
             duration: DEPLOY_ANSWER_LIMIT,

@@ -42,6 +42,31 @@ index 0a1055d9afbb5fb5ba62be470390010b78d3ffbf..0878ea27595f771769193b9018be8993
  		registerImageEnv: (className, tag, env) => {
  			const alias = generateImageTag(className);
  			return Effect.acquireRelease(Effect.sync(() => {
+diff --git a/dist/core/node/Runtime.mjs b/dist/core/node/Runtime.mjs
+index 69fc918e0a3e48ae4b31239858260b1db9b38bdc..37da53209b832ffaccd6e9dc75860679b06d217f 100644
+--- a/dist/core/node/Runtime.mjs
++++ b/dist/core/node/Runtime.mjs
+@@ -145,7 +145,8 @@ const RuntimeLive = Layer.effect(Runtime, Effect.gen(function* () {
+ 			onOutput: worker.logging?.onOutput,
+ 			onExit: (exit) => {
+ 				Queue.offerUnsafe(exits, exit);
+-			}
++			},
++			onStarted: worker.onProcess
+ 		});
+ 		const parentScope = yield* Effect.scope;
+ 		let processScope = yield* Scope.fork(parentScope);
+@@ -168,7 +169,9 @@ const RuntimeLive = Layer.effect(Runtime, Effect.gen(function* () {
+ 				processScope = yield* Scope.fork(parentScope);
+ 				const restarted = yield* startProcess(ports).pipe(Effect.result);
+ 				if (Result.isFailure(restarted)) {
+-					yield* Effect.logError(`The Workers runtime for "${worker.name}" could not be restarted: ${restarted.failure.message}`);
++					const failed = restarted.failure;
++					const detail = "detail" in failed ? failed.detail : void 0;
++					yield* Effect.logError(`The Workers runtime for "${worker.name}" could not be restarted (exit code ${detail?.exitCode ?? null}, signal ${detail?.signal ?? null}): ${failed.message}${detail?.stderr ? `\n${detail.stderr}` : ""}`);
+ 					return;
+ 				}
+ 				worker.onRestart?.(exit);
 diff --git a/dist/core/node/RuntimeServices.d.mts b/dist/core/node/RuntimeServices.d.mts
 index 4305e7a6120b96c2244cc3c2da8e6782e8d09624..81458753ad962f60b3ebf31341fd70835b4fdf49 100644
 --- a/dist/core/node/RuntimeServices.d.mts
@@ -361,6 +386,23 @@ index 0000000000000000000000000000000000000000..30f0b1f283265b552530c74a01b648c5
 +  }
 +})));
 +//#endregion
+diff --git a/dist/core/node/RuntimeWorker.d.mts b/dist/core/node/RuntimeWorker.d.mts
+index 29e69d68432f9bed8a812a61800ed76bd0c0d5e4..a99f0fa7c3bd25e410e77c831a26b765b07598a5 100644
+--- a/dist/core/node/RuntimeWorker.d.mts
++++ b/dist/core/node/RuntimeWorker.d.mts
+@@ -96,6 +96,12 @@ interface RuntimeWorker<B extends BindingHooks = BindingHooks> {
+    * with backoff between attempts. A failed replacement stops recovery.
+    */
+   readonly onRestart?: (exit: WorkerdExit) => void;
++  /**
++   * Called each time a `workerd` process for this worker has started, with
++   * a way to stop it as if it had exited on its own, so it is replaced on the
++   * same ports and `onRestart` is called, within the same restart limit.
++   */
++  readonly onProcess?: (process: { readonly stop: () => void }) => void;
+   readonly unsafe?: Partial<Worker>;
+ }
+ interface WorkerdLogging {
 diff --git a/dist/core/node/bindings/workflows/Workflows.mjs b/dist/core/node/bindings/workflows/Workflows.mjs
 index 873eb4b9eb5b3673552c09f882f71daf0ab98b8c..f329b358b4852185ce191c05701923ca922d0551 100644
 --- a/dist/core/node/bindings/workflows/Workflows.mjs
@@ -771,8 +813,24 @@ index beb1f94bcbba212a524df23f9dae4062820da9be..cfb0075b80b77e1f90eaba7e39994185
  		}
  		yield* Effect.never;
  	});
+diff --git a/dist/core/node/workerd/Workerd.d.mts b/dist/core/node/workerd/Workerd.d.mts
+index 5896af072ba016d5b61d2dd3ca769f44cfff0386..ecf9bb71003fb8bc8f753c14817f47fb1a53a6c3 100644
+--- a/dist/core/node/workerd/Workerd.d.mts
++++ b/dist/core/node/workerd/Workerd.d.mts
+@@ -36,6 +36,11 @@ interface ServeOptions {
+    * closes and the process is killed on purpose.
+    */
+   readonly onExit?: (exit: WorkerdExit) => void;
++  /**
++   * Called once the process has started, with a way to stop it as if it had
++   * exited on its own: `onExit` is called, so a supervisor replaces it.
++   */
++  readonly onStarted?: (process: { readonly stop: () => void }) => void;
+ }
+ declare const Workerd_base: Context.ServiceClass<Workerd, "cloudflare-runtime/workerd/Workerd", {
+   readonly compatibilityDate: string;
 diff --git a/dist/core/node/workerd/Workerd.mjs b/dist/core/node/workerd/Workerd.mjs
-index 3c74fb382403ee1a908216dfd7915c97e27725c7..2dd536eb8987f0b78ed33c200b865a9d8faaed94 100644
+index 3c74fb382403ee1a908216dfd7915c97e27725c7..b20690a8637dc998a711935fba7f6e70127749e3 100644
 --- a/dist/core/node/workerd/Workerd.mjs
 +++ b/dist/core/node/workerd/Workerd.mjs
 @@ -71,9 +71,13 @@ const make = (spawn) => Workerd.of({
@@ -790,7 +848,15 @@ index 3c74fb382403ee1a908216dfd7915c97e27725c7..2dd536eb8987f0b78ed33c200b865a9d
  		}));
  		if (handle.configure) yield* handle.configure();
  		const count = (config.sockets?.length ?? 0) + (typeof args?.["debug-port"] !== "undefined" ? 1 : 0) + (typeof args?.["inspector-addr"] !== "undefined" ? 1 : 0);
-@@ -145,7 +149,8 @@ const makeBun = () => make((command, args, config, configuredAddresses) => Effec
+@@ -83,6 +87,7 @@ const make = (spawn) => Workerd.of({
+ 		if (onExit) yield* handle.exited().pipe(Effect.map((exit) => {
+ 			if (!killed) onExit(exit);
+ 		}), Effect.forkScoped);
++		options?.onStarted?.({ stop: () => handle.kill() });
+ 		const ports = {};
+ 		for (const message of control) if (message.event === "listen") ports[message.socket] = message.port;
+ 		return ports;
+@@ -145,7 +150,8 @@ const makeBun = () => make((command, args, config, configuredAddresses) => Effec
  		"pipe",
  		"pipe"
  	],
@@ -800,7 +866,7 @@ index 3c74fb382403ee1a908216dfd7915c97e27725c7..2dd536eb8987f0b78ed33c200b865a9d
  })).pipe(Effect.map((child) => {
  	const stdout = makeStreamPump(child.stdout, (chunk) => {
  		process.stdout.write(chunk);
-@@ -203,7 +208,8 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
+@@ -203,7 +209,8 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
  				"pipe",
  				"pipe"
  			],
@@ -810,6 +876,42 @@ index 3c74fb382403ee1a908216dfd7915c97e27725c7..2dd536eb8987f0b78ed33c200b865a9d
  		}),
  		catch: (error) => new SystemError({
  			subtag: "WorkerdSpawn",
+@@ -282,13 +289,18 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
+ 			const onError = () => {
+ 				resume(classifyWorkerdError(stderr || "Node child process stderr is empty.", child.exitCode, child.signalCode, configuredAddresses));
+ 			};
++			const onEnd = () => {
++				if (child.exitCode !== null || child.signalCode !== null) onError();
++				else child.once("exit", onError);
++			};
+ 			child.stderr.on("data", onData);
+-			child.stderr.on("end", onError);
++			child.stderr.on("end", onEnd);
+ 			child.stderr.on("error", onError);
+ 			return Effect.sync(() => {
+ 				child.stderr?.off("data", onData);
+-				child.stderr?.off("end", onError);
++				child.stderr?.off("end", onEnd);
+ 				child.stderr?.off("error", onError);
++				child.off("exit", onError);
+ 			});
+ 		}),
+ 		pipe: (sink) => {
+@@ -311,6 +323,14 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
+ 			}));
+ 		},
+ 		exited: () => Effect.callback((resume) => {
++			if (child.exitCode !== null || child.signalCode !== null) {
++				resume(Effect.succeed({
++					exitCode: child.exitCode,
++					signal: child.signalCode,
++					stderr: stderrTail.read()
++				}));
++				return;
++			}
+ 			const onClose = (exitCode, signal) => {
+ 				resume(Effect.succeed({
+ 					exitCode,
 diff --git a/dist/core/workers/bindings/workflows/binding.worker.mjs b/dist/core/workers/bindings/workflows/binding.worker.mjs
 index 9bbe4bf38f7da2d553cb2d006dc4bafab21e726d..adb318093c33026343ae49b58772c0494eb041b0 100644
 --- a/dist/core/workers/bindings/workflows/binding.worker.mjs
@@ -916,6 +1018,32 @@ index 1d42bc36816f0c9bb1ee24b0f363e0c453f19bdb..3f87198c69b1908e2b23b9809a4f533d
        registerImageEnv: (className, tag, env) => {
          const alias = generateImageTag(className);
          return Effect.acquireRelease(
+diff --git a/src/core/Runtime.ts b/src/core/Runtime.ts
+index e336cd7cf335dd4124d3cf92aa604969ef28f323..0b44108650c2f5b0e15cab591bdcdb4c53b4ceb6 100644
+--- a/src/core/Runtime.ts
++++ b/src/core/Runtime.ts
+@@ -281,6 +281,7 @@ export const RuntimeLive = Layer.effect(
+               onExit: (exit) => {
+                 Queue.offerUnsafe(exits, exit);
+               },
++              onStarted: worker.onProcess,
+             },
+           );
+         const parentScope = yield* Effect.scope;
+@@ -323,8 +324,12 @@ export const RuntimeLive = Layer.effect(
+             processScope = yield* Scope.fork(parentScope);
+             const restarted = yield* startProcess(ports).pipe(Effect.result);
+             if (Result.isFailure(restarted)) {
++              const failed = restarted.failure;
++              const detail = ("detail" in failed ? failed.detail : undefined) as
++                | { exitCode?: number | null; signal?: string | null; stderr?: string }
++                | undefined;
+               yield* Effect.logError(
+-                `The Workers runtime for "${worker.name}" could not be restarted: ${restarted.failure.message}`,
++                `The Workers runtime for "${worker.name}" could not be restarted (exit code ${detail?.exitCode ?? null}, signal ${detail?.signal ?? null}): ${failed.message}${detail?.stderr ? `\n${detail.stderr}` : ""}`,
+               );
+               return;
+             }
 diff --git a/src/core/RuntimeServices.ts b/src/core/RuntimeServices.ts
 index 9993a17a3a2be6b561ede2cb731a224772a8f712..79c0431acb8d2f158d5440fb1806ee60176c9d69 100644
 --- a/src/core/RuntimeServices.ts
@@ -1343,6 +1471,23 @@ index 0000000000000000000000000000000000000000..cbf4e22a8f82b2d8c187384196f44abc
 +      }),
 +    ),
 +  );
+diff --git a/src/core/RuntimeWorker.ts b/src/core/RuntimeWorker.ts
+index 7d2129f228cbbec01f989c530142d13f237d49b9..0969f79ff524d45ea124d0a422f827306940e132 100644
+--- a/src/core/RuntimeWorker.ts
++++ b/src/core/RuntimeWorker.ts
+@@ -96,6 +96,12 @@ export interface RuntimeWorker<B extends BindingHooks = BindingHooks> {
+    * with backoff between attempts. A failed replacement stops recovery.
+    */
+   readonly onRestart?: (exit: WorkerdExit) => void;
++  /**
++   * Called each time a `workerd` process for this worker has started, with
++   * a way to stop it as if it had exited on its own, so it is replaced on the
++   * same ports and `onRestart` is called, within the same restart limit.
++   */
++  readonly onProcess?: (process: { readonly stop: () => void }) => void;
+   readonly unsafe?: Partial<WorkerdConfig.Worker>;
+ }
+ 
 diff --git a/src/core/bindings/workflows/Workflows.ts b/src/core/bindings/workflows/Workflows.ts
 index 0e5d93a1e1fa9888eb99a14046700dea6d8c41fc..e319db77152f7d8c2954e257d79652ca344b46a8 100644
 --- a/src/core/bindings/workflows/Workflows.ts
@@ -1873,10 +2018,30 @@ index 763f6b8b2414eb5caf19c2d64f7599a4f4b55b46..9716a72601a42568d39e4a924574092c
      // From here the socket does the talking; the client closing ends the
      // fiber (see `accept`), and the finalizers destroy both ends.
 diff --git a/src/core/workerd/Workerd.ts b/src/core/workerd/Workerd.ts
-index 065c7171802d3a22028f6d07280ea59144e11072..491b61ca3cf3aa264e4471e2b88dc6ff724ce01f 100644
+index 065c7171802d3a22028f6d07280ea59144e11072..f6ce582375caa566920ea8fcbb3fea47da6e7323 100644
 --- a/src/core/workerd/Workerd.ts
 +++ b/src/core/workerd/Workerd.ts
-@@ -294,6 +294,8 @@ const makeBun = () =>
+@@ -42,6 +42,11 @@ export interface ServeOptions {
+    * closes and the process is killed on purpose.
+    */
+   readonly onExit?: (exit: WorkerdExit) => void;
++  /**
++   * Called once the process has started, with a way to stop it as if it had
++   * exited on its own: `onExit` is called, so a supervisor replaces it.
++   */
++  readonly onStarted?: (process: { readonly stop: () => void }) => void;
+ }
+ 
+ /** How much trailing stderr output is kept for {@link WorkerdExit}. */
+@@ -213,6 +218,7 @@ const make = (
+             Effect.forkScoped,
+           );
+         }
++        options?.onStarted?.({ stop: () => handle.kill() });
+         const ports: WorkerdPorts = {};
+         for (const message of control) {
+           if (message.event === "listen") {
+@@ -294,6 +300,8 @@ const makeBun = () =>
          env: externalEnv(),
          stdio: [config, "pipe", "pipe", "pipe"],
          killSignal: "SIGKILL",
@@ -1885,7 +2050,7 @@ index 065c7171802d3a22028f6d07280ea59144e11072..491b61ca3cf3aa264e4471e2b88dc6ff
        }),
      ).pipe(
        Effect.map((child) => {
-@@ -387,6 +389,9 @@ const makeNode = () =>
+@@ -387,6 +395,9 @@ const makeNode = () =>
            env: externalEnv(),
            stdio: ["pipe", "pipe", "pipe", "pipe"],
            killSignal: "SIGKILL",
@@ -1895,6 +2060,47 @@ index 065c7171802d3a22028f6d07280ea59144e11072..491b61ca3cf3aa264e4471e2b88dc6ff
          }),
        catch: (error) =>
          new SystemError({
+@@ -504,13 +515,21 @@ const makeNode = () =>
+                 ),
+               );
+             };
++            // stderr can end before Node records the exit; classify once the
++            // process has exited, as the Bun spawner does, so the exit code
++            // and signal in the error are the real ones.
++            const onEnd = () => {
++              if (child.exitCode !== null || child.signalCode !== null) onError();
++              else child.once("exit", onError);
++            };
+             child.stderr.on("data", onData);
+-            child.stderr.on("end", onError);
++            child.stderr.on("end", onEnd);
+             child.stderr.on("error", onError);
+             return Effect.sync(() => {
+               child.stderr?.off("data", onData);
+-              child.stderr?.off("end", onError);
++              child.stderr?.off("end", onEnd);
+               child.stderr?.off("error", onError);
++              child.off("exit", onError);
+             });
+           }),
+         pipe: (sink) => {
+@@ -540,6 +559,16 @@ const makeNode = () =>
+         },
+         exited: () =>
+           Effect.callback<WorkerdExit>((resume) => {
++            if (child.exitCode !== null || child.signalCode !== null) {
++              resume(
++                Effect.succeed({
++                  exitCode: child.exitCode,
++                  signal: child.signalCode,
++                  stderr: stderrTail.read(),
++                }),
++              );
++              return;
++            }
+             const onClose = (
+               exitCode: number | null,
+               signal: NodeJS.Signals | null,
 diff --git a/src/internal/workflows-shared/context.ts b/src/internal/workflows-shared/context.ts
 index f59744211f92960f3be05ef4097dd44996fb7be0..7df77b0b22d239fa37ab073d86b48731cb2862b3 100644
 --- a/src/internal/workflows-shared/context.ts

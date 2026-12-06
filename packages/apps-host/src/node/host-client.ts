@@ -70,6 +70,7 @@ export interface AppsHost {
   ) => Effect.Effect<{ readonly due: number; readonly later: number }, AppsHostUnavailable>;
   readonly events: (app: string) => Effect.Effect<void, AppsHostUnavailable>;
   readonly restart: (app: string) => Effect.Effect<void, AppsHostUnavailable>;
+  readonly restartHost?: Effect.Effect<void>;
   readonly checkSetting: (
     app: string,
     setting: string,
