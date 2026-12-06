@@ -12,9 +12,6 @@
     "./dashboard/*": "./src/implementation/dashboard/*.tsx",
     "./dashboard/styles": "./src/implementation/styles/dashboard.css"
   },
-  "scripts": {
-    "typecheck": "tsc --noEmit"
-  },
   "dependencies": {
     "@codemirror/commands": "6.11.1",
     "@codemirror/lang-markdown": "6.5.2",

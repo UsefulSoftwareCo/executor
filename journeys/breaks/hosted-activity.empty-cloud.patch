@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/activity.tsx b/packages/ui/src/implementation/dashboard/activity.tsx
+index 83ba1653b3..7026722560 100644
+--- a/packages/ui/src/implementation/dashboard/activity.tsx
++++ b/packages/ui/src/implementation/dashboard/activity.tsx
+@@ -1159,7 +1159,7 @@ function FirstVisit({
+   readonly connect: ReactNode;
+ }) {
+   return (
+-    <EmptyState title="No tool calls yet" action={connect}>
++    <EmptyState title="Loading tool calls" action={connect}>
+       {people.kind === "organization" && people.everyone
+         ? "When people or their agents call an app's tools through Executor, each call is listed here."
+         : "When you or your agents call an app's tools through Executor, each call is listed here."}

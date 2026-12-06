@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If non-blocking steps were listed, every failure on the base side would be printed as a cause of the change's failure, and an agent would chase it."
+}

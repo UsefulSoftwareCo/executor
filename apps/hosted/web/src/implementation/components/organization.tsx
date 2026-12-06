@@ -53,6 +53,7 @@ import {
 } from "./organization-form.tsx";
 import { OrganizationSwitcherSkeleton } from "./dashboard-frame.tsx";
 import { HostedEntry, DashboardEntryPending, OrganizationLookupError } from "./entry.tsx";
+import { useSettled, leaveDocument, useDrawnInsteadOfRoute } from "@executor-js/ui/hooks/settle";
 
 const OrganizationContext = createContext<
   | (OrganizationAccess & {
@@ -87,6 +88,7 @@ export function OrganizationContent({
   readonly pending: ReactNode;
 }) {
   const route = useOrganizationRoute();
+  useDrawnInsteadOfRoute(route.unavailable);
   return route.unavailable ? (
     <section className="p-6">
       <EmptyState
@@ -159,7 +161,7 @@ export function CreateOrganization({
   readonly onCreated?: (organization: OrganizationSummary) => void | Promise<void>;
   readonly children: ReactNode;
 }) {
-  const create = useAtomSet(createOrganizationAtom, { mode: "promiseExit" });
+  const create = useSettled(useAtomSet(createOrganizationAtom, { mode: "promiseExit" }));
   const state = useAtomValue(createOrganizationAtom);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -356,13 +358,15 @@ export function OrganizationBoundary({
       const nextReference = OrganizationSlug.make(canonicalSlug);
       const previousTarget = registry.get(organizationTargetAtom(nextReference));
       if (previousTarget !== undefined && previousTarget !== target) {
-        window.location.replace(
-          location.pathname.replace(
-            `/org/${encodeURIComponent(slug)}`,
-            `/org/${encodeURIComponent(canonicalSlug)}`,
-          ) +
-            location.searchStr +
-            (location.hash ? `#${location.hash}` : ""),
+        leaveDocument((here) =>
+          here.replace(
+            location.pathname.replace(
+              `/org/${encodeURIComponent(slug)}`,
+              `/org/${encodeURIComponent(canonicalSlug)}`,
+            ) +
+              location.searchStr +
+              (location.hash ? `#${location.hash}` : ""),
+          ),
         );
         return;
       }
@@ -590,7 +594,9 @@ export function OrganizationSwitcher({ allowCreate = true }: { readonly allowCre
                     organizationTargetAtom(OrganizationSlug.make(item.slug)),
                   );
                   if (previous !== undefined && previous !== item.id) {
-                    window.location.assign(`/org/${encodeURIComponent(item.slug)}/apps`);
+                    leaveDocument((here) =>
+                      here.assign(`/org/${encodeURIComponent(item.slug)}/apps`),
+                    );
                     return;
                   }
                   registry.set(organizationTargetAtom(OrganizationSlug.make(item.slug)), item.id);

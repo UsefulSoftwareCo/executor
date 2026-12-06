@@ -122,6 +122,7 @@ interface Environment {
   readonly SELF_ORIGIN: string;
   readonly SELF?: HttpService;
   readonly NPM_REGISTRY: string;
+  readonly APPS_FRAMEWORK: string;
   readonly LOADER: WorkerLoader;
   readonly APP_WORKERS?: number | null;
   readonly APP_WORKER_IDLE_SECONDS?: number | null;
@@ -241,6 +242,30 @@ const hostRequest = (env: Environment, command: WorkflowHostCommand) =>
     Effect.flatMap((reply) => (reply.ok ? Effect.succeed(reply.value) : Effect.fail(reply.error))),
   );
 
+const FrameworkFiles = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String));
+// oxlint-disable-next-line executor/no-module-level-mutable-state -- the host's framework files never change while the runtime runs; only a finished read is kept
+let shippedFiles: Readonly<Record<string, string>> | undefined;
+const shippedFramework = (env: Environment) =>
+  Effect.suspend(() =>
+    shippedFiles !== undefined
+      ? Effect.succeed(shippedFiles)
+      : Effect.tryPromise(async () => {
+          const response = await env.HOST.fetch("https://host.internal/framework");
+          if (!response.ok) throw new Error(`framework ${response.status}`);
+          return response.text();
+        }).pipe(
+          Effect.flatMap(Schema.decodeUnknownEffect(FrameworkFiles)),
+          Effect.tap((files) =>
+            Effect.sync(() => {
+              shippedFiles = files;
+            }),
+          ),
+          Effect.mapError(
+            () => new RuntimeBuildFailed({ stage: "dependencies", dependency: "apps" }),
+          ),
+        ),
+  );
+
 // oxlint-disable-next-line executor/no-module-level-mutable-state -- one process-wide residency bounds loaded app Workers across requests
 let residency: AppWorkerResidency | undefined;
 const runner = (env: Environment, context: Pick<ExecutionContext, "waitUntil" | "exports">) =>
@@ -299,12 +324,19 @@ class AppApi extends RpcTarget {
       return Promise.reject(new Error("This app session already has an invocation"));
     const active = Effect.runPromise(work, { signal: this.#lifetime.signal });
     this.#active = active;
-    this.#context.waitUntil(
-      active.then(
-        () => undefined,
-        () => undefined,
-      ),
+    const settled = active.then(
+      () => {
+        if (this.#active === active) this.#active = undefined;
+      },
+      () => {
+        if (this.#active === active) this.#active = undefined;
+      },
     );
+    try {
+      this.#context.waitUntil(settled);
+    } catch {
+      // external: a finished workerd execution context may refuse more waitUntil work
+    }
     return active;
   }
   async cancel(): Promise<void> {
@@ -332,6 +364,11 @@ class AppApi extends RpcTarget {
             ...(this.#env.APPS_PRIVATE_FETCH
               ? {}
               : { tarballFetch: publicTarballFetch(this.#env.PUBLIC_FETCH) }),
+            ...(this.#env.APPS_FRAMEWORK === ""
+              ? {}
+              : {
+                  apps: { version: this.#env.APPS_FRAMEWORK, files: shippedFramework(this.#env) },
+                }),
           },
           request.public ?? [],
         );

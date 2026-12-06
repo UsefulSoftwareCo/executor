@@ -1,0 +1,45 @@
+# Environment and configuration keys the local reads while it boots and serves the HTTP probes.
+# Recorded by the ConfigProvider and a process.env proxy installed before any product module loads.
+# Keys read only on other code paths (other commands, later requests) are not listed;
+# process.env reads made by dependencies are left out.
+ALCHEMY_WORKERD_V8_FLAGS  read from process.env by packages/sdk/src/implementation/workerd-apps.ts
+DO_NOT_TRACK  read through Effect Config
+EXECUTOR_API_KEY  read through Effect Config
+EXECUTOR_APPS_PLATFORM  read through Effect Config
+EXECUTOR_APP_WORKERS  read through Effect Config
+EXECUTOR_APP_WORKER_IDLE_SECONDS  read through Effect Config
+EXECUTOR_BROWSER_ORIGIN  read through Effect Config
+EXECUTOR_BUILD_VERSION  read through Effect Config
+EXECUTOR_CATALOG_URL  read through Effect Config
+EXECUTOR_DATA_DIR  read through Effect Config
+EXECUTOR_DATA_STEPS  read through Effect Config
+EXECUTOR_DISABLE_ANALYTICS  read through Effect Config
+EXECUTOR_ENCRYPTION_KEY  read through Effect Config
+EXECUTOR_ENVIRONMENT  read through Effect Config
+EXECUTOR_EVALUATION_MEMORY_MB  read through Effect Config
+EXECUTOR_GIT_DIRECTORY  read through Effect Config
+EXECUTOR_KEY_STORAGE  read through Effect Config
+EXECUTOR_MCP_MAX_TOOL_CALLS  read through Effect Config
+EXECUTOR_MCP_TIMEOUT_MS  read through Effect Config
+EXECUTOR_NPM_REGISTRY  read through Effect Config
+EXECUTOR_OAUTH_CLIENT_METADATA_URL  read through Effect Config
+EXECUTOR_PORT  read through Effect Config
+EXECUTOR_POSTHOG_HOST  read through Effect Config
+EXECUTOR_POSTHOG_PUBLIC_KEY  read through Effect Config
+EXECUTOR_REGISTRY_URL  read through Effect Config
+EXECUTOR_SCHEDULE_CONCURRENCY  read through Effect Config
+EXECUTOR_TOOL_LISTING_FRESH_SECONDS  read through Effect Config
+EXECUTOR_TOOL_LISTING_LOAD_SECONDS  read through Effect Config
+EXECUTOR_TOOL_LISTING_MAX_AGE_SECONDS  read through Effect Config
+EXECUTOR_TOOL_LISTING_RENEW_SECONDS  read through Effect Config
+EXECUTOR_URL_ALLOW_HTTP_ORIGINS  read through Effect Config
+EXECUTOR_URL_ALLOW_LOOPBACK_HTTP  read through Effect Config
+EXECUTOR_WEBHOOK_ORIGIN  read through Effect Config
+EXECUTOR_WORKER_BUNDLE  read through Effect Config
+NODE_ENV  read through Effect Config
+OTEL_EXPORTER_OTLP_ENDPOINT  read through Effect Config
+OTEL_EXPORTER_OTLP_LOGS_ENDPOINT  read through Effect Config
+OTEL_EXPORTER_OTLP_METRICS_ENDPOINT  read through Effect Config
+OTEL_EXPORTER_OTLP_METRICS_PROTOCOL  read through Effect Config
+OTEL_EXPORTER_OTLP_TRACES_ENDPOINT  read through Effect Config
+OTEL_RESOURCE_ATTRIBUTES  read through Effect Config

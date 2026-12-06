@@ -1,4 +1,4 @@
-import type { AppAccounts, Executor, StorageError } from "@executor-js/sdk/core";
+import type { App, AppAccounts, Executor, StorageError } from "@executor-js/sdk/core";
 import { Context, Effect, type Exit } from "effect";
 
 export class HostedExecutor extends Context.Service<
@@ -40,5 +40,12 @@ export interface CallState {
 
 export const CallStateCache = Context.Reference<Map<string, CallState> | undefined>(
   "hosted/CallStateCache",
+  { defaultValue: () => undefined },
+);
+
+export type SlugHint = Pick<App, "id" | "name" | "slug" | "activeVersion">;
+
+export const SlugHintCache = Context.Reference<Map<string, SlugHint> | undefined>(
+  "hosted/SlugHintCache",
   { defaultValue: () => undefined },
 );

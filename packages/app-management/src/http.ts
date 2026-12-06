@@ -1,4 +1,5 @@
 import { sourceDisplay, sourceDisplayFile } from "./implementation/source-display.ts";
+import { newFormatDeployFacts } from "@executor-js/sdk/core";
 import {
   AppAccessDenied,
   AppIdentity,
@@ -11,6 +12,7 @@ export {
   frameworkDocumentation,
   frameworkHandlers,
   frameworkRoutes,
+  newFormatFrameworkDocumentation,
 } from "./implementation/framework.ts";
 import { Array as Arr, Context, Effect, Layer, Option, Schema } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -35,6 +37,7 @@ import {
   StorageError,
   RegistryError,
   Publication,
+  PublicationIcon,
   PublicationSnapshot,
   PackageName,
   packageNameFromRevision,
@@ -278,6 +281,11 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
           return {
             app: yield* projectApp(host, deployed.app, identity),
             version: deployed.version,
+            ...(deployed.accountChanges === undefined
+              ? deployed.warnings === undefined
+                ? {}
+                : { warnings: deployed.warnings }
+              : newFormatDeployFacts(deployed)),
           };
         }),
       )
@@ -420,6 +428,11 @@ export const registryRoutes = (() => {
         success: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
         error: RegistryError,
       }),
+      HttpApiEndpoint.get("icon", "/api/registry/icon", {
+        query: { name: PackageName, commit: SourceCommit },
+        success: PublicationIcon,
+        error: RegistryError,
+      }),
     ),
   );
   const publicRegistry = Effect.flatten(AppManagementHost).pipe(
@@ -444,6 +457,9 @@ export const registryRoutes = (() => {
             )
             .handle("file", ({ query }) =>
               Effect.flatMap(publicRegistry, (registry) => registry.file(query)),
+            )
+            .handle("icon", ({ query }) =>
+              Effect.flatMap(publicRegistry, (registry) => registry.icon(query)),
             ),
         ),
       ),

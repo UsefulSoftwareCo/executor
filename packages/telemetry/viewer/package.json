@@ -5,8 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "vp dev",
-    "build": "vp build",
-    "typecheck": "tsc --noEmit"
+    "build": "vp build"
   },
   "dependencies": {
     "@effect/atom-react": "4.1.4",

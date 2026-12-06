@@ -1,0 +1,4 @@
+{
+  "fails": "joined",
+  "why": "Accept invitation sends the wrong invitation, so the person does not join."
+}

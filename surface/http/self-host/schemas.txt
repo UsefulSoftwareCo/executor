@@ -1,0 +1,1550 @@
+# Named request, response and error schemas used by the API group files in http/self-host.
+AccessConflictEncoded._tag: "AccessConflict"
+AccessConflictEncoded.message: string
+AccessConflictEncoded.reason: "changed" | "groups_changed" | "creator_unavailable"
+AccessConflictEncoded: closed object
+AccountCheckRefusedEncoded._tag: "AccountCheckRefused"
+AccountCheckRefusedEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AccountCheckRefusedEncoded.app: string (pattern "^app_[\\s\\S]+$")
+AccountCheckRefusedEncoded.appMessage: string
+AccountCheckRefusedEncoded.kind: "unauthorized" | "forbidden"
+AccountCheckRefusedEncoded.message: string
+AccountCheckRefusedEncoded.recovery.action: string
+AccountCheckRefusedEncoded.recovery.instructions: string
+AccountCheckRefusedEncoded.recovery: closed object
+AccountCheckRefusedEncoded.requirement: string
+AccountCheckRefusedEncoded: closed object
+AccountChoiceUnsupportedEncoded description: Accounts are not chosen per call. Each app uses the accounts you linked to it: one for each plain requirement, and every linked account for a many() requirement. Call again without choosing accounts. Change the app's accounts in its Accounts tab.
+AccountChoiceUnsupportedEncoded._tag: "AccountChoiceUnsupported"
+AccountChoiceUnsupportedEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AccountChoiceUnsupportedEncoded.app: string (pattern "^app_[\\s\\S]+$")
+AccountChoiceUnsupportedEncoded.message: string
+AccountChoiceUnsupportedEncoded.recovery.action: string
+AccountChoiceUnsupportedEncoded.recovery.instructions: string
+AccountChoiceUnsupportedEncoded.recovery: closed object
+AccountChoiceUnsupportedEncoded: closed object
+AccountChoiceUnsupportedWithReference description: Accounts are not chosen per call. Each app uses the accounts you linked to it: one for each plain requirement, and every linked account for a many() requirement. Call again without choosing accounts. Change the app's accounts in its Accounts tab.
+AccountChoiceUnsupportedWithReference._tag: "AccountChoiceUnsupported"
+AccountChoiceUnsupportedWithReference.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AccountChoiceUnsupportedWithReference.app: string (pattern "^app_[\\s\\S]+$")
+AccountChoiceUnsupportedWithReference.message: string
+AccountChoiceUnsupportedWithReference.recovery.action: string
+AccountChoiceUnsupportedWithReference.recovery.instructions: string
+AccountChoiceUnsupportedWithReference.recovery: closed object
+AccountChoiceUnsupportedWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+AccountChoiceUnsupportedWithReference: closed object
+AccountConnectionClosedEncoded description: This request was completed, cancelled, or expired. Close this form and start account setup again.
+AccountConnectionClosedEncoded._tag: "AccountConnectionClosed"
+AccountConnectionClosedEncoded.connection: string (pattern "^con_[\\s\\S]+$")
+AccountConnectionClosedEncoded.message: string
+AccountConnectionClosedEncoded.recovery.action: string
+AccountConnectionClosedEncoded.recovery.instructions: string
+AccountConnectionClosedEncoded.recovery: closed object
+AccountConnectionClosedEncoded: closed object
+AccountConnectionNotFoundEncoded description: This connection request could not be found. Close this form and start account setup again. You can also copy the fix prompt into your agent to create a new connection link.
+AccountConnectionNotFoundEncoded._tag: "AccountConnectionNotFound"
+AccountConnectionNotFoundEncoded.connection: string (pattern "^con_[\\s\\S]+$")
+AccountConnectionNotFoundEncoded.message: string
+AccountConnectionNotFoundEncoded.recovery.action: string
+AccountConnectionNotFoundEncoded.recovery.instructions: string
+AccountConnectionNotFoundEncoded.recovery: closed object
+AccountConnectionNotFoundEncoded: closed object
+AccountConnectionRefusedEncoded description: Your access doesn’t allow connecting this account for the app, so nothing was saved. Check your access to the app, then start account setup again.
+AccountConnectionRefusedEncoded._tag: "AccountConnectionRefused"
+AccountConnectionRefusedEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AccountConnectionRefusedEncoded.app: string (pattern "^app_[\\s\\S]+$")
+AccountConnectionRefusedEncoded.message: string
+AccountConnectionRefusedEncoded.recovery.action: string
+AccountConnectionRefusedEncoded.recovery.instructions: string
+AccountConnectionRefusedEncoded.recovery: closed object
+AccountConnectionRefusedEncoded.requirement: string
+AccountConnectionRefusedEncoded: closed object
+AccountConnectionTargetChangedEncoded description: This connection no longer matches the app’s requirements. Close this form and start account setup again.
+AccountConnectionTargetChangedEncoded._tag: "AccountConnectionTargetChanged"
+AccountConnectionTargetChangedEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AccountConnectionTargetChangedEncoded.app: string (pattern "^app_[\\s\\S]+$")
+AccountConnectionTargetChangedEncoded.message: string
+AccountConnectionTargetChangedEncoded.recovery.action: string
+AccountConnectionTargetChangedEncoded.recovery.instructions: string
+AccountConnectionTargetChangedEncoded.recovery: closed object
+AccountConnectionTargetChangedEncoded.requirement: string
+AccountConnectionTargetChangedEncoded: closed object
+AccountFieldsInvalidEncoded._tag: "AccountFieldsInvalid"
+AccountFieldsInvalidEncoded.message: string
+AccountFieldsInvalidEncoded.method: string (minLength 1)
+AccountFieldsInvalidEncoded.provider: string (pattern "^prv_[\\s\\S]+$")
+AccountFieldsInvalidEncoded: closed object
+AccountLinkedToAppEncoded description: An app uses this account for everyone who uses the app, so it can't be deleted while it is linked. Ask someone who can edit each app to unlink the account, then delete it.
+AccountLinkedToAppEncoded._tag: "AccountLinkedToApp"
+AccountLinkedToAppEncoded.account: string (pattern "^acc_", minLength 3)
+AccountLinkedToAppEncoded.apps: [string (pattern "^app_[\\s\\S]+$"), ...string (pattern "^app_[\\s\\S]+$")] (minItems 1)
+AccountLinkedToAppEncoded.message: string
+AccountLinkedToAppEncoded.recovery.action: string
+AccountLinkedToAppEncoded.recovery.instructions: string
+AccountLinkedToAppEncoded.recovery: closed object
+AccountLinkedToAppEncoded: closed object
+AccountNotFoundEncoded description: The requested account could not be found. Close this form and select an available account, or start a new connection.
+AccountNotFoundEncoded._tag: "AccountNotFound"
+AccountNotFoundEncoded.account: string (pattern "^acc_", minLength 3)
+AccountNotFoundEncoded.message: string
+AccountNotFoundEncoded.recovery.action: string
+AccountNotFoundEncoded.recovery.instructions: string
+AccountNotFoundEncoded.recovery: closed object
+AccountNotFoundEncoded: closed object
+AccountNotFoundWithReference description: The requested account could not be found. Close this form and select an available account, or start a new connection.
+AccountNotFoundWithReference._tag: "AccountNotFound"
+AccountNotFoundWithReference.account: string (pattern "^acc_", minLength 3)
+AccountNotFoundWithReference.message: string
+AccountNotFoundWithReference.recovery.action: string
+AccountNotFoundWithReference.recovery.instructions: string
+AccountNotFoundWithReference.recovery: closed object
+AccountNotFoundWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+AccountNotFoundWithReference: closed object
+AccountRequiredEncoded._tag: "AccountRequired"
+AccountRequiredEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AccountRequiredEncoded.app: string (pattern "^app_[\\s\\S]+$")
+AccountRequiredEncoded.message: string
+AccountRequiredEncoded.recovery.action: string
+AccountRequiredEncoded.recovery.instructions: string
+AccountRequiredEncoded.recovery: closed object
+AccountRequiredEncoded.scope: "app" | "user"
+AccountRequiredEncoded.slot: string
+AccountRequiredEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
+AccountRequiredEncoded: closed object
+AccountRequiredWithReference._tag: "AccountRequired"
+AccountRequiredWithReference.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AccountRequiredWithReference.app: string (pattern "^app_[\\s\\S]+$")
+AccountRequiredWithReference.message: string
+AccountRequiredWithReference.recovery.action: string
+AccountRequiredWithReference.recovery.instructions: string
+AccountRequiredWithReference.recovery: closed object
+AccountRequiredWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+AccountRequiredWithReference.scope: "app" | "user"
+AccountRequiredWithReference.slot: string
+AccountRequiredWithReference.version: string (pattern "^dpl_[\\s\\S]+$")
+AccountRequiredWithReference: closed object
+AccountSelectionInvalidEncoded._tag: "AccountSelectionInvalid"
+AccountSelectionInvalidEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AccountSelectionInvalidEncoded.app: string (pattern "^app_[\\s\\S]+$")
+AccountSelectionInvalidEncoded.message: string
+AccountSelectionInvalidEncoded.reason: "unknown_slot" | "expected_one" | "expected_many" | "provider_mismatch" | "duplicate_account"
+AccountSelectionInvalidEncoded.recovery.action: string
+AccountSelectionInvalidEncoded.recovery.instructions: string
+AccountSelectionInvalidEncoded.recovery: closed object
+AccountSelectionInvalidEncoded.slot: string
+AccountSelectionInvalidEncoded: closed object
+AccountSelectionInvalidWithReference._tag: "AccountSelectionInvalid"
+AccountSelectionInvalidWithReference.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AccountSelectionInvalidWithReference.app: string (pattern "^app_[\\s\\S]+$")
+AccountSelectionInvalidWithReference.message: string
+AccountSelectionInvalidWithReference.reason: "unknown_slot" | "expected_one" | "expected_many" | "provider_mismatch" | "duplicate_account"
+AccountSelectionInvalidWithReference.recovery.action: string
+AccountSelectionInvalidWithReference.recovery.instructions: string
+AccountSelectionInvalidWithReference.recovery: closed object
+AccountSelectionInvalidWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+AccountSelectionInvalidWithReference.slot: string
+AccountSelectionInvalidWithReference: closed object
+AccountWebhooksActiveEncoded._tag: "AccountWebhooksActive"
+AccountWebhooksActiveEncoded.account: string (pattern "^acc_", minLength 3)
+AccountWebhooksActiveEncoded.dependents?.hidden: integer (minimum 0, maximum 9007199254740991)
+AccountWebhooksActiveEncoded.dependents?.visible: Array<closed object>
+AccountWebhooksActiveEncoded.dependents?.visible[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AccountWebhooksActiveEncoded.dependents?.visible[].app: string (pattern "^app_[\\s\\S]+$")
+AccountWebhooksActiveEncoded.dependents?.visible[].status: "pending" | "setup-required" | "active" | "stopping" | "disabled"
+AccountWebhooksActiveEncoded.dependents?.visible[].subscription: string (pattern "^whk_[\\s\\S]+$")
+AccountWebhooksActiveEncoded.dependents?.visible[]: closed object
+AccountWebhooksActiveEncoded.dependents?: closed object
+AccountWebhooksActiveEncoded.message: string
+AccountWebhooksActiveEncoded: closed object
+AccountWorkflowsActiveEncoded description: Terminate this account's active workflow runs before deleting it.
+AccountWorkflowsActiveEncoded._tag: "AccountWorkflowsActive"
+AccountWorkflowsActiveEncoded.account: string (pattern "^acc_", minLength 3)
+AccountWorkflowsActiveEncoded.message: string
+AccountWorkflowsActiveEncoded: closed object
+AppAccessDeniedEncoded._tag: "AppAccessDenied"
+AppAccessDeniedEncoded.message: string
+AppAccessDeniedEncoded.reason: "authentication" | "forbidden"
+AppAccessDeniedEncoded: closed object
+AppDataFailedEncoded._tag: "AppDataFailed"
+AppDataFailedEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AppDataFailedEncoded.app: string (pattern "^app_[\\s\\S]+$")
+AppDataFailedEncoded.message: string
+AppDataFailedEncoded.name: string
+AppDataFailedEncoded: closed object
+AppDataNotFoundEncoded._tag: "AppDataNotFound"
+AppDataNotFoundEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AppDataNotFoundEncoded.app: string (pattern "^app_[\\s\\S]+$")
+AppDataNotFoundEncoded.message: string
+AppDataNotFoundEncoded.name: string
+AppDataNotFoundEncoded: closed object
+AppEvaluationFailedEncoded._tag: "AppEvaluationFailed"
+AppEvaluationFailedEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AppEvaluationFailedEncoded.app: string (pattern "^app_[\\s\\S]+$")
+AppEvaluationFailedEncoded.failure?: closed object | null
+AppEvaluationFailedEncoded.failure?|1.code?: string (maxLength 128) | null
+AppEvaluationFailedEncoded.failure?|1.errorName: string (maxLength 128)
+AppEvaluationFailedEncoded.failure?|1.fields?: Record<string, string (maxLength 256) | number | boolean> (maxProperties 8) | null
+AppEvaluationFailedEncoded.failure?|1.message: string (maxLength 2048)
+AppEvaluationFailedEncoded.failure?|1.source: "app" | "storage" | "service"
+AppEvaluationFailedEncoded.failure?|1: closed object
+AppEvaluationFailedEncoded.mayHaveWritten?: true | null
+AppEvaluationFailedEncoded.mcp?: closed object | null
+AppEvaluationFailedEncoded.mcp?|1.phase: "connect" | "discover" | "call" | "schema" | "transport"
+AppEvaluationFailedEncoded.mcp?|1.reason: "request" | "unauthorized" | "invalid_response" | "timeout" | "invalid_input"
+AppEvaluationFailedEncoded.mcp?|1.session?: true | null
+AppEvaluationFailedEncoded.mcp?|1.status?: number | "Infinity" | "-Infinity" | "NaN" | null
+AppEvaluationFailedEncoded.mcp?|1.upstream?: closed object | null
+AppEvaluationFailedEncoded.mcp?|1.upstream?|1.code: integer (minimum -9007199254740991, maximum 9007199254740991) | string (minLength 1, maxLength 128)
+AppEvaluationFailedEncoded.mcp?|1.upstream?|1.message?: string (maxLength 1024)
+AppEvaluationFailedEncoded.mcp?|1.upstream?|1: closed object
+AppEvaluationFailedEncoded.mcp?|1: closed object
+AppEvaluationFailedEncoded.message: string
+AppEvaluationFailedEncoded.reason: string
+AppEvaluationFailedEncoded.recovery.action: string
+AppEvaluationFailedEncoded.recovery.instructions: string
+AppEvaluationFailedEncoded.recovery: closed object
+AppEvaluationFailedEncoded.runtime?: closed object | closed object | closed object | closed object | null
+AppEvaluationFailedEncoded.runtime?|1.failure?: "cold-start" | "memory" | "cpu" | "timeout" | "overloaded" | "reset" | "disconnected" | "hung" | "internal" | "invalid-reply" | "too-large" | "data" | "unloading" | "build" | "unsupported" | "managed" | "unrecognized" | null
+AppEvaluationFailedEncoded.runtime?|1.kind: "worker"
+AppEvaluationFailedEncoded.runtime?|1.notSent?: true | null
+AppEvaluationFailedEncoded.runtime?|1: closed object
+AppEvaluationFailedEncoded.runtime?|2.kind: "build"
+AppEvaluationFailedEncoded.runtime?|2: closed object
+AppEvaluationFailedEncoded.runtime?|3.kind: "protocol"
+AppEvaluationFailedEncoded.runtime?|3.protocol: integer (minimum -9007199254740991, maximum 9007199254740991)
+AppEvaluationFailedEncoded.runtime?|3.supported: Array<integer (minimum -9007199254740991, maximum 9007199254740991)>
+AppEvaluationFailedEncoded.runtime?|3: closed object
+AppEvaluationFailedEncoded.runtime?|4.error: "HostRequestInvalid" | "HostAccountsInvalid" | "HostDeclarationInvalid" | "HostEvaluationFailed"
+AppEvaluationFailedEncoded.runtime?|4.kind: "framework"
+AppEvaluationFailedEncoded.runtime?|4: closed object
+AppEvaluationFailedEncoded.skills?: closed object | null
+AppEvaluationFailedEncoded.skills?|1.message?: string (maxLength 500) | null
+AppEvaluationFailedEncoded.skills?|1.missing?: "repository" | "ref" | null
+AppEvaluationFailedEncoded.skills?|1.reason: "source" | "request" | "rate_limited" | "document" | "limit" | "changed" | "encoding"
+AppEvaluationFailedEncoded.skills?|1.status?: integer (minimum 100, maximum 599) | null
+AppEvaluationFailedEncoded.skills?|1: closed object
+AppEvaluationFailedEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
+AppEvaluationFailedEncoded: closed object
+AppEvaluationFailedWithReference._tag: "AppEvaluationFailed"
+AppEvaluationFailedWithReference.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AppEvaluationFailedWithReference.app: string (pattern "^app_[\\s\\S]+$")
+AppEvaluationFailedWithReference.failure?: closed object | null
+AppEvaluationFailedWithReference.failure?|1.code?: string (maxLength 128) | null
+AppEvaluationFailedWithReference.failure?|1.errorName: string (maxLength 128)
+AppEvaluationFailedWithReference.failure?|1.fields?: Record<string, string (maxLength 256) | number | boolean> (maxProperties 8) | null
+AppEvaluationFailedWithReference.failure?|1.message: string (maxLength 2048)
+AppEvaluationFailedWithReference.failure?|1.source: "app" | "storage" | "service"
+AppEvaluationFailedWithReference.failure?|1: closed object
+AppEvaluationFailedWithReference.mayHaveWritten?: true | null
+AppEvaluationFailedWithReference.mcp?: closed object | null
+AppEvaluationFailedWithReference.mcp?|1.phase: "connect" | "discover" | "call" | "schema" | "transport"
+AppEvaluationFailedWithReference.mcp?|1.reason: "request" | "unauthorized" | "invalid_response" | "timeout" | "invalid_input"
+AppEvaluationFailedWithReference.mcp?|1.session?: true | null
+AppEvaluationFailedWithReference.mcp?|1.status?: number | "Infinity" | "-Infinity" | "NaN" | null
+AppEvaluationFailedWithReference.mcp?|1.upstream?: closed object | null
+AppEvaluationFailedWithReference.mcp?|1.upstream?|1.code: integer (minimum -9007199254740991, maximum 9007199254740991) | string (minLength 1, maxLength 128)
+AppEvaluationFailedWithReference.mcp?|1.upstream?|1.message?: string (maxLength 1024)
+AppEvaluationFailedWithReference.mcp?|1.upstream?|1: closed object
+AppEvaluationFailedWithReference.mcp?|1: closed object
+AppEvaluationFailedWithReference.message: string
+AppEvaluationFailedWithReference.reason: string
+AppEvaluationFailedWithReference.recovery.action: string
+AppEvaluationFailedWithReference.recovery.instructions: string
+AppEvaluationFailedWithReference.recovery: closed object
+AppEvaluationFailedWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+AppEvaluationFailedWithReference.runtime?: closed object | closed object | closed object | closed object | null
+AppEvaluationFailedWithReference.runtime?|1.failure?: "cold-start" | "memory" | "cpu" | "timeout" | "overloaded" | "reset" | "disconnected" | "hung" | "internal" | "invalid-reply" | "too-large" | "data" | "unloading" | "build" | "unsupported" | "managed" | "unrecognized" | null
+AppEvaluationFailedWithReference.runtime?|1.kind: "worker"
+AppEvaluationFailedWithReference.runtime?|1.notSent?: true | null
+AppEvaluationFailedWithReference.runtime?|1: closed object
+AppEvaluationFailedWithReference.runtime?|2.kind: "build"
+AppEvaluationFailedWithReference.runtime?|2: closed object
+AppEvaluationFailedWithReference.runtime?|3.kind: "protocol"
+AppEvaluationFailedWithReference.runtime?|3.protocol: integer (minimum -9007199254740991, maximum 9007199254740991)
+AppEvaluationFailedWithReference.runtime?|3.supported: Array<integer (minimum -9007199254740991, maximum 9007199254740991)>
+AppEvaluationFailedWithReference.runtime?|3: closed object
+AppEvaluationFailedWithReference.runtime?|4.error: "HostRequestInvalid" | "HostAccountsInvalid" | "HostDeclarationInvalid" | "HostEvaluationFailed"
+AppEvaluationFailedWithReference.runtime?|4.kind: "framework"
+AppEvaluationFailedWithReference.runtime?|4: closed object
+AppEvaluationFailedWithReference.skills?: closed object | null
+AppEvaluationFailedWithReference.skills?|1.message?: string (maxLength 500) | null
+AppEvaluationFailedWithReference.skills?|1.missing?: "repository" | "ref" | null
+AppEvaluationFailedWithReference.skills?|1.reason: "source" | "request" | "rate_limited" | "document" | "limit" | "changed" | "encoding"
+AppEvaluationFailedWithReference.skills?|1.status?: integer (minimum 100, maximum 599) | null
+AppEvaluationFailedWithReference.skills?|1: closed object
+AppEvaluationFailedWithReference.version: string (pattern "^dpl_[\\s\\S]+$")
+AppEvaluationFailedWithReference: closed object
+AppHostUnavailableEncoded description: Executor's app host did not finish this deploy, so the new version was not activated. The reason says which step failed, what came back, and whether the new version's migrations had already changed the app's database. Only a deploy of an app built with apps 2 or later reaches the app host, so only such a deploy answers this. Try the deploy again in a moment.
+AppHostUnavailableEncoded._tag: "AppHostUnavailable"
+AppHostUnavailableEncoded.message: string
+AppHostUnavailableEncoded.reason: string
+AppHostUnavailableEncoded.recovery.action: string
+AppHostUnavailableEncoded.recovery.instructions: string
+AppHostUnavailableEncoded.recovery: closed object
+AppHostUnavailableEncoded: closed object
+AppNameTakenEncoded description: An app with this name already exists. Choose another name, or deploy to the existing app by its ID.
+AppNameTakenEncoded._tag: "AppNameTaken"
+AppNameTakenEncoded.message: string
+AppNameTakenEncoded.name: string
+AppNameTakenEncoded.owner: string (minLength 1)
+AppNameTakenEncoded: closed object
+AppNotDeployedEncoded description: The app has no active version to load. Open Source and deploy the app before using its tools or accounts.
+AppNotDeployedEncoded._tag: "AppNotDeployed"
+AppNotDeployedEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AppNotDeployedEncoded.app: string (pattern "^app_[\\s\\S]+$")
+AppNotDeployedEncoded.message: string
+AppNotDeployedEncoded.recovery.action: string
+AppNotDeployedEncoded.recovery.instructions: string
+AppNotDeployedEncoded.recovery: closed object
+AppNotDeployedEncoded: closed object
+AppNotDeployedWithReference description: The app has no active version to load. Open Source and deploy the app before using its tools or accounts.
+AppNotDeployedWithReference._tag: "AppNotDeployed"
+AppNotDeployedWithReference.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AppNotDeployedWithReference.app: string (pattern "^app_[\\s\\S]+$")
+AppNotDeployedWithReference.message: string
+AppNotDeployedWithReference.recovery.action: string
+AppNotDeployedWithReference.recovery.instructions: string
+AppNotDeployedWithReference.recovery: closed object
+AppNotDeployedWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+AppNotDeployedWithReference: closed object
+AppNotFoundEncoded description: Executor could not find the requested app. Return to Apps and open an available app.
+AppNotFoundEncoded._tag: "AppNotFound"
+AppNotFoundEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AppNotFoundEncoded.app: string (pattern "^app_[\\s\\S]+$")
+AppNotFoundEncoded.message: string
+AppNotFoundEncoded.recovery.action: string
+AppNotFoundEncoded.recovery.instructions: string
+AppNotFoundEncoded.recovery: closed object
+AppNotFoundEncoded: closed object
+AppNotFoundWithReference description: Executor could not find the requested app. Return to Apps and open an available app.
+AppNotFoundWithReference._tag: "AppNotFound"
+AppNotFoundWithReference.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AppNotFoundWithReference.app: string (pattern "^app_[\\s\\S]+$")
+AppNotFoundWithReference.message: string
+AppNotFoundWithReference.recovery.action: string
+AppNotFoundWithReference.recovery.instructions: string
+AppNotFoundWithReference.recovery: closed object
+AppNotFoundWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+AppNotFoundWithReference: closed object
+AppProviderFailedEncoded._tag: "AppProviderFailed"
+AppProviderFailedEncoded.account?: closed object | null
+AppProviderFailedEncoded.account?|1.id: string (pattern "^acc_", minLength 3)
+AppProviderFailedEncoded.account?|1.label: string
+AppProviderFailedEncoded.account?|1.provider: string
+AppProviderFailedEncoded.account?|1: closed object
+AppProviderFailedEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AppProviderFailedEncoded.app: string (pattern "^app_[\\s\\S]+$")
+AppProviderFailedEncoded.credentialsRenewed?: true | null
+AppProviderFailedEncoded.mayHaveWritten?: true | null
+AppProviderFailedEncoded.message: string
+AppProviderFailedEncoded.phase?: "connect" | "discover" | "call" | null
+AppProviderFailedEncoded.reason: "unauthorized" | "forbidden" | "rate_limited" | "unavailable" | "rejected"
+AppProviderFailedEncoded.recovery.action: string
+AppProviderFailedEncoded.recovery.instructions: string
+AppProviderFailedEncoded.recovery: closed object
+AppProviderFailedEncoded.renewalFailure?: OAuthReconnectRequiredEncoded | OAuthRenewalFailedEncoded | StorageErrorEncoded | CredentialsErrorEncoded | null
+AppProviderFailedEncoded.status?: integer (minimum 100, maximum 599) | null
+AppProviderFailedEncoded.upstream?: closed object | null
+AppProviderFailedEncoded.upstream?|1.code: integer (minimum -9007199254740991, maximum 9007199254740991) | string (minLength 1, maxLength 128)
+AppProviderFailedEncoded.upstream?|1.message?: string (maxLength 1024)
+AppProviderFailedEncoded.upstream?|1: closed object
+AppProviderFailedEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
+AppProviderFailedEncoded: closed object
+AppProviderFailedWithReference._tag: "AppProviderFailed"
+AppProviderFailedWithReference.account?: closed object | null
+AppProviderFailedWithReference.account?|1.id: string (pattern "^acc_", minLength 3)
+AppProviderFailedWithReference.account?|1.label: string
+AppProviderFailedWithReference.account?|1.provider: string
+AppProviderFailedWithReference.account?|1: closed object
+AppProviderFailedWithReference.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AppProviderFailedWithReference.app: string (pattern "^app_[\\s\\S]+$")
+AppProviderFailedWithReference.credentialsRenewed?: true | null
+AppProviderFailedWithReference.mayHaveWritten?: true | null
+AppProviderFailedWithReference.message: string
+AppProviderFailedWithReference.phase?: "connect" | "discover" | "call" | null
+AppProviderFailedWithReference.reason: "unauthorized" | "forbidden" | "rate_limited" | "unavailable" | "rejected"
+AppProviderFailedWithReference.recovery.action: string
+AppProviderFailedWithReference.recovery.instructions: string
+AppProviderFailedWithReference.recovery: closed object
+AppProviderFailedWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+AppProviderFailedWithReference.renewalFailure?: OAuthReconnectRequiredEncoded | OAuthRenewalFailedEncoded | StorageErrorEncoded | CredentialsErrorEncoded | null
+AppProviderFailedWithReference.status?: integer (minimum 100, maximum 599) | null
+AppProviderFailedWithReference.upstream?: closed object | null
+AppProviderFailedWithReference.upstream?|1.code: integer (minimum -9007199254740991, maximum 9007199254740991) | string (minLength 1, maxLength 128)
+AppProviderFailedWithReference.upstream?|1.message?: string (maxLength 1024)
+AppProviderFailedWithReference.upstream?|1: closed object
+AppProviderFailedWithReference.version: string (pattern "^dpl_[\\s\\S]+$")
+AppProviderFailedWithReference: closed object
+AppSkillNotFoundEncoded._tag: "AppSkillNotFound"
+AppSkillNotFoundEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AppSkillNotFoundEncoded.app: string (pattern "^app_[\\s\\S]+$")
+AppSkillNotFoundEncoded.file: string
+AppSkillNotFoundEncoded.message: string
+AppSkillNotFoundEncoded.name: string (minLength 1)
+AppSkillNotFoundEncoded: closed object
+AppSlugTakenEncoded._tag: "AppSlugTaken"
+AppSlugTakenEncoded.existing?.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AppSlugTakenEncoded.existing?.app: string (pattern "^app_[\\s\\S]+$")
+AppSlugTakenEncoded.existing?.name: string
+AppSlugTakenEncoded.existing?: closed object
+AppSlugTakenEncoded.message: string
+AppSlugTakenEncoded.owner: string (minLength 1)
+AppSlugTakenEncoded.slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+AppSlugTakenEncoded: closed object
+AppUiAddressInvalidEncoded._tag: "AppUiAddressInvalid"
+AppUiAddressInvalidEncoded.message: string
+AppUiAddressInvalidEncoded.reason: "too_long" | "invalid_slug"
+AppUiAddressInvalidEncoded: closed object
+AppUiUnavailableEncoded description: Executor could not read the app's page build or domain right now. Try again.
+AppUiUnavailableEncoded._tag: "AppUiUnavailable"
+AppUiUnavailableEncoded.message: string
+AppUiUnavailableEncoded: closed object
+AppVersionChangedEncoded description: The app's active version changed. Read the latest source and reconcile changes before retrying.
+AppVersionChangedEncoded._tag: "AppVersionChanged"
+AppVersionChangedEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AppVersionChangedEncoded.app: string (pattern "^app_[\\s\\S]+$")
+AppVersionChangedEncoded.current: string (pattern "^dpl_[\\s\\S]+$") | null
+AppVersionChangedEncoded.expected: string (pattern "^dpl_[\\s\\S]+$") | null
+AppVersionChangedEncoded.message: string
+AppVersionChangedEncoded: closed object
+AppWebhooksActiveEncoded description: Remove the app's webhook subscriptions before deleting it.
+AppWebhooksActiveEncoded._tag: "AppWebhooksActive"
+AppWebhooksActiveEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AppWebhooksActiveEncoded.app: string (pattern "^app_[\\s\\S]+$")
+AppWebhooksActiveEncoded.message: string
+AppWebhooksActiveEncoded: closed object
+AppWorkflowsActiveEncoded description: Terminate the app's active workflow runs before deleting it.
+AppWorkflowsActiveEncoded._tag: "AppWorkflowsActive"
+AppWorkflowsActiveEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+AppWorkflowsActiveEncoded.app: string (pattern "^app_[\\s\\S]+$")
+AppWorkflowsActiveEncoded.message: string
+AppWorkflowsActiveEncoded: closed object
+AuthMethodInvalidEncoded description: The selected sign-in method is missing or cannot be used for this action. Reopen setup and select a supported sign-in method.
+AuthMethodInvalidEncoded._tag: "AuthMethodInvalid"
+AuthMethodInvalidEncoded.message: string
+AuthMethodInvalidEncoded.method: string (minLength 1)
+AuthMethodInvalidEncoded.provider: string (pattern "^prv_[\\s\\S]+$")
+AuthMethodInvalidEncoded.recovery.action: string
+AuthMethodInvalidEncoded.recovery.instructions: string
+AuthMethodInvalidEncoded.recovery: closed object
+AuthMethodInvalidEncoded: closed object
+AuthenticationUnavailableEncoded description: Executor could not verify your sign-in session. Try again. If this continues, copy the fix prompt into your agent to investigate the session check.
+AuthenticationUnavailableEncoded._tag: "AuthenticationUnavailable"
+AuthenticationUnavailableEncoded.message: string
+AuthenticationUnavailableEncoded.recovery.action: string
+AuthenticationUnavailableEncoded.recovery.instructions: string
+AuthenticationUnavailableEncoded.recovery: closed object
+AuthenticationUnavailableEncoded: closed object
+BuildMemoryExceededEncoded description: This app's build needed more memory than Executor currently allows. No new version was activated. This is a current platform limit, and we plan to raise it. Until then, fewer or smaller dependencies can help the build fit.
+BuildMemoryExceededEncoded._tag: "BuildMemoryExceeded"
+BuildMemoryExceededEncoded.message: string
+BuildMemoryExceededEncoded.recovery.action: string
+BuildMemoryExceededEncoded.recovery.instructions: string
+BuildMemoryExceededEncoded.recovery: closed object
+BuildMemoryExceededEncoded: closed object
+CatalogFeedUnavailableEncoded description: This Executor server could not read its app catalog feed just now, so this request to list or add Executor’s official apps did not complete. Try again. If it keeps failing on Executor Cloud, contact Executor support; on a self-hosted or local server, whoever runs it should check its EXECUTOR_CATALOG_URL setting, its outbound internet access, and that the feed returns valid catalog data.
+CatalogFeedUnavailableEncoded._tag: "CatalogFeedUnavailable"
+CatalogFeedUnavailableEncoded.message: string
+CatalogFeedUnavailableEncoded.recovery.action: string
+CatalogFeedUnavailableEncoded.recovery.instructions: string
+CatalogFeedUnavailableEncoded.recovery: closed object
+CatalogFeedUnavailableEncoded: closed object
+CatalogImportFailedEncoded._tag: "CatalogImportFailed"
+CatalogImportFailedEncoded.code: "source_generation" | "authoring_reference" | "entry_missing" | "invalid_source" | "agent_setup_required" | "destination_blocked" | "package_name" | "mcp_url" | "mcp_probe" | "mcp_timeout"
+CatalogImportFailedEncoded.detection?: closed object | closed object | closed object | closed object
+CatalogImportFailedEncoded.detection?|1._tag: "Anonymous"
+CatalogImportFailedEncoded.detection?|1.oauth?: "client_id_metadata_document" | "dynamic" | "manual"
+CatalogImportFailedEncoded.detection?|1.signals: Array<closed object | closed object | closed object>
+CatalogImportFailedEncoded.detection?|1.signals[]: closed object | closed object | closed object
+CatalogImportFailedEncoded.detection?|1.signals[]|1._tag: "McpRequest"
+CatalogImportFailedEncoded.detection?|1.signals[]|1.answer: "result" | "error" | "none"
+CatalogImportFailedEncoded.detection?|1.signals[]|1.challenge?.resourceMetadata: boolean
+CatalogImportFailedEncoded.detection?|1.signals[]|1.challenge?.scheme: "bearer" | "basic" | "other"
+CatalogImportFailedEncoded.detection?|1.signals[]|1.challenge?.scope: boolean
+CatalogImportFailedEncoded.detection?|1.signals[]|1.challenge?: closed object
+CatalogImportFailedEncoded.detection?|1.signals[]|1.media: "json" | "event-stream" | "html" | "text" | "other" | "none"
+CatalogImportFailedEncoded.detection?|1.signals[]|1.method: "initialize" | "tools/list"
+CatalogImportFailedEncoded.detection?|1.signals[]|1.status: integer (minimum -9007199254740991, maximum 9007199254740991)
+CatalogImportFailedEncoded.detection?|1.signals[]|1: closed object
+CatalogImportFailedEncoded.detection?|1.signals[]|2._tag: "ResourceMetadata"
+CatalogImportFailedEncoded.detection?|1.signals[]|2.location: "challenge" | "path" | "root"
+CatalogImportFailedEncoded.detection?|1.signals[]|2.result: "found" | "missing" | "invalid" | "mismatch" | "blocked" | "unavailable"
+CatalogImportFailedEncoded.detection?|1.signals[]|2.status?: integer (minimum -9007199254740991, maximum 9007199254740991)
+CatalogImportFailedEncoded.detection?|1.signals[]|2: closed object
+CatalogImportFailedEncoded.detection?|1.signals[]|3._tag: "AuthorizationServerMetadata"
+CatalogImportFailedEncoded.detection?|1.signals[]|3.document?: "oauth" | "openid"
+CatalogImportFailedEncoded.detection?|1.signals[]|3.issuer: "resource_metadata" | "origin"
+CatalogImportFailedEncoded.detection?|1.signals[]|3.registration?: "client_id_metadata_document" | "dynamic" | "manual"
+CatalogImportFailedEncoded.detection?|1.signals[]|3.result: "found" | "missing" | "invalid" | "blocked" | "unavailable" | "unsupported"
+CatalogImportFailedEncoded.detection?|1.signals[]|3.status?: integer (minimum -9007199254740991, maximum 9007199254740991)
+CatalogImportFailedEncoded.detection?|1.signals[]|3: closed object
+CatalogImportFailedEncoded.detection?|1: closed object
+CatalogImportFailedEncoded.detection?|2._tag: "OAuth"
+CatalogImportFailedEncoded.detection?|2.registration: "client_id_metadata_document" | "dynamic" | "manual"
+CatalogImportFailedEncoded.detection?|2.signals: Array<closed object | closed object | closed object>
+CatalogImportFailedEncoded.detection?|2.signals[]: closed object | closed object | closed object
+CatalogImportFailedEncoded.detection?|2.signals[]|1._tag: "McpRequest"
+CatalogImportFailedEncoded.detection?|2.signals[]|1.answer: "result" | "error" | "none"
+CatalogImportFailedEncoded.detection?|2.signals[]|1.challenge?.resourceMetadata: boolean
+CatalogImportFailedEncoded.detection?|2.signals[]|1.challenge?.scheme: "bearer" | "basic" | "other"
+CatalogImportFailedEncoded.detection?|2.signals[]|1.challenge?.scope: boolean
+CatalogImportFailedEncoded.detection?|2.signals[]|1.challenge?: closed object
+CatalogImportFailedEncoded.detection?|2.signals[]|1.media: "json" | "event-stream" | "html" | "text" | "other" | "none"
+CatalogImportFailedEncoded.detection?|2.signals[]|1.method: "initialize" | "tools/list"
+CatalogImportFailedEncoded.detection?|2.signals[]|1.status: integer (minimum -9007199254740991, maximum 9007199254740991)
+CatalogImportFailedEncoded.detection?|2.signals[]|1: closed object
+CatalogImportFailedEncoded.detection?|2.signals[]|2._tag: "ResourceMetadata"
+CatalogImportFailedEncoded.detection?|2.signals[]|2.location: "challenge" | "path" | "root"
+CatalogImportFailedEncoded.detection?|2.signals[]|2.result: "found" | "missing" | "invalid" | "mismatch" | "blocked" | "unavailable"
+CatalogImportFailedEncoded.detection?|2.signals[]|2.status?: integer (minimum -9007199254740991, maximum 9007199254740991)
+CatalogImportFailedEncoded.detection?|2.signals[]|2: closed object
+CatalogImportFailedEncoded.detection?|2.signals[]|3._tag: "AuthorizationServerMetadata"
+CatalogImportFailedEncoded.detection?|2.signals[]|3.document?: "oauth" | "openid"
+CatalogImportFailedEncoded.detection?|2.signals[]|3.issuer: "resource_metadata" | "origin"
+CatalogImportFailedEncoded.detection?|2.signals[]|3.registration?: "client_id_metadata_document" | "dynamic" | "manual"
+CatalogImportFailedEncoded.detection?|2.signals[]|3.result: "found" | "missing" | "invalid" | "blocked" | "unavailable" | "unsupported"
+CatalogImportFailedEncoded.detection?|2.signals[]|3.status?: integer (minimum -9007199254740991, maximum 9007199254740991)
+CatalogImportFailedEncoded.detection?|2.signals[]|3: closed object
+CatalogImportFailedEncoded.detection?|2: closed object
+CatalogImportFailedEncoded.detection?|3._tag: "CredentialsRequired"
+CatalogImportFailedEncoded.detection?|3.scheme: "bearer" | "basic" | "other" | "unspecified"
+CatalogImportFailedEncoded.detection?|3.signals: Array<closed object | closed object | closed object>
+CatalogImportFailedEncoded.detection?|3.signals[]: closed object | closed object | closed object
+CatalogImportFailedEncoded.detection?|3.signals[]|1._tag: "McpRequest"
+CatalogImportFailedEncoded.detection?|3.signals[]|1.answer: "result" | "error" | "none"
+CatalogImportFailedEncoded.detection?|3.signals[]|1.challenge?.resourceMetadata: boolean
+CatalogImportFailedEncoded.detection?|3.signals[]|1.challenge?.scheme: "bearer" | "basic" | "other"
+CatalogImportFailedEncoded.detection?|3.signals[]|1.challenge?.scope: boolean
+CatalogImportFailedEncoded.detection?|3.signals[]|1.challenge?: closed object
+CatalogImportFailedEncoded.detection?|3.signals[]|1.media: "json" | "event-stream" | "html" | "text" | "other" | "none"
+CatalogImportFailedEncoded.detection?|3.signals[]|1.method: "initialize" | "tools/list"
+CatalogImportFailedEncoded.detection?|3.signals[]|1.status: integer (minimum -9007199254740991, maximum 9007199254740991)
+CatalogImportFailedEncoded.detection?|3.signals[]|1: closed object
+CatalogImportFailedEncoded.detection?|3.signals[]|2._tag: "ResourceMetadata"
+CatalogImportFailedEncoded.detection?|3.signals[]|2.location: "challenge" | "path" | "root"
+CatalogImportFailedEncoded.detection?|3.signals[]|2.result: "found" | "missing" | "invalid" | "mismatch" | "blocked" | "unavailable"
+CatalogImportFailedEncoded.detection?|3.signals[]|2.status?: integer (minimum -9007199254740991, maximum 9007199254740991)
+CatalogImportFailedEncoded.detection?|3.signals[]|2: closed object
+CatalogImportFailedEncoded.detection?|3.signals[]|3._tag: "AuthorizationServerMetadata"
+CatalogImportFailedEncoded.detection?|3.signals[]|3.document?: "oauth" | "openid"
+CatalogImportFailedEncoded.detection?|3.signals[]|3.issuer: "resource_metadata" | "origin"
+CatalogImportFailedEncoded.detection?|3.signals[]|3.registration?: "client_id_metadata_document" | "dynamic" | "manual"
+CatalogImportFailedEncoded.detection?|3.signals[]|3.result: "found" | "missing" | "invalid" | "blocked" | "unavailable" | "unsupported"
+CatalogImportFailedEncoded.detection?|3.signals[]|3.status?: integer (minimum -9007199254740991, maximum 9007199254740991)
+CatalogImportFailedEncoded.detection?|3.signals[]|3: closed object
+CatalogImportFailedEncoded.detection?|3: closed object
+CatalogImportFailedEncoded.detection?|4._tag: "Undetermined"
+CatalogImportFailedEncoded.detection?|4.reason: "unavailable" | "unreachable" | "timeout" | "redirected" | "refused" | "not_mcp" | "initialize_error" | "tools_error" | "oauth_unusable"
+CatalogImportFailedEncoded.detection?|4.signals: Array<closed object | closed object | closed object>
+CatalogImportFailedEncoded.detection?|4.signals[]: closed object | closed object | closed object
+CatalogImportFailedEncoded.detection?|4.signals[]|1._tag: "McpRequest"
+CatalogImportFailedEncoded.detection?|4.signals[]|1.answer: "result" | "error" | "none"
+CatalogImportFailedEncoded.detection?|4.signals[]|1.challenge?.resourceMetadata: boolean
+CatalogImportFailedEncoded.detection?|4.signals[]|1.challenge?.scheme: "bearer" | "basic" | "other"
+CatalogImportFailedEncoded.detection?|4.signals[]|1.challenge?.scope: boolean
+CatalogImportFailedEncoded.detection?|4.signals[]|1.challenge?: closed object
+CatalogImportFailedEncoded.detection?|4.signals[]|1.media: "json" | "event-stream" | "html" | "text" | "other" | "none"
+CatalogImportFailedEncoded.detection?|4.signals[]|1.method: "initialize" | "tools/list"
+CatalogImportFailedEncoded.detection?|4.signals[]|1.status: integer (minimum -9007199254740991, maximum 9007199254740991)
+CatalogImportFailedEncoded.detection?|4.signals[]|1: closed object
+CatalogImportFailedEncoded.detection?|4.signals[]|2._tag: "ResourceMetadata"
+CatalogImportFailedEncoded.detection?|4.signals[]|2.location: "challenge" | "path" | "root"
+CatalogImportFailedEncoded.detection?|4.signals[]|2.result: "found" | "missing" | "invalid" | "mismatch" | "blocked" | "unavailable"
+CatalogImportFailedEncoded.detection?|4.signals[]|2.status?: integer (minimum -9007199254740991, maximum 9007199254740991)
+CatalogImportFailedEncoded.detection?|4.signals[]|2: closed object
+CatalogImportFailedEncoded.detection?|4.signals[]|3._tag: "AuthorizationServerMetadata"
+CatalogImportFailedEncoded.detection?|4.signals[]|3.document?: "oauth" | "openid"
+CatalogImportFailedEncoded.detection?|4.signals[]|3.issuer: "resource_metadata" | "origin"
+CatalogImportFailedEncoded.detection?|4.signals[]|3.registration?: "client_id_metadata_document" | "dynamic" | "manual"
+CatalogImportFailedEncoded.detection?|4.signals[]|3.result: "found" | "missing" | "invalid" | "blocked" | "unavailable" | "unsupported"
+CatalogImportFailedEncoded.detection?|4.signals[]|3.status?: integer (minimum -9007199254740991, maximum 9007199254740991)
+CatalogImportFailedEncoded.detection?|4.signals[]|3: closed object
+CatalogImportFailedEncoded.detection?|4: closed object
+CatalogImportFailedEncoded.message?: string
+CatalogImportFailedEncoded.reason: string
+CatalogImportFailedEncoded.recovery?.action: string (minLength 1)
+CatalogImportFailedEncoded.recovery?.instructions: string (minLength 1)
+CatalogImportFailedEncoded.recovery?: closed object
+CatalogImportFailedEncoded: closed object
+CatalogUnavailableEncoded description: This Executor server could not read its app catalog feed just now, so this request to list or add Executor’s official apps did not complete. Nothing was added, and the apps still exist. Try again shortly; if it still fails, add the app from its MCP server URL or build it. If it keeps failing on Executor Cloud, contact Executor support; on a self-hosted or local server, whoever runs it should check its EXECUTOR_CATALOG_URL setting, its outbound internet access, and that the feed returns valid catalog data.
+CatalogUnavailableEncoded._tag: "CatalogUnavailable"
+CatalogUnavailableEncoded.message: string
+CatalogUnavailableEncoded: closed object
+ConnectedAgentNotFoundEncoded description: This agent is no longer connected.
+ConnectedAgentNotFoundEncoded._tag: "ConnectedAgentNotFound"
+ConnectedAgentNotFoundEncoded.agent: string (minLength 1)
+ConnectedAgentNotFoundEncoded.message: string
+ConnectedAgentNotFoundEncoded: closed object
+ConnectionAccessInvalidEncoded._tag: "ConnectionAccessInvalid"
+ConnectionAccessInvalidEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ConnectionAccessInvalidEncoded.app: string (pattern "^app_[\\s\\S]+$")
+ConnectionAccessInvalidEncoded.message: string
+ConnectionAccessInvalidEncoded.reason: "app" | "account" | "target"
+ConnectionAccessInvalidEncoded: closed object
+ConnectionIdTakenEncoded._tag: "ConnectionIdTaken"
+ConnectionIdTakenEncoded.connection: string (pattern "^[A-Za-z0-9_-]{1,64}$")
+ConnectionIdTakenEncoded.message: string
+ConnectionIdTakenEncoded: closed object
+ConnectionNotFoundEncoded._tag: "ConnectionNotFound"
+ConnectionNotFoundEncoded.connection: string (pattern "^[A-Za-z0-9_-]{1,64}$")
+ConnectionNotFoundEncoded.message: string
+ConnectionNotFoundEncoded: closed object
+CredentialsErrorEncoded._tag: "CredentialsError"
+CredentialsErrorEncoded.mayHaveWritten?: true | null
+CredentialsErrorEncoded.message: string
+CredentialsErrorEncoded.recovery.action: string
+CredentialsErrorEncoded.recovery.instructions: string
+CredentialsErrorEncoded.recovery: closed object
+CredentialsErrorEncoded: closed object
+CredentialsErrorWithReference._tag: "CredentialsError"
+CredentialsErrorWithReference.mayHaveWritten?: true | null
+CredentialsErrorWithReference.message: string
+CredentialsErrorWithReference.recovery.action: string
+CredentialsErrorWithReference.recovery.instructions: string
+CredentialsErrorWithReference.recovery: closed object
+CredentialsErrorWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+CredentialsErrorWithReference: closed object
+DeclaredAccounts.declared: Array<closed object>
+DeclaredAccounts.declared[].definition.auth.*: closed object | closed object | closed object | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|1.fields: object
+DeclaredAccounts.declared[].definition.auth.*|1.guide?: string
+DeclaredAccounts.declared[].definition.auth.*|1.label: string
+DeclaredAccounts.declared[].definition.auth.*|1.plain?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|1.raw?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|1.request?: Array<closed object | closed object>
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]: closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|1.in: "header"
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|1.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|1.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|1.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|1.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|1.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|1.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|1: closed object
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|2.in: "query"
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|2.name: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|2.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|2.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|2.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|2.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|2.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|2.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|1.request?[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|1.type: "secrets"
+DeclaredAccounts.declared[].definition.auth.*|1: closed object
+DeclaredAccounts.declared[].definition.auth.*|2.authorizationParams?: Record<string, string>
+DeclaredAccounts.declared[].definition.auth.*|2.authorizationServerMetadataUrl?: string
+DeclaredAccounts.declared[].definition.auth.*|2.authorizationUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|2.clientGuide?: string
+DeclaredAccounts.declared[].definition.auth.*|2.discover: string
+DeclaredAccounts.declared[].definition.auth.*|2.grant?: "authorization_code"
+DeclaredAccounts.declared[].definition.auth.*|2.plain?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|2.raw?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|2.request?: Array<closed object | closed object>
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]: closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|1.in: "header"
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|1.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|1.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|1.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|1.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|1.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|1.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|1: closed object
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|2.in: "query"
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|2.name: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|2.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|2.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|2.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|2.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|2.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|2.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|2.request?[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|2.resource?: string | null
+DeclaredAccounts.declared[].definition.auth.*|2.response: object
+DeclaredAccounts.declared[].definition.auth.*|2.revocationUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|2.scopeSeparator?: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|2.scopes?: Array<string>
+DeclaredAccounts.declared[].definition.auth.*|2.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+DeclaredAccounts.declared[].definition.auth.*|2.tokenRequestFormat?: "form" | "json"
+DeclaredAccounts.declared[].definition.auth.*|2.tokenResponse?.path: string
+DeclaredAccounts.declared[].definition.auth.*|2.tokenResponse?: closed object
+DeclaredAccounts.declared[].definition.auth.*|2.tokenUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|2.type: "oauth2"
+DeclaredAccounts.declared[].definition.auth.*|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|3.authorizationParams?: Record<string, string>
+DeclaredAccounts.declared[].definition.auth.*|3.authorizationServerMetadataUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|3.authorizationUrl: string
+DeclaredAccounts.declared[].definition.auth.*|3.clientGuide?: string
+DeclaredAccounts.declared[].definition.auth.*|3.discover?: schema
+DeclaredAccounts.declared[].definition.auth.*|3.grant?: "authorization_code"
+DeclaredAccounts.declared[].definition.auth.*|3.issuer?: string
+DeclaredAccounts.declared[].definition.auth.*|3.pkce?: false
+DeclaredAccounts.declared[].definition.auth.*|3.plain?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|3.raw?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|3.request?: Array<closed object | closed object>
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]: closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|1.in: "header"
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|1.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|1.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|1.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|1.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|1.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|1.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|1: closed object
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|2.in: "query"
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|2.name: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|2.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|2.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|2.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|2.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|2.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|2.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|3.request?[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|3.resource?: string | null
+DeclaredAccounts.declared[].definition.auth.*|3.response: object
+DeclaredAccounts.declared[].definition.auth.*|3.revocationUrl?: string
+DeclaredAccounts.declared[].definition.auth.*|3.scopeSeparator?: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|3.scopes: Array<string>
+DeclaredAccounts.declared[].definition.auth.*|3.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+DeclaredAccounts.declared[].definition.auth.*|3.tokenRequestFormat?: "form" | "json"
+DeclaredAccounts.declared[].definition.auth.*|3.tokenResponse?.path: string
+DeclaredAccounts.declared[].definition.auth.*|3.tokenResponse?: closed object
+DeclaredAccounts.declared[].definition.auth.*|3.tokenUrl: string
+DeclaredAccounts.declared[].definition.auth.*|3.type: "oauth2"
+DeclaredAccounts.declared[].definition.auth.*|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|4.authorizationServerMetadataUrl?: string
+DeclaredAccounts.declared[].definition.auth.*|4.authorizationUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|4.clientGuide?: string
+DeclaredAccounts.declared[].definition.auth.*|4.discover: string
+DeclaredAccounts.declared[].definition.auth.*|4.grant: "client_credentials"
+DeclaredAccounts.declared[].definition.auth.*|4.plain?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|4.raw?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|4.request?: Array<closed object | closed object>
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]: closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|1.in: "header"
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|1.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|1.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|1.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|1.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|1.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|1.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|1: closed object
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|2.in: "query"
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|2.name: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|2.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|2.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|2.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|2.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|2.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|2.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|4.request?[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|4.resource?: string | null
+DeclaredAccounts.declared[].definition.auth.*|4.response: object
+DeclaredAccounts.declared[].definition.auth.*|4.revocationUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|4.scopeSeparator?: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|4.scopes?: Array<string>
+DeclaredAccounts.declared[].definition.auth.*|4.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+DeclaredAccounts.declared[].definition.auth.*|4.tokenRequestFormat?: "form" | "json"
+DeclaredAccounts.declared[].definition.auth.*|4.tokenUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|4.type: "oauth2"
+DeclaredAccounts.declared[].definition.auth.*|4: closed object
+DeclaredAccounts.declared[].definition.auth.*|5.authorizationServerMetadataUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|5.authorizationUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|5.clientGuide?: string
+DeclaredAccounts.declared[].definition.auth.*|5.discover?: schema
+DeclaredAccounts.declared[].definition.auth.*|5.grant: "client_credentials"
+DeclaredAccounts.declared[].definition.auth.*|5.plain?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|5.raw?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|5.request?: Array<closed object | closed object>
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]: closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|1.in: "header"
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|1.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|1.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|1.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|1.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|1.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|1.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|1: closed object
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|2.in: "query"
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|2.name: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|2.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|2.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|2.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|2.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|2.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|2.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|5.request?[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|5.resource?: string | null
+DeclaredAccounts.declared[].definition.auth.*|5.response: object
+DeclaredAccounts.declared[].definition.auth.*|5.revocationUrl?: string
+DeclaredAccounts.declared[].definition.auth.*|5.scopeSeparator?: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|5.scopes: Array<string>
+DeclaredAccounts.declared[].definition.auth.*|5.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+DeclaredAccounts.declared[].definition.auth.*|5.tokenRequestFormat?: "form" | "json"
+DeclaredAccounts.declared[].definition.auth.*|5.tokenUrl: string
+DeclaredAccounts.declared[].definition.auth.*|5.type: "oauth2"
+DeclaredAccounts.declared[].definition.auth.*|5: closed object
+DeclaredAccounts.declared[].definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+DeclaredAccounts.declared[].definition.hosts?: Array<string | string>
+DeclaredAccounts.declared[].definition.name: string (minLength 1)
+DeclaredAccounts.declared[].definition: closed object
+DeclaredAccounts.declared[].name: string (minLength 1)
+DeclaredAccounts.declared[].profile: boolean
+DeclaredAccounts.declared[].provider: string (pattern "^prv_[\\s\\S]+$")
+DeclaredAccounts.declared[].scope: "app" | "user"
+DeclaredAccounts.declared[]: closed object
+DeclaredAccounts.url: string | null
+DeclaredAccounts: closed object
+DeployLimitReachedEncoded description: This organisation has deployed as often this hour as this Executor allows. Deploy again after retryAfterSeconds.
+DeployLimitReachedEncoded._tag: "DeployLimitReached"
+DeployLimitReachedEncoded.message: string
+DeployLimitReachedEncoded.owner: string (minLength 1)
+DeployLimitReachedEncoded.retryAfterSeconds: number | "Infinity" | "-Infinity" | "NaN"
+DeployLimitReachedEncoded: closed object
+ExecutorKeyRefusedEncoded._tag: "ExecutorKeyRefused"
+ExecutorKeyRefusedEncoded.message: string
+ExecutorKeyRefusedEncoded.reason: "organization" | "unreachable" | "token"
+ExecutorKeyRefusedEncoded.recovery.action: string
+ExecutorKeyRefusedEncoded.recovery.instructions: string
+ExecutorKeyRefusedEncoded.recovery: closed object
+ExecutorKeyRefusedEncoded: closed object
+FeedbackDisabledEncoded._tag: "FeedbackDisabled"
+FeedbackDisabledEncoded.message: "Feedback is disabled on this instance."
+FeedbackDisabledEncoded: closed object
+FeedbackUnavailableEncoded description: Executor could not confirm that the feedback was received. Try again later.
+FeedbackUnavailableEncoded._tag: "FeedbackUnavailable"
+FeedbackUnavailableEncoded.message: string
+FeedbackUnavailableEncoded: closed object
+ForbiddenEncoded description: This request did not meet Executor’s access checks. Open Executor directly in your browser and try again. If it still fails, copy the fix prompt into your agent to investigate.
+ForbiddenEncoded._tag: "Forbidden"
+ForbiddenEncoded.message: string
+ForbiddenEncoded.recovery.action: string
+ForbiddenEncoded.recovery.instructions: string
+ForbiddenEncoded.recovery: closed object
+ForbiddenEncoded: closed object
+ForbiddenWithReference description: This request did not meet Executor’s access checks. Open Executor directly in your browser and try again. If it still fails, copy the fix prompt into your agent to investigate.
+ForbiddenWithReference._tag: "Forbidden"
+ForbiddenWithReference.message: string
+ForbiddenWithReference.recovery.action: string
+ForbiddenWithReference.recovery.instructions: string
+ForbiddenWithReference.recovery: closed object
+ForbiddenWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+ForbiddenWithReference: closed object
+FrameworkVersionMismatchEncoded._tag: "FrameworkVersionMismatch"
+FrameworkVersionMismatchEncoded.message: string
+FrameworkVersionMismatchEncoded.served.digest: string
+FrameworkVersionMismatchEncoded.served.version: string
+FrameworkVersionMismatchEncoded.served: closed object
+FrameworkVersionMismatchEncoded: closed object
+FullListingNameRequiredEncoded._tag: "FullListingNameRequired"
+FullListingNameRequiredEncoded.fullName: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+FullListingNameRequiredEncoded.message: string
+FullListingNameRequiredEncoded.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+FullListingNameRequiredEncoded.recovery.action: string
+FullListingNameRequiredEncoded.recovery.instructions: string
+FullListingNameRequiredEncoded.recovery: closed object
+FullListingNameRequiredEncoded: closed object
+GroupConflictEncoded._tag: "GroupConflict"
+GroupConflictEncoded.message: string
+GroupConflictEncoded.reason: "changed" | "name_taken" | "members_changed"
+GroupConflictEncoded: closed object
+GroupNotFoundEncoded description: This group does not exist, or you are not a member of it.
+GroupNotFoundEncoded._tag: "GroupNotFound"
+GroupNotFoundEncoded.message: string
+GroupNotFoundEncoded: closed object
+GroupsUnavailableEncoded description: Executor could not read or save groups. Try again.
+GroupsUnavailableEncoded._tag: "GroupsUnavailable"
+GroupsUnavailableEncoded.message: string
+GroupsUnavailableEncoded: closed object
+InputInvalidEncoded._tag: "InputInvalid"
+InputInvalidEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+InputInvalidEncoded.app: string (pattern "^app_[\\s\\S]+$")
+InputInvalidEncoded.mayHaveWritten?: true | null
+InputInvalidEncoded.message: string
+InputInvalidEncoded.problems: Array<string>
+InputInvalidEncoded.tool: string (minLength 1)
+InputInvalidEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
+InputInvalidEncoded: closed object
+InputInvalidWithReference._tag: "InputInvalid"
+InputInvalidWithReference.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+InputInvalidWithReference.app: string (pattern "^app_[\\s\\S]+$")
+InputInvalidWithReference.mayHaveWritten?: true | null
+InputInvalidWithReference.message: string
+InputInvalidWithReference.problems: Array<string>
+InputInvalidWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+InputInvalidWithReference.tool: string (minLength 1)
+InputInvalidWithReference.version: string (pattern "^dpl_[\\s\\S]+$")
+InputInvalidWithReference: closed object
+MarkdownUnavailableEncoded description: Executor could not check the setup help for the raw HTML, images and links it refuses. It never saves help unchecked, so nothing changed. Try again in a moment.
+MarkdownUnavailableEncoded._tag: "MarkdownUnavailable"
+MarkdownUnavailableEncoded.message: string
+MarkdownUnavailableEncoded.recovery.action: string
+MarkdownUnavailableEncoded.recovery.instructions: string
+MarkdownUnavailableEncoded.recovery: closed object
+MarkdownUnavailableEncoded: closed object
+NewFormatAppAccountsEncoded description: The app is built with apps 2 or later: it declares its accounts in its code, and they are linked on the app's Accounts page, not through today's account requirements. Open the app's Accounts page and link the account there.
+NewFormatAppAccountsEncoded._tag: "NewFormatAppAccounts"
+NewFormatAppAccountsEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+NewFormatAppAccountsEncoded.app: string (pattern "^app_[\\s\\S]+$")
+NewFormatAppAccountsEncoded.message: string
+NewFormatAppAccountsEncoded.recovery.action: string
+NewFormatAppAccountsEncoded.recovery.instructions: string
+NewFormatAppAccountsEncoded.recovery: closed object
+NewFormatAppAccountsEncoded: closed object
+NewFormatAppsOffEncoded description: New-format apps are switched off on this Executor, and this app was deployed while they were on. An administrator turns them on with EXECUTOR_APPS_PLATFORM=true; delete it then.
+NewFormatAppsOffEncoded._tag: "NewFormatAppsOff"
+NewFormatAppsOffEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+NewFormatAppsOffEncoded.app: string (pattern "^app_[\\s\\S]+$")
+NewFormatAppsOffEncoded.message: string
+NewFormatAppsOffEncoded: closed object
+OAuthClientExistsEncoded description: Another OAuth client for this service has this client ID and secret, now or before its details were edited. Use the existing client, or enter the details of a different client.
+OAuthClientExistsEncoded._tag: "OAuthClientExists"
+OAuthClientExistsEncoded.client: string (minLength 1)
+OAuthClientExistsEncoded.message: string
+OAuthClientExistsEncoded.recovery.action: string
+OAuthClientExistsEncoded.recovery.instructions: string
+OAuthClientExistsEncoded.recovery: closed object
+OAuthClientExistsEncoded: closed object
+OAuthClientNotEditableEncoded description: This client was created automatically, so it keeps the registration the service issued. Register a client from the service’s developer settings to use other details.
+OAuthClientNotEditableEncoded._tag: "OAuthClientNotEditable"
+OAuthClientNotEditableEncoded.client: string (minLength 1)
+OAuthClientNotEditableEncoded.message: string
+OAuthClientNotEditableEncoded.recovery.action: string
+OAuthClientNotEditableEncoded.recovery.instructions: string
+OAuthClientNotEditableEncoded.recovery: closed object
+OAuthClientNotEditableEncoded: closed object
+OAuthClientNotFoundEncoded description: This OAuth client is not available for this service. Choose another OAuth client, or ask an administrator to register one.
+OAuthClientNotFoundEncoded._tag: "OAuthClientNotFound"
+OAuthClientNotFoundEncoded.client?: string (minLength 1) | null
+OAuthClientNotFoundEncoded.clientIssuer?: string | null
+OAuthClientNotFoundEncoded.message: string
+OAuthClientNotFoundEncoded.recovery.action: string
+OAuthClientNotFoundEncoded.recovery.instructions: string
+OAuthClientNotFoundEncoded.recovery: closed object
+OAuthClientNotFoundEncoded.serviceIssuer?: string | null
+OAuthClientNotFoundEncoded: closed object
+OAuthClientUnavailableEncoded._tag: "OAuthClientUnavailable"
+OAuthClientUnavailableEncoded.message: string
+OAuthClientUnavailableEncoded.method: string (minLength 1)
+OAuthClientUnavailableEncoded.provider: string (pattern "^prv_[\\s\\S]+$")
+OAuthClientUnavailableEncoded: closed object
+OAuthClientsUnsupportedEncoded description: None of this service’s sign-in methods uses an OAuth client that can be shared. Connect accounts for this service directly from its app.
+OAuthClientsUnsupportedEncoded._tag: "OAuthClientsUnsupported"
+OAuthClientsUnsupportedEncoded.message: string
+OAuthClientsUnsupportedEncoded.provider: string (pattern "^prv_[\\s\\S]+$")
+OAuthClientsUnsupportedEncoded.recovery.action: string
+OAuthClientsUnsupportedEncoded.recovery.instructions: string
+OAuthClientsUnsupportedEncoded.recovery: closed object
+OAuthClientsUnsupportedEncoded: closed object
+OAuthCompletionFailedEncoded._tag: "OAuthCompletionFailed"
+OAuthCompletionFailedEncoded.cause?: closed object | null
+OAuthCompletionFailedEncoded.cause?|1.field?: "client_id" | "client_secret" | "client_secret_expires_at" | "access_token" | "token_type" | "expires_in" | "refresh_token" | "id_token" | "issuer" | "authorization_endpoint" | "token_endpoint" | "code_challenge_methods_supported" | "jwt_alg" | "scope" | null
+OAuthCompletionFailedEncoded.cause?|1.providerError?: "invalid_grant" | "invalid_client" | "invalid_request" | "invalid_scope" | "unauthorized_client" | "unsupported_grant_type" | "invalid_redirect_uri" | "invalid_client_metadata" | "access_denied" | "unsupported_response_type" | "server_error" | "temporarily_unavailable" | null
+OAuthCompletionFailedEncoded.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "refresh"
+OAuthCompletionFailedEncoded.cause?|1.status?: integer (minimum -9007199254740991, maximum 9007199254740991) | null
+OAuthCompletionFailedEncoded.cause?|1: closed object
+OAuthCompletionFailedEncoded.message: string
+OAuthCompletionFailedEncoded.reason: "callback_malformed" | "sign_in_not_found" | "sign_in_replaced" | "redirect_mismatch" | "sign_in_expired" | "sign_in_used" | "account_unavailable" | "client_unavailable" | "issuer_mismatch" | "denied" | "invalid_scope" | "invalid_client" | "authorization_rejected" | "authorization_code_rejected" | "registered_client_rejected" | "registered_client_incompatible" | "exchange_failed" | "resource_rejected" | "destination_blocked" | "service_unavailable" | "rate_limited" | "incompatible_response" | "unsupported" | "oauth_unavailable" | "scope_exceeded"
+OAuthCompletionFailedEncoded.recovery.action: string
+OAuthCompletionFailedEncoded.recovery.instructions: string
+OAuthCompletionFailedEncoded.recovery: closed object
+OAuthCompletionFailedEncoded.resource?: closed object | closed object | null
+OAuthCompletionFailedEncoded.resource?|1.source: "declared" | "metadata" | "operator"
+OAuthCompletionFailedEncoded.resource?|1.value: string
+OAuthCompletionFailedEncoded.resource?|1: closed object
+OAuthCompletionFailedEncoded.resource?|2.source: "declared" | "operator" | "inferred_scope_audience" | "none"
+OAuthCompletionFailedEncoded.resource?|2.value: null
+OAuthCompletionFailedEncoded.resource?|2: closed object
+OAuthCompletionFailedEncoded.retryAfter?: string | null
+OAuthCompletionFailedEncoded.serviceError?: closed object | closed object | null
+OAuthCompletionFailedEncoded.serviceError?|1.description?: string (minLength 1, maxLength 500) | null
+OAuthCompletionFailedEncoded.serviceError?|1.error: string (minLength 1, maxLength 128)
+OAuthCompletionFailedEncoded.serviceError?|1: closed object
+OAuthCompletionFailedEncoded.serviceError?|2.body: string (minLength 1, maxLength 500)
+OAuthCompletionFailedEncoded.serviceError?|2: closed object
+OAuthCompletionFailedEncoded: closed object
+OAuthReconnectRequiredEncoded._tag: "OAuthReconnectRequired"
+OAuthReconnectRequiredEncoded.account: string (pattern "^acc_", minLength 3)
+OAuthReconnectRequiredEncoded.appRequirement?: string | null
+OAuthReconnectRequiredEncoded.cause?: closed object | null
+OAuthReconnectRequiredEncoded.cause?|1.field?: "client_id" | "client_secret" | "client_secret_expires_at" | "access_token" | "token_type" | "expires_in" | "refresh_token" | "id_token" | "issuer" | "authorization_endpoint" | "token_endpoint" | "code_challenge_methods_supported" | "jwt_alg" | "scope" | null
+OAuthReconnectRequiredEncoded.cause?|1.providerError?: "invalid_grant" | "invalid_client" | "invalid_request" | "invalid_scope" | "unauthorized_client" | "unsupported_grant_type" | "invalid_redirect_uri" | "invalid_client_metadata" | "access_denied" | "unsupported_response_type" | "server_error" | "temporarily_unavailable" | null
+OAuthReconnectRequiredEncoded.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "refresh"
+OAuthReconnectRequiredEncoded.cause?|1.status?: integer (minimum -9007199254740991, maximum 9007199254740991) | null
+OAuthReconnectRequiredEncoded.cause?|1: closed object
+OAuthReconnectRequiredEncoded.message: string
+OAuthReconnectRequiredEncoded.reason?: "renewal_interrupted" | "scope_exceeded" | null
+OAuthReconnectRequiredEncoded.recovery.action: string
+OAuthReconnectRequiredEncoded.recovery.instructions: string
+OAuthReconnectRequiredEncoded.recovery: closed object
+OAuthReconnectRequiredEncoded: closed object
+OAuthReconnectRequiredWithReference._tag: "OAuthReconnectRequired"
+OAuthReconnectRequiredWithReference.account: string (pattern "^acc_", minLength 3)
+OAuthReconnectRequiredWithReference.appRequirement?: string | null
+OAuthReconnectRequiredWithReference.cause?: closed object | null
+OAuthReconnectRequiredWithReference.cause?|1.field?: "client_id" | "client_secret" | "client_secret_expires_at" | "access_token" | "token_type" | "expires_in" | "refresh_token" | "id_token" | "issuer" | "authorization_endpoint" | "token_endpoint" | "code_challenge_methods_supported" | "jwt_alg" | "scope" | null
+OAuthReconnectRequiredWithReference.cause?|1.providerError?: "invalid_grant" | "invalid_client" | "invalid_request" | "invalid_scope" | "unauthorized_client" | "unsupported_grant_type" | "invalid_redirect_uri" | "invalid_client_metadata" | "access_denied" | "unsupported_response_type" | "server_error" | "temporarily_unavailable" | null
+OAuthReconnectRequiredWithReference.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "refresh"
+OAuthReconnectRequiredWithReference.cause?|1.status?: integer (minimum -9007199254740991, maximum 9007199254740991) | null
+OAuthReconnectRequiredWithReference.cause?|1: closed object
+OAuthReconnectRequiredWithReference.message: string
+OAuthReconnectRequiredWithReference.reason?: "renewal_interrupted" | "scope_exceeded" | null
+OAuthReconnectRequiredWithReference.recovery.action: string
+OAuthReconnectRequiredWithReference.recovery.instructions: string
+OAuthReconnectRequiredWithReference.recovery: closed object
+OAuthReconnectRequiredWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+OAuthReconnectRequiredWithReference: closed object
+OAuthRenewalFailedEncoded._tag: "OAuthRenewalFailed"
+OAuthRenewalFailedEncoded.account: string (pattern "^acc_", minLength 3)
+OAuthRenewalFailedEncoded.cause?: closed object | null
+OAuthRenewalFailedEncoded.cause?|1.field?: "client_id" | "client_secret" | "client_secret_expires_at" | "access_token" | "token_type" | "expires_in" | "refresh_token" | "id_token" | "issuer" | "authorization_endpoint" | "token_endpoint" | "code_challenge_methods_supported" | "jwt_alg" | "scope" | null
+OAuthRenewalFailedEncoded.cause?|1.providerError?: "invalid_grant" | "invalid_client" | "invalid_request" | "invalid_scope" | "unauthorized_client" | "unsupported_grant_type" | "invalid_redirect_uri" | "invalid_client_metadata" | "access_denied" | "unsupported_response_type" | "server_error" | "temporarily_unavailable" | null
+OAuthRenewalFailedEncoded.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "refresh"
+OAuthRenewalFailedEncoded.cause?|1.status?: integer (minimum -9007199254740991, maximum 9007199254740991) | null
+OAuthRenewalFailedEncoded.cause?|1: closed object
+OAuthRenewalFailedEncoded.message: string
+OAuthRenewalFailedEncoded.reason: "service_unavailable" | "rate_limited" | "incompatible_response" | "client_rejected" | "renewal_rejected"
+OAuthRenewalFailedEncoded.recovery.action: string
+OAuthRenewalFailedEncoded.recovery.instructions: string
+OAuthRenewalFailedEncoded.recovery: closed object
+OAuthRenewalFailedEncoded.retryAfter?: string | null
+OAuthRenewalFailedEncoded: closed object
+OAuthRenewalFailedWithReference._tag: "OAuthRenewalFailed"
+OAuthRenewalFailedWithReference.account: string (pattern "^acc_", minLength 3)
+OAuthRenewalFailedWithReference.cause?: closed object | null
+OAuthRenewalFailedWithReference.cause?|1.field?: "client_id" | "client_secret" | "client_secret_expires_at" | "access_token" | "token_type" | "expires_in" | "refresh_token" | "id_token" | "issuer" | "authorization_endpoint" | "token_endpoint" | "code_challenge_methods_supported" | "jwt_alg" | "scope" | null
+OAuthRenewalFailedWithReference.cause?|1.providerError?: "invalid_grant" | "invalid_client" | "invalid_request" | "invalid_scope" | "unauthorized_client" | "unsupported_grant_type" | "invalid_redirect_uri" | "invalid_client_metadata" | "access_denied" | "unsupported_response_type" | "server_error" | "temporarily_unavailable" | null
+OAuthRenewalFailedWithReference.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "refresh"
+OAuthRenewalFailedWithReference.cause?|1.status?: integer (minimum -9007199254740991, maximum 9007199254740991) | null
+OAuthRenewalFailedWithReference.cause?|1: closed object
+OAuthRenewalFailedWithReference.message: string
+OAuthRenewalFailedWithReference.reason: "service_unavailable" | "rate_limited" | "incompatible_response" | "client_rejected" | "renewal_rejected"
+OAuthRenewalFailedWithReference.recovery.action: string
+OAuthRenewalFailedWithReference.recovery.instructions: string
+OAuthRenewalFailedWithReference.recovery: closed object
+OAuthRenewalFailedWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+OAuthRenewalFailedWithReference.retryAfter?: string | null
+OAuthRenewalFailedWithReference: closed object
+OAuthSetupFailedEncoded._tag: "OAuthSetupFailed"
+OAuthSetupFailedEncoded.callbackUrl?: string | null
+OAuthSetupFailedEncoded.cause?: closed object | null
+OAuthSetupFailedEncoded.cause?|1.field?: "client_id" | "client_secret" | "client_secret_expires_at" | "access_token" | "token_type" | "expires_in" | "refresh_token" | "id_token" | "issuer" | "authorization_endpoint" | "token_endpoint" | "code_challenge_methods_supported" | "jwt_alg" | "scope" | null
+OAuthSetupFailedEncoded.cause?|1.providerError?: "invalid_grant" | "invalid_client" | "invalid_request" | "invalid_scope" | "unauthorized_client" | "unsupported_grant_type" | "invalid_redirect_uri" | "invalid_client_metadata" | "access_denied" | "unsupported_response_type" | "server_error" | "temporarily_unavailable" | null
+OAuthSetupFailedEncoded.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "refresh"
+OAuthSetupFailedEncoded.cause?|1.status?: integer (minimum -9007199254740991, maximum 9007199254740991) | null
+OAuthSetupFailedEncoded.cause?|1: closed object
+OAuthSetupFailedEncoded.message: string
+OAuthSetupFailedEncoded.operatorScopes?: closed object | null
+OAuthSetupFailedEncoded.operatorScopes?|1.client: string (minLength 1)
+OAuthSetupFailedEncoded.operatorScopes?|1.instead: Array<closed object>
+OAuthSetupFailedEncoded.operatorScopes?|1.instead[].scope: string
+OAuthSetupFailedEncoded.operatorScopes?|1.instead[].scopes: [string, ...string] (minItems 1)
+OAuthSetupFailedEncoded.operatorScopes?|1.instead[]: closed object
+OAuthSetupFailedEncoded.operatorScopes?|1.scopes: [string, ...string] (minItems 1)
+OAuthSetupFailedEncoded.operatorScopes?|1: closed object
+OAuthSetupFailedEncoded.reason: "service_unavailable" | "rate_limited" | "discovery_missing" | "discovery_invalid" | "discovery_blocked" | "resource_mismatch" | "client_not_approved" | "client_registration_required" | "client_metadata_rejected" | "registration_rejected" | "incompatible_response" | "invalid_client" | "invalid_redirect" | "token_exchange" | "unsupported" | "operator_scope_refused"
+OAuthSetupFailedEncoded.recovery.action: string
+OAuthSetupFailedEncoded.recovery.instructions: string
+OAuthSetupFailedEncoded.recovery: closed object
+OAuthSetupFailedEncoded.retryAfter?: string | null
+OAuthSetupFailedEncoded.serviceError?: closed object | closed object | null
+OAuthSetupFailedEncoded.serviceError?|1.description?: string (minLength 1, maxLength 500) | null
+OAuthSetupFailedEncoded.serviceError?|1.error: string (minLength 1, maxLength 128)
+OAuthSetupFailedEncoded.serviceError?|1: closed object
+OAuthSetupFailedEncoded.serviceError?|2.body: string (minLength 1, maxLength 500)
+OAuthSetupFailedEncoded.serviceError?|2: closed object
+OAuthSetupFailedEncoded: closed object
+OrganizationForbiddenEncoded description: Your current membership or role does not allow this action in this organization. Check that you’re using the right account and organization. Copy the fix prompt into your agent to investigate the missing access.
+OrganizationForbiddenEncoded._tag: "OrganizationForbidden"
+OrganizationForbiddenEncoded.message: string
+OrganizationForbiddenEncoded.recovery.action: string
+OrganizationForbiddenEncoded.recovery.instructions: string
+OrganizationForbiddenEncoded.recovery: closed object
+OrganizationForbiddenEncoded: closed object
+OrganizationForbiddenWithReference description: Your current membership or role does not allow this action in this organization. Check that you’re using the right account and organization. Copy the fix prompt into your agent to investigate the missing access.
+OrganizationForbiddenWithReference._tag: "OrganizationForbidden"
+OrganizationForbiddenWithReference.message: string
+OrganizationForbiddenWithReference.recovery.action: string
+OrganizationForbiddenWithReference.recovery.instructions: string
+OrganizationForbiddenWithReference.recovery: closed object
+OrganizationForbiddenWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+OrganizationForbiddenWithReference: closed object
+OrganizationIconInvalidEncoded description: The organization icon upload is not a supported image within the size limit.
+OrganizationIconInvalidEncoded._tag: "OrganizationIconInvalid"
+OrganizationIconInvalidEncoded.message: string
+OrganizationIconInvalidEncoded: closed object
+OrganizationIconNotFoundEncoded description: This organization has no uploaded icon.
+OrganizationIconNotFoundEncoded._tag: "OrganizationIconNotFound"
+OrganizationIconNotFoundEncoded.message: string
+OrganizationIconNotFoundEncoded: closed object
+OrganizationIconUnavailableEncoded description: Executor's image storage could not complete this request. Try again.
+OrganizationIconUnavailableEncoded._tag: "OrganizationIconUnavailable"
+OrganizationIconUnavailableEncoded.message: string
+OrganizationIconUnavailableEncoded: closed object
+ProviderNotFoundEncoded description: Executor could not find the requested service configuration. Close this form and reload the app. If the service is still missing, copy the fix prompt into your agent to repair its configuration.
+ProviderNotFoundEncoded._tag: "ProviderNotFound"
+ProviderNotFoundEncoded.message: string
+ProviderNotFoundEncoded.provider: string (pattern "^prv_[\\s\\S]+$")
+ProviderNotFoundEncoded.recovery.action: string
+ProviderNotFoundEncoded.recovery.instructions: string
+ProviderNotFoundEncoded.recovery: closed object
+ProviderNotFoundEncoded: closed object
+PublicationIssueEncoded._tag: "PublicationIssue"
+PublicationIssueEncoded.name: string | null
+PublicationIssueEncoded.reason: "missing-manifest" | "invalid-json" | "missing-name" | "unscoped-name" | "invalid-name" | "invalid-metadata" | "invalid-source" | "limit" | "forbidden-scope" | "name-taken"
+PublicationIssueEncoded: closed object
+RegistryErrorEncoded._tag: "RegistryError"
+RegistryErrorEncoded.message: string
+RegistryErrorEncoded.reason: "not-found" | "forbidden" | "conflict" | "changed" | "invalid-source" | "invalid-manifest" | "storage" | "network" | "status" | "invalid-response" | "limit" | "unsupported"
+RegistryErrorEncoded.status?: integer (minimum -9007199254740991, maximum 9007199254740991) | null
+RegistryErrorEncoded: closed object
+RequestInvalidEncoded._tag: "RequestInvalid"
+RequestInvalidEncoded.issues?: Array<closed object>
+RequestInvalidEncoded.issues?[].expected: string
+RequestInvalidEncoded.issues?[].path: string
+RequestInvalidEncoded.issues?[]: closed object
+RequestInvalidEncoded.message: string
+RequestInvalidEncoded.part?: "path" | "headers" | "query" | "body"
+RequestInvalidEncoded.recovery.action: string
+RequestInvalidEncoded.recovery.instructions: string
+RequestInvalidEncoded.recovery: closed object
+RequestInvalidEncoded: closed object
+RequestInvalidWithReference._tag: "RequestInvalid"
+RequestInvalidWithReference.issues?: Array<closed object>
+RequestInvalidWithReference.issues?[].expected: string
+RequestInvalidWithReference.issues?[].path: string
+RequestInvalidWithReference.issues?[]: closed object
+RequestInvalidWithReference.message: string
+RequestInvalidWithReference.part?: "path" | "headers" | "query" | "body"
+RequestInvalidWithReference.recovery.action: string
+RequestInvalidWithReference.recovery.instructions: string
+RequestInvalidWithReference.recovery: closed object
+RequestInvalidWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+RequestInvalidWithReference: closed object
+RequirementMismatchEncoded._tag: "RequirementMismatch"
+RequirementMismatchEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+RequirementMismatchEncoded.app: string (pattern "^app_[\\s\\S]+$")
+RequirementMismatchEncoded.message: string
+RequirementMismatchEncoded.reason: "requirement" | "provider"
+RequirementMismatchEncoded.recovery.action: string
+RequirementMismatchEncoded.recovery.instructions: string
+RequirementMismatchEncoded.recovery: closed object
+RequirementMismatchEncoded.requirement: string
+RequirementMismatchEncoded.scope: "app" | "user"
+RequirementMismatchEncoded: closed object
+ScheduleConflictEncoded description: The schedule changed or is already running. Read the schedule again before retrying.
+ScheduleConflictEncoded._tag: "ScheduleConflict"
+ScheduleConflictEncoded.message: string
+ScheduleConflictEncoded: closed object
+ScheduleInvalidEncoded description: The schedule's timing does not produce a valid future occurrence.
+ScheduleInvalidEncoded._tag: "ScheduleInvalid"
+ScheduleInvalidEncoded.message: string
+ScheduleInvalidEncoded: closed object
+ScheduleNotFoundEncoded description: The app's current version does not declare this schedule, or the schedule run is not waiting for approval.
+ScheduleNotFoundEncoded._tag: "ScheduleNotFound"
+ScheduleNotFoundEncoded.message: string
+ScheduleNotFoundEncoded: closed object
+SkillDefinitionInvalidEncoded._tag: "SkillDefinitionInvalid"
+SkillDefinitionInvalidEncoded.file: string (minLength 1)
+SkillDefinitionInvalidEncoded.message: string
+SkillDefinitionInvalidEncoded.reason: "files" | "directory" | "missing-document" | "frontmatter" | "metadata" | "name-mismatch"
+SkillDefinitionInvalidEncoded: closed object
+SkillRevisionChangedEncoded description: The app's skills changed since the requested revision. List the skills again and read the current revision.
+SkillRevisionChangedEncoded._tag: "SkillRevisionChanged"
+SkillRevisionChangedEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+SkillRevisionChangedEncoded.app: string (pattern "^app_[\\s\\S]+$")
+SkillRevisionChangedEncoded.current: string (pattern "^[a-f0-9]{64}$")
+SkillRevisionChangedEncoded.expected: string (pattern "^[a-f0-9]{64}$")
+SkillRevisionChangedEncoded.message: string
+SkillRevisionChangedEncoded: closed object
+SourceConflictEncoded._tag: "SourceError"
+SourceConflictEncoded.message: string
+SourceConflictEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceConflictEncoded: closed object
+SourceInvalidEncoded._tag: "SourceError"
+SourceInvalidEncoded.message: string
+SourceInvalidEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceInvalidEncoded: closed object
+SourceLimitEncoded._tag: "SourceError"
+SourceLimitEncoded.message: string
+SourceLimitEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceLimitEncoded: closed object
+SourceMissingEncoded._tag: "SourceError"
+SourceMissingEncoded.message: string
+SourceMissingEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceMissingEncoded: closed object
+SourcePathConflictEncoded._tag: "SourcePathConflict"
+SourcePathConflictEncoded.file: string
+SourcePathConflictEncoded.message: string
+SourcePathConflictEncoded.nested: string
+SourcePathConflictEncoded: closed object
+SourcePathNotUnicodeEncoded._tag: "SourcePathNotUnicode"
+SourcePathNotUnicodeEncoded.message: string
+SourcePathNotUnicodeEncoded.path: string
+SourcePathNotUnicodeEncoded: closed object
+SourceProtectedEncoded._tag: "SourceError"
+SourceProtectedEncoded.message: string
+SourceProtectedEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceProtectedEncoded: closed object
+SourceUnavailableEncoded._tag: "SourceError"
+SourceUnavailableEncoded.message: string
+SourceUnavailableEncoded.reason: "not-found" | "conflict" | "invalid-source" | "git" | "storage" | "limit" | "protected"
+SourceUnavailableEncoded: closed object
+StorageErrorEncoded._tag: "StorageError"
+StorageErrorEncoded.mayHaveWritten?: true | null
+StorageErrorEncoded.message: string
+StorageErrorEncoded.recovery.action: string
+StorageErrorEncoded.recovery.instructions: string
+StorageErrorEncoded.recovery: closed object
+StorageErrorEncoded: closed object
+StorageErrorWithReference._tag: "StorageError"
+StorageErrorWithReference.mayHaveWritten?: true | null
+StorageErrorWithReference.message: string
+StorageErrorWithReference.recovery.action: string
+StorageErrorWithReference.recovery.instructions: string
+StorageErrorWithReference.recovery: closed object
+StorageErrorWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+StorageErrorWithReference: closed object
+ToolApprovalRequiredEncoded._tag: "ToolApprovalRequired"
+ToolApprovalRequiredEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolApprovalRequiredEncoded.app: string (pattern "^app_[\\s\\S]+$")
+ToolApprovalRequiredEncoded.mayHaveWritten?: true | null
+ToolApprovalRequiredEncoded.message: string
+ToolApprovalRequiredEncoded.tool: string (minLength 1)
+ToolApprovalRequiredEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolApprovalRequiredEncoded: closed object
+ToolApprovalRequiredWithReference._tag: "ToolApprovalRequired"
+ToolApprovalRequiredWithReference.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolApprovalRequiredWithReference.app: string (pattern "^app_[\\s\\S]+$")
+ToolApprovalRequiredWithReference.mayHaveWritten?: true | null
+ToolApprovalRequiredWithReference.message: string
+ToolApprovalRequiredWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+ToolApprovalRequiredWithReference.tool: string (minLength 1)
+ToolApprovalRequiredWithReference.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolApprovalRequiredWithReference: closed object
+ToolBlockedEncoded._tag: "ToolBlocked"
+ToolBlockedEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolBlockedEncoded.app: string (pattern "^app_[\\s\\S]+$")
+ToolBlockedEncoded.mayHaveWritten?: true | null
+ToolBlockedEncoded.message: string
+ToolBlockedEncoded.recovery.action: string
+ToolBlockedEncoded.recovery.instructions: string
+ToolBlockedEncoded.recovery: closed object
+ToolBlockedEncoded.tool: string (minLength 1)
+ToolBlockedEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolBlockedEncoded: closed object
+ToolBlockedWithReference._tag: "ToolBlocked"
+ToolBlockedWithReference.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolBlockedWithReference.app: string (pattern "^app_[\\s\\S]+$")
+ToolBlockedWithReference.mayHaveWritten?: true | null
+ToolBlockedWithReference.message: string
+ToolBlockedWithReference.recovery.action: string
+ToolBlockedWithReference.recovery.instructions: string
+ToolBlockedWithReference.recovery: closed object
+ToolBlockedWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+ToolBlockedWithReference.tool: string (minLength 1)
+ToolBlockedWithReference.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolBlockedWithReference: closed object
+ToolCallFailedEncoded._tag: "ToolCallFailed"
+ToolCallFailedEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolCallFailedEncoded.app: string (pattern "^app_[\\s\\S]+$")
+ToolCallFailedEncoded.failure?: closed object | null
+ToolCallFailedEncoded.failure?|1.code?: string (maxLength 128) | null
+ToolCallFailedEncoded.failure?|1.errorName: string (maxLength 128)
+ToolCallFailedEncoded.failure?|1.fields?: Record<string, string (maxLength 256) | number | boolean> (maxProperties 8) | null
+ToolCallFailedEncoded.failure?|1.message: string (maxLength 2048)
+ToolCallFailedEncoded.failure?|1.source: "app" | "storage" | "service"
+ToolCallFailedEncoded.failure?|1: closed object
+ToolCallFailedEncoded.mayHaveWritten?: true | null
+ToolCallFailedEncoded.mcp?: closed object | null
+ToolCallFailedEncoded.mcp?|1.phase: "connect" | "discover" | "call" | "schema" | "transport"
+ToolCallFailedEncoded.mcp?|1.reason: "request" | "unauthorized" | "invalid_response" | "timeout" | "invalid_input"
+ToolCallFailedEncoded.mcp?|1.session?: true | null
+ToolCallFailedEncoded.mcp?|1.status?: number | "Infinity" | "-Infinity" | "NaN" | null
+ToolCallFailedEncoded.mcp?|1.upstream?: closed object | null
+ToolCallFailedEncoded.mcp?|1.upstream?|1.code: integer (minimum -9007199254740991, maximum 9007199254740991) | string (minLength 1, maxLength 128)
+ToolCallFailedEncoded.mcp?|1.upstream?|1.message?: string (maxLength 1024)
+ToolCallFailedEncoded.mcp?|1.upstream?|1: closed object
+ToolCallFailedEncoded.mcp?|1: closed object
+ToolCallFailedEncoded.message: string
+ToolCallFailedEncoded.notSent?: true | null
+ToolCallFailedEncoded.reason: string
+ToolCallFailedEncoded.recovery.action: string
+ToolCallFailedEncoded.recovery.instructions: string
+ToolCallFailedEncoded.recovery: closed object
+ToolCallFailedEncoded.response?: closed object | null
+ToolCallFailedEncoded.response?|1.code: string (minLength 1, maxLength 128)
+ToolCallFailedEncoded.response?|1.message: string (minLength 1, maxLength 4096)
+ToolCallFailedEncoded.response?|1.recovery?.action: string (minLength 1, maxLength 1024)
+ToolCallFailedEncoded.response?|1.recovery?.instructions: string (minLength 1, maxLength 4096)
+ToolCallFailedEncoded.response?|1.recovery?: closed object
+ToolCallFailedEncoded.response?|1.status: integer (minimum 400, maximum 599)
+ToolCallFailedEncoded.response?|1: closed object
+ToolCallFailedEncoded.rpcLimitMatched?: true | null
+ToolCallFailedEncoded.stopped?: closed object | null
+ToolCallFailedEncoded.stopped?|1.action: string
+ToolCallFailedEncoded.stopped?|1.message: string
+ToolCallFailedEncoded.stopped?|1.retryable: boolean
+ToolCallFailedEncoded.stopped?|1.tag: "CpuLimitExceeded" | "AppHostRestarted" | "FirstResponseTimeout" | "StoppedByPlatform" | "NotStarted" | "BegunElsewhere"
+ToolCallFailedEncoded.stopped?|1: closed object
+ToolCallFailedEncoded.tool: string (minLength 1)
+ToolCallFailedEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolCallFailedEncoded: closed object
+ToolCallFailedWithReference._tag: "ToolCallFailed"
+ToolCallFailedWithReference.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolCallFailedWithReference.app: string (pattern "^app_[\\s\\S]+$")
+ToolCallFailedWithReference.failure?: closed object | null
+ToolCallFailedWithReference.failure?|1.code?: string (maxLength 128) | null
+ToolCallFailedWithReference.failure?|1.errorName: string (maxLength 128)
+ToolCallFailedWithReference.failure?|1.fields?: Record<string, string (maxLength 256) | number | boolean> (maxProperties 8) | null
+ToolCallFailedWithReference.failure?|1.message: string (maxLength 2048)
+ToolCallFailedWithReference.failure?|1.source: "app" | "storage" | "service"
+ToolCallFailedWithReference.failure?|1: closed object
+ToolCallFailedWithReference.mayHaveWritten?: true | null
+ToolCallFailedWithReference.mcp?: closed object | null
+ToolCallFailedWithReference.mcp?|1.phase: "connect" | "discover" | "call" | "schema" | "transport"
+ToolCallFailedWithReference.mcp?|1.reason: "request" | "unauthorized" | "invalid_response" | "timeout" | "invalid_input"
+ToolCallFailedWithReference.mcp?|1.session?: true | null
+ToolCallFailedWithReference.mcp?|1.status?: number | "Infinity" | "-Infinity" | "NaN" | null
+ToolCallFailedWithReference.mcp?|1.upstream?: closed object | null
+ToolCallFailedWithReference.mcp?|1.upstream?|1.code: integer (minimum -9007199254740991, maximum 9007199254740991) | string (minLength 1, maxLength 128)
+ToolCallFailedWithReference.mcp?|1.upstream?|1.message?: string (maxLength 1024)
+ToolCallFailedWithReference.mcp?|1.upstream?|1: closed object
+ToolCallFailedWithReference.mcp?|1: closed object
+ToolCallFailedWithReference.message: string
+ToolCallFailedWithReference.notSent?: true | null
+ToolCallFailedWithReference.reason: string
+ToolCallFailedWithReference.recovery.action: string
+ToolCallFailedWithReference.recovery.instructions: string
+ToolCallFailedWithReference.recovery: closed object
+ToolCallFailedWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+ToolCallFailedWithReference.response?: closed object | null
+ToolCallFailedWithReference.response?|1.code: string (minLength 1, maxLength 128)
+ToolCallFailedWithReference.response?|1.message: string (minLength 1, maxLength 4096)
+ToolCallFailedWithReference.response?|1.recovery?.action: string (minLength 1, maxLength 1024)
+ToolCallFailedWithReference.response?|1.recovery?.instructions: string (minLength 1, maxLength 4096)
+ToolCallFailedWithReference.response?|1.recovery?: closed object
+ToolCallFailedWithReference.response?|1.status: integer (minimum 400, maximum 599)
+ToolCallFailedWithReference.response?|1: closed object
+ToolCallFailedWithReference.rpcLimitMatched?: true | null
+ToolCallFailedWithReference.stopped?: closed object | null
+ToolCallFailedWithReference.stopped?|1.action: string
+ToolCallFailedWithReference.stopped?|1.message: string
+ToolCallFailedWithReference.stopped?|1.retryable: boolean
+ToolCallFailedWithReference.stopped?|1.tag: "CpuLimitExceeded" | "AppHostRestarted" | "FirstResponseTimeout" | "StoppedByPlatform" | "NotStarted" | "BegunElsewhere"
+ToolCallFailedWithReference.stopped?|1: closed object
+ToolCallFailedWithReference.tool: string (minLength 1)
+ToolCallFailedWithReference.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolCallFailedWithReference: closed object
+ToolCallLogBusyEncoded description: Executor stopped reading the tool call log because it took too long. Try again, or narrow the time range, filters or search.
+ToolCallLogBusyEncoded._tag: "ToolCallLogBusy"
+ToolCallLogBusyEncoded.message: string
+ToolCallLogBusyEncoded.recovery.action: string
+ToolCallLogBusyEncoded.recovery.instructions: string
+ToolCallLogBusyEncoded.recovery: closed object
+ToolCallLogBusyEncoded: closed object
+ToolElicitationFailedEncoded._tag: "ToolElicitationFailed"
+ToolElicitationFailedEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolElicitationFailedEncoded.app: string (pattern "^app_[\\s\\S]+$")
+ToolElicitationFailedEncoded.mayHaveWritten?: true | null
+ToolElicitationFailedEncoded.message: string
+ToolElicitationFailedEncoded.reason: "unavailable" | "transaction" | "invalid-request" | "invalid-response" | "transport" | "expired" | "forbidden"
+ToolElicitationFailedEncoded.recovery.action: string
+ToolElicitationFailedEncoded.recovery.instructions: string
+ToolElicitationFailedEncoded.recovery: closed object
+ToolElicitationFailedEncoded.tool: string (minLength 1)
+ToolElicitationFailedEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolElicitationFailedEncoded: closed object
+ToolElicitationFailedWithReference._tag: "ToolElicitationFailed"
+ToolElicitationFailedWithReference.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolElicitationFailedWithReference.app: string (pattern "^app_[\\s\\S]+$")
+ToolElicitationFailedWithReference.mayHaveWritten?: true | null
+ToolElicitationFailedWithReference.message: string
+ToolElicitationFailedWithReference.reason: "unavailable" | "transaction" | "invalid-request" | "invalid-response" | "transport" | "expired" | "forbidden"
+ToolElicitationFailedWithReference.recovery.action: string
+ToolElicitationFailedWithReference.recovery.instructions: string
+ToolElicitationFailedWithReference.recovery: closed object
+ToolElicitationFailedWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+ToolElicitationFailedWithReference.tool: string (minLength 1)
+ToolElicitationFailedWithReference.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolElicitationFailedWithReference: closed object
+ToolKindMismatchEncoded._tag: "ToolKindMismatch"
+ToolKindMismatchEncoded.actual: "query" | "mutation"
+ToolKindMismatchEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolKindMismatchEncoded.app: string (pattern "^app_[\\s\\S]+$")
+ToolKindMismatchEncoded.mayHaveWritten?: true | null
+ToolKindMismatchEncoded.message: string
+ToolKindMismatchEncoded.requested: "query" | "mutation"
+ToolKindMismatchEncoded.tool: string (minLength 1)
+ToolKindMismatchEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolKindMismatchEncoded: closed object
+ToolKindMismatchWithReference._tag: "ToolKindMismatch"
+ToolKindMismatchWithReference.actual: "query" | "mutation"
+ToolKindMismatchWithReference.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolKindMismatchWithReference.app: string (pattern "^app_[\\s\\S]+$")
+ToolKindMismatchWithReference.mayHaveWritten?: true | null
+ToolKindMismatchWithReference.message: string
+ToolKindMismatchWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+ToolKindMismatchWithReference.requested: "query" | "mutation"
+ToolKindMismatchWithReference.tool: string (minLength 1)
+ToolKindMismatchWithReference.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolKindMismatchWithReference: closed object
+ToolListingTimedOutEncoded._tag: "ToolListingTimedOut"
+ToolListingTimedOutEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolListingTimedOutEncoded.app: string (pattern "^app_[\\s\\S]+$")
+ToolListingTimedOutEncoded.elapsedMs: number | "Infinity" | "-Infinity" | "NaN"
+ToolListingTimedOutEncoded.message: string
+ToolListingTimedOutEncoded.recovery.action: string
+ToolListingTimedOutEncoded.recovery.instructions: string
+ToolListingTimedOutEncoded.recovery: closed object
+ToolListingTimedOutEncoded.running: boolean
+ToolListingTimedOutEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolListingTimedOutEncoded: closed object
+ToolListingTimedOutWithReference._tag: "ToolListingTimedOut"
+ToolListingTimedOutWithReference.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolListingTimedOutWithReference.app: string (pattern "^app_[\\s\\S]+$")
+ToolListingTimedOutWithReference.elapsedMs: number | "Infinity" | "-Infinity" | "NaN"
+ToolListingTimedOutWithReference.message: string
+ToolListingTimedOutWithReference.recovery.action: string
+ToolListingTimedOutWithReference.recovery.instructions: string
+ToolListingTimedOutWithReference.recovery: closed object
+ToolListingTimedOutWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+ToolListingTimedOutWithReference.running: boolean
+ToolListingTimedOutWithReference.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolListingTimedOutWithReference: closed object
+ToolNotFoundEncoded._tag: "ToolNotFound"
+ToolNotFoundEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolNotFoundEncoded.app: string (pattern "^app_[\\s\\S]+$")
+ToolNotFoundEncoded.mayHaveWritten?: true | null
+ToolNotFoundEncoded.message: string
+ToolNotFoundEncoded.tool: string (minLength 1)
+ToolNotFoundEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolNotFoundEncoded: closed object
+ToolNotFoundWithReference._tag: "ToolNotFound"
+ToolNotFoundWithReference.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolNotFoundWithReference.app: string (pattern "^app_[\\s\\S]+$")
+ToolNotFoundWithReference.mayHaveWritten?: true | null
+ToolNotFoundWithReference.message: string
+ToolNotFoundWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+ToolNotFoundWithReference.tool: string (minLength 1)
+ToolNotFoundWithReference.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolNotFoundWithReference: closed object
+ToolPolicyFailedEncoded._tag: "ToolPolicyFailed"
+ToolPolicyFailedEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolPolicyFailedEncoded.app: string (pattern "^app_[\\s\\S]+$")
+ToolPolicyFailedEncoded.mayHaveWritten?: true | null
+ToolPolicyFailedEncoded.message: string
+ToolPolicyFailedEncoded.tool: string (minLength 1)
+ToolPolicyFailedEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolPolicyFailedEncoded: closed object
+ToolPolicyFailedWithReference._tag: "ToolPolicyFailed"
+ToolPolicyFailedWithReference.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+ToolPolicyFailedWithReference.app: string (pattern "^app_[\\s\\S]+$")
+ToolPolicyFailedWithReference.mayHaveWritten?: true | null
+ToolPolicyFailedWithReference.message: string
+ToolPolicyFailedWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+ToolPolicyFailedWithReference.tool: string (minLength 1)
+ToolPolicyFailedWithReference.version: string (pattern "^dpl_[\\s\\S]+$")
+ToolPolicyFailedWithReference: closed object
+ToolRunApprovalRefusedEncoded._tag: "ToolRunApprovalRefused"
+ToolRunApprovalRefusedEncoded.message: string
+ToolRunApprovalRefusedEncoded.reason: "unrecorded" | "another-person"
+ToolRunApprovalRefusedEncoded.recovery.action: string
+ToolRunApprovalRefusedEncoded.recovery.instructions: string
+ToolRunApprovalRefusedEncoded.recovery: closed object
+ToolRunApprovalRefusedEncoded: closed object
+UnauthorizedEncoded._tag: "Unauthorized"
+UnauthorizedEncoded.credential?: "apiKey" | null
+UnauthorizedEncoded.message: string
+UnauthorizedEncoded.recovery.action: string
+UnauthorizedEncoded.recovery.instructions: string
+UnauthorizedEncoded.recovery: closed object
+UnauthorizedEncoded: closed object
+VersionBuildFailedEncoded._tag: "VersionBuildFailed"
+VersionBuildFailedEncoded.location?: closed object | null
+VersionBuildFailedEncoded.location?|1.column?: integer (minimum -9007199254740991, maximum 9007199254740991) | null
+VersionBuildFailedEncoded.location?|1.file: string (maxLength 1024)
+VersionBuildFailedEncoded.location?|1.line?: integer (minimum -9007199254740991, maximum 9007199254740991) | null
+VersionBuildFailedEncoded.location?|1: closed object
+VersionBuildFailedEncoded.message: string
+VersionBuildFailedEncoded.name: string (minLength 1)
+VersionBuildFailedEncoded.owner: string (minLength 1)
+VersionBuildFailedEncoded.reason: string
+VersionBuildFailedEncoded.stage?: "source" | "dependencies" | "compile" | "declaration" | "retain" | "migrate" | null
+VersionBuildFailedEncoded: closed object
+VersionNotFoundEncoded description: Executor could not find the requested version for this app. Reload the app to use its current version. If this continues, check Versions.
+VersionNotFoundEncoded._tag: "VersionNotFound"
+VersionNotFoundEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+VersionNotFoundEncoded.app: string (pattern "^app_[\\s\\S]+$")
+VersionNotFoundEncoded.message: string
+VersionNotFoundEncoded.recovery.action: string
+VersionNotFoundEncoded.recovery.instructions: string
+VersionNotFoundEncoded.recovery: closed object
+VersionNotFoundEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
+VersionNotFoundEncoded: closed object
+VersionNotFoundWithReference description: Executor could not find the requested version for this app. Reload the app to use its current version. If this continues, check Versions.
+VersionNotFoundWithReference._tag: "VersionNotFound"
+VersionNotFoundWithReference.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+VersionNotFoundWithReference.app: string (pattern "^app_[\\s\\S]+$")
+VersionNotFoundWithReference.message: string
+VersionNotFoundWithReference.recovery.action: string
+VersionNotFoundWithReference.recovery.instructions: string
+VersionNotFoundWithReference.recovery: closed object
+VersionNotFoundWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
+VersionNotFoundWithReference.version: string (pattern "^dpl_[\\s\\S]+$")
+VersionNotFoundWithReference: closed object
+WebhookConflictEncoded description: The webhook subscription is busy or changed since it was read. Read it again, then retry; a reused key must keep its configuration.
+WebhookConflictEncoded._tag: "WebhookConflict"
+WebhookConflictEncoded.message: string
+WebhookConflictEncoded: closed object
+WebhookFailedEncoded._tag: "WebhookFailed"
+WebhookFailedEncoded.message: string
+WebhookFailedEncoded.mismatch?: "app-account" | "source" | "config"
+WebhookFailedEncoded.reason: "unavailable" | "definition" | "input" | "delivery" | "inactive"
+WebhookFailedEncoded: closed object
+WebhookNotFoundEncoded description: No webhook subscription with this key exists for this app.
+WebhookNotFoundEncoded._tag: "WebhookNotFound"
+WebhookNotFoundEncoded.message: string
+WebhookNotFoundEncoded: closed object
+WorkflowFailureEncoded._tag: "WorkflowFailure"
+WorkflowFailureEncoded.errorName?: string (maxLength 128)
+WorkflowFailureEncoded.message?: string (maxLength 2048)
+WorkflowFailureEncoded.reason: "unavailable" | "not_found" | "input" | "output" | "operation" | "approval" | "credentials" | "terminated" | "execution" | "conflict" | "engine"
+WorkflowFailureEncoded.retryable: boolean
+WorkflowFailureEncoded.step?: string (maxLength 200)
+WorkflowFailureEncoded: closed object

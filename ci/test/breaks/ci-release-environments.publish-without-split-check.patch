@@ -1,0 +1,10 @@
+diff --git a/ci/src/contracts/release-environments.ts b/ci/src/contracts/release-environments.ts
+index 3d6b7f6..4ac4462 100644
+--- a/ci/src/contracts/release-environments.ts
++++ b/ci/src/contracts/release-environments.ts
+@@ -1,4 +1,4 @@
+-export const guardedEnvironments = ["signing", "publish"] as const;
++export const guardedEnvironments = ["signing"] as const;
+ 
+ export const splitCheckCommand = "release split-check";
+ 

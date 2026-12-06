@@ -24,12 +24,14 @@ import {
 } from "effect";
 import { developmentDatabase } from "./development.ts";
 import { cloudOrigin, roleHostsJobEnvironment, testStage, type TestStage } from "./stage.ts";
+import { appsPlatformMigrationEnvironment, testStageDatabaseFor } from "./apps-platform-setting.ts";
 import {
   postgresUrl,
   previewBranchSettings,
   previewDatabase,
   previewShape,
 } from "./preview-database.ts";
+import { migrationsCommand } from "./deploy-bundles.ts";
 
 const certificateAuthority = Effect.gen(function* () {
   const fs = yield* FileSystem.FileSystem;
@@ -69,9 +71,10 @@ const preparedPreviewDatabase = (stage: TestStage) =>
     const migrations = globalThis.__ALCHEMY_RUNTIME__
       ? yield* Command.Exec.ref("Migrations")
       : yield* Command.Exec("Migrations", {
-          command: "node src/migrate.ts",
+          ...(yield* migrationsCommand),
           env: {
             DATABASE_URL: preview.migrationUrl,
+            [testStageDatabaseFor]: stage.name,
             ...Option.match(settings, {
               onNone: () => ({}),
               onSome: (hash) => ({
@@ -82,7 +85,6 @@ const preparedPreviewDatabase = (stage: TestStage) =>
             BETTER_AUTH_URL: stage.origin,
             ...(yield* roleHostsJobEnvironment),
           },
-          memo: false,
           timeout: "5 minutes",
         });
     if (!globalThis.__ALCHEMY_RUNTIME__) {
@@ -202,14 +204,14 @@ const productionDatabase = Effect.gen(function* () {
     inheritedRoles: ["postgres"],
   }).pipe(retain());
   const migrations = yield* Command.Exec("Migrations", {
-    command: "node src/migrate.ts",
+    ...(yield* migrationsCommand),
     env: {
       DATABASE_URL: migrationRole.origin.pipe(Output.map(migrationUrl)),
       BETTER_AUTH_URL: yield* cloudOrigin,
       BETTER_AUTH_SECRET: yield* Config.Redacted("BETTER_AUTH_SECRET"),
       ...(yield* roleHostsJobEnvironment),
+      ...(yield* appsPlatformMigrationEnvironment),
     },
-    memo: false,
     timeout: "5 minutes",
   });
   const migrated = Output.all(role.pooledOrigin, migrations.hash).pipe(

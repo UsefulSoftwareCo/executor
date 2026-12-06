@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the tree rule for relative times, a Last used time that reads now or 1 minute ago reaches the recording as it is."
+}

@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/release-environments.ts b/ci/src/contracts/release-environments.ts
+index 3d6b7f6..6d543b9 100644
+--- a/ci/src/contracts/release-environments.ts
++++ b/ci/src/contracts/release-environments.ts
+@@ -54,7 +54,7 @@ export const unguardedEnvironmentProblems = (
+       const safe = callerGuarded || guarded(id);
+       if (job.uses !== undefined) {
+         const called = byFile.get(job.uses.replace(/^\.\//u, ""));
+-        if (called !== undefined && depth < 8)
++        if (called !== undefined && depth < 0)
+           visit(
+             called,
+             Object.fromEntries(

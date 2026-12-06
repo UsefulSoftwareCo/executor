@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/contracts/cache-prefetch.ts b/packages/sdk/src/contracts/cache-prefetch.ts
+--- a/packages/sdk/src/contracts/cache-prefetch.ts
++++ b/packages/sdk/src/contracts/cache-prefetch.ts
+@@ -167,7 +167,6 @@ export const makePrefetchSession = (
+         const hit: Schema.Json = { entry, lease: null, reads };
+         return hit;
+       }
+-      snapshot.clear();
+       return undefined;
+     },
+     hintToEmit: () => {

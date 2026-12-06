@@ -1,3 +1,4 @@
+import { appListOf, declaredEventTypes } from "@executor-js/apps-host/portable";
 import { CurrentPolicy } from "../contracts/authorization.ts";
 import {
   CurrentUsage,
@@ -7,15 +8,10 @@ import {
 import { McpSchema } from "effect/ai";
 import { authorizeApp, authorizeSavedTool, authorizeTool } from "./authorization.ts";
 import { callerLinkedAccounts, linkedAccounts } from "./app-accounts.ts";
-import { GrantForbidden, untargetedLinkRefusal } from "@executor-js/mcp-auth";
-import {
-  permitsApp,
-  permittedAppIds,
-  permittedToolAppIds,
-  requiresToolMetadata,
-} from "@executor-js/authorization";
+import { GrantForbidden, policyPins, untargetedLinkRefusal } from "@executor-js/mcp-auth";
+import { permitsApp, permittedAppIds, permittedToolAppIds } from "@executor-js/authorization";
 import { GroupDatabase } from "../contracts/groups.ts";
-import { CurrentUserId } from "../contracts/auth.ts";
+import { CurrentUserId, CurrentUserProfile } from "../contracts/auth.ts";
 import {
   policyDatabase,
   resourceAuthorityForAppsWithLinks,
@@ -32,21 +28,29 @@ import {
   linkedRequirements,
   PrefetchHost,
   SearchablePrefetch,
+  AccountId,
   type AppId,
+  type ToolCallResult,
   type ToolInvocationOptions,
 } from "@executor-js/sdk/core";
-import { Array as Arr, Context, Effect, Exit, Option, Schema } from "effect";
+import { Array as Arr, Context, Effect, Exit, Option, Result, Schema } from "effect";
 import {
   checkedToolCall,
   currentOwner,
   selectedActiveVersion,
   checkInvocationAccounts,
   selectedAppFrom,
+  FoldReadAhead,
   SelectionReadAhead,
 } from "./access.ts";
 import { ConcurrentStatements, HostedBackground, HostedExecutor } from "../contracts/executor.ts";
 import { CurrentOrganization, OrganizationForbidden } from "../contracts/organization.ts";
-import { CurrentMcpGrant, CurrentMcpSession, IssuedMcpSessionId } from "../contracts/mcp.ts";
+import {
+  CurrentMcpGrant,
+  CurrentMcpSession,
+  IssuedMcpSessionId,
+  McpBackendExtension,
+} from "../contracts/mcp.ts";
 import type { ToolCallCaller } from "../contracts/tool-call-log.ts";
 import { loggedToolCall, loggedToolResume, recordCallDetails } from "./tool-call-log.ts";
 import { patGrantOf } from "./mcp-oauth.ts";
@@ -63,6 +67,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
   const sdk = yield* HostedExecutor;
   const database = yield* GroupDatabase;
   const user = yield* CurrentUserId;
+  const profile = yield* CurrentUserProfile;
   const grant = yield* CurrentMcpGrant;
   const session = yield* CurrentMcpSession;
   const background = yield* HostedBackground;
@@ -85,6 +90,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
     Context.add(CurrentPolicy, policy),
     Context.add(GroupDatabase, database),
     Context.add(CurrentUserId, user),
+    Context.add(CurrentUserProfile, profile),
     Context.add(HostedBackground, background),
   );
   const observe = <A, E, R>(
@@ -109,20 +115,31 @@ export const hostedMcpBackend = Effect.gen(function* () {
         Effect.provideContext(context),
       );
     });
+  const refusedElicitations = new Set<AppId>();
+  const appIds = permittedAppIds(policy);
+  const toolAppIds = permittedToolAppIds(policy);
+  const sameAppIds =
+    appIds === toolAppIds ||
+    (appIds !== undefined &&
+      toolAppIds !== undefined &&
+      appIds.length === toolAppIds.length &&
+      appIds.every((id, index) => id === toolAppIds[index]));
   const discoveryApps = yield* Effect.cached(
     Effect.flatMap(sdk, (executor) =>
-      executor.apps
-        .list({ ids: permittedAppIds(policy), owner: organization.owner })
-        .pipe(Effect.flatMap(visibleApps)),
+      appListOf(executor)({ ids: appIds, owner: organization.owner }).pipe(
+        Effect.flatMap(visibleApps),
+      ),
     ).pipe(Effect.provideContext(context)),
   );
-  const discoveryToolApps = yield* Effect.cached(
-    Effect.flatMap(sdk, (executor) =>
-      executor.apps
-        .list({ ids: permittedToolAppIds(policy), owner: organization.owner })
-        .pipe(Effect.flatMap(visibleApps)),
-    ).pipe(Effect.provideContext(context)),
-  );
+  const discoveryToolApps = sameAppIds
+    ? discoveryApps
+    : yield* Effect.cached(
+        Effect.flatMap(sdk, (executor) =>
+          appListOf(executor)({ ids: toolAppIds, owner: organization.owner }).pipe(
+            Effect.flatMap(visibleApps),
+          ),
+        ).pipe(Effect.provideContext(context)),
+      );
   const discoveryAccounts = yield* Effect.cached(
     Effect.flatMap(discoveryApps, (apps) => callerLinkedAccounts(apps.map((app) => app.id))).pipe(
       Effect.provideContext(context),
@@ -235,12 +252,34 @@ export const hostedMcpBackend = Effect.gen(function* () {
     if (grant === undefined || user === undefined) return yield* new OrganizationForbidden();
     return { principal: grant, subject: user };
   });
-  const eventApp = (app: AppId) =>
+  const requireUsableApp = (app: AppId) =>
     Effect.gen(function* () {
       yield* authorizeApp(app);
       if (!(yield* discoveryApps).some((candidate) => candidate.id === app))
         return yield* new AppNotFound({ app });
       yield* requireAppAccess(app, "use");
+    });
+  const admitted = (
+    app: AppId,
+    read: Effect.Success<typeof SelectionReadAhead>,
+    fold: Effect.Success<typeof FoldReadAhead>,
+  ) =>
+    Effect.gen(function* () {
+      if (refusedElicitations.has(app)) return yield* new AppNotFound({ app });
+      if (
+        read === undefined ||
+        read.app !== app ||
+        read.owner !== organization.owner ||
+        !Result.isSuccess(read.current) ||
+        fold === undefined ||
+        fold.app !== app ||
+        fold.user !== user ||
+        fold.organization !== organization.organization ||
+        !Exit.isSuccess(fold.result)
+      )
+        return yield* requireUsableApp(app);
+      if (policyPins(policy, "", app) === undefined) yield* authorizeApp(app);
+      if (!fold.result.value.access.canUse) return yield* new AppNotFound({ app });
     });
   const startCall = (
     input: Parameters<McpBackend<Error>["callTool"]>[0],
@@ -249,9 +288,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
     Effect.gen(function* () {
       const owner = yield* currentOwner;
       const executor = yield* sdk;
-      const ahead = yield* SelectionReadAhead;
-      const read =
-        ahead !== undefined && !requiresToolMetadata(policy.tools, input.app) ? ahead : undefined;
+      const read = yield* SelectionReadAhead;
       const { version, accounts, kind } = yield* checkedToolCall(
         executor,
         owner,
@@ -265,6 +302,16 @@ export const hostedMcpBackend = Effect.gen(function* () {
         ? call.pipe(Effect.provideService(InvocationSelection, { app: input.app, owner, accounts }))
         : call;
     });
+  const recordedCall = <E, R>(
+    input: Parameters<McpBackend<Error>["callTool"]>[0],
+    work: Effect.Effect<ToolCallResult, E, R>,
+  ) =>
+    Effect.gen(function* () {
+      const execution = yield* CurrentMcpExecution;
+      const logged = yield* loggedToolCall(yield* caller(execution), input, true, work);
+      if (logged.reference !== undefined) (yield* ToolCallRecorded)?.(logged.reference);
+      return yield* logged.exit;
+    }).pipe((work) => observe("callTool", work));
   const backend = {
     findEventSubscription: (key) =>
       Effect.gen(function* () {
@@ -277,7 +324,7 @@ export const hostedMcpBackend = Effect.gen(function* () {
         const { principal, subject } = yield* subscriber;
         const { target } = input;
         if (target.app !== null)
-          yield* eventApp(target.app).pipe(
+          yield* requireUsableApp(target.app).pipe(
             Effect.catchTag("AppNotFound", () => Effect.fail(new EventNotFound({ kind: "event" }))),
           );
         return yield* (yield* sdk).events.subscribe({
@@ -295,6 +342,10 @@ export const hostedMcpBackend = Effect.gen(function* () {
         const { principal } = yield* subscriber;
         yield* (yield* sdk).events.unsubscribe({ ...key, principal });
       }).pipe((work) => observe("unsubscribeEvent", work)),
+    eventDefinitions: () =>
+      Effect.gen(function* () {
+        return yield* declaredEventTypes(yield* sdk, yield* discoveryApps);
+      }).pipe((work) => observe("eventDefinitions", work, "read")),
     listSkills: (input, options) =>
       observe("listSkills", grantRefusal(listAppSkills(input, options)), "read"),
     bundleSkills: (input, options) =>
@@ -304,7 +355,14 @@ export const hostedMcpBackend = Effect.gen(function* () {
       Effect.gen(function* () {
         const owner = yield* currentOwner;
         const executor = yield* sdk;
-        const { version, accounts } = yield* selectedActiveVersion(executor, owner, input);
+        const { version, accounts } = yield* selectedActiveVersion(executor, owner, input).pipe(
+          Effect.tapErrorTag("OrganizationForbidden", () =>
+            Effect.sync(() => refusedElicitations.add(input.app)),
+          ),
+          Effect.tapErrorTag("AppNotFound", () =>
+            Effect.sync(() => refusedElicitations.add(input.app)),
+          ),
+        );
         yield* authorizeTool({ ...input, version, accounts }).pipe(
           Effect.mapError(() => new ElicitationFailed({ reason: "forbidden" })),
         );
@@ -367,17 +425,8 @@ export const hostedMcpBackend = Effect.gen(function* () {
       }).pipe((work) => observe("searchableTools", grantRefusal(work), "read")),
     searchTools: (input) => observe("searchTools", searchTools(input), "read"),
     callTool: (input, options?: ToolInvocationOptions) =>
-      Effect.gen(function* () {
-        const execution = yield* CurrentMcpExecution;
-        const logged = yield* loggedToolCall(
-          yield* caller(execution),
-          input,
-          true,
-          grantRefusal(startCall(input, options)),
-        );
-        if (logged.reference !== undefined) (yield* ToolCallRecorded)?.(logged.reference);
-        return yield* logged.exit;
-      }).pipe((work) => observe("callTool", work)),
+      recordedCall(input, grantRefusal(startCall(input, options))),
+    resolvesCallAccounts: () => Effect.succeed(true),
     resumeInvocation: (request, response, options?: ToolInvocationOptions) =>
       loggedToolResume(
         request.requestId,
@@ -403,5 +452,56 @@ export const hostedMcpBackend = Effect.gen(function* () {
         (work) => observe("resumeInvocation", work),
       ),
   } satisfies McpBackend<Error>;
-  return backend;
+  const extension = yield* McpBackendExtension;
+  if (extension === undefined) return backend;
+  return extension(backend, {
+    executor: sdk,
+    pins: (app) => Effect.succeed(policyPins(policy, grant ?? "", app)),
+    caller: Effect.gen(function* () {
+      if (user === undefined) return yield* new OrganizationForbidden();
+      return {
+        user: {
+          id: user,
+          ...(profile === undefined ? {} : { name: profile.name, email: profile.email }),
+        },
+        organization: { id: organization.organization },
+        role: organization.role,
+      };
+    }),
+    admit: (app) =>
+      Effect.gen(function* () {
+        const read = yield* SelectionReadAhead;
+        const fold = yield* FoldReadAhead;
+        return yield* admitted(app, read, fold).pipe(Effect.provideContext(context));
+      }),
+    unversioned: (app) =>
+      Effect.map(SelectionReadAhead, (read) =>
+        read !== undefined &&
+        read.app === app &&
+        read.owner === organization.owner &&
+        Result.isSuccess(read.current)
+          ? read.current.success.activeVersion === null
+          : undefined,
+      ),
+    authorizeCall: (app, tool) =>
+      authorizeTool(
+        {
+          app,
+          tool: tool.name,
+          accounts: (() => {
+            const pins = policyPins(policy, "", app);
+            return pins === undefined
+              ? { app: {} }
+              : { app: {}, user: { pinned: pins.accounts.map((id) => AccountId.make(id)) } };
+          })(),
+        },
+        tool,
+      ).pipe(Effect.asVoid, Effect.provideContext(context)),
+    recordCall: (input, work) => recordedCall(input, work),
+    recordResume: (requestId, work) =>
+      loggedToolResume(requestId, work).pipe(
+        Effect.flatMap(({ exit }) => exit),
+        (logged) => observe("resumeInvocation", logged),
+      ),
+  });
 });

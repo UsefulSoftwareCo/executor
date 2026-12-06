@@ -17,32 +17,65 @@ import {
   SelectValue,
 } from "@executor-js/ui/components/select";
 import { useQuery } from "@executor-js/ui/dashboard/context";
+import { useSettling } from "@executor-js/ui/hooks/settle";
 import { Link } from "@tanstack/react-router";
 import { type OrganizationPageReads, useOrganizationRoute } from "../components/organization.tsx";
 import { createAppListAtoms, resourceInventoryAtom } from "../../contracts/resource-access.ts";
 import { groupsAtom } from "../../contracts/groups.ts";
 import { usePreload } from "@executor-js/ui/dashboard/context";
 import { AddAppMenu } from "../components/add-app.tsx";
+import { appsWaitingForSetupAtom } from "../../contracts/apps-host.ts";
+import { Atom, AsyncResult } from "effect/reactivity";
+import { isNewFormat } from "@executor-js/sdk";
 
 export const appsPageReads: OrganizationPageReads = (organization) => [
   groupsAtom(organization),
   resourceInventoryAtom(organization),
 ];
 
-export function AppsPage() {
+export function AppsPage({ appsHost = false }: { readonly appsHost?: boolean } = {}) {
   const { organization, slug: organizationSlug } = useOrganizationRoute();
-  const atoms = useMemo(() => createAppListAtoms(organization), [organization]);
+  const listed = useMemo(() => createAppListAtoms(organization), [organization]);
+  const atoms = useMemo(
+    () =>
+      appsHost
+        ? {
+            ...listed,
+            query: Atom.readable(
+              (get) => {
+                const inventory = get(listed.query);
+                if (
+                  !AsyncResult.isSuccess(inventory) ||
+                  !inventory.value.apps.some((app) => isNewFormat(app))
+                )
+                  return inventory;
+                const waiting = get(appsWaitingForSetupAtom(organization));
+                return AsyncResult.map(inventory, (found) =>
+                  AsyncResult.isSuccess(waiting) ? { ...found, setup: waiting.value.apps } : found,
+                );
+              },
+              (refresh) => {
+                refresh(listed.query);
+                refresh(appsWaitingForSetupAtom(organization));
+              },
+            ),
+          }
+        : listed,
+    [appsHost, listed, organization],
+  );
   const [{ view, group }, setFilters] = useAtom(atoms.filters);
   usePreload(...appsPageReads(organization, {}), atoms.query);
   const groups = useQuery(groupsAtom(organization));
   const { data } = useQuery(atoms.query);
+  const installing = Option.isSome(data) && data.value.pendingApp;
+  useSettling(installing);
   const activeFilters = Number(group !== "all") + Number(view !== "available");
   return (
     <SharedPage
       query={atoms.query}
       Failure={HostedFailure}
       pending={
-        Option.isSome(data) && data.value.pendingApp ? (
+        installing ? (
           <div role="status" aria-label="Installing app">
             <AppCardSkeleton />
           </div>

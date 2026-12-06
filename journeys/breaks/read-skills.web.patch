@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/skill-workspace.tsx b/packages/ui/src/implementation/dashboard/skill-workspace.tsx
+index 3f8145d4ec..04dd72d8d0 100644
+--- a/packages/ui/src/implementation/dashboard/skill-workspace.tsx
++++ b/packages/ui/src/implementation/dashboard/skill-workspace.tsx
+@@ -89,7 +89,7 @@ export function SkillWorkspace<E>({
+   const current = skills.find((skill) => skill.name === selection?.skill) ?? skills[0];
+   const file =
+     current?.files.find((file) => file.path === selection?.file) ??
+-    current?.files.find((file) => file.path === "SKILL.md");
++    current?.files.at(-1);
+   const open = (skill: string, file: string) => {
+     if (selection?.skill === skill && selection.file === file) return;
+     if (!leave()) return;

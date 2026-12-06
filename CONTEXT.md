@@ -106,6 +106,12 @@ belongs. Ownership does not grant access to another resource.
 An operation exposed by a live app evaluation. Availability can depend on the
 configured app's accounts and the service's current capabilities.
 
+**Connection**:
+The access an agent gets to Executor: which apps, tools and events it can reach,
+and who answers its approvals. The Connections page lists them and the agents
+connected through each one.
+_Avoid_: Connection for a saved account; connecting an account creates an Account.
+
 ## Hosted access
 
 **Group**:

@@ -1,0 +1,1628 @@
+# The 15 typed endpoints of the appManagement API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /api/app-publications  200 Success
+GET /api/app-publications  200 application/json: Array<closed object>
+GET /api/app-publications  200 application/json[].commit: string (pattern "^[a-f0-9]{40}$")
+GET /api/app-publications  200 application/json[].description: string
+GET /api/app-publications  200 application/json[].name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+GET /api/app-publications  200 application/json[].publishedAt: string
+GET /api/app-publications  200 application/json[].title?: string (minLength 1, maxLength 120) | null
+GET /api/app-publications  200 application/json[]: closed object
+GET /api/app-publications  api middleware executor/RequestRejection
+GET /api/app-publications  api middleware local/AppAccess
+GET /api/app-publications  description: Discover public app listings and their selected Git commits.
+GET /api/app-publications  endpoint appManagement.catalog
+GET /api/app-publications  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+GET /api/app-publications  error 401: DashboardUnauthorized
+GET /api/app-publications  error 403: AppAccessDenied | DashboardForbidden | SourceProtected
+GET /api/app-publications  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+GET /api/app-publications  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+GET /api/app-publications  error 413: SourceLimit
+GET /api/app-publications  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+GET /api/app-publications  error 429: DeployLimitReached
+GET /api/app-publications  error 500: StorageError
+GET /api/app-publications  error 503: AppHostUnavailable | AuthStorageError | MarkdownUnavailable | SourceUnavailable
+GET /api/app-publications  query name?: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+GET /api/app-publications/published  200 Success
+GET /api/app-publications/published  200 application/json: Array<closed object>
+GET /api/app-publications/published  200 application/json[].commit: string (pattern "^[a-f0-9]{40}$")
+GET /api/app-publications/published  200 application/json[].description: string
+GET /api/app-publications/published  200 application/json[].name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+GET /api/app-publications/published  200 application/json[].publishedAt: string
+GET /api/app-publications/published  200 application/json[].title?: string (minLength 1, maxLength 120) | null
+GET /api/app-publications/published  200 application/json[]: closed object
+GET /api/app-publications/published  api middleware executor/RequestRejection
+GET /api/app-publications/published  api middleware local/AppAccess
+GET /api/app-publications/published  description: List this publishing account's public apps.
+GET /api/app-publications/published  endpoint appManagement.published
+GET /api/app-publications/published  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+GET /api/app-publications/published  error 401: DashboardUnauthorized
+GET /api/app-publications/published  error 403: AppAccessDenied | DashboardForbidden | SourceProtected
+GET /api/app-publications/published  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+GET /api/app-publications/published  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+GET /api/app-publications/published  error 413: SourceLimit
+GET /api/app-publications/published  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+GET /api/app-publications/published  error 429: DeployLimitReached
+GET /api/app-publications/published  error 500: StorageError
+GET /api/app-publications/published  error 503: AppHostUnavailable | AuthStorageError | MarkdownUnavailable | SourceUnavailable
+GET /api/apps  200 Success
+GET /api/apps  200 application/json: Array<closed object>
+GET /api/apps  200 application/json[].accounts?: DeclaredAccounts
+GET /api/apps  200 application/json[].activeDeployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+GET /api/apps  200 application/json[].activeVersion?: string (pattern "^dpl_[\\s\\S]+$") | null
+GET /api/apps  200 application/json[].code: string (pattern "^code_[\\s\\S]+$")
+GET /api/apps  200 application/json[].copiedFrom: closed object | null
+GET /api/apps  200 application/json[].copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
+GET /api/apps  200 application/json[].copiedFrom|1.name: string (minLength 1)
+GET /api/apps  200 application/json[].copiedFrom|1.reference: string (minLength 1)
+GET /api/apps  200 application/json[].copiedFrom|1: closed object
+GET /api/apps  200 application/json[].createdAt: string
+GET /api/apps  200 application/json[].hostDeployment?: string
+GET /api/apps  200 application/json[].id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/apps  200 application/json[].id: string (pattern "^app_[\\s\\S]+$")
+GET /api/apps  200 application/json[].name: string (minLength 1)
+GET /api/apps  200 application/json[].owner: string (minLength 1)
+GET /api/apps  200 application/json[].repository: string (pattern "^code_[\\s\\S]+$") | null
+GET /api/apps  200 application/json[].requirements.accounts.*.cardinality: "one" | "many"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*: closed object | closed object | closed object | closed object | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.fields: object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.guide?: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.label: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.plain?: Array<string (minLength 1)>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.raw?: Array<string (minLength 1)>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?: Array<closed object | closed object>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]: closed object | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|1.in: "header"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]: string | closed object | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|1: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|2.in: "query"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|2.name: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]: string | closed object | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.request?[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1.type: "secrets"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|1: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.authorizationParams?: Record<string, string>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.authorizationServerMetadataUrl?: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.authorizationUrl?: schema
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.clientGuide?: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.discover: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.grant?: "authorization_code"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.plain?: Array<string (minLength 1)>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.raw?: Array<string (minLength 1)>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?: Array<closed object | closed object>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]: closed object | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|1.in: "header"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]: string | closed object | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|1: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|2.in: "query"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|2.name: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]: string | closed object | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.request?[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.resource?: string | null
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.response: object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.revocationUrl?: schema
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.scopeSeparator?: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.scopes?: Array<string>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.tokenRequestFormat?: "form" | "json"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.tokenResponse?.path: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.tokenResponse?: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.tokenUrl?: schema
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2.type: "oauth2"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.authorizationParams?: Record<string, string>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.authorizationServerMetadataUrl?: schema
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.authorizationUrl: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.clientGuide?: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.discover?: schema
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.grant?: "authorization_code"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.issuer?: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.pkce?: false
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.plain?: Array<string (minLength 1)>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.raw?: Array<string (minLength 1)>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?: Array<closed object | closed object>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]: closed object | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|1.in: "header"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]: string | closed object | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|1: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|2.in: "query"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|2.name: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]: string | closed object | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.request?[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.resource?: string | null
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.response: object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.revocationUrl?: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.scopeSeparator?: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.scopes: Array<string>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.tokenRequestFormat?: "form" | "json"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.tokenResponse?.path: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.tokenResponse?: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.tokenUrl: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3.type: "oauth2"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|3: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.authorizationServerMetadataUrl?: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.authorizationUrl?: schema
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.clientGuide?: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.discover: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.grant: "client_credentials"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.plain?: Array<string (minLength 1)>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.raw?: Array<string (minLength 1)>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?: Array<closed object | closed object>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]: closed object | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|1.in: "header"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]: string | closed object | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|1: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|2.in: "query"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|2.name: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]: string | closed object | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.request?[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.resource?: string | null
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.response: object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.revocationUrl?: schema
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.scopeSeparator?: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.scopes?: Array<string>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.tokenRequestFormat?: "form" | "json"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.tokenUrl?: schema
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4.type: "oauth2"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|4: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.authorizationServerMetadataUrl?: schema
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.authorizationUrl?: schema
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.clientGuide?: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.discover?: schema
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.grant: "client_credentials"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.plain?: Array<string (minLength 1)>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.raw?: Array<string (minLength 1)>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?: Array<closed object | closed object>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]: closed object | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|1.in: "header"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]: string | closed object | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|1: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|2.in: "query"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|2.name: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]: string | closed object | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.request?[]|2: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.resource?: string | null
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.response: object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.revocationUrl?: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.scopeSeparator?: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.scopes: Array<string>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.tokenRequestFormat?: "form" | "json"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.tokenUrl: string
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5.type: "oauth2"
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth.*|5: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.hosts?: Array<string | string>
+GET /api/apps  200 application/json[].requirements.accounts.*.definition.name: string (minLength 1)
+GET /api/apps  200 application/json[].requirements.accounts.*.definition: closed object
+GET /api/apps  200 application/json[].requirements.accounts.*.health?: true
+GET /api/apps  200 application/json[].requirements.accounts.*.provider: string (pattern "^prv_[\\s\\S]+$")
+GET /api/apps  200 application/json[].requirements.accounts.*.scope?: "app" | "user"
+GET /api/apps  200 application/json[].requirements.accounts.*: closed object
+GET /api/apps  200 application/json[].requirements.accounts: Record<string (minLength 1), closed object>
+GET /api/apps  200 application/json[].requirements.capabilities?.scheduledTools?: true
+GET /api/apps  200 application/json[].requirements.capabilities?.sharedDefinitions?: true
+GET /api/apps  200 application/json[].requirements.capabilities?.skillSources?: true
+GET /api/apps  200 application/json[].requirements.capabilities?.skills: true
+GET /api/apps  200 application/json[].requirements.capabilities?.toolIndex?: true
+GET /api/apps  200 application/json[].requirements.capabilities?: closed object
+GET /api/apps  200 application/json[].requirements.database?.*.fields.*.default?: string | number | boolean | null
+GET /api/apps  200 application/json[].requirements.database?.*.fields.*.kind: "string" | "number" | "boolean" | "id" | "userId"
+GET /api/apps  200 application/json[].requirements.database?.*.fields.*.optional?: boolean | null
+GET /api/apps  200 application/json[].requirements.database?.*.fields.*.references?: string | null
+GET /api/apps  200 application/json[].requirements.database?.*.fields.*: closed object
+GET /api/apps  200 application/json[].requirements.database?.*.fields: Record<string, closed object>
+GET /api/apps  200 application/json[].requirements.database?.*.indexes: Array<closed object>
+GET /api/apps  200 application/json[].requirements.database?.*.indexes[].fields: [string, ...string] (minItems 1)
+GET /api/apps  200 application/json[].requirements.database?.*.indexes[].name: string
+GET /api/apps  200 application/json[].requirements.database?.*.indexes[]: closed object
+GET /api/apps  200 application/json[].requirements.database?.*: closed object
+GET /api/apps  200 application/json[].requirements.database?: Record<string, closed object>
+GET /api/apps  200 application/json[].requirements.events?.*.description: string (minLength 1, maxLength 1000)
+GET /api/apps  200 application/json[].requirements.events?.*.filters: object
+GET /api/apps  200 application/json[].requirements.events?.*.payload: object
+GET /api/apps  200 application/json[].requirements.events?.*: closed object
+GET /api/apps  200 application/json[].requirements.events?: Record<string (pattern "^[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)*$", maxLength 64), closed object>
+GET /api/apps  200 application/json[].requirements.icons?: Array<closed object> (maxItems 8)
+GET /api/apps  200 application/json[].requirements.icons?[].mimeType?: string
+GET /api/apps  200 application/json[].requirements.icons?[].sizes?: Array<string>
+GET /api/apps  200 application/json[].requirements.icons?[].src: string (pattern "^(?:data:image\\/(?:svg\\+xml|png|webp|jpeg);base64,[A-Za-z0-9+/]*={0,2}|https:\\/\\/\\S+)$", maxLength 32768)
+GET /api/apps  200 application/json[].requirements.icons?[].theme?: "light" | "dark"
+GET /api/apps  200 application/json[].requirements.icons?[]: closed object
+GET /api/apps  200 application/json[].requirements.sql?: true
+GET /api/apps  200 application/json[].requirements: closed object
+GET /api/apps  200 application/json[].slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+GET /api/apps  200 application/json[]: closed object
+GET /api/apps  api middleware executor/RequestRejection
+GET /api/apps  api middleware local/AppAccess
+GET /api/apps  endpoint appManagement.list
+GET /api/apps  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+GET /api/apps  error 401: DashboardUnauthorized
+GET /api/apps  error 403: AppAccessDenied | DashboardForbidden | SourceProtected
+GET /api/apps  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+GET /api/apps  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+GET /api/apps  error 413: SourceLimit
+GET /api/apps  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+GET /api/apps  error 429: DeployLimitReached
+GET /api/apps  error 500: StorageError
+GET /api/apps  error 503: AppHostUnavailable | AuthStorageError | MarkdownUnavailable | SourceUnavailable
+GET /api/apps/:app/authoring  200 Success
+GET /api/apps/:app/authoring  200 application/json.canEdit: boolean
+GET /api/apps/:app/authoring  200 application/json.canPublish: boolean
+GET /api/apps/:app/authoring  200 application/json.gitPath: string
+GET /api/apps/:app/authoring  200 application/json.gitUrl: string
+GET /api/apps/:app/authoring  200 application/json.namespace: string | null
+GET /api/apps/:app/authoring  200 application/json: closed object
+GET /api/apps/:app/authoring  api middleware executor/RequestRejection
+GET /api/apps/:app/authoring  api middleware local/AppAccess
+GET /api/apps/:app/authoring  description: Read whether you can edit and publish this app, and its Git clone location, without its files. For how to write apps, read the app-authoring skill with the skills tool.
+GET /api/apps/:app/authoring  endpoint appManagement.authoring
+GET /api/apps/:app/authoring  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+GET /api/apps/:app/authoring  error 401: DashboardUnauthorized
+GET /api/apps/:app/authoring  error 403: AppAccessDenied | DashboardForbidden | SourceProtected
+GET /api/apps/:app/authoring  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+GET /api/apps/:app/authoring  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+GET /api/apps/:app/authoring  error 413: SourceLimit
+GET /api/apps/:app/authoring  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+GET /api/apps/:app/authoring  error 429: DeployLimitReached
+GET /api/apps/:app/authoring  error 500: StorageError
+GET /api/apps/:app/authoring  error 503: AppHostUnavailable | AuthStorageError | MarkdownUnavailable | SourceUnavailable
+GET /api/apps/:app/authoring  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/apps/:app/authoring  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/apps/:app/commits/:commit/display/file  200 Success
+GET /api/apps/:app/commits/:commit/display/file  200 application/json.binary?: true
+GET /api/apps/:app/commits/:commit/display/file  200 application/json.content?: string
+GET /api/apps/:app/commits/:commit/display/file  200 application/json.path: string
+GET /api/apps/:app/commits/:commit/display/file  200 application/json.size: integer (minimum 0, maximum 9007199254740991)
+GET /api/apps/:app/commits/:commit/display/file  200 application/json: closed object
+GET /api/apps/:app/commits/:commit/display/file  api middleware executor/RequestRejection
+GET /api/apps/:app/commits/:commit/display/file  api middleware local/AppAccess
+GET /api/apps/:app/commits/:commit/display/file  description: Read one file of a Git commit formatted for read-only inspection. Never edit from this view.
+GET /api/apps/:app/commits/:commit/display/file  endpoint appManagement.sourceDisplayFile
+GET /api/apps/:app/commits/:commit/display/file  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+GET /api/apps/:app/commits/:commit/display/file  error 401: DashboardUnauthorized
+GET /api/apps/:app/commits/:commit/display/file  error 403: AppAccessDenied | DashboardForbidden | SourceProtected
+GET /api/apps/:app/commits/:commit/display/file  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+GET /api/apps/:app/commits/:commit/display/file  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+GET /api/apps/:app/commits/:commit/display/file  error 413: SourceLimit
+GET /api/apps/:app/commits/:commit/display/file  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+GET /api/apps/:app/commits/:commit/display/file  error 429: DeployLimitReached
+GET /api/apps/:app/commits/:commit/display/file  error 500: StorageError
+GET /api/apps/:app/commits/:commit/display/file  error 503: AppHostUnavailable | AuthStorageError | MarkdownUnavailable | SourceUnavailable
+GET /api/apps/:app/commits/:commit/display/file  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/apps/:app/commits/:commit/display/file  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/apps/:app/commits/:commit/display/file  path commit: string (pattern "^[a-f0-9]{40}$")
+GET /api/apps/:app/commits/:commit/display/file  query path: string
+GET /api/apps/:app/git  200 Success
+GET /api/apps/:app/git  200 application/json.path: string
+GET /api/apps/:app/git  200 application/json.url: string
+GET /api/apps/:app/git  200 application/json: closed object
+GET /api/apps/:app/git  api middleware executor/RequestRejection
+GET /api/apps/:app/git  api middleware local/AppAccess
+GET /api/apps/:app/git  description: Read the authenticated Git clone URL, which may be on another origin than this API, and its path. Ordinary Git pushes update source but do not deploy it.
+GET /api/apps/:app/git  endpoint appManagement.git
+GET /api/apps/:app/git  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+GET /api/apps/:app/git  error 401: DashboardUnauthorized
+GET /api/apps/:app/git  error 403: AppAccessDenied | DashboardForbidden | SourceProtected
+GET /api/apps/:app/git  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+GET /api/apps/:app/git  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+GET /api/apps/:app/git  error 413: SourceLimit
+GET /api/apps/:app/git  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+GET /api/apps/:app/git  error 429: DeployLimitReached
+GET /api/apps/:app/git  error 500: StorageError
+GET /api/apps/:app/git  error 503: AppHostUnavailable | AuthStorageError | MarkdownUnavailable | SourceUnavailable
+GET /api/apps/:app/git  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/apps/:app/git  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/apps/:app/history  200 Success
+GET /api/apps/:app/history  200 application/json: Array<closed object>
+GET /api/apps/:app/history  200 application/json[].author: string
+GET /api/apps/:app/history  200 application/json[].commit: string (pattern "^[a-f0-9]{40}$")
+GET /api/apps/:app/history  200 application/json[].message: string
+GET /api/apps/:app/history  200 application/json[].timestamp: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/apps/:app/history  200 application/json[]: closed object
+GET /api/apps/:app/history  api middleware executor/RequestRejection
+GET /api/apps/:app/history  api middleware local/AppAccess
+GET /api/apps/:app/history  description: Read recent commits in this app's private Git history.
+GET /api/apps/:app/history  endpoint appManagement.history
+GET /api/apps/:app/history  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+GET /api/apps/:app/history  error 401: DashboardUnauthorized
+GET /api/apps/:app/history  error 403: AppAccessDenied | DashboardForbidden | SourceProtected
+GET /api/apps/:app/history  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+GET /api/apps/:app/history  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+GET /api/apps/:app/history  error 413: SourceLimit
+GET /api/apps/:app/history  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+GET /api/apps/:app/history  error 429: DeployLimitReached
+GET /api/apps/:app/history  error 500: StorageError
+GET /api/apps/:app/history  error 503: AppHostUnavailable | AuthStorageError | MarkdownUnavailable | SourceUnavailable
+GET /api/apps/:app/history  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/apps/:app/history  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/apps/:app/workspace  200 Success
+GET /api/apps/:app/workspace  200 application/json.canEdit: boolean
+GET /api/apps/:app/workspace  200 application/json.files: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
+GET /api/apps/:app/workspace  200 application/json.files[0]: closed object | closed object | closed object
+GET /api/apps/:app/workspace  200 application/json.files[0]|1.content description: The file's bytes, standard base64.
+GET /api/apps/:app/workspace  200 application/json.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+GET /api/apps/:app/workspace  200 application/json.files[0]|1.encoding: "base64"
+GET /api/apps/:app/workspace  200 application/json.files[0]|1.path: string
+GET /api/apps/:app/workspace  200 application/json.files[0]|1: closed object
+GET /api/apps/:app/workspace  200 application/json.files[0]|2.object description: Git blob object ID: 40 lowercase hex characters.
+GET /api/apps/:app/workspace  200 application/json.files[0]|2.object: string (pattern "^[a-f0-9]{40}$")
+GET /api/apps/:app/workspace  200 application/json.files[0]|2.path: string
+GET /api/apps/:app/workspace  200 application/json.files[0]|2.size description: The file's size in bytes.
+GET /api/apps/:app/workspace  200 application/json.files[0]|2.size: integer (minimum 0, maximum 9007199254740991)
+GET /api/apps/:app/workspace  200 application/json.files[0]|2: closed object
+GET /api/apps/:app/workspace  200 application/json.files[0]|3.content: string
+GET /api/apps/:app/workspace  200 application/json.files[0]|3.path: string
+GET /api/apps/:app/workspace  200 application/json.files[0]|3: closed object
+GET /api/apps/:app/workspace  200 application/json.files[]: closed object | closed object | closed object
+GET /api/apps/:app/workspace  200 application/json.files[]|1.content description: The file's bytes, standard base64.
+GET /api/apps/:app/workspace  200 application/json.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+GET /api/apps/:app/workspace  200 application/json.files[]|1.encoding: "base64"
+GET /api/apps/:app/workspace  200 application/json.files[]|1.path: string
+GET /api/apps/:app/workspace  200 application/json.files[]|1: closed object
+GET /api/apps/:app/workspace  200 application/json.files[]|2.object description: Git blob object ID: 40 lowercase hex characters.
+GET /api/apps/:app/workspace  200 application/json.files[]|2.object: string (pattern "^[a-f0-9]{40}$")
+GET /api/apps/:app/workspace  200 application/json.files[]|2.path: string
+GET /api/apps/:app/workspace  200 application/json.files[]|2.size description: The file's size in bytes.
+GET /api/apps/:app/workspace  200 application/json.files[]|2.size: integer (minimum 0, maximum 9007199254740991)
+GET /api/apps/:app/workspace  200 application/json.files[]|2: closed object
+GET /api/apps/:app/workspace  200 application/json.files[]|3.content: string
+GET /api/apps/:app/workspace  200 application/json.files[]|3.path: string
+GET /api/apps/:app/workspace  200 application/json.files[]|3: closed object
+GET /api/apps/:app/workspace  200 application/json.gitPath: string
+GET /api/apps/:app/workspace  200 application/json.gitUrl: string
+GET /api/apps/:app/workspace  200 application/json.namespace: string | null
+GET /api/apps/:app/workspace  200 application/json.publication: closed object | closed object | null
+GET /api/apps/:app/workspace  200 application/json.publication|1.manifest.description?: string (maxLength 2000) | null
+GET /api/apps/:app/workspace  200 application/json.publication|1.manifest.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+GET /api/apps/:app/workspace  200 application/json.publication|1.manifest: closed object
+GET /api/apps/:app/workspace  200 application/json.publication|1.status: "ready"
+GET /api/apps/:app/workspace  200 application/json.publication|1: closed object
+GET /api/apps/:app/workspace  200 application/json.publication|2.issue: PublicationIssueEncoded
+GET /api/apps/:app/workspace  200 application/json.publication|2.status: "blocked"
+GET /api/apps/:app/workspace  200 application/json.publication|2.suggestedName: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$") | null
+GET /api/apps/:app/workspace  200 application/json.publication|2: closed object
+GET /api/apps/:app/workspace  200 application/json.revision.code: string (pattern "^code_[\\s\\S]+$")
+GET /api/apps/:app/workspace  200 application/json.revision.commit: string (pattern "^[a-f0-9]{40}$")
+GET /api/apps/:app/workspace  200 application/json.revision: closed object
+GET /api/apps/:app/workspace  200 application/json: closed object
+GET /api/apps/:app/workspace  api middleware executor/RequestRejection
+GET /api/apps/:app/workspace  api middleware local/AppAccess
+GET /api/apps/:app/workspace  description: Read private working source and its Git revision. Read this before editing. Returns exact source text, source permissions and authenticated clone metadata. A file under ui/public/ that is not UTF-8 text, or does not fit beside the rest of the source, is listed as {path, object, size} without its bytes; send that entry back unchanged in a commit to keep the file, or clone the app to get it.
+GET /api/apps/:app/workspace  endpoint appManagement.source
+GET /api/apps/:app/workspace  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+GET /api/apps/:app/workspace  error 401: DashboardUnauthorized
+GET /api/apps/:app/workspace  error 403: AppAccessDenied | DashboardForbidden | SourceProtected
+GET /api/apps/:app/workspace  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+GET /api/apps/:app/workspace  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+GET /api/apps/:app/workspace  error 413: SourceLimit
+GET /api/apps/:app/workspace  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+GET /api/apps/:app/workspace  error 429: DeployLimitReached
+GET /api/apps/:app/workspace  error 500: StorageError
+GET /api/apps/:app/workspace  error 503: AppHostUnavailable | AuthStorageError | MarkdownUnavailable | SourceUnavailable
+GET /api/apps/:app/workspace  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/apps/:app/workspace  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/apps/:app/workspace/display  200 Success
+GET /api/apps/:app/workspace/display  200 application/json.canEdit: boolean
+GET /api/apps/:app/workspace/display  200 application/json.files: [closed object, ...closed object] (minItems 1)
+GET /api/apps/:app/workspace/display  200 application/json.files[0].binary?: true
+GET /api/apps/:app/workspace/display  200 application/json.files[0].content?: string
+GET /api/apps/:app/workspace/display  200 application/json.files[0].path: string
+GET /api/apps/:app/workspace/display  200 application/json.files[0].size: integer (minimum 0, maximum 9007199254740991)
+GET /api/apps/:app/workspace/display  200 application/json.files[0]: closed object
+GET /api/apps/:app/workspace/display  200 application/json.files[].binary?: true
+GET /api/apps/:app/workspace/display  200 application/json.files[].content?: string
+GET /api/apps/:app/workspace/display  200 application/json.files[].path: string
+GET /api/apps/:app/workspace/display  200 application/json.files[].size: integer (minimum 0, maximum 9007199254740991)
+GET /api/apps/:app/workspace/display  200 application/json.files[]: closed object
+GET /api/apps/:app/workspace/display  200 application/json.gitPath: string
+GET /api/apps/:app/workspace/display  200 application/json.gitUrl: string
+GET /api/apps/:app/workspace/display  200 application/json.namespace: string | null
+GET /api/apps/:app/workspace/display  200 application/json.publication: closed object | closed object | null
+GET /api/apps/:app/workspace/display  200 application/json.publication|1.manifest.description?: string (maxLength 2000) | null
+GET /api/apps/:app/workspace/display  200 application/json.publication|1.manifest.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+GET /api/apps/:app/workspace/display  200 application/json.publication|1.manifest: closed object
+GET /api/apps/:app/workspace/display  200 application/json.publication|1.status: "ready"
+GET /api/apps/:app/workspace/display  200 application/json.publication|1: closed object
+GET /api/apps/:app/workspace/display  200 application/json.publication|2.issue: PublicationIssueEncoded
+GET /api/apps/:app/workspace/display  200 application/json.publication|2.status: "blocked"
+GET /api/apps/:app/workspace/display  200 application/json.publication|2.suggestedName: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$") | null
+GET /api/apps/:app/workspace/display  200 application/json.publication|2: closed object
+GET /api/apps/:app/workspace/display  200 application/json.revision.code: string (pattern "^code_[\\s\\S]+$")
+GET /api/apps/:app/workspace/display  200 application/json.revision.commit: string (pattern "^[a-f0-9]{40}$")
+GET /api/apps/:app/workspace/display  200 application/json.revision: closed object
+GET /api/apps/:app/workspace/display  200 application/json: closed object
+GET /api/apps/:app/workspace/display  api middleware executor/RequestRejection
+GET /api/apps/:app/workspace/display  api middleware local/AppAccess
+GET /api/apps/:app/workspace/display  description: Read working source formatted for read-only inspection. Every file lists its path and stored size; large files omit content. Never edit from this view.
+GET /api/apps/:app/workspace/display  endpoint appManagement.sourceDisplay
+GET /api/apps/:app/workspace/display  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+GET /api/apps/:app/workspace/display  error 401: DashboardUnauthorized
+GET /api/apps/:app/workspace/display  error 403: AppAccessDenied | DashboardForbidden | SourceProtected
+GET /api/apps/:app/workspace/display  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+GET /api/apps/:app/workspace/display  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+GET /api/apps/:app/workspace/display  error 413: SourceLimit
+GET /api/apps/:app/workspace/display  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+GET /api/apps/:app/workspace/display  error 429: DeployLimitReached
+GET /api/apps/:app/workspace/display  error 500: StorageError
+GET /api/apps/:app/workspace/display  error 503: AppHostUnavailable | AuthStorageError | MarkdownUnavailable | SourceUnavailable
+GET /api/apps/:app/workspace/display  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/apps/:app/workspace/display  path app: string (pattern "^app_[\\s\\S]+$")
+POST /api/app-publications/unpublish  200 Success
+POST /api/app-publications/unpublish  200 application/json.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+POST /api/app-publications/unpublish  200 application/json: closed object
+POST /api/app-publications/unpublish  api middleware executor/RequestRejection
+POST /api/app-publications/unpublish  api middleware local/AppAccess
+POST /api/app-publications/unpublish  body application/json.package: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+POST /api/app-publications/unpublish  body application/json: closed object
+POST /api/app-publications/unpublish  description: Remove a public listing. Existing installed copies remain independent and usable.
+POST /api/app-publications/unpublish  endpoint appManagement.unpublish
+POST /api/app-publications/unpublish  error 400: FullListingNameRequired | RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+POST /api/app-publications/unpublish  error 401: DashboardUnauthorized
+POST /api/app-publications/unpublish  error 403: AppAccessDenied | DashboardForbidden | SourceProtected
+POST /api/app-publications/unpublish  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+POST /api/app-publications/unpublish  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+POST /api/app-publications/unpublish  error 413: SourceLimit
+POST /api/app-publications/unpublish  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+POST /api/app-publications/unpublish  error 429: DeployLimitReached
+POST /api/app-publications/unpublish  error 500: StorageError
+POST /api/app-publications/unpublish  error 503: AppHostUnavailable | AuthStorageError | MarkdownUnavailable | SourceUnavailable
+POST /api/apps  200 Success
+POST /api/apps  200 application/json.accounts?: DeclaredAccounts
+POST /api/apps  200 application/json.activeDeployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /api/apps  200 application/json.activeVersion?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /api/apps  200 application/json.code: string (pattern "^code_[\\s\\S]+$")
+POST /api/apps  200 application/json.copiedFrom: closed object | null
+POST /api/apps  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
+POST /api/apps  200 application/json.copiedFrom|1.name: string (minLength 1)
+POST /api/apps  200 application/json.copiedFrom|1.reference: string (minLength 1)
+POST /api/apps  200 application/json.copiedFrom|1: closed object
+POST /api/apps  200 application/json.createdAt: string
+POST /api/apps  200 application/json.hostDeployment?: string
+POST /api/apps  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/apps  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
+POST /api/apps  200 application/json.name: string (minLength 1)
+POST /api/apps  200 application/json.owner: string (minLength 1)
+POST /api/apps  200 application/json.repository: string (pattern "^code_[\\s\\S]+$") | null
+POST /api/apps  200 application/json.requirements.accounts.*.cardinality: "one" | "many"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*: closed object | closed object | closed object | closed object | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.fields: object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.guide?: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.label: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.plain?: Array<string (minLength 1)>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.raw?: Array<string (minLength 1)>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?: Array<closed object | closed object>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]: closed object | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.in: "header"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]: string | closed object | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.in: "query"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.name: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]: string | closed object | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1.type: "secrets"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|1: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.authorizationParams?: Record<string, string>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.authorizationServerMetadataUrl?: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.authorizationUrl?: schema
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.clientGuide?: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.discover: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.grant?: "authorization_code"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.plain?: Array<string (minLength 1)>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.raw?: Array<string (minLength 1)>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?: Array<closed object | closed object>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]: closed object | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.in: "header"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]: string | closed object | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.in: "query"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.name: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]: string | closed object | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.resource?: string | null
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.response: object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.revocationUrl?: schema
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.scopeSeparator?: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.scopes?: Array<string>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.tokenRequestFormat?: "form" | "json"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.tokenResponse?.path: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.tokenResponse?: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.tokenUrl?: schema
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2.type: "oauth2"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.authorizationParams?: Record<string, string>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.authorizationServerMetadataUrl?: schema
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.authorizationUrl: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.clientGuide?: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.discover?: schema
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.grant?: "authorization_code"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.issuer?: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.pkce?: false
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.plain?: Array<string (minLength 1)>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.raw?: Array<string (minLength 1)>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?: Array<closed object | closed object>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]: closed object | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.in: "header"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]: string | closed object | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.in: "query"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.name: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]: string | closed object | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.resource?: string | null
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.response: object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.revocationUrl?: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.scopeSeparator?: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.scopes: Array<string>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.tokenRequestFormat?: "form" | "json"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.tokenResponse?.path: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.tokenResponse?: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.tokenUrl: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3.type: "oauth2"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|3: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.authorizationServerMetadataUrl?: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.authorizationUrl?: schema
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.clientGuide?: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.discover: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.grant: "client_credentials"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.plain?: Array<string (minLength 1)>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.raw?: Array<string (minLength 1)>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?: Array<closed object | closed object>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]: closed object | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.in: "header"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]: string | closed object | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.in: "query"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.name: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]: string | closed object | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.resource?: string | null
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.response: object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.revocationUrl?: schema
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.scopeSeparator?: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.scopes?: Array<string>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.tokenRequestFormat?: "form" | "json"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.tokenUrl?: schema
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4.type: "oauth2"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|4: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.authorizationServerMetadataUrl?: schema
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.authorizationUrl?: schema
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.clientGuide?: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.discover?: schema
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.grant: "client_credentials"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.plain?: Array<string (minLength 1)>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.raw?: Array<string (minLength 1)>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?: Array<closed object | closed object>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]: closed object | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.in: "header"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]: string | closed object | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.in: "query"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.name: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]: string | closed object | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.resource?: string | null
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.response: object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.revocationUrl?: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.scopeSeparator?: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.scopes: Array<string>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.tokenRequestFormat?: "form" | "json"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.tokenUrl: string
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
+POST /api/apps  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
+POST /api/apps  200 application/json.requirements.accounts.*.definition: closed object
+POST /api/apps  200 application/json.requirements.accounts.*.health?: true
+POST /api/apps  200 application/json.requirements.accounts.*.provider: string (pattern "^prv_[\\s\\S]+$")
+POST /api/apps  200 application/json.requirements.accounts.*.scope?: "app" | "user"
+POST /api/apps  200 application/json.requirements.accounts.*: closed object
+POST /api/apps  200 application/json.requirements.accounts: Record<string (minLength 1), closed object>
+POST /api/apps  200 application/json.requirements.capabilities?.scheduledTools?: true
+POST /api/apps  200 application/json.requirements.capabilities?.sharedDefinitions?: true
+POST /api/apps  200 application/json.requirements.capabilities?.skillSources?: true
+POST /api/apps  200 application/json.requirements.capabilities?.skills: true
+POST /api/apps  200 application/json.requirements.capabilities?.toolIndex?: true
+POST /api/apps  200 application/json.requirements.capabilities?: closed object
+POST /api/apps  200 application/json.requirements.database?.*.fields.*.default?: string | number | boolean | null
+POST /api/apps  200 application/json.requirements.database?.*.fields.*.kind: "string" | "number" | "boolean" | "id" | "userId"
+POST /api/apps  200 application/json.requirements.database?.*.fields.*.optional?: boolean | null
+POST /api/apps  200 application/json.requirements.database?.*.fields.*.references?: string | null
+POST /api/apps  200 application/json.requirements.database?.*.fields.*: closed object
+POST /api/apps  200 application/json.requirements.database?.*.fields: Record<string, closed object>
+POST /api/apps  200 application/json.requirements.database?.*.indexes: Array<closed object>
+POST /api/apps  200 application/json.requirements.database?.*.indexes[].fields: [string, ...string] (minItems 1)
+POST /api/apps  200 application/json.requirements.database?.*.indexes[].name: string
+POST /api/apps  200 application/json.requirements.database?.*.indexes[]: closed object
+POST /api/apps  200 application/json.requirements.database?.*: closed object
+POST /api/apps  200 application/json.requirements.database?: Record<string, closed object>
+POST /api/apps  200 application/json.requirements.events?.*.description: string (minLength 1, maxLength 1000)
+POST /api/apps  200 application/json.requirements.events?.*.filters: object
+POST /api/apps  200 application/json.requirements.events?.*.payload: object
+POST /api/apps  200 application/json.requirements.events?.*: closed object
+POST /api/apps  200 application/json.requirements.events?: Record<string (pattern "^[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)*$", maxLength 64), closed object>
+POST /api/apps  200 application/json.requirements.icons?: Array<closed object> (maxItems 8)
+POST /api/apps  200 application/json.requirements.icons?[].mimeType?: string
+POST /api/apps  200 application/json.requirements.icons?[].sizes?: Array<string>
+POST /api/apps  200 application/json.requirements.icons?[].src: string (pattern "^(?:data:image\\/(?:svg\\+xml|png|webp|jpeg);base64,[A-Za-z0-9+/]*={0,2}|https:\\/\\/\\S+)$", maxLength 32768)
+POST /api/apps  200 application/json.requirements.icons?[].theme?: "light" | "dark"
+POST /api/apps  200 application/json.requirements.icons?[]: closed object
+POST /api/apps  200 application/json.requirements.sql?: true
+POST /api/apps  200 application/json.requirements: closed object
+POST /api/apps  200 application/json.slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+POST /api/apps  200 application/json: closed object
+POST /api/apps  api middleware executor/RequestRejection
+POST /api/apps  api middleware local/AppAccess
+POST /api/apps  body application/json.files: schema (minItems 1)
+POST /api/apps  body application/json.files[0]: closed object | closed object | closed object
+POST /api/apps  body application/json.files[0]|1.content description: The file's bytes, standard base64.
+POST /api/apps  body application/json.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /api/apps  body application/json.files[0]|1.encoding: "base64"
+POST /api/apps  body application/json.files[0]|1.path: string
+POST /api/apps  body application/json.files[0]|1: closed object
+POST /api/apps  body application/json.files[0]|2.object description: Git blob object ID: 40 lowercase hex characters.
+POST /api/apps  body application/json.files[0]|2.object: string (pattern "^[a-f0-9]{40}$")
+POST /api/apps  body application/json.files[0]|2.path: string
+POST /api/apps  body application/json.files[0]|2.size description: The file's size in bytes.
+POST /api/apps  body application/json.files[0]|2.size: integer (minimum 0, maximum 9007199254740991)
+POST /api/apps  body application/json.files[0]|2: closed object
+POST /api/apps  body application/json.files[0]|3.content: string
+POST /api/apps  body application/json.files[0]|3.path: string
+POST /api/apps  body application/json.files[0]|3: closed object
+POST /api/apps  body application/json.files[]: closed object | closed object | closed object
+POST /api/apps  body application/json.files[]|1.content description: The file's bytes, standard base64.
+POST /api/apps  body application/json.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /api/apps  body application/json.files[]|1.encoding: "base64"
+POST /api/apps  body application/json.files[]|1.path: string
+POST /api/apps  body application/json.files[]|1: closed object
+POST /api/apps  body application/json.files[]|2.object description: Git blob object ID: 40 lowercase hex characters.
+POST /api/apps  body application/json.files[]|2.object: string (pattern "^[a-f0-9]{40}$")
+POST /api/apps  body application/json.files[]|2.path: string
+POST /api/apps  body application/json.files[]|2.size description: The file's size in bytes.
+POST /api/apps  body application/json.files[]|2.size: integer (minimum 0, maximum 9007199254740991)
+POST /api/apps  body application/json.files[]|2: closed object
+POST /api/apps  body application/json.files[]|3.content: string
+POST /api/apps  body application/json.files[]|3.path: string
+POST /api/apps  body application/json.files[]|3: closed object
+POST /api/apps  body application/json.name: string (pattern "^[ \\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\u00AD\\u0600-\\u0605\\u061C\\u06DD\\u070F\\u0890\\u0891\\u08E2\\u180E\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u206F\\uFEFF\\uFFF9-\\uFFFB]*[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029 \\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\u00AD\\u0600-\\u0605\\u061C\\u06DD\\u070F\\u0890\\u0891\\u08E2\\u180E\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u206F\\uFEFF\\uFFF9-\\uFFFB][^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]*$", minLength 1, maxLength 120)
+POST /api/apps  body application/json: closed object
+POST /api/apps  description: Create an app from its complete source file list. It keeps its app identity when deployed. Saving source does not run the app.
+POST /api/apps  endpoint appManagement.create
+POST /api/apps  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+POST /api/apps  error 401: DashboardUnauthorized
+POST /api/apps  error 403: AppAccessDenied | DashboardForbidden | SourceProtected
+POST /api/apps  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+POST /api/apps  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+POST /api/apps  error 413: SourceLimit
+POST /api/apps  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+POST /api/apps  error 429: DeployLimitReached
+POST /api/apps  error 500: StorageError
+POST /api/apps  error 503: AppHostUnavailable | AuthStorageError | MarkdownUnavailable | SourceUnavailable
+POST /api/apps/:app/commits  200 Success
+POST /api/apps/:app/commits  200 application/json.removed.count description: How many files of the `expected` revision this save removed. 0 when none.
+POST /api/apps/:app/commits  200 application/json.removed.count: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /api/apps/:app/commits  200 application/json.removed.paths description: The first removed paths, sorted: at most 100, fewer when they are long. When `count` is larger, the rest are the paths of the files you read at `expected` that you did not send. The removed files stay readable at `expected`.
+POST /api/apps/:app/commits  200 application/json.removed.paths: Array<string>
+POST /api/apps/:app/commits  200 application/json.removed: closed object
+POST /api/apps/:app/commits  200 application/json.revision.code: string (pattern "^code_[\\s\\S]+$")
+POST /api/apps/:app/commits  200 application/json.revision.commit: string (pattern "^[a-f0-9]{40}$")
+POST /api/apps/:app/commits  200 application/json.revision: closed object
+POST /api/apps/:app/commits  200 application/json: closed object
+POST /api/apps/:app/commits  api middleware executor/RequestRejection
+POST /api/apps/:app/commits  api middleware local/AppAccess
+POST /api/apps/:app/commits  body application/json.expected: string (pattern "^[a-f0-9]{40}$")
+POST /api/apps/:app/commits  body application/json.files: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
+POST /api/apps/:app/commits  body application/json.files[0]: closed object | closed object | closed object
+POST /api/apps/:app/commits  body application/json.files[0]|1.content description: The file's bytes, standard base64.
+POST /api/apps/:app/commits  body application/json.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /api/apps/:app/commits  body application/json.files[0]|1.encoding: "base64"
+POST /api/apps/:app/commits  body application/json.files[0]|1.path: string
+POST /api/apps/:app/commits  body application/json.files[0]|1: closed object
+POST /api/apps/:app/commits  body application/json.files[0]|2.object description: Git blob object ID: 40 lowercase hex characters.
+POST /api/apps/:app/commits  body application/json.files[0]|2.object: string (pattern "^[a-f0-9]{40}$")
+POST /api/apps/:app/commits  body application/json.files[0]|2.path: string
+POST /api/apps/:app/commits  body application/json.files[0]|2.size description: The file's size in bytes.
+POST /api/apps/:app/commits  body application/json.files[0]|2.size: integer (minimum 0, maximum 9007199254740991)
+POST /api/apps/:app/commits  body application/json.files[0]|2: closed object
+POST /api/apps/:app/commits  body application/json.files[0]|3.content: string
+POST /api/apps/:app/commits  body application/json.files[0]|3.path: string
+POST /api/apps/:app/commits  body application/json.files[0]|3: closed object
+POST /api/apps/:app/commits  body application/json.files[]: closed object | closed object | closed object
+POST /api/apps/:app/commits  body application/json.files[]|1.content description: The file's bytes, standard base64.
+POST /api/apps/:app/commits  body application/json.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /api/apps/:app/commits  body application/json.files[]|1.encoding: "base64"
+POST /api/apps/:app/commits  body application/json.files[]|1.path: string
+POST /api/apps/:app/commits  body application/json.files[]|1: closed object
+POST /api/apps/:app/commits  body application/json.files[]|2.object description: Git blob object ID: 40 lowercase hex characters.
+POST /api/apps/:app/commits  body application/json.files[]|2.object: string (pattern "^[a-f0-9]{40}$")
+POST /api/apps/:app/commits  body application/json.files[]|2.path: string
+POST /api/apps/:app/commits  body application/json.files[]|2.size description: The file's size in bytes.
+POST /api/apps/:app/commits  body application/json.files[]|2.size: integer (minimum 0, maximum 9007199254740991)
+POST /api/apps/:app/commits  body application/json.files[]|2: closed object
+POST /api/apps/:app/commits  body application/json.files[]|3.content: string
+POST /api/apps/:app/commits  body application/json.files[]|3.path: string
+POST /api/apps/:app/commits  body application/json.files[]|3: closed object
+POST /api/apps/:app/commits  body application/json.message: string (minLength 1)
+POST /api/apps/:app/commits  body application/json: closed object
+POST /api/apps/:app/commits  description: Save the complete file list as a Git commit. Omitted files are removed. Files under ui/public/ may be binary: send {path, content, encoding: "base64"}, or keep a listed {path, object, size} entry unchanged. Every other file is UTF-8 text. Push large public directories with Git instead. expected must match the revision read before editing. A commit does not deploy. Returns the new revision and `removed`: how many files this save removed and the first of their paths; the files are not echoed. If `removed.count > 0`, check it before deploying. A removed file stays at the `expected` revision: to keep it, commit again against the new revision with it. A file path cannot also be a folder (`a` and `a/b`); such a save fails with SourcePathConflict and saves nothing. Paths must be valid Unicode; a lone surrogate fails with SourcePathNotUnicode.
+POST /api/apps/:app/commits  endpoint appManagement.commit
+POST /api/apps/:app/commits  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+POST /api/apps/:app/commits  error 401: DashboardUnauthorized
+POST /api/apps/:app/commits  error 403: AppAccessDenied | DashboardForbidden | SourceProtected
+POST /api/apps/:app/commits  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+POST /api/apps/:app/commits  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+POST /api/apps/:app/commits  error 413: SourceLimit
+POST /api/apps/:app/commits  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+POST /api/apps/:app/commits  error 429: DeployLimitReached
+POST /api/apps/:app/commits  error 500: StorageError
+POST /api/apps/:app/commits  error 503: AppHostUnavailable | AuthStorageError | MarkdownUnavailable | SourceUnavailable
+POST /api/apps/:app/commits  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/apps/:app/commits  path app: string (pattern "^app_[\\s\\S]+$")
+POST /api/apps/:app/deploy  200 Success
+POST /api/apps/:app/deploy  200 application/json.accountChanges?.needsReconnection description: The accounts (`name (scope)`) whose existing links now need linking again: the new version asks for a scope a link was neither granted nor asked for, or signs in somewhere else.
+POST /api/apps/:app/deploy  200 application/json.accountChanges?.needsReconnection: Array<string>
+POST /api/apps/:app/deploy  200 application/json.accountChanges?.noLongerRequired: Array<string>
+POST /api/apps/:app/deploy  200 application/json.accountChanges?.required: Array<string>
+POST /api/apps/:app/deploy  200 application/json.accountChanges?: closed object
+POST /api/apps/:app/deploy  200 application/json.accountHooks?.onLink: number | "Infinity" | "-Infinity" | "NaN"
+POST /api/apps/:app/deploy  200 application/json.accountHooks?.onUnlink: number | "Infinity" | "-Infinity" | "NaN"
+POST /api/apps/:app/deploy  200 application/json.accountHooks?: closed object
+POST /api/apps/:app/deploy  200 application/json.address?.message?: string
+POST /api/apps/:app/deploy  200 application/json.address?.reason?: "too_long" | "certificate"
+POST /api/apps/:app/deploy  200 application/json.address?.status description: ready: the address answers. pending: it is being prepared; wait for ready before sending anyone there. The address can start answering before its status says ready, so ready is the certain moment, not the earliest. failed: see reason and message.
+POST /api/apps/:app/deploy  200 application/json.address?.status: "ready" | "pending" | "failed"
+POST /api/apps/:app/deploy  200 application/json.address?.url: string
+POST /api/apps/:app/deploy  200 application/json.address?: closed object
+POST /api/apps/:app/deploy  200 application/json.app.accounts?: DeclaredAccounts
+POST /api/apps/:app/deploy  200 application/json.app.activeDeployment?: string (pattern "^dpl_[\\s\\S]+$")
+POST /api/apps/:app/deploy  200 application/json.app.activeVersion?: string (pattern "^dpl_[\\s\\S]+$")
+POST /api/apps/:app/deploy  200 application/json.app.code: string (pattern "^code_[\\s\\S]+$")
+POST /api/apps/:app/deploy  200 application/json.app.copiedFrom: closed object | null
+POST /api/apps/:app/deploy  200 application/json.app.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
+POST /api/apps/:app/deploy  200 application/json.app.copiedFrom|1.name: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.copiedFrom|1.reference: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.copiedFrom|1: closed object
+POST /api/apps/:app/deploy  200 application/json.app.createdAt: string
+POST /api/apps/:app/deploy  200 application/json.app.hostDeployment?: string
+POST /api/apps/:app/deploy  200 application/json.app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/apps/:app/deploy  200 application/json.app.id: string (pattern "^app_[\\s\\S]+$")
+POST /api/apps/:app/deploy  200 application/json.app.name: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.owner: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.repository: string (pattern "^code_[\\s\\S]+$") | null
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.cardinality: "one" | "many"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*: closed object | closed object | closed object | closed object | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.fields: object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.guide?: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.label: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.plain?: Array<string (minLength 1)>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.raw?: Array<string (minLength 1)>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?: Array<closed object | closed object>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]: closed object | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|1.in: "header"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]: string | closed object | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|1: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|2.in: "query"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|2.name: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]: string | closed object | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.request?[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1.type: "secrets"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|1: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.authorizationParams?: Record<string, string>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.authorizationServerMetadataUrl?: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.authorizationUrl?: schema
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.clientGuide?: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.discover: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.grant?: "authorization_code"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.plain?: Array<string (minLength 1)>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.raw?: Array<string (minLength 1)>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?: Array<closed object | closed object>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]: closed object | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|1.in: "header"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]: string | closed object | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|1: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|2.in: "query"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|2.name: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]: string | closed object | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.request?[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.resource?: string | null
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.response: object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.revocationUrl?: schema
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.scopeSeparator?: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.scopes?: Array<string>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.tokenRequestFormat?: "form" | "json"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.tokenResponse?.path: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.tokenResponse?: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.tokenUrl?: schema
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2.type: "oauth2"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.authorizationParams?: Record<string, string>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.authorizationServerMetadataUrl?: schema
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.authorizationUrl: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.clientGuide?: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.discover?: schema
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.grant?: "authorization_code"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.issuer?: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.pkce?: false
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.plain?: Array<string (minLength 1)>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.raw?: Array<string (minLength 1)>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?: Array<closed object | closed object>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]: closed object | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|1.in: "header"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]: string | closed object | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|1: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|2.in: "query"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|2.name: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]: string | closed object | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.request?[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.resource?: string | null
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.response: object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.revocationUrl?: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.scopeSeparator?: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.scopes: Array<string>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.tokenRequestFormat?: "form" | "json"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.tokenResponse?.path: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.tokenResponse?: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.tokenUrl: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3.type: "oauth2"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|3: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.authorizationServerMetadataUrl?: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.authorizationUrl?: schema
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.clientGuide?: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.discover: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.grant: "client_credentials"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.plain?: Array<string (minLength 1)>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.raw?: Array<string (minLength 1)>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?: Array<closed object | closed object>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]: closed object | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|1.in: "header"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]: string | closed object | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|1: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|2.in: "query"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|2.name: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]: string | closed object | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.request?[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.resource?: string | null
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.response: object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.revocationUrl?: schema
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.scopeSeparator?: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.scopes?: Array<string>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.tokenRequestFormat?: "form" | "json"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.tokenUrl?: schema
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4.type: "oauth2"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|4: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.authorizationServerMetadataUrl?: schema
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.authorizationUrl?: schema
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.clientGuide?: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.discover?: schema
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.grant: "client_credentials"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.plain?: Array<string (minLength 1)>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.raw?: Array<string (minLength 1)>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?: Array<closed object | closed object>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]: closed object | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|1.in: "header"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]: string | closed object | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|1: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|2.in: "query"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|2.name: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]: string | closed object | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.request?[]|2: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.resource?: string | null
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.response: object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.revocationUrl?: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.scopeSeparator?: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.scopes: Array<string>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.tokenRequestFormat?: "form" | "json"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.tokenUrl: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth.*|5: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.hosts?: Array<string | string>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition.name: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.definition: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.health?: true
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.provider: string (pattern "^prv_[\\s\\S]+$")
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*.scope?: "app" | "user"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts.*: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.accounts: Record<string (minLength 1), closed object>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.capabilities?.scheduledTools?: true
+POST /api/apps/:app/deploy  200 application/json.app.requirements.capabilities?.sharedDefinitions?: true
+POST /api/apps/:app/deploy  200 application/json.app.requirements.capabilities?.skillSources?: true
+POST /api/apps/:app/deploy  200 application/json.app.requirements.capabilities?.skills: true
+POST /api/apps/:app/deploy  200 application/json.app.requirements.capabilities?.toolIndex?: true
+POST /api/apps/:app/deploy  200 application/json.app.requirements.capabilities?: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.database?.*.fields.*.default?: string | number | boolean | null
+POST /api/apps/:app/deploy  200 application/json.app.requirements.database?.*.fields.*.kind: "string" | "number" | "boolean" | "id" | "userId"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.database?.*.fields.*.optional?: boolean | null
+POST /api/apps/:app/deploy  200 application/json.app.requirements.database?.*.fields.*.references?: string | null
+POST /api/apps/:app/deploy  200 application/json.app.requirements.database?.*.fields.*: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.database?.*.fields: Record<string, closed object>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.database?.*.indexes: Array<closed object>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.database?.*.indexes[].fields: [string, ...string] (minItems 1)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.database?.*.indexes[].name: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.database?.*.indexes[]: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.database?.*: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.database?: Record<string, closed object>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.events?.*.description: string (minLength 1, maxLength 1000)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.events?.*.filters: object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.events?.*.payload: object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.events?.*: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.events?: Record<string (pattern "^[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)*$", maxLength 64), closed object>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.icons?: Array<closed object> (maxItems 8)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.icons?[].mimeType?: string
+POST /api/apps/:app/deploy  200 application/json.app.requirements.icons?[].sizes?: Array<string>
+POST /api/apps/:app/deploy  200 application/json.app.requirements.icons?[].src: string (pattern "^(?:data:image\\/(?:svg\\+xml|png|webp|jpeg);base64,[A-Za-z0-9+/]*={0,2}|https:\\/\\/\\S+)$", maxLength 32768)
+POST /api/apps/:app/deploy  200 application/json.app.requirements.icons?[].theme?: "light" | "dark"
+POST /api/apps/:app/deploy  200 application/json.app.requirements.icons?[]: closed object
+POST /api/apps/:app/deploy  200 application/json.app.requirements.sql?: true
+POST /api/apps/:app/deploy  200 application/json.app.requirements: closed object
+POST /api/apps/:app/deploy  200 application/json.app.slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+POST /api/apps/:app/deploy  200 application/json.app: closed object
+POST /api/apps/:app/deploy  200 application/json.deployment?.build: string (pattern "^bld_[\\s\\S]+$")
+POST /api/apps/:app/deploy  200 application/json.deployment?.code: string (pattern "^code_[\\s\\S]+$")
+POST /api/apps/:app/deploy  200 application/json.deployment?.createdAt: string
+POST /api/apps/:app/deploy  200 application/json.deployment?.id: string (pattern "^dpl_[\\s\\S]+$")
+POST /api/apps/:app/deploy  200 application/json.deployment?.owner: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.deployment?.sourceCommit: string (pattern "^[a-f0-9]{40}$") | null
+POST /api/apps/:app/deploy  200 application/json.deployment?: closed object
+POST /api/apps/:app/deploy  200 application/json.publicPaths? description: The paths of the app's address that anyone can reach without signing in, as the app declares them (Access.declare({ public })). Empty when nothing is public.
+POST /api/apps/:app/deploy  200 application/json.publicPaths?: Array<string>
+POST /api/apps/:app/deploy  200 application/json.settings? description: The settings the app declares: each one's name, whether it is a secret, and whether it has a value yet (one a person set, the app's default, or one Executor generates). Never a value. A person sets them on the app's Settings page; empty when the app declares none.
+POST /api/apps/:app/deploy  200 application/json.settings?: Array<closed object>
+POST /api/apps/:app/deploy  200 application/json.settings?[].name: string
+POST /api/apps/:app/deploy  200 application/json.settings?[].secret: boolean
+POST /api/apps/:app/deploy  200 application/json.settings?[].set: boolean
+POST /api/apps/:app/deploy  200 application/json.settings?[]: closed object
+POST /api/apps/:app/deploy  200 application/json.version?.build: string (pattern "^bld_[\\s\\S]+$")
+POST /api/apps/:app/deploy  200 application/json.version?.code: string (pattern "^code_[\\s\\S]+$")
+POST /api/apps/:app/deploy  200 application/json.version?.createdAt: string
+POST /api/apps/:app/deploy  200 application/json.version?.id: string (pattern "^dpl_[\\s\\S]+$")
+POST /api/apps/:app/deploy  200 application/json.version?.owner: string (minLength 1)
+POST /api/apps/:app/deploy  200 application/json.version?.sourceCommit: string (pattern "^[a-f0-9]{40}$") | null
+POST /api/apps/:app/deploy  200 application/json.version?: closed object
+POST /api/apps/:app/deploy  200 application/json.warnings?: Array<closed object>
+POST /api/apps/:app/deploy  200 application/json.warnings?[].code: string
+POST /api/apps/:app/deploy  200 application/json.warnings?[].message: string
+POST /api/apps/:app/deploy  200 application/json.warnings?[]: closed object
+POST /api/apps/:app/deploy  200 application/json: closed object
+POST /api/apps/:app/deploy  api middleware executor/RequestRejection
+POST /api/apps/:app/deploy  api middleware local/AppAccess
+POST /api/apps/:app/deploy  body application/json: closed object | closed object
+POST /api/apps/:app/deploy  body application/json|1.commit?: schema | null
+POST /api/apps/:app/deploy  body application/json|1.files: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
+POST /api/apps/:app/deploy  body application/json|1.files[0]: closed object | closed object | closed object
+POST /api/apps/:app/deploy  body application/json|1.files[0]|1.content description: The file's bytes, standard base64.
+POST /api/apps/:app/deploy  body application/json|1.files[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /api/apps/:app/deploy  body application/json|1.files[0]|1.encoding: "base64"
+POST /api/apps/:app/deploy  body application/json|1.files[0]|1.path: string
+POST /api/apps/:app/deploy  body application/json|1.files[0]|1: closed object
+POST /api/apps/:app/deploy  body application/json|1.files[0]|2.object description: Git blob object ID: 40 lowercase hex characters.
+POST /api/apps/:app/deploy  body application/json|1.files[0]|2.object: string (pattern "^[a-f0-9]{40}$")
+POST /api/apps/:app/deploy  body application/json|1.files[0]|2.path: string
+POST /api/apps/:app/deploy  body application/json|1.files[0]|2.size description: The file's size in bytes.
+POST /api/apps/:app/deploy  body application/json|1.files[0]|2.size: integer (minimum 0, maximum 9007199254740991)
+POST /api/apps/:app/deploy  body application/json|1.files[0]|2: closed object
+POST /api/apps/:app/deploy  body application/json|1.files[0]|3.content: string
+POST /api/apps/:app/deploy  body application/json|1.files[0]|3.path: string
+POST /api/apps/:app/deploy  body application/json|1.files[0]|3: closed object
+POST /api/apps/:app/deploy  body application/json|1.files[]: closed object | closed object | closed object
+POST /api/apps/:app/deploy  body application/json|1.files[]|1.content description: The file's bytes, standard base64.
+POST /api/apps/:app/deploy  body application/json|1.files[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /api/apps/:app/deploy  body application/json|1.files[]|1.encoding: "base64"
+POST /api/apps/:app/deploy  body application/json|1.files[]|1.path: string
+POST /api/apps/:app/deploy  body application/json|1.files[]|1: closed object
+POST /api/apps/:app/deploy  body application/json|1.files[]|2.object description: Git blob object ID: 40 lowercase hex characters.
+POST /api/apps/:app/deploy  body application/json|1.files[]|2.object: string (pattern "^[a-f0-9]{40}$")
+POST /api/apps/:app/deploy  body application/json|1.files[]|2.path: string
+POST /api/apps/:app/deploy  body application/json|1.files[]|2.size description: The file's size in bytes.
+POST /api/apps/:app/deploy  body application/json|1.files[]|2.size: integer (minimum 0, maximum 9007199254740991)
+POST /api/apps/:app/deploy  body application/json|1.files[]|2: closed object
+POST /api/apps/:app/deploy  body application/json|1.files[]|3.content: string
+POST /api/apps/:app/deploy  body application/json|1.files[]|3.path: string
+POST /api/apps/:app/deploy  body application/json|1.files[]|3: closed object
+POST /api/apps/:app/deploy  body application/json|1: closed object
+POST /api/apps/:app/deploy  body application/json|2.commit: string (pattern "^[a-f0-9]{40}$")
+POST /api/apps/:app/deploy  body application/json|2.files?: schema | null
+POST /api/apps/:app/deploy  body application/json|2: closed object
+POST /api/apps/:app/deploy  description: Deploy complete files or an immutable Git commit without changing the working branch. App identity, data, and compatible account selections are retained. Returns the app and the new version's metadata; the files are not echoed.
+POST /api/apps/:app/deploy  endpoint appManagement.deploy
+POST /api/apps/:app/deploy  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+POST /api/apps/:app/deploy  error 401: DashboardUnauthorized
+POST /api/apps/:app/deploy  error 403: AppAccessDenied | DashboardForbidden | SourceProtected
+POST /api/apps/:app/deploy  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+POST /api/apps/:app/deploy  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+POST /api/apps/:app/deploy  error 413: SourceLimit
+POST /api/apps/:app/deploy  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+POST /api/apps/:app/deploy  error 429: DeployLimitReached
+POST /api/apps/:app/deploy  error 500: StorageError
+POST /api/apps/:app/deploy  error 503: AppHostUnavailable | AuthStorageError | MarkdownUnavailable | SourceUnavailable
+POST /api/apps/:app/deploy  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/apps/:app/deploy  path app: string (pattern "^app_[\\s\\S]+$")
+POST /api/apps/:app/publication  200 Success
+POST /api/apps/:app/publication  200 application/json.commit: string (pattern "^[a-f0-9]{40}$")
+POST /api/apps/:app/publication  200 application/json.description: string
+POST /api/apps/:app/publication  200 application/json.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+POST /api/apps/:app/publication  200 application/json.publishedAt: string
+POST /api/apps/:app/publication  200 application/json.title?: string (minLength 1, maxLength 120) | null
+POST /api/apps/:app/publication  200 application/json: closed object
+POST /api/apps/:app/publication  api middleware executor/RequestRejection
+POST /api/apps/:app/publication  api middleware local/AppAccess
+POST /api/apps/:app/publication  body application/json.commit: string (pattern "^[a-f0-9]{40}$")
+POST /api/apps/:app/publication  body application/json: closed object
+POST /api/apps/:app/publication  description: Publish this Git commit as the current public app listing. package.json supplies a name under the organization's current scope, such as @acme.executor.community/notes, and an optional description. Installs own their source copies; existing copies do not update. Git history, accounts, and app data stay private.
+POST /api/apps/:app/publication  endpoint appManagement.publish
+POST /api/apps/:app/publication  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+POST /api/apps/:app/publication  error 401: DashboardUnauthorized
+POST /api/apps/:app/publication  error 403: AppAccessDenied | DashboardForbidden | SourceProtected
+POST /api/apps/:app/publication  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+POST /api/apps/:app/publication  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+POST /api/apps/:app/publication  error 413: SourceLimit
+POST /api/apps/:app/publication  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+POST /api/apps/:app/publication  error 429: DeployLimitReached
+POST /api/apps/:app/publication  error 500: StorageError
+POST /api/apps/:app/publication  error 503: AppHostUnavailable | AuthStorageError | MarkdownUnavailable | SourceUnavailable
+POST /api/apps/:app/publication  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/apps/:app/publication  path app: string (pattern "^app_[\\s\\S]+$")
+POST /api/apps/copies  200 Success
+POST /api/apps/copies  200 application/json.accounts?: DeclaredAccounts
+POST /api/apps/copies  200 application/json.activeDeployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /api/apps/copies  200 application/json.activeVersion?: string (pattern "^dpl_[\\s\\S]+$") | null
+POST /api/apps/copies  200 application/json.code: string (pattern "^code_[\\s\\S]+$")
+POST /api/apps/copies  200 application/json.copiedFrom: closed object | null
+POST /api/apps/copies  200 application/json.copiedFrom|1.commit: string (pattern "^[a-f0-9]{40}$") | null
+POST /api/apps/copies  200 application/json.copiedFrom|1.name: string (minLength 1)
+POST /api/apps/copies  200 application/json.copiedFrom|1.reference: string (minLength 1)
+POST /api/apps/copies  200 application/json.copiedFrom|1: closed object
+POST /api/apps/copies  200 application/json.createdAt: string
+POST /api/apps/copies  200 application/json.hostDeployment?: string
+POST /api/apps/copies  200 application/json.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/apps/copies  200 application/json.id: string (pattern "^app_[\\s\\S]+$")
+POST /api/apps/copies  200 application/json.name: string (minLength 1)
+POST /api/apps/copies  200 application/json.owner: string (minLength 1)
+POST /api/apps/copies  200 application/json.repository: string (pattern "^code_[\\s\\S]+$") | null
+POST /api/apps/copies  200 application/json.requirements.accounts.*.cardinality: "one" | "many"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*: closed object | closed object | closed object | closed object | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.fields: object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.guide?: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.label: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.plain?: Array<string (minLength 1)>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.raw?: Array<string (minLength 1)>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?: Array<closed object | closed object>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]: closed object | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.in: "header"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]: string | closed object | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1.value[]|3: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|1: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.in: "query"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.name: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]: string | closed object | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2.value[]|3: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.request?[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1.type: "secrets"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|1: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.authorizationParams?: Record<string, string>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.authorizationServerMetadataUrl?: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.authorizationUrl?: schema
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.clientGuide?: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.discover: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.grant?: "authorization_code"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.plain?: Array<string (minLength 1)>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.raw?: Array<string (minLength 1)>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?: Array<closed object | closed object>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]: closed object | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.in: "header"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]: string | closed object | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1.value[]|3: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|1: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.in: "query"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.name: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]: string | closed object | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2.value[]|3: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.request?[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.resource?: string | null
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.response: object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.revocationUrl?: schema
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.scopeSeparator?: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.scopes?: Array<string>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.tokenRequestFormat?: "form" | "json"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.tokenResponse?.path: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.tokenResponse?: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.tokenUrl?: schema
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2.type: "oauth2"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.authorizationParams?: Record<string, string>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.authorizationServerMetadataUrl?: schema
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.authorizationUrl: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.clientGuide?: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.discover?: schema
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.grant?: "authorization_code"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.issuer?: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.pkce?: false
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.plain?: Array<string (minLength 1)>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.raw?: Array<string (minLength 1)>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?: Array<closed object | closed object>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]: closed object | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.in: "header"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]: string | closed object | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1.value[]|3: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|1: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.in: "query"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.name: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]: string | closed object | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2.value[]|3: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.request?[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.resource?: string | null
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.response: object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.revocationUrl?: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.scopeSeparator?: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.scopes: Array<string>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.tokenRequestFormat?: "form" | "json"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.tokenResponse?.path: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.tokenResponse?: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.tokenUrl: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3.type: "oauth2"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|3: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.authorizationServerMetadataUrl?: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.authorizationUrl?: schema
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.clientGuide?: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.discover: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.grant: "client_credentials"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.plain?: Array<string (minLength 1)>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.raw?: Array<string (minLength 1)>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?: Array<closed object | closed object>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]: closed object | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.in: "header"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]: string | closed object | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1.value[]|3: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|1: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.in: "query"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.name: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]: string | closed object | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2.value[]|3: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.request?[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.resource?: string | null
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.response: object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.revocationUrl?: schema
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.scopeSeparator?: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.scopes?: Array<string>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.tokenRequestFormat?: "form" | "json"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.tokenUrl?: schema
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4.type: "oauth2"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|4: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.authorizationServerMetadataUrl?: schema
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.authorizationUrl?: schema
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.clientGuide?: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.discover?: schema
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.grant: "client_credentials"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.plain?: Array<string (minLength 1)>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.raw?: Array<string (minLength 1)>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?: Array<closed object | closed object>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]: closed object | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.in: "header"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]: string | closed object | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]: string | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1.value[]|3: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|1: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.in: "query"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.name: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]: string | closed object | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]: string | closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2.value[]|3: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.request?[]|2: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.resource?: string | null
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.response: object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.revocationUrl?: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.scopeSeparator?: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.scopes: Array<string>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.tokenRequestFormat?: "form" | "json"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.tokenUrl: string
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5.type: "oauth2"
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth.*|5: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.hosts?: Array<string | string>
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition.name: string (minLength 1)
+POST /api/apps/copies  200 application/json.requirements.accounts.*.definition: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts.*.health?: true
+POST /api/apps/copies  200 application/json.requirements.accounts.*.provider: string (pattern "^prv_[\\s\\S]+$")
+POST /api/apps/copies  200 application/json.requirements.accounts.*.scope?: "app" | "user"
+POST /api/apps/copies  200 application/json.requirements.accounts.*: closed object
+POST /api/apps/copies  200 application/json.requirements.accounts: Record<string (minLength 1), closed object>
+POST /api/apps/copies  200 application/json.requirements.capabilities?.scheduledTools?: true
+POST /api/apps/copies  200 application/json.requirements.capabilities?.sharedDefinitions?: true
+POST /api/apps/copies  200 application/json.requirements.capabilities?.skillSources?: true
+POST /api/apps/copies  200 application/json.requirements.capabilities?.skills: true
+POST /api/apps/copies  200 application/json.requirements.capabilities?.toolIndex?: true
+POST /api/apps/copies  200 application/json.requirements.capabilities?: closed object
+POST /api/apps/copies  200 application/json.requirements.database?.*.fields.*.default?: string | number | boolean | null
+POST /api/apps/copies  200 application/json.requirements.database?.*.fields.*.kind: "string" | "number" | "boolean" | "id" | "userId"
+POST /api/apps/copies  200 application/json.requirements.database?.*.fields.*.optional?: boolean | null
+POST /api/apps/copies  200 application/json.requirements.database?.*.fields.*.references?: string | null
+POST /api/apps/copies  200 application/json.requirements.database?.*.fields.*: closed object
+POST /api/apps/copies  200 application/json.requirements.database?.*.fields: Record<string, closed object>
+POST /api/apps/copies  200 application/json.requirements.database?.*.indexes: Array<closed object>
+POST /api/apps/copies  200 application/json.requirements.database?.*.indexes[].fields: [string, ...string] (minItems 1)
+POST /api/apps/copies  200 application/json.requirements.database?.*.indexes[].name: string
+POST /api/apps/copies  200 application/json.requirements.database?.*.indexes[]: closed object
+POST /api/apps/copies  200 application/json.requirements.database?.*: closed object
+POST /api/apps/copies  200 application/json.requirements.database?: Record<string, closed object>
+POST /api/apps/copies  200 application/json.requirements.events?.*.description: string (minLength 1, maxLength 1000)
+POST /api/apps/copies  200 application/json.requirements.events?.*.filters: object
+POST /api/apps/copies  200 application/json.requirements.events?.*.payload: object
+POST /api/apps/copies  200 application/json.requirements.events?.*: closed object
+POST /api/apps/copies  200 application/json.requirements.events?: Record<string (pattern "^[a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)*$", maxLength 64), closed object>
+POST /api/apps/copies  200 application/json.requirements.icons?: Array<closed object> (maxItems 8)
+POST /api/apps/copies  200 application/json.requirements.icons?[].mimeType?: string
+POST /api/apps/copies  200 application/json.requirements.icons?[].sizes?: Array<string>
+POST /api/apps/copies  200 application/json.requirements.icons?[].src: string (pattern "^(?:data:image\\/(?:svg\\+xml|png|webp|jpeg);base64,[A-Za-z0-9+/]*={0,2}|https:\\/\\/\\S+)$", maxLength 32768)
+POST /api/apps/copies  200 application/json.requirements.icons?[].theme?: "light" | "dark"
+POST /api/apps/copies  200 application/json.requirements.icons?[]: closed object
+POST /api/apps/copies  200 application/json.requirements.sql?: true
+POST /api/apps/copies  200 application/json.requirements: closed object
+POST /api/apps/copies  200 application/json.slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+POST /api/apps/copies  200 application/json: closed object
+POST /api/apps/copies  api middleware executor/RequestRejection
+POST /api/apps/copies  api middleware local/AppAccess
+POST /api/apps/copies  body application/json.from: closed object | closed object
+POST /api/apps/copies  body application/json.from|1.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/apps/copies  body application/json.from|1.app: string (pattern "^app_[\\s\\S]+$")
+POST /api/apps/copies  body application/json.from|1: closed object
+POST /api/apps/copies  body application/json.from|2.commit: string (pattern "^[a-f0-9]{40}$")
+POST /api/apps/copies  body application/json.from|2.package: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+POST /api/apps/copies  body application/json.from|2: closed object
+POST /api/apps/copies  body application/json.name: string (pattern "^[ \\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\u00AD\\u0600-\\u0605\\u061C\\u06DD\\u070F\\u0890\\u0891\\u08E2\\u180E\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u206F\\uFEFF\\uFFF9-\\uFFFB]*[^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029 \\u00A0\\u1680\\u2000-\\u200A\\u202F\\u205F\\u3000\\u00AD\\u0600-\\u0605\\u061C\\u06DD\\u070F\\u0890\\u0891\\u08E2\\u180E\\u200B-\\u200F\\u202A-\\u202E\\u2060-\\u2064\\u2066-\\u206F\\uFEFF\\uFFF9-\\uFFFB][^\\u0000-\\u001F\\u007F-\\u009F\\u2028\\u2029]*$", minLength 1, maxLength 120)
+POST /api/apps/copies  body application/json: closed object
+POST /api/apps/copies  description: Make an independent copy with fresh Git history. Owned apps copy running source; unfinished apps copy working source. Public packages copy the reviewed published commit. Running and public copies deploy automatically. Accounts and app data are not copied.
+POST /api/apps/copies  endpoint appManagement.copy
+POST /api/apps/copies  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+POST /api/apps/copies  error 401: DashboardUnauthorized
+POST /api/apps/copies  error 403: AppAccessDenied | DashboardForbidden | SourceProtected
+POST /api/apps/copies  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+POST /api/apps/copies  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+POST /api/apps/copies  error 413: SourceLimit
+POST /api/apps/copies  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+POST /api/apps/copies  error 429: DeployLimitReached
+POST /api/apps/copies  error 500: StorageError
+POST /api/apps/copies  error 503: AppHostUnavailable | AuthStorageError | MarkdownUnavailable | SourceUnavailable

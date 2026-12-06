@@ -1,5 +1,6 @@
 /** Public app listings identify a chosen Git revision, without package versions or dependency resolution. */
 import { Effect, Option, Schema } from "effect";
+import { AppIcon } from "apps/contracts";
 import { ApiError } from "@executor-js/utils/api-error";
 import { appSlug } from "./app-slug.ts";
 import { AppId, JsonObject, OwnerId } from "./shared.ts";
@@ -25,12 +26,23 @@ export const packageScope = (name: PackageName) => name.slice(1, name.indexOf("/
 export const packageLabel = (name: PackageName) => name.slice(name.indexOf("/") + 1);
 /** Public packages are published under `<slug>.executor.community`, an organization's scope. */
 export const publishingDomain = "executor.community";
-/** Standard npm metadata remains source; only name and description identify a public listing. */
+/** A listing's display name, such as `Flighty`, from `executor.title` in its package.json. */
+export const PublicationTitle = Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120));
+/** Standard npm metadata remains source; name and description identify a public listing. */
 export const PackageManifest = Schema.Struct({
   name: PackageName,
   description: Schema.optional(Schema.String.check(Schema.isMaxLength(2000))),
 });
 export type PackageManifest = typeof PackageManifest.Type;
+/**
+ * The manifest a new release is published from: its `executor` block may name the product it
+ * shows as. Releases published before it existed are read as `PackageManifest`.
+ */
+export const PublishingManifest = Schema.Struct({
+  ...PackageManifest.fields,
+  executor: Schema.optional(Schema.Struct({ title: Schema.optional(PublicationTitle) })),
+});
+export type PublishingManifest = typeof PublishingManifest.Type;
 /** Derive a public name from an authenticated publishing namespace and an app label. */
 export const publicPackageName = (namespace: string, name: string) => {
   const label = Schema.is(PackageName)(name) ? packageLabel(name) : name;
@@ -65,14 +77,39 @@ export const PublicationReadiness = Schema.Union([
 ]);
 export type PublicationReadiness = typeof PublicationReadiness.Type;
 
-/** One current public listing. The commit is the author's selected Git revision. */
+/**
+ * One current public listing. The commit is the author's selected Git revision. The title is the
+ * package's `executor.title` at that commit; listings published before titles were kept have none.
+ */
 export const Publication = Schema.Struct({
   name: PackageName,
   commit: SourceCommit,
   description: Schema.String,
   publishedAt: Schema.String,
+  title: Schema.optional(PublicationTitle),
 });
 export type Publication = typeof Publication.Type;
+/**
+ * The image a listing shows for itself: an icon the app declared on `defineApp`, recorded from
+ * its build of the published commit. Kept out of `Publication` so listing every app stays small.
+ */
+export const PublicationIcon = Schema.Struct({
+  src: AppIcon.fields.src.check(Schema.isPattern(/^data:image\//u)),
+});
+export type PublicationIcon = typeof PublicationIcon.Type;
+/**
+ * The icon a listing keeps from its app's declared icons: one drawn for a light background, else
+ * one for any background, as an inline image. Icons given only by URL are not kept.
+ */
+export const publicationIcon = (
+  icons: ReadonlyArray<AppIcon> | undefined,
+): PublicationIcon | undefined => {
+  const inline = (icons ?? []).filter((icon) => icon.src.startsWith("data:"));
+  const chosen =
+    inline.find((icon) => icon.theme === "light") ??
+    inline.find((icon) => icon.theme === undefined);
+  return chosen === undefined ? undefined : { src: chosen.src };
+};
 /** A complete source copy, with no private Git history, credentials, or app data. */
 export const PublicationSnapshot = Schema.Struct({ publication: Publication, files: SourceFiles });
 export type PublicationSnapshot = typeof PublicationSnapshot.Type;
@@ -156,6 +193,8 @@ export interface Registry {
     name: string,
     commit: string,
   ) => Effect.Effect<(path: string) => Effect.Effect<Uint8Array, RegistryError>, RegistryError>;
+  /** The icon kept for a listing's selected commit; `not-found` when it has none. */
+  readonly icon: (name: string, commit: string) => Effect.Effect<PublicationIcon, RegistryError>;
 }
 
 /** A public listing has one stable URL even when its selected commit changes. */
@@ -172,6 +211,7 @@ export const StoredPublication = Schema.Struct({
   app: AppId,
   publication: Publication,
   source: SourceRevision,
+  icon: Schema.optional(PublicationIcon),
 });
 export type StoredPublication = typeof StoredPublication.Type;
 /** Host-owned catalog persistence; public callers only see catalog metadata and selected source. */
@@ -230,4 +270,5 @@ export const RegistryInputs = {
   list: Schema.Struct({ name: Schema.optional(PackageName) }),
   snapshot: Schema.Struct({ name: PackageName, commit: SourceCommit }),
   file: Schema.Struct({ name: PackageName, commit: SourceCommit, path: SourceFilePath }),
+  icon: Schema.Struct({ name: PackageName, commit: SourceCommit }),
 };

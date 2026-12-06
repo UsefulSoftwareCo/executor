@@ -19,7 +19,7 @@ import {
   HttpClientRequest,
   type HttpClientResponse,
 } from "effect/http";
-import { HttpApiClient } from "effect/http-api";
+import type { HttpApiClient } from "effect/http-api";
 import { isPlatformError } from "effect/PlatformError";
 import {
   AppId,
@@ -36,18 +36,9 @@ import {
   wireRevision,
   wireRevisionHeader,
 } from "@executor-js/sdk/core";
-import { GitPushRefused, readCommitBlobs } from "@executor-js/app-source/git-client";
-import {
-  codeOnly,
-  fitsRequest,
-  formatBytes,
-  formatCount,
-  ignoredSource,
-  pushSource,
-  readSource,
-  requestFiles,
-  type LocalFile,
-} from "./implementation/cli-source.ts";
+import { GitPushRefused } from "@executor-js/app-source/git-errors";
+import { formatBytes, formatCount, ignoredSource } from "./implementation/format.ts";
+import type { LocalFile } from "./implementation/cli-source.ts";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import {
   AppClientError,
@@ -56,31 +47,25 @@ import {
   LoginFailed,
   SignInStateInvalid,
   SourceRejected,
+  PageNotBuiltLocally,
   ToolCallRefused,
   ToolInputInvalid,
   ToolsSignInRequired,
   WhoamiUnavailable,
 } from "./client-error.ts";
 import { hostFlag, namedHost, type LocalServer } from "./implementation/hosts.ts";
-import {
-  AppAccess,
-  AppAccessDenied,
-  AppOperationError,
-  appManagementApi,
-  appOperationErrors,
-} from "./contracts/api.ts";
-import { frameworkApi } from "./contracts/framework.ts";
+import type { AppAccess, appManagementApi } from "./contracts/api.ts";
+import type { frameworkApi } from "./contracts/framework.ts";
 import {
   RegistryOrigin,
+  appManagementSession,
   gitSession,
-  registryLogin,
-  registrySession,
   sessionRefreshMarginMs,
 } from "./implementation/node-auth.ts";
 
 const organization = Flag.String("organization").pipe(
   Flag.withDescription(
-    "Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor apps login it defaults to the signed-in organization",
+    "Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for",
   ),
   Flag.optional,
 );
@@ -115,6 +100,19 @@ export class LocalServerUnavailable extends Schema.TaggedError<LocalServerUnavai
   "LocalServerUnavailable",
   { message: Schema.String },
 ) {}
+export class CliModuleUnavailable extends Schema.TaggedError<CliModuleUnavailable>()(
+  "CliModuleUnavailable",
+  { module: Schema.String, message: Schema.String },
+) {}
+export const loadModule = <M>(module: string, load: () => Promise<M>) =>
+  Effect.tryPromise({
+    try: load,
+    catch: (cause) =>
+      new CliModuleUnavailable({
+        module,
+        message: `Executor could not load ${module} (${cause instanceof Error ? cause.message : String(cause)}). Reinstall the CLI: npm i -g executor@beta --include=optional`,
+      }),
+  });
 interface Host {
   readonly origin: string;
   readonly local?: Redacted.Redacted<string>;
@@ -142,7 +140,7 @@ const access = ({ origin: host, local: localToken }: Host, organization: Option.
       ["127.0.0.1", "localhost", "[::1]"].includes(new URL(host).hostname)
     )
       return { token: local.value, organization: undefined };
-    const session = Redacted.value(yield* registrySession(host));
+    const session = Redacted.value(yield* appManagementSession(host));
     if (Option.isSome(organization) && organization.value !== session.organization)
       return yield* new AppClientError({ reason: "forbidden" });
     return { token: Redacted.make(session.accessToken), organization: session.organization };
@@ -208,16 +206,29 @@ const isTransportFailure = (
   error: unknown,
 ): error is HttpClientError.HttpClientError | Schema.SchemaError =>
   HttpClientError.isHttpClientError(error) || Schema.isSchemaError(error);
-const localManagementApi = appManagementApi("/api", AppAccess);
-const hostedManagementApi = appManagementApi("/api/organizations/:organization", AppAccess);
-const localFrameworkApi = frameworkApi("/api", AppAccess);
-const hostedFrameworkApi = frameworkApi("/api/organizations/:organization", AppAccess);
-type Management = HttpApiClient.ForApi<typeof localManagementApi>["appManagement"];
-type Framework = HttpApiClient.ForApi<typeof localFrameworkApi>["framework"];
+type Access = typeof AppAccess;
+type Management = HttpApiClient.ForApi<
+  ReturnType<typeof appManagementApi<Access["Identifier"], Access["Service"]>>
+>["appManagement"];
+type Framework = HttpApiClient.ForApi<
+  ReturnType<typeof frameworkApi<Access["Identifier"], Access["Service"]>>
+>["framework"];
 const connect = (host: Host, organization: Option.Option<string>) =>
   Effect.gen(function* () {
     const target = yield* access(host, organization);
     const httpClient = yield* transport(host.origin, target.token);
+    const [{ HttpApiClient }, { AppAccess, appManagementApi }, { frameworkApi }] =
+      yield* loadModule("the app management API", () =>
+        Promise.all([
+          import("effect/http-api"),
+          import("./contracts/api.ts"),
+          import("./contracts/framework.ts"),
+        ]),
+      );
+    const localManagementApi = appManagementApi("/api", AppAccess);
+    const hostedManagementApi = appManagementApi("/api/organizations/:organization", AppAccess);
+    const localFrameworkApi = frameworkApi("/api", AppAccess);
+    const hostedFrameworkApi = frameworkApi("/api/organizations/:organization", AppAccess);
     if (target.organization === undefined) {
       const client = yield* HttpApiClient.makeWith(localManagementApi, { httpClient });
       const management: Management = client.appManagement;
@@ -270,6 +281,10 @@ const saveSource = (input: {
   readonly read?: WorkingSource;
 }) =>
   Effect.gen(function* () {
+    const { fitsRequest, pushSource, requestFiles } = yield* loadModule(
+      "the app source uploader",
+      () => import("./implementation/cli-source.ts"),
+    );
     if (fitsRequest(input.files)) {
       const files = yield* requestFiles(input.files);
       return yield* manage(input.host, input.organization, (api, tenant) =>
@@ -299,22 +314,21 @@ const saveSource = (input: {
     });
   });
 
-const notSignedIn = `Not signed in to this host for app commands. Run executor apps login, which signs in to hosted Executor and makes later commands use it, or executor apps login --host <origin> for another host. Commands use --host, then EXECUTOR_HOST, then the host you signed in to last, then the local background Executor; for a local server at --host, set EXECUTOR_API_KEY to its API key.`;
+const notSignedIn = `Not signed in to this host for app commands. Run executor login, which signs in to hosted Executor and makes later commands use it, or executor login --host <origin> for another host. A self-hosted Executor from before app commands used that sign-in refuses it: update the host. Commands use --host, then EXECUTOR_HOST, then the host you signed in to last, then the local background Executor; for a local server at --host, set EXECUTOR_API_KEY to its API key.`;
 const toolsNotSignedIn = (host: string | undefined) =>
   host === undefined
     ? "No Executor host is named or signed in to. Run executor login to sign in to hosted Executor, or pass --host."
     : `Not signed in to ${host} for tools. Run executor login --host ${host}. For a local server at --host, set EXECUTOR_API_KEY to its API key; EXECUTOR_ACCESS_TOKEN sends a pasted access token instead.`;
-const loginFailure = (reason: LoginFailed["reason"], command: string): string =>
+const loginFailure = (reason: LoginFailed["reason"]): string =>
   ({
     host: `Could not read this host's sign-in settings. Check --host, for example --host ${hostedExecutorOrigin}, and your network connection.`,
     unsupported:
       "This host does not support signing in from the CLI. Update it to a release with device sign-in.",
     registration: "The host did not start a sign-in for the CLI. Try again in a moment.",
-    denied: `Sign-in was cancelled or denied in the browser. Run ${command} to try again.`,
-    expired: `Sign-in was not approved in time. Run ${command} again and approve it within 10 minutes.`,
-    token: `The host did not complete the approved sign-in. Run ${command} to try again.`,
-    context:
-      "Signed in, but the host did not return your organization. Check that your account belongs to an organization, then sign in again.",
+    denied: "Sign-in was cancelled or denied in the browser. Run executor login to try again.",
+    expired:
+      "Sign-in was not approved in time. Run executor login again and approve it within 10 minutes.",
+    token: "The host did not complete the approved sign-in. Run executor login to try again.",
     storage:
       "Signed in, but the session could not be saved in the system credential store or in ~/.local/state/executor/auth. Check that this directory is writable.",
   })[reason];
@@ -331,8 +345,10 @@ export type AppCommandFailure = typeof AppCommandFailure.Type;
 
 const updateCli =
   "Check executor --version, then install the current release: npm i -g executor@beta --include=optional";
-const encodeOperationError = Schema.encodeUnknownOption(Schema.toCodecJson(AppOperationError));
-const operationStatus = (error: unknown) => {
+const operationStatus = (
+  appOperationErrors: typeof import("./contracts/api.ts").appOperationErrors,
+  error: unknown,
+) => {
   for (const member of appOperationErrors)
     if (Schema.is(member)(error)) return SchemaAST.resolveAt<number>("httpApiStatus")(member.ast);
   return undefined;
@@ -343,6 +359,8 @@ const errorDetails = (wire: Record<string, Schema.Json>) => {
   const details = Object.entries(wire).filter(([key]) => !presentation.has(key));
   return details.length === 0 ? {} : { details: Object.fromEntries(details) };
 };
+const scopedSignIn =
+  "If executor login was approved for a scoped connection or for selected apps, that sign-in cannot read, create, change or deploy apps: run executor login again and choose All apps.";
 const hostRequestFailure = (error: HostRequestFailed): AppCommandFailure => {
   const request =
     error.method === undefined ? "the request" : `${error.method} ${error.path ?? ""}`;
@@ -350,7 +368,10 @@ const hostRequestFailure = (error: HostRequestFailed): AppCommandFailure => {
     return {
       code: error.answer.code,
       ...(error.status === undefined ? {} : { status: error.status }),
-      message: error.answer.message,
+      message:
+        error.status === 403 && error.answer.code === "OrganizationForbidden"
+          ? `${error.answer.message} ${scopedSignIn}`
+          : error.answer.message,
       ...(error.answer.recovery === undefined ? {} : { recovery: error.answer.recovery }),
     };
   const status = error.status === undefined ? {} : { status: error.status };
@@ -405,9 +426,23 @@ const hostRequestFailure = (error: HostRequestFailed): AppCommandFailure => {
   };
 };
 
-export const describeAppFailure = (error: unknown): AppCommandFailure | undefined => {
-  if (Schema.is(LocalServerUnavailable)(error))
-    return { code: "LocalServerUnavailable", message: error.message };
+export const describeAppFailure = (error: unknown): Effect.Effect<AppCommandFailure | undefined> =>
+  Schema.is(LocalServerUnavailable)(error)
+    ? Effect.succeed({ code: "LocalServerUnavailable", message: error.message })
+    : loadModule("the app management API", () => import("./contracts/api.ts")).pipe(
+        Effect.map((api) => describeLoaded(api, error)),
+        Effect.catch((unavailable) =>
+          Effect.succeed<AppCommandFailure>({
+            code: "CliModuleUnavailable",
+            message: unavailable.message,
+          }),
+        ),
+      );
+
+const describeLoaded = (
+  { AppAccessDenied, AppOperationError, appOperationErrors }: typeof import("./contracts/api.ts"),
+  error: unknown,
+): AppCommandFailure | undefined => {
   if (
     (Schema.is(AppClientError)(error) || Schema.is(AppAccessDenied)(error)) &&
     error.reason === "authentication"
@@ -425,6 +460,12 @@ export const describeAppFailure = (error: unknown): AppCommandFailure | undefine
         "This account cannot perform that action. Check the host, selected organization, and your role.",
     };
   if (Schema.is(HostRequestFailed)(error)) return hostRequestFailure(error);
+  if (Schema.is(PageNotBuiltLocally)(error))
+    return {
+      code: "PageNotBuilt",
+      message: `${error.detail} Nothing was uploaded.`,
+      details: { reason: error.reason },
+    };
   if (Schema.is(SourceRejected)(error))
     return {
       code: "SourceRejected",
@@ -452,10 +493,7 @@ export const describeAppFailure = (error: unknown): AppCommandFailure | undefine
   if (Schema.is(LoginFailed)(error))
     return {
       code: "LoginFailed",
-      message: loginFailure(
-        error.reason,
-        error.signIn === "api" ? "executor apps login" : "executor login",
-      ),
+      message: loginFailure(error.reason),
       details: { reason: error.reason },
     };
   if (Schema.is(ToolsSignInRequired)(error))
@@ -483,14 +521,14 @@ export const describeAppFailure = (error: unknown): AppCommandFailure | undefine
       message: `${error.file} is not a record this CLI wrote. Run executor logout to clear it, or remove the file.`,
     };
   if (isPlatformError(error)) return { code: "LocalFileError", message: error.message };
-  const wire = encodeOperationError(error);
+  const wire = Schema.encodeUnknownOption(Schema.toCodecJson(AppOperationError))(error);
   if (Option.isSome(wire)) {
     const fields = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Json))(
       wire.value,
     );
     const known = Schema.decodeUnknownOption(WireError)(wire.value);
     if (Option.isSome(fields) && Option.isSome(known)) {
-      const status = operationStatus(error);
+      const status = operationStatus(appOperationErrors, error);
       return {
         code: known.value._tag,
         ...(status === undefined ? {} : { status }),
@@ -526,7 +564,6 @@ export const encodeAppFailure = (failure: AppCommandFailure): string =>
   JSON.stringify({ error: Schema.encodeSync(AppCommandFailure)(failure) }, null, 2);
 
 export const appsCommand = <E = never, R = never>(
-  platform: string,
   localServer?: Effect.Effect<LocalServer, E, R>,
 ) => {
   const withHost = <A, E2, R2>(
@@ -546,8 +583,8 @@ export const appsCommand = <E = never, R = never>(
     ),
     Command.withExamples([
       {
-        command: "executor apps login",
-        description: "Sign in to hosted Executor once",
+        command: "executor login",
+        description: "Sign in to hosted Executor once, for app commands and tool commands alike",
       },
       {
         command: "executor apps list",
@@ -559,26 +596,6 @@ export const appsCommand = <E = never, R = never>(
       },
     ]),
     Command.withSubcommands([
-      Command.make("login", {
-        host: Flag.String("host").pipe(
-          Flag.withDescription(
-            `Executor origin to sign in to. Defaults to EXECUTOR_HOST, then hosted Executor, ${hostedExecutorOrigin}`,
-          ),
-          Flag.withFallbackConfig(Config.String("EXECUTOR_HOST")),
-          Flag.withDefault(hostedExecutorOrigin),
-        ),
-      }).pipe(
-        Command.withDescription(
-          "Sign in to a hosted Executor for app commands with a code approved in any browser. Later commands use this host by default",
-        ),
-        Command.withExamples([
-          {
-            command: "executor apps login",
-            description: "Print a link and a code, and wait until it is approved in a browser",
-          },
-        ]),
-        Command.withHandler((args) => registryLogin(args.host, platform)),
-      ),
       Command.make("list", connection).pipe(
         Command.withDescription("List apps"),
         Command.withHandler((args) =>
@@ -593,7 +610,7 @@ export const appsCommand = <E = never, R = never>(
       ),
       Command.make("create", { ...connection, name, files }).pipe(
         Command.withDescription(
-          "Create an app from source files: a root index.ts and a package.json whose dependencies.apps is the version executor apps framework prints. Saving source does not run the app. Prints the app, including its id",
+          "Create an app from source files: a root index.ts and a package.json whose dependencies.apps is the version executor apps framework prints, or, for an app in the new format (apps 2 and later), the apps 2 version the app-authoring skill names: 2.0.0-next.4, installed with npm install --save-exact apps@2.0.0-next.4 (the next tag, never latest or beta). Saving source does not run the app. Prints the app, including its id",
         ),
         Command.withExamples([
           {
@@ -608,7 +625,14 @@ export const appsCommand = <E = never, R = never>(
         Command.withHandler((args) =>
           withHost(args.host, (host) =>
             Effect.gen(function* () {
-              const local = yield* readSource(args.files);
+              const [{ readAppSource }, { codeOnly, fitsRequest, pushSource, requestFiles }] =
+                yield* loadModule("the app source reader", () =>
+                  Promise.all([
+                    import("./implementation/cli-page.ts"),
+                    import("./implementation/cli-source.ts"),
+                  ]),
+                );
+              const local = yield* readAppSource(args.files);
               if (fitsRequest(local)) {
                 const files = yield* requestFiles(local);
                 return yield* manage(host, args.organization, (api, tenant) =>
@@ -648,7 +672,7 @@ export const appsCommand = <E = never, R = never>(
       ),
       Command.make("framework", connection).pipe(
         Command.withDescription(
-          "Print the exact apps framework version this host runs. Declare it as dependencies.apps in each app's package.json",
+          "Print the exact apps framework version this host runs for today's format (defineApp). Declare it as dependencies.apps in each app's package.json. A new-format app (apps 2) declares 2.0.0-next.4 instead, installed with npm install --save-exact apps@2.0.0-next.4",
         ),
         Command.withHandler((args) =>
           withHost(args.host, (host) =>
@@ -710,7 +734,11 @@ export const appsCommand = <E = never, R = never>(
                       stored.set(file.object, [...(stored.get(file.object) ?? []), file.path]);
                     else yield* write(file.path, inlineBytes(file));
                   }
-                  if (stored.size > 0)
+                  if (stored.size > 0) {
+                    const { readCommitBlobs } = yield* loadModule(
+                      "the Git client",
+                      () => import("@executor-js/app-source/git-client"),
+                    );
                     yield* readCommitBlobs({
                       url: source.gitUrl,
                       authorization: yield* gitAuthorization(host, args.organization),
@@ -721,6 +749,7 @@ export const appsCommand = <E = never, R = never>(
                           discard: true,
                         }).pipe(Effect.mapError(() => new SourceError({ reason: "storage" }))),
                     });
+                  }
                   yield* Console.log(
                     JSON.stringify(
                       { revision: source.revision, files: source.files.length, out },
@@ -795,7 +824,11 @@ export const appsCommand = <E = never, R = never>(
         Command.withHandler((args) =>
           withHost(args.host, (host) =>
             Effect.gen(function* () {
-              const files = yield* readSource(args.files);
+              const { readAppSource } = yield* loadModule(
+                "the app source reader",
+                () => import("./implementation/cli-page.ts"),
+              );
+              const files = yield* readAppSource(args.files);
               const committed = yield* saveSource({
                 host,
                 organization: args.organization,
@@ -850,7 +883,11 @@ export const appsCommand = <E = never, R = never>(
               const target = Option.isSome(args.commit)
                 ? args.commit.value
                 : yield* Effect.gen(function* () {
-                    const local = yield* readSource(Option.getOrThrow(args.files));
+                    const { readAppSource } = yield* loadModule(
+                      "the app source reader",
+                      () => import("./implementation/cli-page.ts"),
+                    );
+                    const local = yield* readAppSource(Option.getOrThrow(args.files));
                     const head = yield* workingSource(host, args.organization, args.app);
                     const saved = yield* saveSource({
                       host,
@@ -994,7 +1031,21 @@ export const appsCommand = <E = never, R = never>(
             );
             const origin = `${fields.get("protocol")}://${fields.get("host")}`;
             if (!Schema.is(RegistryOrigin)(origin)) return;
-            const session = Redacted.value(yield* gitSession(origin));
+            const found = yield* gitSession(origin).pipe(
+              Effect.catch((error) =>
+                describeAppFailure(error).pipe(
+                  Effect.flatMap((failure) =>
+                    Console.error(
+                      failure === undefined
+                        ? "Executor could not supply a Git credential for this remote."
+                        : renderAppFailure(failure),
+                    ).pipe(Effect.as(Option.none())),
+                  ),
+                ),
+              ),
+            );
+            if (Option.isNone(found)) return;
+            const session = Redacted.value(found.value);
             if (!fields.get("path")?.startsWith(`git/${session.organization}/`)) return;
             const expiry = Math.floor((session.expiresAt - sessionRefreshMarginMs) / 1000);
             yield* Stream.succeed(

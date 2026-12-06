@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a channel may move back, a stale or resumed old release moves npm, the formula, the image tag or the feed to an older version."
+}

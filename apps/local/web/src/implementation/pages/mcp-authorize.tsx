@@ -15,6 +15,7 @@ import {
   preselectedApprovalMode,
 } from "@executor-js/ui/dashboard/mcp-consent";
 import { localMcpClientAtom, localMcpConsentAtom } from "../../contracts/mcp.ts";
+import { useSettled, leaveDocument } from "@executor-js/ui/hooks/settle";
 
 export function LocalMcpAuthorizePage() {
   const page = usePageUrl();
@@ -24,7 +25,7 @@ export function LocalMcpAuthorizePage() {
   const target = grantTarget(singleResourceOrigin(page.origin), params.getAll("resource"));
   const destination = consentDestination(params.get("redirect_uri"));
   const client = useAtomValue(localMcpClientAtom(id));
-  const submit = useAtomSet(localMcpConsentAtom, { mode: "promiseExit" });
+  const submit = useSettled(useAtomSet(localMcpConsentAtom, { mode: "promiseExit" }));
   const pending = useAtomValue(localMcpConsentAtom);
   const [error, setError] = useState<string | null>(null);
   const [mode, setMode] = useState<ApprovalMode | undefined>(
@@ -41,7 +42,7 @@ export function LocalMcpAuthorizePage() {
       setError("This connection could not be completed. Start again from your MCP client.");
       return false;
     }
-    window.location.assign(result.value.url);
+    leaveDocument((here) => here.assign(result.value.url));
     return true;
   };
   if (id === "" || target?.kind !== "mcp" || AsyncResult.isFailure(client))

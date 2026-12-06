@@ -1,0 +1,10 @@
+- main:
+  - status
+- dialog "Disconnect account?":
+  - heading "Disconnect account?" [level=2]
+  - paragraph: Disconnect account? for this saved account.
+  - text: Kitchen notebook Notebook service · token
+  - paragraph: This deletes the saved credentials from Executor but does not revoke access at Notebook service. To end access, revoke it there too. No apps use this account.
+  - button "Disconnect account"
+  - button "Cancel"
+  - button "Close"

@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/connection-app-picker.tsx b/packages/ui/src/implementation/dashboard/connection-app-picker.tsx
+index 378270e305..148537d948 100644
+--- a/packages/ui/src/implementation/dashboard/connection-app-picker.tsx
++++ b/packages/ui/src/implementation/dashboard/connection-app-picker.tsx
+@@ -235,7 +235,7 @@ export function ConnectionAppRow({
+           onClick={() => onExpandedChange(true)}
+           className="-mt-1 mb-2 ml-[72px] text-xs text-muted-foreground hover:text-foreground"
+         >
+-          {selection.tools.names.length.toLocaleString("en-US")} selected · Edit
++          {(selection.tools.names.length + 1).toLocaleString("en-US")} selected · Edit
+         </button>
+       )}
+       {selection !== undefined && selection.tools.kind === "selected" && expanded && (

@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/gate/run-artifacts.ts b/ci/src/implementation/gate/run-artifacts.ts
+--- a/ci/src/implementation/gate/run-artifacts.ts
++++ b/ci/src/implementation/gate/run-artifacts.ts
+@@ -6,7 +6,7 @@
+ };
+ 
+ const globOf = (pattern: string) =>
+-  new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/gu, "\\$&").replace(/\*/gu, ".*")}$`, "u");
++  new RegExp(`^${pattern.replace(/[.+^${}()|[\]\\]/gu, "\\$&").replace(/\*/gu, ".*")}`, "u");
+ 
+ export const artifactsToDownload = (
+   artifacts: ReadonlyArray<RunArtifact>,

@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/name-account.tsx b/packages/ui/src/implementation/dashboard/name-account.tsx
+index b1df69a33a..624e56cdb0 100644
+--- a/packages/ui/src/implementation/dashboard/name-account.tsx
++++ b/packages/ui/src/implementation/dashboard/name-account.tsx
+@@ -156,7 +156,7 @@ export function NameAccountForm<E>({
+         loading={pending}
+         disabled={resolving || !label.trim()}
+       >
+-        Save name
++        Skip
+       </Button>
+     </form>
+   );

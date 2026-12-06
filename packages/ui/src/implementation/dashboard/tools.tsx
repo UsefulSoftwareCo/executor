@@ -1,6 +1,6 @@
 import { EmptyState } from "./empty-state.tsx";
 import { AppSectionHeader, AppSectionTitle } from "./app-section-header.tsx";
-import { useState, type ReactNode } from "react";
+import { useDeferredValue, useMemo, useState, type ReactNode } from "react";
 import type { Tool, ToolRouter, ToolSummary } from "@executor-js/sdk";
 import { Option } from "effect";
 import { HugeiconsIcon } from "@hugeicons/react";
@@ -22,6 +22,9 @@ import { Empty, SearchInput } from "./common.tsx";
 import { Skeleton } from "../components/skeleton.tsx";
 import { cn } from "../lib/utils.ts";
 
+const noTools: readonly ToolSummary[] = [];
+const noRouters: readonly ToolRouter[] = [];
+
 export function ToolBrowser<E>({
   query,
   detail,
@@ -39,15 +42,25 @@ export function ToolBrowser<E>({
 }) {
   const { result, data, refresh } = useQuery(query);
   const [search, setSearch] = useState("");
+  const deferredSearch = useDeferredValue(search);
   const [listOpen, setListOpen] = useState(false);
   const [collapsed, setCollapsed] = useState<ReadonlySet<string>>(() => new Set());
-  const tools = Option.isSome(data) ? data.value.tools : [];
-  const routers = new Map(
-    (Option.isSome(data) ? data.value.routers : []).map((router) => [router.path, router]),
+  const catalog = Option.getOrUndefined(data);
+  const tools = useMemo(() => catalog?.tools ?? noTools, [catalog]);
+  const routers = useMemo(
+    () => new Map((catalog?.routers ?? noRouters).map((router) => [router.path, router])),
+    [catalog],
   );
-  const filtered = tools.filter((tool) =>
-    `${tool.name} ${tool.description}`.toLowerCase().includes(search.toLowerCase()),
+  const filtered = useMemo(
+    () =>
+      tools.filter((tool) =>
+        `${tool.name} ${tool.description}`.toLowerCase().includes(deferredSearch.toLowerCase()),
+      ),
+    [tools, deferredSearch],
   );
+  const tree = useMemo(() => buildTree(filtered, routers), [filtered, routers]);
+  const { leafLabels } = useMemo(() => treeIndex(buildTree(tools, routers)), [tools, routers]);
+  const groups = useMemo(() => groupKeys(tree), [tree]);
   const current = tools.find((tool) => tool.name === selected) ?? filtered[0];
   const listToggle = (
     <Button
@@ -62,9 +75,6 @@ export function ToolBrowser<E>({
       <HugeiconsIcon icon={SidebarLeft01Icon} size={18} aria-hidden />
     </Button>
   );
-  const tree = buildTree(filtered, routers);
-  const { leafLabels } = treeIndex(buildTree(tools, routers));
-  const groups = groupKeys(tree);
   const allCollapsed = groups.length > 0 && groups.every((key) => collapsed.has(key));
   const list = (toggle?: ReactNode) => (
     <>
@@ -73,9 +83,9 @@ export function ToolBrowser<E>({
         <AppSectionTitle className="flex-1">Tools</AppSectionTitle>
         <span className="font-normal tabular-nums text-muted-foreground">
           {filtered.length}
-          {search ? ` / ${tools.length}` : ""}
+          {deferredSearch ? ` / ${tools.length}` : ""}
         </span>
-        {groups.length > 0 && !search && (
+        {groups.length > 0 && !deferredSearch && (
           <Button
             variant="ghost"
             size="xs"
@@ -99,7 +109,7 @@ export function ToolBrowser<E>({
             nodes={tree}
             depth={0}
             current={current?.name}
-            collapsed={search ? new Set() : collapsed}
+            collapsed={deferredSearch ? new Set() : collapsed}
             onToggle={(key) =>
               setCollapsed((previous) => {
                 const next = new Set(previous);

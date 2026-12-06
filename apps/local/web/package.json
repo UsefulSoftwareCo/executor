@@ -11,8 +11,7 @@
   },
   "scripts": {
     "dev": "cd ../../.. && bun run dev",
-    "build": "vp build",
-    "typecheck": "tsc --noEmit"
+    "build": "vp build"
   },
   "dependencies": {
     "@effect/atom-react": "4.1.4",
@@ -36,7 +35,6 @@
     "scheduler": "0.28.0"
   },
   "devDependencies": {
-    "@happy-dom/global-registrator": "20.14.5",
     "@tailwindcss/vite": "4.3.3",
     "@types/react": "19.3.0",
     "@types/react-dom": "19.3.0",

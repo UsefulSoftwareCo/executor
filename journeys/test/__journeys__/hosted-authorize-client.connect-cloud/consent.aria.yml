@@ -1,0 +1,18 @@
+- main:
+  - text: executor
+  - heading "Connect to Executor" [level=1]
+  - paragraph:
+    - strong: Journey agent
+    - text: wants to connect to Executor.
+  - term: Organization
+  - definition:
+    - combobox "Organization": <team>
+  - term: Access
+  - definition:
+    - combobox "Access": All apps
+  - term: Approvals
+  - definition:
+    - combobox "Approvals": Automatic
+  - paragraph: Access is sent to http://<loopback>. Only continue if you recognize it.
+  - button "Cancel"
+  - button "Connect"

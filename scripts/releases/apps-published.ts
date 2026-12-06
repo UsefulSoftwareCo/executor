@@ -20,6 +20,7 @@ const npm = "https://registry.npmjs.org";
 const allowUnpublished = process.argv.includes("--allow-unpublished");
 const publish = process.argv.includes("--publish");
 const awaitPublication = process.argv.includes("--await");
+const interruptAfterPublish = process.argv.includes("--interrupt-after-publish");
 const Published = Schema.Struct({
   version: Schema.String,
   dist: Schema.Struct({ tarball: Schema.String, integrity: Schema.String }),
@@ -41,9 +42,9 @@ NodeRuntime.runMain(
     const http = yield* HttpClient.HttpClient;
     const version = apps.version;
     const registry = yield* Config.String("APPS_REGISTRY").pipe(Config.withDefault(npm));
-    if (registry !== npm && (publish || awaitPublication))
+    if (registry !== npm && awaitPublication)
       return yield* new AppsReleaseMismatch({
-        message: `--publish and --await check only ${npm}, not APPS_REGISTRY ${registry}.`,
+        message: `--await checks only ${npm}, not APPS_REGISTRY ${registry}.`,
       });
 
     const built = yield* stagedVersion(staged);
@@ -92,19 +93,31 @@ NodeRuntime.runMain(
       Effect.gen(function* () {
         if (!publish || status !== 404)
           return yield* new AppsReleaseMismatch({ message: unpublished(status) });
-        const token = yield* Config.Redacted("NPM_TOKEN");
         const before = yield* tags;
-        const npmrc = path.join(directory, "npmrc");
-        yield* fs.writeFileString(npmrc, "//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n", {
-          mode: 0o600,
-        });
+        const credentials =
+          registry === npm
+            ? yield* Effect.gen(function* () {
+                const token = yield* Config.Redacted("NPM_TOKEN");
+                const npmrc = path.join(directory, "npmrc");
+                yield* fs.writeFileString(
+                  npmrc,
+                  "//registry.npmjs.org/:_authToken=${NPM_TOKEN}\n",
+                  { mode: 0o600 },
+                );
+                return { NPM_CONFIG_USERCONFIG: npmrc, NPM_TOKEN: Redacted.value(token) };
+              })
+            : {};
         const code = yield* processes.exitCode(
-          ChildProcess.make("npm", ["publish", staged, "--tag", "beta", "--access", "public"], {
-            env: { NPM_CONFIG_USERCONFIG: npmrc, NPM_TOKEN: Redacted.value(token) },
-            extendEnv: true,
-            stdout: "inherit",
-            stderr: "inherit",
-          }),
+          ChildProcess.make(
+            "npm",
+            ["publish", staged, "--tag", "beta", "--access", "public", "--registry", registry],
+            {
+              env: credentials,
+              extendEnv: true,
+              stdout: "inherit",
+              stderr: "inherit",
+            },
+          ),
         );
         if (code !== 0)
           return yield* new AppsReleaseMismatch({
@@ -126,11 +139,17 @@ NodeRuntime.runMain(
           Effect.timeout(15_000),
           Effect.retry({ schedule: Schedule.spaced(10_000), times: 30 }),
         );
-        if (after.latest !== before.latest)
+        if (before.latest !== undefined && after.latest !== before.latest)
           return yield* new AppsReleaseMismatch({
             message: `Publishing apps@${version} moved latest from ${before.latest} to ${after.latest}. Restore it by hand.`,
           });
         yield* Console.log(`Published apps@${version} with --tag beta; latest=${after.latest}`);
+        if (interruptAfterPublish) {
+          yield* Console.log(
+            "Stopping after the publish and before the content check, as the rehearsal asked",
+          );
+          return yield* Effect.sync(() => process.exit(75));
+        }
         return served;
       });
     const published =

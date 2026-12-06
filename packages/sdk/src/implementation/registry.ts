@@ -1,7 +1,8 @@
 import { Clock, Effect, Option, Result, Schema } from "effect";
-import type { Executor } from "../contracts/executor.ts";
+import type { AppBeforeWrite, Executor } from "../contracts/executor.ts";
 import {
   PackageManifest,
+  PublishingManifest,
   PackageName,
   Publication,
   PublicationIssue,
@@ -9,6 +10,7 @@ import {
   PublicationSnapshot,
   RegistryError,
   packageLabel,
+  publicationIcon,
   packageScope,
   publicPackageName,
   type PublicationReference,
@@ -17,7 +19,9 @@ import {
   type RegistryStorage,
   type StoredPublication,
 } from "../contracts/registry.ts";
-import { JsonObject } from "../contracts/shared.ts";
+import { JsonObject, StorageError } from "../contracts/shared.ts";
+import { AppRequirements, type AppCopySnapshot } from "../contracts/apps.ts";
+import type { StoredApp } from "../contracts/storage.ts";
 import {
   SourceFiles,
   isPublicSourcePath,
@@ -25,8 +29,7 @@ import {
   sourceText,
   type AppSourceStorage,
 } from "../contracts/source.ts";
-import type { AppCopySnapshot } from "../contracts/apps.ts";
-import type { Query } from "./database.ts";
+import { query, type Query } from "./database.ts";
 import { storedApp } from "./apps.ts";
 import { initializeAppRepository } from "./initial-source.ts";
 import type { BlobStorage } from "../contracts/blobs.ts";
@@ -34,7 +37,10 @@ import type { BlobStorage } from "../contracts/blobs.ts";
 const invalid = (reason: typeof PublicationIssue.Type.reason, name: string | null = null) =>
   new PublicationIssue({ reason, name });
 
-const publicationSource = (files: SourceFiles) =>
+const publicationSource = <M extends PackageManifest>(
+  files: SourceFiles,
+  manifest: Schema.Codec<M, unknown>,
+) =>
   Effect.gen(function* () {
     const code = files.filter((file) => !isPublicSourcePath(file.path));
     if (
@@ -61,7 +67,7 @@ const publicationSource = (files: SourceFiles) =>
         /^[a-z0-9][a-z0-9-]{0,62}$/.test(name) ? "unscoped-name" : "invalid-name",
         name,
       );
-    return yield* Schema.decodeUnknownEffect(PackageManifest)(document).pipe(
+    return yield* Schema.decodeUnknownEffect(manifest)(document).pipe(
       Effect.mapError(() => invalid("invalid-metadata", name)),
     );
   });
@@ -120,8 +126,38 @@ const storedRegistry = (
     file: (name, commit, path) =>
       selected(name, commit).pipe(Effect.flatMap((row) => read(row.source)(path))),
     files: (name, commit) => selected(name, commit).pipe(Effect.map((row) => read(row.source))),
+    icon: (name, commit) =>
+      selected(name, commit).pipe(
+        Effect.flatMap((row) =>
+          row.icon === undefined
+            ? Effect.fail(new RegistryError({ reason: "not-found" }))
+            : Effect.succeed(row.icon),
+        ),
+      ),
   };
 };
+
+const DeployedIcons = Schema.Struct({
+  requirements: Schema.Struct({ icons: AppRequirements.fields.icons }),
+});
+
+const builtIcon = (db: Query, app: Pick<StoredApp, "code">, commit: string) =>
+  query(() =>
+    db.findFirst("deployments", {
+      select: ["requirements"],
+      where: (b) => b.and(b("code", "=", app.code), b("sourceCommit", "=", commit)),
+      orderBy: ["createdAt", "desc"],
+    }),
+  ).pipe(
+    Effect.flatMap((row) =>
+      row === null
+        ? Effect.succeed(undefined)
+        : Schema.decodeUnknownEffect(DeployedIcons)(row).pipe(
+            Effect.mapError(() => new StorageError()),
+            Effect.map(({ requirements }) => publicationIcon(requirements.icons)),
+          ),
+    ),
+  );
 
 export const resolvePublication = (
   registry: Registry,
@@ -131,7 +167,7 @@ export const resolvePublication = (
     const snapshot = yield* registry.snapshot(input.package, input.commit);
     if (snapshot.publication.name !== input.package || snapshot.publication.commit !== input.commit)
       return yield* new RegistryError({ reason: "changed" });
-    const manifest = yield* publicationSource(snapshot.files).pipe(
+    const manifest = yield* publicationSource(snapshot.files, PackageManifest).pipe(
       Effect.mapError(publicationFailure),
     );
     if (packageLabel(manifest.name) !== packageLabel(input.package))
@@ -170,6 +206,7 @@ export const makeRegistry = (
     list: (input = {}) => reads.list(input.name),
     snapshot: (input) => reads.snapshot(input.name, input.commit),
     file: (input) => reads.file(input.name, input.commit, input.path),
+    icon: (input) => reads.icon(input.name, input.commit),
   };
   if (stored === undefined)
     return {
@@ -179,6 +216,7 @@ export const makeRegistry = (
         status: () => Effect.succeed({ publishing: false, origin: reads.origin }),
         preview: () => Effect.fail(unsupported()),
         publish: () => Effect.fail(unsupported()),
+        publishChecked: () => Effect.fail(unsupported()),
         owned: () => Effect.succeed([]),
         unpublish: () => Effect.fail(unsupported()),
       },
@@ -191,7 +229,7 @@ export const makeRegistry = (
     readonly files: SourceFiles;
   }) =>
     Effect.gen(function* () {
-      const manifest = yield* publicationSource(input.files);
+      const manifest = yield* publicationSource(input.files, PublishingManifest);
       if (packageScope(manifest.name) !== input.namespace)
         return yield* new PublicationIssue({ reason: "forbidden-scope", name: manifest.name });
       const existing = yield* storage.get(manifest.name).pipe(
@@ -204,6 +242,39 @@ export const makeRegistry = (
         return yield* new PublicationIssue({ reason: "name-taken", name: manifest.name });
       return manifest;
     });
+  const publish = <E = never>(
+    input: Parameters<Executor["publications"]["publish"]>[0],
+    beforeWrite?: (app: AppBeforeWrite) => Effect.Effect<void, E>,
+  ) =>
+    Effect.gen(function* () {
+      const app = yield* storedApp(db, input);
+      if (beforeWrite !== undefined) yield* beforeWrite(app);
+      const files = yield* sources
+        .read({ code: app.code, commit: input.commit })
+        .pipe(Effect.mapError(() => new RegistryError({ reason: "invalid-source" })));
+      const manifest = yield* validate({ ...input, files }).pipe(
+        Effect.catchTag("PublicationIssue", (issue) => Effect.fail(publicationFailure(issue))),
+      );
+      const source = yield* sources
+        .retain(app.code, files, input.commit)
+        .pipe(Effect.mapError(() => new RegistryError({ reason: "storage" })));
+      const icon = yield* builtIcon(db, app, input.commit);
+      const title = manifest.executor?.title;
+      return yield* storage.publish({
+        name: manifest.name,
+        owner: input.owner,
+        app: app.id,
+        source,
+        ...(icon === undefined ? {} : { icon }),
+        publication: Publication.make({
+          name: manifest.name,
+          commit: input.commit,
+          description: manifest.description ?? "",
+          publishedAt: new Date(yield* Clock.currentTimeMillis).toISOString(),
+          ...(title === undefined ? {} : { title }),
+        }),
+      });
+    }).pipe(Effect.withSpan("sdk.publications.publish"));
   return {
     reads,
     registry,
@@ -245,31 +316,11 @@ export const makeRegistry = (
             suggestedName: Option.getOrNull(suggested),
           });
         }).pipe(Effect.withSpan("sdk.publications.preview")),
-      publish: (input) =>
-        Effect.gen(function* () {
-          const app = yield* storedApp(db, input);
-          const files = yield* sources
-            .read({ code: app.code, commit: input.commit })
-            .pipe(Effect.mapError(() => new RegistryError({ reason: "invalid-source" })));
-          const manifest = yield* validate({ ...input, files }).pipe(
-            Effect.catchTag("PublicationIssue", (issue) => Effect.fail(publicationFailure(issue))),
-          );
-          const source = yield* sources
-            .retain(app.code, files, input.commit)
-            .pipe(Effect.mapError(() => new RegistryError({ reason: "storage" })));
-          return yield* storage.publish({
-            name: manifest.name,
-            owner: input.owner,
-            app: app.id,
-            source,
-            publication: Publication.make({
-              name: manifest.name,
-              commit: input.commit,
-              description: manifest.description ?? "",
-              publishedAt: new Date(yield* Clock.currentTimeMillis).toISOString(),
-            }),
-          });
-        }).pipe(Effect.withSpan("sdk.publications.publish")),
+      publish: (input) => publish(input),
+      publishChecked: <E>(
+        input: Parameters<Executor["publications"]["publish"]>[0],
+        beforeWrite: (app: AppBeforeWrite) => Effect.Effect<void, E>,
+      ) => publish(input, beforeWrite),
       owned: (input) => storage.owned(input.owner),
       unpublish: (input) =>
         storage.unpublish(input.owner, input.package).pipe(Effect.as({ name: input.package })),

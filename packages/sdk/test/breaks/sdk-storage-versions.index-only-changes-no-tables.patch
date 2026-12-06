@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/storage-migrations.ts b/packages/sdk/src/implementation/storage-migrations.ts
+index bfbb038e2c..7d0f33b979 100644
+--- a/packages/sdk/src/implementation/storage-migrations.ts
++++ b/packages/sdk/src/implementation/storage-migrations.ts
+@@ -106,7 +106,7 @@ export const trailingIndexVersions = (schemas: ReadonlyArray<AnySchema>): Readon
+             dropUnusedTables: true,
+             dropUnusedColumns: true,
+           });
+-    if (changes === undefined || changes.length > 0)
++    if (changes === undefined)
+       throw new IndexOnlyVersionChangesTables({ version: entry.version });
+   });
+   return new Set(

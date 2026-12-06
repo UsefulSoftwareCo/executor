@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A guard that admits every port of a registered host reaches services on a container the harness never meant to open."
+}

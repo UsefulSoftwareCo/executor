@@ -2,7 +2,7 @@ import { accountOAuthRedirectUri } from "./auth.ts";
 import { audited } from "./security-audit.ts";
 import { ScheduleWakeup } from "../contracts/schedules.ts";
 import { CurrentPolicy } from "../contracts/authorization.ts";
-import { permittedAppIds } from "@executor-js/authorization";
+import { permittedAppIds, permittedTargets } from "@executor-js/authorization";
 import { OrganizationForbidden } from "../contracts/organization.ts";
 import {
   recordConnection,
@@ -15,16 +15,20 @@ import {
   currentResourceAuthority,
   policyDatabase,
   requireAppAccess,
+  usableAppLinks,
+  usableLinks,
   visibleApps,
   visibleAccounts,
 } from "./resource-policy.ts";
 import {
+  accountNeeds,
+  AccountHealthReadAhead,
+  AppId,
   type AccountConnectionId,
   type AccountScope,
   type AccountHealth,
   type AccountId,
   type App,
-  type AppId,
   type Executor,
   type OwnerId,
   type OAuthClientSelection,
@@ -49,43 +53,69 @@ import {
 } from "../contracts/organization.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
 import { currentOrganizationSlug, currentOwner, ownedConnection } from "./access.ts";
-import { appLinkApps, appLinkedAccounts, callerLinkedAccounts } from "./app-accounts.ts";
+import { appLinkApps } from "./app-accounts.ts";
 import { AccountLinkedToApp, ExecutorKeyRefused } from "../contracts/accounts.ts";
 import { visibleAccountRefusal } from "./webhooks.ts";
 import { RequirementMismatch } from "../contracts/app-accounts.ts";
 
+const LinkedApp = Schema.Struct({ app: AppId, personal: Schema.Boolean });
 const linkedApps = (owner: OwnerId, account: AccountId) =>
   Effect.gen(function* () {
     const executor = yield* Effect.flatten(HostedExecutor);
     const policy = yield* CurrentPolicy;
-    const apps = yield* executor.apps
-      .list({ owner, ids: permittedAppIds(policy) })
-      .pipe(Effect.flatMap(visibleApps));
-    const ids = apps.map((app) => app.id);
-    const linked = new Set(
-      [
-        ...(yield* callerLinkedAccounts(ids)),
-        ...(yield* appLinkedAccounts(yield* policyDatabase, ids)),
-      ]
-        .filter((entry) => entry.id === account)
-        .map((entry) => entry.app),
+    const subject = yield* CurrentUserId;
+    if (subject === undefined) return yield* new OrganizationForbidden();
+    const sql = yield* policyDatabase;
+    const rows = yield* sql`select l.app, true as personal
+        from ${usableLinks(sql, { subject, account })}
+      union
+      select l.app, false as personal from ${usableAppLinks(sql, { account })}`.pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(LinkedApp))),
+      Effect.catchTags({
+        SqlError: () => new StorageError(),
+        SchemaError: () => new StorageError(),
+      }),
     );
-    return apps.filter((app) => linked.has(app.id));
+    const permitted = permittedAppIds(policy);
+    const ids = [
+      ...new Set(
+        rows.flatMap((row) => {
+          if (permitted !== undefined && !permitted.includes(row.app)) return [];
+          if (!row.personal) return [row.app];
+          const targets = permittedTargets(policy.tools, row.app);
+          return targets === undefined || targets.accounts.has(account) ? [row.app] : [];
+        }),
+      ),
+    ].sort();
+    if (ids.length === 0) return [];
+    return yield* executor.apps.list({ owner, ids }).pipe(Effect.flatMap(visibleApps));
   });
 export const getAccount = Effect.gen(function* () {
   const { owner, account } = yield* AccountGrants.inspect;
   const executor = yield* Effect.flatten(HostedExecutor);
-  const metadata = yield* executor.accounts.get({ owner, account });
-  const provider = yield* executor.accounts.provider({ owner, account });
-  const apps = yield* linkedApps(owner, account);
-  const health = yield* executor.accounts.health({
-    owner,
-    account,
-    apps: apps.map((app) => app.id),
-  });
-  const { revocation } = yield* executor.accounts
-    .revocation({ owner, account })
-    .pipe(Effect.catchTag("CredentialsError", () => new StorageError()));
+  const [metadata, provider, apps] = yield* Effect.all(
+    [
+      executor.accounts.get({ owner, account }),
+      executor.accounts.provider({ owner, account }),
+      linkedApps(owner, account),
+    ],
+    { concurrency: "unbounded" },
+  );
+  const [health, { revocation }] = yield* Effect.all(
+    [
+      executor.accounts
+        .health({
+          owner,
+          account,
+          apps: apps.map((app) => app.id),
+        })
+        .pipe(Effect.provideService(AccountHealthReadAhead, { apps })),
+      executor.accounts
+        .revocation({ owner, account })
+        .pipe(Effect.catchTag("CredentialsError", () => new StorageError())),
+    ],
+    { concurrency: "unbounded" },
+  );
   return {
     account: metadata,
     provider,
@@ -128,9 +158,7 @@ export const oauthSetup = (
       .list({ owner, ids: permittedAppIds(policy) })
       .pipe(Effect.flatMap(visibleApps));
     const installed = apps.some((app) =>
-      Object.values(app.requirements.accounts).some(
-        (requirement) => requirement.provider === input.provider,
-      ),
+      accountNeeds(app).some((need) => need.provider === input.provider),
     );
     if (
       !installed &&
@@ -192,9 +220,12 @@ export const connectAccount = (
     const executor = yield* Effect.flatten(HostedExecutor);
     yield* requireAppAccess(input.app, input.scope === "app" ? "manage" : "use");
     const app = yield* executor.apps.get({ owner, app: input.app });
-    const required = Object.hasOwn(app.requirements.accounts, input.requirement)
-      ? app.requirements.accounts[input.requirement]
-      : undefined;
+    const required =
+      app.accounts !== undefined || app.hostDeployment !== undefined
+        ? accountNeeds(app).find((need) => need.name === input.requirement)
+        : Object.hasOwn(app.requirements.accounts, input.requirement)
+          ? app.requirements.accounts[input.requirement]
+          : undefined;
     if (required === undefined || required.scope !== input.scope)
       return yield* new RequirementMismatch({
         app: input.app,
@@ -351,12 +382,12 @@ export const hostedAccountHandlers = HttpApiBuilder.group(HostedApi, "accounts",
           const app = yield* Effect.flatten(HostedExecutor).pipe(
             Effect.flatMap((executor) => executor.apps.get({ owner, app: target.app })),
           );
-          const requirement = app.requirements.accounts[target.requirement];
+          const need = accountNeeds(app).find((entry) => entry.name === target.requirement);
           return {
             ...connection,
             url: yield* connectionUrl(auth, api, connection.id),
             redirectUri,
-            checkable: requirement?.health === true,
+            checkable: need?.health === true,
           };
         }),
       )

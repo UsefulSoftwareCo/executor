@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Setting an environment variable without a value is saved as empty instead of being refused."
+}

@@ -1,0 +1,102 @@
+# The 6 typed endpoints of the oauthClients API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+DELETE /v1/oauth-clients/:client  200 Success
+DELETE /v1/oauth-clients/:client  200 application/json.client: string (minLength 1)
+DELETE /v1/oauth-clients/:client  200 application/json: closed object
+DELETE /v1/oauth-clients/:client  api middleware executor/RequestRejection
+DELETE /v1/oauth-clients/:client  description: Remove an OAuth client so no new connection can use it. Accounts already connected with it keep the copy their grant holds and keep renewing, but cannot sign in with its credentials again: a reconnect needs another client.
+DELETE /v1/oauth-clients/:client  endpoint oauthClients.remove
+DELETE /v1/oauth-clients/:client  error 400: RequestInvalid
+DELETE /v1/oauth-clients/:client  error 404: OAuthClientNotFound
+DELETE /v1/oauth-clients/:client  error 500: StorageError
+DELETE /v1/oauth-clients/:client  path client: string (minLength 1)
+DELETE /v1/oauth-clients/:client  query owner: string (minLength 1)
+GET /v1/oauth-client-issuers  200 Success
+GET /v1/oauth-client-issuers  200 application/json: Array<closed object>
+GET /v1/oauth-client-issuers  200 application/json[].issuer: string
+GET /v1/oauth-client-issuers  200 application/json[].method: string (minLength 1)
+GET /v1/oauth-client-issuers  200 application/json[]: closed object
+GET /v1/oauth-client-issuers  api middleware executor/RequestRejection
+GET /v1/oauth-client-issuers  description: The authorization server (issuer) each browser sign-in method of a provider uses, discovered as a sign-in discovers it. Register a client under one of these to offer it to every app that signs in there.
+GET /v1/oauth-client-issuers  endpoint oauthClients.issuers
+GET /v1/oauth-client-issuers  error 400: RequestInvalid
+GET /v1/oauth-client-issuers  error 404: ProviderNotFound
+GET /v1/oauth-client-issuers  error 422: OAuthClientsUnsupported | OAuthSetupFailed
+GET /v1/oauth-client-issuers  error 500: StorageError
+GET /v1/oauth-client-issuers  query provider: string (pattern "^prv_[\\s\\S]+$")
+GET /v1/oauth-clients  200 Success
+GET /v1/oauth-clients  200 application/json: Array<closed object>
+GET /v1/oauth-clients  200 application/json[].clientId: string (minLength 1)
+GET /v1/oauth-clients  200 application/json[].createdAt: string
+GET /v1/oauth-clients  200 application/json[].hasSecret: boolean
+GET /v1/oauth-clients  200 application/json[].id: string (minLength 1)
+GET /v1/oauth-clients  200 application/json[].issuer: string | null
+GET /v1/oauth-clients  200 application/json[].owner: string (minLength 1)
+GET /v1/oauth-clients  200 application/json[].source: "registered" | "metadata" | "manual"
+GET /v1/oauth-clients  200 application/json[]: closed object
+GET /v1/oauth-clients  api middleware executor/RequestRejection
+GET /v1/oauth-clients  description: List the owner's OAuth clients, optionally for one authorization server (`issuer`).
+GET /v1/oauth-clients  endpoint oauthClients.list
+GET /v1/oauth-clients  error 400: RequestInvalid
+GET /v1/oauth-clients  error 500: StorageError
+GET /v1/oauth-clients  query issuer?: string
+GET /v1/oauth-clients  query owner: string (minLength 1)
+GET /v1/oauth-clients/:client  200 Success
+GET /v1/oauth-clients/:client  200 application/json.clientId: string (minLength 1)
+GET /v1/oauth-clients/:client  200 application/json.createdAt: string
+GET /v1/oauth-clients/:client  200 application/json.hasSecret: boolean
+GET /v1/oauth-clients/:client  200 application/json.id: string (minLength 1)
+GET /v1/oauth-clients/:client  200 application/json.issuer: string | null
+GET /v1/oauth-clients/:client  200 application/json.owner: string (minLength 1)
+GET /v1/oauth-clients/:client  200 application/json.source: "registered" | "metadata" | "manual"
+GET /v1/oauth-clients/:client  200 application/json: closed object
+GET /v1/oauth-clients/:client  api middleware executor/RequestRejection
+GET /v1/oauth-clients/:client  description: Read an OAuth client's metadata.
+GET /v1/oauth-clients/:client  endpoint oauthClients.get
+GET /v1/oauth-clients/:client  error 400: RequestInvalid
+GET /v1/oauth-clients/:client  error 404: OAuthClientNotFound
+GET /v1/oauth-clients/:client  error 500: StorageError
+GET /v1/oauth-clients/:client  path client: string (minLength 1)
+GET /v1/oauth-clients/:client  query owner: string (minLength 1)
+PATCH /v1/oauth-clients/:client  200 Success
+PATCH /v1/oauth-clients/:client  200 application/json.clientId: string (minLength 1)
+PATCH /v1/oauth-clients/:client  200 application/json.createdAt: string
+PATCH /v1/oauth-clients/:client  200 application/json.hasSecret: boolean
+PATCH /v1/oauth-clients/:client  200 application/json.id: string (minLength 1)
+PATCH /v1/oauth-clients/:client  200 application/json.issuer: string | null
+PATCH /v1/oauth-clients/:client  200 application/json.owner: string (minLength 1)
+PATCH /v1/oauth-clients/:client  200 application/json.source: "registered" | "metadata" | "manual"
+PATCH /v1/oauth-clients/:client  200 application/json: closed object
+PATCH /v1/oauth-clients/:client  api middleware executor/RequestRejection
+PATCH /v1/oauth-clients/:client  body application/json.clientId?: string (minLength 1) | null
+PATCH /v1/oauth-clients/:client  body application/json.clientSecret?: string (minLength 1) | null
+PATCH /v1/oauth-clients/:client  body application/json.owner: string (minLength 1)
+PATCH /v1/oauth-clients/:client  body application/json: closed object
+PATCH /v1/oauth-clients/:client  description: Change a registered client's ID or secret. An omitted field keeps its current value, and the secret is never returned. New connections and reconnects use the change; accounts already connected keep renewing with the copy their grant holds, and a reconnect with that copy is still this client, under its current details. Automatic clients fail with OAuthClientNotEditable; credentials another client holds or held fail with OAuthClientExists.
+PATCH /v1/oauth-clients/:client  endpoint oauthClients.update
+PATCH /v1/oauth-clients/:client  error 400: RequestInvalid
+PATCH /v1/oauth-clients/:client  error 404: OAuthClientNotFound
+PATCH /v1/oauth-clients/:client  error 409: OAuthClientExists | OAuthClientNotEditable
+PATCH /v1/oauth-clients/:client  error 500: CredentialsError | StorageError
+PATCH /v1/oauth-clients/:client  path client: string (minLength 1)
+POST /v1/oauth-clients  200 Success
+POST /v1/oauth-clients  200 application/json.clientId: string (minLength 1)
+POST /v1/oauth-clients  200 application/json.createdAt: string
+POST /v1/oauth-clients  200 application/json.hasSecret: boolean
+POST /v1/oauth-clients  200 application/json.id: string (minLength 1)
+POST /v1/oauth-clients  200 application/json.issuer: string | null
+POST /v1/oauth-clients  200 application/json.owner: string (minLength 1)
+POST /v1/oauth-clients  200 application/json.source: "registered" | "metadata" | "manual"
+POST /v1/oauth-clients  200 application/json: closed object
+POST /v1/oauth-clients  api middleware executor/RequestRejection
+POST /v1/oauth-clients  body application/json.clientId: string (minLength 1)
+POST /v1/oauth-clients  body application/json.clientSecret?: string (minLength 1) | null
+POST /v1/oauth-clients  body application/json.issuer: string
+POST /v1/oauth-clients  body application/json.owner: string (minLength 1)
+POST /v1/oauth-clients  body application/json: closed object
+POST /v1/oauth-clients  description: Register an OAuth client created in the service's developer settings, for browser sign-in at one authorization server (`issuer`; see oauthClients.issuers for a provider's). Every app of the owner that signs in at that server is offered it. Returns metadata only; the secret is never returned. Connections name the client with `client: { id }`. Credentials another client of the owner holds for that server, or held before an edit, fail with OAuthClientExists.
+POST /v1/oauth-clients  endpoint oauthClients.register
+POST /v1/oauth-clients  error 400: RequestInvalid
+POST /v1/oauth-clients  error 409: OAuthClientExists
+POST /v1/oauth-clients  error 500: CredentialsError | StorageError

@@ -3945,3 +3945,176 @@ index 6e14746b141642de8f83f6b732dc098cd958f6e2..1cdf69e2b102d3f316b558632511042e
  }
  
  // internal
+diff --git a/dist/http/HttpEffect.js b/dist/http/HttpEffect.js
+index 62af079..3efefeb 100644
+--- a/dist/http/HttpEffect.js
++++ b/dist/http/HttpEffect.js
+@@ -223,12 +223,17 @@ export const scopeTransferToStream = response => {
+   }
+   const fiber = Fiber.getCurrent();
+   const scope = Context.getUnsafe(fiber.context, Scope.Scope);
++  if (webStreamSymbol in response.body && scopeIsEmpty(scope)) {
++    return response;
++  }
+   scopeDisableClose(scope);
+   const join = scope[requestScopeJoin];
+   if (join !== undefined) join.transferred = true;
+   return Response.setBodyKeepHeaders(response, HttpBody.stream(Stream.onExit(response.body.stream, join === undefined ? exit => Scope.close(scope, exit) : exit => join.finishBody(exit)), response.body.contentType, response.body.contentLength));
+ };
+ const scopeEjected = /*#__PURE__*/Symbol.for("effect/http/HttpEffect/scopeEjected");
++const webStreamSymbol = /*#__PURE__*/Symbol.for("effect/http/HttpServerResponse/webStream");
++const scopeIsEmpty = scope => scope.state._tag === "Empty" || scope.state._tag === "Open" && scope.state.finalizer === undefined && (scope.state.finalizers === undefined || scope.state.finalizers.size === 0);
+ const requestScopeJoin = /*#__PURE__*/Symbol.for("effect/http/HttpEffect/requestScopeJoin");
+ /**
+  * Registers an additional pre-response handler for the current HTTP server request.
+diff --git a/dist/http/HttpServerResponse.js b/dist/http/HttpServerResponse.js
+index 9150b65..8164c0f 100644
+--- a/dist/http/HttpServerResponse.js
++++ b/dist/http/HttpServerResponse.js
+@@ -22,6 +22,7 @@ import * as internalUrlParams from "./internal/urlParams.js";
+ import * as Template from "./Template.js";
+ import * as UrlParams from "./UrlParams.js";
+ const TypeId = "~effect/http/HttpServerResponse";
++const webStreamSymbol = /*#__PURE__*/Symbol.for("effect/http/HttpServerResponse/webStream");
+ /**
+  * Returns `true` when the supplied value is an `HttpServerResponse`.
+  *
+@@ -631,6 +632,11 @@ export const toWeb = (response, options) => {
+   if (withoutBody) {
+     if (body._tag === "Raw" && isReadableStream(body.body)) {
+       body.body.cancel().catch(constVoid);
++    } else if (body._tag === "Stream") {
++      const rawStream = body[webStreamSymbol];
++      if (isReadableStream(rawStream)) {
++        rawStream.cancel().catch(constVoid);
++      }
+     }
+     if (omitsContentLength(response.status)) headers.delete("content-length");
+     return new Response(undefined, {
+@@ -674,7 +680,8 @@ export const toWeb = (response, options) => {
+       }
+     case "Stream":
+       {
+-        return new Response(Stream.toReadableStreamWith(body.stream, options?.context ?? Context.empty(), {
++        const rawStream = body[webStreamSymbol];
++        return new Response(isReadableStream(rawStream) ? rawStream : Stream.toReadableStreamWith(body.stream, options?.context ?? Context.empty(), {
+           signal: options?.signal
+         }), {
+           status: response.status,
+@@ -986,10 +993,14 @@ export const fromWeb = response => {
+   });
+   if (response.body) {
+     const contentType = response.headers.get("content-type");
+-    self = setBody(self, Body.stream(Stream.fromReadableStream({
++    const body = Body.stream(Stream.fromReadableStream({
+       evaluate: () => response.body,
+       onError: e => e
+-    }), contentType ?? undefined, bodyInternal.parseContentLength(response.headers.get("content-length"))));
++    }), contentType ?? undefined, bodyInternal.parseContentLength(response.headers.get("content-length")));
++    Object.defineProperty(body, webStreamSymbol, {
++      value: response.body
++    });
++    self = setBody(self, body);
+   }
+   return self;
+ };
+diff --git a/src/http/HttpEffect.ts b/src/http/HttpEffect.ts
+index 262d664..b7786f5 100644
+--- a/src/http/HttpEffect.ts
++++ b/src/http/HttpEffect.ts
+@@ -284,6 +284,9 @@ export const scopeTransferToStream = (
+   }
+   const fiber = Fiber.getCurrent()!
+   const scope = Context.getUnsafe(fiber.context, Scope.Scope) as Scope.Closeable
++  if (webStreamSymbol in response.body && scopeIsEmpty(scope)) {
++    return response
++  }
+   scopeDisableClose(scope)
+   const join: RequestScopeJoin | undefined = (scope as any)[requestScopeJoin]
+   if (join !== undefined) join.transferred = true
+@@ -301,6 +304,13 @@ export const scopeTransferToStream = (
+ }
+ 
+ const scopeEjected = Symbol.for("effect/http/HttpEffect/scopeEjected")
++const webStreamSymbol = Symbol.for("effect/http/HttpServerResponse/webStream")
++
++const scopeIsEmpty = (scope: Scope.Scope): boolean =>
++  scope.state._tag === "Empty" ||
++  (scope.state._tag === "Open" &&
++    scope.state.finalizer === undefined &&
++    (scope.state.finalizers === undefined || scope.state.finalizers.size === 0))
+ 
+ // Close coordination for a request scope created by `toHandled`. A transferred
+ // body and the request frame both have to finish before the scope closes.
+diff --git a/src/http/HttpServerResponse.ts b/src/http/HttpServerResponse.ts
+index fb2be69..8f60a05 100644
+--- a/src/http/HttpServerResponse.ts
++++ b/src/http/HttpServerResponse.ts
+@@ -43,6 +43,7 @@ import * as Template from "./Template.ts"
+ import * as UrlParams from "./UrlParams.ts"
+ 
+ const TypeId = "~effect/http/HttpServerResponse"
++const webStreamSymbol = Symbol.for("effect/http/HttpServerResponse/webStream")
+ 
+ /**
+  * Server-side HTTP response model.
+@@ -1428,6 +1429,11 @@ export const toWeb = (
+   if (withoutBody) {
+     if (body._tag === "Raw" && isReadableStream(body.body)) {
+       body.body.cancel().catch(constVoid)
++    } else if (body._tag === "Stream") {
++      const rawStream = (body as any)[webStreamSymbol]
++      if (isReadableStream(rawStream)) {
++        rawStream.cancel().catch(constVoid)
++      }
+     }
+     if (omitsContentLength(response.status)) headers.delete("content-length")
+     return new Response(undefined, {
+@@ -1466,12 +1472,15 @@ export const toWeb = (
+       })
+     }
+     case "Stream": {
++      const rawStream = (body as any)[webStreamSymbol]
+       return new Response(
+-        Stream.toReadableStreamWith(
+-          body.stream,
+-          options?.context ?? Context.empty(),
+-          { signal: options?.signal }
+-        ),
++        isReadableStream(rawStream)
++          ? rawStream
++          : Stream.toReadableStreamWith(
++            body.stream,
++            options?.context ?? Context.empty(),
++            { signal: options?.signal }
++          ),
+         {
+           status: response.status,
+           statusText: response.statusText!,
+@@ -1847,17 +1856,16 @@ export const fromWeb = (response: Response): HttpServerResponse => {
+   })
+   if (response.body) {
+     const contentType = response.headers.get("content-type")
+-    self = setBody(
+-      self,
+-      Body.stream(
+-        Stream.fromReadableStream({
+-          evaluate: () => response.body!,
+-          onError: (e) => e
+-        }),
+-        contentType ?? undefined,
+-        bodyInternal.parseContentLength(response.headers.get("content-length"))
+-      )
++    const body = Body.stream(
++      Stream.fromReadableStream({
++        evaluate: () => response.body!,
++        onError: (e) => e
++      }),
++      contentType ?? undefined,
++      bodyInternal.parseContentLength(response.headers.get("content-length"))
+     )
++    Object.defineProperty(body, webStreamSymbol, { value: response.body })
++    self = setBody(self, body)
+   }
+   return self
+ }

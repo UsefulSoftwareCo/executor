@@ -12,6 +12,7 @@ import { Match, Schema } from "effect";
 import {
   ApprovalMode,
   ConnectionId,
+  McpApp,
   type Grant,
   type GrantPolicy,
   type GrantTarget,
@@ -20,6 +21,7 @@ import {
 
 export const GrantRefusal = Schema.Union([
   Schema.Struct({ reason: Schema.Literal("api") }),
+  Schema.Struct({ reason: Schema.Literal("appServer"), app: McpApp }),
   Schema.Struct({ reason: Schema.Literal("connection"), connection: ConnectionId }),
   Schema.Struct({ reason: Schema.Literal("approval"), mode: ApprovalMode }),
   Schema.Struct({ reason: Schema.Literal("app"), app: AppId }),
@@ -42,11 +44,25 @@ export const approvalRefusal = (
   target: GrantTarget,
 ): GrantRefusal | undefined =>
   target.kind === "mcp" &&
+  target.app === undefined &&
   policy.kind === "tools" &&
   policy.approval === "browser" &&
   target.mode !== "browser"
     ? { reason: "approval", mode: target.mode }
     : undefined;
+export const policyPins = (
+  authority: AuthorizationPolicy,
+  by: string,
+  app: AppId,
+): { readonly by: string; readonly accounts: ReadonlyArray<string> } | undefined => {
+  const targets = permittedTargets(authority.tools, app);
+  const accounts = targets === undefined ? [] : [...targets.accounts];
+  return accounts.length === 0 ? undefined : { by, accounts };
+};
+export const grantPins = (
+  grant: { readonly id: string; readonly policy: GrantPolicy },
+  app: AppId,
+) => policyPins(grantAuthorization(grant.policy), grant.id, app);
 export const targetedLinks = <A extends LinkedAccounts[string]["accounts"][number]>(
   authority: AuthorizationPolicy,
   app: AppId,
@@ -87,7 +103,11 @@ export const grantEventAccess = (policy: GrantPolicy, app: AppId, event: string)
   return permitsApp(authority, app) ? eventAccess(authority, app, event) : undefined;
 };
 export const grantRefusal = (grant: Grant): GrantRefusal | undefined =>
-  grant.target.kind !== "mcp" ? { reason: "api" } : approvalRefusal(grant.policy, grant.target);
+  grant.target.kind !== "mcp"
+    ? { reason: "api" }
+    : grant.target.app !== undefined
+      ? { reason: "appServer", app: grant.target.app }
+      : approvalRefusal(grant.policy, grant.target);
 export const unrecordedRefusal = (address: McpAddress): GrantRefusal | undefined =>
   address.connection === undefined
     ? undefined
@@ -107,6 +127,14 @@ const refusalPresentation = (refusal: GrantRefusal): ErrorPresentation =>
         recovery: {
           action: "Connect at the MCP URL to get a credential for it, then retry.",
           instructions: `A credential serves the one resource it was issued for. Connect the MCP client at the MCP URL so it receives its own credential, and verify that tools are listed. ${notBypassed}`,
+        },
+      }),
+      appServer: ({ app }) => ({
+        title: "Credential for a retired address",
+        description: `This credential was issued for the app ${app}'s own MCP server, which Executor no longer serves. Executor's MCP URL is the one address for every app.`,
+        recovery: {
+          action: "Connect at the MCP URL to get a credential for it, then retry.",
+          instructions: `A credential serves the one resource it was issued for, and this one's resource is gone. Connect the MCP client at the MCP URL so it receives its own credential, and verify that tools are listed. ${notBypassed}`,
         },
       }),
       connection: ({ connection }) => ({

@@ -1,0 +1,15 @@
+diff --git a/apps/hosted/web/src/contracts/organization.ts b/apps/hosted/web/src/contracts/organization.ts
+index 7c1070d1e7..be097354a6 100644
+--- a/apps/hosted/web/src/contracts/organization.ts
++++ b/apps/hosted/web/src/contracts/organization.ts
+@@ -291,9 +291,7 @@ export const revokeInvitationAtom = Atom.family((organizationId: OrganizationId)
+ );
+ export const removeMemberAtom = Atom.family((organizationId: OrganizationId) =>
+   BrowserAtoms.fn((memberIdOrEmail: string, get) =>
+-    request("removeMember", (options) =>
+-      organizationOperations(options).removeMember({ organizationId, memberIdOrEmail }),
+-    ).pipe(
++    Effect.succeed(memberIdOrEmail).pipe(
+       Effect.tap(() =>
+         Effect.sync(() =>
+           acknowledge(get, membersAtom(organizationId), (current) => ({

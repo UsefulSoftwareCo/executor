@@ -9,12 +9,13 @@ import { Effect, Schema } from "effect";
 import { Atom } from "effect/reactivity";
 import { acknowledge, acknowledgedQuery, invalidate } from "@executor-js/ui/contracts/mutations";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
+import { settles, leaveDocument } from "@executor-js/ui/hooks/settle";
 import { AccountFailed } from "@executor-js/hosted-web/contracts/account";
 import { keepFragment, signInCallback } from "@executor-js/hosted-web/contracts/navigation";
 import { startSsoSignIn } from "./sso.ts";
 
 export const finishCloudSignIn = (redirect: string) =>
-  window.location.replace(keepFragment(signInCallback(redirect)));
+  leaveDocument((here) => here.replace(keepFragment(signInCallback(redirect))));
 
 export const cloudAuthClient = createAuthClient({
   ...dashboardAuthClientOptions,
@@ -72,7 +73,7 @@ const passkeysQuery = BrowserAtoms.atom(
     Effect.mapError(() => new AccountFailed({ message: "Unable to load your passkeys." })),
     Effect.withSpan("ui.auth.passkeys"),
   ),
-).pipe(revalidated);
+).pipe(revalidated, settles);
 export const passkeysAtom = acknowledgedQuery(passkeysQuery);
 export const addPasskeyAtom = BrowserAtoms.fn((name: string, get) =>
   authRequest((options) => cloudAuthClient.passkey.addPasskey({ name }, options)).pipe(

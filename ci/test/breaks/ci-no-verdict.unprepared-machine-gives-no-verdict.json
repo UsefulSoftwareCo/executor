@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A rule that calls any failed machine unprepared turns a journey machine whose run failed into no verdict, so a change that breaks its journeys is never failed."
+}

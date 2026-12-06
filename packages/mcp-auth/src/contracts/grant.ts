@@ -19,17 +19,30 @@ export const ConnectionId = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]
   Schema.brand("McpConnectionId"),
 );
 export type ConnectionId = typeof ConnectionId.Type;
+export const McpApp = Schema.String.check(
+  Schema.isPattern(/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$/u),
+);
+export type McpApp = typeof McpApp.Type;
+const RetiredAppServer = McpApp;
 export const McpAddress = Schema.Struct({
   mode: ApprovalMode,
   connection: Schema.optionalKey(ConnectionId),
 });
 export type McpAddress = typeof McpAddress.Type;
 export const GrantTarget = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("mcp"), ...McpAddress.fields }),
+  Schema.Struct({
+    kind: Schema.Literal("mcp"),
+    ...McpAddress.fields,
+    app: Schema.optionalKey(RetiredAppServer),
+  }),
   Schema.Struct({ kind: Schema.Literal("api") }),
   Schema.Struct({ kind: Schema.Literal("desktop") }),
 ]);
 export type GrantTarget = typeof GrantTarget.Type;
+export type RequestedTarget =
+  | ({ readonly kind: "mcp" } & McpAddress)
+  | { readonly kind: "api" }
+  | { readonly kind: "desktop" };
 export const grantScope = (kind: GrantTarget["kind"]) =>
   kind === "mcp" ? "mcp" : kind === "api" ? "executor" : "desktop";
 export const desktopResource = (resourceOrigin: string) => `${resourceOrigin}/api/desktop`;
@@ -80,6 +93,8 @@ export const recordedTarget = (
 ): GrantTarget | undefined => {
   const connection = record.connection ?? undefined;
   const mode = record.mode ?? undefined;
+  if (consented.kind === "mcp" && consented.app !== undefined)
+    return connection === undefined ? consented : undefined;
   if (consented.kind !== "mcp")
     return mode === undefined && connection === undefined ? consented : undefined;
   if (mode === undefined) return connection === consented.connection ? consented : undefined;
@@ -141,7 +156,7 @@ export const defaultResource = (mcpOrigin: string, scope: string | undefined) =>
 export const grantTarget = (
   origins: ResourceOrigins,
   resources: readonly string[],
-): GrantTarget | undefined => {
+): RequestedTarget | undefined => {
   if (resources.length !== 1) return undefined;
   const resource = resources[0];
   if (resource === undefined) return undefined;
@@ -152,10 +167,26 @@ export const grantTarget = (
     return { kind: "desktop" };
   const legacy = legacyMcpTarget(origins, resource);
   if (legacy !== undefined) return { kind: "mcp", mode: legacy.mode };
-  if (!origins.mcp.includes(url.origin) || url.pathname !== "/mcp") return undefined;
+  if (!origins.mcp.includes(url.origin)) return undefined;
+  if (url.pathname !== "/mcp") return undefined;
   const address = requestedMcpAddress(url);
   return address !== undefined && mcpResource(url.origin, address) === resource
     ? { kind: "mcp", ...address }
+    : undefined;
+};
+const retiredAppServerPath = /^\/mcp\/apps\/([^/]+)$/u;
+export const consentedTarget = (
+  origins: ResourceOrigins,
+  resources: readonly string[],
+): GrantTarget | undefined => {
+  const requested = grantTarget(origins, resources);
+  if (requested !== undefined || resources.length !== 1) return requested;
+  const resource = resources[0] ?? "";
+  const url = URL.parse(resource);
+  if (url === null || !origins.mcp.includes(url.origin)) return undefined;
+  const app = retiredAppServerPath.exec(url.pathname)?.[1];
+  return app !== undefined && Schema.is(McpApp)(app) && resource === `${url.origin}/mcp/apps/${app}`
+    ? { kind: "mcp", mode: "model", app }
     : undefined;
 };
 export interface LegacyMcpPath {

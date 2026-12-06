@@ -58,9 +58,7 @@ and the Bun TypeScript entry points (`src/`). It carries:
   the watcher closes or cannot start (it then reports the error), and after
   60 s at the latest: a first build that hangs keeps running, but the next one
   starts beside it and the sidecar logs a warning. A watcher closed while it
-  waits leaves the queue at once. `e2e/tests/alchemy-first-builds.spec.ts`
-  (`bun run e2e:alchemy-first-builds`, in the `check` job) checks these under
-  Node (`lib/`) and Bun (`src/`). The dev sidecar starts every local Worker's watcher at once,
+  waits leaves the queue at once. No test in this repository checks this at present. The dev sidecar starts every local Worker's watcher at once,
   and rolldown already spreads each build over every core, so seventeen Cloud
   Workers building side by side only multiplied memory: the sidecar reached
   8-10.6 GB, the kernel killed it when several local Clouds started on one
@@ -87,8 +85,7 @@ and the Bun TypeScript entry points (`src/`). It carries:
   ending `Refused on all 3 attempts.` A process that uploaded anything prints
   `Cloudflare Worker startup summary: <n> upload attempts, <r> refused ..., <s> re-sent, <f>
   Workers refused on all 3 attempts.` when it exits; in GitHub Actions, a deploy with any refusal
-  also writes it as a warning annotation on the run page. `e2e/tests/alchemy-first-builds.spec.ts`
-  checks these under Node (`lib/`) and Bun (`src/`). This keeps a refusal from leaving a deploy
+  also writes it as a warning annotation on the run page. No test in this repository checks this at present. This keeps a refusal from leaving a deploy
   half-applied: on November 12 production's MCP server Worker stayed on its previous version for
   six minutes beside the other Workers' new ones. It does not fix the cause, which is startup too
   close to Cloudflare's 1 s limit (`notes/cloud-latency.md`). Remove it when the API and MCP
@@ -140,6 +137,32 @@ and the Bun TypeScript entry points (`src/`). It carries:
   This is what kept the Workers inside their upload budgets on Effect 4.1
   (`src/infrastructure/worker-build.ts` in `apps/hosted/cloud`); upstream beta.85
   still provides all five.
+
+- **Local Artifacts.** With `ALCHEMY_LOCAL_ARTIFACTS` set, `RuntimeBindings`
+  maps an Artifacts binding to the runtime's local namespace instead of the
+  remote service. The runtime side is in the Cloudflare runtime patch;
+  [alchemy-local-artifacts.md](alchemy-local-artifacts.md) explains both.
+  Deploys are unchanged.
+- **Keep `props.build` plugins during `diff`.** `LiveWorkerProvider.diff` calls
+  `stripEffects(desired)` before `hasChanged`, which also replaced function-valued
+  Rolldown plugin hooks inside `props.build` with `undefined` and cached the
+  un-plugged bundle in `Artifacts.cached("build")` whenever metadata was unchanged
+  (skipping `uploadedModules` chunk pruning). `hasChanged` now receives
+  `desired.build` intact.
+- **Worker, Durable Object, and HTTP fast path.** `WorkerBridge` and
+  `DurableObjectBridge` assemble each event's `Context` directly with
+  `Context.add` / `Context.merge` and `Effect.runPromiseExitWith` instead of
+  building a per-request 6-node `Layer` graph (`DurableObjectBridge` also
+  caches `fromDurableObjectState` and the static base `Context` per instance).
+  `TelemetryRuntime` caches isolate contexts whose `fromBoundConfig` resolves
+  to an empty layer in a `WeakSet`, skipping the seven per-request `Config`
+  lookups on warm requests. `HttpServer` runs `EffectHttp.toHandled` inline on
+  the current fiber (no `forkScoped` or `Deferred`), lazily attaches the
+  `AbortSignal` listener only for genuine streams, and skips `Stream.onExit` /
+  `Stream.interruptWhen` wrapping on zero-copy `HttpServerResponse.fromWeb`
+  bodies (`Symbol.for("effect/http/HttpServerResponse/webStream")`). Both
+  bridges also skip scheduling a `waitUntil` scope-close timer when the request
+  scope has no finalizers.
 
 Upstream beta.80 now provides what the beta.79 patch also carried: storing a
 no-op resource before signalling dependents

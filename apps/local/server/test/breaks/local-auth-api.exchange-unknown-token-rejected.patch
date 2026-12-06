@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/auth.ts b/apps/local/server/src/implementation/auth.ts
+index 471081b3ad..1cc799206f 100644
+--- a/apps/local/server/src/implementation/auth.ts
++++ b/apps/local/server/src/implementation/auth.ts
+@@ -84,7 +84,7 @@ export const makeLocalAuth = (crypto: Crypto, directory: string) =>
+           next.delete(key);
+           return [found, next] as const;
+         });
+-        if (grant === undefined) return yield* new PairingRejected();
++        if (grant === undefined) return yield* token;
+         let expiresAt = now + sessionLifetime;
+         if (grant.access !== "dashboard") {
+           const parent = yield* parentSession(grant.access.parent);

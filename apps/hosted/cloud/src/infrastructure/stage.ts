@@ -269,6 +269,10 @@ export const cloudHostsAt = (deployment: string) =>
 
 export const cloudHosts = Effect.flatMap(cloudOrigin, cloudHostsAt);
 
+export const cloudApiOrigin = Effect.map(cloudHosts, (hosts) =>
+  Option.match(hosts.roles, { onNone: () => hosts.deployment, onSome: (r) => r.origins.api }),
+);
+
 export const resourceOriginsAt = (deployment: string) =>
   Effect.map(cloudHostsAt(deployment), (hosts) => hosts.resourceOrigins);
 

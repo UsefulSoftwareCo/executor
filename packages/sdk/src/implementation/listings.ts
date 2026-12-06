@@ -58,6 +58,7 @@ export interface SearchableAhead {
 
 interface ListingRead extends ToolListOptions {
   readonly resolved?: Effect.Success<ReturnType<typeof resolve>>;
+  readonly authorized?: boolean;
   readonly retain?: boolean;
   readonly hosted?: boolean;
   readonly followChanges?: boolean;
@@ -160,7 +161,8 @@ export const makeListings = (options: {
       const now = yield* Clock.currentTimeMillis;
       if (policy.maxStaleMillis <= 0) return { listing: yield* evaluated, at: now };
       const id = yield* options.declarations.key("tools.list", state);
-      const authorize = options.declarations.authorize(state);
+      const authorize =
+        read.authorized === true ? Effect.void : options.declarations.authorize(state);
       const timedOut = (elapsedMs: number, running: boolean) =>
         new ToolListingTimedOut({ ...identity, elapsedMs, running });
       const pendingLoad = (started: number): PendingLoad => ({

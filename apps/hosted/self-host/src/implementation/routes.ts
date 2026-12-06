@@ -4,14 +4,17 @@ import {
   drainProvisioning,
   selfHostProvisioningServices,
 } from "@executor-js/hosted-server/provisioning";
-import { Schedule } from "effect";
 import { executorSelfHostApiDocument } from "../contracts/api.ts";
 import {
   startScheduleWorker,
   defaultScheduleWorkerOptions,
   ScheduleObservation,
 } from "@executor-js/sdk/scheduling";
-import { frameworkDocumentation, gitRoutes } from "@executor-js/app-management";
+import {
+  frameworkDocumentation,
+  gitRoutes,
+  newFormatFrameworkDocumentation,
+} from "@executor-js/app-management";
 import { hostedAppGitAccess } from "@executor-js/hosted-server/app-management";
 import {
   browserTelemetry,
@@ -24,6 +27,7 @@ import {
   clientMetadataDocumentPath,
   clientMetadataSetting,
   authSettings,
+  hostedEventRelayCallback,
   hostedWebhookCallback,
   catalogLive,
   hostedMiddlewareLive,
@@ -56,7 +60,7 @@ import { HttpApiBuilder } from "effect/http-api";
 import { appUiBaseUrl } from "../contracts/config.ts";
 import { catalogFeedSetting } from "@executor-js/catalog/contracts";
 import { type HostEgress } from "@executor-js/utils/url-policy";
-import { Config, Effect, Layer, Option } from "effect";
+import { Config, Effect, Layer, Option, Queue } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { withHostPipeline } from "@executor-js/dashboard-start/in-process";
 import { selfHostApi } from "./api.ts";
@@ -64,8 +68,9 @@ import { selfHostMcp } from "../mcp.ts";
 import { SelfHostAuth } from "../auth.ts";
 import { selfHostAnalytics } from "./product-analytics.ts";
 
-import type { SourceTextFile as SourceFile } from "@executor-js/sdk/core";
+import { EVENT_RELAY_PATH, type SourceTextFile as SourceFile } from "@executor-js/sdk/core";
 import { SelfHostRegistry, type selfHostExecutorServices } from "./executor-services.ts";
+import type { selfHostAppAddress } from "./apps-host.ts";
 import {
   selfHostUpdateCheck,
   selfHostUpdateStatus,
@@ -73,12 +78,14 @@ import {
 } from "./update-check.ts";
 export const selfHostRouteMap = <DashboardE, DashboardR>(options: {
   readonly skills: readonly SourceFile[];
+  readonly newFormatReference?: string | undefined;
   readonly egress: HostEgress;
   readonly executorServices: Layer.Layer<
     Layer.Success<ReturnType<typeof selfHostExecutorServices>>
   >;
   readonly dashboard: Effect.Effect<HttpServerResponse.HttpServerResponse, DashboardE, DashboardR>;
   readonly updateCheckStore: UpdateCheckStore;
+  readonly appsHost?: typeof selfHostAppAddress | undefined;
 }) =>
   Effect.gen(function* () {
     const { skills, egress, executorServices, dashboard } = options;
@@ -114,25 +121,53 @@ export const selfHostRouteMap = <DashboardE, DashboardR>(options: {
     const wake = scheduler.wakeWebhookSources.pipe(
       Effect.withSpan("schedule.wake", { attributes: { "executor.schedule.wake": "change" } }),
     );
-    yield* drainProvisioning(selfHostProvisioningServices).pipe(
-      Effect.catch(() => Effect.logWarning("Provisioning queue processing failed")),
-      Effect.repeat(Schedule.spaced("1 second")),
+    const provisioningWakes = yield* Queue.dropping<void>(1);
+    const drainProvisioningNow = drainProvisioning(selfHostProvisioningServices).pipe(
+      Effect.catch(() =>
+        Effect.as(Effect.logWarning("Provisioning queue processing failed"), false),
+      ),
       Effect.provideService(ScheduleWakeup, wake),
       Effect.provide(executorServices),
-      Effect.forkScoped,
     );
+    // external: provisioning rows are inserted by triggers on `organization`, `member`,
+    // and `user`; Better Auth writes and user removal are the only requests that change
+    // those rows, so only they wake the drain. The slower idle pass recovers the rest.
+    const enqueuesProvisioning = (method: string, pathname: string) =>
+      !["GET", "HEAD", "OPTIONS"].includes(method) &&
+      (pathname.startsWith("/api/auth/") || (method === "DELETE" && pathname === "/api/user"));
+    yield* Effect.gen(function* () {
+      while (true) {
+        const moreMayBeDue = yield* drainProvisioningNow;
+        if (moreMayBeDue) continue;
+        yield* Effect.race(Queue.take(provisioningWakes), Effect.sleep("30 seconds"));
+      }
+    }).pipe(Effect.forkScoped);
     const clientMetadata = yield* clientMetadataSetting({
       origin: auth.origin,
       oauthRedirectUri: Option.getOrUndefined((yield* authSettings).oauthRedirectUri),
     });
     const addresses = appAddresses(auth.origin, yield* appUiBaseUrl(auth.origin));
-    const appUi = hostedAppUi(addresses);
+    const executor = yield* Effect.flatten(HostedExecutor).pipe(Effect.provide(executorServices));
+    const appUi = hostedAppUi(addresses, undefined, options.appsHost?.ui(executor));
+    const appView = Layer.succeed(
+      HostedExecutor,
+      Effect.succeed(options.appsHost?.view(executor) ?? executor),
+    );
     const mcp = yield* selfHostMcp.pipe(Effect.provide(HttpServer.layerServices));
-    const document = lazyHostedApiDocument(() => executorSelfHostApiDocument(auth.origin));
+    const document = lazyHostedApiDocument(() =>
+      executorSelfHostApiDocument(auth.origin, options.appsHost !== undefined),
+    );
     const api = selfHostApi(document).pipe(
+      HttpRouter.provideRequest(appView),
+      Layer.provide(appView),
       Layer.provide(frameworkDocumentation(Effect.succeed(skills))),
+      Layer.provide(
+        options.newFormatReference === undefined
+          ? Layer.empty
+          : newFormatFrameworkDocumentation(Effect.succeed(options.newFormatReference)),
+      ),
       HttpRouter.provideRequest(localSourceFormatter),
-      Layer.provide(appUi.dashboard),
+      Layer.provide(appUi.dashboard.pipe(Layer.provide(appView))),
       HttpRouter.provideRequest(auth.appSessions),
       HttpRouter.provideRequest(
         catalogLive(
@@ -150,6 +185,20 @@ export const selfHostRouteMap = <DashboardE, DashboardR>(options: {
       Layer.provide(auth.apiIdentity),
       Layer.provide(auth.mcpIdentity),
     );
+    const appsHostApi =
+      options.appsHost === undefined
+        ? Layer.empty
+        : Layer.mergeAll(
+            options.appsHost.api(executor),
+            options.appsHost.records(executor),
+            options.appsHost.accounts(executor),
+          ).pipe(
+            Layer.provide(hostedMiddlewareLive),
+            Layer.provide(executorServices),
+            HttpRouter.provideRequest(executorServices),
+            Layer.provide(auth.identity),
+            Layer.provide(auth.apiIdentity),
+          );
     const mcpRoutes = Layer.mergeAll(
       HttpRouter.add("*", "/mcp", mcp.http),
       HttpRouter.add("*", "/org/:organization/mcp", mcp.http),
@@ -176,8 +225,12 @@ export const selfHostRouteMap = <DashboardE, DashboardR>(options: {
       publishedSkillRoutes(Effect.succeed(skills)),
       authoring,
       api,
+      appsHostApi,
       browserTelemetry.pipe(HttpRouter.provideRequest(auth.identity)),
       HttpRouter.add("*", "/api/webhooks/:appId/:subscriptionId", hostedWebhookCallback).pipe(
+        HttpRouter.provideRequest(executorServices),
+      ),
+      HttpRouter.add("POST", `${EVENT_RELAY_PATH}/:subscriptionId`, hostedEventRelayCallback).pipe(
         HttpRouter.provideRequest(executorServices),
       ),
       HttpRouter.add("*", "/api/auth/*", auth.handler),
@@ -215,6 +268,7 @@ export const selfHostRouteMap = <DashboardE, DashboardR>(options: {
         ),
       ).pipe(HttpRouter.provideRequest(auth.apiIdentity)),
       HttpRouter.add("GET", "/app-auth", appUi.signIn(dashboard)).pipe(
+        HttpRouter.provideRequest(appView),
         HttpRouter.provideRequest(auth.appSessions),
         HttpRouter.provideRequest(executorServices),
         HttpRouter.provideRequest(auth.identity),
@@ -242,15 +296,34 @@ export const selfHostRouteMap = <DashboardE, DashboardR>(options: {
       HttpRouter.add("GET", "*", appUi.page),
     ).pipe(
       Layer.provide(appUi.originAccess.layer),
+      HttpRouter.provideRequest(appView),
       HttpRouter.provideRequest(auth.appSessions),
       HttpRouter.provideRequest(executorServices),
     );
-    const apps = yield* HttpRouter.toHttpEffect(appRoutes).pipe(
+    const appsToday = yield* HttpRouter.toHttpEffect(appRoutes).pipe(
       Effect.provideService(Layer.CurrentMemoMap, yield* Layer.makeMemoMap),
     );
+    const apps =
+      options.appsHost === undefined
+        ? appsToday
+        : options.appsHost.forward(
+            executor,
+            appUi.address,
+            yield* Layer.build(Layer.mergeAll(auth.appSessions, executorServices, appView)),
+            yield* Layer.build(Layer.mergeAll(auth.appSessions, executorServices)),
+          )(appsToday);
     const product = yield* HttpRouter.toHttpEffect(productRoutes).pipe(
       Effect.provideService(Layer.CurrentMemoMap, yield* Layer.makeMemoMap),
-      Effect.map((handler) => handler.pipe(Effect.provideService(ScheduleWakeup, wake))),
+      Effect.map((handler) =>
+        Effect.gen(function* () {
+          const request = yield* HttpServerRequest.HttpServerRequest;
+          const response = yield* handler.pipe(Effect.provideService(ScheduleWakeup, wake));
+          const target = HttpServerRequest.toURL(request);
+          if (Option.isSome(target) && enqueuesProvisioning(request.method, target.value.pathname))
+            yield* Queue.offer(provisioningWakes, undefined);
+          return response;
+        }),
+      ),
     );
     const routes = HttpRouter.add(
       "*",

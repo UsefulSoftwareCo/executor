@@ -1,0 +1,13 @@
+diff --git a/apps/local/web/src/implementation/pages/mcp-authorize.tsx b/apps/local/web/src/implementation/pages/mcp-authorize.tsx
+index 5285931bab..1df907f2b7 100644
+--- a/apps/local/web/src/implementation/pages/mcp-authorize.tsx
++++ b/apps/local/web/src/implementation/pages/mcp-authorize.tsx
+@@ -35,7 +35,7 @@ export function LocalMcpAuthorizePage() {
+     const result = await submit({
+       accept,
+       query,
+-      settings: mode === undefined ? undefined : { mode },
++      settings: undefined,
+     });
+     if (Exit.isFailure(result)) {
+       setError("This connection could not be completed. Start again from your MCP client.");

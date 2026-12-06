@@ -31,12 +31,11 @@ Effect 4.0.1 named these spans `McpServer.@effect/mcp/<revision>/<method>` and
 recorded the tool as `tool`. Queries over either name need both forms for data
 that spans the upgrade.
 
-`mcp-telemetry-privacy.spec.ts` checks the delivered `tools/call` spans: each
-names its tool, has no arguments, and no synthetic program, result, answer, slug,
-tool name or argument key appears anywhere in the delivered trace. Bun skips this
-patch without an error when its selector no longer names the installed Effect, so
-CI runs that scenario whenever Effect's version or this patch differs from main
-(`patchGuards` in `e2e/ci-selection.ts`).
+Each delivered `tools/call` span must name its tool and carry no arguments, and no
+program, result, answer, slug, tool name or argument key may appear anywhere in the
+delivered trace. No test in this repository checks this at present. Bun skips this patch without an error when its selector
+no longer names the installed Effect; `bun run patches:check` (a step of `bun run check`)
+fails when a patch is not applied.
 
 The patch has not been submitted upstream. Remove it when an Effect release
 records a requested name only after resolving it, or makes that configurable.

@@ -1,0 +1,279 @@
+# The 6 typed endpoints of the mcpConnections API group served by the self-hosted server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /api/organizations/:organization/mcp-agents  200 Success
+GET /api/organizations/:organization/mcp-agents  200 application/json: Array<closed object>
+GET /api/organizations/:organization/mcp-agents  200 application/json[].access: closed object | closed object | closed object | closed object | closed object
+GET /api/organizations/:organization/mcp-agents  200 application/json[].access|1.kind: "all"
+GET /api/organizations/:organization/mcp-agents  200 application/json[].access|1: closed object
+GET /api/organizations/:organization/mcp-agents  200 application/json[].access|2.apps: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/organizations/:organization/mcp-agents  200 application/json[].access|2.kind: "tools"
+GET /api/organizations/:organization/mcp-agents  200 application/json[].access|2: closed object
+GET /api/organizations/:organization/mcp-agents  200 application/json[].access|3.connection: string (pattern "^[A-Za-z0-9_-]{1,64}$")
+GET /api/organizations/:organization/mcp-agents  200 application/json[].access|3.kind: "connection"
+GET /api/organizations/:organization/mcp-agents  200 application/json[].access|3.name: string (pattern "\\S", minLength 1, maxLength 80)
+GET /api/organizations/:organization/mcp-agents  200 application/json[].access|3: closed object
+GET /api/organizations/:organization/mcp-agents  200 application/json[].access|4.kind: "api"
+GET /api/organizations/:organization/mcp-agents  200 application/json[].access|4: closed object
+GET /api/organizations/:organization/mcp-agents  200 application/json[].access|5.kind: "desktop"
+GET /api/organizations/:organization/mcp-agents  200 application/json[].access|5: closed object
+GET /api/organizations/:organization/mcp-agents  200 application/json[].connectedAt: string
+GET /api/organizations/:organization/mcp-agents  200 application/json[].icon: string | null
+GET /api/organizations/:organization/mcp-agents  200 application/json[].id: string (minLength 1)
+GET /api/organizations/:organization/mcp-agents  200 application/json[].lastActiveAt: string | null
+GET /api/organizations/:organization/mcp-agents  200 application/json[].mode?: "model" | "native" | "browser" | "automatic"
+GET /api/organizations/:organization/mcp-agents  200 application/json[].name: string | null
+GET /api/organizations/:organization/mcp-agents  200 application/json[]: closed object
+GET /api/organizations/:organization/mcp-agents  api middleware executor/RequestRejection
+GET /api/organizations/:organization/mcp-agents  api middleware hosted/RequireBrowserSession
+GET /api/organizations/:organization/mcp-agents  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/mcp-agents  endpoint mcpConnections.agents
+GET /api/organizations/:organization/mcp-agents  error 400: RequestInvalid
+GET /api/organizations/:organization/mcp-agents  error 401: Unauthorized
+GET /api/organizations/:organization/mcp-agents  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/mcp-agents  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/mcp-agents  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/mcp-connections  200 Success
+GET /api/organizations/:organization/mcp-connections  200 application/json: Array<closed object>
+GET /api/organizations/:organization/mcp-connections  200 application/json[].createdAt: string
+GET /api/organizations/:organization/mcp-connections  200 application/json[].id: string (pattern "^[A-Za-z0-9_-]{1,64}$")
+GET /api/organizations/:organization/mcp-connections  200 application/json[].name: string (pattern "\\S", minLength 1, maxLength 80)
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps: Array<closed object>
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].events?: closed object | closed object
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].events?|1.kind: "all"
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].events?|1: closed object
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].events?|2.kind: "selected"
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].events?|2.names: Array<string (minLength 1)>
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].events?|2: closed object
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].runsAs: [closed object | closed object, ...closed object | closed object] (minItems 1)
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].runsAs[0]: closed object | closed object
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].runsAs[0]|1.kind: "app"
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].runsAs[0]|1: closed object
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].runsAs[0]|2.id: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].runsAs[0]|2.kind: "account"
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].runsAs[0]|2: closed object
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].runsAs[]: closed object | closed object
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].runsAs[]|1.kind: "app"
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].runsAs[]|1: closed object
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].runsAs[]|2.id: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].runsAs[]|2.kind: "account"
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].runsAs[]|2: closed object
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].tools: closed object | closed object | closed object
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].tools|1.kind: "all"
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].tools|1: closed object
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].tools|2.kind: "readOnly"
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].tools|2: closed object
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].tools|3.kind: "selected"
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].tools|3.names: Array<string (minLength 1)>
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[].tools|3: closed object
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy.apps[]: closed object
+GET /api/organizations/:organization/mcp-connections  200 application/json[].policy: closed object
+GET /api/organizations/:organization/mcp-connections  200 application/json[].updatedAt: string
+GET /api/organizations/:organization/mcp-connections  200 application/json[].url: string
+GET /api/organizations/:organization/mcp-connections  200 application/json[]: closed object
+GET /api/organizations/:organization/mcp-connections  api middleware executor/RequestRejection
+GET /api/organizations/:organization/mcp-connections  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/mcp-connections  endpoint mcpConnections.list
+GET /api/organizations/:organization/mcp-connections  error 400: RequestInvalid
+GET /api/organizations/:organization/mcp-connections  error 401: Unauthorized
+GET /api/organizations/:organization/mcp-connections  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/mcp-connections  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/mcp-connections  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+POST /api/organizations/:organization/mcp-agents/:agent/revoke  200 <No Content>
+POST /api/organizations/:organization/mcp-agents/:agent/revoke  api middleware executor/RequestRejection
+POST /api/organizations/:organization/mcp-agents/:agent/revoke  api middleware hosted/RequireBrowserSession
+POST /api/organizations/:organization/mcp-agents/:agent/revoke  api middleware hosted/RequireOrganization
+POST /api/organizations/:organization/mcp-agents/:agent/revoke  endpoint mcpConnections.revokeAgent
+POST /api/organizations/:organization/mcp-agents/:agent/revoke  error 400: RequestInvalid
+POST /api/organizations/:organization/mcp-agents/:agent/revoke  error 401: Unauthorized
+POST /api/organizations/:organization/mcp-agents/:agent/revoke  error 403: Forbidden | OrganizationForbidden
+POST /api/organizations/:organization/mcp-agents/:agent/revoke  error 404: ConnectedAgentNotFound
+POST /api/organizations/:organization/mcp-agents/:agent/revoke  error 503: AuthenticationUnavailable
+POST /api/organizations/:organization/mcp-agents/:agent/revoke  path agent: string (minLength 1)
+POST /api/organizations/:organization/mcp-agents/:agent/revoke  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+POST /api/organizations/:organization/mcp-connections  200 Success
+POST /api/organizations/:organization/mcp-connections  200 application/json.createdAt: string
+POST /api/organizations/:organization/mcp-connections  200 application/json.id: string (pattern "^[A-Za-z0-9_-]{1,64}$")
+POST /api/organizations/:organization/mcp-connections  200 application/json.name: string (pattern "\\S", minLength 1, maxLength 80)
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps: Array<closed object>
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].app: string (pattern "^app_[\\s\\S]+$")
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].events?: closed object | closed object
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].events?|1.kind: "all"
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].events?|1: closed object
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].events?|2.kind: "selected"
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].events?|2.names: Array<string (minLength 1)>
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].events?|2: closed object
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].runsAs: [closed object | closed object, ...closed object | closed object] (minItems 1)
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].runsAs[0]: closed object | closed object
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].runsAs[0]|1.kind: "app"
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].runsAs[0]|1: closed object
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].runsAs[0]|2.id: string (pattern "^acc_", minLength 3)
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].runsAs[0]|2.kind: "account"
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].runsAs[0]|2: closed object
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].runsAs[]: closed object | closed object
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].runsAs[]|1.kind: "app"
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].runsAs[]|1: closed object
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].runsAs[]|2.id: string (pattern "^acc_", minLength 3)
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].runsAs[]|2.kind: "account"
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].runsAs[]|2: closed object
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].tools: closed object | closed object | closed object
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].tools|1.kind: "all"
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].tools|1: closed object
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].tools|2.kind: "readOnly"
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].tools|2: closed object
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].tools|3.kind: "selected"
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].tools|3.names: Array<string (minLength 1)>
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[].tools|3: closed object
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy.apps[]: closed object
+POST /api/organizations/:organization/mcp-connections  200 application/json.policy: closed object
+POST /api/organizations/:organization/mcp-connections  200 application/json.updatedAt: string
+POST /api/organizations/:organization/mcp-connections  200 application/json.url: string
+POST /api/organizations/:organization/mcp-connections  200 application/json: closed object
+POST /api/organizations/:organization/mcp-connections  api middleware executor/RequestRejection
+POST /api/organizations/:organization/mcp-connections  api middleware hosted/RequireBrowserSession
+POST /api/organizations/:organization/mcp-connections  api middleware hosted/RequireOrganization
+POST /api/organizations/:organization/mcp-connections  body application/json.apps: Array<closed object>
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].app: string (pattern "^app_[\\s\\S]+$")
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].events?: closed object | closed object
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].events?|1.kind: "all"
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].events?|1: closed object
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].events?|2.kind: "selected"
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].events?|2.names: Array<string (minLength 1)>
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].events?|2: closed object
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].runsAs: [closed object | closed object, ...closed object | closed object] (minItems 1)
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].runsAs[0]: closed object | closed object
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].runsAs[0]|1.kind: "app"
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].runsAs[0]|1: closed object
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].runsAs[0]|2.id: string (pattern "^acc_", minLength 3)
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].runsAs[0]|2.kind: "account"
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].runsAs[0]|2: closed object
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].runsAs[]: closed object | closed object
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].runsAs[]|1.kind: "app"
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].runsAs[]|1: closed object
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].runsAs[]|2.id: string (pattern "^acc_", minLength 3)
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].runsAs[]|2.kind: "account"
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].runsAs[]|2: closed object
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].tools: closed object | closed object | closed object
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].tools|1.kind: "all"
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].tools|1: closed object
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].tools|2.kind: "readOnly"
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].tools|2: closed object
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].tools|3.kind: "selected"
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].tools|3.names: Array<string (minLength 1)>
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[].tools|3: closed object
+POST /api/organizations/:organization/mcp-connections  body application/json.apps[]: closed object
+POST /api/organizations/:organization/mcp-connections  body application/json.id: string (pattern "^[A-Za-z0-9_-]{1,64}$")
+POST /api/organizations/:organization/mcp-connections  body application/json.name: string (pattern "\\S", minLength 1, maxLength 80)
+POST /api/organizations/:organization/mcp-connections  body application/json: closed object
+POST /api/organizations/:organization/mcp-connections  endpoint mcpConnections.create
+POST /api/organizations/:organization/mcp-connections  error 400: ConnectionAccessInvalid | RequestInvalid
+POST /api/organizations/:organization/mcp-connections  error 401: Unauthorized
+POST /api/organizations/:organization/mcp-connections  error 403: Forbidden | OrganizationForbidden
+POST /api/organizations/:organization/mcp-connections  error 404: AccountNotFound | AppNotFound
+POST /api/organizations/:organization/mcp-connections  error 409: ConnectionIdTaken | NewFormatAppAccounts
+POST /api/organizations/:organization/mcp-connections  error 422: AccountSelectionInvalid
+POST /api/organizations/:organization/mcp-connections  error 500: StorageError
+POST /api/organizations/:organization/mcp-connections  error 503: AuthenticationUnavailable
+POST /api/organizations/:organization/mcp-connections  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+POST /api/organizations/:organization/mcp-connections/:connection/revoke  200 <No Content>
+POST /api/organizations/:organization/mcp-connections/:connection/revoke  api middleware executor/RequestRejection
+POST /api/organizations/:organization/mcp-connections/:connection/revoke  api middleware hosted/RequireBrowserSession
+POST /api/organizations/:organization/mcp-connections/:connection/revoke  api middleware hosted/RequireOrganization
+POST /api/organizations/:organization/mcp-connections/:connection/revoke  endpoint mcpConnections.revoke
+POST /api/organizations/:organization/mcp-connections/:connection/revoke  error 400: RequestInvalid
+POST /api/organizations/:organization/mcp-connections/:connection/revoke  error 401: Unauthorized
+POST /api/organizations/:organization/mcp-connections/:connection/revoke  error 403: Forbidden | OrganizationForbidden
+POST /api/organizations/:organization/mcp-connections/:connection/revoke  error 404: ConnectionNotFound
+POST /api/organizations/:organization/mcp-connections/:connection/revoke  error 503: AuthenticationUnavailable
+POST /api/organizations/:organization/mcp-connections/:connection/revoke  path connection: string (pattern "^[A-Za-z0-9_-]{1,64}$")
+POST /api/organizations/:organization/mcp-connections/:connection/revoke  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+PUT /api/organizations/:organization/mcp-connections/:connection  200 Success
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.createdAt: string
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.id: string (pattern "^[A-Za-z0-9_-]{1,64}$")
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.name: string (pattern "\\S", minLength 1, maxLength 80)
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps: Array<closed object>
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].app: string (pattern "^app_[\\s\\S]+$")
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].events?: closed object | closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].events?|1.kind: "all"
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].events?|1: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].events?|2.kind: "selected"
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].events?|2.names: Array<string (minLength 1)>
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].events?|2: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].runsAs: [closed object | closed object, ...closed object | closed object] (minItems 1)
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].runsAs[0]: closed object | closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].runsAs[0]|1.kind: "app"
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].runsAs[0]|1: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].runsAs[0]|2.id: string (pattern "^acc_", minLength 3)
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].runsAs[0]|2.kind: "account"
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].runsAs[0]|2: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].runsAs[]: closed object | closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].runsAs[]|1.kind: "app"
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].runsAs[]|1: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].runsAs[]|2.id: string (pattern "^acc_", minLength 3)
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].runsAs[]|2.kind: "account"
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].runsAs[]|2: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].tools: closed object | closed object | closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].tools|1.kind: "all"
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].tools|1: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].tools|2.kind: "readOnly"
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].tools|2: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].tools|3.kind: "selected"
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].tools|3.names: Array<string (minLength 1)>
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[].tools|3: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy.apps[]: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.policy: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.updatedAt: string
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json.url: string
+PUT /api/organizations/:organization/mcp-connections/:connection  200 application/json: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  api middleware executor/RequestRejection
+PUT /api/organizations/:organization/mcp-connections/:connection  api middleware hosted/RequireBrowserSession
+PUT /api/organizations/:organization/mcp-connections/:connection  api middleware hosted/RequireOrganization
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps: Array<closed object>
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].app: string (pattern "^app_[\\s\\S]+$")
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].events?: closed object | closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].events?|1.kind: "all"
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].events?|1: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].events?|2.kind: "selected"
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].events?|2.names: Array<string (minLength 1)>
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].events?|2: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].runsAs: [closed object | closed object, ...closed object | closed object] (minItems 1)
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].runsAs[0]: closed object | closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].runsAs[0]|1.kind: "app"
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].runsAs[0]|1: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].runsAs[0]|2.id: string (pattern "^acc_", minLength 3)
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].runsAs[0]|2.kind: "account"
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].runsAs[0]|2: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].runsAs[]: closed object | closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].runsAs[]|1.kind: "app"
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].runsAs[]|1: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].runsAs[]|2.id: string (pattern "^acc_", minLength 3)
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].runsAs[]|2.kind: "account"
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].runsAs[]|2: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].tools: closed object | closed object | closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].tools|1.kind: "all"
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].tools|1: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].tools|2.kind: "readOnly"
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].tools|2: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].tools|3.kind: "selected"
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].tools|3.names: Array<string (minLength 1)>
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[].tools|3: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.apps[]: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json.name: string (pattern "\\S", minLength 1, maxLength 80)
+PUT /api/organizations/:organization/mcp-connections/:connection  body application/json: closed object
+PUT /api/organizations/:organization/mcp-connections/:connection  endpoint mcpConnections.update
+PUT /api/organizations/:organization/mcp-connections/:connection  error 400: ConnectionAccessInvalid | RequestInvalid
+PUT /api/organizations/:organization/mcp-connections/:connection  error 401: Unauthorized
+PUT /api/organizations/:organization/mcp-connections/:connection  error 403: Forbidden | OrganizationForbidden
+PUT /api/organizations/:organization/mcp-connections/:connection  error 404: AccountNotFound | AppNotFound | ConnectionNotFound
+PUT /api/organizations/:organization/mcp-connections/:connection  error 409: NewFormatAppAccounts
+PUT /api/organizations/:organization/mcp-connections/:connection  error 422: AccountSelectionInvalid
+PUT /api/organizations/:organization/mcp-connections/:connection  error 500: StorageError
+PUT /api/organizations/:organization/mcp-connections/:connection  error 503: AuthenticationUnavailable
+PUT /api/organizations/:organization/mcp-connections/:connection  path connection: string (pattern "^[A-Za-z0-9_-]{1,64}$")
+PUT /api/organizations/:organization/mcp-connections/:connection  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)

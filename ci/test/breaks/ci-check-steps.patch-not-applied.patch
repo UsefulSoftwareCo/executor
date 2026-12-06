@@ -1,0 +1,13 @@
+diff --git a/scripts/check-patches.ts b/scripts/check-patches.ts
+index 2619857383..b3acf7a9e4 100644
+--- a/scripts/check-patches.ts
++++ b/scripts/check-patches.ts
+@@ -164,7 +164,7 @@ const gitMode = (file: string) => {
+ 
+ const notApplied = async (copy: string, patch: string) => {
+   const reverse = await appliesExactly(copy, patch, true);
+-  if (!reverse.ok) return `not applied: ${reverse.reason}`;
++  if (reverse.ok) return `not applied: ${reverse.reason}`;
+   for (const section of sections(readFileSync(patch, "utf8"))) {
+     if (section.path === undefined || section.mode === undefined) continue;
+     const mode = gitMode(join(copy, section.path));

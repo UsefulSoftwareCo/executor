@@ -5,8 +5,9 @@ import { Config, Effect, Redacted, Schema, Option } from "effect";
 import type { PostHogOutput } from "./posthog-output.ts";
 import { productionSiteTelemetry } from "../contracts/edge-paths.ts";
 import { pinnedInProduction } from "./site-telemetry.ts";
+import { workerRelease } from "./release.ts";
 
-export const postHogBindings = Effect.gen(function* () {
+export const postHogSettings = Effect.gen(function* () {
   const dev = (yield* AlchemyContext).dev;
   const localPort = dev
     ? yield* Config.Number("POSTHOG_LOCAL_TEST_PORT").pipe(Config.option)
@@ -17,19 +18,20 @@ export const postHogBindings = Effect.gen(function* () {
     )(localPort.value).pipe(Effect.orDie);
     const host = `http://127.0.0.1:${port}`;
     return {
-      env: {
-        EXECUTOR_POSTHOG: Output.asOutput(
-          Redacted.make(
-            JSON.stringify({
-              token: "synthetic-ingestion-key",
-              host,
-              path: "/api/0123456789abcdef",
-              environment: "test-local",
-              release: "fixture",
-            }),
+      env: (_release: Effect.Effect<string>) =>
+        Effect.succeed({
+          EXECUTOR_POSTHOG: Output.asOutput(
+            Redacted.make(
+              JSON.stringify({
+                token: "synthetic-ingestion-key",
+                host,
+                path: "/api/0123456789abcdef",
+                environment: "test-local",
+                release: "fixture",
+              }),
+            ),
           ),
-        ),
-      },
+        }),
       build: {},
       analyticsProxy: Output.asOutput<string | null>("/api/0123456789abcdef"),
     };
@@ -38,12 +40,12 @@ export const postHogBindings = Effect.gen(function* () {
     !dev && (yield* Config.Boolean("POSTHOG_ENABLED").pipe(Config.withDefault(false)));
   if (!enabled)
     return {
-      env: { EXECUTOR_POSTHOG: Output.asOutput(null) },
+      env: (_release: Effect.Effect<string>) =>
+        Effect.succeed({ EXECUTOR_POSTHOG: Output.asOutput(null) }),
       build: {},
       analyticsProxy: Output.asOutput<string | null>(null),
     };
   const environment = yield* Stage;
-  const release = yield* Config.NonEmptyString("EXECUTOR_BUILD_VERSION");
   const internalUserIds = (yield* Config.String("POSTHOG_INTERNAL_USER_IDS").pipe(
     Config.withDefault(""),
   ))
@@ -62,32 +64,32 @@ export const postHogBindings = Effect.gen(function* () {
     ),
   );
   return {
-    env: {
-      EXECUTOR_POSTHOG: Output.all(
-        output.pipe(Output.map((value) => value.apiToken)),
-        output.pipe(Output.map((value) => value.apiHost)),
-        proxyPath,
-      ).pipe(
-        Output.map(([token, host, path]) =>
-          Redacted.make(
-            JSON.stringify({
-              token: Redacted.value(token),
-              host,
-              path,
-              environment,
-              release,
-              internalUserIds,
-            }),
+    env: (release: Effect.Effect<string>) =>
+      Effect.map(release, (release) => ({
+        EXECUTOR_POSTHOG: Output.all(
+          output.pipe(Output.map((value) => value.apiToken)),
+          output.pipe(Output.map((value) => value.apiHost)),
+          proxyPath,
+        ).pipe(
+          Output.map(([token, host, path]) =>
+            Redacted.make(
+              JSON.stringify({
+                token: Redacted.value(token),
+                host,
+                path,
+                environment,
+                release,
+                internalUserIds,
+              }),
+            ),
           ),
         ),
-      ),
-    },
+      })),
     build: {
       PUBLIC_POSTHOG_KEY: output.pipe(Output.map((value) => value.apiToken)),
       PUBLIC_POSTHOG_PATH: proxyPath,
       PUBLIC_POSTHOG_HOST: output.pipe(Output.map((value) => value.uiHost)),
       PUBLIC_EXECUTOR_ENVIRONMENT: environment,
-      PUBLIC_EXECUTOR_RELEASE: release,
       VITE_POSTHOG_KEY: output.pipe(Output.map((value) => value.apiToken)),
       VITE_POSTHOG_PATH: proxyPath,
       VITE_POSTHOG_HOST: output.pipe(Output.map((value) => value.uiHost)),
@@ -96,3 +98,9 @@ export const postHogBindings = Effect.gen(function* () {
     analyticsProxy: proxyPath,
   };
 });
+
+export const postHogBindings = (worker: string) =>
+  Effect.gen(function* () {
+    const settings = yield* postHogSettings;
+    return { env: yield* settings.env(workerRelease(worker)) };
+  });

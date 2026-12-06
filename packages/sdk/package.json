@@ -8,6 +8,9 @@
     "./node": "./src/node.ts",
     "./node/build": "./src/node-build.ts",
     "./core": "./src/core.ts",
+    "./page-route": "./src/contracts/page-route.ts",
+    "./named-organizations": "./src/contracts/named-organizations.ts",
+    "./compiled-file": "./src/contracts/compiled-file.ts",
     "./markdown": "./src/markdown.ts",
     "./blobs": "./src/blobs.ts",
     "./ui-build": "./src/ui-build.ts",
@@ -17,7 +20,8 @@
     "./workerd/migration": "./src/workerd-migration.ts",
     "./scheduling": "./src/scheduling.ts",
     "./testing": "./src/testing.ts",
-    "./node/workerd": "./src/node-workerd.ts"
+    "./node/workerd": "./src/node-workerd.ts",
+    "./tool-call-log": "./src/tool-call-log.ts"
   },
   "dependencies": {
     "@alchemy.run/cloudflare-runtime": "2.0.0-beta.80",

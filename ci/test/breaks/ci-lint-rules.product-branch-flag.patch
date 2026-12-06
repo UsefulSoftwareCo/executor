@@ -1,0 +1,12 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -323,7 +323,7 @@
+     {
+       // Shared packages and views pass product-specific slots from the host instead of branching on product flags.
+       "files": ["packages/*/src/**", "apps/hosted/web/src/**", "apps/local/**/src/**"],
+-      "rules": { "executor/no-product-branch-flag": "error" },
++      "rules": { "executor/no-product-branch-flag": "off" },
+     },
+     {
+       // Internal Effect code uses @executor-js/sdk/core and never silences the compiler with TS comment directives.

@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/custom-app.tsx b/packages/ui/src/implementation/dashboard/custom-app.tsx
+index 974f06713e..74cf737bb7 100644
+--- a/packages/ui/src/implementation/dashboard/custom-app.tsx
++++ b/packages/ui/src/implementation/dashboard/custom-app.tsx
+@@ -38,7 +38,7 @@ export function CustomAppForm<E>({
+         event.preventDefault();
+         if (pending) return;
+         setError(undefined);
+-        if (!Schema.is(ImportUrl)(url.trim())) {
++        if (url.trim() === "") {
+           setError("Use an HTTP or HTTPS URL without credentials, query parameters, or fragments.");
+           return;
+         }

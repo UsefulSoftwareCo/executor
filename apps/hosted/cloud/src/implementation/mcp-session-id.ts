@@ -11,14 +11,21 @@ export interface McpSessionKeys {
 export interface McpSessionAddress {
   readonly objectId: string;
   readonly sessionId: string;
+  readonly twin?: true | undefined;
 }
+
+const twinMark = "twin";
 
 const objectIdPattern = /^[0-9a-f]{64}$/u;
 const sessionIdPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u;
 const macPattern = /^[A-Za-z0-9_-]{43}$/u;
 
-const signed = (objectId: string, sessionId: string) =>
-  new TextEncoder().encode(`executor mcp session\n${objectId}\n${sessionId}`);
+const signed = (objectId: string, sessionId: string, twin: boolean) =>
+  new TextEncoder().encode(
+    twin
+      ? `executor mcp twin session\n${objectId}\n${sessionId}`
+      : `executor mcp session\n${objectId}\n${sessionId}`,
+  );
 
 export const importMcpSessionKey = (hex: string) =>
   Effect.gen(function* () {
@@ -38,19 +45,26 @@ export const importMcpSessionKey = (hex: string) =>
   );
 export const signMcpSessionId = (keys: McpSessionKeys, address: McpSessionAddress) =>
   Effect.promise(() =>
-    crypto.subtle.sign("HMAC", keys.current, signed(address.objectId, address.sessionId)),
+    crypto.subtle.sign(
+      "HMAC",
+      keys.current,
+      signed(address.objectId, address.sessionId, address.twin === true),
+    ),
   ).pipe(
     Effect.map(
-      (mac) => `${address.objectId}.${Buffer.from(mac).toString("base64url")}.${address.sessionId}`,
+      (mac) =>
+        `${address.twin === true ? `${twinMark}.` : ""}${address.objectId}.${Buffer.from(mac).toString("base64url")}.${address.sessionId}`,
     ),
   );
 
 export const parseMcpSessionId = (value: string) => {
-  const parts = value.split(".");
+  const marked = value.split(".");
+  const twin = marked.length === 4 && marked[0] === twinMark;
+  const parts = twin ? marked.slice(1) : marked;
   if (parts.length !== 3) return Option.none();
   const [objectId = "", mac = "", sessionId = ""] = parts;
   return objectIdPattern.test(objectId) && macPattern.test(mac) && sessionIdPattern.test(sessionId)
-    ? Option.some({ objectId, mac, sessionId })
+    ? Option.some({ objectId, mac, sessionId, twin })
     : Option.none();
 };
 
@@ -58,13 +72,16 @@ export const verifyMcpSessionId = (keys: McpSessionKeys, value: string) =>
   Effect.gen(function* () {
     const parsed = parseMcpSessionId(value);
     if (Option.isNone(parsed)) return Option.none<McpSessionAddress>();
-    const { objectId, mac, sessionId } = parsed.value;
-    const data = signed(objectId, sessionId);
+    const { objectId, mac, sessionId, twin } = parsed.value;
+    const data = signed(objectId, sessionId, twin);
     const signature = Buffer.from(mac, "base64url");
     if (signature.toString("base64url") !== mac) return Option.none<McpSessionAddress>();
     for (const key of [keys.current, keys.previous]) {
       const valid = yield* Effect.promise(() => crypto.subtle.verify("HMAC", key, signature, data));
-      if (valid) return Option.some<McpSessionAddress>({ objectId, sessionId });
+      if (valid)
+        return Option.some<McpSessionAddress>(
+          twin ? { objectId, sessionId, twin: true } : { objectId, sessionId },
+        );
     }
     return Option.none<McpSessionAddress>();
   });

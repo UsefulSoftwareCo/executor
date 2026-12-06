@@ -54,6 +54,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/select.tsx";
+import { useSettling } from "../hooks/settle.ts";
 
 const unchanging = () => () => {};
 const noHost = () => undefined;
@@ -240,6 +241,7 @@ function InstalledAppActions({
     uninstalling = useAtomValue(desktopUninstallAtom(appKey));
   const open = useAtomSet(desktopOpenAtom(appKey)),
     opening = useAtomValue(desktopOpenAtom(appKey));
+  useSettling(installing.waiting || uninstalling.waiting || opening.waiting);
   const current = AsyncResult.value(installed);
   const problem = failureText(installing) ?? failureText(uninstalling) ?? failureText(opening);
   const notices = (
@@ -413,6 +415,7 @@ function PermissionControl({
 }) {
   const set = useAtomSet(desktopSetPermissionAtom(appKey, permission)),
     setting = useAtomValue(desktopSetPermissionAtom(appKey, permission));
+  useSettling(setting.waiting);
   const name = desktopPermissionLabels[permission].name;
   if (state === "unavailable")
     return <span className="text-sm text-muted-foreground">Not available on this computer</span>;

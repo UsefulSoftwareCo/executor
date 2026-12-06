@@ -1,0 +1,13 @@
+diff --git a/lab/src/implementation/controlled-clock.ts b/lab/src/implementation/controlled-clock.ts
+index 697f92d2a5..9b5c97d108 100644
+--- a/lab/src/implementation/controlled-clock.ts
++++ b/lab/src/implementation/controlled-clock.ts
+@@ -110,7 +110,7 @@ export const makeControlledClock = (t0: number) =>
+           const sleeper: Sleeper = {
+             seq: ++counters.seq,
+             fiber,
+-            deadline: test.currentTimeMillisUnsafe() + millis,
++            deadline: test.currentTimeMillisUnsafe() + millis - 1,
+             millis,
+             request: requestOf(fiber),
+             site: productFrames(new Error().stack).at(0) ?? "an unknown call site",

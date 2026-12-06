@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With test-policy/declares-what-it-verifies off, lint passes code it exists to refuse: a test registered with it() names nothing it verifies and ships no break."
+}

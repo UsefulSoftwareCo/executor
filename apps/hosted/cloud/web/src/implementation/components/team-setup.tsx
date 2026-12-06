@@ -36,6 +36,7 @@ import {
   type TeamDetails,
 } from "../../../../src/contracts/onboarding.ts";
 import { prepareTeamAtom, createTeamAtom, setupSequenceAtom } from "../../contracts/onboarding.ts";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export function TeamSetupBoundary({ children }: { readonly children: ReactNode }) {
   const session = Option.getOrUndefined(AsyncResult.value(useAtomValue(sessionAtom)));
@@ -197,14 +198,16 @@ function TeamForm({
   readonly userId: string;
   readonly suggestion: TeamDetails;
 }) {
-  const create = useAtomSet(createTeamAtom(userId), { mode: "promiseExit" });
+  const create = useSettled(useAtomSet(createTeamAtom(userId), { mode: "promiseExit" }));
   const state = useAtomValue(createTeamAtom(userId));
   const [icon, setIcon] = useState<
     SelectedOrganizationIcon | { readonly kind: "url"; readonly logo: string | null }
   >({ kind: "url", logo: suggestion.logo });
-  const selectIcon = useAtomSet(selectOrganizationIconAtom(`signup:${userId}`), {
-    mode: "promiseExit",
-  });
+  const selectIcon = useSettled(
+    useAtomSet(selectOrganizationIconAtom(`signup:${userId}`), {
+      mode: "promiseExit",
+    }),
+  );
   const selection = useAtomValue(selectOrganizationIconAtom(`signup:${userId}`));
   const pending = state.waiting || selection.waiting;
   const [error, setError] = useState<string | null>(null);

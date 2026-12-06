@@ -1,0 +1,21 @@
+# Pages of the marketing site (apps/marketing): 19 page files, by Astro's file routing.
+# Each line is `URL  file`. `$` stands for a rest parameter such as [...slug]. Cloud serves the built site.
+/  file index.astro
+/404  file 404.astro
+/about-executor  file about-executor.astro
+/apps  file apps/index.astro
+/apps/detail  file apps/detail.astro
+/blog  file blog/index.astro
+/blog/$  file blog/[...slug].astro
+/experiments/demo/posthog  file experiments/demo/posthog.astro
+/experiments/demo/workflows  file experiments/demo/workflows.astro
+/experiments/demo/workflows-round-one  file experiments/demo/workflows-round-one.astro
+/google-oauth  file google-oauth.astro
+/google-workspace  file google-workspace.astro
+/index.md  file index.md.ts
+/llms.txt  file llms.txt.ts
+/pricing  file pricing.astro
+/pricing.md  file pricing.md.ts
+/privacy  file privacy.astro
+/setup-prompt.md  file setup-prompt.md.ts
+/terms  file terms.astro

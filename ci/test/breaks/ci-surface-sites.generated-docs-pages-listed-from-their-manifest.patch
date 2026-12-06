@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/surface/sites.ts b/ci/src/implementation/surface/sites.ts
+--- a/ci/src/implementation/surface/sites.ts
++++ b/ci/src/implementation/surface/sites.ts
+@@ -48,7 +48,7 @@
+     ...input.content
+       .filter((file) => /\.mdx?$/u.test(file))
+       .map((file) => ({ route: docsRoute(file), source: `file content/${file}` }))
+-      .filter((entry) => !written.has(entry.route)),
++      .filter((entry) => !written.has(entry.source)),
+     ...generated.map((route) => ({ route, source: "generated reference/pages.json" })),
+     ...input.publicFiles.map((file) => ({ route: `/docs/${file}`, source: `file public/${file}` })),
+   ];

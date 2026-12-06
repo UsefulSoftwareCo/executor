@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A call that needs approval is not saved for approval and fails instead of returning approval-required."
+}

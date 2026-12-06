@@ -13,8 +13,12 @@ import { migrateOrganizationRemovals } from "./organization-removal-schema.ts";
 import { migrateApiKeyMemberships } from "./api-key-membership-schema.ts";
 import { queueExecutorAppUpgrades } from "./executor-app-upgrades.ts";
 import { migrateAppAccountLinks } from "./app-account-schema.ts";
-import { migrateToolCallLog } from "./tool-call-log.ts";
+import { migrateToolCallLog } from "./tool-call-log-migration.ts";
 import { migratePersonalAccounts } from "./personal-account-schema.ts";
+import {
+  buildOAuthTokenIndexesConcurrently,
+  migrateOAuthTokenIndexes,
+} from "./oauth-token-indexes.ts";
 
 export class HostedMigrationFailed extends Schema.TaggedError<HostedMigrationFailed>()(
   "HostedMigrationFailed",
@@ -103,7 +107,31 @@ const hostedProductMigrations = migrateProductSteps("private_hosted_migrations",
   "10_group_account_connections": removeGroupAccountConnections,
   "11_tool_call_log": migrateToolCallLog,
   "12_personal_accounts": migratePersonalAccounts,
+  "13_oauth_token_indexes": migrateOAuthTokenIndexes,
 });
+
+const migrationLock = 641028113;
+
+// external: Postgres session settings and session locks hold only on the connection that set them.
+const buildIndexesConcurrently = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const connection = yield* sql.reserve;
+  const run = (statement: string) => connection.executeUnprepared(statement, [], undefined);
+  yield* Effect.acquireUseRelease(
+    run(`select pg_advisory_lock(${migrationLock})`),
+    () =>
+      run(`set lock_timeout = '1min'`).pipe(
+        Effect.andThen(run(`set statement_timeout = 0`)),
+        Effect.andThen(buildOAuthTokenIndexesConcurrently(connection)),
+      ),
+    () =>
+      run(`reset lock_timeout`).pipe(
+        Effect.andThen(run(`reset statement_timeout`)),
+        Effect.andThen(run(`select pg_advisory_unlock(${migrationLock})`)),
+        Effect.ignore,
+      ),
+  );
+}).pipe(Effect.scoped, Effect.mapError(migrationFailed("product")));
 
 export const migrateHostedDatabase = (
   options: BetterAuthOptions,
@@ -111,11 +139,12 @@ export const migrateHostedDatabase = (
 ) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
+    yield* buildIndexesConcurrently;
     yield* sql.withTransaction(
       Effect.gen(function* () {
         yield* sql`set local lock_timeout = '5s'`;
         yield* sql`set local statement_timeout = '60s'`;
-        yield* sql`select pg_advisory_xact_lock(641028113)`;
+        yield* sql`select pg_advisory_xact_lock(${migrationLock})`;
         yield* migrateHostedSchemas(options, additional);
       }),
     );

@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A program's first tool call is left out of its reported calls."
+}

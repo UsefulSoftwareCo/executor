@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Not checking the owner again after the lock tears down a preview a person has taken over since eviction chose it."
+}

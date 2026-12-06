@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A report that counts an unrecorded wait as zero on a self-host machine tells the planner the image was ready at once, so a machine whose journeys never wrote their wait plans as the fastest of its pool."
+}

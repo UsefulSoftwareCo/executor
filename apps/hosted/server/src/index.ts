@@ -48,9 +48,11 @@ export {
   ConcurrentStatements,
   HostedBackground,
   HostedExecutor,
+  SlugHintCache,
   StatementBatch,
   type CallState,
   type HostedBackgroundWork,
+  type SlugHint,
   type StatementGroups,
 } from "./contracts/executor.ts";
 export { OrganizationDefaults } from "./contracts/organization-defaults.ts";
@@ -135,6 +137,8 @@ export {
   mcpSessionKey,
   dispatchHostedMcp,
   authenticatedMcp,
+  rememberedMcp,
+  type RememberedMcpAccess,
   mcpChallenge,
   mcpProtectedResource,
   mcpAuthorizationServer,
@@ -149,12 +153,15 @@ export {
 
 export { browserTelemetry } from "./implementation/telemetry.ts";
 
-export { hostedWebhookCallback } from "./implementation/webhooks.ts";
+export { hostedEventRelayCallback, hostedWebhookCallback } from "./implementation/webhooks.ts";
 export { browserMcpRequest, hostedMcpApproval } from "./implementation/mcp-approvals.ts";
 
 export { makeOrganizationIcons } from "./implementation/organization-icons.ts";
 
-export { resolveOrganizationReference } from "./implementation/organization-reference.ts";
+export {
+  lookupOrganization,
+  resolveOrganizationReference,
+} from "./implementation/organization-reference.ts";
 
 export * from "./contracts/schedules.ts";
 export { makeScheduledAuthority } from "./implementation/schedules.ts";

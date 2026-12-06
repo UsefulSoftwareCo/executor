@@ -13,6 +13,7 @@ import { Config, Effect, Layer, Option, Redacted, Schema } from "effect";
 import { testStage } from "./stage.ts";
 import { InvocationTelemetry } from "./invocation-telemetry.ts";
 import { sqlTracing } from "../implementation/sql-tracing.ts";
+import { workerRelease } from "./release.ts";
 
 const binding = "EXECUTOR_TELEMETRY";
 
@@ -142,52 +143,56 @@ export const cloudObservability = Effect.gen(function* () {
   };
 }).pipe(Effect.orDie);
 
-export const telemetryBindings = Effect.gen(function* () {
-  if ((yield* AlchemyContext).dev) {
-    const config = yield* telemetryConfig("executor-cloud");
-    const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(TelemetryConfig))(config);
-    return { [binding]: Output.asOutput(Redacted.make(encoded)) };
-  }
-  const version = yield* Config.NonEmptyString("EXECUTOR_BUILD_VERSION");
-  const environment = yield* Stage;
-  if (!(yield* telemetryExport)) {
-    const config = {
-      service: "executor-cloud",
-      clock: "cloudflare-io" as const,
-      version,
-      environment,
+export const telemetryBindings = (worker: string) =>
+  Effect.gen(function* () {
+    if ((yield* AlchemyContext).dev) {
+      const config = yield* telemetryConfig("executor-cloud");
+      const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(TelemetryConfig))(config);
+      return { [binding]: Output.asOutput(Redacted.make(encoded)) };
+    }
+    const version = yield* workerRelease(worker);
+    const environment = yield* Stage;
+    if (!(yield* telemetryExport)) {
+      const config = {
+        service: "executor-cloud",
+        clock: "cloudflare-io" as const,
+        version,
+        environment,
+      };
+      const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(TelemetryConfig))(config);
+      return { [binding]: Output.asOutput(Redacted.make(encoded)) };
+    }
+    const { names, traces, logs, metrics, ingest } = yield* telemetryResources;
+    return {
+      [binding]: Output.all(
+        traces.otelTracesEndpoint,
+        logs.otelLogsEndpoint,
+        metrics.otelMetricsEndpoint,
+        ingest.token,
+      ).pipe(
+        Output.map(([traceUrl, logUrl, metricUrl, token]) => {
+          const target = (url: string, dataset: string) => ({
+            url,
+            headers: {
+              Authorization: `Bearer ${Redacted.value(token)}`,
+              "X-Axiom-Dataset": dataset,
+            },
+          });
+          return Redacted.make(
+            JSON.stringify({
+              service: "executor-cloud",
+              clock: "cloudflare-io",
+              version,
+              environment,
+              traces: target(traceUrl, names.traces),
+              logs: target(logUrl, names.logs),
+              metrics: target(metricUrl, names.metrics),
+            }),
+          );
+        }),
+      ),
     };
-    const encoded = yield* Schema.encodeEffect(Schema.fromJsonString(TelemetryConfig))(config);
-    return { [binding]: Output.asOutput(Redacted.make(encoded)) };
-  }
-  const { names, traces, logs, metrics, ingest } = yield* telemetryResources;
-  return {
-    [binding]: Output.all(
-      traces.otelTracesEndpoint,
-      logs.otelLogsEndpoint,
-      metrics.otelMetricsEndpoint,
-      ingest.token,
-    ).pipe(
-      Output.map(([traceUrl, logUrl, metricUrl, token]) => {
-        const target = (url: string, dataset: string) => ({
-          url,
-          headers: { Authorization: `Bearer ${Redacted.value(token)}`, "X-Axiom-Dataset": dataset },
-        });
-        return Redacted.make(
-          JSON.stringify({
-            service: "executor-cloud",
-            clock: "cloudflare-io",
-            version,
-            environment,
-            traces: target(traceUrl, names.traces),
-            logs: target(logUrl, names.logs),
-            metrics: target(metricUrl, names.metrics),
-          }),
-        );
-      }),
-    ),
-  };
-}).pipe(Effect.orDie);
+  }).pipe(Effect.orDie);
 
 export const cloudTelemetry = Layer.unwrap(
   Effect.gen(function* () {

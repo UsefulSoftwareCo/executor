@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/no-proof-forgery off, lint passes code it exists to refuse: an asserted proof skips the authorization check it stands for."
+}

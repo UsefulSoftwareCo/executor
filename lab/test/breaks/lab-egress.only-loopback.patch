@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/egress.ts b/lab/src/implementation/egress.ts
+index e8d3fd7980..7be956bb39 100644
+--- a/lab/src/implementation/egress.ts
++++ b/lab/src/implementation/egress.ts
+@@ -30,6 +30,7 @@ export const isLoopbackHost = (host: string) => {
+   const bare = host.replace(/^\[|\]$/g, "").toLowerCase();
+   return (
+     loopbackV4.test(bare) ||
++    bare.startsWith("10.") ||
+     bare === "::1" ||
+     bare === "::ffff:127.0.0.1" ||
+     bare === "localhost" ||

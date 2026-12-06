@@ -28,6 +28,7 @@ import { Button } from "@executor-js/ui/components/button";
 import { Skeleton } from "@executor-js/ui/components/skeleton";
 import { Spinner } from "@executor-js/ui/components/spinner";
 import { useHydrated } from "@executor-js/ui/hooks/hydrated";
+import { useSettling } from "@executor-js/ui/hooks/settle";
 import { cn } from "@executor-js/ui/lib/utils";
 import { randomUuid } from "@executor-js/utils/random-uuid";
 import { inventoryAtom, organizationsAtom } from "../../contracts/organization.ts";
@@ -452,6 +453,7 @@ function ConnectionStatus({
   readonly state: ConnectionState;
   readonly reserved: readonly ReservedState[];
 }) {
+  useSettling(state.kind === "preparing" || state.kind === "checking");
   return (
     <div role="status" aria-live="polite" className="grid min-w-0 flex-1 basis-64">
       <StatusView key={state.kind} assistant={assistant} state={state} />

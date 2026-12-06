@@ -4,10 +4,15 @@ import {
   Json,
   AppSlug,
   JsonObject,
+  RecordApprovalKind,
   routerFailure,
   approvalRequired,
   ToolListingTimedOut,
+  ToolNotFound,
   ToolSearchStale,
+  ToolSearchAccountsNotLinked,
+  ToolSearchListPartial,
+  ToolSearchPartUnavailable,
   ToolSearchUnavailable,
   resolveLinkedAccounts,
   AccountChoiceUnsupported,
@@ -38,7 +43,14 @@ import {
 import { nearest } from "./suggestions.ts";
 import { withOperationSpan } from "./telemetry.ts";
 import type { McpAppAccounts } from "../contracts/targets.ts";
-import { ToolCallRecorded, type McpBackend } from "../contracts/backend.ts";
+import {
+  ExpectedAppSlug,
+  SlugHintStale,
+  ToolCallRecorded,
+  type AppOnly,
+  type McpBackend,
+  type PerTool,
+} from "../contracts/backend.ts";
 import { accountSummary, accountsKey, discoveryAccounts } from "./accounts.ts";
 import {
   AppAccountRequired,
@@ -204,12 +216,14 @@ function listTools<E extends Error>(
           { refreshStale: false, unboundedPages: true },
         )
         .pipe(Effect.tap(() => paged));
+    const forModel = (items: ReadonlyArray<AppTool>) =>
+      items.filter((tool) => (tool as AppTool & AppOnly).appOnly !== true);
     let page = yield* list();
     const version = page.version;
-    const tools: AppTool[] = [...page.items];
+    const tools: AppTool[] = forModel(page.items);
     while (page.next !== undefined) {
       page = yield* list(version, page.next);
-      tools.push(...page.items);
+      tools.push(...forModel(page.items));
     }
     return { tools, routers: page.routers, version };
   });
@@ -248,10 +262,65 @@ type Entry = {
   readonly path: string;
   readonly tool: AppTool;
   readonly target: Target;
+  readonly exact?: true;
+  readonly resolvesAccounts?: true;
+  readonly speculative?: true;
+};
+
+const isJsonValue = (value: unknown, seen?: Set<object>): value is Json => {
+  if (value === null) return true;
+  const kind = typeof value;
+  if (kind === "string" || kind === "boolean") return true;
+  if (kind === "number") return Number.isFinite(value);
+  if (kind !== "object") return false;
+  const target = value as object;
+  const active = seen ?? new Set<object>();
+  if (active.has(target)) return false;
+  active.add(target);
+  if (Array.isArray(target)) {
+    for (let i = 0; i < target.length; i++) {
+      if (!isJsonValue(target[i], active)) {
+        active.delete(target);
+        return false;
+      }
+    }
+    active.delete(target);
+    return true;
+  }
+  const proto = Object.getPrototypeOf(target);
+  if (proto !== Object.prototype && proto !== null) {
+    active.delete(target);
+    return false;
+  }
+  for (const key in target) {
+    if (
+      Object.prototype.hasOwnProperty.call(target, key) &&
+      !isJsonValue((target as Record<string, unknown>)[key], active)
+    ) {
+      active.delete(target);
+      return false;
+    }
+  }
+  active.delete(target);
+  return true;
+};
+
+const hasAccountsKey = (value: unknown) =>
+  Schema.is(JsonObject)(value) && Object.hasOwn(value, accountsKey);
+
+const parseDirectPath = (path: string) => {
+  const dot = path.indexOf(".");
+  if (dot <= 0) return undefined;
+  const slug = path.slice(0, dot);
+  if (!Schema.is(AppSlug)(slug)) return undefined;
+  const name = toolName(path.slice(dot + 1));
+  if (!Schema.is(ToolName)(name)) return undefined;
+  return { slug, name };
 };
 type SearchTarget = Place & {
   readonly listing: ToolSearchListing;
   readonly listed: AppAccounts;
+  readonly indexedAt?: string | undefined;
 };
 
 const signatureOf = (
@@ -296,22 +365,67 @@ const singleLine = (pretty: string) => {
   return result;
 };
 
+const inputTypeOf = (rendered: string): string | undefined => {
+  const prefix = "(input: ";
+  const suffix = "): Promise<void>";
+  if (rendered === "(): Promise<void>") return "{}";
+  return rendered.startsWith(prefix) && rendered.endsWith(suffix)
+    ? singleLine(rendered.slice(prefix.length, -suffix.length))
+    : undefined;
+};
+
 const inputTypes = new WeakMap<RenderedSchemas, string>();
 const inputType = (schemas: RenderedSchemas) =>
   Effect.gen(function* () {
     const known = inputTypes.get(schemas);
     if (known !== undefined) return known;
     const rendered = yield* signatureOf(schemas.input, undefined);
-    const prefix = "(input: ";
-    const suffix = "): Promise<void>";
-    const computed =
-      rendered === "(): Promise<void>"
-        ? "{}"
-        : rendered.startsWith(prefix) && rendered.endsWith(suffix)
-          ? singleLine(rendered.slice(prefix.length, -suffix.length))
-          : yield* Effect.die(`Unexpected CodeMode input signature: ${rendered.slice(0, 80)}`);
+    const computed = inputTypeOf(rendered);
+    if (computed === undefined)
+      return yield* Effect.die(`Unexpected CodeMode input signature: ${rendered.slice(0, 80)}`);
     inputTypes.set(schemas, computed);
     return computed;
+  });
+const renderInputTypesTogether = (schemas: ReadonlyArray<RenderedSchemas>) =>
+  Effect.gen(function* () {
+    const missing = new Map<string, RenderedSchemas>();
+    for (const [index, item] of [...new Set(schemas)].entries())
+      if (!inputTypes.has(item)) missing.set(`t${index}`, item);
+    if (missing.size <= 1) return;
+    const described = yield* Effect.option(
+      Effect.try({
+        try: () =>
+          CodeMode.make({
+            tools: Object.fromEntries(
+              [...missing].map(([key, item]) => [
+                key,
+                Tool.make({
+                  description: "",
+                  input: item.input,
+                  output: undefined,
+                  execute: () => Effect.die("render only"),
+                }),
+              ]),
+            ),
+          }).catalog(),
+        catch: () => "unrenderable" as const,
+      }),
+    );
+    if (Option.isNone(described)) return;
+    const rendered = new Map(
+      described.value.map((entry) => {
+        const signature = entry.signature.slice("tools.".length);
+        const open = signature.indexOf("(");
+        return open === -1
+          ? ([signature, undefined] as const)
+          : ([signature.slice(0, open), signature.slice(open)] as const);
+      }),
+    );
+    for (const [key, item] of missing) {
+      const signature = rendered.get(key);
+      const computed = signature === undefined ? undefined : inputTypeOf(signature);
+      if (computed !== undefined) inputTypes.set(item, computed);
+    }
   });
 const signatures = new WeakMap<RenderedSchemas, string>();
 const signature = (schemas: RenderedSchemas) =>
@@ -362,7 +476,7 @@ const encoder = new TextEncoder();
 const jsonBytes = (value: unknown) => encoder.encode(JSON.stringify(value)).byteLength;
 
 const expressionMember =
-  /^(?:\.([A-Za-z_$][\w$]*)|\[("(?:[^"\\]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*")\])/;
+  /^(?:\.([A-Za-z0-9_$][\w$-]*)|\[("(?:[^"\\]|\\(?:["\\/bfnrt]|u[0-9a-fA-F]{4}))*")\])/;
 const canonical = (name: string) => {
   const trimmed = name.trim();
   if (trimmed !== "tools" && !trimmed.startsWith("tools.") && !trimmed.startsWith("tools["))
@@ -419,6 +533,7 @@ const rank = <E extends Error>(
         listing: target.listing,
         app: target.id,
         accounts: target.listed,
+        ...(target.indexedAt === undefined ? {} : { target: target.indexedAt }),
         labels: [target.app, target.slug, target.accounts ?? ""],
         scopes: scope(target),
         ...(below === undefined ? {} : { below }),
@@ -496,10 +611,28 @@ const searchPage = <E extends Error>(
       offset,
       limit: input.limit ?? defaultSearchLimits.defaultItems,
     });
+    const used = jsonBytes({ items: [], namespaces: [], remaining: 0, next: { ...input, offset } });
+    const mayFitPage: Array<(typeof ranked.items)[number]> = [];
+    let leastBytes = used;
+    for (const candidate of ranked.items) {
+      leastBytes +=
+        jsonBytes({
+          path: CodeMode.toolExpression(candidate.first.path),
+          description: summary(candidate.found.tool),
+          input: "",
+        }) + 1;
+      if (mayFitPage.length > 0 && leastBytes > searchPageBytes) break;
+      mayFitPage.push(candidate);
+    }
+    yield* renderInputTypesTogether(
+      (yield* Effect.forEach(mayFitPage, ({ found }) =>
+        Effect.option(renderSchemas(found.tool)),
+      )).flatMap((schemas) => (Option.isSome(schemas) ? [schemas.value] : [])),
+    );
     const page = yield* fill(
       ranked.items,
       searchPageBytes,
-      jsonBytes({ items: [], namespaces: [], remaining: 0, next: { ...input, offset } }),
+      used,
       (
         { found, first },
         page: ReadonlyArray<{
@@ -568,7 +701,11 @@ const globalSearchPage = <E extends Error>(
     return { items, remaining, next: remaining > 0 ? { offset: offset + items.length } : null };
   });
 
-const describeTools = <E>(described: Described<E>, paths: ReadonlyArray<string>) =>
+const describeTools = <E>(
+  described: Described<E>,
+  full: (entry: Entry) => Effect.Effect<Entry>,
+  paths: ReadonlyArray<string>,
+) =>
   Effect.gen(function* () {
     const named = paths.map(canonical);
     const entries = yield* described(named.filter((path) => path !== ""));
@@ -576,6 +713,17 @@ const describeTools = <E>(described: Described<E>, paths: ReadonlyArray<string>)
     const items: Array<(typeof DescribeResult.Type.items)[number]> = [];
     const namespaces = new Map<string, SearchNamespace>();
     const missing: Array<(typeof DescribeResult.Type.missing)[number]> = [];
+    const requested = [...new Set(named)].flatMap((name) => {
+      const entry = byPath.get(name);
+      return entry === undefined ? [] : [entry];
+    });
+    const wholes = new Map(
+      yield* Effect.forEach(
+        requested,
+        (entry) => Effect.map(full(entry), (whole) => [entry.path, whole] as const),
+        { concurrency: 8 },
+      ),
+    );
     for (const [index, path] of paths.entries()) {
       const name = named[index] ?? "";
       const entry = byPath.get(name);
@@ -590,10 +738,11 @@ const describeTools = <E>(described: Described<E>, paths: ReadonlyArray<string>)
         missing.push({ path, matches: closest.map((match) => CodeMode.toolExpression(match)) });
         continue;
       }
+      const whole = wholes.get(entry.path) ?? entry;
       items.push({
-        path: CodeMode.toolExpression(entry.path),
-        description: entry.tool.description,
-        signature: yield* signature(yield* renderSchemas(entry.tool)),
+        path: CodeMode.toolExpression(whole.path),
+        description: whole.tool.description,
+        signature: yield* signature(yield* renderSchemas(whole.tool)),
       });
       for (const space of namespacesOf(entry.target, routerOf(entry)))
         namespaces.set(space.path, space);
@@ -603,9 +752,12 @@ const describeTools = <E>(described: Described<E>, paths: ReadonlyArray<string>)
 
 export type Reach = {
   readonly apps: ReadonlySet<string>;
+  readonly named: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly called: ReadonlyMap<string, ReadonlySet<string>>;
+  readonly opaque: ReadonlySet<string>;
   readonly reason: "static" | "search" | "dynamic" | "parse";
 };
-export const programReach = (code: string) =>
+export const programReach = (code: string, names = true) =>
   Effect.try({
     try: () =>
       Array.from(
@@ -631,37 +783,145 @@ export const programReach = (code: string) =>
       const member = (index: number) =>
         at(index).type === tokTypes.dot || at(index).type === tokTypes.questionDot;
       const apps = new Set<string>();
+      const named = new Map<string, Set<string>>();
+      const called = new Map<string, Set<string>>();
+      const opaque = new Set<string>();
+      const chainAfter = (app: string, index: number) => {
+        const segments: Array<string> = [];
+        let cursor = index;
+        for (;;) {
+          const next = at(cursor + 1);
+          if (member(cursor) && (next.type === tokTypes.name || next.type.keyword !== undefined)) {
+            if (next.value === undefined) break;
+            segments.push(next.value);
+            cursor += 2;
+            continue;
+          }
+          if (
+            at(cursor).type === tokTypes.bracketL &&
+            next.type === tokTypes.string &&
+            next.value !== undefined &&
+            at(cursor + 2).type === tokTypes.bracketR
+          ) {
+            segments.push(next.value);
+            cursor += 3;
+            continue;
+          }
+          break;
+        }
+        if (segments.length > 0 && at(cursor).type === tokTypes.parenL)
+          called.set(app, (called.get(app) ?? new Set()).add(segments.join(".")));
+        else opaque.add(app);
+      };
+      const nameAfter = (app: string, index: number) => {
+        if (!names) return;
+        chainAfter(app, index);
+        const dotted = at(index + 1);
+        const bracketed = at(index + 2);
+        const name =
+          member(index) && (dotted.type === tokTypes.name || dotted.type.keyword !== undefined)
+            ? dotted.value
+            : at(index).type === tokTypes.bracketL &&
+                bracketed.type !== tokTypes.eof &&
+                at(index + 1).type === tokTypes.string &&
+                bracketed.type === tokTypes.bracketR
+              ? at(index + 1).value
+              : undefined;
+        if (name !== undefined) named.set(app, (named.get(app) ?? new Set()).add(name));
+      };
       let searched = false;
       let dynamic = false;
+      const aliases = new Map<string, string>();
+      const aliasDefTokens = new Set<number>();
       for (const [index, token] of tokens.entries()) {
         if (token.type !== tokTypes.name || member(index - 1)) continue;
         if (token.value === "search") searched = true;
         if (token.value !== "tools") continue;
         const name = at(index + 2);
+        let slug: string | undefined;
+        let afterSlug: number | undefined;
         if (
           member(index + 1) &&
           name.value !== undefined &&
           (name.type === tokTypes.name || name.type.keyword !== undefined)
         ) {
-          apps.add(name.value);
+          slug = name.value;
+          afterSlug = index + 3;
+        } else {
+          const open = at(index + 1).type === tokTypes.questionDot ? index + 2 : index + 1;
+          const key = at(open + 1);
+          if (
+            at(open).type === tokTypes.bracketL &&
+            key.type === tokTypes.string &&
+            key.value !== undefined &&
+            at(open + 2).type === tokTypes.bracketR
+          ) {
+            slug = key.value;
+            afterSlug = open + 3;
+          }
+        }
+        if (slug === undefined || afterSlug === undefined) {
+          dynamic = true;
           continue;
         }
-        const open = at(index + 1).type === tokTypes.questionDot ? index + 2 : index + 1;
-        const key = at(open + 1);
-        if (
-          at(open).type === tokTypes.bracketL &&
-          key.type === tokTypes.string &&
-          key.value !== undefined &&
-          at(open + 2).type === tokTypes.bracketR
-        ) {
-          apps.add(key.value);
-          continue;
+        apps.add(slug);
+        const eq = at(index - 1);
+        const ident = at(index - 2);
+        const decl = at(index - 3);
+        const nextTok = at(afterSlug);
+        const isSimpleDecl =
+          eq.type === tokTypes.eq &&
+          ident.type === tokTypes.name &&
+          ident.value !== undefined &&
+          (decl.type === tokTypes._const ||
+            decl.type === tokTypes._var ||
+            (decl.type === tokTypes.name && decl.value === "let")) &&
+          (nextTok.type === tokTypes.semi ||
+            nextTok.type === tokTypes.eof ||
+            nextTok.type === tokTypes.comma ||
+            nextTok.type === tokTypes.braceR ||
+            nextTok.type === tokTypes.name ||
+            nextTok.type.keyword !== undefined);
+        if (isSimpleDecl && ident.value !== undefined) {
+          const existing = aliases.get(ident.value);
+          if (existing === undefined) {
+            aliases.set(ident.value, slug);
+            aliasDefTokens.add(index - 2);
+            continue;
+          }
+          opaque.add(existing);
+          opaque.add(slug);
         }
-        dynamic = true;
+        nameAfter(slug, afterSlug);
       }
-      return { apps, reason: dynamic ? "dynamic" : searched ? "search" : "static" };
+      if (aliases.size > 0) {
+        for (const [index, token] of tokens.entries()) {
+          if (token.type !== tokTypes.name || member(index - 1) || aliasDefTokens.has(index))
+            continue;
+          const slug = token.value === undefined ? undefined : aliases.get(token.value);
+          if (slug === undefined) continue;
+          if (at(index + 1).type === tokTypes.eq || at(index + 1).type === tokTypes.colon) {
+            opaque.add(slug);
+            continue;
+          }
+          nameAfter(slug, index + 1);
+        }
+      }
+      return {
+        apps,
+        named,
+        called,
+        opaque,
+        reason: dynamic ? "dynamic" : searched ? "search" : "static",
+      };
     }),
-    Effect.orElseSucceed((): Reach => ({ apps: new Set(), reason: "parse" })),
+    Effect.orElseSucceed((): Reach => ({
+      apps: new Set(),
+      named: new Map(),
+      called: new Map(),
+      opaque: new Set(),
+      reason: "parse",
+    })),
   );
 
 type ListedApp = Pick<App, "id" | "name" | "slug">;
@@ -674,6 +934,8 @@ function catalog(
   backend: McpBackend<Error>,
   progress: ExecutionProgress,
   programDeadline: Effect.Effect<void>,
+  programNames: ReadonlyMap<string, ReadonlySet<string>> = new Map(),
+  onSpeculativeNotFound?: (path: string, message: string) => Effect.Effect<void>,
 ) {
   return Effect.gen(function* () {
     const {
@@ -744,6 +1006,20 @@ function catalog(
       "executor.discovery.apps": apps.length,
       "executor.discovery.concurrency": concurrency,
     });
+    const acceptsUnlistedTools = backend.acceptsUnlistedTools;
+    const acceptsUnlistedOnce = new Map<AppId, Effect.Effect<boolean>>();
+    if (acceptsUnlistedTools !== undefined)
+      for (const app of apps)
+        acceptsUnlistedOnce.set(app.id, yield* Effect.cached(acceptsUnlistedTools(app.id)));
+    const acceptsUnlisted = (app: AppId) =>
+      acceptsUnlistedOnce.get(app) ?? acceptsUnlistedTools?.(app) ?? Effect.succeed(false);
+    const resolvesCallAccounts = backend.resolvesCallAccounts;
+    const resolvesOnce = new Map<AppId, Effect.Effect<boolean>>();
+    if (resolvesCallAccounts !== undefined)
+      for (const app of apps)
+        resolvesOnce.set(app.id, yield* Effect.cached(resolvesCallAccounts(app.id)));
+    const resolvesAccounts = (app: AppId) =>
+      resolvesOnce.get(app) ?? resolvesCallAccounts?.(app) ?? Effect.succeed(false);
     const counts = new Map<string, number>();
     for (const app of apps) counts.set(app.slug, (counts.get(app.slug) ?? 0) + 1);
     const unique = (app: ListedApp) => Schema.is(AppSlug)(app.slug) && counts.get(app.slug) === 1;
@@ -779,6 +1055,7 @@ function catalog(
         progress.unavailableApps = unavailableApps();
       });
     const listed = new Map<string, ReadonlyArray<Entry>>();
+    const loadedTargets = new Map<string, Target>();
     const indexed = new Map<string, ReadonlyArray<SearchTarget>>();
     const call =
       (entry: Entry) =>
@@ -789,26 +1066,47 @@ function catalog(
             Effect.mapError(() => toolError("Tool arguments must be JSON")),
             Effect.flatMap((input) =>
               Effect.gen(function* () {
-                if (Schema.is(JsonObject)(input) && Object.hasOwn(input, accountsKey)) {
-                  const schemas = yield* renderSchemas(entry.tool);
+                if (hasAccountsKey(input)) {
+                  const targetTool =
+                    entry.exact === true
+                      ? ((yield* described([entry.path])).find(
+                          (candidate) => candidate.path === entry.path,
+                        )?.tool ?? entry.tool)
+                      : entry.tool;
+                  const schemas = yield* renderSchemas(targetTool);
                   if (schemas.input.properties?.[accountsKey] === undefined)
                     return yield* new AccountChoiceUnsupported({ app: entry.target.id });
                 }
-                const accounts = yield* resolveLinkedAccounts({
-                  app: entry.target.id,
-                  version: entry.target.version,
-                  appLinks: {},
-                  userLinks: entry.target.linked,
-                });
+                const accounts: AppAccounts =
+                  entry.resolvesAccounts === true
+                    ? { app: {} }
+                    : yield* resolveLinkedAccounts({
+                        app: entry.target.id,
+                        version: entry.target.version,
+                        appLinks: {},
+                        userLinks: entry.target.linked,
+                      });
                 const result = yield* backend
                   .callTool({
                     app: entry.target.id,
                     accounts,
                     tool: entry.tool.name,
-                    kind: entry.tool.readOnly === true ? "query" : "mutation",
+                    ...(entry.exact === true
+                      ? {}
+                      : { kind: entry.tool.readOnly === true ? "query" : "mutation" }),
                     input,
                   })
-                  .pipe(Effect.provideService(ToolCallRecorded, recorded.record));
+                  .pipe(
+                    Effect.provideService(ToolCallRecorded, recorded.record),
+                    Effect.provideService(RecordApprovalKind, entry.exact === true),
+                    Effect.tapError((error) =>
+                      entry.speculative === true &&
+                      Schema.is(ToolNotFound)(error) &&
+                      onSpeculativeNotFound !== undefined
+                        ? onSpeculativeNotFound(entry.path, diagnostic(error, site("call")))
+                        : Effect.void,
+                    ),
+                  );
                 if (result.status !== "completed") return yield* approvalRequired(result);
                 if (result.toolError === true) yield* toolReportedError(progress);
                 return result.value;
@@ -953,6 +1251,7 @@ function catalog(
           version: catalog.version,
           linked,
         };
+        loadedTargets.set(app.slug, described);
         listed.set(
           app.slug,
           catalog.tools.map((tool) => ({
@@ -989,10 +1288,51 @@ function catalog(
                 site("discover"),
               ),
             });
+          if (searchable.unlinkedAccounts !== undefined)
+            failed.push({
+              app: app.id,
+              name: app.name,
+              reason: diagnostic(
+                new ToolSearchAccountsNotLinked({
+                  app: app.id,
+                  names: searchable.unlinkedAccounts.names,
+                  url: searchable.unlinkedAccounts.url,
+                }),
+                site("discover"),
+              ),
+            });
+          for (const part of searchable.unavailableParts ?? [])
+            failed.push({
+              app: app.id,
+              name: app.name,
+              reason: diagnostic(
+                new ToolSearchPartUnavailable({
+                  app: app.id,
+                  prefix: part.prefix,
+                  kind: part.kind,
+                  cause: part.message,
+                }),
+                site("discover"),
+              ),
+            });
+          if (searchable.partialList !== undefined)
+            failed.push({
+              app: app.id,
+              name: app.name,
+              reason: diagnostic(
+                new ToolSearchListPartial({
+                  app: app.id,
+                  listed: searchable.partialList.listed,
+                  held: searchable.partialList.held,
+                }),
+                site("discover"),
+              ),
+            });
           found.push({
             ...placeOf(app, linked),
             listing: searchable.listing,
             listed: searchable.accounts,
+            ...(searchable.target === undefined ? {} : { indexedAt: searchable.target }),
           });
         }
         const whole = failed[0];
@@ -1152,9 +1492,35 @@ function catalog(
         selected,
         ({ app }) =>
           Effect.gen(function* () {
-            const found = listed.get(app.slug);
-            if (!unique(app) || found === undefined || app.slug in tools) return;
+            const listedEntries = listed.get(app.slug);
+            if (!unique(app) || listedEntries === undefined || app.slug in tools) return;
             const prefix = app.slug.length + 1;
+            const target = loadedTargets.get(app.slug);
+            const wanted = [...(programNames.get(app.slug) ?? [])].filter(
+              (name) => !listedEntries.some((entry) => entry.path === `${app.slug}.${name}`),
+            );
+            const unlistedEntries =
+              target === undefined || wanted.length === 0 || !(yield* acceptsUnlisted(target.id))
+                ? []
+                : wanted.flatMap((name): Array<Entry> => {
+                    const tool = toolName(name);
+                    return Schema.is(ToolName)(tool)
+                      ? [
+                          {
+                            path: `${app.slug}.${name}`,
+                            tool: {
+                              name: tool,
+                              description: "",
+                              inputSchema: {},
+                              app: target.id,
+                              version: target.version,
+                            },
+                            target,
+                          },
+                        ]
+                      : [];
+                  });
+            const found = [...listedEntries, ...unlistedEntries];
             tools[app.slug] = Object.fromEntries(
               yield* Effect.forEach(found, (entry) =>
                 program(entry).pipe(
@@ -1187,19 +1553,122 @@ function catalog(
             : [],
         ),
       );
+    const exactEntry = (path: string) =>
+      Effect.gen(function* () {
+        const app = apps.find(
+          (candidate) => unique(candidate) && path.startsWith(`${candidate.slug}.`),
+        );
+        if (app === undefined || app.activeVersion === null) return undefined;
+        const unlisted = yield* acceptsUnlisted(app.id);
+        const skipsAccounts = yield* resolvesAccounts(app.id);
+        if (!unlisted && !skipsAccounts) return undefined;
+        const name = toolName(path.slice(app.slug.length + 1));
+        if (!Schema.is(ToolName)(name)) return undefined;
+        let linked: McpAppAccounts = {};
+        if (!skipsAccounts) {
+          const accounts = accountsOf.get(app.id);
+          if (accounts === undefined) return undefined;
+          const found = yield* Effect.option(accounts);
+          if (Option.isNone(found)) return undefined;
+          linked = found.value;
+        }
+        const version = app.activeVersion;
+        const target: Target = {
+          ...placeOf(app, linked),
+          routers: new Map(),
+          version,
+          linked,
+        };
+        const tool: AppTool = { name, description: "", inputSchema: {}, app: app.id, version };
+        const entry: Entry = {
+          path,
+          tool,
+          target,
+          exact: true,
+          ...(skipsAccounts ? { resolvesAccounts: true } : {}),
+          ...(unlisted ? {} : { speculative: true }),
+        };
+        return entry;
+      });
+    const direct = (selected: ReadonlyArray<(typeof discovered)[number]>, reach: Reach) =>
+      Effect.gen(function* () {
+        if (reach.reason === "dynamic" || reach.reason === "parse") return new Set<AppId>();
+        const served = new Set<AppId>();
+        for (const { app } of selected) {
+          const wanted = reach.called.get(app.slug);
+          if (!unique(app) || reach.opaque.has(app.slug) || wanted === undefined) continue;
+          if (wanted.size === 0 || app.slug in tools) continue;
+          const entries: Array<Entry> = [];
+          for (const name of wanted) {
+            const entry = yield* exactEntry(`${app.slug}.${name}`);
+            if (entry === undefined) break;
+            entries.push(entry);
+          }
+          if (entries.length !== wanted.size) continue;
+          const prefix = app.slug.length + 1;
+          tools[app.slug] = Object.fromEntries(
+            yield* Effect.forEach(entries, (entry) =>
+              program(entry).pipe(Effect.map((tool) => [entry.path.slice(prefix), tool] as const)),
+            ),
+          );
+          namespaces.set(app.slug, "available");
+          served.add(app.id);
+        }
+        return served;
+      });
+    const full = (entry: Entry): Effect.Effect<Entry> => {
+      const describeTool = backend.describeTool;
+      if (describeTool === undefined || (entry.tool as AppTool & PerTool).perTool !== true)
+        return Effect.succeed(entry);
+      return describeTool({
+        app: entry.tool.app,
+        version: entry.tool.version,
+        tool: entry.tool.name,
+      }).pipe(
+        Effect.map((tool) =>
+          tool === undefined || (tool as AppTool & AppOnly).appOnly === true
+            ? entry
+            : { ...entry, tool: { ...tool, app: entry.tool.app } },
+        ),
+        Effect.orElseSucceed(() => entry),
+      );
+    };
     return {
       tools,
       namespaces,
       namespacesOnUse,
+      direct,
       load,
       callable,
       reachable,
       call,
       described,
+      full,
       searchable,
       lost,
       unavailableApps,
       unknownTool: (error: CodeMode.Diagnostic) => unknownTool(error, loadedFrom, slugs),
+      exact: exactEntry,
+      unlisted: (path: string) =>
+        Effect.gen(function* () {
+          if (backend.acceptsUnlistedTools === undefined) return undefined;
+          const target = [...loadedTargets.values()].find((candidate) =>
+            path.startsWith(`${candidate.path}.`),
+          );
+          if (target === undefined) return undefined;
+          if (!(yield* acceptsUnlisted(target.id))) return undefined;
+          const name = toolName(path.slice(target.path.length + 1));
+          if (!Schema.is(ToolName)(name)) return undefined;
+          const tool: AppTool = {
+            name,
+            description: "",
+            inputSchema: {},
+            app: target.id,
+            version: target.version,
+          };
+          const entry: Entry = { path, tool, target };
+          return entry;
+        }),
       recheck: (error: CodeMode.Diagnostic) => {
         const loaded = loadedWith.get(unknownPath(error)?.split(".")[0] ?? "");
         return loaded === undefined
@@ -1400,34 +1869,218 @@ function runProgram(
         callTool: (input, options) =>
           backend.callTool(input, options).pipe(Effect.provideService(Clock.Clock, clock)),
       };
-      const reach = yield* programReach(code);
-      const loaded = yield* Effect.gen(function* () {
-        const discovered = yield* catalog(tools, progress, deadline);
-        const reachable = discovered.reachable(reach.apps);
-        yield* Effect.annotateCurrentSpan({
-          "executor.discovery.reachable": reachable.length,
-          "executor.discovery.reach_reason": reach.reason,
+      const reach = yield* programReach(code, true);
+      const speculativeMissing = new Map<
+        string,
+        { readonly index: number | undefined; readonly path: string }
+      >();
+      const markSpeculativeMissing = (path: string, message: string) =>
+        Effect.map(Effect.fiberId, (fiber) => {
+          speculativeMissing.set(message, { index: progress.callFibers.get(fiber), path });
         });
-        yield* discovered.load(reachable);
-        yield* discovered.callable(reachable);
-        yield* Effect.annotateCurrentSpan({
-          "executor.discovery.tools": Object.values(discovered.tools).reduce(
-            (sum, entries) => sum + Object.keys(entries).length,
-            0,
-          ),
-          "executor.discovery.unavailable": progress.unavailableApps.length,
-        });
-        return discovered;
-      }).pipe(
-        withOperationSpan("mcp.catalog"),
-        Effect.map(Option.some),
-        Effect.raceFirst(deadline.pipe(Effect.as(Option.none()))),
+      const tryHinted =
+        reach.reason === "static" &&
+        reach.apps.size > 0 &&
+        reach.opaque.size === 0 &&
+        tools.hintAppBySlug !== undefined
+          ? yield* Effect.gen(function* () {
+              const hints = new Map<string, Pick<App, "id" | "name" | "slug" | "activeVersion">>();
+              for (const slug of reach.apps) {
+                const wanted = reach.called.get(slug);
+                if (wanted === undefined || wanted.size === 0) return undefined;
+                for (const name of wanted) {
+                  if (!Schema.is(ToolName)(toolName(name))) return undefined;
+                }
+                const hinted = yield* tools.hintAppBySlug!(slug);
+                if (hinted === undefined || hinted.activeVersion === null) return undefined;
+                hints.set(slug, hinted);
+              }
+              return hints;
+            })
+          : undefined;
+      const fallbackCatalog = yield* Effect.cached(
+        catalog(tools, progress, deadline, reach.named, markSpeculativeMissing),
       );
-      if (Option.isNone(loaded)) {
+      let loadedFallback = false;
+      const getFallback = fallbackCatalog.pipe(
+        Effect.tap(() =>
+          Effect.sync(() => {
+            loadedFallback = true;
+          }),
+        ),
+      );
+      const prepared =
+        tryHinted !== undefined
+          ? yield* Effect.gen(function* () {
+              const hintedCatalog: Catalog = Object.create(null);
+              const site = (operation: FailureSite["operation"]): FailureSite => ({
+                operation,
+                reference: progress.reference,
+              });
+              for (const [slug, hint] of tryHinted) {
+                const wanted = reach.called.get(slug)!;
+                const entries: Array<readonly [string, Tool.Tool]> = [];
+                for (const name of wanted) {
+                  const fullPath = `${slug}.${name}`;
+                  const resolvedName = toolName(name) as ToolName;
+                  entries.push([
+                    name,
+                    Tool.make({
+                      description: "",
+                      input: { type: "object" },
+                      output: Schema.Json,
+                      execute: (rawInput) =>
+                        Effect.gen(function* () {
+                          const recorded = yield* callRecorder(progress);
+                          const input = yield* Schema.decodeUnknownEffect(Json)(rawInput).pipe(
+                            Effect.mapError(() => toolError("Tool arguments must be JSON")),
+                          );
+                          if (hasAccountsKey(input)) {
+                            const fb = yield* getFallback;
+                            const found = (yield* fb.described([fullPath])).find(
+                              (c) => c.path === fullPath,
+                            );
+                            if (found === undefined) {
+                              const message = `Tool '${fullPath}' is not available`;
+                              yield* markSpeculativeMissing(fullPath, message);
+                              return yield* toolError(message);
+                            }
+                            return yield* fb.call(found)(input);
+                          }
+                          const attempt = yield* Effect.result(
+                            tools
+                              .callTool({
+                                app: hint.id,
+                                accounts: { app: {} },
+                                tool: resolvedName,
+                                input,
+                              })
+                              .pipe(
+                                Effect.provideService(ExpectedAppSlug, slug),
+                                Effect.provideService(RecordApprovalKind, true),
+                                Effect.provideService(ToolCallRecorded, recorded.record),
+                              ),
+                          );
+                          if (attempt._tag === "Success") {
+                            const result = attempt.success;
+                            if (result.status !== "completed")
+                              return yield* approvalRequired(result).pipe(
+                                Effect.mapError((error) => {
+                                  const reference = recorded.reference();
+                                  return toolError(
+                                    diagnostic(error, site("call")),
+                                    undefined,
+                                    reference === undefined ? undefined : { reference },
+                                  );
+                                }),
+                              );
+                            if (result.toolError === true) yield* toolReportedError(progress);
+                            return result.value;
+                          }
+                          const error = attempt.failure;
+                          if (Schema.is(SlugHintStale)(error)) {
+                            const fb = yield* getFallback;
+                            const found =
+                              (yield* fb.exact(fullPath)) ??
+                              (yield* fb.described([fullPath])).find((c) => c.path === fullPath);
+                            if (found === undefined) {
+                              const message = `Tool '${fullPath}' is not available`;
+                              yield* markSpeculativeMissing(fullPath, message);
+                              return yield* toolError(message);
+                            }
+                            return yield* fb.call(found)(input);
+                          }
+                          const errorMessage = diagnostic(error, site("call"));
+                          if (Schema.is(ToolNotFound)(error)) {
+                            const unlisted =
+                              tools.acceptsUnlistedTools === undefined
+                                ? false
+                                : yield* tools
+                                    .acceptsUnlistedTools(hint.id)
+                                    .pipe(Effect.orElseSucceed(() => false));
+                            if (!unlisted) yield* markSpeculativeMissing(fullPath, errorMessage);
+                          }
+                          const reference = recorded.reference();
+                          return yield* toolError(
+                            errorMessage,
+                            undefined,
+                            reference === undefined ? undefined : { reference },
+                          );
+                        }),
+                    }),
+                  ]);
+                }
+                hintedCatalog[slug] = Object.fromEntries(entries);
+              }
+              return {
+                hinted: true as const,
+                tools: hintedCatalog,
+                namespaces: new Map() as Namespaces,
+                namespacesOnUse: () => ({}) as Catalog,
+                searchable: (names: ReadonlyArray<string> | "all") =>
+                  getFallback.pipe(
+                    Effect.flatMap((fb) => fb.searchable(names)),
+                    Effect.orElseSucceed(() => []),
+                  ),
+                described: (names: ReadonlyArray<string> | "all") =>
+                  getFallback.pipe(
+                    Effect.flatMap((fb) => fb.described(names)),
+                    Effect.orElseSucceed(() => []),
+                  ),
+                full: (entry: Entry) =>
+                  getFallback.pipe(
+                    Effect.flatMap((fb) => fb.full(entry)),
+                    Effect.orElseSucceed(() => entry),
+                  ),
+                lost: (targets: Parameters<Lost>[0]) =>
+                  getFallback.pipe(
+                    Effect.flatMap((fb) => fb.lost(targets)),
+                    Effect.ignore,
+                  ),
+                unavailableApps: () => progress.unavailableApps,
+                unknownTool: () => undefined as string | undefined,
+                recheck: (_error: CodeMode.Diagnostic) => Effect.void,
+              };
+            })
+          : yield* Effect.gen(function* () {
+              const loaded = yield* Effect.gen(function* () {
+                const discovered = yield* catalog(
+                  tools,
+                  progress,
+                  deadline,
+                  reach.named,
+                  markSpeculativeMissing,
+                );
+                const reached = discovered.reachable(reach.apps);
+                const served = yield* discovered.direct(reached, reach);
+                const reachable = reached.filter(({ app }) => !served.has(app.id));
+                yield* Effect.annotateCurrentSpan({
+                  "executor.discovery.reachable": reachable.length,
+                  "executor.discovery.reach_reason": reach.reason,
+                });
+                yield* discovered.load(reachable);
+                yield* discovered.callable(reachable);
+                yield* Effect.annotateCurrentSpan({
+                  "executor.discovery.tools": Object.values(discovered.tools).reduce(
+                    (sum, entries) => sum + Object.keys(entries).length,
+                    0,
+                  ),
+                  "executor.discovery.unavailable": progress.unavailableApps.length,
+                });
+                return discovered;
+              }).pipe(
+                withOperationSpan("mcp.catalog"),
+                Effect.map(Option.some),
+                Effect.raceFirst(deadline.pipe(Effect.as(Option.none()))),
+              );
+              return Option.isNone(loaded)
+                ? undefined
+                : { ...loaded.value, hinted: false as const };
+            });
+      if (prepared === undefined) {
         yield* Effect.annotateCurrentSpan("executor.timeout.phase", "discovery");
         return failure("TimeoutExceeded", timeoutMessage(limits.timeoutMs, "discovery"));
       }
-      const prepared = loaded.value;
       progress.phase = "program";
       const real = <A, E>(effect: Effect.Effect<A, E>) =>
         effect.pipe(Effect.provideService(Clock.Clock, clock));
@@ -1445,7 +2098,7 @@ function runProgram(
           "Read the whole description and TypeScript signature, with input and output types, of tools at exact paths from tools.search.",
         input: DescribeInput,
         output: DescribeResult,
-        execute: ({ paths }) => real(describeTools(prepared.described, paths)),
+        execute: ({ paths }) => real(describeTools(prepared.described, prepared.full, paths)),
       });
       const runtime = CodeMode.make({
         tools: {
@@ -1485,22 +2138,51 @@ function runProgram(
       result.toolCalls.forEach(({ name }, index) => {
         progress.calls[index] ??= { name, outcome: "interrupted" };
       });
-      const timedOut = !result.ok && result.error.kind === "TimeoutExceeded";
-      const unavailable = result.ok
+      let resolvedResult = result;
+      let diagTarget: {
+        readonly namespaces: Namespaces;
+        readonly unknownTool: (error: CodeMode.Diagnostic) => string | undefined;
+        readonly recheck: (error: CodeMode.Diagnostic) => Effect.Effect<void>;
+        readonly unavailableApps: () => ReadonlyArray<typeof UnavailableApp.Type>;
+      } = prepared;
+      const matchedMissing =
+        !resolvedResult.ok && resolvedResult.error.kind === "ToolFailure"
+          ? speculativeMissing.get(resolvedResult.error.message)
+          : undefined;
+      if (!resolvedResult.ok && matchedMissing !== undefined) {
+        if (matchedMissing.index !== undefined) delete progress.calls[matchedMissing.index];
+        const fb = prepared.hinted ? yield* getFallback : prepared;
+        yield* fb.described([matchedMissing.path]).pipe(Effect.ignore);
+        diagTarget = fb;
+        resolvedResult = {
+          ...resolvedResult,
+          error: {
+            kind: "UnknownTool" as const,
+            message: `Tool '${matchedMissing.path}' is not available`,
+          },
+        };
+      } else if (prepared.hinted && loadedFallback) {
+        diagTarget = yield* getFallback;
+      }
+      const timedOut = !resolvedResult.ok && resolvedResult.error.kind === "TimeoutExceeded";
+      const unavailable = resolvedResult.ok
         ? undefined
-        : unavailableTarget(result.error, prepared.namespaces);
+        : unavailableTarget(resolvedResult.error, diagTarget.namespaces);
       if (unavailable !== undefined)
         yield* Effect.annotateCurrentSpan("executor.unavailable_app.called", true);
       const unknown =
-        result.ok || unavailable !== undefined ? undefined : prepared.unknownTool(result.error);
-      if (unknown !== undefined && !result.ok) yield* prepared.recheck(result.error);
+        resolvedResult.ok || unavailable !== undefined
+          ? undefined
+          : diagTarget.unknownTool(resolvedResult.error);
+      if (unknown !== undefined && !resolvedResult.ok)
+        yield* diagTarget.recheck(resolvedResult.error);
       const toolCalls = reportedCalls(progress);
       const reported = executionDiagnostic({
-        ...result,
-        ...(result.ok ? {} : { error: programFailure(result.error) }),
-        ...(unknown === undefined || result.ok
+        ...resolvedResult,
+        ...(resolvedResult.ok ? {} : { error: programFailure(resolvedResult.error) }),
+        ...(unknown === undefined || resolvedResult.ok
           ? {}
-          : { error: { ...programFailure(result.error), suggestions: [unknown] } }),
+          : { error: { ...programFailure(resolvedResult.error), suggestions: [unknown] } }),
         ...(unavailable === undefined
           ? {}
           : {
@@ -1535,7 +2217,7 @@ function runProgram(
         runtime.signaturesRendered() + searchSignatures,
       );
       yield* Effect.annotateCurrentSpan("executor.outcome", execution.ok ? "completed" : "failed");
-      return { execution, unavailableApps: prepared.unavailableApps() };
+      return { execution, unavailableApps: diagTarget.unavailableApps() };
     }).pipe(
       Effect.catch((error) =>
         recordFailure(progress, error).pipe(
@@ -1593,10 +2275,259 @@ export function callTools(input: typeof CallInput.Type): Program {
         );
       const named = requests.map(({ path }) => canonical(path));
       return Effect.gen(function* () {
+        const site = (operation: FailureSite["operation"]): FailureSite => ({
+          operation,
+          reference: progress.reference,
+        });
+        const hintedCalls =
+          backend.hintAppBySlug !== undefined &&
+          requests.length > 0 &&
+          requests.every(
+            (request, index) =>
+              !hasAccountsKey(request.input) && parseDirectPath(named[index] ?? "") !== undefined,
+          )
+            ? yield* Effect.gen(function* () {
+                const parsed = named.map((path) => parseDirectPath(path)!);
+                const uniqueSlugs = [...new Set(parsed.map((p) => p.slug))];
+                const bySlug = new Map<
+                  string,
+                  Pick<App, "id" | "name" | "slug" | "activeVersion">
+                >();
+                for (const slug of uniqueSlugs) {
+                  const found = yield* backend.hintAppBySlug!(slug);
+                  if (found === undefined || found.activeVersion === null) return undefined;
+                  bySlug.set(slug, found);
+                }
+                return parsed.map((p) => ({ ...p, hint: bySlug.get(p.slug)! }));
+              })
+            : undefined;
+
+        const unknownOutcome = (
+          discovered: Effect.Success<ReturnType<typeof catalog>>,
+          request: typeof CallRequest.Type,
+          path: string,
+          entries: ReadonlyArray<Entry>,
+        ) => {
+          const unavailable = unavailableAt(path, discovered.namespaces);
+          if (unavailable !== undefined)
+            return callFailure(request.path, "ToolFailure", unavailableMessage(unavailable));
+          const closest = nearest(
+            path,
+            entries
+              .filter((candidate) => within(path, candidate.target.slug))
+              .map((candidate) => candidate.path),
+            3,
+          );
+          return callFailure(
+            request.path,
+            "UnknownTool",
+            `No tool at ${request.path}. Use search to find exact paths.`,
+            closest.map((match) => CodeMode.toolExpression(match)),
+          );
+        };
+
+        if (hintedCalls !== undefined) {
+          progress.phase = "program";
+          const fallbackSpeculativeNotFound = new Set<number>();
+          const fallbackCatalog = yield* Effect.cached(
+            catalog(backend, progress, deadline, new Map(), () =>
+              Effect.map(Effect.fiberId, (fiber) => {
+                const idx = progress.callFibers.get(fiber);
+                if (idx !== undefined) fallbackSpeculativeNotFound.add(idx);
+              }),
+            ),
+          );
+          let usedFallback = false;
+          const getFallback = fallbackCatalog.pipe(
+            Effect.tap(() =>
+              Effect.sync(() => {
+                usedFallback = true;
+              }),
+            ),
+          );
+          const runHinted = (request: typeof CallRequest.Type, index: number) =>
+            Effect.gen(function* () {
+              const path = named[index] ?? "";
+              const { slug, name: tool, hint } = hintedCalls[index]!;
+              const expr = CodeMode.toolExpression(path);
+              const fiber = yield* Effect.fiberId;
+              const started = yield* Clock.currentTimeMillis;
+              progress.calls[index] = { name: expr, outcome: "running" };
+              progress.callFibers.set(fiber, index);
+              const finish = (outcome: "success" | "failure") =>
+                Effect.gen(function* () {
+                  const recorded = progress.calls[index];
+                  if (recorded === undefined) return;
+                  recorded.outcome = outcome;
+                  recorded.durationMs = (yield* Clock.currentTimeMillis) - started;
+                });
+              return yield* Effect.gen(function* () {
+                const recorded = yield* callRecorder(progress);
+                if (!isJsonValue(request.input)) {
+                  yield* finish("failure");
+                  return callFailure(expr, "ToolFailure", "Tool arguments must be JSON");
+                }
+                const attempt = yield* Effect.result(
+                  backend
+                    .callTool({
+                      app: hint.id,
+                      accounts: { app: {} },
+                      tool,
+                      input: request.input,
+                    })
+                    .pipe(
+                      Effect.provideService(ExpectedAppSlug, slug),
+                      Effect.provideService(RecordApprovalKind, true),
+                      Effect.provideService(ToolCallRecorded, recorded.record),
+                    ),
+                );
+                if (attempt._tag === "Success") {
+                  const result = attempt.success;
+                  if (result.status !== "completed") {
+                    const err = yield* Effect.flip(approvalRequired(result));
+                    yield* finish("failure");
+                    return callFailure(
+                      expr,
+                      "ToolFailure",
+                      diagnostic(err, site("call")),
+                      undefined,
+                      recorded.reference(),
+                    );
+                  }
+                  if (result.toolError === true) yield* toolReportedError(progress);
+                  yield* finish("success");
+                  return {
+                    path: expr,
+                    ok: true as const,
+                    value: result.value,
+                    ...(progress.calls[index]?.toolError === true
+                      ? callLog(progress.calls[index]?.reference)
+                      : {}),
+                  };
+                }
+                const error = attempt.failure;
+                if (Schema.is(SlugHintStale)(error)) {
+                  const discovered = yield* getFallback;
+                  const exactEntry = yield* discovered.exact(path);
+                  const fallbackEntries =
+                    exactEntry === undefined ? yield* discovered.described([path]) : [];
+                  const entry =
+                    exactEntry ??
+                    fallbackEntries.find((candidate) => candidate.path === path) ??
+                    (yield* discovered.unlisted(path));
+                  if (entry === undefined) {
+                    delete progress.calls[index];
+                    return unknownOutcome(discovered, request, path, fallbackEntries);
+                  }
+                  return yield* discovered
+                    .call(entry)(request.input)
+                    .pipe(
+                      Effect.matchEffect({
+                        onSuccess: (value) =>
+                          finish("success").pipe(
+                            Effect.as<CallOutcome>({
+                              path: expr,
+                              ok: true,
+                              value,
+                              ...(progress.calls[index]?.toolError === true
+                                ? callLog(progress.calls[index]?.reference)
+                                : {}),
+                            }),
+                          ),
+                        onFailure: (callErr) =>
+                          Effect.gen(function* () {
+                            if (fallbackSpeculativeNotFound.delete(index)) {
+                              const fallbackEntries = yield* discovered.described([path]);
+                              delete progress.calls[index];
+                              return unknownOutcome(discovered, request, path, fallbackEntries);
+                            }
+                            yield* finish("failure");
+                            return callFailure(
+                              expr,
+                              "ToolFailure",
+                              callErr.message,
+                              undefined,
+                              progress.calls[index]?.reference,
+                            );
+                          }),
+                      }),
+                    );
+                }
+                if (Schema.is(ToolNotFound)(error)) {
+                  const unlisted =
+                    backend.acceptsUnlistedTools === undefined
+                      ? false
+                      : yield* backend
+                          .acceptsUnlistedTools(hint.id)
+                          .pipe(Effect.orElseSucceed(() => false));
+                  if (!unlisted) {
+                    const discovered = yield* getFallback;
+                    const fallbackEntries = yield* discovered.described([path]);
+                    delete progress.calls[index];
+                    return unknownOutcome(discovered, request, path, fallbackEntries);
+                  }
+                }
+                yield* finish("failure");
+                return callFailure(
+                  expr,
+                  "ToolFailure",
+                  diagnostic(error, site("call")),
+                  undefined,
+                  recorded.reference(),
+                );
+              }).pipe(Effect.ensuring(Effect.sync(() => progress.callFibers.delete(fiber))));
+            });
+          const outcomes = yield* Effect.forEach(requests, runHinted, {
+            concurrency: "unbounded",
+          }).pipe(
+            Effect.map(Option.some),
+            Effect.raceFirst(deadline.pipe(Effect.as(Option.none()))),
+          );
+          if (Option.isNone(outcomes)) {
+            yield* Effect.annotateCurrentSpan("executor.timeout.phase", "program");
+            return failure("TimeoutExceeded", timeoutMessage(limits.timeoutMs, "program"));
+          }
+          yield* Effect.annotateCurrentSpan({
+            "executor.call.count": requests.length,
+            "executor.outcome": "completed",
+          });
+          const unavailable = usedFallback
+            ? (yield* getFallback).unavailableApps()
+            : progress.unavailableApps;
+          return {
+            execution: {
+              ok: true as const,
+              value: single ? (outcomes.value[0] ?? null) : outcomes.value,
+              toolCalls: reportedCalls(progress),
+            },
+            unavailableApps: unavailable,
+          };
+        }
+
+        const speculativeNotFound = new Set<number>();
         const loaded = yield* Effect.gen(function* () {
-          const discovered = yield* catalog(backend, progress, deadline);
-          const entries = yield* discovered.described(named.filter((path) => path !== ""));
-          return { discovered, entries };
+          const discovered = yield* catalog(backend, progress, deadline, new Map(), () =>
+            Effect.map(Effect.fiberId, (fiber) => {
+              const idx = progress.callFibers.get(fiber);
+              if (idx !== undefined) speculativeNotFound.add(idx);
+            }),
+          );
+          const exact = yield* Effect.forEach(
+            named,
+            (path, index) =>
+              path === "" || hasAccountsKey(requests[index]?.input)
+                ? Effect.succeed(undefined)
+                : discovered.exact(path),
+            { concurrency: "unbounded" },
+          );
+          const listedNames = named.filter(
+            (path, index) => path !== "" && exact[index] === undefined,
+          );
+          const entries =
+            listedNames.length === 0 && named.some((path) => path !== "")
+              ? []
+              : yield* discovered.described(listedNames);
+          return { discovered, entries, exact };
         }).pipe(
           withOperationSpan("mcp.catalog"),
           Effect.map(Option.some),
@@ -1606,31 +2537,14 @@ export function callTools(input: typeof CallInput.Type): Program {
           yield* Effect.annotateCurrentSpan("executor.timeout.phase", "discovery");
           return failure("TimeoutExceeded", timeoutMessage(limits.timeoutMs, "discovery"));
         }
-        const { discovered, entries } = loaded.value;
+        const { discovered, entries, exact } = loaded.value;
         const byPath = new Map(entries.map((entry) => [entry.path, entry]));
         progress.phase = "program";
         const run = (request: typeof CallRequest.Type, index: number) =>
           Effect.gen(function* () {
             const path = named[index] ?? "";
-            const entry = byPath.get(path);
-            if (entry === undefined) {
-              const unavailable = unavailableAt(path, discovered.namespaces);
-              if (unavailable !== undefined)
-                return callFailure(request.path, "ToolFailure", unavailableMessage(unavailable));
-              const closest = nearest(
-                path,
-                entries
-                  .filter((candidate) => within(path, candidate.target.slug))
-                  .map((candidate) => candidate.path),
-                3,
-              );
-              return callFailure(
-                request.path,
-                "UnknownTool",
-                `No tool at ${request.path}. Use search to find exact paths.`,
-                closest.map((match) => CodeMode.toolExpression(match)),
-              );
-            }
+            const entry = exact[index] ?? byPath.get(path) ?? (yield* discovered.unlisted(path));
+            if (entry === undefined) return unknownOutcome(discovered, request, path, entries);
             const name = CodeMode.toolExpression(entry.path);
             const fiber = yield* Effect.fiberId;
             const started = yield* Clock.currentTimeMillis;
@@ -1659,17 +2573,21 @@ export function callTools(input: typeof CallInput.Type): Program {
                       }),
                     ),
                   onFailure: (error) =>
-                    finish("failure").pipe(
-                      Effect.as(
-                        callFailure(
-                          name,
-                          "ToolFailure",
-                          error.message,
-                          undefined,
-                          progress.calls[index]?.reference,
-                        ),
-                      ),
-                    ),
+                    Effect.gen(function* () {
+                      if (speculativeNotFound.has(index)) {
+                        const fallbackEntries = yield* discovered.described([path]);
+                        delete progress.calls[index];
+                        return unknownOutcome(discovered, request, path, fallbackEntries);
+                      }
+                      yield* finish("failure");
+                      return callFailure(
+                        name,
+                        "ToolFailure",
+                        error.message,
+                        undefined,
+                        progress.calls[index]?.reference,
+                      );
+                    }),
                 }),
                 Effect.ensuring(Effect.sync(() => progress.callFibers.delete(fiber))),
               );
@@ -1752,6 +2670,6 @@ export const searchCatalog = (backend: McpBackend<Error>, input: typeof SearchIn
   );
 
 export const describeCatalog = (backend: McpBackend<Error>, input: typeof DescribeInput.Type) =>
-  readCatalog(backend, (discovered) => describeTools(discovered.described, input.paths)).pipe(
-    Effect.map(({ value }) => value),
-  );
+  readCatalog(backend, (discovered) =>
+    describeTools(discovered.described, discovered.full, input.paths),
+  ).pipe(Effect.map(({ value }) => value));

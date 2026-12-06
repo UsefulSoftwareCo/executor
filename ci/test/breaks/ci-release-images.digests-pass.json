@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If stage names are taken for images, every multi-stage Dockerfile fails the step and the release images cannot be checked at all."
+}

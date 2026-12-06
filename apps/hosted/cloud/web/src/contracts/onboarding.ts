@@ -1,4 +1,5 @@
 import { organizationsAtom } from "@executor-js/hosted-web/contracts/organization";
+import { settles } from "@executor-js/ui/hooks/settle";
 import type { OrganizationReference } from "@executor-js/hosted-server/organization";
 import { hydrated } from "@executor-js/ui/contracts/http";
 import { acknowledge } from "@executor-js/ui/contracts/mutations";
@@ -24,14 +25,16 @@ export const entryTeamAtom = Atom.family((userId: string) =>
 );
 
 export const prepareTeamAtom = Atom.family((userId: string) => {
-  const query = CloudClient.runtime.atom((get) =>
-    Effect.gen(function* () {
-      const client = yield* CloudClient;
-      const entry = yield* client.onboarding.prepare({});
-      if (Schema.is(OnboardingReady)(entry))
-        acknowledge(get, organizationsAtom, () => entry.organizations);
-      return entry;
-    }),
+  const query = settles(
+    CloudClient.runtime.atom((get) =>
+      Effect.gen(function* () {
+        const client = yield* CloudClient;
+        const entry = yield* client.onboarding.prepare({});
+        if (Schema.is(OnboardingReady)(entry))
+          acknowledge(get, organizationsAtom, () => entry.organizations);
+        return entry;
+      }),
+    ),
   );
   return Atom.readable(
     (get) => {
@@ -69,7 +72,9 @@ const createdSetupAtom = Atom.family((_organization: string) =>
 );
 
 export const setupSequenceAtom = Atom.family((organization: OrganizationReference) => {
-  const query = CloudClient.query("setup", "sequence", hydrated({ params: { organization } }));
+  const query = settles(
+    CloudClient.query("setup", "sequence", hydrated({ params: { organization } })),
+  );
   return Atom.readable(
     (get) => {
       const created = get(createdSetupAtom(organization));

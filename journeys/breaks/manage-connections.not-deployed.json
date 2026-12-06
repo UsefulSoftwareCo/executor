@@ -1,0 +1,4 @@
+{
+  "fails": "deploy-first",
+  "why": "An undeployed app no longer says to deploy it first."
+}

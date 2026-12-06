@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/implementation/components/grant-choices.tsx b/apps/hosted/web/src/implementation/components/grant-choices.tsx
+index d89c442221..5f0d9355dc 100644
+--- a/apps/hosted/web/src/implementation/components/grant-choices.tsx
++++ b/apps/hosted/web/src/implementation/components/grant-choices.tsx
+@@ -147,7 +147,7 @@ export function useGrantChoices({
+             ? { mode }
+             : fixedOrganization
+               ? { access: { kind: "all" }, mode }
+-              : { access, mode },
++              : { access: { kind: "all" }, mode },
+     },
+     ready: fixedOrganization || organization !== undefined || named !== undefined,
+   };

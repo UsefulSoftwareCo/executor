@@ -7,7 +7,11 @@ import {
   FlashIcon,
   LaptopIcon,
 } from "@hugeicons/core-free-icons";
-import type { ApprovalMode, GrantAccessChoice, GrantTarget } from "@executor-js/mcp-auth/grants";
+import type {
+  ApprovalMode,
+  GrantAccessChoice,
+  RequestedTarget,
+} from "@executor-js/mcp-auth/grants";
 import { Button } from "../components/button.tsx";
 import {
   Select,
@@ -322,7 +326,7 @@ export function McpConsentTargetRows({
   onMode,
   disabled,
 }: {
-  readonly target: GrantTarget;
+  readonly target: RequestedTarget;
   readonly mode?: ApprovalMode | undefined;
   readonly onMode?: ((mode: ApprovalMode) => void) | undefined;
   readonly disabled?: boolean | undefined;
@@ -426,7 +430,7 @@ export function McpConsentAccess({
           {
             value: everyApp,
             label: "All apps",
-            detail: "Every app you can use, including apps you add later.",
+            detail: "Every app you can use, including later ones, and deploying apps.",
           },
           ...connections.map((item) => ({
             value: item.id,

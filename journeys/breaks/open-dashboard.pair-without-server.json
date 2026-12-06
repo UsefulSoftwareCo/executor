@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "executor service pair with nothing running no longer says how to start the background Executor."
+}

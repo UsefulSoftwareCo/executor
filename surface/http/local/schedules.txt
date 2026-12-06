@@ -1,0 +1,915 @@
+# The 20 typed endpoints of the schedules API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 Success
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.accountRequired?: string (minLength 1)
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (minLength 1) | null
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.actor: string (minLength 1) | null
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.approvalMode: "automatic" | "browser"
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.enabled: boolean
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (minLength 1)
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.name: string (minLength 1)
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.nextAt: string | null
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.owner: string (minLength 1)
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.reconnectAccount?: string (pattern "^acc_", minLength 3)
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.revision: string
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing: closed object | closed object
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1.kind: "interval"
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1: closed object
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar.expression: string (minLength 1)
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar.timezone: string (minLength 1)
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar: closed object
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.kind: "cron"
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2: closed object
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json: closed object
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  api middleware DashboardAccess
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  api middleware executor/RequestRejection
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  endpoint schedules.remove
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 401: DashboardUnauthorized
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 403: DashboardForbidden
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 422: AccountSelectionInvalid
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 500: CredentialsError | StorageError
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 503: AuthStorageError
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  path app: string (pattern "^app_[\\s\\S]+$")
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  path copy: string (minLength 1)
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  path name: string (minLength 1)
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 Success
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.accountRequired?: string (minLength 1)
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (minLength 1) | null
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.actor: string (minLength 1) | null
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.approvalMode: "automatic" | "browser"
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.enabled: boolean
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (minLength 1)
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.name: string (minLength 1)
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.nextAt: string | null
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.owner: string (minLength 1)
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.reconnectAccount?: string (pattern "^acc_", minLength 3)
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.revision: string
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing: closed object | closed object
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1.kind: "interval"
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1: closed object
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar.expression: string (minLength 1)
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar.timezone: string (minLength 1)
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar: closed object
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.kind: "cron"
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2: closed object
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  200 application/json: closed object
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  api middleware executor/RequestRejection
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  endpoint schedules.remove
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  error 422: AccountSelectionInvalid
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  error 500: CredentialsError | StorageError
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  path app: string (pattern "^app_[\\s\\S]+$")
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  path copy: string (minLength 1)
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  path name: string (minLength 1)
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  query owner?: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules  200 Success
+GET /dashboard/api/apps/:app/schedules  200 application/json: Array<closed object>
+GET /dashboard/api/apps/:app/schedules  200 application/json[].accountRequired?: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules  200 application/json[].activeRun: string (minLength 1) | null
+GET /dashboard/api/apps/:app/schedules  200 application/json[].actor: string (minLength 1) | null
+GET /dashboard/api/apps/:app/schedules  200 application/json[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/apps/:app/schedules  200 application/json[].app: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/apps/:app/schedules  200 application/json[].approvalMode: "automatic" | "browser"
+GET /dashboard/api/apps/:app/schedules  200 application/json[].enabled: boolean
+GET /dashboard/api/apps/:app/schedules  200 application/json[].id: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules  200 application/json[].name: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules  200 application/json[].nextAt: string | null
+GET /dashboard/api/apps/:app/schedules  200 application/json[].owner: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules  200 application/json[].reconnectAccount?: string (pattern "^acc_", minLength 3)
+GET /dashboard/api/apps/:app/schedules  200 application/json[].revision: string
+GET /dashboard/api/apps/:app/schedules  200 application/json[].timing: closed object | closed object
+GET /dashboard/api/apps/:app/schedules  200 application/json[].timing|1.kind: "interval"
+GET /dashboard/api/apps/:app/schedules  200 application/json[].timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /dashboard/api/apps/:app/schedules  200 application/json[].timing|1: closed object
+GET /dashboard/api/apps/:app/schedules  200 application/json[].timing|2.calendar.expression: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules  200 application/json[].timing|2.calendar.timezone: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules  200 application/json[].timing|2.calendar: closed object
+GET /dashboard/api/apps/:app/schedules  200 application/json[].timing|2.kind: "cron"
+GET /dashboard/api/apps/:app/schedules  200 application/json[].timing|2: closed object
+GET /dashboard/api/apps/:app/schedules  200 application/json[]: closed object
+GET /dashboard/api/apps/:app/schedules  api middleware DashboardAccess
+GET /dashboard/api/apps/:app/schedules  api middleware executor/RequestRejection
+GET /dashboard/api/apps/:app/schedules  endpoint schedules.list
+GET /dashboard/api/apps/:app/schedules  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+GET /dashboard/api/apps/:app/schedules  error 401: DashboardUnauthorized
+GET /dashboard/api/apps/:app/schedules  error 403: DashboardForbidden
+GET /dashboard/api/apps/:app/schedules  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+GET /dashboard/api/apps/:app/schedules  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+GET /dashboard/api/apps/:app/schedules  error 422: AccountSelectionInvalid
+GET /dashboard/api/apps/:app/schedules  error 500: CredentialsError | StorageError
+GET /dashboard/api/apps/:app/schedules  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /dashboard/api/apps/:app/schedules  error 503: AuthStorageError
+GET /dashboard/api/apps/:app/schedules  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/apps/:app/schedules  path app: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/apps/:app/schedules/definitions  200 Success
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json: Array<closed object>
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].app: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].input: unknown
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].name: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].scope?: "app"
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings: closed object | null
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.accountRequired?: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.activeRun: string (minLength 1) | null
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.actor: string (minLength 1) | null
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.app: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.approvalMode: "automatic" | "browser"
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.enabled: boolean
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.id: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.name: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.nextAt: string | null
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.owner: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.reconnectAccount?: string (pattern "^acc_", minLength 3)
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.revision: string
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.timing: closed object | closed object
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|1.kind: "interval"
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|1: closed object
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|2.calendar.expression: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|2.calendar.timezone: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|2.calendar: closed object
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|2.kind: "cron"
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|2: closed object
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].settings|1: closed object
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].timing: closed object | closed object
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].timing|1.kind: "interval"
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].timing|1: closed object
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].timing|2.calendar.expression: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].timing|2.calendar.timezone: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].timing|2.calendar: closed object
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].timing|2.kind: "cron"
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].timing|2: closed object
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[].tool: string (minLength 1)
+GET /dashboard/api/apps/:app/schedules/definitions  200 application/json[]: closed object
+GET /dashboard/api/apps/:app/schedules/definitions  api middleware DashboardAccess
+GET /dashboard/api/apps/:app/schedules/definitions  api middleware executor/RequestRejection
+GET /dashboard/api/apps/:app/schedules/definitions  endpoint schedules.definitions
+GET /dashboard/api/apps/:app/schedules/definitions  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+GET /dashboard/api/apps/:app/schedules/definitions  error 401: DashboardUnauthorized
+GET /dashboard/api/apps/:app/schedules/definitions  error 403: DashboardForbidden
+GET /dashboard/api/apps/:app/schedules/definitions  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+GET /dashboard/api/apps/:app/schedules/definitions  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+GET /dashboard/api/apps/:app/schedules/definitions  error 422: AccountSelectionInvalid
+GET /dashboard/api/apps/:app/schedules/definitions  error 500: CredentialsError | StorageError
+GET /dashboard/api/apps/:app/schedules/definitions  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /dashboard/api/apps/:app/schedules/definitions  error 503: AuthStorageError
+GET /dashboard/api/apps/:app/schedules/definitions  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/apps/:app/schedules/definitions  path app: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/scheduled-runs  200 Success
+GET /dashboard/api/scheduled-runs  200 application/json: Array<closed object>
+GET /dashboard/api/scheduled-runs  200 application/json[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/scheduled-runs  200 application/json[].app: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/scheduled-runs  200 application/json[].expiresAt: string | null
+GET /dashboard/api/scheduled-runs  200 application/json[].failure: string | null
+GET /dashboard/api/scheduled-runs  200 application/json[].finishedAt: string | null
+GET /dashboard/api/scheduled-runs  200 application/json[].id: string (minLength 1)
+GET /dashboard/api/scheduled-runs  200 application/json[].name: string
+GET /dashboard/api/scheduled-runs  200 application/json[].owner: string (minLength 1)
+GET /dashboard/api/scheduled-runs  200 application/json[].requestId: string (pattern "^apr_[\\s\\S]+$") | null
+GET /dashboard/api/scheduled-runs  200 application/json[].scheduleId: string (minLength 1)
+GET /dashboard/api/scheduled-runs  200 application/json[].scheduledAt: string
+GET /dashboard/api/scheduled-runs  200 application/json[].startedAt: string
+GET /dashboard/api/scheduled-runs  200 application/json[].status: "running" | "awaiting-approval" | "ready" | "succeeded" | "failed" | "denied" | "cancelled" | "expired" | "interrupted"
+GET /dashboard/api/scheduled-runs  200 application/json[]: closed object
+GET /dashboard/api/scheduled-runs  api middleware DashboardAccess
+GET /dashboard/api/scheduled-runs  api middleware executor/RequestRejection
+GET /dashboard/api/scheduled-runs  endpoint schedules.runs
+GET /dashboard/api/scheduled-runs  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+GET /dashboard/api/scheduled-runs  error 401: DashboardUnauthorized
+GET /dashboard/api/scheduled-runs  error 403: DashboardForbidden
+GET /dashboard/api/scheduled-runs  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+GET /dashboard/api/scheduled-runs  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+GET /dashboard/api/scheduled-runs  error 422: AccountSelectionInvalid
+GET /dashboard/api/scheduled-runs  error 500: CredentialsError | StorageError
+GET /dashboard/api/scheduled-runs  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /dashboard/api/scheduled-runs  error 503: AuthStorageError
+GET /dashboard/api/scheduled-runs  query app? description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/scheduled-runs  query app?: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/scheduled-runs  query pending?: "true" | "false"
+GET /dashboard/api/scheduled-runs/:run/approval  200 Success
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json: closed object | closed object | closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.appName?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request: closed object | closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.elicitation._meta?: object | null
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.elicitation.message: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.elicitation.mode: "form"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.elicitation.requestedSchema.properties: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.elicitation.requestedSchema.type: "object"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.elicitation.requestedSchema: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.elicitation: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.expiresAt: number | "Infinity" | "-Infinity" | "NaN"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*: closed object | Array<closed object>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|1.id: string (pattern "^acc_", minLength 3)
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|1.method: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|1.owner: string (minLength 1)
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|1.provider: string (pattern "^prv_[\\s\\S]+$")
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|1: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|2: Array<closed object>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|2[].id: string (pattern "^acc_", minLength 3)
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|2[].method: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|2[].owner: string (minLength 1)
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|2[].provider: string (pattern "^prv_[\\s\\S]+$")
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|2[]: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app: Record<string, closed object | Array<closed object>>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*: closed object | Array<closed object>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|1.id: string (pattern "^acc_", minLength 3)
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|1.method: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|1.owner: string (minLength 1)
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|1.provider: string (pattern "^prv_[\\s\\S]+$")
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|1: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|2: Array<closed object>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|2[].id: string (pattern "^acc_", minLength 3)
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|2[].method: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|2[].owner: string (minLength 1)
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|2[].provider: string (pattern "^prv_[\\s\\S]+$")
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|2[]: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?: Record<string, closed object | Array<closed object>>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.app: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.input: unknown
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.kind?: "query" | "mutation"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.owner: string (minLength 1)
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.tool: string (minLength 1)
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.requestId: string (pattern "^apr_[\\s\\S]+$")
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1.status: "approval-required"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|1: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation._meta?: object | null
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.message: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.mode: "form"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.$schema?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*: closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.default?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.description?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.enum: Array<string>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.enumNames?: Array<string>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.title?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.type: "string"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2.default?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2.description?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2.enum: Array<string>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2.title?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2.type: "string"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.default?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.description?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.oneOf: Array<closed object>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.oneOf[].const: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.oneOf[].title: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.oneOf[]: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.title?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.type: "string"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.default?: Array<string>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.description?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.items.enum: Array<string>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.items.type: "string"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.items: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.maxItems?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.minItems?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.title?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.type: "array"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.default?: Array<string>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.description?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.items.anyOf: Array<closed object>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.items.anyOf[].const: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.items.anyOf[].title: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.items.anyOf[]: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.items: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.maxItems?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.minItems?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.title?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.type: "array"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.default?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.description?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.format?: "email" | "uri" | "date" | "date-time"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.maxLength?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.minLength?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.title?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.type: "string"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.default?: number
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.description?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.maximum?: number
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.minimum?: number
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.title?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.type: "number" | "integer"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|8.default?: boolean
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|8.description?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|8.title?: string
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|8.type: "boolean"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|8: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties: Record<string, closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.required?: Array<string>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.type: "object"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.expiresAt: number | "Infinity" | "-Infinity" | "NaN"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.requestId: string (pattern "^elc_[\\s\\S]+$")
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.status: "input-required"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.tool.accounts?.app: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.tool.accounts?.user?: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.tool.accounts?: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.tool.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.tool.app: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.tool.tool: string (minLength 1)
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2.tool: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.request|2: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1.status: "pending"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|1: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|2.status: "answered"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|2: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|3.status: "unavailable"
+GET /dashboard/api/scheduled-runs/:run/approval  200 application/json|3: closed object
+GET /dashboard/api/scheduled-runs/:run/approval  api middleware DashboardAccess
+GET /dashboard/api/scheduled-runs/:run/approval  api middleware executor/RequestRejection
+GET /dashboard/api/scheduled-runs/:run/approval  endpoint schedules.approval
+GET /dashboard/api/scheduled-runs/:run/approval  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+GET /dashboard/api/scheduled-runs/:run/approval  error 401: DashboardUnauthorized
+GET /dashboard/api/scheduled-runs/:run/approval  error 403: DashboardForbidden
+GET /dashboard/api/scheduled-runs/:run/approval  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+GET /dashboard/api/scheduled-runs/:run/approval  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+GET /dashboard/api/scheduled-runs/:run/approval  error 422: AccountSelectionInvalid
+GET /dashboard/api/scheduled-runs/:run/approval  error 500: CredentialsError | StorageError
+GET /dashboard/api/scheduled-runs/:run/approval  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /dashboard/api/scheduled-runs/:run/approval  error 503: AuthStorageError
+GET /dashboard/api/scheduled-runs/:run/approval  path run: string (minLength 1)
+GET /v1/apps/:app/schedules  200 Success
+GET /v1/apps/:app/schedules  200 application/json: Array<closed object>
+GET /v1/apps/:app/schedules  200 application/json[].accountRequired?: string (minLength 1)
+GET /v1/apps/:app/schedules  200 application/json[].activeRun: string (minLength 1) | null
+GET /v1/apps/:app/schedules  200 application/json[].actor: string (minLength 1) | null
+GET /v1/apps/:app/schedules  200 application/json[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/schedules  200 application/json[].app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/schedules  200 application/json[].approvalMode: "automatic" | "browser"
+GET /v1/apps/:app/schedules  200 application/json[].enabled: boolean
+GET /v1/apps/:app/schedules  200 application/json[].id: string (minLength 1)
+GET /v1/apps/:app/schedules  200 application/json[].name: string (minLength 1)
+GET /v1/apps/:app/schedules  200 application/json[].nextAt: string | null
+GET /v1/apps/:app/schedules  200 application/json[].owner: string (minLength 1)
+GET /v1/apps/:app/schedules  200 application/json[].reconnectAccount?: string (pattern "^acc_", minLength 3)
+GET /v1/apps/:app/schedules  200 application/json[].revision: string
+GET /v1/apps/:app/schedules  200 application/json[].timing: closed object | closed object
+GET /v1/apps/:app/schedules  200 application/json[].timing|1.kind: "interval"
+GET /v1/apps/:app/schedules  200 application/json[].timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /v1/apps/:app/schedules  200 application/json[].timing|1: closed object
+GET /v1/apps/:app/schedules  200 application/json[].timing|2.calendar.expression: string (minLength 1)
+GET /v1/apps/:app/schedules  200 application/json[].timing|2.calendar.timezone: string (minLength 1)
+GET /v1/apps/:app/schedules  200 application/json[].timing|2.calendar: closed object
+GET /v1/apps/:app/schedules  200 application/json[].timing|2.kind: "cron"
+GET /v1/apps/:app/schedules  200 application/json[].timing|2: closed object
+GET /v1/apps/:app/schedules  200 application/json[]: closed object
+GET /v1/apps/:app/schedules  api middleware executor/RequestRejection
+GET /v1/apps/:app/schedules  endpoint schedules.list
+GET /v1/apps/:app/schedules  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+GET /v1/apps/:app/schedules  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+GET /v1/apps/:app/schedules  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+GET /v1/apps/:app/schedules  error 422: AccountSelectionInvalid
+GET /v1/apps/:app/schedules  error 500: CredentialsError | StorageError
+GET /v1/apps/:app/schedules  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /v1/apps/:app/schedules  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/schedules  path app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/schedules  query owner?: string (minLength 1)
+GET /v1/apps/:app/schedules/:name/copy  200 Success
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.accountRequired?: string (minLength 1)
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.activeRun: string (minLength 1) | null
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.actor: string (minLength 1) | null
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.approvalMode: "automatic" | "browser"
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.enabled: boolean
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.id: string (minLength 1)
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.name: string (minLength 1)
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.nextAt: string | null
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.owner: string (minLength 1)
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.reconnectAccount?: string (pattern "^acc_", minLength 3)
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.revision: string
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.timing: closed object | closed object
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.timing|1.kind: "interval"
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.timing|1: closed object
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.timing|2.calendar.expression: string (minLength 1)
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.timing|2.calendar.timezone: string (minLength 1)
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.timing|2.calendar: closed object
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.timing|2.kind: "cron"
+GET /v1/apps/:app/schedules/:name/copy  200 application/json.timing|2: closed object
+GET /v1/apps/:app/schedules/:name/copy  200 application/json: closed object
+GET /v1/apps/:app/schedules/:name/copy  api middleware executor/RequestRejection
+GET /v1/apps/:app/schedules/:name/copy  endpoint schedules.copy
+GET /v1/apps/:app/schedules/:name/copy  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+GET /v1/apps/:app/schedules/:name/copy  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+GET /v1/apps/:app/schedules/:name/copy  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+GET /v1/apps/:app/schedules/:name/copy  error 422: AccountSelectionInvalid
+GET /v1/apps/:app/schedules/:name/copy  error 500: CredentialsError | StorageError
+GET /v1/apps/:app/schedules/:name/copy  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /v1/apps/:app/schedules/:name/copy  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/schedules/:name/copy  path app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/schedules/:name/copy  path name: string (minLength 1)
+GET /v1/apps/:app/schedules/:name/copy  query actor?: string (minLength 1)
+GET /v1/apps/:app/schedules/:name/copy  query owner?: string (minLength 1)
+GET /v1/apps/:app/schedules/definitions  200 Success
+GET /v1/apps/:app/schedules/definitions  200 application/json: Array<closed object>
+GET /v1/apps/:app/schedules/definitions  200 application/json[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/schedules/definitions  200 application/json[].app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/schedules/definitions  200 application/json[].input: unknown
+GET /v1/apps/:app/schedules/definitions  200 application/json[].name: string (minLength 1)
+GET /v1/apps/:app/schedules/definitions  200 application/json[].scope?: "app"
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings: closed object | null
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.accountRequired?: string (minLength 1)
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.activeRun: string (minLength 1) | null
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.actor: string (minLength 1) | null
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.approvalMode: "automatic" | "browser"
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.enabled: boolean
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.id: string (minLength 1)
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.name: string (minLength 1)
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.nextAt: string | null
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.owner: string (minLength 1)
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.reconnectAccount?: string (pattern "^acc_", minLength 3)
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.revision: string
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.timing: closed object | closed object
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|1.kind: "interval"
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|1: closed object
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|2.calendar.expression: string (minLength 1)
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|2.calendar.timezone: string (minLength 1)
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|2.calendar: closed object
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|2.kind: "cron"
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|2: closed object
+GET /v1/apps/:app/schedules/definitions  200 application/json[].settings|1: closed object
+GET /v1/apps/:app/schedules/definitions  200 application/json[].timing: closed object | closed object
+GET /v1/apps/:app/schedules/definitions  200 application/json[].timing|1.kind: "interval"
+GET /v1/apps/:app/schedules/definitions  200 application/json[].timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /v1/apps/:app/schedules/definitions  200 application/json[].timing|1: closed object
+GET /v1/apps/:app/schedules/definitions  200 application/json[].timing|2.calendar.expression: string (minLength 1)
+GET /v1/apps/:app/schedules/definitions  200 application/json[].timing|2.calendar.timezone: string (minLength 1)
+GET /v1/apps/:app/schedules/definitions  200 application/json[].timing|2.calendar: closed object
+GET /v1/apps/:app/schedules/definitions  200 application/json[].timing|2.kind: "cron"
+GET /v1/apps/:app/schedules/definitions  200 application/json[].timing|2: closed object
+GET /v1/apps/:app/schedules/definitions  200 application/json[].tool: string (minLength 1)
+GET /v1/apps/:app/schedules/definitions  200 application/json[]: closed object
+GET /v1/apps/:app/schedules/definitions  api middleware executor/RequestRejection
+GET /v1/apps/:app/schedules/definitions  endpoint schedules.definitions
+GET /v1/apps/:app/schedules/definitions  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+GET /v1/apps/:app/schedules/definitions  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+GET /v1/apps/:app/schedules/definitions  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+GET /v1/apps/:app/schedules/definitions  error 422: AccountSelectionInvalid
+GET /v1/apps/:app/schedules/definitions  error 500: CredentialsError | StorageError
+GET /v1/apps/:app/schedules/definitions  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /v1/apps/:app/schedules/definitions  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/schedules/definitions  path app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/schedules/definitions  query accounts?: string
+GET /v1/apps/:app/schedules/definitions  query actor?: string (minLength 1)
+GET /v1/apps/:app/schedules/definitions  query owner?: string (minLength 1)
+GET /v1/scheduled-runs  200 Success
+GET /v1/scheduled-runs  200 application/json: Array<closed object>
+GET /v1/scheduled-runs  200 application/json[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/scheduled-runs  200 application/json[].app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/scheduled-runs  200 application/json[].expiresAt: string | null
+GET /v1/scheduled-runs  200 application/json[].failure: string | null
+GET /v1/scheduled-runs  200 application/json[].finishedAt: string | null
+GET /v1/scheduled-runs  200 application/json[].id: string (minLength 1)
+GET /v1/scheduled-runs  200 application/json[].name: string
+GET /v1/scheduled-runs  200 application/json[].owner: string (minLength 1)
+GET /v1/scheduled-runs  200 application/json[].requestId: string (pattern "^apr_[\\s\\S]+$") | null
+GET /v1/scheduled-runs  200 application/json[].scheduleId: string (minLength 1)
+GET /v1/scheduled-runs  200 application/json[].scheduledAt: string
+GET /v1/scheduled-runs  200 application/json[].startedAt: string
+GET /v1/scheduled-runs  200 application/json[].status: "running" | "awaiting-approval" | "ready" | "succeeded" | "failed" | "denied" | "cancelled" | "expired" | "interrupted"
+GET /v1/scheduled-runs  200 application/json[]: closed object
+GET /v1/scheduled-runs  api middleware executor/RequestRejection
+GET /v1/scheduled-runs  endpoint schedules.runs
+GET /v1/scheduled-runs  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+GET /v1/scheduled-runs  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+GET /v1/scheduled-runs  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+GET /v1/scheduled-runs  error 422: AccountSelectionInvalid
+GET /v1/scheduled-runs  error 500: CredentialsError | StorageError
+GET /v1/scheduled-runs  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /v1/scheduled-runs  query app? description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/scheduled-runs  query app?: string (pattern "^app_[\\s\\S]+$")
+GET /v1/scheduled-runs  query owner?: string (minLength 1)
+GET /v1/scheduled-runs  query pending?: "true" | "false"
+GET /v1/scheduled-runs/:run/approval  200 Success
+GET /v1/scheduled-runs/:run/approval  200 application/json.expiresAt: number | "Infinity" | "-Infinity" | "NaN"
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.app.*: closed object | Array<closed object>
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.app.*|1.id: string (pattern "^acc_", minLength 3)
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.app.*|1.method: string
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.app.*|1.owner: string (minLength 1)
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.app.*|1.provider: string (pattern "^prv_[\\s\\S]+$")
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.app.*|1: closed object
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.app.*|2: Array<closed object>
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.app.*|2[].id: string (pattern "^acc_", minLength 3)
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.app.*|2[].method: string
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.app.*|2[].owner: string (minLength 1)
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.app.*|2[].provider: string (pattern "^prv_[\\s\\S]+$")
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.app.*|2[]: closed object
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.app: Record<string, closed object | Array<closed object>>
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.user?.*: closed object | Array<closed object>
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.user?.*|1.id: string (pattern "^acc_", minLength 3)
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.user?.*|1.method: string
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.user?.*|1.owner: string (minLength 1)
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.user?.*|1.provider: string (pattern "^prv_[\\s\\S]+$")
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.user?.*|1: closed object
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.user?.*|2: Array<closed object>
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.user?.*|2[].id: string (pattern "^acc_", minLength 3)
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.user?.*|2[].method: string
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.user?.*|2[].owner: string (minLength 1)
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.user?.*|2[].provider: string (pattern "^prv_[\\s\\S]+$")
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.user?.*|2[]: closed object
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts.user?: Record<string, closed object | Array<closed object>>
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.accounts: closed object
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.input: unknown
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.kind?: "query" | "mutation"
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.owner: string (minLength 1)
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.tool: string (minLength 1)
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/scheduled-runs/:run/approval  200 application/json.invocation: closed object
+GET /v1/scheduled-runs/:run/approval  200 application/json.run.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/scheduled-runs/:run/approval  200 application/json.run.app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/scheduled-runs/:run/approval  200 application/json.run.expiresAt: string | null
+GET /v1/scheduled-runs/:run/approval  200 application/json.run.failure: string | null
+GET /v1/scheduled-runs/:run/approval  200 application/json.run.finishedAt: string | null
+GET /v1/scheduled-runs/:run/approval  200 application/json.run.id: string (minLength 1)
+GET /v1/scheduled-runs/:run/approval  200 application/json.run.name: string
+GET /v1/scheduled-runs/:run/approval  200 application/json.run.owner: string (minLength 1)
+GET /v1/scheduled-runs/:run/approval  200 application/json.run.requestId: string (pattern "^apr_[\\s\\S]+$") | null
+GET /v1/scheduled-runs/:run/approval  200 application/json.run.scheduleId: string (minLength 1)
+GET /v1/scheduled-runs/:run/approval  200 application/json.run.scheduledAt: string
+GET /v1/scheduled-runs/:run/approval  200 application/json.run.startedAt: string
+GET /v1/scheduled-runs/:run/approval  200 application/json.run.status: "running" | "awaiting-approval" | "ready" | "succeeded" | "failed" | "denied" | "cancelled" | "expired" | "interrupted"
+GET /v1/scheduled-runs/:run/approval  200 application/json.run: closed object
+GET /v1/scheduled-runs/:run/approval  200 application/json: closed object
+GET /v1/scheduled-runs/:run/approval  api middleware executor/RequestRejection
+GET /v1/scheduled-runs/:run/approval  endpoint schedules.approval
+GET /v1/scheduled-runs/:run/approval  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+GET /v1/scheduled-runs/:run/approval  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+GET /v1/scheduled-runs/:run/approval  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+GET /v1/scheduled-runs/:run/approval  error 422: AccountSelectionInvalid
+GET /v1/scheduled-runs/:run/approval  error 500: CredentialsError | StorageError
+GET /v1/scheduled-runs/:run/approval  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /v1/scheduled-runs/:run/approval  path run: string (minLength 1)
+GET /v1/scheduled-runs/:run/approval  query owner?: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name  200 Success
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.accountRequired?: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.activeRun: string (minLength 1) | null
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.actor: string (minLength 1) | null
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.approvalMode: "automatic" | "browser"
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.enabled: boolean
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.id: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.name: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.nextAt: string | null
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.owner: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.reconnectAccount?: string (pattern "^acc_", minLength 3)
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.revision: string
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.timing: closed object | closed object
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.timing|1.kind: "interval"
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.timing|1: closed object
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.timing|2.calendar.expression: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.timing|2.calendar.timezone: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.timing|2.calendar: closed object
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.timing|2.kind: "cron"
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json.timing|2: closed object
+PATCH /dashboard/api/apps/:app/schedules/:name  200 application/json: closed object
+PATCH /dashboard/api/apps/:app/schedules/:name  api middleware DashboardAccess
+PATCH /dashboard/api/apps/:app/schedules/:name  api middleware executor/RequestRejection
+PATCH /dashboard/api/apps/:app/schedules/:name  body application/json.approvalMode?: "automatic" | "browser" | null
+PATCH /dashboard/api/apps/:app/schedules/:name  body application/json.enabled: boolean
+PATCH /dashboard/api/apps/:app/schedules/:name  body application/json.scope?: "app" | "user" | null
+PATCH /dashboard/api/apps/:app/schedules/:name  body application/json: closed object
+PATCH /dashboard/api/apps/:app/schedules/:name  endpoint schedules.configure
+PATCH /dashboard/api/apps/:app/schedules/:name  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+PATCH /dashboard/api/apps/:app/schedules/:name  error 401: DashboardUnauthorized
+PATCH /dashboard/api/apps/:app/schedules/:name  error 403: DashboardForbidden
+PATCH /dashboard/api/apps/:app/schedules/:name  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+PATCH /dashboard/api/apps/:app/schedules/:name  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+PATCH /dashboard/api/apps/:app/schedules/:name  error 422: AccountSelectionInvalid
+PATCH /dashboard/api/apps/:app/schedules/:name  error 500: CredentialsError | StorageError
+PATCH /dashboard/api/apps/:app/schedules/:name  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+PATCH /dashboard/api/apps/:app/schedules/:name  error 503: AuthStorageError
+PATCH /dashboard/api/apps/:app/schedules/:name  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PATCH /dashboard/api/apps/:app/schedules/:name  path app: string (pattern "^app_[\\s\\S]+$")
+PATCH /dashboard/api/apps/:app/schedules/:name  path name: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 Success
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.accountRequired?: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (minLength 1) | null
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.actor: string (minLength 1) | null
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.approvalMode: "automatic" | "browser"
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.enabled: boolean
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.name: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.nextAt: string | null
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.owner: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.reconnectAccount?: string (pattern "^acc_", minLength 3)
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.revision: string
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing: closed object | closed object
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1.kind: "interval"
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1: closed object
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar.expression: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar.timezone: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar: closed object
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.kind: "cron"
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2: closed object
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  200 application/json: closed object
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  api middleware DashboardAccess
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  api middleware executor/RequestRejection
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  body application/json.approvalMode?: "automatic" | "browser" | null
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  body application/json.enabled: boolean
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  body application/json: closed object
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  endpoint schedules.update
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 401: DashboardUnauthorized
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 403: DashboardForbidden
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 422: AccountSelectionInvalid
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 500: CredentialsError | StorageError
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  error 503: AuthStorageError
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  path app: string (pattern "^app_[\\s\\S]+$")
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  path copy: string (minLength 1)
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  path name: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name  200 Success
+PATCH /v1/apps/:app/schedules/:name  200 application/json.accountRequired?: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name  200 application/json.activeRun: string (minLength 1) | null
+PATCH /v1/apps/:app/schedules/:name  200 application/json.actor: string (minLength 1) | null
+PATCH /v1/apps/:app/schedules/:name  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PATCH /v1/apps/:app/schedules/:name  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+PATCH /v1/apps/:app/schedules/:name  200 application/json.approvalMode: "automatic" | "browser"
+PATCH /v1/apps/:app/schedules/:name  200 application/json.enabled: boolean
+PATCH /v1/apps/:app/schedules/:name  200 application/json.id: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name  200 application/json.name: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name  200 application/json.nextAt: string | null
+PATCH /v1/apps/:app/schedules/:name  200 application/json.owner: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name  200 application/json.reconnectAccount?: string (pattern "^acc_", minLength 3)
+PATCH /v1/apps/:app/schedules/:name  200 application/json.revision: string
+PATCH /v1/apps/:app/schedules/:name  200 application/json.timing: closed object | closed object
+PATCH /v1/apps/:app/schedules/:name  200 application/json.timing|1.kind: "interval"
+PATCH /v1/apps/:app/schedules/:name  200 application/json.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+PATCH /v1/apps/:app/schedules/:name  200 application/json.timing|1: closed object
+PATCH /v1/apps/:app/schedules/:name  200 application/json.timing|2.calendar.expression: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name  200 application/json.timing|2.calendar.timezone: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name  200 application/json.timing|2.calendar: closed object
+PATCH /v1/apps/:app/schedules/:name  200 application/json.timing|2.kind: "cron"
+PATCH /v1/apps/:app/schedules/:name  200 application/json.timing|2: closed object
+PATCH /v1/apps/:app/schedules/:name  200 application/json: closed object
+PATCH /v1/apps/:app/schedules/:name  api middleware executor/RequestRejection
+PATCH /v1/apps/:app/schedules/:name  body application/json.actor?: string (minLength 1) | null
+PATCH /v1/apps/:app/schedules/:name  body application/json.approvalMode?: "automatic" | "browser" | null
+PATCH /v1/apps/:app/schedules/:name  body application/json.enabled: boolean
+PATCH /v1/apps/:app/schedules/:name  body application/json.owner?: string (minLength 1) | null
+PATCH /v1/apps/:app/schedules/:name  body application/json: closed object
+PATCH /v1/apps/:app/schedules/:name  endpoint schedules.configure
+PATCH /v1/apps/:app/schedules/:name  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+PATCH /v1/apps/:app/schedules/:name  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+PATCH /v1/apps/:app/schedules/:name  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+PATCH /v1/apps/:app/schedules/:name  error 422: AccountSelectionInvalid
+PATCH /v1/apps/:app/schedules/:name  error 500: CredentialsError | StorageError
+PATCH /v1/apps/:app/schedules/:name  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+PATCH /v1/apps/:app/schedules/:name  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PATCH /v1/apps/:app/schedules/:name  path app: string (pattern "^app_[\\s\\S]+$")
+PATCH /v1/apps/:app/schedules/:name  path name: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 Success
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.accountRequired?: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (minLength 1) | null
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.actor: string (minLength 1) | null
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.approvalMode: "automatic" | "browser"
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.enabled: boolean
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.name: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.nextAt: string | null
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.owner: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.reconnectAccount?: string (pattern "^acc_", minLength 3)
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.revision: string
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing: closed object | closed object
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1.kind: "interval"
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1: closed object
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar.expression: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar.timezone: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar: closed object
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.kind: "cron"
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2: closed object
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  200 application/json: closed object
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  api middleware executor/RequestRejection
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  body application/json.approvalMode?: "automatic" | "browser" | null
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  body application/json.enabled: boolean
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  body application/json.owner?: string (minLength 1) | null
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  body application/json: closed object
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  endpoint schedules.update
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  error 422: AccountSelectionInvalid
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  error 500: CredentialsError | StorageError
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  path app: string (pattern "^app_[\\s\\S]+$")
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  path copy: string (minLength 1)
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  path name: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 Success
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.accountRequired?: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.activeRun: string (minLength 1) | null
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.actor: string (minLength 1) | null
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.approvalMode: "automatic" | "browser"
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.enabled: boolean
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.id: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.name: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.nextAt: string | null
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.owner: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.reconnectAccount?: string (pattern "^acc_", minLength 3)
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.revision: string
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing: closed object | closed object
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|1.kind: "interval"
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|1: closed object
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|2.calendar.expression: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|2.calendar.timezone: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|2.calendar: closed object
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|2.kind: "cron"
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|2: closed object
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  200 application/json: closed object
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  api middleware DashboardAccess
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  api middleware executor/RequestRejection
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  endpoint schedules.runCopy
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  error 401: DashboardUnauthorized
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  error 403: DashboardForbidden
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  error 422: AccountSelectionInvalid
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  error 500: CredentialsError | StorageError
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  error 503: AuthStorageError
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  path app: string (pattern "^app_[\\s\\S]+$")
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  path copy: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  path name: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/run  200 Success
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.accountRequired?: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.activeRun: string (minLength 1) | null
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.actor: string (minLength 1) | null
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.approvalMode: "automatic" | "browser"
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.enabled: boolean
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.id: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.name: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.nextAt: string | null
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.owner: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.reconnectAccount?: string (pattern "^acc_", minLength 3)
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.revision: string
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.timing: closed object | closed object
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.timing|1.kind: "interval"
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.timing|1: closed object
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.timing|2.calendar.expression: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.timing|2.calendar.timezone: string (minLength 1)
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.timing|2.calendar: closed object
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.timing|2.kind: "cron"
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json.timing|2: closed object
+POST /dashboard/api/apps/:app/schedules/:name/run  200 application/json: closed object
+POST /dashboard/api/apps/:app/schedules/:name/run  api middleware DashboardAccess
+POST /dashboard/api/apps/:app/schedules/:name/run  api middleware executor/RequestRejection
+POST /dashboard/api/apps/:app/schedules/:name/run  endpoint schedules.runNow
+POST /dashboard/api/apps/:app/schedules/:name/run  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+POST /dashboard/api/apps/:app/schedules/:name/run  error 401: DashboardUnauthorized
+POST /dashboard/api/apps/:app/schedules/:name/run  error 403: DashboardForbidden
+POST /dashboard/api/apps/:app/schedules/:name/run  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+POST /dashboard/api/apps/:app/schedules/:name/run  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+POST /dashboard/api/apps/:app/schedules/:name/run  error 422: AccountSelectionInvalid
+POST /dashboard/api/apps/:app/schedules/:name/run  error 500: CredentialsError | StorageError
+POST /dashboard/api/apps/:app/schedules/:name/run  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+POST /dashboard/api/apps/:app/schedules/:name/run  error 503: AuthStorageError
+POST /dashboard/api/apps/:app/schedules/:name/run  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /dashboard/api/apps/:app/schedules/:name/run  path app: string (pattern "^app_[\\s\\S]+$")
+POST /dashboard/api/apps/:app/schedules/:name/run  path name: string (minLength 1)
+POST /dashboard/api/scheduled-runs/:run/approval  200 Success
+POST /dashboard/api/scheduled-runs/:run/approval  200 application/json.status: "answered" | "unavailable"
+POST /dashboard/api/scheduled-runs/:run/approval  200 application/json: closed object
+POST /dashboard/api/scheduled-runs/:run/approval  api middleware DashboardAccess
+POST /dashboard/api/scheduled-runs/:run/approval  api middleware executor/RequestRejection
+POST /dashboard/api/scheduled-runs/:run/approval  body application/json.response: closed object | closed object
+POST /dashboard/api/scheduled-runs/:run/approval  body application/json.response|1._meta?: object | null
+POST /dashboard/api/scheduled-runs/:run/approval  body application/json.response|1.action: "accept"
+POST /dashboard/api/scheduled-runs/:run/approval  body application/json.response|1.content?: Record<string, string | number | boolean | Array<string>>
+POST /dashboard/api/scheduled-runs/:run/approval  body application/json.response|1: closed object
+POST /dashboard/api/scheduled-runs/:run/approval  body application/json.response|2._meta?: object | null
+POST /dashboard/api/scheduled-runs/:run/approval  body application/json.response|2.action: "cancel" | "decline"
+POST /dashboard/api/scheduled-runs/:run/approval  body application/json.response|2: closed object
+POST /dashboard/api/scheduled-runs/:run/approval  body application/json: closed object
+POST /dashboard/api/scheduled-runs/:run/approval  endpoint schedules.answer
+POST /dashboard/api/scheduled-runs/:run/approval  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+POST /dashboard/api/scheduled-runs/:run/approval  error 401: DashboardUnauthorized
+POST /dashboard/api/scheduled-runs/:run/approval  error 403: DashboardForbidden
+POST /dashboard/api/scheduled-runs/:run/approval  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+POST /dashboard/api/scheduled-runs/:run/approval  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+POST /dashboard/api/scheduled-runs/:run/approval  error 422: AccountSelectionInvalid
+POST /dashboard/api/scheduled-runs/:run/approval  error 500: CredentialsError | StorageError
+POST /dashboard/api/scheduled-runs/:run/approval  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+POST /dashboard/api/scheduled-runs/:run/approval  error 503: AuthStorageError
+POST /dashboard/api/scheduled-runs/:run/approval  path run: string (minLength 1)
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 Success
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.accountRequired?: string (minLength 1)
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.activeRun: string (minLength 1) | null
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.actor: string (minLength 1) | null
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.approvalMode: "automatic" | "browser"
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.enabled: boolean
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.id: string (minLength 1)
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.name: string (minLength 1)
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.nextAt: string | null
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.owner: string (minLength 1)
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.reconnectAccount?: string (pattern "^acc_", minLength 3)
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.revision: string
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing: closed object | closed object
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|1.kind: "interval"
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|1: closed object
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|2.calendar.expression: string (minLength 1)
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|2.calendar.timezone: string (minLength 1)
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|2.calendar: closed object
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|2.kind: "cron"
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|2: closed object
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  200 application/json: closed object
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  api middleware executor/RequestRejection
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  body application/json.owner?: string (minLength 1) | null
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  body application/json: closed object
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  endpoint schedules.runNow
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  error 422: AccountSelectionInvalid
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  error 500: CredentialsError | StorageError
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  path app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  path copy: string (minLength 1)
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  path name: string (minLength 1)
+POST /v1/scheduled-runs/:run/approval  200 Success
+POST /v1/scheduled-runs/:run/approval  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/scheduled-runs/:run/approval  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/scheduled-runs/:run/approval  200 application/json.expiresAt: string | null
+POST /v1/scheduled-runs/:run/approval  200 application/json.failure: string | null
+POST /v1/scheduled-runs/:run/approval  200 application/json.finishedAt: string | null
+POST /v1/scheduled-runs/:run/approval  200 application/json.id: string (minLength 1)
+POST /v1/scheduled-runs/:run/approval  200 application/json.name: string
+POST /v1/scheduled-runs/:run/approval  200 application/json.owner: string (minLength 1)
+POST /v1/scheduled-runs/:run/approval  200 application/json.requestId: string (pattern "^apr_[\\s\\S]+$") | null
+POST /v1/scheduled-runs/:run/approval  200 application/json.scheduleId: string (minLength 1)
+POST /v1/scheduled-runs/:run/approval  200 application/json.scheduledAt: string
+POST /v1/scheduled-runs/:run/approval  200 application/json.startedAt: string
+POST /v1/scheduled-runs/:run/approval  200 application/json.status: "running" | "awaiting-approval" | "ready" | "succeeded" | "failed" | "denied" | "cancelled" | "expired" | "interrupted"
+POST /v1/scheduled-runs/:run/approval  200 application/json: closed object
+POST /v1/scheduled-runs/:run/approval  api middleware executor/RequestRejection
+POST /v1/scheduled-runs/:run/approval  body application/json.action: "accept" | "decline"
+POST /v1/scheduled-runs/:run/approval  body application/json.owner?: string (minLength 1) | null
+POST /v1/scheduled-runs/:run/approval  body application/json: closed object
+POST /v1/scheduled-runs/:run/approval  endpoint schedules.answer
+POST /v1/scheduled-runs/:run/approval  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+POST /v1/scheduled-runs/:run/approval  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+POST /v1/scheduled-runs/:run/approval  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+POST /v1/scheduled-runs/:run/approval  error 422: AccountSelectionInvalid
+POST /v1/scheduled-runs/:run/approval  error 500: CredentialsError | StorageError
+POST /v1/scheduled-runs/:run/approval  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+POST /v1/scheduled-runs/:run/approval  path run: string (minLength 1)

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/account-middleware-through-helper off, lint passes code it exists to refuse: a bare account middleware skips requireAccount's check of the account path parameter."
+}

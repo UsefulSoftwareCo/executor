@@ -1,0 +1,74 @@
+$ executor login
+stdout:
+  Connected to http://<loopback> as @<team-slug>: every app, approvals in automatic mode.
+stderr:
+  
+  To sign in, open http://<loopback>/device?user_code=<user-code>
+  and check that it shows the code <user-code>
+  
+  Waiting for approval...
+exit 0
+
+$ executor apps history --app <id:1>
+stdout:
+  [
+    {
+      "commit": "<id:2>",
+      "author": "Executor",
+      "message": "Create app",
+      "timestamp": "<time>"
+    }
+  ]
+exit 0
+
+$ executor apps publish --app <id:1> --commit <id:2>
+stdout:
+  {
+    "error": {
+      "code": "RegistryError",
+      "status": 400,
+      "message": "The app's package.json needs a valid package name in the publisher's scope and valid metadata.",
+      "details": {
+        "reason": "invalid-manifest"
+      }
+    }
+  }
+stderr:
+  Error: The app's package.json needs a valid package name in the publisher's scope and valid metadata.
+  Code: RegistryError (HTTP 400)
+exit 1
+
+$ executor apps history --app <id:3>
+stdout:
+  [
+    {
+      "commit": "<id:4>",
+      "author": "Executor",
+      "message": "Create app",
+      "timestamp": "<time>"
+    }
+  ]
+exit 0
+
+$ executor apps publish --app <id:3> --commit <id:4>
+stdout:
+  {
+    "error": {
+      "code": "RegistryError",
+      "status": 400,
+      "message": "This package name is not in the publisher's current scope.",
+      "details": {
+        "reason": "forbidden"
+      }
+    }
+  }
+stderr:
+  Error: This package name is not in the publisher's current scope.
+  Code: RegistryError (HTTP 400)
+exit 1
+
+$ executor apps published
+stdout:
+  []
+exit 0
+

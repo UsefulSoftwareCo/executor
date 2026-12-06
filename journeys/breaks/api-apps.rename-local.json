@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Renaming stores the new slug but keeps the old name, so the rename answers with the new name and reading the app back shows the old one."
+}

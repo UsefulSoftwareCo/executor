@@ -1,0 +1,1244 @@
+# The 8 typed endpoints of the accountConnections API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /v1/account-connections/:connection  200 Success
+GET /v1/account-connections/:connection  200 application/json.createdAt: string
+GET /v1/account-connections/:connection  200 application/json.expiresAt: string
+GET /v1/account-connections/:connection  200 application/json.id: string (pattern "^con_[\\s\\S]+$")
+GET /v1/account-connections/:connection  200 application/json.owner: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*: closed object | closed object | closed object | closed object | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.fields: object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.guide?: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.label: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.plain?: Array<string (minLength 1)>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.raw?: Array<string (minLength 1)>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?: Array<closed object | closed object>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]: closed object | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|1.in: "header"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]: string | closed object | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3.base64[]: string | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|1: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|2.in: "query"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|2.name: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]: string | closed object | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3.base64[]: string | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.request?[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1.type: "secrets"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|1: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.authorizationParams?: Record<string, string>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.authorizationServerMetadataUrl?: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.authorizationUrl?: schema
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.clientGuide?: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.discover: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.grant?: "authorization_code"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.plain?: Array<string (minLength 1)>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.raw?: Array<string (minLength 1)>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?: Array<closed object | closed object>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]: closed object | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|1.in: "header"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]: string | closed object | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3.base64[]: string | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|1: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|2.in: "query"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|2.name: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]: string | closed object | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3.base64[]: string | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.request?[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.resource?: string | null
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.response: object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.revocationUrl?: schema
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.scopeSeparator?: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.scopes?: Array<string>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.tokenRequestFormat?: "form" | "json"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.tokenResponse?.path: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.tokenResponse?: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.tokenUrl?: schema
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2.type: "oauth2"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.authorizationParams?: Record<string, string>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.authorizationServerMetadataUrl?: schema
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.authorizationUrl: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.clientGuide?: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.discover?: schema
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.grant?: "authorization_code"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.issuer?: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.pkce?: false
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.plain?: Array<string (minLength 1)>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.raw?: Array<string (minLength 1)>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?: Array<closed object | closed object>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]: closed object | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|1.in: "header"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]: string | closed object | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3.base64[]: string | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|1: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|2.in: "query"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|2.name: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]: string | closed object | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3.base64[]: string | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.request?[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.resource?: string | null
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.response: object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.revocationUrl?: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.scopeSeparator?: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.scopes: Array<string>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.tokenRequestFormat?: "form" | "json"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.tokenResponse?.path: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.tokenResponse?: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.tokenUrl: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3.type: "oauth2"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|3: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.authorizationServerMetadataUrl?: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.authorizationUrl?: schema
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.clientGuide?: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.discover: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.grant: "client_credentials"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.plain?: Array<string (minLength 1)>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.raw?: Array<string (minLength 1)>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?: Array<closed object | closed object>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]: closed object | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|1.in: "header"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]: string | closed object | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3.base64[]: string | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|1: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|2.in: "query"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|2.name: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]: string | closed object | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3.base64[]: string | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.request?[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.resource?: string | null
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.response: object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.revocationUrl?: schema
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.scopeSeparator?: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.scopes?: Array<string>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.tokenRequestFormat?: "form" | "json"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.tokenUrl?: schema
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4.type: "oauth2"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|4: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.authorizationServerMetadataUrl?: schema
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.authorizationUrl?: schema
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.clientGuide?: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.discover?: schema
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.grant: "client_credentials"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.plain?: Array<string (minLength 1)>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.raw?: Array<string (minLength 1)>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?: Array<closed object | closed object>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]: closed object | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|1.in: "header"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]: string | closed object | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3.base64[]: string | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|1: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|2.in: "query"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|2.name: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]: string | closed object | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3.base64[]: string | closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.request?[]|2: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.resource?: string | null
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.response: object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.revocationUrl?: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.scopeSeparator?: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.scopes: Array<string>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.tokenRequestFormat?: "form" | "json"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.tokenUrl: string
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5.type: "oauth2"
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth.*|5: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.hosts?: Array<string | string>
+GET /v1/account-connections/:connection  200 application/json.provider.definition.name: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.provider.definition: closed object
+GET /v1/account-connections/:connection  200 application/json.provider.id: string (pattern "^prv_[\\s\\S]+$")
+GET /v1/account-connections/:connection  200 application/json.provider: closed object
+GET /v1/account-connections/:connection  200 application/json.reconnectAccount: closed object | null
+GET /v1/account-connections/:connection  200 application/json.reconnectAccount|1.createdAt: string
+GET /v1/account-connections/:connection  200 application/json.reconnectAccount|1.description: string | null
+GET /v1/account-connections/:connection  200 application/json.reconnectAccount|1.id: string (pattern "^acc_", minLength 3)
+GET /v1/account-connections/:connection  200 application/json.reconnectAccount|1.label: string
+GET /v1/account-connections/:connection  200 application/json.reconnectAccount|1.method: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.reconnectAccount|1.owner: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.reconnectAccount|1.provider: string (pattern "^prv_[\\s\\S]+$")
+GET /v1/account-connections/:connection  200 application/json.reconnectAccount|1: closed object
+GET /v1/account-connections/:connection  200 application/json.state: closed object | closed object | closed object
+GET /v1/account-connections/:connection  200 application/json.state|1.failure?: closed object | null
+GET /v1/account-connections/:connection  200 application/json.state|1.failure?|1.at: string
+GET /v1/account-connections/:connection  200 application/json.state|1.failure?|1.error: OAuthSetupFailedEncoded | OAuthCompletionFailedEncoded | AccountConnectionRefusedEncoded | AccountConnectionTargetChangedEncoded | AccountCheckRefusedEncoded
+GET /v1/account-connections/:connection  200 application/json.state|1.failure?|1: closed object
+GET /v1/account-connections/:connection  200 application/json.state|1.status: "pending" | "expired"
+GET /v1/account-connections/:connection  200 application/json.state|1: closed object
+GET /v1/account-connections/:connection  200 application/json.state|2.status: "cancelled"
+GET /v1/account-connections/:connection  200 application/json.state|2: closed object
+GET /v1/account-connections/:connection  200 application/json.state|3.account.createdAt: string
+GET /v1/account-connections/:connection  200 application/json.state|3.account.description: string | null
+GET /v1/account-connections/:connection  200 application/json.state|3.account.id: string (pattern "^acc_", minLength 3)
+GET /v1/account-connections/:connection  200 application/json.state|3.account.label: string
+GET /v1/account-connections/:connection  200 application/json.state|3.account.method: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.state|3.account.owner: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.state|3.account.provider: string (pattern "^prv_[\\s\\S]+$")
+GET /v1/account-connections/:connection  200 application/json.state|3.account: closed object
+GET /v1/account-connections/:connection  200 application/json.state|3.check?.kind: "rate_limited" | "unavailable" | "rejected" | "unverified"
+GET /v1/account-connections/:connection  200 application/json.state|3.check?.message: string
+GET /v1/account-connections/:connection  200 application/json.state|3.check?: closed object
+GET /v1/account-connections/:connection  200 application/json.state|3.status: "completed"
+GET /v1/account-connections/:connection  200 application/json.state|3: closed object
+GET /v1/account-connections/:connection  200 application/json.target.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/account-connections/:connection  200 application/json.target.app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/account-connections/:connection  200 application/json.target.format?: "new"
+GET /v1/account-connections/:connection  200 application/json.target.name: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.target.requirement: string (minLength 1)
+GET /v1/account-connections/:connection  200 application/json.target: closed object
+GET /v1/account-connections/:connection  200 application/json: closed object
+GET /v1/account-connections/:connection  api middleware executor/RequestRejection
+GET /v1/account-connections/:connection  description: Check a connection request: pending, completed with account metadata, cancelled or expired. A pending or expired request whose latest OAuth sign-in failed has state.failure: the error the user saw, with its reason, cause (stage and HTTP status) and serviceError (the service's own error and description, or the bounded text of another error body). A rate_limited failure has retryAfter when the service said when to try again. A sign-in the product refused for the creator's current access records AccountConnectionRefused, and one whose app requirement changed, including its scope, records AccountConnectionTargetChanged; both need a new sign-in. Credentials are never returned. Do not busy-poll; check after the user finishes. Completed requests have already linked the account to the named app. A pending request whose app no longer requires its provider fails with AccountConnectionTargetChanged; request a new connection.
+GET /v1/account-connections/:connection  endpoint accountConnections.get
+GET /v1/account-connections/:connection  error 400: RequestInvalid
+GET /v1/account-connections/:connection  error 404: AccountConnectionNotFound | AccountNotFound | ProviderNotFound
+GET /v1/account-connections/:connection  error 409: AccountConnectionTargetChanged
+GET /v1/account-connections/:connection  error 500: StorageError
+GET /v1/account-connections/:connection  path connection: string (pattern "^con_[\\s\\S]+$")
+GET /v1/account-connections/:connection  query owner?: string (minLength 1)
+POST /v1/account-connections  200 Success
+POST /v1/account-connections  200 application/json.createdAt: string
+POST /v1/account-connections  200 application/json.expiresAt: string
+POST /v1/account-connections  200 application/json.id: string (pattern "^con_[\\s\\S]+$")
+POST /v1/account-connections  200 application/json.owner: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*: closed object | closed object | closed object | closed object | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.fields: object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.guide?: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.label: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.plain?: Array<string (minLength 1)>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.raw?: Array<string (minLength 1)>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?: Array<closed object | closed object>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]: closed object | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|1.in: "header"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]: string | closed object | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3.base64[]: string | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|1: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|2.in: "query"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|2.name: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]: string | closed object | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3.base64[]: string | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.request?[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1.type: "secrets"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|1: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.authorizationParams?: Record<string, string>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.authorizationServerMetadataUrl?: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.authorizationUrl?: schema
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.clientGuide?: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.discover: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.grant?: "authorization_code"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.plain?: Array<string (minLength 1)>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.raw?: Array<string (minLength 1)>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?: Array<closed object | closed object>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]: closed object | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|1.in: "header"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]: string | closed object | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3.base64[]: string | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|1: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|2.in: "query"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|2.name: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]: string | closed object | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3.base64[]: string | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.request?[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.resource?: string | null
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.response: object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.revocationUrl?: schema
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.scopeSeparator?: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.scopes?: Array<string>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.tokenRequestFormat?: "form" | "json"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.tokenResponse?.path: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.tokenResponse?: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.tokenUrl?: schema
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2.type: "oauth2"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.authorizationParams?: Record<string, string>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.authorizationServerMetadataUrl?: schema
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.authorizationUrl: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.clientGuide?: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.discover?: schema
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.grant?: "authorization_code"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.issuer?: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.pkce?: false
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.plain?: Array<string (minLength 1)>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.raw?: Array<string (minLength 1)>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?: Array<closed object | closed object>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]: closed object | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|1.in: "header"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]: string | closed object | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3.base64[]: string | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|1: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|2.in: "query"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|2.name: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]: string | closed object | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3.base64[]: string | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.request?[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.resource?: string | null
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.response: object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.revocationUrl?: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.scopeSeparator?: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.scopes: Array<string>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.tokenRequestFormat?: "form" | "json"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.tokenResponse?.path: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.tokenResponse?: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.tokenUrl: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3.type: "oauth2"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|3: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.authorizationServerMetadataUrl?: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.authorizationUrl?: schema
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.clientGuide?: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.discover: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.grant: "client_credentials"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.plain?: Array<string (minLength 1)>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.raw?: Array<string (minLength 1)>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?: Array<closed object | closed object>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]: closed object | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|1.in: "header"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]: string | closed object | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3.base64[]: string | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|1: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|2.in: "query"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|2.name: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]: string | closed object | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3.base64[]: string | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.request?[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.resource?: string | null
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.response: object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.revocationUrl?: schema
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.scopeSeparator?: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.scopes?: Array<string>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.tokenRequestFormat?: "form" | "json"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.tokenUrl?: schema
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4.type: "oauth2"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|4: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.authorizationServerMetadataUrl?: schema
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.authorizationUrl?: schema
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.clientGuide?: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.discover?: schema
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.grant: "client_credentials"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.plain?: Array<string (minLength 1)>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.raw?: Array<string (minLength 1)>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?: Array<closed object | closed object>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]: closed object | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|1.in: "header"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]: string | closed object | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3.base64[]: string | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|1: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|2.in: "query"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|2.name: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]: string | closed object | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3.base64[]: string | closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.request?[]|2: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.resource?: string | null
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.response: object
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.revocationUrl?: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.scopeSeparator?: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.scopes: Array<string>
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.tokenRequestFormat?: "form" | "json"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.tokenUrl: string
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5.type: "oauth2"
+POST /v1/account-connections  200 application/json.provider.definition.auth.*|5: closed object
+POST /v1/account-connections  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+POST /v1/account-connections  200 application/json.provider.definition.hosts?: Array<string | string>
+POST /v1/account-connections  200 application/json.provider.definition.name: string (minLength 1)
+POST /v1/account-connections  200 application/json.provider.definition: closed object
+POST /v1/account-connections  200 application/json.provider.id: string (pattern "^prv_[\\s\\S]+$")
+POST /v1/account-connections  200 application/json.provider: closed object
+POST /v1/account-connections  200 application/json.reconnectAccount: closed object | null
+POST /v1/account-connections  200 application/json.reconnectAccount|1.createdAt: string
+POST /v1/account-connections  200 application/json.reconnectAccount|1.description: string | null
+POST /v1/account-connections  200 application/json.reconnectAccount|1.id: string (pattern "^acc_", minLength 3)
+POST /v1/account-connections  200 application/json.reconnectAccount|1.label: string
+POST /v1/account-connections  200 application/json.reconnectAccount|1.method: string (minLength 1)
+POST /v1/account-connections  200 application/json.reconnectAccount|1.owner: string (minLength 1)
+POST /v1/account-connections  200 application/json.reconnectAccount|1.provider: string (pattern "^prv_[\\s\\S]+$")
+POST /v1/account-connections  200 application/json.reconnectAccount|1: closed object
+POST /v1/account-connections  200 application/json.state: closed object | closed object | closed object
+POST /v1/account-connections  200 application/json.state|1.failure?: closed object | null
+POST /v1/account-connections  200 application/json.state|1.failure?|1.at: string
+POST /v1/account-connections  200 application/json.state|1.failure?|1.error: OAuthSetupFailedEncoded | OAuthCompletionFailedEncoded | AccountConnectionRefusedEncoded | AccountConnectionTargetChangedEncoded | AccountCheckRefusedEncoded
+POST /v1/account-connections  200 application/json.state|1.failure?|1: closed object
+POST /v1/account-connections  200 application/json.state|1.status: "pending" | "expired"
+POST /v1/account-connections  200 application/json.state|1: closed object
+POST /v1/account-connections  200 application/json.state|2.status: "cancelled"
+POST /v1/account-connections  200 application/json.state|2: closed object
+POST /v1/account-connections  200 application/json.state|3.account.createdAt: string
+POST /v1/account-connections  200 application/json.state|3.account.description: string | null
+POST /v1/account-connections  200 application/json.state|3.account.id: string (pattern "^acc_", minLength 3)
+POST /v1/account-connections  200 application/json.state|3.account.label: string
+POST /v1/account-connections  200 application/json.state|3.account.method: string (minLength 1)
+POST /v1/account-connections  200 application/json.state|3.account.owner: string (minLength 1)
+POST /v1/account-connections  200 application/json.state|3.account.provider: string (pattern "^prv_[\\s\\S]+$")
+POST /v1/account-connections  200 application/json.state|3.account: closed object
+POST /v1/account-connections  200 application/json.state|3.check?.kind: "rate_limited" | "unavailable" | "rejected" | "unverified"
+POST /v1/account-connections  200 application/json.state|3.check?.message: string
+POST /v1/account-connections  200 application/json.state|3.check?: closed object
+POST /v1/account-connections  200 application/json.state|3.status: "completed"
+POST /v1/account-connections  200 application/json.state|3: closed object
+POST /v1/account-connections  200 application/json.target.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/account-connections  200 application/json.target.app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/account-connections  200 application/json.target.format?: "new"
+POST /v1/account-connections  200 application/json.target.name: string (minLength 1)
+POST /v1/account-connections  200 application/json.target.requirement: string (minLength 1)
+POST /v1/account-connections  200 application/json.target: closed object
+POST /v1/account-connections  200 application/json: closed object
+POST /v1/account-connections  api middleware executor/RequestRejection
+POST /v1/account-connections  body application/json.account?: string (pattern "^acc_", minLength 3) | null
+POST /v1/account-connections  body application/json.owner: string (minLength 1)
+POST /v1/account-connections  body application/json.target.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/account-connections  body application/json.target.app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/account-connections  body application/json.target.requirement: string (minLength 1)
+POST /v1/account-connections  body application/json.target.scope?: "app" | "user" | null
+POST /v1/account-connections  body application/json.target: closed object
+POST /v1/account-connections  body application/json: closed object
+POST /v1/account-connections  endpoint accountConnections.create
+POST /v1/account-connections  error 400: RequestInvalid
+POST /v1/account-connections  error 404: AccountConnectionNotFound | AccountNotFound | AppNotFound | ProviderNotFound
+POST /v1/account-connections  error 409: AccountConnectionTargetChanged
+POST /v1/account-connections  error 422: AccountSelectionInvalid
+POST /v1/account-connections  error 500: StorageError
+POST /v1/account-connections/:connection/cancel  200 Success
+POST /v1/account-connections/:connection/cancel  200 application/json.createdAt: string
+POST /v1/account-connections/:connection/cancel  200 application/json.expiresAt: string
+POST /v1/account-connections/:connection/cancel  200 application/json.id: string (pattern "^con_[\\s\\S]+$")
+POST /v1/account-connections/:connection/cancel  200 application/json.owner: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*: closed object | closed object | closed object | closed object | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.fields: object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.guide?: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.label: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.plain?: Array<string (minLength 1)>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.raw?: Array<string (minLength 1)>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?: Array<closed object | closed object>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]: closed object | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|1.in: "header"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]: string | closed object | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|1: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|2.in: "query"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|2.name: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]: string | closed object | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.request?[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1.type: "secrets"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|1: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.authorizationParams?: Record<string, string>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.authorizationServerMetadataUrl?: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.authorizationUrl?: schema
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.clientGuide?: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.discover: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.grant?: "authorization_code"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.plain?: Array<string (minLength 1)>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.raw?: Array<string (minLength 1)>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?: Array<closed object | closed object>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]: closed object | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|1.in: "header"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]: string | closed object | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|1: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|2.in: "query"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|2.name: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]: string | closed object | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.request?[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.resource?: string | null
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.response: object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.revocationUrl?: schema
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.scopeSeparator?: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.scopes?: Array<string>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.tokenRequestFormat?: "form" | "json"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.tokenResponse?.path: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.tokenResponse?: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.tokenUrl?: schema
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2.type: "oauth2"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.authorizationParams?: Record<string, string>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.authorizationServerMetadataUrl?: schema
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.authorizationUrl: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.clientGuide?: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.discover?: schema
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.grant?: "authorization_code"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.issuer?: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.pkce?: false
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.plain?: Array<string (minLength 1)>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.raw?: Array<string (minLength 1)>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?: Array<closed object | closed object>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]: closed object | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|1.in: "header"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]: string | closed object | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|1: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|2.in: "query"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|2.name: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]: string | closed object | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.request?[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.resource?: string | null
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.response: object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.revocationUrl?: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.scopeSeparator?: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.scopes: Array<string>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.tokenRequestFormat?: "form" | "json"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.tokenResponse?.path: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.tokenResponse?: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.tokenUrl: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3.type: "oauth2"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|3: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.authorizationServerMetadataUrl?: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.authorizationUrl?: schema
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.clientGuide?: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.discover: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.grant: "client_credentials"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.plain?: Array<string (minLength 1)>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.raw?: Array<string (minLength 1)>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?: Array<closed object | closed object>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]: closed object | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|1.in: "header"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]: string | closed object | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|1: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|2.in: "query"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|2.name: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]: string | closed object | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.request?[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.resource?: string | null
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.response: object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.revocationUrl?: schema
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.scopeSeparator?: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.scopes?: Array<string>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.tokenRequestFormat?: "form" | "json"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.tokenUrl?: schema
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4.type: "oauth2"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|4: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.authorizationServerMetadataUrl?: schema
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.authorizationUrl?: schema
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.clientGuide?: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.discover?: schema
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.grant: "client_credentials"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.plain?: Array<string (minLength 1)>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.raw?: Array<string (minLength 1)>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?: Array<closed object | closed object>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]: closed object | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|1.in: "header"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]: string | closed object | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|1: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|2.in: "query"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|2.name: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]: string | closed object | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.request?[]|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.resource?: string | null
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.response: object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.revocationUrl?: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.scopeSeparator?: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.scopes: Array<string>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.tokenRequestFormat?: "form" | "json"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.tokenUrl: string
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5.type: "oauth2"
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth.*|5: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.hosts?: Array<string | string>
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition.name: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.definition: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.provider.id: string (pattern "^prv_[\\s\\S]+$")
+POST /v1/account-connections/:connection/cancel  200 application/json.provider: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.reconnectAccount: closed object | null
+POST /v1/account-connections/:connection/cancel  200 application/json.reconnectAccount|1.createdAt: string
+POST /v1/account-connections/:connection/cancel  200 application/json.reconnectAccount|1.description: string | null
+POST /v1/account-connections/:connection/cancel  200 application/json.reconnectAccount|1.id: string (pattern "^acc_", minLength 3)
+POST /v1/account-connections/:connection/cancel  200 application/json.reconnectAccount|1.label: string
+POST /v1/account-connections/:connection/cancel  200 application/json.reconnectAccount|1.method: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.reconnectAccount|1.owner: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.reconnectAccount|1.provider: string (pattern "^prv_[\\s\\S]+$")
+POST /v1/account-connections/:connection/cancel  200 application/json.reconnectAccount|1: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.state: closed object | closed object | closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.state|1.failure?: closed object | null
+POST /v1/account-connections/:connection/cancel  200 application/json.state|1.failure?|1.at: string
+POST /v1/account-connections/:connection/cancel  200 application/json.state|1.failure?|1.error: OAuthSetupFailedEncoded | OAuthCompletionFailedEncoded | AccountConnectionRefusedEncoded | AccountConnectionTargetChangedEncoded | AccountCheckRefusedEncoded
+POST /v1/account-connections/:connection/cancel  200 application/json.state|1.failure?|1: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.state|1.status: "pending" | "expired"
+POST /v1/account-connections/:connection/cancel  200 application/json.state|1: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.state|2.status: "cancelled"
+POST /v1/account-connections/:connection/cancel  200 application/json.state|2: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.state|3.account.createdAt: string
+POST /v1/account-connections/:connection/cancel  200 application/json.state|3.account.description: string | null
+POST /v1/account-connections/:connection/cancel  200 application/json.state|3.account.id: string (pattern "^acc_", minLength 3)
+POST /v1/account-connections/:connection/cancel  200 application/json.state|3.account.label: string
+POST /v1/account-connections/:connection/cancel  200 application/json.state|3.account.method: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.state|3.account.owner: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.state|3.account.provider: string (pattern "^prv_[\\s\\S]+$")
+POST /v1/account-connections/:connection/cancel  200 application/json.state|3.account: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.state|3.check?.kind: "rate_limited" | "unavailable" | "rejected" | "unverified"
+POST /v1/account-connections/:connection/cancel  200 application/json.state|3.check?.message: string
+POST /v1/account-connections/:connection/cancel  200 application/json.state|3.check?: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.state|3.status: "completed"
+POST /v1/account-connections/:connection/cancel  200 application/json.state|3: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json.target.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/account-connections/:connection/cancel  200 application/json.target.app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/account-connections/:connection/cancel  200 application/json.target.format?: "new"
+POST /v1/account-connections/:connection/cancel  200 application/json.target.name: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.target.requirement: string (minLength 1)
+POST /v1/account-connections/:connection/cancel  200 application/json.target: closed object
+POST /v1/account-connections/:connection/cancel  200 application/json: closed object
+POST /v1/account-connections/:connection/cancel  api middleware executor/RequestRejection
+POST /v1/account-connections/:connection/cancel  description: Cancel a pending connection request without changing saved accounts.
+POST /v1/account-connections/:connection/cancel  endpoint accountConnections.cancel
+POST /v1/account-connections/:connection/cancel  error 400: RequestInvalid
+POST /v1/account-connections/:connection/cancel  error 404: AccountConnectionNotFound | AccountNotFound | ProviderNotFound
+POST /v1/account-connections/:connection/cancel  error 500: StorageError
+POST /v1/account-connections/:connection/cancel  path connection: string (pattern "^con_[\\s\\S]+$")
+POST /v1/account-connections/:connection/cancel  query owner?: string (minLength 1)
+POST /v1/account-connections/oauth/complete  200 Success
+POST /v1/account-connections/oauth/complete  200 application/json.createdAt: string
+POST /v1/account-connections/oauth/complete  200 application/json.description: string | null
+POST /v1/account-connections/oauth/complete  200 application/json.id: string (pattern "^acc_", minLength 3)
+POST /v1/account-connections/oauth/complete  200 application/json.label: string
+POST /v1/account-connections/oauth/complete  200 application/json.method: string (minLength 1)
+POST /v1/account-connections/oauth/complete  200 application/json.owner: string (minLength 1)
+POST /v1/account-connections/oauth/complete  200 application/json.provider: string (pattern "^prv_[\\s\\S]+$")
+POST /v1/account-connections/oauth/complete  200 application/json: closed object
+POST /v1/account-connections/oauth/complete  api middleware executor/RequestRejection
+POST /v1/account-connections/oauth/complete  body application/json.callbackUrl: string
+POST /v1/account-connections/oauth/complete  body application/json.connection: string (pattern "^con_[\\s\\S]+$")
+POST /v1/account-connections/oauth/complete  body application/json.owner?: string (minLength 1) | null
+POST /v1/account-connections/oauth/complete  body application/json: closed object
+POST /v1/account-connections/oauth/complete  endpoint accountConnections.completeOAuth
+POST /v1/account-connections/oauth/complete  error 400: OAuthCompletionFailed | RequestInvalid
+POST /v1/account-connections/oauth/complete  error 403: AccountConnectionRefused
+POST /v1/account-connections/oauth/complete  error 404: AccountConnectionNotFound | AccountNotFound | ProviderNotFound
+POST /v1/account-connections/oauth/complete  error 409: AccountConnectionClosed | AccountConnectionTargetChanged
+POST /v1/account-connections/oauth/complete  error 422: AccountCheckRefused
+POST /v1/account-connections/oauth/complete  error 500: CredentialsError | StorageError
+POST /v1/account-connections/oauth/find  200 Success
+POST /v1/account-connections/oauth/find  200 application/json.createdAt: string
+POST /v1/account-connections/oauth/find  200 application/json.expiresAt: string
+POST /v1/account-connections/oauth/find  200 application/json.id: string (pattern "^con_[\\s\\S]+$")
+POST /v1/account-connections/oauth/find  200 application/json.owner: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*: closed object | closed object | closed object | closed object | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.fields: object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.guide?: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.label: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.plain?: Array<string (minLength 1)>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.raw?: Array<string (minLength 1)>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?: Array<closed object | closed object>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]: closed object | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|1.in: "header"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]: string | closed object | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|1.value[]|3: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|1: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|2.in: "query"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|2.name: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]: string | closed object | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|2.value[]|3: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.request?[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1.type: "secrets"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|1: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.authorizationParams?: Record<string, string>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.authorizationServerMetadataUrl?: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.authorizationUrl?: schema
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.clientGuide?: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.discover: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.grant?: "authorization_code"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.plain?: Array<string (minLength 1)>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.raw?: Array<string (minLength 1)>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?: Array<closed object | closed object>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]: closed object | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|1.in: "header"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]: string | closed object | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|1.value[]|3: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|1: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|2.in: "query"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|2.name: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]: string | closed object | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|2.value[]|3: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.request?[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.resource?: string | null
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.response: object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.revocationUrl?: schema
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.scopeSeparator?: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.scopes?: Array<string>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.tokenRequestFormat?: "form" | "json"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.tokenResponse?.path: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.tokenResponse?: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.tokenUrl?: schema
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2.type: "oauth2"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.authorizationParams?: Record<string, string>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.authorizationServerMetadataUrl?: schema
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.authorizationUrl: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.clientGuide?: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.discover?: schema
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.grant?: "authorization_code"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.issuer?: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.pkce?: false
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.plain?: Array<string (minLength 1)>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.raw?: Array<string (minLength 1)>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?: Array<closed object | closed object>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]: closed object | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|1.in: "header"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]: string | closed object | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|1.value[]|3: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|1: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|2.in: "query"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|2.name: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]: string | closed object | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|2.value[]|3: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.request?[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.resource?: string | null
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.response: object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.revocationUrl?: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.scopeSeparator?: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.scopes: Array<string>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.tokenRequestFormat?: "form" | "json"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.tokenResponse?.path: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.tokenResponse?: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.tokenUrl: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3.type: "oauth2"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|3: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.authorizationServerMetadataUrl?: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.authorizationUrl?: schema
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.clientGuide?: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.discover: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.grant: "client_credentials"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.plain?: Array<string (minLength 1)>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.raw?: Array<string (minLength 1)>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?: Array<closed object | closed object>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]: closed object | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|1.in: "header"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]: string | closed object | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|1.value[]|3: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|1: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|2.in: "query"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|2.name: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]: string | closed object | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|2.value[]|3: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.request?[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.resource?: string | null
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.response: object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.revocationUrl?: schema
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.scopeSeparator?: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.scopes?: Array<string>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.tokenRequestFormat?: "form" | "json"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.tokenUrl?: schema
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4.type: "oauth2"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|4: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.authorizationServerMetadataUrl?: schema
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.authorizationUrl?: schema
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.clientGuide?: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.discover?: schema
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.grant: "client_credentials"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.plain?: Array<string (minLength 1)>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.raw?: Array<string (minLength 1)>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?: Array<closed object | closed object>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]: closed object | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|1.in: "header"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]: string | closed object | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|1.value[]|3: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|1: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|2.in: "query"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|2.name: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]: string | closed object | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3.base64[]: string | closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3.base64[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|2.value[]|3: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.request?[]|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.resource?: string | null
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.response: object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.revocationUrl?: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.scopeSeparator?: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.scopes: Array<string>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.tokenRequestFormat?: "form" | "json"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.tokenUrl: string
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5.type: "oauth2"
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth.*|5: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.hosts?: Array<string | string>
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition.name: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.provider.definition: closed object
+POST /v1/account-connections/oauth/find  200 application/json.provider.id: string (pattern "^prv_[\\s\\S]+$")
+POST /v1/account-connections/oauth/find  200 application/json.provider: closed object
+POST /v1/account-connections/oauth/find  200 application/json.reconnectAccount: closed object | null
+POST /v1/account-connections/oauth/find  200 application/json.reconnectAccount|1.createdAt: string
+POST /v1/account-connections/oauth/find  200 application/json.reconnectAccount|1.description: string | null
+POST /v1/account-connections/oauth/find  200 application/json.reconnectAccount|1.id: string (pattern "^acc_", minLength 3)
+POST /v1/account-connections/oauth/find  200 application/json.reconnectAccount|1.label: string
+POST /v1/account-connections/oauth/find  200 application/json.reconnectAccount|1.method: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.reconnectAccount|1.owner: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.reconnectAccount|1.provider: string (pattern "^prv_[\\s\\S]+$")
+POST /v1/account-connections/oauth/find  200 application/json.reconnectAccount|1: closed object
+POST /v1/account-connections/oauth/find  200 application/json.redirectUri: string
+POST /v1/account-connections/oauth/find  200 application/json.state: closed object | closed object | closed object
+POST /v1/account-connections/oauth/find  200 application/json.state|1.failure?: closed object | null
+POST /v1/account-connections/oauth/find  200 application/json.state|1.failure?|1.at: string
+POST /v1/account-connections/oauth/find  200 application/json.state|1.failure?|1.error: OAuthSetupFailedEncoded | OAuthCompletionFailedEncoded | AccountConnectionRefusedEncoded | AccountConnectionTargetChangedEncoded | AccountCheckRefusedEncoded
+POST /v1/account-connections/oauth/find  200 application/json.state|1.failure?|1: closed object
+POST /v1/account-connections/oauth/find  200 application/json.state|1.status: "pending" | "expired"
+POST /v1/account-connections/oauth/find  200 application/json.state|1: closed object
+POST /v1/account-connections/oauth/find  200 application/json.state|2.status: "cancelled"
+POST /v1/account-connections/oauth/find  200 application/json.state|2: closed object
+POST /v1/account-connections/oauth/find  200 application/json.state|3.account.createdAt: string
+POST /v1/account-connections/oauth/find  200 application/json.state|3.account.description: string | null
+POST /v1/account-connections/oauth/find  200 application/json.state|3.account.id: string (pattern "^acc_", minLength 3)
+POST /v1/account-connections/oauth/find  200 application/json.state|3.account.label: string
+POST /v1/account-connections/oauth/find  200 application/json.state|3.account.method: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.state|3.account.owner: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.state|3.account.provider: string (pattern "^prv_[\\s\\S]+$")
+POST /v1/account-connections/oauth/find  200 application/json.state|3.account: closed object
+POST /v1/account-connections/oauth/find  200 application/json.state|3.check?.kind: "rate_limited" | "unavailable" | "rejected" | "unverified"
+POST /v1/account-connections/oauth/find  200 application/json.state|3.check?.message: string
+POST /v1/account-connections/oauth/find  200 application/json.state|3.check?: closed object
+POST /v1/account-connections/oauth/find  200 application/json.state|3.status: "completed"
+POST /v1/account-connections/oauth/find  200 application/json.state|3: closed object
+POST /v1/account-connections/oauth/find  200 application/json.target.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/account-connections/oauth/find  200 application/json.target.app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/account-connections/oauth/find  200 application/json.target.format?: "new"
+POST /v1/account-connections/oauth/find  200 application/json.target.name: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.target.requirement: string (minLength 1)
+POST /v1/account-connections/oauth/find  200 application/json.target: closed object
+POST /v1/account-connections/oauth/find  200 application/json: closed object
+POST /v1/account-connections/oauth/find  api middleware executor/RequestRejection
+POST /v1/account-connections/oauth/find  body application/json.callbackUrl: string
+POST /v1/account-connections/oauth/find  body application/json.owner?: string (minLength 1) | null
+POST /v1/account-connections/oauth/find  body application/json: closed object
+POST /v1/account-connections/oauth/find  description: Find the connection whose pending OAuth sign-in issued the callback's state, for example when the provider's link opened in another browser tab. Hosts must authorize the returned owner and connection before completing it.
+POST /v1/account-connections/oauth/find  endpoint accountConnections.findOAuth
+POST /v1/account-connections/oauth/find  error 400: OAuthCompletionFailed | RequestInvalid
+POST /v1/account-connections/oauth/find  error 404: AccountConnectionNotFound | AccountNotFound | ProviderNotFound
+POST /v1/account-connections/oauth/find  error 409: AccountConnectionTargetChanged
+POST /v1/account-connections/oauth/find  error 500: CredentialsError | StorageError
+POST /v1/account-connections/oauth/setup  200 Success
+POST /v1/account-connections/oauth/setup  200 application/json: closed object | closed object
+POST /v1/account-connections/oauth/setup  200 application/json|1.chooseAgain?: true
+POST /v1/account-connections/oauth/setup  200 application/json|1.firstParty?.label: string (minLength 1)
+POST /v1/account-connections/oauth/setup  200 application/json|1.firstParty?: closed object
+POST /v1/account-connections/oauth/setup  200 application/json|1.grant: "authorization_code"
+POST /v1/account-connections/oauth/setup  200 application/json|1.issuer: string
+POST /v1/account-connections/oauth/setup  200 application/json|1.mode: "automatic" | "client-required"
+POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?.client: string (minLength 1)
+POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead: Array<closed object>
+POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead[].scope: string
+POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead[].scopes: [string, ...string] (minItems 1)
+POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?.instead[]: closed object
+POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?.scopes: [string, ...string] (minItems 1)
+POST /v1/account-connections/oauth/setup  200 application/json|1.operatorScopeRefusal?: closed object
+POST /v1/account-connections/oauth/setup  200 application/json|1.resource: closed object | closed object
+POST /v1/account-connections/oauth/setup  200 application/json|1.resource|1.source: "declared" | "metadata" | "operator"
+POST /v1/account-connections/oauth/setup  200 application/json|1.resource|1.value: string
+POST /v1/account-connections/oauth/setup  200 application/json|1.resource|1: closed object
+POST /v1/account-connections/oauth/setup  200 application/json|1.resource|2.source: "declared" | "operator" | "inferred_scope_audience" | "none"
+POST /v1/account-connections/oauth/setup  200 application/json|1.resource|2.value: null
+POST /v1/account-connections/oauth/setup  200 application/json|1.resource|2: closed object
+POST /v1/account-connections/oauth/setup  200 application/json|1.scopes: Array<string>
+POST /v1/account-connections/oauth/setup  200 application/json|1.tokenEndpointAuthMethod?: "none" | "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw" | null
+POST /v1/account-connections/oauth/setup  200 application/json|1.userScopes?: Array<string> | null
+POST /v1/account-connections/oauth/setup  200 application/json|1: closed object
+POST /v1/account-connections/oauth/setup  200 application/json|2.firstParty?.label: string (minLength 1)
+POST /v1/account-connections/oauth/setup  200 application/json|2.firstParty?: closed object
+POST /v1/account-connections/oauth/setup  200 application/json|2.grant: "client_credentials"
+POST /v1/account-connections/oauth/setup  200 application/json|2.mode: "automatic" | "client-required"
+POST /v1/account-connections/oauth/setup  200 application/json|2.operatorScopeRefusal?.client: string (minLength 1)
+POST /v1/account-connections/oauth/setup  200 application/json|2.operatorScopeRefusal?.instead: Array<closed object>
+POST /v1/account-connections/oauth/setup  200 application/json|2.operatorScopeRefusal?.instead[].scope: string
+POST /v1/account-connections/oauth/setup  200 application/json|2.operatorScopeRefusal?.instead[].scopes: [string, ...string] (minItems 1)
+POST /v1/account-connections/oauth/setup  200 application/json|2.operatorScopeRefusal?.instead[]: closed object
+POST /v1/account-connections/oauth/setup  200 application/json|2.operatorScopeRefusal?.scopes: [string, ...string] (minItems 1)
+POST /v1/account-connections/oauth/setup  200 application/json|2.operatorScopeRefusal?: closed object
+POST /v1/account-connections/oauth/setup  200 application/json|2.resource: closed object | closed object
+POST /v1/account-connections/oauth/setup  200 application/json|2.resource|1.source: "declared" | "metadata" | "operator"
+POST /v1/account-connections/oauth/setup  200 application/json|2.resource|1.value: string
+POST /v1/account-connections/oauth/setup  200 application/json|2.resource|1: closed object
+POST /v1/account-connections/oauth/setup  200 application/json|2.resource|2.source: "declared" | "operator" | "inferred_scope_audience" | "none"
+POST /v1/account-connections/oauth/setup  200 application/json|2.resource|2.value: null
+POST /v1/account-connections/oauth/setup  200 application/json|2.resource|2: closed object
+POST /v1/account-connections/oauth/setup  200 application/json|2.scopes: Array<string>
+POST /v1/account-connections/oauth/setup  200 application/json|2.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+POST /v1/account-connections/oauth/setup  200 application/json|2: closed object
+POST /v1/account-connections/oauth/setup  api middleware executor/RequestRejection
+POST /v1/account-connections/oauth/setup  body application/json.method: string (minLength 1)
+POST /v1/account-connections/oauth/setup  body application/json.owner: string (minLength 1)
+POST /v1/account-connections/oauth/setup  body application/json.provider: string (pattern "^prv_[\\s\\S]+$")
+POST /v1/account-connections/oauth/setup  body application/json.redirectUri?: string | null
+POST /v1/account-connections/oauth/setup  body application/json: closed object
+POST /v1/account-connections/oauth/setup  description: Inspect a sign-in method's grant, scopes and whether a client can be created automatically, without registering a client, creating a connection, or starting authorization. Stored clients are listed by oauthClients.list. Hosts must authorize access to the owner and provider.
+POST /v1/account-connections/oauth/setup  endpoint accountConnections.oauthSetup
+POST /v1/account-connections/oauth/setup  error 400: RequestInvalid
+POST /v1/account-connections/oauth/setup  error 404: ProviderNotFound
+POST /v1/account-connections/oauth/setup  error 422: AuthMethodInvalid | OAuthSetupFailed
+POST /v1/account-connections/oauth/setup  error 500: CredentialsError | StorageError
+POST /v1/account-connections/oauth/start  200 Success
+POST /v1/account-connections/oauth/start  200 application/json: closed object | closed object
+POST /v1/account-connections/oauth/start  200 application/json|1.authorizationUrl: string
+POST /v1/account-connections/oauth/start  200 application/json|1.expiresAt: string
+POST /v1/account-connections/oauth/start  200 application/json|1.oauthClient?: string (minLength 1) | null
+POST /v1/account-connections/oauth/start  200 application/json|1.ownClientUnavailable?: "registration_refused" | "limit_reached"
+POST /v1/account-connections/oauth/start  200 application/json|1.redirectUri: string
+POST /v1/account-connections/oauth/start  200 application/json|1.status: "redirect"
+POST /v1/account-connections/oauth/start  200 application/json|1: closed object
+POST /v1/account-connections/oauth/start  200 application/json|2.account.createdAt: string
+POST /v1/account-connections/oauth/start  200 application/json|2.account.description: string | null
+POST /v1/account-connections/oauth/start  200 application/json|2.account.id: string (pattern "^acc_", minLength 3)
+POST /v1/account-connections/oauth/start  200 application/json|2.account.label: string
+POST /v1/account-connections/oauth/start  200 application/json|2.account.method: string (minLength 1)
+POST /v1/account-connections/oauth/start  200 application/json|2.account.owner: string (minLength 1)
+POST /v1/account-connections/oauth/start  200 application/json|2.account.provider: string (pattern "^prv_[\\s\\S]+$")
+POST /v1/account-connections/oauth/start  200 application/json|2.account: closed object
+POST /v1/account-connections/oauth/start  200 application/json|2.status: "completed"
+POST /v1/account-connections/oauth/start  200 application/json|2: closed object
+POST /v1/account-connections/oauth/start  api middleware executor/RequestRejection
+POST /v1/account-connections/oauth/start  body application/json.chooseAgain?: true | null
+POST /v1/account-connections/oauth/start  body application/json.client?: closed object | closed object | closed object | null
+POST /v1/account-connections/oauth/start  body application/json.client?|1.id: string (minLength 1)
+POST /v1/account-connections/oauth/start  body application/json.client?|1: closed object
+POST /v1/account-connections/oauth/start  body application/json.client?|2.automatic: true
+POST /v1/account-connections/oauth/start  body application/json.client?|2: closed object
+POST /v1/account-connections/oauth/start  body application/json.client?|3.clientId: string (minLength 1)
+POST /v1/account-connections/oauth/start  body application/json.client?|3.clientSecret?: string (minLength 1) | null
+POST /v1/account-connections/oauth/start  body application/json.client?|3.save?: boolean | null
+POST /v1/account-connections/oauth/start  body application/json.client?|3: closed object
+POST /v1/account-connections/oauth/start  body application/json.connection: string (pattern "^con_[\\s\\S]+$")
+POST /v1/account-connections/oauth/start  body application/json.label?: string (minLength 1) | null
+POST /v1/account-connections/oauth/start  body application/json.method: string (minLength 1)
+POST /v1/account-connections/oauth/start  body application/json.owner?: string (minLength 1) | null
+POST /v1/account-connections/oauth/start  body application/json.redirectUri?: string | null
+POST /v1/account-connections/oauth/start  body application/json: closed object
+POST /v1/account-connections/oauth/start  endpoint accountConnections.startOAuth
+POST /v1/account-connections/oauth/start  error 400: RequestInvalid
+POST /v1/account-connections/oauth/start  error 403: AccountConnectionRefused
+POST /v1/account-connections/oauth/start  error 404: AccountConnectionNotFound | AccountNotFound | OAuthClientNotFound | ProviderNotFound
+POST /v1/account-connections/oauth/start  error 409: AccountConnectionClosed | AccountConnectionTargetChanged | OAuthClientUnavailable
+POST /v1/account-connections/oauth/start  error 422: AccountCheckRefused | AuthMethodInvalid | OAuthSetupFailed
+POST /v1/account-connections/oauth/start  error 500: CredentialsError | StorageError
+POST /v1/account-connections/submit  200 Success
+POST /v1/account-connections/submit  200 application/json.createdAt: string
+POST /v1/account-connections/submit  200 application/json.description: string | null
+POST /v1/account-connections/submit  200 application/json.id: string (pattern "^acc_", minLength 3)
+POST /v1/account-connections/submit  200 application/json.label: string
+POST /v1/account-connections/submit  200 application/json.method: string (minLength 1)
+POST /v1/account-connections/submit  200 application/json.owner: string (minLength 1)
+POST /v1/account-connections/submit  200 application/json.provider: string (pattern "^prv_[\\s\\S]+$")
+POST /v1/account-connections/submit  200 application/json: closed object
+POST /v1/account-connections/submit  api middleware executor/RequestRejection
+POST /v1/account-connections/submit  body application/json.connection: string (pattern "^con_[\\s\\S]+$")
+POST /v1/account-connections/submit  body application/json.fields: object
+POST /v1/account-connections/submit  body application/json.label?: string (minLength 1) | null
+POST /v1/account-connections/submit  body application/json.method: string (minLength 1)
+POST /v1/account-connections/submit  body application/json.owner?: string (minLength 1) | null
+POST /v1/account-connections/submit  body application/json: closed object
+POST /v1/account-connections/submit  endpoint accountConnections.submit
+POST /v1/account-connections/submit  error 400: RequestInvalid
+POST /v1/account-connections/submit  error 403: AccountConnectionRefused
+POST /v1/account-connections/submit  error 404: AccountConnectionNotFound | AccountNotFound | ProviderNotFound
+POST /v1/account-connections/submit  error 409: AccountConnectionClosed | AccountConnectionTargetChanged
+POST /v1/account-connections/submit  error 422: AccountCheckRefused | AccountFieldsInvalid | AuthMethodInvalid
+POST /v1/account-connections/submit  error 500: CredentialsError | StorageError

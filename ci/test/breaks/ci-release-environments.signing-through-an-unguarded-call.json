@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If reusable workflows are not followed, the candidate's macOS job names signing through the pipeline with no split check, and creates an empty environment."
+}

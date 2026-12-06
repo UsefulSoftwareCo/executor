@@ -9,6 +9,7 @@ import { useEffect, useRef, useState } from "react";
 import type { MutationProps } from "../../contracts/dashboard.ts";
 import { Button } from "../components/button.tsx";
 import { Input } from "../components/input.tsx";
+import { useSettled } from "../hooks/settle.ts";
 
 export function CustomAppForm<E>({
   mutation,
@@ -18,7 +19,7 @@ export function CustomAppForm<E>({
   readonly onInstalled: (app: DeployedApp) => void | Promise<void>;
 }) {
   const result = useAtomValue(mutation);
-  const add = useAtomSet(mutation, { mode: "promiseExit" });
+  const add = useSettled(useAtomSet(mutation, { mode: "promiseExit" }));
   const [name, setName] = useState("");
   const [url, setUrl] = useState("");
   const [pending, setPending] = useState(false);

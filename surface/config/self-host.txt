@@ -1,0 +1,54 @@
+# Environment and configuration keys the self-host reads while it boots and serves the HTTP probes.
+# Recorded by the ConfigProvider and a process.env proxy installed before any product module loads.
+# Keys read only on other code paths (other commands, later requests) are not listed;
+# process.env reads made by dependencies are left out.
+ALCHEMY_WORKERD_V8_FLAGS  read from process.env by packages/sdk/src/implementation/workerd-apps.ts
+BETTER_AUTH_SECRET  read through Effect Config
+BETTER_AUTH_URL  read through Effect Config
+DO_NOT_TRACK  read through Effect Config
+EXECUTOR_ANALYTICS_SECRET  read through Effect Config
+EXECUTOR_APPS_ALLOW_PRIVATE_FETCH  read through Effect Config
+EXECUTOR_APPS_PLATFORM  read through Effect Config
+EXECUTOR_APP_UI_BASE_URL  read through Effect Config
+EXECUTOR_APP_WORKERS  read through Effect Config
+EXECUTOR_APP_WORKER_IDLE_SECONDS  read through Effect Config
+EXECUTOR_BUILD_VERSION  read through Effect Config
+EXECUTOR_CATALOG_COPY_REBUILD  read through Effect Config
+EXECUTOR_CATALOG_URL  read through Effect Config
+EXECUTOR_DATA_DIR  read through Effect Config
+EXECUTOR_DATA_STEPS  read through Effect Config
+EXECUTOR_DISABLE_ANALYTICS  read through Effect Config
+EXECUTOR_ENCRYPTION_KEY  read through Effect Config
+EXECUTOR_ENVIRONMENT  read through Effect Config
+EXECUTOR_EVALUATION_MEMORY_MB  read through Effect Config
+EXECUTOR_INSTALL_ID  read through Effect Config
+EXECUTOR_MCP_CLIENTS  read through Effect Config
+EXECUTOR_MCP_CLIENTS_PER_USER  read through Effect Config
+EXECUTOR_MCP_TIMEOUT_MS  read through Effect Config
+EXECUTOR_NPM_REGISTRY  read through Effect Config
+EXECUTOR_OAUTH_CALLBACK_URL  read through Effect Config
+EXECUTOR_OAUTH_CLIENT_METADATA_URL  read through Effect Config
+EXECUTOR_OAUTH_GITHUB_CLIENT_ID  read through Effect Config
+EXECUTOR_OAUTH_GITHUB_CLIENT_SECRET  read through Effect Config
+EXECUTOR_OAUTH_GOOGLE_CLIENT_ID  read through Effect Config
+EXECUTOR_OAUTH_GOOGLE_CLIENT_SECRET  read through Effect Config
+EXECUTOR_OAUTH_SLACK_CLIENT_ID  read through Effect Config
+EXECUTOR_OAUTH_SLACK_CLIENT_SECRET  read through Effect Config
+EXECUTOR_POSTHOG_HOST  read through Effect Config
+EXECUTOR_POSTHOG_PUBLIC_KEY  read through Effect Config
+EXECUTOR_REGISTRY_URL  read through Effect Config
+EXECUTOR_SCHEDULE_CONCURRENCY  read through Effect Config
+EXECUTOR_TEST_EVENT_RETENTION_MS  read through Effect Config
+EXECUTOR_TEST_OAUTH_CLIENT_DEFINITIONS  read through Effect Config
+EXECUTOR_TOOL_LISTING_FRESH_SECONDS  read through Effect Config
+EXECUTOR_TOOL_LISTING_LOAD_SECONDS  read through Effect Config
+EXECUTOR_TOOL_LISTING_MAX_AGE_SECONDS  read through Effect Config
+EXECUTOR_TOOL_LISTING_RENEW_SECONDS  read through Effect Config
+EXECUTOR_URL_ALLOW_HTTP_ORIGINS  read through Effect Config
+EXECUTOR_URL_ALLOW_LOOPBACK_HTTP  read through Effect Config
+EXECUTOR_WORKER_BUNDLE  read through Effect Config
+HOST  read through Effect Config
+NODE_ENV  read through Effect Config
+PORT  read through Effect Config
+RAILWAY_PUBLIC_DOMAIN  read through Effect Config
+SSO_DISCOVERY_URL  read through Effect Config

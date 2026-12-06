@@ -1,7 +1,8 @@
+import { isDeployed, activeId } from "@executor-js/sdk";
 import { use, useContext, useState } from "react";
 import { RegistryContext, useAtomSet, useAtomMount } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
-import { Effect, Option } from "effect";
+import { Option } from "effect";
 import { useQuery } from "@executor-js/ui/dashboard/context";
 import { appAccessAtom } from "../../contracts/resource-access.ts";
 import type { Provider, AccountRequirement, AccountScope, App } from "@executor-js/sdk";
@@ -35,6 +36,7 @@ import {
 } from "../../contracts/accounts.ts";
 import type { HostedError } from "../../contracts/errors.ts";
 import { HostedAccountDialog } from "./account-actions.tsx";
+import { runSettled, useSettled } from "@executor-js/ui/hooks/settle";
 
 export const methodsOf = (requirement: AccountRequirement) =>
   Object.entries(requirement.definition.auth).sort(
@@ -59,14 +61,12 @@ export function AppAccounts({
   const { organization } = useOrganizationRoute();
   const { data } = useQuery(appAccessAtom({ organization, app: app.id }));
   const canUse = Option.isSome(data) && data.value.canUse;
-  const deployed = app.activeVersion !== null;
+  const deployed = isDeployed(app);
   const registry = useContext(RegistryContext);
   const revalidate = (account: AccountSummary["id"]) => {
     const check = checkAppAccountAtom({ organization, app: app.id, account });
     registry.set(check, undefined);
-    return Effect.runPromiseExit(
-      AtomRegistry.getResult(registry, check, { suspendOnWaiting: true }),
-    );
+    return runSettled(AtomRegistry.getResult(registry, check, { suspendOnWaiting: true }));
   };
   const unused = useUnusedAccountPrompt({
     usage: accountUsageAtom(organization),
@@ -91,7 +91,7 @@ export function AppAccounts({
   const target = (scope: AccountScope) => ({
     organization,
     app: app.id,
-    version: app.activeVersion,
+    version: activeId(app),
     scope,
   });
   const editing = (scope: AccountScope): LinkEditing<HostedError> => ({
@@ -307,7 +307,7 @@ function AppConnectionFields({
     appConnectionAtoms({
       organization,
       app,
-      version: current.activeVersion,
+      version: activeId(current),
       scope,
       requirement: slot,
       provider: form.provider.id,
@@ -315,8 +315,8 @@ function AppConnectionFields({
     }),
   );
   useAtomMount(atoms.request);
-  const submit = useAtomSet(atoms.submit, { mode: "promiseExit" });
-  const start = useAtomSet(atoms.startOAuth, { mode: "promiseExit" });
+  const submit = useSettled(useAtomSet(atoms.submit, { mode: "promiseExit" }));
+  const start = useSettled(useAtomSet(atoms.startOAuth, { mode: "promiseExit" }));
   return (
     <HostedAccountForm<HostedOAuthSignIn & { readonly connection: AccountConnectionId }>
       provider={form.provider}

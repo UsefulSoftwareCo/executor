@@ -1,0 +1,4 @@
+{
+  "fails": "discarded",
+  "why": "Discard restores the instructions but leaves the edited description."
+}

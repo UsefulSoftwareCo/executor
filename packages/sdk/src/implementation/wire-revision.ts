@@ -173,4 +173,8 @@ export const registryForRevision = (
           selectedName(registry, input.name).pipe(
             Effect.flatMap((name) => registry.file({ ...input, name })),
           ),
+        icon: (input) =>
+          selectedName(registry, input.name).pipe(
+            Effect.flatMap((name) => registry.icon({ ...input, name })),
+          ),
       };

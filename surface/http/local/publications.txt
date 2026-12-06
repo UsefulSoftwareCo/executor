@@ -1,0 +1,115 @@
+# The 5 typed endpoints of the publications API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /v1/publications  200 Success
+GET /v1/publications  200 application/json: Array<closed object>
+GET /v1/publications  200 application/json[].commit: string (pattern "^[a-f0-9]{40}$")
+GET /v1/publications  200 application/json[].description: string
+GET /v1/publications  200 application/json[].name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+GET /v1/publications  200 application/json[].publishedAt: string
+GET /v1/publications  200 application/json[].title?: string (minLength 1, maxLength 120) | null
+GET /v1/publications  200 application/json[]: closed object
+GET /v1/publications  api middleware executor/RequestRejection
+GET /v1/publications  description: Current listings published by this owner.
+GET /v1/publications  endpoint publications.owned
+GET /v1/publications  error 400: RegistryError | RequestInvalid
+GET /v1/publications  query owner: string (minLength 1)
+GET /v1/publications/status  200 Success
+GET /v1/publications/status  200 application/json.origin: string
+GET /v1/publications/status  200 application/json.publishing: boolean
+GET /v1/publications/status  200 application/json: closed object
+GET /v1/publications/status  api middleware executor/RequestRejection
+GET /v1/publications/status  description: Whether this executor keeps its own catalog and can publish, and the registry origin it reads.
+GET /v1/publications/status  endpoint publications.status
+GET /v1/publications/status  error 400: RegistryError | RequestInvalid
+POST /v1/apps/:app/publication-preview  200 Success
+POST /v1/apps/:app/publication-preview  200 application/json: closed object | closed object
+POST /v1/apps/:app/publication-preview  200 application/json|1.manifest.description?: string (maxLength 2000) | null
+POST /v1/apps/:app/publication-preview  200 application/json|1.manifest.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+POST /v1/apps/:app/publication-preview  200 application/json|1.manifest: closed object
+POST /v1/apps/:app/publication-preview  200 application/json|1.status: "ready"
+POST /v1/apps/:app/publication-preview  200 application/json|1: closed object
+POST /v1/apps/:app/publication-preview  200 application/json|2.issue: PublicationIssueEncoded
+POST /v1/apps/:app/publication-preview  200 application/json|2.status: "blocked"
+POST /v1/apps/:app/publication-preview  200 application/json|2.suggestedName: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$") | null
+POST /v1/apps/:app/publication-preview  200 application/json|2: closed object
+POST /v1/apps/:app/publication-preview  api middleware executor/RequestRejection
+POST /v1/apps/:app/publication-preview  body application/json.files?: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1) | null
+POST /v1/apps/:app/publication-preview  body application/json.files?|1: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[0]: closed object | closed object | closed object
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[0]|1.content description: The file's bytes, standard base64.
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[0]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[0]|1.encoding: "base64"
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[0]|1.path: string
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[0]|1: closed object
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[0]|2.object description: Git blob object ID: 40 lowercase hex characters.
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[0]|2.object: string (pattern "^[a-f0-9]{40}$")
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[0]|2.path: string
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[0]|2.size description: The file's size in bytes.
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[0]|2.size: integer (minimum 0, maximum 9007199254740991)
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[0]|2: closed object
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[0]|3.content: string
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[0]|3.path: string
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[0]|3: closed object
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[]: closed object | closed object | closed object
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[]|1.content description: The file's bytes, standard base64.
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[]|1.content: string (pattern "^(?:[A-Za-z0-9+/]{4})*(?:[A-Za-z0-9+/]{2}==|[A-Za-z0-9+/]{3}=)?$")
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[]|1.encoding: "base64"
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[]|1.path: string
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[]|1: closed object
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[]|2.object description: Git blob object ID: 40 lowercase hex characters.
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[]|2.object: string (pattern "^[a-f0-9]{40}$")
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[]|2.path: string
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[]|2.size description: The file's size in bytes.
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[]|2.size: integer (minimum 0, maximum 9007199254740991)
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[]|2: closed object
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[]|3.content: string
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[]|3.path: string
+POST /v1/apps/:app/publication-preview  body application/json.files?|1[]|3: closed object
+POST /v1/apps/:app/publication-preview  body application/json.namespace: string (minLength 1)
+POST /v1/apps/:app/publication-preview  body application/json.owner: string (minLength 1)
+POST /v1/apps/:app/publication-preview  body application/json: closed object
+POST /v1/apps/:app/publication-preview  description: Check the app's working source against the publishing rules without writing anything.
+POST /v1/apps/:app/publication-preview  endpoint publications.preview
+POST /v1/apps/:app/publication-preview  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+POST /v1/apps/:app/publication-preview  error 403: SourceProtected
+POST /v1/apps/:app/publication-preview  error 404: AppNotFound | SourceMissing
+POST /v1/apps/:app/publication-preview  error 409: SourceConflict
+POST /v1/apps/:app/publication-preview  error 413: SourceLimit
+POST /v1/apps/:app/publication-preview  error 500: StorageError
+POST /v1/apps/:app/publication-preview  error 503: SourceUnavailable
+POST /v1/apps/:app/publication-preview  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/apps/:app/publication-preview  path app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/apps/:app/publications  200 Success
+POST /v1/apps/:app/publications  200 application/json.commit: string (pattern "^[a-f0-9]{40}$")
+POST /v1/apps/:app/publications  200 application/json.description: string
+POST /v1/apps/:app/publications  200 application/json.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+POST /v1/apps/:app/publications  200 application/json.publishedAt: string
+POST /v1/apps/:app/publications  200 application/json.title?: string (minLength 1, maxLength 120) | null
+POST /v1/apps/:app/publications  200 application/json: closed object
+POST /v1/apps/:app/publications  api middleware executor/RequestRejection
+POST /v1/apps/:app/publications  body application/json.commit: string (pattern "^[a-f0-9]{40}$")
+POST /v1/apps/:app/publications  body application/json.namespace: string (minLength 1)
+POST /v1/apps/:app/publications  body application/json.owner: string (minLength 1)
+POST /v1/apps/:app/publications  body application/json: closed object
+POST /v1/apps/:app/publications  description: Publish one selected Git revision. Republishing changes the listing; installed copies stay independent.
+POST /v1/apps/:app/publications  endpoint publications.publish
+POST /v1/apps/:app/publications  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+POST /v1/apps/:app/publications  error 403: SourceProtected
+POST /v1/apps/:app/publications  error 404: AppNotFound | SourceMissing
+POST /v1/apps/:app/publications  error 409: SourceConflict
+POST /v1/apps/:app/publications  error 413: SourceLimit
+POST /v1/apps/:app/publications  error 500: StorageError
+POST /v1/apps/:app/publications  error 503: SourceUnavailable
+POST /v1/apps/:app/publications  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/apps/:app/publications  path app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/publications/removals  200 Success
+POST /v1/publications/removals  200 application/json.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+POST /v1/publications/removals  200 application/json: closed object
+POST /v1/publications/removals  api middleware executor/RequestRejection
+POST /v1/publications/removals  body application/json.owner: string (minLength 1)
+POST /v1/publications/removals  body application/json.package: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+POST /v1/publications/removals  body application/json: closed object
+POST /v1/publications/removals  description: Remove a listing. Installed copies keep their source.
+POST /v1/publications/removals  endpoint publications.unpublish
+POST /v1/publications/removals  error 400: RegistryError | RequestInvalid

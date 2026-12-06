@@ -1,4 +1,5 @@
 import { hydrated } from "@executor-js/ui/contracts/http";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { organizationsAtom } from "@executor-js/hosted-web/contracts/organization";
 import { acknowledge } from "@executor-js/ui/contracts/mutations";
@@ -38,6 +39,7 @@ export const organizationRemovalError = (cause: Cause.Cause<OrganizationRemovalE
 export const organizationRemovalPreviewAtom = Atom.family((organization: OrganizationId) =>
   CloudClient.query("organizationRemoval", "preview", hydrated({ params: { organization } })).pipe(
     revalidated,
+    settles,
   ),
 );
 

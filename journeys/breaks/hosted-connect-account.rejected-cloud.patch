@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/account-form.tsx b/packages/ui/src/implementation/dashboard/account-form.tsx
+index e21bc7b3f3..493090ae36 100644
+--- a/packages/ui/src/implementation/dashboard/account-form.tsx
++++ b/packages/ui/src/implementation/dashboard/account-form.tsx
+@@ -345,7 +345,7 @@ const checkFailure = (
+   message: string | undefined,
+ ) =>
+   Match.value(status).pipe(
+-    Match.when("credentials_rejected", () => `${provider} rejected these credentials`),
++    Match.when("credentials_rejected", () => `${provider} could not be reached`),
+     Match.when("forbidden", () => "These credentials are missing a permission the app needs"),
+     Match.when("upstream_unavailable", () => `Couldn't reach ${provider} to check it`),
+     Match.when(

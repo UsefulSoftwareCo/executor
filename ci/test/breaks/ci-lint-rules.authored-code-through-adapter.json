@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/authored-code-through-adapter off, lint passes code it exists to refuse: an app's time spent outside fromPromise is billed to the framework."
+}

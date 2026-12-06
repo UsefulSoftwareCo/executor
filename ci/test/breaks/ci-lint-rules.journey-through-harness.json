@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/journey-through-harness off, lint passes code it exists to refuse: a per-step timeout fails a correct journey on a slow host."
+}

@@ -1,0 +1,305 @@
+→ GET /api/organizations/<organization>/oauth-clients
+  authorization: Bearer <this organization's token>
+← 200
+(<left out: the organization's managed Executor app> stands in for it whether or not it is there yet: a new organization's managed Executor app and its account arrive in the background after the organization is created, at no fixed moment, and nothing in the product says when provisioning has finished)
+(<left out: the organization's managed Executor app> stands in for it whether or not it is there yet: a new organization's managed Executor app and its account arrive in the background after the organization is created, at no fixed moment, and nothing in the product says when provisioning has finished)
+(creator is shown as an <id:N>: it is the id of the Executor user who registered the client, which the instance mints)
+  {
+    "clients": [],
+    "services": [
+      "<left out: the organization's managed Executor app>",
+      {
+        "issuer": "http://<loopback>/login/oauth/access_token",
+        "providers": [
+          {
+            "id": "<id:1>",
+            "name": "Vault"
+          }
+        ]
+      }
+    ],
+    "unresolved": [
+      "<left out: the organization's managed Executor app>"
+    ],
+    "redirectUri": "http://<loopback>/api/oauth/callback"
+  }
+
+→ POST /api/organizations/<organization>/oauth-clients
+  authorization: Bearer <this organization's token>
+  {
+    "issuer": "http://<loopback>/login/oauth/access_token",
+    "clientId": "<redacted>"
+  }
+← 200
+(<left out: the organization's managed Executor app> stands in for it whether or not it is there yet: a new organization's managed Executor app and its account arrive in the background after the organization is created, at no fixed moment, and nothing in the product says when provisioning has finished)
+(<left out: the organization's managed Executor app> stands in for it whether or not it is there yet: a new organization's managed Executor app and its account arrive in the background after the organization is created, at no fixed moment, and nothing in the product says when provisioning has finished)
+(creator is shown as an <id:N>: it is the id of the Executor user who registered the client, which the instance mints)
+  {
+    "client": {
+      "id": "<id:3>",
+      "owner": "organization:<organization>",
+      "issuer": "http://<loopback>/login/oauth/access_token",
+      "clientId": "<redacted>",
+      "source": "manual",
+      "hasSecret": false,
+      "createdAt": "<time>"
+    },
+    "access": {
+      "client": "<id:3>",
+      "creator": "<id:2>",
+      "audience": {
+        "kind": "everyone"
+      },
+      "revision": "<id:4>",
+      "canManage": true,
+      "canUse": true
+    }
+  }
+
+→ GET /api/organizations/<organization>/oauth-clients
+  authorization: Bearer <this organization's token>
+← 200
+(<left out: the organization's managed Executor app> stands in for it whether or not it is there yet: a new organization's managed Executor app and its account arrive in the background after the organization is created, at no fixed moment, and nothing in the product says when provisioning has finished)
+(<left out: the organization's managed Executor app> stands in for it whether or not it is there yet: a new organization's managed Executor app and its account arrive in the background after the organization is created, at no fixed moment, and nothing in the product says when provisioning has finished)
+(creator is shown as an <id:N>: it is the id of the Executor user who registered the client, which the instance mints)
+  {
+    "clients": [
+      {
+        "client": {
+          "id": "<id:3>",
+          "owner": "organization:<organization>",
+          "issuer": "http://<loopback>/login/oauth/access_token",
+          "clientId": "<redacted>",
+          "source": "manual",
+          "hasSecret": false,
+          "createdAt": "<time>"
+        },
+        "access": {
+          "client": "<id:3>",
+          "creator": "<id:2>",
+          "audience": {
+            "kind": "everyone"
+          },
+          "revision": "<id:4>",
+          "canManage": true,
+          "canUse": true
+        }
+      }
+    ],
+    "services": [
+      "<left out: the organization's managed Executor app>",
+      {
+        "issuer": "http://<loopback>/login/oauth/access_token",
+        "providers": [
+          {
+            "id": "<id:1>",
+            "name": "Vault"
+          }
+        ]
+      }
+    ],
+    "unresolved": [
+      "<left out: the organization's managed Executor app>"
+    ],
+    "redirectUri": "http://<loopback>/api/oauth/callback"
+  }
+
+→ POST /api/organizations/<organization>/apps/<id:5>/accounts/user/vault/connections
+  authorization: Bearer <this organization's token>
+  {}
+← 200
+(url is shown as <redacted>: it carries the connection form's one-time token)
+  {
+    "id": "<id:6>",
+    "owner": "organization:<organization>",
+    "provider": {
+      "id": "<id:1>",
+      "definition": {
+        "name": "Vault",
+        "auth": {
+          "oauth": {
+            "type": "oauth2",
+            "tokenEndpointAuthMethod": "client_secret_post",
+            "authorizationUrl": "http://<loopback>/login/oauth/authorize",
+            "tokenUrl": "http://<loopback>/login/oauth/access_token",
+            "scopes": [
+              "read:user"
+            ],
+            "pkce": false,
+            "clientGuide": "Register an OAuth application in Vault's developer settings.",
+            "response": {
+              "type": "object",
+              "properties": {
+                "access_token": "<redacted>"
+              },
+              "required": [
+                "access_token"
+              ],
+              "additionalProperties": true,
+              "$defs": {},
+              "$schema": "https://json-schema.org/draft/2020-12/schema"
+            }
+          }
+        }
+      }
+    },
+    "reconnectAccount": null,
+    "target": {
+      "app": "<id:5>",
+      "requirement": "vault",
+      "name": "Vault"
+    },
+    "createdAt": "<time>",
+    "expiresAt": "<time>",
+    "state": {
+      "status": "pending"
+    },
+    "url": "<redacted>",
+    "redirectUri": "http://<loopback>/api/oauth/callback"
+  }
+
+→ PATCH /api/organizations/<organization>/oauth-clients/<id:3>
+  authorization: Bearer <this organization's token>
+  {
+    "clientId": "<redacted>",
+    "clientSecret": "<redacted>",
+    "revision": "<id:4>"
+  }
+← 200
+(<left out: the organization's managed Executor app> stands in for it whether or not it is there yet: a new organization's managed Executor app and its account arrive in the background after the organization is created, at no fixed moment, and nothing in the product says when provisioning has finished)
+(<left out: the organization's managed Executor app> stands in for it whether or not it is there yet: a new organization's managed Executor app and its account arrive in the background after the organization is created, at no fixed moment, and nothing in the product says when provisioning has finished)
+(creator is shown as an <id:N>: it is the id of the Executor user who registered the client, which the instance mints)
+  {
+    "client": {
+      "id": "<id:3>",
+      "owner": "organization:<organization>",
+      "issuer": "http://<loopback>/login/oauth/access_token",
+      "clientId": "<redacted>",
+      "source": "manual",
+      "hasSecret": true,
+      "createdAt": "<time>"
+    },
+    "access": {
+      "client": "<id:3>",
+      "creator": "<id:2>",
+      "audience": {
+        "kind": "everyone"
+      },
+      "revision": "<id:7>",
+      "canManage": true,
+      "canUse": true
+    }
+  }
+
+→ POST /api/organizations/<organization>/connections/<id:6>/oauth/start
+  authorization: Bearer <this organization's token>
+  {
+    "method": "oauth",
+    "client": {
+      "id": "<id:3>"
+    }
+  }
+← 200
+(authorizationUrl is shown as <redacted>: it carries the sign-in's one-time state and the OAuth client's id)
+  {
+    "status": "redirect",
+    "authorizationUrl": "<redacted>",
+    "expiresAt": "<time>",
+    "redirectUri": "http://<loopback>/api/oauth/callback"
+  }
+
+→ GET /api/organizations/<organization>/connections/<id:6>
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "id": "<id:6>",
+    "owner": "organization:<organization>",
+    "provider": {
+      "id": "<id:1>",
+      "definition": {
+        "name": "Vault",
+        "auth": {
+          "oauth": {
+            "type": "oauth2",
+            "tokenEndpointAuthMethod": "client_secret_post",
+            "authorizationUrl": "http://<loopback>/login/oauth/authorize",
+            "tokenUrl": "http://<loopback>/login/oauth/access_token",
+            "scopes": [
+              "read:user"
+            ],
+            "pkce": false,
+            "clientGuide": "Register an OAuth application in Vault's developer settings.",
+            "response": {
+              "type": "object",
+              "properties": {
+                "access_token": "<redacted>"
+              },
+              "required": [
+                "access_token"
+              ],
+              "additionalProperties": true,
+              "$defs": {},
+              "$schema": "https://json-schema.org/draft/2020-12/schema"
+            }
+          }
+        }
+      }
+    },
+    "reconnectAccount": null,
+    "target": {
+      "app": "<id:5>",
+      "requirement": "vault",
+      "name": "Vault"
+    },
+    "createdAt": "<time>",
+    "expiresAt": "<time>",
+    "state": {
+      "status": "completed",
+      "account": {
+        "id": "<id:8>",
+        "provider": "<id:1>",
+        "method": "oauth",
+        "label": "Default",
+        "description": null,
+        "owner": "organization:<organization>",
+        "createdAt": "<time>"
+      }
+    },
+    "url": "http://<loopback>/org/<team-slug>/connections/<id:6>",
+    "redirectUri": "http://<loopback>/api/oauth/callback",
+    "checkable": true
+  }
+
+→ DELETE /api/organizations/<organization>/oauth-clients/<id:3>
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "client": "<id:3>"
+  }
+
+→ GET /api/organizations/<organization>/oauth-clients
+  authorization: Bearer <this organization's token>
+← 200
+(<left out: the organization's managed Executor app> stands in for it whether or not it is there yet: a new organization's managed Executor app and its account arrive in the background after the organization is created, at no fixed moment, and nothing in the product says when provisioning has finished)
+(<left out: the organization's managed Executor app> stands in for it whether or not it is there yet: a new organization's managed Executor app and its account arrive in the background after the organization is created, at no fixed moment, and nothing in the product says when provisioning has finished)
+(creator is shown as an <id:N>: it is the id of the Executor user who registered the client, which the instance mints)
+  {
+    "clients": [],
+    "services": [
+      "<left out: the organization's managed Executor app>",
+      {
+        "issuer": "http://<loopback>/login/oauth/access_token",
+        "providers": [
+          {
+            "id": "<id:1>",
+            "name": "Vault"
+          }
+        ]
+      }
+    ],
+    "unresolved": [
+      "<left out: the organization's managed Executor app>"
+    ],
+    "redirectUri": "http://<loopback>/api/oauth/callback"
+  }
+

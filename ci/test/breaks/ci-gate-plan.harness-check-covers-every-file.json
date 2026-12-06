@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the pooled check ran one run per file and condition regardless of how few files there are, a kind with few files would merge a harness change on far fewer runs than the pooled number."
+}

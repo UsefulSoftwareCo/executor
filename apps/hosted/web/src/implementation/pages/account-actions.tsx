@@ -22,6 +22,7 @@ import {
 import type { HostedError } from "../../contracts/errors.ts";
 import { HostedFailure } from "../components/dashboard-bindings.tsx";
 import { useOrganizationRoute } from "../components/organization.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export type AccountDialogKind = "edit" | "health" | "delete";
 
@@ -101,9 +102,11 @@ function HealthDialogBody({
   readonly onClose: () => void;
 }) {
   const { organization } = useOrganizationRoute();
-  const check = useAtomSet(checkAccountAtom({ organization, account: data.account.id }), {
-    mode: "promiseExit",
-  });
+  const check = useSettled(
+    useAtomSet(checkAccountAtom({ organization, account: data.account.id }), {
+      mode: "promiseExit",
+    }),
+  );
   return (
     <AccountHealthPanel<HostedError>
       data={data}
@@ -128,9 +131,11 @@ function EditDialogBody({
   readonly onClose: () => void;
 }) {
   const { organization } = useOrganizationRoute();
-  const update = useAtomSet(updateAccountAtom({ organization, account: data.account.id }), {
-    mode: "promiseExit",
-  });
+  const update = useSettled(
+    useAtomSet(updateAccountAtom({ organization, account: data.account.id }), {
+      mode: "promiseExit",
+    }),
+  );
   return (
     <EditAccountForm<HostedError>
       account={data.account}
@@ -153,9 +158,11 @@ function DeleteDialogBody({
   readonly onClose: () => void;
 }) {
   const { organization } = useOrganizationRoute();
-  const disconnect = useAtomSet(disconnectAccountAtom({ organization, account: data.account.id }), {
-    mode: "promiseExit",
-  });
+  const disconnect = useSettled(
+    useAtomSet(disconnectAccountAtom({ organization, account: data.account.id }), {
+      mode: "promiseExit",
+    }),
+  );
   return (
     <DisconnectAccountForm<HostedError>
       submitLabel="Delete account"

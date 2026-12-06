@@ -31,6 +31,7 @@ import {
   grantScope,
   grantSettingsHeader,
   grantTarget,
+  consentedTarget,
   mcpOAuthResources,
   OAuthResourceProvisioningFailed,
   recordedTarget,
@@ -412,7 +413,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
   const consentTarget = (value: unknown) =>
     parse(Schema.Struct({ resources: Schema.Array(Schema.String) }), value).pipe(
       Effect.flatMap(({ resources }) => {
-        const target = grantTarget(resourceOrigins, resources);
+        const target = consentedTarget(resourceOrigins, resources);
         return target === undefined || resources[0] === undefined
           ? Effect.fail(new APIError("UNAUTHORIZED"))
           : Effect.succeed({ target, resource: resources[0] });
@@ -995,7 +996,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
             const consented =
               consent === undefined
                 ? undefined
-                : grantTarget(resourceOrigins, consent.resources ?? []);
+                : consentedTarget(resourceOrigins, consent.resources ?? []);
             const target = consented === undefined ? undefined : recordedTarget(grant, consented);
             if (consent === undefined || target === undefined) return [];
             const connection =
@@ -1581,7 +1582,7 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
               const targets = new Map<GrantId, GrantTarget>();
               for (const consent of consents) {
                 if (consent.referenceId === null || consent.resources == null) continue;
-                const target = grantTarget(resourceOrigins, consent.resources);
+                const target = consentedTarget(resourceOrigins, consent.resources);
                 if (target !== undefined) targets.set(consent.referenceId, target);
               }
               if (targets.size === 0) return [];

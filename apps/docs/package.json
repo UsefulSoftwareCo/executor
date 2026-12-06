@@ -4,18 +4,19 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "build": "blume build",
-    "dev": "blume dev --port 4322",
+    "build": "bun reference/generate.ts && bun ./node_modules/blume/src/cli/index.ts build",
+    "dev": "bun reference/generate.ts && bun ./node_modules/blume/src/cli/index.ts dev --port 4322",
     "preview": "blume preview --port 4322",
-    "validate": "blume validate",
+    "validate": "bun reference/generate.ts && blume validate",
     "audit": "blume audit --skip BLUME_AUDIT_LINK_TO_BROKEN",
-    "eval": "blume eval"
+    "eval": "bun reference/generate.ts && blume eval"
   },
   "dependencies": {
     "@executor-js/marketing": "workspace:*",
     "astro": "7.3.3",
     "blume": "1.7.3",
-    "cookie": "2.0.1"
+    "cookie": "2.0.1",
+    "shiki": "3.23.0"
   },
   "devDependencies": {
     "@sentry/vite-plugin": "5.4.0",

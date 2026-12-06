@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If pair stops checking the API key, a caller with neither key nor session gets a link."
+}

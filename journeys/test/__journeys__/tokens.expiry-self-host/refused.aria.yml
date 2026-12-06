@@ -1,0 +1,18 @@
+- dialog "Create token":
+  - heading "Create token" [level=2]
+  - paragraph: This token has your current permissions in the organization you choose.
+  - text: Name
+  - textbox "Name":
+    - /placeholder: e.g. Nightly report
+    - text: Last year
+  - text: Scope
+  - combobox "Scope": Full account
+  - text: Works in every organization you belong to, now and in the future. Expiry (optional)
+  - textbox "Expires": 2020-01-01T09:00
+  - text: Leave blank for a token that does not expire.
+  - link "About personal access tokens (opens in a new tab)":
+    - /url: https://executor.sh/docs/api-keys/#personal-access-tokens
+  - alert: Check the key details and choose an expiry in the future.
+  - button "Cancel"
+  - button "Create token"
+  - button "Close"

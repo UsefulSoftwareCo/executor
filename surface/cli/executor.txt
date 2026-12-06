@@ -1,0 +1,324 @@
+# The `executor` command tree: 39 commands, resolved with Effect's CommandSpec from the tree bin.ts runs.
+# Global flags are listed once, on the root command. Descriptions are the help text each command prints.
+executor  command
+executor  description: Start or join the background Executor and open its dashboard
+executor  flag --completions  description: Print shell completion script
+executor  flag --completions  global Action
+executor  flag --completions: "bash" | "zsh" | "fish" | "powershell" | "sh" | "pwsh" as <bash|zsh|fish|powershell|sh|pwsh>, optional
+executor  flag --help  alias -h
+executor  flag --help  description: Show help information
+executor  flag --help  global Action
+executor  flag --help  negation --no-help
+executor  flag --help: boolean, optional, default false
+executor  flag --log-level  description: Sets the minimum log level
+executor  flag --log-level  global Setting
+executor  flag --log-level: "all" | "trace" | "debug" | "info" | "warn" | "warning" | "error" | "fatal" | "none" as <all|trace|debug|info|warn|warning|error|fatal|none>, optional
+executor  flag --server  description: Connect to the Executor server at this URL instead of the background service
+executor  flag --server: string, optional
+executor  flag --standalone  description: Run a private server for this command instead of the background service
+executor  flag --standalone  negation --no-standalone
+executor  flag --standalone: boolean, optional, default false
+executor  flag --version  alias -v
+executor  flag --version  description: Show version information
+executor  flag --version  global Action
+executor  flag --version  negation --no-version
+executor  flag --version: boolean, optional, default false
+executor  flag --wizard  description: Start wizard mode for a command
+executor  flag --wizard  global Action
+executor  flag --wizard  negation --no-wizard
+executor  flag --wizard: boolean, optional, default false
+executor apps  command
+executor apps  description: Create, edit, deploy, share, and install apps. Output is JSON on stdout. A failure exits 1 and prints the error's message, code, HTTP status and recovery on stderr; when stdout is not a terminal it also prints them as {"error": {"code", "status", "message", "recovery", "details", "update"}} on stdout; "update" says when a newer CLI release exists. Commands use --host, then EXECUTOR_HOST, then the host you signed in to last, then the local background Executor; --organization defaults to the one you signed in to
+executor apps  example 1: executor login — Sign in to hosted Executor once, for app commands and tool commands alike
+executor apps  example 2: executor apps list — List apps on the host you signed in to
+executor apps  example 3: executor skills --app executor --name app-authoring --file deploy.md — Read how to write and deploy an app
+executor apps catalog  command
+executor apps catalog  description: List published apps available to install
+executor apps catalog  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps catalog  flag --host: string, optional, Config
+executor apps catalog  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps catalog  flag --organization: string, optional
+executor apps commit  command
+executor apps commit  description: Save a complete new source snapshot as a commit without deploying it. Files missing from it are deleted. Prints the new revision, the count of removed files and at most 100 of their paths; deploy its commit with executor apps deploy
+executor apps commit  example 1: executor apps commit --app <app-id> --files ./hello --expected <last-commit> --message "Add search" — Save ./hello as the next commit after <last-commit>
+executor apps commit  flag --app  description: App ID, such as app_…; executor apps list prints each app's id
+executor apps commit  flag --app: string, required
+executor apps commit  flag --expected  description: Commit the edit is based on, from executor apps source; a newer commit rejects the save
+executor apps commit  flag --expected: string, required
+executor apps commit  flag --files  description: Complete app source: a directory read recursively (skipping .git, node_modules, .DS_Store), or a JSON file containing [{"path": "index.ts", "content": "..."}]. It must include a root index.ts. Code outside ui/public/ is UTF-8 text, at most 4,096 files and 16 MiB; files under ui/public/ may be binary: at most 10,000 files, each at most 32,000,000 bytes. A source larger than 16 MiB in total is pushed with Git. The CLI checks these limits before uploading. The host's build also refuses any of the app's own JavaScript or TypeScript files over 2,000,000 bytes; that limit is checked by the host, not before uploading, and does not cover files inside imported packages
+executor apps commit  flag --files: path, required
+executor apps commit  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps commit  flag --host: string, optional, Config
+executor apps commit  flag --message  description: Commit message
+executor apps commit  flag --message: string, required
+executor apps commit  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps commit  flag --organization: string, optional
+executor apps copy  command
+executor apps copy  description: Copy an app into a new app with fresh Git history. Accounts and app data are not copied
+executor apps copy  flag --app  description: App ID, such as app_…; executor apps list prints each app's id
+executor apps copy  flag --app: string, required
+executor apps copy  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps copy  flag --host: string, optional, Config
+executor apps copy  flag --name  description: Name for the new app
+executor apps copy  flag --name: string, required
+executor apps copy  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps copy  flag --organization: string, optional
+executor apps create  command
+executor apps create  description: Create an app from source files: a root index.ts and a package.json whose dependencies.apps is the version executor apps framework prints, or, for an app in the new format (apps 2 and later), the apps 2 version the app-authoring skill names: 2.0.0-next.4, installed with npm install --save-exact apps@2.0.0-next.4 (the next tag, never latest or beta). Saving source does not run the app. Prints the app, including its id
+executor apps create  example 1: executor apps create --name "Hello" --files ./hello — Create an app from the directory ./hello
+executor apps create  example 2: executor apps create --name "Hello" --files ./files.json — Create an app from a JSON array of {"path", "content"} files
+executor apps create  flag --files  description: Complete app source: a directory read recursively (skipping .git, node_modules, .DS_Store), or a JSON file containing [{"path": "index.ts", "content": "..."}]. It must include a root index.ts. Code outside ui/public/ is UTF-8 text, at most 4,096 files and 16 MiB; files under ui/public/ may be binary: at most 10,000 files, each at most 32,000,000 bytes. A source larger than 16 MiB in total is pushed with Git. The CLI checks these limits before uploading. The host's build also refuses any of the app's own JavaScript or TypeScript files over 2,000,000 bytes; that limit is checked by the host, not before uploading, and does not cover files inside imported packages
+executor apps create  flag --files: path, required
+executor apps create  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps create  flag --host: string, optional, Config
+executor apps create  flag --name  description: Name for the new app
+executor apps create  flag --name: string, required
+executor apps create  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps create  flag --organization: string, optional
+executor apps credential  argument 1 <action>  description: Operation Git passes to the helper. get supplies the signed-in session for the remote's Git paths, including remotes on another origin than the host you signed in to; store and erase are ignored
+executor apps credential  argument 1 <action>: "get" | "store" | "erase", required
+executor apps credential  command
+executor apps credential  description: Git credential helper; set credential.useHttpPath=true, after an empty credential.helper so other helpers do not keep its short-lived tokens
+executor apps deploy  command
+executor apps deploy  description: Build a saved commit, or save a source directory and build it, and make it the app's active version. A failed build leaves the active version unchanged and reports the failing stage, file and line
+executor apps deploy  example 1: executor apps deploy --app <app-id> --commit <commit> — Deploy the commit executor apps commit printed
+executor apps deploy  example 2: executor apps deploy --app <app-id> --files ./hello — Save ./hello as the next commit and deploy it
+executor apps deploy  flag --app  description: App ID, such as app_…; executor apps list prints each app's id
+executor apps deploy  flag --app: string, required
+executor apps deploy  flag --commit  description: Full 40-character Git commit to build and activate
+executor apps deploy  flag --commit: string, optional
+executor apps deploy  flag --files  description: A source directory to save on top of the working source and deploy, instead of --commit. Large and binary ui/public/ files are pushed with Git
+executor apps deploy  flag --files: path, optional
+executor apps deploy  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps deploy  flag --host: string, optional, Config
+executor apps deploy  flag --message  description: Commit message when deploying --files
+executor apps deploy  flag --message: string, optional, default "Deploy"
+executor apps deploy  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps deploy  flag --organization: string, optional
+executor apps framework  command
+executor apps framework  description: Print the exact apps framework version this host runs for today's format (defineApp). Declare it as dependencies.apps in each app's package.json. A new-format app (apps 2) declares 2.0.0-next.4 instead, installed with npm install --save-exact apps@2.0.0-next.4
+executor apps framework  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps framework  flag --host: string, optional, Config
+executor apps framework  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps framework  flag --organization: string, optional
+executor apps git  command
+executor apps git  description: Print the app's Git remote URL. Configure executor apps credential as the Git credential helper
+executor apps git  example 1: git clone -c credential.helper= -c credential.helper='!executor apps credential' -c credential.useHttpPath=true "$(executor apps git --app <app-id>)" — Clone the app's source; pushes save source but do not deploy it
+executor apps git  flag --app  description: App ID, such as app_…; executor apps list prints each app's id
+executor apps git  flag --app: string, required
+executor apps git  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps git  flag --host: string, optional, Config
+executor apps git  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps git  flag --organization: string, optional
+executor apps history  command
+executor apps history  description: List recent commits in an app's private Git history
+executor apps history  flag --app  description: App ID, such as app_…; executor apps list prints each app's id
+executor apps history  flag --app: string, required
+executor apps history  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps history  flag --host: string, optional, Config
+executor apps history  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps history  flag --organization: string, optional
+executor apps install  command
+executor apps install  description: Install a published app as a new, independently owned app
+executor apps install  flag --commit  description: Full 40-character Git commit of the published version to install
+executor apps install  flag --commit: string, required
+executor apps install  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps install  flag --host: string, optional, Config
+executor apps install  flag --name  description: Name for the new app
+executor apps install  flag --name: string, required
+executor apps install  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps install  flag --organization: string, optional
+executor apps install  flag --package  description: Published package name, for example @owner.executor.community/app
+executor apps install  flag --package: string, required
+executor apps list  command
+executor apps list  description: List apps
+executor apps list  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps list  flag --host: string, optional, Config
+executor apps list  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps list  flag --organization: string, optional
+executor apps publish  command
+executor apps publish  description: Publish a commit to the app registry. Its package.json name identifies the listing
+executor apps publish  flag --app  description: App ID, such as app_…; executor apps list prints each app's id
+executor apps publish  flag --app: string, required
+executor apps publish  flag --commit  description: Full 40-character Git commit to publish
+executor apps publish  flag --commit: string, required
+executor apps publish  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps publish  flag --host: string, optional, Config
+executor apps publish  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps publish  flag --organization: string, optional
+executor apps published  command
+executor apps published  description: List apps this account has published
+executor apps published  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps published  flag --host: string, optional, Config
+executor apps published  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps published  flag --organization: string, optional
+executor apps source  command
+executor apps source  description: Print an app's working source files and current commit. A ui/public/ file that is not text, or does not fit, is listed as {path, object, size}; pass --out to write every file
+executor apps source  flag --app  description: App ID, such as app_…; executor apps list prints each app's id
+executor apps source  flag --app: string, required
+executor apps source  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps source  flag --host: string, optional, Config
+executor apps source  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps source  flag --organization: string, optional
+executor apps source  flag --out  description: Write the working source into this directory instead of printing it, binary ui/public/ files included. The directory must be empty or absent
+executor apps source  flag --out: path as directory, optional
+executor apps unpublish  command
+executor apps unpublish  description: Remove a published listing. Installed copies keep working
+executor apps unpublish  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps unpublish  flag --host: string, optional, Config
+executor apps unpublish  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps unpublish  flag --organization: string, optional
+executor apps unpublish  flag --package  description: Published package name, for example @owner.executor.community/app
+executor apps unpublish  flag --package: string, required
+executor call  argument 1 <path>  description: Exact tool path from executor search. Omit it to pass a JSON array of {path, input} calls as the input, which run concurrently
+executor call  argument 1 <path>: string, optional
+executor call  command
+executor call  description: Call app tools directly. Use executor execute when one result feeds another, or to keep only part of a large result. Prints the result as JSON, with the path of each image, audio or file it holds, written to a new temporary directory unless --files names one. A paused call prints its pending request, with an approvalUrl when the host gives one; continue it with executor resume
+executor call  example 1: executor call tools.github.issues.list --input '{"repo":"acme/web"}' > issues.json — Call one tool and keep its result in a file
+executor call  example 2: executor call --input-file calls.json — Run a JSON array of {path, input} calls concurrently
+executor call  example 3: jq -n '{repo:"acme/web"}' | executor call tools.github.issues.list --input-file - — Read the input from standard input
+executor call  flag --files  description: Write images, audio and files the result holds into this directory instead of a new temporary one
+executor call  flag --files: string, optional
+executor call  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor call  flag --host: string, optional, Config
+executor call  flag --input  description: The tool's input as JSON. Default: {}
+executor call  flag --input-file  description: Read the input JSON from this file, or from standard input with -
+executor call  flag --input-file: string, optional
+executor call  flag --input: string, optional
+executor describe  argument 1 <path>  description: Exact tool paths from executor search, at most 20
+executor describe  argument 1 <path>: string, required, repeatable 1..any
+executor describe  command
+executor describe  description: Print the whole description and TypeScript signature of tools at exact paths. Prints the result as JSON
+executor describe  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor describe  flag --host: string, optional, Config
+executor execute  command
+executor execute  description: Run a JavaScript program over your apps, where app tools are async functions such as tools.github.issues.list(input); return only what you need. Prints the result as JSON, with the path of each image, audio or file it holds, written to a new temporary directory unless --files names one. A paused call prints its pending request, with an approvalUrl when the host gives one; continue it with executor resume
+executor execute  example 1: executor execute --code 'return await tools.search({ query: "github" })' — Search for tools inside a program
+executor execute  example 2: executor execute --file program.js > result.json — Run a program from a file and keep its result in a file
+executor execute  flag --code  description: The JavaScript program to run
+executor execute  flag --code: string, optional
+executor execute  flag --file  description: Read the program from this file, or from standard input with -
+executor execute  flag --file: string, optional
+executor execute  flag --files  description: Write images, audio and files the result holds into this directory instead of a new temporary one
+executor execute  flag --files: string, optional
+executor execute  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor execute  flag --host: string, optional, Config
+executor login  command
+executor login  description: Sign in to a host, with a code approved in any browser. The tool commands, executor mcp and executor apps all use this sign-in. Choose which apps it reaches and how approvals are answered on the approval page; creating, changing and deploying apps needs All apps. Later commands use this host by default
+executor login  example 1: executor login — Sign in to hosted Executor
+executor login  example 2: executor login --host https://executor.example.com — Sign in to a self-hosted Executor
+executor login  flag --host  description: Executor origin to sign in to. Defaults to EXECUTOR_HOST, then hosted Executor, https://api.executor.sh
+executor login  flag --host: string, optional, Config, default "https://api.executor.sh"
+executor logout  command
+executor logout  description: Remove this CLI's sign-in for a host and stop using it by default
+executor logout  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor logout  flag --host: string, optional, Config
+executor mcp  command
+executor mcp  description: Serve the resolved host's MCP endpoint over stdio, with this CLI's sign-in, for MCP clients such as `claude mcp add executor -- executor mcp`
+executor mcp  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor mcp  flag --host: string, optional, Config
+executor resume  argument 1 <request-id>  description: The requestId of the paused call or program
+executor resume  argument 1 <request-id>: string, required
+executor resume  command
+executor resume  description: Continue a paused call or program with the person's answer; never run it again instead. Prints the result as JSON, with the path of each image, audio or file it holds, written to a new temporary directory unless --files names one. A paused call prints its pending request, with an approvalUrl when the host gives one; continue it with executor resume
+executor resume  example 1: executor resume apr_… --action accept — Approve a paused call
+executor resume  example 2: executor resume apr_… — Collect an answer given on the approvalUrl page
+executor resume  flag --action  description: The person's answer. Required unless approvals are answered in the browser, where it is collected from the approvalUrl page
+executor resume  flag --action: "accept" | "decline" | "cancel", optional
+executor resume  flag --content  description: Form fields for accept, as a JSON object
+executor resume  flag --content-file  description: Read the form fields JSON from this file, or from standard input with -
+executor resume  flag --content-file: string, optional
+executor resume  flag --content: string, optional
+executor resume  flag --files  description: Write images, audio and files the result holds into this directory instead of a new temporary one
+executor resume  flag --files: string, optional
+executor resume  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor resume  flag --host: string, optional, Config
+executor search  argument 1 <query>  description: Words matched against tool paths, descriptions, input names, and app, account and router labels. Omit it to list a namespace
+executor search  argument 1 <query>: string, optional
+executor search  command
+executor search  description: Find app tools and their exact paths and input types. Prints the result as JSON
+executor search  example 1: executor search "github issues" — Find tools by words
+executor search  example 2: executor search --namespace github — List one app's tools
+executor search  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor search  flag --host: string, optional, Config
+executor search  flag --limit  description: Most items to return; a page ends sooner at its size budget
+executor search  flag --limit: integer, optional
+executor search  flag --namespace  description: App slug, such as axiom, or a namespace inside it, such as acme.issues
+executor search  flag --namespace: string, optional
+executor search  flag --offset  description: Matches to skip, from a previous page's next.offset
+executor search  flag --offset: integer, optional
+executor serve  command
+executor serve  description: Start without opening a browser
+executor serve  flag --service  description: Run as the background server for this data directory
+executor serve  flag --service  hidden
+executor serve  flag --service  negation --no-service
+executor serve  flag --service: boolean, optional, default false
+executor serve  flag --stdio  description: Run as a private server until standard input closes
+executor serve  flag --stdio  hidden
+executor serve  flag --stdio  negation --no-stdio
+executor serve  flag --stdio: boolean, optional, default false
+executor service  command
+executor service  description: Manage the background Executor server that local clients share
+executor service get  argument 1 <key>  description: Setting name: port, env or disabled
+executor service get  argument 1 <key>: "port" | "env" | "disabled", optional
+executor service get  argument 2 <name>  description: Variable name, for env
+executor service get  argument 2 <name>: string, optional
+executor service get  command
+executor service get  description: Print the background server's settings, or one setting
+executor service pair  command
+executor service pair  description: Print a new connection link for the running server
+executor service restart  command
+executor service restart  description: Stop the background server and start it again
+executor service rotate-key  command
+executor service rotate-key  description: Replace the saved local API key. Run `executor service restart` to use it, then update clients that used the old key
+executor service set  argument 1 <key>  description: Setting name: port, env or disabled
+executor service set  argument 1 <key>: "port" | "env" | "disabled", required
+executor service set  argument 2 <value>  description: New value; for env, the variable name
+executor service set  argument 2 <value>: string, required
+executor service set  argument 3 <env-value>  description: Variable value, for env
+executor service set  argument 3 <env-value>: string, optional
+executor service set  command
+executor service set  description: Change a setting. Stops the background server so it restarts with it
+executor service start  command
+executor service start  description: Start the background server, or confirm that it runs, and print its URL
+executor service status  command
+executor service status  description: Print the background server's URL, version and process, `starting` or `stopping` before them while it starts or stops, or `stopped`
+executor service stop  command
+executor service stop  description: Stop the background server
+executor service unset  argument 1 <key>  description: Setting name: port, env or disabled
+executor service unset  argument 1 <key>: "port" | "env" | "disabled", required
+executor service unset  argument 2 <name>  description: Variable name, for env
+executor service unset  argument 2 <name>: string, optional
+executor service unset  command
+executor service unset  description: Remove a setting. Stops the background server so it restarts without it
+executor skills  command
+executor skills  description: List or read the skills apps ship. Start with --app executor --name executor. Prints the result as JSON
+executor skills  flag --app  description: App slug. Omit it to list every visible skill
+executor skills  flag --app: string, optional
+executor skills  flag --file  description: File within the skill to read instead of SKILL.md. Requires --name
+executor skills  flag --file: string, optional
+executor skills  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor skills  flag --host: string, optional, Config
+executor skills  flag --name  description: Skill to read, such as executor. Requires --app
+executor skills  flag --name: string, optional
+executor skills  flag --revision  description: Skill revision a previous read returned, to read that exact copy
+executor skills  flag --revision: string, optional
+executor skills  flag --version  description: App version to read the skill from, instead of the active one
+executor skills  flag --version: string, optional
+executor upgrade  argument 1 <version>  description: Release to install, such as 2.0.0-beta.16. Default: the newest
+executor upgrade  argument 1 <version>: string, optional
+executor upgrade  command
+executor upgrade  description: Install the newest Executor release on this installation's channel, or the given version. A standalone install keeps the previous version for --rollback
+executor upgrade  flag --method  description: Package manager to install with, instead of the detected one
+executor upgrade  flag --method: "npm" | "pnpm" | "bun" | "yarn", optional
+executor upgrade  flag --rollback  description: Switch a standalone install back to the version it ran before its last upgrade
+executor upgrade  flag --rollback  negation --no-rollback
+executor upgrade  flag --rollback: boolean, optional, default false
+executor upgrade  flag --yes  alias -y
+executor upgrade  flag --yes  description: Do not ask for confirmation; required to downgrade without a terminal
+executor upgrade  flag --yes  negation --no-yes
+executor upgrade  flag --yes: boolean, optional, default false
+executor whoami  command
+executor whoami  description: Print the host, its organization, what the sign-in reaches and how its approvals are answered, as JSON
+executor whoami  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor whoami  flag --host: string, optional, Config

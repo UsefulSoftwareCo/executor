@@ -25,8 +25,7 @@ import name. An explicit scoped name is preserved. Hosted import flows add the
 authenticated organization’s publishing scope before saving these files:
 `@organization.executor.community/app-name`. The manifest declares the exact `apps` release this host
 ships (`packages/apps/package.json`) and `@modelcontextprotocol/sdk` at the version
-that release is built with. Every app declares `apps`; see
-[publishing apps](../../notes/apps-publishing.md#framework-selection).
+that release is built with. Every app declares an exact `apps` version.
 
 Discovery runs with the selected account during evaluation. Nothing here caches
 accounts or catalogs. Existing versions keep their immutable source and builds.

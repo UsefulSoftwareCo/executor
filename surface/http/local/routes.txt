@@ -1,0 +1,997 @@
+# Every HTTP route the local server serves to requests for its product host: 240 routes,
+# 202 of them typed endpoints described in the API group file of the same name.
+# Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
+# Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
+# and each GET, HEAD or any-method route also got one request as each of these callers: API key, dashboard session.
+# `API key` sends the server's EXECUTOR_API_KEY as a bearer token.
+# `dashboard session` sends the session cookie a paired dashboard holds, issued through the server's own pairing.
+# Path parameters are well-formed ids that name nothing (app_probe, acc_probe, …), so `admitted 404` is common.
+# `rejected` is a 401 or 403; `admitted N` is any other status. A route that serves a built file says only
+# `admitted`, because its status depends on whether the dashboard has been built. Requests that can change something
+# (POST, PUT, PATCH, DELETE) are probed only anonymously.
+* /api/auth/*  API key: admitted 404
+* /api/auth/*  anonymous: admitted 404
+* /api/auth/*  dashboard session: admitted 404
+* /api/auth/*  raw router handler
+* /api/auth/*  router middleware layers 0
+* /api/webhooks/:appId/:subscriptionId  API key: admitted 404
+* /api/webhooks/:appId/:subscriptionId  anonymous: admitted 404
+* /api/webhooks/:appId/:subscriptionId  dashboard session: admitted 404
+* /api/webhooks/:appId/:subscriptionId  raw router handler
+* /api/webhooks/:appId/:subscriptionId  router middleware layers 0
+* /mcp  API key: admitted 405
+* /mcp  anonymous: rejected 401
+* /mcp  dashboard session: rejected 401
+* /mcp  raw router handler
+* /mcp  router middleware layers 0
+DELETE /auth/session  anonymous: admitted 200
+DELETE /auth/session  endpoint auth.logout
+DELETE /auth/session  router middleware layers 1
+DELETE /dashboard/api/accounts/:account  anonymous: rejected 401 DashboardUnauthorized
+DELETE /dashboard/api/accounts/:account  endpoint dashboard.disconnectAccount
+DELETE /dashboard/api/accounts/:account  router middleware layers 1
+DELETE /dashboard/api/apps/:app  anonymous: rejected 401 DashboardUnauthorized
+DELETE /dashboard/api/apps/:app  endpoint dashboard.deleteApp
+DELETE /dashboard/api/apps/:app  router middleware layers 1
+DELETE /dashboard/api/apps/:app/accounts/app/:requirement/:account  anonymous: rejected 401 DashboardUnauthorized
+DELETE /dashboard/api/apps/:app/accounts/app/:requirement/:account  endpoint dashboard.appUnlink
+DELETE /dashboard/api/apps/:app/accounts/app/:requirement/:account  router middleware layers 1
+DELETE /dashboard/api/apps/:app/accounts/user/:requirement/:account  anonymous: rejected 401 DashboardUnauthorized
+DELETE /dashboard/api/apps/:app/accounts/user/:requirement/:account  endpoint dashboard.userUnlink
+DELETE /dashboard/api/apps/:app/accounts/user/:requirement/:account  router middleware layers 1
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  anonymous: rejected 401 DashboardUnauthorized
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  endpoint schedules.remove
+DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  router middleware layers 1
+DELETE /v1/accounts/:account  anonymous: rejected 401
+DELETE /v1/accounts/:account  endpoint accounts.remove
+DELETE /v1/accounts/:account  router middleware layers 1
+DELETE /v1/apps/:app  anonymous: rejected 401
+DELETE /v1/apps/:app  endpoint apps.remove
+DELETE /v1/apps/:app  router middleware layers 1
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  anonymous: rejected 401
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  endpoint schedules.remove
+DELETE /v1/apps/:app/schedules/:name/copies/:copy  router middleware layers 1
+DELETE /v1/apps/:app/webhook-sources/:account  anonymous: rejected 401
+DELETE /v1/apps/:app/webhook-sources/:account  endpoint webhooks.unlink
+DELETE /v1/apps/:app/webhook-sources/:account  router middleware layers 1
+DELETE /v1/apps/:app/webhooks/:subscription  anonymous: rejected 401
+DELETE /v1/apps/:app/webhooks/:subscription  endpoint webhooks.remove
+DELETE /v1/apps/:app/webhooks/:subscription  router middleware layers 1
+DELETE /v1/oauth-clients/:client  anonymous: rejected 401
+DELETE /v1/oauth-clients/:client  endpoint oauthClients.remove
+DELETE /v1/oauth-clients/:client  router middleware layers 1
+DELETE /webhook-setup/api/:app/:subscription  anonymous: rejected 403 AuthForbidden
+DELETE /webhook-setup/api/:app/:subscription  endpoint webhookSetup.remove
+DELETE /webhook-setup/api/:app/:subscription  router middleware layers 0
+GET *  API key: admitted 404
+GET *  anonymous: admitted 404
+GET *  dashboard session: admitted 404
+GET *  raw router handler
+GET *  router middleware layers 0
+GET /  API key: admitted 200
+GET /  anonymous: admitted 200
+GET /  dashboard session: admitted 200
+GET /  raw router handler
+GET /  router middleware layers 0
+GET /.well-known/agent-skills/*  API key: admitted 404
+GET /.well-known/agent-skills/*  anonymous: admitted 404
+GET /.well-known/agent-skills/*  dashboard session: admitted 404
+GET /.well-known/agent-skills/*  raw router handler
+GET /.well-known/agent-skills/*  router middleware layers 0
+GET /.well-known/executor  API key: admitted 200
+GET /.well-known/executor  anonymous: admitted 200
+GET /.well-known/executor  dashboard session: admitted 200
+GET /.well-known/executor  raw router handler
+GET /.well-known/executor  router middleware layers 0
+GET /.well-known/oauth-authorization-server  API key: admitted 200
+GET /.well-known/oauth-authorization-server  anonymous: admitted 200
+GET /.well-known/oauth-authorization-server  dashboard session: admitted 200
+GET /.well-known/oauth-authorization-server  raw router handler
+GET /.well-known/oauth-authorization-server  router middleware layers 0
+GET /.well-known/oauth-authorization-server/api/auth  API key: admitted 200
+GET /.well-known/oauth-authorization-server/api/auth  anonymous: admitted 200
+GET /.well-known/oauth-authorization-server/api/auth  dashboard session: admitted 200
+GET /.well-known/oauth-authorization-server/api/auth  raw router handler
+GET /.well-known/oauth-authorization-server/api/auth  router middleware layers 0
+GET /.well-known/oauth-protected-resource  API key: admitted 200
+GET /.well-known/oauth-protected-resource  anonymous: admitted 200
+GET /.well-known/oauth-protected-resource  dashboard session: admitted 200
+GET /.well-known/oauth-protected-resource  raw router handler
+GET /.well-known/oauth-protected-resource  router middleware layers 0
+GET /.well-known/oauth-protected-resource/mcp  API key: admitted 200
+GET /.well-known/oauth-protected-resource/mcp  anonymous: admitted 200
+GET /.well-known/oauth-protected-resource/mcp  dashboard session: admitted 200
+GET /.well-known/oauth-protected-resource/mcp  raw router handler
+GET /.well-known/oauth-protected-resource/mcp  router middleware layers 0
+GET /account-connect/:connection  API key: admitted 200
+GET /account-connect/:connection  anonymous: admitted 200
+GET /account-connect/:connection  dashboard session: admitted 200
+GET /account-connect/:connection  raw router handler
+GET /account-connect/:connection  router middleware layers 0
+GET /accounts  API key: admitted 200
+GET /accounts  anonymous: admitted 200
+GET /accounts  dashboard session: admitted 200
+GET /accounts  raw router handler
+GET /accounts  router middleware layers 0
+GET /accounts/:account  API key: admitted 200
+GET /accounts/:account  anonymous: admitted 200
+GET /accounts/:account  dashboard session: admitted 200
+GET /accounts/:account  raw router handler
+GET /accounts/:account  router middleware layers 0
+GET /accounts/:account/disconnect  API key: admitted 200
+GET /accounts/:account/disconnect  anonymous: admitted 200
+GET /accounts/:account/disconnect  dashboard session: admitted 200
+GET /accounts/:account/disconnect  raw router handler
+GET /accounts/:account/disconnect  router middleware layers 0
+GET /activity  API key: admitted 200
+GET /activity  anonymous: admitted 200
+GET /activity  dashboard session: admitted 200
+GET /activity  raw router handler
+GET /activity  router middleware layers 0
+GET /api/app-publications  API key: admitted 200
+GET /api/app-publications  anonymous: rejected 401 DashboardUnauthorized
+GET /api/app-publications  dashboard session: admitted 200
+GET /api/app-publications  endpoint appManagement.catalog
+GET /api/app-publications  router middleware layers 4
+GET /api/app-publications/published  API key: admitted 200
+GET /api/app-publications/published  anonymous: rejected 401 DashboardUnauthorized
+GET /api/app-publications/published  dashboard session: admitted 200
+GET /api/app-publications/published  endpoint appManagement.published
+GET /api/app-publications/published  router middleware layers 4
+GET /api/apps  API key: admitted 200
+GET /api/apps  anonymous: rejected 401 DashboardUnauthorized
+GET /api/apps  dashboard session: admitted 200
+GET /api/apps  endpoint appManagement.list
+GET /api/apps  router middleware layers 4
+GET /api/apps/:app/authoring  API key: admitted 404 AppNotFound
+GET /api/apps/:app/authoring  anonymous: rejected 401 DashboardUnauthorized
+GET /api/apps/:app/authoring  dashboard session: admitted 404 AppNotFound
+GET /api/apps/:app/authoring  endpoint appManagement.authoring
+GET /api/apps/:app/authoring  router middleware layers 4
+GET /api/apps/:app/commits/:commit/display/file  API key: admitted 400 RequestInvalid
+GET /api/apps/:app/commits/:commit/display/file  anonymous: rejected 401 DashboardUnauthorized
+GET /api/apps/:app/commits/:commit/display/file  dashboard session: admitted 400 RequestInvalid
+GET /api/apps/:app/commits/:commit/display/file  endpoint appManagement.sourceDisplayFile
+GET /api/apps/:app/commits/:commit/display/file  router middleware layers 4
+GET /api/apps/:app/git  API key: admitted 404 AppNotFound
+GET /api/apps/:app/git  anonymous: rejected 401 DashboardUnauthorized
+GET /api/apps/:app/git  dashboard session: admitted 404 AppNotFound
+GET /api/apps/:app/git  endpoint appManagement.git
+GET /api/apps/:app/git  router middleware layers 4
+GET /api/apps/:app/history  API key: admitted 404 AppNotFound
+GET /api/apps/:app/history  anonymous: rejected 401 DashboardUnauthorized
+GET /api/apps/:app/history  dashboard session: admitted 404 AppNotFound
+GET /api/apps/:app/history  endpoint appManagement.history
+GET /api/apps/:app/history  router middleware layers 4
+GET /api/apps/:app/workspace  API key: admitted 404 AppNotFound
+GET /api/apps/:app/workspace  anonymous: rejected 401 DashboardUnauthorized
+GET /api/apps/:app/workspace  dashboard session: admitted 404 AppNotFound
+GET /api/apps/:app/workspace  endpoint appManagement.source
+GET /api/apps/:app/workspace  router middleware layers 4
+GET /api/apps/:app/workspace/display  API key: admitted 404 AppNotFound
+GET /api/apps/:app/workspace/display  anonymous: rejected 401 DashboardUnauthorized
+GET /api/apps/:app/workspace/display  dashboard session: admitted 404 AppNotFound
+GET /api/apps/:app/workspace/display  endpoint appManagement.sourceDisplay
+GET /api/apps/:app/workspace/display  router middleware layers 4
+GET /api/desktop/oauth-returns  API key: admitted 200 after waiting 20000 ms on the clock
+GET /api/desktop/oauth-returns  anonymous: rejected 401 PairingUnauthorized
+GET /api/desktop/oauth-returns  dashboard session: rejected 401 PairingUnauthorized
+GET /api/desktop/oauth-returns  endpoint desktopReturns.next
+GET /api/desktop/oauth-returns  router middleware layers 0
+GET /api/framework/describe  API key: admitted 400 RequestInvalid
+GET /api/framework/describe  anonymous: rejected 401 DashboardUnauthorized
+GET /api/framework/describe  dashboard session: admitted 400 RequestInvalid
+GET /api/framework/describe  endpoint framework.describe
+GET /api/framework/describe  router middleware layers 4
+GET /api/framework/release  API key: admitted 200
+GET /api/framework/release  anonymous: rejected 401 DashboardUnauthorized
+GET /api/framework/release  dashboard session: admitted 200
+GET /api/framework/release  endpoint framework.release
+GET /api/framework/release  router middleware layers 4
+GET /api/framework/search  API key: admitted 200
+GET /api/framework/search  anonymous: rejected 401 DashboardUnauthorized
+GET /api/framework/search  dashboard session: admitted 200
+GET /api/framework/search  endpoint framework.search
+GET /api/framework/search  router middleware layers 4
+GET /api/oauth/callback  API key: admitted 200
+GET /api/oauth/callback  anonymous: admitted 200
+GET /api/oauth/callback  dashboard session: admitted 200
+GET /api/oauth/callback  raw router handler
+GET /api/oauth/callback  router middleware layers 0
+GET /app-auth  API key: admitted 200
+GET /app-auth  anonymous: admitted 200
+GET /app-auth  dashboard session: admitted 200
+GET /app-auth  raw router handler
+GET /app-auth  router middleware layers 0
+GET /approvals  API key: admitted 200
+GET /approvals  anonymous: admitted 200
+GET /approvals  dashboard session: admitted 200
+GET /approvals  raw router handler
+GET /approvals  router middleware layers 0
+GET /approvals/:run  API key: admitted 200
+GET /approvals/:run  anonymous: admitted 200
+GET /approvals/:run  dashboard session: admitted 200
+GET /approvals/:run  raw router handler
+GET /approvals/:run  router middleware layers 0
+GET /apps  API key: admitted 200
+GET /apps  anonymous: admitted 200
+GET /apps  dashboard session: admitted 200
+GET /apps  raw router handler
+GET /apps  router middleware layers 0
+GET /apps/:app  API key: admitted 200
+GET /apps/:app  anonymous: admitted 200
+GET /apps/:app  dashboard session: admitted 200
+GET /apps/:app  raw router handler
+GET /apps/:app  router middleware layers 0
+GET /apps/:app/delete  API key: admitted 200
+GET /apps/:app/delete  anonymous: admitted 200
+GET /apps/:app/delete  dashboard session: admitted 200
+GET /apps/:app/delete  raw router handler
+GET /apps/:app/delete  router middleware layers 0
+GET /apps/:app/setup  API key: admitted 200
+GET /apps/:app/setup  anonymous: admitted 200
+GET /apps/:app/setup  dashboard session: admitted 200
+GET /apps/:app/setup  raw router handler
+GET /apps/:app/setup  router middleware layers 0
+GET /assets/:name  API key: admitted 404
+GET /assets/:name  anonymous: admitted 404
+GET /assets/:name  dashboard session: admitted 404
+GET /assets/:name  raw router handler
+GET /assets/:name  router middleware layers 0
+GET /auth/session  API key: admitted 200
+GET /auth/session  anonymous: admitted 200
+GET /auth/session  dashboard session: admitted 200
+GET /auth/session  endpoint auth.session
+GET /auth/session  router middleware layers 1
+GET /connections  API key: admitted 200
+GET /connections  anonymous: admitted 200
+GET /connections  dashboard session: admitted 200
+GET /connections  raw router handler
+GET /connections  router middleware layers 0
+GET /connections/:connection  API key: admitted 200
+GET /connections/:connection  anonymous: admitted 200
+GET /connections/:connection  dashboard session: admitted 200
+GET /connections/:connection  raw router handler
+GET /connections/:connection  router middleware layers 0
+GET /dashboard/api/accounts/:account  API key: admitted 404 AccountNotFound
+GET /dashboard/api/accounts/:account  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/accounts/:account  dashboard session: admitted 404 AccountNotFound
+GET /dashboard/api/accounts/:account  endpoint dashboard.account
+GET /dashboard/api/accounts/:account  router middleware layers 1
+GET /dashboard/api/apps/:app  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app  endpoint dashboard.app
+GET /dashboard/api/apps/:app  router middleware layers 1
+GET /dashboard/api/apps/:app/accounts/app  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/accounts/app  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/accounts/app  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/accounts/app  endpoint dashboard.appList
+GET /dashboard/api/apps/:app/accounts/app  router middleware layers 1
+GET /dashboard/api/apps/:app/accounts/app/:requirement  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/accounts/app/:requirement  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/accounts/app/:requirement  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/accounts/app/:requirement  endpoint dashboard.appGet
+GET /dashboard/api/apps/:app/accounts/app/:requirement  router middleware layers 1
+GET /dashboard/api/apps/:app/accounts/user  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/accounts/user  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/accounts/user  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/accounts/user  endpoint dashboard.userList
+GET /dashboard/api/apps/:app/accounts/user  router middleware layers 1
+GET /dashboard/api/apps/:app/accounts/user/:requirement  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/accounts/user/:requirement  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/accounts/user/:requirement  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/accounts/user/:requirement  endpoint dashboard.userGet
+GET /dashboard/api/apps/:app/accounts/user/:requirement  router middleware layers 1
+GET /dashboard/api/apps/:app/icon  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/icon  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/icon  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/icon  endpoint dashboard.appIcon
+GET /dashboard/api/apps/:app/icon  router middleware layers 1
+GET /dashboard/api/apps/:app/schedules  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/schedules  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/schedules  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/schedules  endpoint schedules.list
+GET /dashboard/api/apps/:app/schedules  router middleware layers 1
+GET /dashboard/api/apps/:app/schedules/definitions  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/schedules/definitions  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/schedules/definitions  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/schedules/definitions  endpoint schedules.definitions
+GET /dashboard/api/apps/:app/schedules/definitions  router middleware layers 1
+GET /dashboard/api/apps/:app/skill-bundle  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/skill-bundle  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/skill-bundle  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/skill-bundle  endpoint appBrowser.skillBundle
+GET /dashboard/api/apps/:app/skill-bundle  router middleware layers 1
+GET /dashboard/api/apps/:app/skills  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/skills  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/skills  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/skills  endpoint appBrowser.skills
+GET /dashboard/api/apps/:app/skills  router middleware layers 1
+GET /dashboard/api/apps/:app/skills/:name  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/skills/:name  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/skills/:name  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/skills/:name  endpoint appBrowser.skill
+GET /dashboard/api/apps/:app/skills/:name  router middleware layers 1
+GET /dashboard/api/apps/:app/tools  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/tools  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/tools  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/tools  endpoint dashboard.tools
+GET /dashboard/api/apps/:app/tools  router middleware layers 1
+GET /dashboard/api/apps/:app/tools/:tool  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/tools/:tool  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/tools/:tool  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/tools/:tool  endpoint dashboard.tool
+GET /dashboard/api/apps/:app/tools/:tool  router middleware layers 1
+GET /dashboard/api/apps/:app/tools/approvals/:requestId  API key: rejected 403 DashboardForbidden
+GET /dashboard/api/apps/:app/tools/approvals/:requestId  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/tools/approvals/:requestId  dashboard session: admitted 200
+GET /dashboard/api/apps/:app/tools/approvals/:requestId  endpoint dashboard.toolApproval
+GET /dashboard/api/apps/:app/tools/approvals/:requestId  router middleware layers 1
+GET /dashboard/api/apps/:app/versions/:version  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/versions/:version  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/versions/:version  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/versions/:version  endpoint dashboard.source
+GET /dashboard/api/apps/:app/versions/:version  router middleware layers 1
+GET /dashboard/api/apps/:app/versions/:version/display  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/versions/:version/display  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/versions/:version/display  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/versions/:version/display  endpoint dashboard.sourceDisplay
+GET /dashboard/api/apps/:app/versions/:version/display  router middleware layers 1
+GET /dashboard/api/apps/:app/versions/:version/display/file  API key: admitted 400 RequestInvalid
+GET /dashboard/api/apps/:app/versions/:version/display/file  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/versions/:version/display/file  dashboard session: admitted 400 RequestInvalid
+GET /dashboard/api/apps/:app/versions/:version/display/file  endpoint dashboard.sourceDisplayFile
+GET /dashboard/api/apps/:app/versions/:version/display/file  router middleware layers 1
+GET /dashboard/api/apps/:app/webhook-sources  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/webhook-sources  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/webhook-sources  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/webhook-sources  endpoint webhooks.sources
+GET /dashboard/api/apps/:app/webhook-sources  router middleware layers 1
+GET /dashboard/api/apps/:app/webhooks  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/webhooks  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/webhooks  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/webhooks  endpoint webhooks.list
+GET /dashboard/api/apps/:app/webhooks  router middleware layers 1
+GET /dashboard/api/apps/:app/workflow-runs  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/workflow-runs  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/workflow-runs  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/workflow-runs  endpoint workflows.list
+GET /dashboard/api/apps/:app/workflow-runs  router middleware layers 1
+GET /dashboard/api/apps/:app/workflows  API key: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/workflows  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/apps/:app/workflows  dashboard session: admitted 404 AppNotFound
+GET /dashboard/api/apps/:app/workflows  endpoint workflows.definitions
+GET /dashboard/api/apps/:app/workflows  router middleware layers 1
+GET /dashboard/api/catalog  API key: admitted 200
+GET /dashboard/api/catalog  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/catalog  dashboard session: admitted 200
+GET /dashboard/api/catalog  endpoint dashboard.catalog
+GET /dashboard/api/catalog  router middleware layers 1
+GET /dashboard/api/live/accounts/:account  API key: admitted 200
+GET /dashboard/api/live/accounts/:account  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/live/accounts/:account  dashboard session: admitted 200
+GET /dashboard/api/live/accounts/:account  endpoint dashboard.liveAccount
+GET /dashboard/api/live/accounts/:account  router middleware layers 1
+GET /dashboard/api/live/apps/:app  API key: admitted 200
+GET /dashboard/api/live/apps/:app  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/live/apps/:app  dashboard session: admitted 200
+GET /dashboard/api/live/apps/:app  endpoint dashboard.liveApp
+GET /dashboard/api/live/apps/:app  router middleware layers 1
+GET /dashboard/api/live/apps/:app/tools  API key: admitted 200
+GET /dashboard/api/live/apps/:app/tools  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/live/apps/:app/tools  dashboard session: admitted 200
+GET /dashboard/api/live/apps/:app/tools  endpoint dashboard.liveTools
+GET /dashboard/api/live/apps/:app/tools  router middleware layers 1
+GET /dashboard/api/live/overview  API key: admitted 200
+GET /dashboard/api/live/overview  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/live/overview  dashboard session: admitted 200
+GET /dashboard/api/live/overview  endpoint dashboard.liveOverview
+GET /dashboard/api/live/overview  router middleware layers 1
+GET /dashboard/api/mcp-installation  API key: admitted 200
+GET /dashboard/api/mcp-installation  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/mcp-installation  dashboard session: admitted 200
+GET /dashboard/api/mcp-installation  endpoint dashboard.mcpInstallation
+GET /dashboard/api/mcp-installation  router middleware layers 1
+GET /dashboard/api/mcp/approvals/:requestId  API key: rejected 403
+GET /dashboard/api/mcp/approvals/:requestId  anonymous: rejected 401
+GET /dashboard/api/mcp/approvals/:requestId  dashboard session: admitted 400
+GET /dashboard/api/mcp/approvals/:requestId  raw router handler
+GET /dashboard/api/mcp/approvals/:requestId  router middleware layers 0
+GET /dashboard/api/mcp/connections  API key: admitted 200
+GET /dashboard/api/mcp/connections  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/mcp/connections  dashboard session: admitted 200
+GET /dashboard/api/mcp/connections  endpoint mcpConnections.list
+GET /dashboard/api/mcp/connections  router middleware layers 1
+GET /dashboard/api/overview  API key: admitted 200
+GET /dashboard/api/overview  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/overview  dashboard session: admitted 200
+GET /dashboard/api/overview  endpoint dashboard.overview
+GET /dashboard/api/overview  router middleware layers 1
+GET /dashboard/api/owner-migration  API key: admitted 200
+GET /dashboard/api/owner-migration  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/owner-migration  dashboard session: admitted 200
+GET /dashboard/api/owner-migration  endpoint dashboard.ownerMigration
+GET /dashboard/api/owner-migration  router middleware layers 1
+GET /dashboard/api/scheduled-runs  API key: admitted 200
+GET /dashboard/api/scheduled-runs  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/scheduled-runs  dashboard session: admitted 200
+GET /dashboard/api/scheduled-runs  endpoint schedules.runs
+GET /dashboard/api/scheduled-runs  router middleware layers 1
+GET /dashboard/api/scheduled-runs/:run/approval  API key: rejected 403 DashboardForbidden
+GET /dashboard/api/scheduled-runs/:run/approval  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/scheduled-runs/:run/approval  dashboard session: admitted 200
+GET /dashboard/api/scheduled-runs/:run/approval  endpoint schedules.approval
+GET /dashboard/api/scheduled-runs/:run/approval  router middleware layers 1
+GET /dashboard/api/tool-calls  API key: admitted 200
+GET /dashboard/api/tool-calls  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/tool-calls  dashboard session: admitted 200
+GET /dashboard/api/tool-calls  endpoint toolCalls.list
+GET /dashboard/api/tool-calls  router middleware layers 1
+GET /dashboard/api/tool-calls/filters  API key: admitted 200
+GET /dashboard/api/tool-calls/filters  anonymous: rejected 401 DashboardUnauthorized
+GET /dashboard/api/tool-calls/filters  dashboard session: admitted 200
+GET /dashboard/api/tool-calls/filters  endpoint toolCalls.filters
+GET /dashboard/api/tool-calls/filters  router middleware layers 1
+GET /favicon.png  API key: admitted
+GET /favicon.png  anonymous: admitted
+GET /favicon.png  dashboard session: admitted
+GET /favicon.png  raw router handler
+GET /favicon.png  router middleware layers 0
+GET /git/:owner/:repo/info/refs  API key: rejected 401
+GET /git/:owner/:repo/info/refs  anonymous: rejected 401
+GET /git/:owner/:repo/info/refs  dashboard session: rejected 401
+GET /git/:owner/:repo/info/refs  endpoint protocol.infoRefs
+GET /git/:owner/:repo/info/refs  router middleware layers 4
+GET /mcp/approve/:requestId  API key: admitted 200
+GET /mcp/approve/:requestId  anonymous: admitted 200
+GET /mcp/approve/:requestId  dashboard session: admitted 200
+GET /mcp/approve/:requestId  raw router handler
+GET /mcp/approve/:requestId  router middleware layers 0
+GET /mcp/authorize  API key: admitted 200
+GET /mcp/authorize  anonymous: admitted 200
+GET /mcp/authorize  dashboard session: admitted 200
+GET /mcp/authorize  raw router handler
+GET /mcp/authorize  router middleware layers 0
+GET /mcp/whoami  API key: admitted 200
+GET /mcp/whoami  anonymous: rejected 401
+GET /mcp/whoami  dashboard session: rejected 401
+GET /mcp/whoami  raw router handler
+GET /mcp/whoami  router middleware layers 0
+GET /openapi.json  API key: admitted 200
+GET /openapi.json  anonymous: rejected 401
+GET /openapi.json  dashboard session: rejected 401
+GET /openapi.json  raw router handler
+GET /openapi.json  router middleware layers 1
+GET /v1/account-connections/:connection  API key: admitted 404 AccountConnectionNotFound
+GET /v1/account-connections/:connection  anonymous: rejected 401
+GET /v1/account-connections/:connection  dashboard session: rejected 401
+GET /v1/account-connections/:connection  endpoint accountConnections.get
+GET /v1/account-connections/:connection  router middleware layers 1
+GET /v1/account-health  API key: admitted 400 RequestInvalid
+GET /v1/account-health  anonymous: rejected 401
+GET /v1/account-health  dashboard session: rejected 401
+GET /v1/account-health  endpoint accounts.listHealth
+GET /v1/account-health  router middleware layers 1
+GET /v1/accounts  API key: admitted 400 RequestInvalid
+GET /v1/accounts  anonymous: rejected 401
+GET /v1/accounts  dashboard session: rejected 401
+GET /v1/accounts  endpoint accounts.list
+GET /v1/accounts  router middleware layers 1
+GET /v1/accounts/:account  API key: admitted 404 AccountNotFound
+GET /v1/accounts/:account  anonymous: rejected 401
+GET /v1/accounts/:account  dashboard session: rejected 401
+GET /v1/accounts/:account  endpoint accounts.get
+GET /v1/accounts/:account  router middleware layers 1
+GET /v1/accounts/:account/health  API key: admitted 400 RequestInvalid
+GET /v1/accounts/:account/health  anonymous: rejected 401
+GET /v1/accounts/:account/health  dashboard session: rejected 401
+GET /v1/accounts/:account/health  endpoint accounts.health
+GET /v1/accounts/:account/health  router middleware layers 1
+GET /v1/accounts/:account/provider  API key: admitted 404 AccountNotFound
+GET /v1/accounts/:account/provider  anonymous: rejected 401
+GET /v1/accounts/:account/provider  dashboard session: rejected 401
+GET /v1/accounts/:account/provider  endpoint accounts.provider
+GET /v1/accounts/:account/provider  router middleware layers 1
+GET /v1/accounts/:account/revocation  API key: admitted 404 AccountNotFound
+GET /v1/accounts/:account/revocation  anonymous: rejected 401
+GET /v1/accounts/:account/revocation  dashboard session: rejected 401
+GET /v1/accounts/:account/revocation  endpoint accounts.revocation
+GET /v1/accounts/:account/revocation  router middleware layers 1
+GET /v1/accounts/:account/sign-in  API key: admitted 404 AccountNotFound
+GET /v1/accounts/:account/sign-in  anonymous: rejected 401
+GET /v1/accounts/:account/sign-in  dashboard session: rejected 401
+GET /v1/accounts/:account/sign-in  endpoint accounts.signIn
+GET /v1/accounts/:account/sign-in  router middleware layers 1
+GET /v1/apps  API key: admitted 200
+GET /v1/apps  anonymous: rejected 401
+GET /v1/apps  dashboard session: rejected 401
+GET /v1/apps  endpoint apps.list
+GET /v1/apps  router middleware layers 1
+GET /v1/apps/:app  API key: admitted 404 AppNotFound
+GET /v1/apps/:app  anonymous: rejected 401
+GET /v1/apps/:app  dashboard session: rejected 401
+GET /v1/apps/:app  endpoint apps.get
+GET /v1/apps/:app  router middleware layers 1
+GET /v1/apps/:app/deployment  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/deployment  anonymous: rejected 401
+GET /v1/apps/:app/deployment  dashboard session: rejected 401
+GET /v1/apps/:app/deployment  endpoint apps.deployment
+GET /v1/apps/:app/deployment  router middleware layers 1
+GET /v1/apps/:app/deployments  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/deployments  anonymous: rejected 401
+GET /v1/apps/:app/deployments  dashboard session: rejected 401
+GET /v1/apps/:app/deployments  endpoint apps.deployments
+GET /v1/apps/:app/deployments  router middleware layers 1
+GET /v1/apps/:app/history  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/history  anonymous: rejected 401
+GET /v1/apps/:app/history  dashboard session: rejected 401
+GET /v1/apps/:app/history  endpoint apps.history
+GET /v1/apps/:app/history  router middleware layers 1
+GET /v1/apps/:app/revisions/:commit  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/revisions/:commit  anonymous: rejected 401
+GET /v1/apps/:app/revisions/:commit  dashboard session: rejected 401
+GET /v1/apps/:app/revisions/:commit  endpoint apps.revision
+GET /v1/apps/:app/revisions/:commit  router middleware layers 1
+GET /v1/apps/:app/schedules  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/schedules  anonymous: rejected 401
+GET /v1/apps/:app/schedules  dashboard session: rejected 401
+GET /v1/apps/:app/schedules  endpoint schedules.list
+GET /v1/apps/:app/schedules  router middleware layers 1
+GET /v1/apps/:app/schedules/:name/copy  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/schedules/:name/copy  anonymous: rejected 401
+GET /v1/apps/:app/schedules/:name/copy  dashboard session: rejected 401
+GET /v1/apps/:app/schedules/:name/copy  endpoint schedules.copy
+GET /v1/apps/:app/schedules/:name/copy  router middleware layers 1
+GET /v1/apps/:app/schedules/definitions  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/schedules/definitions  anonymous: rejected 401
+GET /v1/apps/:app/schedules/definitions  dashboard session: rejected 401
+GET /v1/apps/:app/schedules/definitions  endpoint schedules.definitions
+GET /v1/apps/:app/schedules/definitions  router middleware layers 1
+GET /v1/apps/:app/skill-bundle  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/skill-bundle  anonymous: rejected 401
+GET /v1/apps/:app/skill-bundle  dashboard session: rejected 401
+GET /v1/apps/:app/skill-bundle  endpoint skills.bundle
+GET /v1/apps/:app/skill-bundle  router middleware layers 1
+GET /v1/apps/:app/skills  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/skills  anonymous: rejected 401
+GET /v1/apps/:app/skills  dashboard session: rejected 401
+GET /v1/apps/:app/skills  endpoint skills.list
+GET /v1/apps/:app/skills  router middleware layers 1
+GET /v1/apps/:app/skills/:name  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/skills/:name  anonymous: rejected 401
+GET /v1/apps/:app/skills/:name  dashboard session: rejected 401
+GET /v1/apps/:app/skills/:name  endpoint skills.read
+GET /v1/apps/:app/skills/:name  router middleware layers 1
+GET /v1/apps/:app/source  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/source  anonymous: rejected 401
+GET /v1/apps/:app/source  dashboard session: rejected 401
+GET /v1/apps/:app/source  endpoint apps.source
+GET /v1/apps/:app/source  router middleware layers 1
+GET /v1/apps/:app/version  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/version  anonymous: rejected 401
+GET /v1/apps/:app/version  dashboard session: rejected 401
+GET /v1/apps/:app/version  endpoint apps.version
+GET /v1/apps/:app/version  router middleware layers 1
+GET /v1/apps/:app/versions  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/versions  anonymous: rejected 401
+GET /v1/apps/:app/versions  dashboard session: rejected 401
+GET /v1/apps/:app/versions  endpoint apps.versions
+GET /v1/apps/:app/versions  router middleware layers 1
+GET /v1/apps/:app/webhook-definitions  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/webhook-definitions  anonymous: rejected 401
+GET /v1/apps/:app/webhook-definitions  dashboard session: rejected 401
+GET /v1/apps/:app/webhook-definitions  endpoint webhooks.definitions
+GET /v1/apps/:app/webhook-definitions  router middleware layers 1
+GET /v1/apps/:app/webhook-sources  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/webhook-sources  anonymous: rejected 401
+GET /v1/apps/:app/webhook-sources  dashboard session: rejected 401
+GET /v1/apps/:app/webhook-sources  endpoint webhooks.sources
+GET /v1/apps/:app/webhook-sources  router middleware layers 1
+GET /v1/apps/:app/webhooks  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/webhooks  anonymous: rejected 401
+GET /v1/apps/:app/webhooks  dashboard session: rejected 401
+GET /v1/apps/:app/webhooks  endpoint webhooks.list
+GET /v1/apps/:app/webhooks  router middleware layers 1
+GET /v1/apps/:app/webhooks/:subscription  API key: admitted 404 WebhookNotFound
+GET /v1/apps/:app/webhooks/:subscription  anonymous: rejected 401
+GET /v1/apps/:app/webhooks/:subscription  dashboard session: rejected 401
+GET /v1/apps/:app/webhooks/:subscription  endpoint webhooks.get
+GET /v1/apps/:app/webhooks/:subscription  router middleware layers 1
+GET /v1/apps/:app/workflow-runs  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/workflow-runs  anonymous: rejected 401
+GET /v1/apps/:app/workflow-runs  dashboard session: rejected 401
+GET /v1/apps/:app/workflow-runs  endpoint appWorkflowRuns.list
+GET /v1/apps/:app/workflow-runs  router middleware layers 1
+GET /v1/apps/:app/workflow-runs/:run  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/workflow-runs/:run  anonymous: rejected 401
+GET /v1/apps/:app/workflow-runs/:run  dashboard session: rejected 401
+GET /v1/apps/:app/workflow-runs/:run  endpoint appWorkflowRuns.get
+GET /v1/apps/:app/workflow-runs/:run  router middleware layers 1
+GET /v1/apps/:app/workflow-runs/:run/pinned  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/workflow-runs/:run/pinned  anonymous: rejected 401
+GET /v1/apps/:app/workflow-runs/:run/pinned  dashboard session: rejected 401
+GET /v1/apps/:app/workflow-runs/:run/pinned  endpoint appWorkflowRuns.pinned
+GET /v1/apps/:app/workflow-runs/:run/pinned  router middleware layers 1
+GET /v1/apps/:app/workflows  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/workflows  anonymous: rejected 401
+GET /v1/apps/:app/workflows  dashboard session: rejected 401
+GET /v1/apps/:app/workflows  endpoint appWorkflows.list
+GET /v1/apps/:app/workflows  router middleware layers 1
+GET /v1/apps/:app/workspace  API key: admitted 404 AppNotFound
+GET /v1/apps/:app/workspace  anonymous: rejected 401
+GET /v1/apps/:app/workspace  dashboard session: rejected 401
+GET /v1/apps/:app/workspace  endpoint apps.workspace
+GET /v1/apps/:app/workspace  router middleware layers 1
+GET /v1/oauth-client-issuers  API key: admitted 400 RequestInvalid
+GET /v1/oauth-client-issuers  anonymous: rejected 401
+GET /v1/oauth-client-issuers  dashboard session: rejected 401
+GET /v1/oauth-client-issuers  endpoint oauthClients.issuers
+GET /v1/oauth-client-issuers  router middleware layers 1
+GET /v1/oauth-clients  API key: admitted 400 RequestInvalid
+GET /v1/oauth-clients  anonymous: rejected 401
+GET /v1/oauth-clients  dashboard session: rejected 401
+GET /v1/oauth-clients  endpoint oauthClients.list
+GET /v1/oauth-clients  router middleware layers 1
+GET /v1/oauth-clients/:client  API key: admitted 400 RequestInvalid
+GET /v1/oauth-clients/:client  anonymous: rejected 401
+GET /v1/oauth-clients/:client  dashboard session: rejected 401
+GET /v1/oauth-clients/:client  endpoint oauthClients.get
+GET /v1/oauth-clients/:client  router middleware layers 1
+GET /v1/providers  API key: admitted 400 RequestInvalid
+GET /v1/providers  anonymous: rejected 401
+GET /v1/providers  dashboard session: rejected 401
+GET /v1/providers  endpoint accounts.providers
+GET /v1/providers  router middleware layers 1
+GET /v1/publications  API key: admitted 400 RequestInvalid
+GET /v1/publications  anonymous: rejected 401
+GET /v1/publications  dashboard session: rejected 401
+GET /v1/publications  endpoint publications.owned
+GET /v1/publications  router middleware layers 1
+GET /v1/publications/status  API key: admitted 200
+GET /v1/publications/status  anonymous: rejected 401
+GET /v1/publications/status  dashboard session: rejected 401
+GET /v1/publications/status  endpoint publications.status
+GET /v1/publications/status  router middleware layers 1
+GET /v1/registry/apps  API key: admitted 200
+GET /v1/registry/apps  anonymous: rejected 401
+GET /v1/registry/apps  dashboard session: rejected 401
+GET /v1/registry/apps  endpoint registry.list
+GET /v1/registry/apps  router middleware layers 1
+GET /v1/registry/file  API key: admitted 400 RequestInvalid
+GET /v1/registry/file  anonymous: rejected 401
+GET /v1/registry/file  dashboard session: rejected 401
+GET /v1/registry/file  endpoint registry.file
+GET /v1/registry/file  router middleware layers 1
+GET /v1/registry/icon  API key: admitted 400 RequestInvalid
+GET /v1/registry/icon  anonymous: rejected 401
+GET /v1/registry/icon  dashboard session: rejected 401
+GET /v1/registry/icon  endpoint registry.icon
+GET /v1/registry/icon  router middleware layers 1
+GET /v1/registry/source  API key: admitted 400 RequestInvalid
+GET /v1/registry/source  anonymous: rejected 401
+GET /v1/registry/source  dashboard session: rejected 401
+GET /v1/registry/source  endpoint registry.snapshot
+GET /v1/registry/source  router middleware layers 1
+GET /v1/scheduled-runs  API key: admitted 200
+GET /v1/scheduled-runs  anonymous: rejected 401
+GET /v1/scheduled-runs  dashboard session: rejected 401
+GET /v1/scheduled-runs  endpoint schedules.runs
+GET /v1/scheduled-runs  router middleware layers 1
+GET /v1/scheduled-runs/:run/approval  API key: rejected 403
+GET /v1/scheduled-runs/:run/approval  anonymous: rejected 401
+GET /v1/scheduled-runs/:run/approval  dashboard session: rejected 401
+GET /v1/scheduled-runs/:run/approval  endpoint schedules.approval
+GET /v1/scheduled-runs/:run/approval  router middleware layers 1
+GET /v1/tools  API key: admitted 400 RequestInvalid
+GET /v1/tools  anonymous: rejected 401
+GET /v1/tools  dashboard session: rejected 401
+GET /v1/tools  endpoint tools.list
+GET /v1/tools  router middleware layers 1
+GET /v1/tools/get  API key: admitted 400 RequestInvalid
+GET /v1/tools/get  anonymous: rejected 401
+GET /v1/tools/get  dashboard session: rejected 401
+GET /v1/tools/get  endpoint tools.get
+GET /v1/tools/get  router middleware layers 1
+GET /v1/tools/index  API key: admitted 400 RequestInvalid
+GET /v1/tools/index  anonymous: rejected 401
+GET /v1/tools/index  dashboard session: rejected 401
+GET /v1/tools/index  endpoint tools.index
+GET /v1/tools/index  router middleware layers 1
+GET /webhook-setup/api/:app/:subscription  API key: rejected 401 DashboardUnauthorized
+GET /webhook-setup/api/:app/:subscription  anonymous: rejected 401 DashboardUnauthorized
+GET /webhook-setup/api/:app/:subscription  dashboard session: admitted 404 WebhookNotFound
+GET /webhook-setup/api/:app/:subscription  endpoint webhookSetup.read
+GET /webhook-setup/api/:app/:subscription  router middleware layers 0
+GET /webhook-setup/api/:app/:subscription/link  API key: admitted 404 WebhookNotFound
+GET /webhook-setup/api/:app/:subscription/link  anonymous: rejected 401 PairingUnauthorized
+GET /webhook-setup/api/:app/:subscription/link  dashboard session: rejected 401 PairingUnauthorized
+GET /webhook-setup/api/:app/:subscription/link  endpoint webhookLinks.link
+GET /webhook-setup/api/:app/:subscription/link  router middleware layers 0
+GET /webhooks/:app/:subscription  API key: admitted 200
+GET /webhooks/:app/:subscription  anonymous: admitted 200
+GET /webhooks/:app/:subscription  dashboard session: admitted 200
+GET /webhooks/:app/:subscription  raw router handler
+GET /webhooks/:app/:subscription  router middleware layers 0
+PATCH /dashboard/api/accounts/:account  anonymous: rejected 401 DashboardUnauthorized
+PATCH /dashboard/api/accounts/:account  endpoint dashboard.updateAccount
+PATCH /dashboard/api/accounts/:account  router middleware layers 1
+PATCH /dashboard/api/apps/:app/name  anonymous: rejected 401 DashboardUnauthorized
+PATCH /dashboard/api/apps/:app/name  endpoint dashboard.renameApp
+PATCH /dashboard/api/apps/:app/name  router middleware layers 1
+PATCH /dashboard/api/apps/:app/schedules/:name  anonymous: rejected 401 DashboardUnauthorized
+PATCH /dashboard/api/apps/:app/schedules/:name  endpoint schedules.configure
+PATCH /dashboard/api/apps/:app/schedules/:name  router middleware layers 1
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  anonymous: rejected 401 DashboardUnauthorized
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  endpoint schedules.update
+PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  router middleware layers 1
+PATCH /v1/accounts/:account  anonymous: rejected 401
+PATCH /v1/accounts/:account  endpoint accounts.update
+PATCH /v1/accounts/:account  router middleware layers 1
+PATCH /v1/apps/:app/name  anonymous: rejected 401
+PATCH /v1/apps/:app/name  endpoint apps.rename
+PATCH /v1/apps/:app/name  router middleware layers 1
+PATCH /v1/apps/:app/schedules/:name  anonymous: rejected 401
+PATCH /v1/apps/:app/schedules/:name  endpoint schedules.configure
+PATCH /v1/apps/:app/schedules/:name  router middleware layers 1
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  anonymous: rejected 401
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  endpoint schedules.update
+PATCH /v1/apps/:app/schedules/:name/copies/:copy  router middleware layers 1
+PATCH /v1/apps/:app/webhook-sources/:account  anonymous: rejected 401
+PATCH /v1/apps/:app/webhook-sources/:account  endpoint webhooks.configureSource
+PATCH /v1/apps/:app/webhook-sources/:account  router middleware layers 1
+PATCH /v1/oauth-clients/:client  anonymous: rejected 401
+PATCH /v1/oauth-clients/:client  endpoint oauthClients.update
+PATCH /v1/oauth-clients/:client  router middleware layers 1
+POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  anonymous: admitted 400 RequestInvalid
+POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  endpoint accountConnect.appConnect
+POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  router middleware layers 1
+POST /account-connect/api/apps/:app/accounts/user/:requirement/connections  anonymous: admitted 400 RequestInvalid
+POST /account-connect/api/apps/:app/accounts/user/:requirement/connections  endpoint accountConnect.userConnect
+POST /account-connect/api/apps/:app/accounts/user/:requirement/connections  router middleware layers 1
+POST /account-connect/api/cancel  anonymous: admitted 400 RequestInvalid
+POST /account-connect/api/cancel  endpoint accountConnect.cancel
+POST /account-connect/api/cancel  router middleware layers 1
+POST /account-connect/api/oauth/complete  anonymous: admitted 400 RequestInvalid
+POST /account-connect/api/oauth/complete  endpoint accountConnect.completeOAuth
+POST /account-connect/api/oauth/complete  router middleware layers 1
+POST /account-connect/api/oauth/setup  anonymous: admitted 400 RequestInvalid
+POST /account-connect/api/oauth/setup  endpoint accountConnect.oauthSetup
+POST /account-connect/api/oauth/setup  router middleware layers 1
+POST /account-connect/api/oauth/start  anonymous: admitted 400 RequestInvalid
+POST /account-connect/api/oauth/start  endpoint accountConnect.startOAuth
+POST /account-connect/api/oauth/start  router middleware layers 1
+POST /account-connect/api/read  anonymous: admitted 400 RequestInvalid
+POST /account-connect/api/read  endpoint accountConnect.read
+POST /account-connect/api/read  router middleware layers 1
+POST /account-connect/api/requests  anonymous: admitted 400 RequestInvalid
+POST /account-connect/api/requests  endpoint accountConnect.issue
+POST /account-connect/api/requests  router middleware layers 1
+POST /account-connect/api/submit  anonymous: admitted 400 RequestInvalid
+POST /account-connect/api/submit  endpoint accountConnect.submit
+POST /account-connect/api/submit  router middleware layers 1
+POST /api/app-publications/unpublish  anonymous: rejected 401 DashboardUnauthorized
+POST /api/app-publications/unpublish  endpoint appManagement.unpublish
+POST /api/app-publications/unpublish  router middleware layers 4
+POST /api/apps  anonymous: rejected 401 DashboardUnauthorized
+POST /api/apps  endpoint appManagement.create
+POST /api/apps  router middleware layers 4
+POST /api/apps/:app/commits  anonymous: rejected 401 DashboardUnauthorized
+POST /api/apps/:app/commits  endpoint appManagement.commit
+POST /api/apps/:app/commits  router middleware layers 4
+POST /api/apps/:app/deploy  anonymous: rejected 401 DashboardUnauthorized
+POST /api/apps/:app/deploy  endpoint appManagement.deploy
+POST /api/apps/:app/deploy  router middleware layers 4
+POST /api/apps/:app/publication  anonymous: rejected 401 DashboardUnauthorized
+POST /api/apps/:app/publication  endpoint appManagement.publish
+POST /api/apps/:app/publication  router middleware layers 4
+POST /api/apps/copies  anonymous: rejected 401 DashboardUnauthorized
+POST /api/apps/copies  endpoint appManagement.copy
+POST /api/apps/copies  router middleware layers 4
+POST /api/desktop/oauth-returns  anonymous: admitted 400
+POST /api/desktop/oauth-returns  endpoint desktopReturns.expect
+POST /api/desktop/oauth-returns  router middleware layers 0
+POST /api/events/relay/:subscriptionId  anonymous: rejected 401
+POST /api/events/relay/:subscriptionId  raw router handler
+POST /api/events/relay/:subscriptionId  router middleware layers 0
+POST /auth/exchange  anonymous: admitted 400
+POST /auth/exchange  endpoint auth.exchange
+POST /auth/exchange  router middleware layers 1
+POST /auth/pair  anonymous: rejected 401 PairingUnauthorized
+POST /auth/pair  endpoint auth.pair
+POST /auth/pair  router middleware layers 1
+POST /dashboard/api/accounts/:account/health  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/accounts/:account/health  endpoint dashboard.checkAccount
+POST /dashboard/api/accounts/:account/health  router middleware layers 1
+POST /dashboard/api/accounts/oauth/complete  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/accounts/oauth/complete  endpoint dashboard.completeOAuth
+POST /dashboard/api/accounts/oauth/complete  router middleware layers 1
+POST /dashboard/api/accounts/oauth/setup  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/accounts/oauth/setup  endpoint dashboard.oauthSetup
+POST /dashboard/api/accounts/oauth/setup  router middleware layers 1
+POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  endpoint dashboard.appConnect
+POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  router middleware layers 1
+POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth  endpoint dashboard.appConnectOAuth
+POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth  router middleware layers 1
+POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  endpoint dashboard.userConnect
+POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  router middleware layers 1
+POST /dashboard/api/apps/:app/accounts/user/:requirement/connections/oauth  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/apps/:app/accounts/user/:requirement/connections/oauth  endpoint dashboard.userConnectOAuth
+POST /dashboard/api/apps/:app/accounts/user/:requirement/connections/oauth  router middleware layers 1
+POST /dashboard/api/apps/:app/credential-checks  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/apps/:app/credential-checks  endpoint dashboard.checkCredentials
+POST /dashboard/api/apps/:app/credential-checks  router middleware layers 1
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  endpoint schedules.runCopy
+POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  router middleware layers 1
+POST /dashboard/api/apps/:app/schedules/:name/run  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/apps/:app/schedules/:name/run  endpoint schedules.runNow
+POST /dashboard/api/apps/:app/schedules/:name/run  router middleware layers 1
+POST /dashboard/api/apps/:app/tools/approvals/:requestId  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/apps/:app/tools/approvals/:requestId  endpoint dashboard.answerToolApproval
+POST /dashboard/api/apps/:app/tools/approvals/:requestId  router middleware layers 1
+POST /dashboard/api/apps/:app/tools/run  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/apps/:app/tools/run  endpoint dashboard.runTool
+POST /dashboard/api/apps/:app/tools/run  router middleware layers 1
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  endpoint webhooks.reconcile
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  router middleware layers 1
+POST /dashboard/api/apps/:app/workflow-runs  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/apps/:app/workflow-runs  endpoint workflows.start
+POST /dashboard/api/apps/:app/workflow-runs  router middleware layers 1
+POST /dashboard/api/apps/:app/workflow-runs/:run/terminate  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/apps/:app/workflow-runs/:run/terminate  endpoint workflows.terminate
+POST /dashboard/api/apps/:app/workflow-runs/:run/terminate  router middleware layers 1
+POST /dashboard/api/apps/import  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/apps/import  endpoint dashboard.importCustomApp
+POST /dashboard/api/apps/import  router middleware layers 1
+POST /dashboard/api/catalog/import  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/catalog/import  endpoint dashboard.importApp
+POST /dashboard/api/catalog/import  router middleware layers 1
+POST /dashboard/api/mcp/approvals/:requestId  anonymous: rejected 403
+POST /dashboard/api/mcp/approvals/:requestId  raw router handler
+POST /dashboard/api/mcp/approvals/:requestId  router middleware layers 0
+POST /dashboard/api/mcp/connections  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/mcp/connections  endpoint mcpConnections.create
+POST /dashboard/api/mcp/connections  router middleware layers 1
+POST /dashboard/api/mcp/connections/:connection/revoke  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/mcp/connections/:connection/revoke  endpoint mcpConnections.revoke
+POST /dashboard/api/mcp/connections/:connection/revoke  router middleware layers 1
+POST /dashboard/api/scheduled-runs/:run/approval  anonymous: rejected 401 DashboardUnauthorized
+POST /dashboard/api/scheduled-runs/:run/approval  endpoint schedules.answer
+POST /dashboard/api/scheduled-runs/:run/approval  router middleware layers 1
+POST /dashboard/api/telemetry/logs  anonymous: admitted 415
+POST /dashboard/api/telemetry/logs  raw router handler
+POST /dashboard/api/telemetry/logs  router middleware layers 0
+POST /dashboard/api/telemetry/traces  anonymous: admitted 415
+POST /dashboard/api/telemetry/traces  raw router handler
+POST /dashboard/api/telemetry/traces  router middleware layers 0
+POST /git/:owner/:repo/git-receive-pack  anonymous: rejected 401
+POST /git/:owner/:repo/git-receive-pack  endpoint protocol.receivePack
+POST /git/:owner/:repo/git-receive-pack  router middleware layers 4
+POST /git/:owner/:repo/git-upload-pack  anonymous: rejected 401
+POST /git/:owner/:repo/git-upload-pack  endpoint protocol.uploadPack
+POST /git/:owner/:repo/git-upload-pack  router middleware layers 4
+POST /v1/account-connections  anonymous: rejected 401
+POST /v1/account-connections  endpoint accountConnections.create
+POST /v1/account-connections  router middleware layers 1
+POST /v1/account-connections/:connection/cancel  anonymous: rejected 401
+POST /v1/account-connections/:connection/cancel  endpoint accountConnections.cancel
+POST /v1/account-connections/:connection/cancel  router middleware layers 1
+POST /v1/account-connections/oauth/complete  anonymous: rejected 401
+POST /v1/account-connections/oauth/complete  endpoint accountConnections.completeOAuth
+POST /v1/account-connections/oauth/complete  router middleware layers 1
+POST /v1/account-connections/oauth/find  anonymous: rejected 401
+POST /v1/account-connections/oauth/find  endpoint accountConnections.findOAuth
+POST /v1/account-connections/oauth/find  router middleware layers 1
+POST /v1/account-connections/oauth/setup  anonymous: rejected 401
+POST /v1/account-connections/oauth/setup  endpoint accountConnections.oauthSetup
+POST /v1/account-connections/oauth/setup  router middleware layers 1
+POST /v1/account-connections/oauth/start  anonymous: rejected 401
+POST /v1/account-connections/oauth/start  endpoint accountConnections.startOAuth
+POST /v1/account-connections/oauth/start  router middleware layers 1
+POST /v1/account-connections/submit  anonymous: rejected 401
+POST /v1/account-connections/submit  endpoint accountConnections.submit
+POST /v1/account-connections/submit  router middleware layers 1
+POST /v1/accounts/:account/health  anonymous: rejected 401
+POST /v1/accounts/:account/health  endpoint accounts.check
+POST /v1/accounts/:account/health  router middleware layers 1
+POST /v1/app-data/mutate  anonymous: rejected 401
+POST /v1/app-data/mutate  endpoint appData.mutate
+POST /v1/app-data/mutate  router middleware layers 1
+POST /v1/app-data/query  anonymous: rejected 401
+POST /v1/app-data/query  endpoint appData.query
+POST /v1/app-data/query  router middleware layers 1
+POST /v1/app-data/subscribe  anonymous: rejected 401
+POST /v1/app-data/subscribe  endpoint appData.subscribe
+POST /v1/app-data/subscribe  router middleware layers 1
+POST /v1/apps  anonymous: rejected 401
+POST /v1/apps  endpoint apps.create
+POST /v1/apps  router middleware layers 1
+POST /v1/apps/:app/activate  anonymous: rejected 401
+POST /v1/apps/:app/activate  endpoint apps.activate
+POST /v1/apps/:app/activate  router middleware layers 1
+POST /v1/apps/:app/commits  anonymous: rejected 401
+POST /v1/apps/:app/commits  endpoint apps.commit
+POST /v1/apps/:app/commits  router middleware layers 1
+POST /v1/apps/:app/credential-checks  anonymous: rejected 401
+POST /v1/apps/:app/credential-checks  endpoint apps.checkCredentials
+POST /v1/apps/:app/credential-checks  router middleware layers 1
+POST /v1/apps/:app/publication-preview  anonymous: rejected 401
+POST /v1/apps/:app/publication-preview  endpoint publications.preview
+POST /v1/apps/:app/publication-preview  router middleware layers 1
+POST /v1/apps/:app/publications  anonymous: rejected 401
+POST /v1/apps/:app/publications  endpoint publications.publish
+POST /v1/apps/:app/publications  router middleware layers 1
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  anonymous: rejected 401
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  endpoint schedules.runNow
+POST /v1/apps/:app/schedules/:name/copies/:copy/run  router middleware layers 1
+POST /v1/apps/:app/webhooks  anonymous: rejected 401
+POST /v1/apps/:app/webhooks  endpoint webhooks.create
+POST /v1/apps/:app/webhooks  router middleware layers 1
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  anonymous: rejected 401
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  endpoint webhooks.confirmRemoval
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  router middleware layers 1
+POST /v1/apps/:app/webhooks/:subscription/deliver  anonymous: rejected 401
+POST /v1/apps/:app/webhooks/:subscription/deliver  endpoint webhooks.deliver
+POST /v1/apps/:app/webhooks/:subscription/deliver  router middleware layers 1
+POST /v1/apps/:app/webhooks/:subscription/reconcile  anonymous: rejected 401
+POST /v1/apps/:app/webhooks/:subscription/reconcile  endpoint webhooks.reconcile
+POST /v1/apps/:app/webhooks/:subscription/reconcile  router middleware layers 1
+POST /v1/apps/:app/workflow-runs  anonymous: rejected 401
+POST /v1/apps/:app/workflow-runs  endpoint appWorkflowRuns.start
+POST /v1/apps/:app/workflow-runs  router middleware layers 1
+POST /v1/apps/:app/workflow-runs/:run/terminate  anonymous: rejected 401
+POST /v1/apps/:app/workflow-runs/:run/terminate  endpoint appWorkflowRuns.terminate
+POST /v1/apps/:app/workflow-runs/:run/terminate  router middleware layers 1
+POST /v1/apps/copies  anonymous: rejected 401
+POST /v1/apps/copies  endpoint apps.copy
+POST /v1/apps/copies  router middleware layers 1
+POST /v1/apps/deploy  anonymous: rejected 401
+POST /v1/apps/deploy  endpoint apps.deploy
+POST /v1/apps/deploy  router middleware layers 1
+POST /v1/feedback  anonymous: rejected 401
+POST /v1/feedback  endpoint feedback.submit
+POST /v1/feedback  router middleware layers 1
+POST /v1/oauth-clients  anonymous: rejected 401
+POST /v1/oauth-clients  endpoint oauthClients.register
+POST /v1/oauth-clients  router middleware layers 1
+POST /v1/publications/removals  anonymous: rejected 401
+POST /v1/publications/removals  endpoint publications.unpublish
+POST /v1/publications/removals  router middleware layers 1
+POST /v1/scheduled-runs/:run/approval  anonymous: rejected 401
+POST /v1/scheduled-runs/:run/approval  endpoint schedules.answer
+POST /v1/scheduled-runs/:run/approval  router middleware layers 1
+POST /v1/tools/approvals/prune  anonymous: rejected 401
+POST /v1/tools/approvals/prune  endpoint tools.pruneApprovals
+POST /v1/tools/approvals/prune  router middleware layers 1
+POST /v1/tools/call  anonymous: rejected 401
+POST /v1/tools/call  endpoint tools.call
+POST /v1/tools/call  router middleware layers 1
+POST /v1/tools/resume  anonymous: rejected 401
+POST /v1/tools/resume  endpoint tools.resume
+POST /v1/tools/resume  router middleware layers 1
+POST /webhook-setup/api/:app/:subscription  anonymous: rejected 403 AuthForbidden
+POST /webhook-setup/api/:app/:subscription  endpoint webhookSetup.complete
+POST /webhook-setup/api/:app/:subscription  router middleware layers 0
+POST /webhook-setup/api/:app/:subscription/confirm-removal  anonymous: rejected 403 AuthForbidden
+POST /webhook-setup/api/:app/:subscription/confirm-removal  endpoint webhookSetup.confirmRemoval
+POST /webhook-setup/api/:app/:subscription/confirm-removal  router middleware layers 0
+PUT /dashboard/api/apps/:app/accounts/app/:requirement/:account  anonymous: rejected 401 DashboardUnauthorized
+PUT /dashboard/api/apps/:app/accounts/app/:requirement/:account  endpoint dashboard.appLink
+PUT /dashboard/api/apps/:app/accounts/app/:requirement/:account  router middleware layers 1
+PUT /dashboard/api/apps/:app/accounts/user/:requirement/:account  anonymous: rejected 401 DashboardUnauthorized
+PUT /dashboard/api/apps/:app/accounts/user/:requirement/:account  endpoint dashboard.userLink
+PUT /dashboard/api/apps/:app/accounts/user/:requirement/:account  router middleware layers 1
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  anonymous: rejected 401 DashboardUnauthorized
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  endpoint webhooks.configureSource
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  router middleware layers 1
+PUT /dashboard/api/mcp/connections/:connection  anonymous: rejected 401 DashboardUnauthorized
+PUT /dashboard/api/mcp/connections/:connection  endpoint mcpConnections.update
+PUT /dashboard/api/mcp/connections/:connection  router middleware layers 1
+PUT /v1/apps/:app/webhook-sources/:account  anonymous: rejected 401
+PUT /v1/apps/:app/webhook-sources/:account  endpoint webhooks.link
+PUT /v1/apps/:app/webhook-sources/:account  router middleware layers 1

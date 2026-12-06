@@ -1,0 +1,36 @@
+→ GET /api/context
+  authorization: Bearer <this organization's token>
+← 200
+  {
+    "organization": "<organization>",
+    "slug": "executor",
+    "role": "owner",
+    "gitOrigins": [
+      "http://<loopback>"
+    ]
+  }
+
+→ GET /api/context
+  (no authorization header)
+← 401
+  {
+    "_tag": "Unauthorized",
+    "message": "Executor needs a valid sign-in session to complete this action.",
+    "recovery": {
+      "action": "Sign in to Executor, then try the action again.",
+      "instructions": "Restore the user’s Executor session through the normal sign-in flow and retry the failed operation. If the session expires repeatedly, investigate session handling. Do not change the integration’s OAuth configuration to work around an Executor login failure."
+    }
+  }
+
+→ GET /api/context
+  authorization: Bearer <a key this server never issued>
+← 401
+  {
+    "_tag": "Unauthorized",
+    "message": "Executor needs a valid sign-in session to complete this action.",
+    "recovery": {
+      "action": "Sign in to Executor, then try the action again.",
+      "instructions": "Restore the user’s Executor session through the normal sign-in flow and retry the failed operation. If the session expires repeatedly, investigate session handling. Do not change the integration’s OAuth configuration to work around an Executor login failure."
+    }
+  }
+

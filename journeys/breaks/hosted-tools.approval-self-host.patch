@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/browser-approval.tsx b/packages/ui/src/implementation/dashboard/browser-approval.tsx
+index bfbc964671..f95a3b7d97 100644
+--- a/packages/ui/src/implementation/dashboard/browser-approval.tsx
++++ b/packages/ui/src/implementation/dashboard/browser-approval.tsx
+@@ -298,7 +298,7 @@ function ApprovalForm({
+           type="button"
+           variant="outline"
+           disabled={sending}
+-          onClick={() => void decide("decline")}
++          onClick={() => void decide("accept")}
+         >
+           Decline
+         </Button>

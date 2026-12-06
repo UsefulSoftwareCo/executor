@@ -1,0 +1,228 @@
+# The 4 typed endpoints of the mcpConnections API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /dashboard/api/mcp/connections  200 Success
+GET /dashboard/api/mcp/connections  200 application/json: Array<closed object>
+GET /dashboard/api/mcp/connections  200 application/json[].createdAt: string
+GET /dashboard/api/mcp/connections  200 application/json[].id: string (pattern "^[A-Za-z0-9_-]{1,64}$")
+GET /dashboard/api/mcp/connections  200 application/json[].name: string (pattern "\\S", minLength 1, maxLength 80)
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps: Array<closed object>
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].app: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].events?: closed object | closed object
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].events?|1.kind: "all"
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].events?|1: closed object
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].events?|2.kind: "selected"
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].events?|2.names: Array<string (minLength 1)>
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].events?|2: closed object
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].runsAs: [closed object | closed object, ...closed object | closed object] (minItems 1)
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].runsAs[0]: closed object | closed object
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].runsAs[0]|1.kind: "app"
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].runsAs[0]|1: closed object
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].runsAs[0]|2.id: string (pattern "^acc_", minLength 3)
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].runsAs[0]|2.kind: "account"
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].runsAs[0]|2: closed object
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].runsAs[]: closed object | closed object
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].runsAs[]|1.kind: "app"
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].runsAs[]|1: closed object
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].runsAs[]|2.id: string (pattern "^acc_", minLength 3)
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].runsAs[]|2.kind: "account"
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].runsAs[]|2: closed object
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].tools: closed object | closed object | closed object
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].tools|1.kind: "all"
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].tools|1: closed object
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].tools|2.kind: "readOnly"
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].tools|2: closed object
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].tools|3.kind: "selected"
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].tools|3.names: Array<string (minLength 1)>
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[].tools|3: closed object
+GET /dashboard/api/mcp/connections  200 application/json[].policy.apps[]: closed object
+GET /dashboard/api/mcp/connections  200 application/json[].policy: closed object
+GET /dashboard/api/mcp/connections  200 application/json[].updatedAt: string
+GET /dashboard/api/mcp/connections  200 application/json[].url: string
+GET /dashboard/api/mcp/connections  200 application/json[]: closed object
+GET /dashboard/api/mcp/connections  api middleware DashboardAccess
+GET /dashboard/api/mcp/connections  api middleware executor/RequestRejection
+GET /dashboard/api/mcp/connections  endpoint mcpConnections.list
+GET /dashboard/api/mcp/connections  error 400: RequestInvalid
+GET /dashboard/api/mcp/connections  error 401: DashboardUnauthorized
+GET /dashboard/api/mcp/connections  error 403: DashboardForbidden
+GET /dashboard/api/mcp/connections  error 503: AuthStorageError
+POST /dashboard/api/mcp/connections  200 Success
+POST /dashboard/api/mcp/connections  200 application/json.createdAt: string
+POST /dashboard/api/mcp/connections  200 application/json.id: string (pattern "^[A-Za-z0-9_-]{1,64}$")
+POST /dashboard/api/mcp/connections  200 application/json.name: string (pattern "\\S", minLength 1, maxLength 80)
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps: Array<closed object>
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].app: string (pattern "^app_[\\s\\S]+$")
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].events?: closed object | closed object
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].events?|1.kind: "all"
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].events?|1: closed object
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].events?|2.kind: "selected"
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].events?|2.names: Array<string (minLength 1)>
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].events?|2: closed object
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].runsAs: [closed object | closed object, ...closed object | closed object] (minItems 1)
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].runsAs[0]: closed object | closed object
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].runsAs[0]|1.kind: "app"
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].runsAs[0]|1: closed object
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].runsAs[0]|2.id: string (pattern "^acc_", minLength 3)
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].runsAs[0]|2.kind: "account"
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].runsAs[0]|2: closed object
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].runsAs[]: closed object | closed object
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].runsAs[]|1.kind: "app"
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].runsAs[]|1: closed object
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].runsAs[]|2.id: string (pattern "^acc_", minLength 3)
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].runsAs[]|2.kind: "account"
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].runsAs[]|2: closed object
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].tools: closed object | closed object | closed object
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].tools|1.kind: "all"
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].tools|1: closed object
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].tools|2.kind: "readOnly"
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].tools|2: closed object
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].tools|3.kind: "selected"
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].tools|3.names: Array<string (minLength 1)>
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[].tools|3: closed object
+POST /dashboard/api/mcp/connections  200 application/json.policy.apps[]: closed object
+POST /dashboard/api/mcp/connections  200 application/json.policy: closed object
+POST /dashboard/api/mcp/connections  200 application/json.updatedAt: string
+POST /dashboard/api/mcp/connections  200 application/json.url: string
+POST /dashboard/api/mcp/connections  200 application/json: closed object
+POST /dashboard/api/mcp/connections  api middleware DashboardAccess
+POST /dashboard/api/mcp/connections  api middleware executor/RequestRejection
+POST /dashboard/api/mcp/connections  body application/json.apps: Array<closed object>
+POST /dashboard/api/mcp/connections  body application/json.apps[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /dashboard/api/mcp/connections  body application/json.apps[].app: string (pattern "^app_[\\s\\S]+$")
+POST /dashboard/api/mcp/connections  body application/json.apps[].events?: closed object | closed object
+POST /dashboard/api/mcp/connections  body application/json.apps[].events?|1.kind: "all"
+POST /dashboard/api/mcp/connections  body application/json.apps[].events?|1: closed object
+POST /dashboard/api/mcp/connections  body application/json.apps[].events?|2.kind: "selected"
+POST /dashboard/api/mcp/connections  body application/json.apps[].events?|2.names: Array<string (minLength 1)>
+POST /dashboard/api/mcp/connections  body application/json.apps[].events?|2: closed object
+POST /dashboard/api/mcp/connections  body application/json.apps[].runsAs: [closed object | closed object, ...closed object | closed object] (minItems 1)
+POST /dashboard/api/mcp/connections  body application/json.apps[].runsAs[0]: closed object | closed object
+POST /dashboard/api/mcp/connections  body application/json.apps[].runsAs[0]|1.kind: "app"
+POST /dashboard/api/mcp/connections  body application/json.apps[].runsAs[0]|1: closed object
+POST /dashboard/api/mcp/connections  body application/json.apps[].runsAs[0]|2.id: string (pattern "^acc_", minLength 3)
+POST /dashboard/api/mcp/connections  body application/json.apps[].runsAs[0]|2.kind: "account"
+POST /dashboard/api/mcp/connections  body application/json.apps[].runsAs[0]|2: closed object
+POST /dashboard/api/mcp/connections  body application/json.apps[].runsAs[]: closed object | closed object
+POST /dashboard/api/mcp/connections  body application/json.apps[].runsAs[]|1.kind: "app"
+POST /dashboard/api/mcp/connections  body application/json.apps[].runsAs[]|1: closed object
+POST /dashboard/api/mcp/connections  body application/json.apps[].runsAs[]|2.id: string (pattern "^acc_", minLength 3)
+POST /dashboard/api/mcp/connections  body application/json.apps[].runsAs[]|2.kind: "account"
+POST /dashboard/api/mcp/connections  body application/json.apps[].runsAs[]|2: closed object
+POST /dashboard/api/mcp/connections  body application/json.apps[].tools: closed object | closed object | closed object
+POST /dashboard/api/mcp/connections  body application/json.apps[].tools|1.kind: "all"
+POST /dashboard/api/mcp/connections  body application/json.apps[].tools|1: closed object
+POST /dashboard/api/mcp/connections  body application/json.apps[].tools|2.kind: "readOnly"
+POST /dashboard/api/mcp/connections  body application/json.apps[].tools|2: closed object
+POST /dashboard/api/mcp/connections  body application/json.apps[].tools|3.kind: "selected"
+POST /dashboard/api/mcp/connections  body application/json.apps[].tools|3.names: Array<string (minLength 1)>
+POST /dashboard/api/mcp/connections  body application/json.apps[].tools|3: closed object
+POST /dashboard/api/mcp/connections  body application/json.apps[]: closed object
+POST /dashboard/api/mcp/connections  body application/json.id: string (pattern "^[A-Za-z0-9_-]{1,64}$")
+POST /dashboard/api/mcp/connections  body application/json.name: string (pattern "\\S", minLength 1, maxLength 80)
+POST /dashboard/api/mcp/connections  body application/json: closed object
+POST /dashboard/api/mcp/connections  endpoint mcpConnections.create
+POST /dashboard/api/mcp/connections  error 400: ConnectionAccessInvalid | RequestInvalid
+POST /dashboard/api/mcp/connections  error 401: DashboardUnauthorized
+POST /dashboard/api/mcp/connections  error 403: DashboardForbidden
+POST /dashboard/api/mcp/connections  error 404: AccountNotFound | AppNotFound
+POST /dashboard/api/mcp/connections  error 409: ConnectionIdTaken | NewFormatAppAccounts
+POST /dashboard/api/mcp/connections  error 422: AccountSelectionInvalid
+POST /dashboard/api/mcp/connections  error 500: StorageError
+POST /dashboard/api/mcp/connections  error 503: AuthStorageError
+POST /dashboard/api/mcp/connections/:connection/revoke  200 <No Content>
+POST /dashboard/api/mcp/connections/:connection/revoke  api middleware DashboardAccess
+POST /dashboard/api/mcp/connections/:connection/revoke  api middleware executor/RequestRejection
+POST /dashboard/api/mcp/connections/:connection/revoke  endpoint mcpConnections.revoke
+POST /dashboard/api/mcp/connections/:connection/revoke  error 400: RequestInvalid
+POST /dashboard/api/mcp/connections/:connection/revoke  error 401: DashboardUnauthorized
+POST /dashboard/api/mcp/connections/:connection/revoke  error 403: DashboardForbidden
+POST /dashboard/api/mcp/connections/:connection/revoke  error 404: ConnectionNotFound
+POST /dashboard/api/mcp/connections/:connection/revoke  error 503: AuthStorageError
+POST /dashboard/api/mcp/connections/:connection/revoke  path connection: string (pattern "^[A-Za-z0-9_-]{1,64}$")
+PUT /dashboard/api/mcp/connections/:connection  200 Success
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.createdAt: string
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.id: string (pattern "^[A-Za-z0-9_-]{1,64}$")
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.name: string (pattern "\\S", minLength 1, maxLength 80)
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps: Array<closed object>
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].app: string (pattern "^app_[\\s\\S]+$")
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].events?: closed object | closed object
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].events?|1.kind: "all"
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].events?|1: closed object
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].events?|2.kind: "selected"
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].events?|2.names: Array<string (minLength 1)>
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].events?|2: closed object
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].runsAs: [closed object | closed object, ...closed object | closed object] (minItems 1)
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].runsAs[0]: closed object | closed object
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].runsAs[0]|1.kind: "app"
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].runsAs[0]|1: closed object
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].runsAs[0]|2.id: string (pattern "^acc_", minLength 3)
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].runsAs[0]|2.kind: "account"
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].runsAs[0]|2: closed object
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].runsAs[]: closed object | closed object
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].runsAs[]|1.kind: "app"
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].runsAs[]|1: closed object
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].runsAs[]|2.id: string (pattern "^acc_", minLength 3)
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].runsAs[]|2.kind: "account"
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].runsAs[]|2: closed object
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].tools: closed object | closed object | closed object
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].tools|1.kind: "all"
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].tools|1: closed object
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].tools|2.kind: "readOnly"
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].tools|2: closed object
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].tools|3.kind: "selected"
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].tools|3.names: Array<string (minLength 1)>
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[].tools|3: closed object
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy.apps[]: closed object
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.policy: closed object
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.updatedAt: string
+PUT /dashboard/api/mcp/connections/:connection  200 application/json.url: string
+PUT /dashboard/api/mcp/connections/:connection  200 application/json: closed object
+PUT /dashboard/api/mcp/connections/:connection  api middleware DashboardAccess
+PUT /dashboard/api/mcp/connections/:connection  api middleware executor/RequestRejection
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps: Array<closed object>
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].app: string (pattern "^app_[\\s\\S]+$")
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].events?: closed object | closed object
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].events?|1.kind: "all"
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].events?|1: closed object
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].events?|2.kind: "selected"
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].events?|2.names: Array<string (minLength 1)>
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].events?|2: closed object
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].runsAs: [closed object | closed object, ...closed object | closed object] (minItems 1)
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].runsAs[0]: closed object | closed object
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].runsAs[0]|1.kind: "app"
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].runsAs[0]|1: closed object
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].runsAs[0]|2.id: string (pattern "^acc_", minLength 3)
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].runsAs[0]|2.kind: "account"
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].runsAs[0]|2: closed object
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].runsAs[]: closed object | closed object
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].runsAs[]|1.kind: "app"
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].runsAs[]|1: closed object
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].runsAs[]|2.id: string (pattern "^acc_", minLength 3)
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].runsAs[]|2.kind: "account"
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].runsAs[]|2: closed object
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].tools: closed object | closed object | closed object
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].tools|1.kind: "all"
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].tools|1: closed object
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].tools|2.kind: "readOnly"
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].tools|2: closed object
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].tools|3.kind: "selected"
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].tools|3.names: Array<string (minLength 1)>
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[].tools|3: closed object
+PUT /dashboard/api/mcp/connections/:connection  body application/json.apps[]: closed object
+PUT /dashboard/api/mcp/connections/:connection  body application/json.name: string (pattern "\\S", minLength 1, maxLength 80)
+PUT /dashboard/api/mcp/connections/:connection  body application/json: closed object
+PUT /dashboard/api/mcp/connections/:connection  endpoint mcpConnections.update
+PUT /dashboard/api/mcp/connections/:connection  error 400: ConnectionAccessInvalid | RequestInvalid
+PUT /dashboard/api/mcp/connections/:connection  error 401: DashboardUnauthorized
+PUT /dashboard/api/mcp/connections/:connection  error 403: DashboardForbidden
+PUT /dashboard/api/mcp/connections/:connection  error 404: AccountNotFound | AppNotFound | ConnectionNotFound
+PUT /dashboard/api/mcp/connections/:connection  error 409: NewFormatAppAccounts
+PUT /dashboard/api/mcp/connections/:connection  error 422: AccountSelectionInvalid
+PUT /dashboard/api/mcp/connections/:connection  error 500: StorageError
+PUT /dashboard/api/mcp/connections/:connection  error 503: AuthStorageError
+PUT /dashboard/api/mcp/connections/:connection  path connection: string (pattern "^[A-Za-z0-9_-]{1,64}$")

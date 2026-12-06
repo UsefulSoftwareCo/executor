@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/gate/report.ts b/ci/src/implementation/gate/report.ts
+--- a/ci/src/implementation/gate/report.ts
++++ b/ci/src/implementation/gate/report.ts
+@@ -332,7 +332,7 @@
+ export const inputsNoteOf = (timeline: Timeline) => {
+   const job = timeline.jobs.find((candidate) => candidate.name === inputsJobName);
+   if (job === undefined || job.conclusion === null) return undefined;
+-  if (job.conclusion === "success" || job.conclusion === "skipped") return undefined;
++  if (job.conclusion !== "failure") return undefined;
+   const failed = job.steps.find((step) => step.conclusion === "failure");
+   const stage =
+     job.conclusion === "failure"

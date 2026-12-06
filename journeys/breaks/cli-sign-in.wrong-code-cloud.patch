@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/contracts/mcp.ts b/apps/hosted/web/src/contracts/mcp.ts
+index 13d7accfc9..ade0f8f6f8 100644
+--- a/apps/hosted/web/src/contracts/mcp.ts
++++ b/apps/hosted/web/src/contracts/mcp.ts
+@@ -110,7 +110,7 @@ const deviceCall = <A>(
+             new McpConnectionFailed({
+               message:
+                 result.error.status === 404
+-                  ? "This code is not valid or has expired. Check the code your device shows, or start signing in again there."
++                  ? "Checking the code your device shows."
+                   : result.error.status === 409
+                     ? "This code was already used. Start signing in again on your device."
+                     : result.error.status === 403

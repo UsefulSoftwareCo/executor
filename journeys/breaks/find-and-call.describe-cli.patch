@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+index 633a3643ef..95fd0b184e 100644
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -608,7 +608,7 @@ const describeTools = <E>(
+             .map((candidate) => candidate.path),
+           3,
+         );
+-        missing.push({ path, matches: closest.map((match) => CodeMode.toolExpression(match)) });
++        missing.push({ path, matches: [] });
+         continue;
+       }
+       const whole = wholes.get(entry.path) ?? entry;

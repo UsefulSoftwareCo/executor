@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the pattern, a shared package can import the Local server and pull a product into every host."
+}

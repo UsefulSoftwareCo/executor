@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/oauth-fields.tsx b/packages/ui/src/implementation/dashboard/oauth-fields.tsx
+index ef639f0325..70250ee3bc 100644
+--- a/packages/ui/src/implementation/dashboard/oauth-fields.tsx
++++ b/packages/ui/src/implementation/dashboard/oauth-fields.tsx
+@@ -321,7 +321,7 @@ export function OAuthFields<A, E>({
+               {redirectUri}
+             </code>
+             <CopyButton
+-              code={redirectUri}
++              code={redirectUri.replace("/api/", "/")}
+               label="Copy redirect URL"
+               text=""
+               size="icon-sm"

@@ -1,0 +1,4 @@
+{
+  "fails": "connected",
+  "why": "If completing an account link saves the account but never links it to the app, the form says connected while the agent's next call still has no account."
+}

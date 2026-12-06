@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/app-authoring.ts b/packages/sdk/src/implementation/app-authoring.ts
+index 2424032015..b8a647d59e 100644
+--- a/packages/sdk/src/implementation/app-authoring.ts
++++ b/packages/sdk/src/implementation/app-authoring.ts
+@@ -72,7 +72,7 @@ export const makeAppAuthoring = (
+       Effect.gen(function* () {
+         const app = yield* storedApp(db, input);
+         yield* initializeAppRepository(db, sources, blobs, app);
+-        return yield* repositories.history(app.code);
++        return (yield* repositories.history(app.code)).slice(0, 1);
+       }),
+     revision: (input: Parameters<Executor["apps"]["revision"]>[0]) =>
+       Effect.gen(function* () {

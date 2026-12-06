@@ -1,0 +1,12 @@
+diff --git a/ci/src/contracts/proof-manifest.ts b/ci/src/contracts/proof-manifest.ts
+index e397c45813..59f2b5e61b 100644
+--- a/ci/src/contracts/proof-manifest.ts
++++ b/ci/src/contracts/proof-manifest.ts
+@@ -287,7 +287,6 @@ export const evidenceProblems = (item: EvidenceItem): ReadonlyArray<string> => {
+     const file = item.files.find((candidate) => candidate.role === role);
+     if (fresh && role === "before" && file === undefined) continue;
+     if (file === undefined) problems.push(`no ${role} file`);
+-    else if (file.bytes === 0) problems.push(`${role} file is empty`);
+   }
+   if (item.type === "screenshot-pair" && item.pair === undefined)
+     problems.push("a screenshot pair must say whether it expects a change");

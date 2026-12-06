@@ -1,0 +1,86 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/<team-slug>/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/<team-slug>/apps
+    - link "Connections":
+      - /url: /org/<team-slug>/connect
+    - link "Accounts":
+      - /url: /org/<team-slug>/accounts
+    - link "Approvals":
+      - /url: /org/<team-slug>/approvals
+    - link "Groups":
+      - /url: /org/<team-slug>/groups
+    - link "Activity":
+      - /url: /org/<team-slug>/activity
+    - link "Billing":
+      - /url: /org/<team-slug>/billing
+    - link "Settings":
+      - /url: /org/<team-slug>/organization
+  - link "Docs":
+    - /url: http://<loopback>/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - button "Get support"
+  - 'button "Organization: <team>"': <team>
+  - 'button "Account: <member>"': <member>
+- main:
+  - heading "<team>" [level=1]
+  - heading "Organization name" [level=2]
+  - text: Shown across Executor.
+  - textbox "Organization name" [disabled]: <team>
+  - paragraph: Up to 120 characters
+  - button "Save" [disabled]
+  - heading "Organization icon" [level=2]
+  - text: Shown in the organization menu.
+  - button "Upload organization icon" [disabled]: L
+  - button "Choose image file" [disabled]
+  - paragraph: PNG, JPG, or WebP · up to 2 MB
+  - button "Save" [disabled]
+  - heading "Organization URL" [level=2]
+  - text: Changing this replaces your organization’s URL.
+  - textbox "Organization URL" [disabled]: <team-slug>
+  - paragraph: Lowercase letters, numbers, hyphens · 45 characters max
+  - button "Save" [disabled]
+  - heading "Billing" [level=2]
+  - text: Manage your plan and payment details.
+  - link "Open billing" [disabled]
+  - region "Organization members":
+    - heading "Members 2" [level=2]
+    - textbox "Search by name or email…"
+    - button "Add member" [disabled]
+    - table "Members":
+      - rowgroup:
+        - row "Name Email Role Actions":
+          - columnheader "Name":
+            - button "Name"
+          - columnheader "Email"
+          - columnheader "Role"
+          - columnheader "Actions"
+      - rowgroup:
+        - row "<member> You <member> Remove <member>":
+          - cell "<member> You"
+          - cell "<member>"
+          - cell:
+            - combobox "Role for <member>" [disabled]: Member
+          - cell "Remove <member>":
+            - button "Remove <member>" [disabled]
+        - row "<person> <person> Remove <person>":
+          - cell "<person>"
+          - cell "<person>"
+          - cell:
+            - combobox "Role for <person>" [disabled]: Owner
+          - cell "Remove <person>":
+            - button "Remove <person>" [disabled]
+  - heading "Delete organization" [level=2]
+  - text: Everything this organization owns is deleted with it.
+  - button "Delete organization" [disabled]
+  - paragraph: This cannot be undone.
+- tooltip "Only an organization owner can delete the organization.":
+  - text: Only an organization owner can delete the organization.
+  - img

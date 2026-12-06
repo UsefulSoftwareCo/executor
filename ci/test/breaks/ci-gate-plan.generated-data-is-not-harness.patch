@@ -1,0 +1,11 @@
+diff --git a/ci/src/contracts/gate-paths.ts b/ci/src/contracts/gate-paths.ts
+--- a/ci/src/contracts/gate-paths.ts
++++ b/ci/src/contracts/gate-paths.ts
+@@ -33,6 +33,7 @@
+   "lab/",
+   "journeys/src/implementation/",
+   "journeys/src/contracts/",
++  "journeys/src/generated/",
+   "journeys/scripts/base.ts",
+   "journeys/package.json",
+   "scripts/journeys.ts",

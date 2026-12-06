@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/tools.ts b/packages/sdk/src/implementation/tools.ts
+index a7fd052708..60be4ab8eb 100644
+--- a/packages/sdk/src/implementation/tools.ts
++++ b/packages/sdk/src/implementation/tools.ts
+@@ -1518,7 +1518,7 @@ export const makeTools = (
+               ...(toolError ? { toolError: true as const } : {}),
+             };
+           }
+-          if (Schema.is(HostToolApprovalRequired)(result.failure)) {
++          if (Schema.is(HostToolApprovalRequired)(result.failure) && false) {
+             return yield* approvals.save(
+               yield* invocation(state, parsed.tool, named, result.failure.input),
+               args,

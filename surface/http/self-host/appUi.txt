@@ -1,0 +1,54 @@
+# The 2 typed endpoints of the appUi API group served by the self-hosted server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /api/organizations/:organization/apps/:app/icon  200 Success
+GET /api/organizations/:organization/apps/:app/icon  200 application/octet-stream: string (format "binary")
+GET /api/organizations/:organization/apps/:app/icon  api middleware executor/RequestRejection
+GET /api/organizations/:organization/apps/:app/icon  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/icon  description: Get the active version's ui/icon.svg for an app the caller can use, for dashboards. Answers 404 when the app has no deployed icon.
+GET /api/organizations/:organization/apps/:app/icon  endpoint appUi.icon
+GET /api/organizations/:organization/apps/:app/icon  error 400: RequestInvalid
+GET /api/organizations/:organization/apps/:app/icon  error 401: Unauthorized
+GET /api/organizations/:organization/apps/:app/icon  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/icon  error 404: AppNotFound | VersionNotFound
+GET /api/organizations/:organization/apps/:app/icon  error 409: AppNotDeployed
+GET /api/organizations/:organization/apps/:app/icon  error 422: AppUiAddressInvalid
+GET /api/organizations/:organization/apps/:app/icon  error 500: StorageError
+GET /api/organizations/:organization/apps/:app/icon  error 503: AppUiUnavailable | AuthenticationUnavailable
+GET /api/organizations/:organization/apps/:app/icon  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/icon  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/icon  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/apps/:app/ui  200 Success
+GET /api/organizations/:organization/apps/:app/ui  200 application/json: closed object | closed object | closed object
+GET /api/organizations/:organization/apps/:app/ui  200 application/json|1.icon description: Whether the active version has ui/icon.svg, served at <url>/_executor/icon.svg.
+GET /api/organizations/:organization/apps/:app/ui  200 application/json|1.icon: boolean
+GET /api/organizations/:organization/apps/:app/ui  200 application/json|1.menuBar description: Whether the active version has ui/menubar.html, a desktop menu-bar page served at <url>/_executor/menubar.
+GET /api/organizations/:organization/apps/:app/ui  200 application/json|1.menuBar: boolean
+GET /api/organizations/:organization/apps/:app/ui  200 application/json|1.name description: The app's name, for a window or launcher.
+GET /api/organizations/:organization/apps/:app/ui  200 application/json|1.name: string
+GET /api/organizations/:organization/apps/:app/ui  200 application/json|1.status: "ready"
+GET /api/organizations/:organization/apps/:app/ui  200 application/json|1.url: string
+GET /api/organizations/:organization/apps/:app/ui  200 application/json|1: closed object
+GET /api/organizations/:organization/apps/:app/ui  200 application/json|2.reason description: no_ui: the active version has no UI (no index.html), as for tool-only apps. no_app_domain: this Executor has no app domain configured, so no app UI has an address.
+GET /api/organizations/:organization/apps/:app/ui  200 application/json|2.reason: "no_ui" | "no_app_domain"
+GET /api/organizations/:organization/apps/:app/ui  200 application/json|2.status: "unavailable"
+GET /api/organizations/:organization/apps/:app/ui  200 application/json|2.url: null
+GET /api/organizations/:organization/apps/:app/ui  200 application/json|2: closed object
+GET /api/organizations/:organization/apps/:app/ui  200 application/json|3.status: "pending" | "failed"
+GET /api/organizations/:organization/apps/:app/ui  200 application/json|3.url: null
+GET /api/organizations/:organization/apps/:app/ui  200 application/json|3: closed object
+GET /api/organizations/:organization/apps/:app/ui  api middleware executor/RequestRejection
+GET /api/organizations/:organization/apps/:app/ui  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/ui  description: Get the canonical private app URL. Fails with AppNotDeployed until the app's first deploy. Returns null when the deployed app has no UI or the host has no app domain. Open the returned URL in a browser to sign in; no separate publish step is needed.
+GET /api/organizations/:organization/apps/:app/ui  endpoint appUi.location
+GET /api/organizations/:organization/apps/:app/ui  error 400: RequestInvalid
+GET /api/organizations/:organization/apps/:app/ui  error 401: Unauthorized
+GET /api/organizations/:organization/apps/:app/ui  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/ui  error 404: AppNotFound | VersionNotFound
+GET /api/organizations/:organization/apps/:app/ui  error 409: AppNotDeployed
+GET /api/organizations/:organization/apps/:app/ui  error 422: AppUiAddressInvalid
+GET /api/organizations/:organization/apps/:app/ui  error 500: StorageError
+GET /api/organizations/:organization/apps/:app/ui  error 503: AppUiUnavailable | AuthenticationUnavailable
+GET /api/organizations/:organization/apps/:app/ui  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/ui  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/ui  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)

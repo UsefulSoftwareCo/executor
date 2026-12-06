@@ -1,0 +1,17 @@
+{
+  "name": "@executor-js/journeys",
+  "private": true,
+  "type": "module",
+  "sideEffects": false,
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.1.4",
+    "@effect/vitest": "4.1.4",
+    "@executor-js/hosted-server": "workspace:*",
+    "@executor-js/lab": "workspace:*",
+    "effect": "4.1.4",
+    "playwright": "1.63.0"
+  }
+}

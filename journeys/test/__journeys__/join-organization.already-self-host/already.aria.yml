@@ -1,0 +1,6 @@
+- main:
+  - link "Executor home":
+    - /url: /
+  - heading "You're already in this organization" [level=1]
+  - paragraph: You've already joined Lab with this invitation.
+  - button "Continue"

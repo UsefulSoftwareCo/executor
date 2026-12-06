@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/schedules.tsx b/packages/ui/src/implementation/dashboard/schedules.tsx
+index a48df03..28607fc 100644
+--- a/packages/ui/src/implementation/dashboard/schedules.tsx
++++ b/packages/ui/src/implementation/dashboard/schedules.tsx
+@@ -266,7 +266,7 @@ function ScheduleList<E>({
+ }
+ 
+ const noControls = "You need permission to use this app to change schedules.";
+-const noAppControls = "Only people who can edit this app can change its app schedules.";
++const noAppControls = "You need permission to use this app to change schedules.";
+ 
+ const copyState = (copy: ScheduleSettings | undefined) =>
+   copy === undefined

@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/webhook-setup.tsx b/packages/ui/src/implementation/dashboard/webhook-setup.tsx
+index 02ebfc4..a59de53 100644
+--- a/packages/ui/src/implementation/dashboard/webhook-setup.tsx
++++ b/packages/ui/src/implementation/dashboard/webhook-setup.tsx
+@@ -160,7 +160,7 @@ function SetupForm<E>({
+   const parsedFields = accountFields({ type: "secrets", fields: view.stateSchema });
+   const fields =
+     parsedFields !== undefined && Option.isSome(parsedFields) ? parsedFields.value : undefined;
+-  const raw = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Json))(json);
++  const raw = Option.some<Schema.Json>(json);
+   const ready =
+     confirmed &&
+     (view.signingSecret.source === "executor" || secret.length > 0) &&

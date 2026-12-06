@@ -1,0 +1,75 @@
+# What the desktop app's preload scripts expose to renderers and which IPC channels they use.
+# Recorded by loading each preload under Node with a recording stand-in for the electron module and
+# calling every exposed function once. What the main process answers is in desktop/main-process.txt.
+channel executor-app:call  declared as desktopChannels.appCall
+channel executor-app:hello  declared as desktopChannels.appHello
+channel executor-app:notification  declared as desktopChannels.appNotification
+channel executor-app:shortcut  declared as desktopChannels.appShortcut
+channel executor-app:window-event  declared as desktopChannels.appWindowEvent
+channel executor-host:account  declared as desktopChannels.hostAccount
+channel executor-host:call  declared as desktopChannels.hostCall
+channel executor-host:installed  declared as desktopChannels.hostInstalled
+channel executor-host:server  declared as desktopChannels.hostServer
+channel executor-menu:choice  declared as desktopChannels.menuChoice
+preload-app.ts  at load: on executor-app:notification
+preload-app.ts  at load: on executor-app:shortcut
+preload-app.ts  at load: on executor-app:window-event
+preload-app.ts  at load: sendSync executor-app:hello
+preload-app.ts  executeInMainWorld script 1
+preload-app.ts  executeInMainWorld script 1 argument 1  invoke executor-app:call {method: "prepareCapture", names: <argument>}
+preload-app.ts  executeInMainWorld script 2
+preload-app.ts  executeInMainWorld script 2 argument 1  invoke executor-app:call {method: "notify"}
+preload-app.ts  executeInMainWorld script 2 argument 2  invoke executor-app:call {id: <argument>, method: "closeNotification"}
+preload-app.ts  executeInMainWorld script 2 argument 3  no IPC
+preload-app.ts  executeInMainWorld script 2 argument 4  value "path"
+preload-app.ts  window.__executorDesktop  exposed, frozen
+preload-app.ts  window.__executorDesktop.openWindow  function of 2 arguments
+preload-app.ts  window.__executorDesktop.openWindow  invoke executor-app:call {method: "openWindow", options: {}, path: <argument>}
+preload-app.ts  window.__executorDesktop.permission  function of 1 arguments
+preload-app.ts  window.__executorDesktop.permission  invoke executor-app:call {method: "permission", name: <argument>}
+preload-app.ts  window.__executorDesktop.registerShortcut  function of 1 arguments
+preload-app.ts  window.__executorDesktop.registerShortcut  invoke executor-app:call {accelerator: <argument>, method: "registerShortcut"}
+preload-app.ts  window.__executorDesktop.requestPermission  function of 1 arguments
+preload-app.ts  window.__executorDesktop.requestPermission  invoke executor-app:call {method: "requestPermission", name: <argument>}
+preload-app.ts  window.__executorDesktop.setBadge  function of 1 arguments
+preload-app.ts  window.__executorDesktop.setBadge  invoke executor-app:call {count: <argument>, method: "setBadge"}
+preload-app.ts  window.__executorDesktop.setFloating  function of 1 arguments
+preload-app.ts  window.__executorDesktop.setFloating  invoke executor-app:call {method: "setFloating", on: <argument>}
+preload-app.ts  window.__executorDesktop.setMenuBarTitle  function of 1 arguments
+preload-app.ts  window.__executorDesktop.setMenuBarTitle  invoke executor-app:call {method: "setMenuBarTitle", text: <argument>}
+preload-app.ts  window.__executorDesktop.systemAudio  function of 0 arguments
+preload-app.ts  window.__executorDesktop.systemAudio  invoke executor-app:call {method: "systemAudio"}
+preload-app.ts  window.__executorDesktop.unregisterShortcut  function of 1 arguments
+preload-app.ts  window.__executorDesktop.unregisterShortcut  invoke executor-app:call {id: <argument>, method: "unregisterShortcut"}
+preload-app.ts  window.__executorDesktop.version  value 1
+preload-app.ts  window.__executorDesktop.windowAction  function of 1 arguments
+preload-app.ts  window.__executorDesktop.windowAction  invoke executor-app:call {action: <argument>, method: "windowAction"}
+preload-host.ts  at load: on executor-host:account
+preload-host.ts  at load: on executor-host:installed
+preload-host.ts  at load: sendSync executor-host:server
+preload-host.ts  window.__executorDesktopHost  exposed, frozen
+preload-host.ts  window.__executorDesktopHost.account  function of 0 arguments
+preload-host.ts  window.__executorDesktopHost.account  invoke executor-host:call {method: "account"}
+preload-host.ts  window.__executorDesktopHost.install  function of 1 arguments
+preload-host.ts  window.__executorDesktopHost.install  invoke executor-host:call {app: <argument>, method: "install"}
+preload-host.ts  window.__executorDesktopHost.installed  function of 1 arguments
+preload-host.ts  window.__executorDesktopHost.installed  invoke executor-host:call {app: <argument>, method: "installed"}
+preload-host.ts  window.__executorDesktopHost.open  function of 1 arguments
+preload-host.ts  window.__executorDesktopHost.open  invoke executor-host:call {app: <argument>, method: "open"}
+preload-host.ts  window.__executorDesktopHost.openAccountMenu  function of 1 arguments
+preload-host.ts  window.__executorDesktopHost.openAccountMenu  invoke executor-host:call {anchor: undefined, method: "accountMenu", settings: undefined}
+preload-host.ts  window.__executorDesktopHost.permissions  function of 1 arguments
+preload-host.ts  window.__executorDesktopHost.permissions  invoke executor-host:call {app: <argument>, method: "permissions"}
+preload-host.ts  window.__executorDesktopHost.server  value <server URL>
+preload-host.ts  window.__executorDesktopHost.setPermission  function of 3 arguments
+preload-host.ts  window.__executorDesktopHost.setPermission  invoke executor-host:call {app: <argument>, method: "setPermission", name: <argument>, state: <argument>}
+preload-host.ts  window.__executorDesktopHost.uninstall  function of 1 arguments
+preload-host.ts  window.__executorDesktopHost.uninstall  invoke executor-host:call {app: <argument>, method: "uninstall"}
+preload-host.ts  window.__executorDesktopHost.version  value 1
+preload-host.ts  window.__executorDesktopHost.watchAccount  function of 1 arguments
+preload-host.ts  window.__executorDesktopHost.watchAccount  returns an unsubscribe function
+preload-host.ts  window.__executorDesktopHost.watchInstalled  function of 1 arguments
+preload-host.ts  window.__executorDesktopHost.watchInstalled  returns an unsubscribe function
+preload-menu.ts  window.executorAccountMenu  exposed, frozen
+preload-menu.ts  window.executorAccountMenu.choose  function of 2 arguments
+preload-menu.ts  window.executorAccountMenu.choose  send executor-menu:choice {account: <argument>, action: <argument>}

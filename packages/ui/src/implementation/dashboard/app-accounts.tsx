@@ -1,3 +1,4 @@
+import { useSettled, useSettling } from "../hooks/settle.ts";
 import { useQuery } from "./context.tsx";
 import {
   createContext,
@@ -128,7 +129,7 @@ function UnlinkItem<A, E>({
   readonly onStart: () => void;
   readonly onDone: (exit: Exit.Exit<A, E>) => void;
 }) {
-  const run = useAtomSet(unlink, { mode: "promiseExit" });
+  const run = useSettled(useAtomSet(unlink, { mode: "promiseExit" }));
   const result = useAtomValue(unlink);
   return (
     <DropdownMenuItem
@@ -153,7 +154,7 @@ export function useUnusedAccountPrompt<E, A>({
   readonly remove: (account: AccountId) => Atom.AtomResultFn<void, A, E>;
   readonly Failure: ComponentType<FailureProps<E>>;
 }) {
-  const read = useAtomSet(usage, { mode: "promiseExit" });
+  const read = useSettled(useAtomSet(usage, { mode: "promiseExit" }));
   const [unused, setUnused] = useState<AccountDetail>();
   const check = async (account: AccountId) => {
     const exit = await read(account);
@@ -185,7 +186,7 @@ function DeleteUnusedAccount<E, A>({
   readonly Failure: ComponentType<FailureProps<E>>;
   readonly onClose: () => void;
 }) {
-  const run = useAtomSet(remove, { mode: "promiseExit" });
+  const run = useSettled(useAtomSet(remove, { mode: "promiseExit" }));
   const result = useAtomValue(remove);
   const pending = AsyncResult.isWaiting(result);
   const provider = data.provider.definition.name;
@@ -245,6 +246,7 @@ function useRevalidateChecks(
   const started = useRef(new Set<string>());
   const [running, setRunning] = useState<ReadonlyMap<AccountId, number>>(new Map());
   const [failed, setFailed] = useState<ReadonlySet<AccountId>>(new Set());
+  const [opened] = useState(() => Date.now());
   const retry = useCallback(
     (id: AccountId) => {
       if (revalidate === undefined) return;
@@ -274,32 +276,44 @@ function useRevalidateChecks(
     },
     [revalidate],
   );
-  useEffect(() => {
-    if (revalidate === undefined) return;
-    const now = Date.now();
-    for (const requirement of Object.values(app.requirements.accounts)) {
-      if (requirement.health !== true || requirement.scope !== scope) continue;
-      for (const account of accounts) {
-        if (
-          account.provider !== requirement.provider ||
-          account.health === undefined ||
-          accountNeedsSignIn(account) ||
-          account.signIn?.state === "unavailable"
-        )
-          continue;
-        const entry = account.health.apps.find((item) => item.app === app.id);
-        if (entry !== undefined && !entry.checkable) continue;
-        const checkedAt =
-          entry === undefined ? account.health.infoCheckedAt : (entry.check?.checkedAt ?? null);
-        const current = entry?.check?.current !== false;
-        if (checkedAt !== null && current && now - checkedAt.getTime() < checkFreshFor) continue;
-        const result = `${account.id}:${checkedAt?.getTime() ?? "none"}:${current}`;
-        if (started.current.has(result)) continue;
-        started.current.add(result);
-        retry(account.id);
+  const due = useCallback(
+    (now: number) => {
+      const found: Array<{ readonly id: AccountId; readonly result: string }> = [];
+      if (revalidate === undefined) return found;
+      for (const requirement of Object.values(app.requirements.accounts)) {
+        if (requirement.health !== true || requirement.scope !== scope) continue;
+        for (const account of accounts) {
+          if (
+            account.provider !== requirement.provider ||
+            account.health === undefined ||
+            accountNeedsSignIn(account) ||
+            account.signIn?.state === "unavailable"
+          )
+            continue;
+          const entry = account.health.apps.find((item) => item.app === app.id);
+          if (entry !== undefined && !entry.checkable) continue;
+          const checkedAt =
+            entry === undefined ? account.health.infoCheckedAt : (entry.check?.checkedAt ?? null);
+          const current = entry?.check?.current !== false;
+          if (checkedAt !== null && current && now - checkedAt.getTime() < checkFreshFor) continue;
+          found.push({
+            id: account.id,
+            result: `${account.id}:${checkedAt?.getTime() ?? "none"}:${current}`,
+          });
+        }
       }
+      return found;
+    },
+    [app, scope, accounts, revalidate],
+  );
+  useSettling(running.size > 0 || due(opened).some((account) => !failed.has(account.id)));
+  useEffect(() => {
+    for (const account of due(Date.now())) {
+      if (started.current.has(account.result)) continue;
+      started.current.add(account.result);
+      retry(account.id);
     }
-  }, [app, scope, accounts, revalidate, retry]);
+  }, [due, retry]);
   return { running, failed, retry };
 }
 
@@ -693,6 +707,7 @@ function EditableChoices<E>({
   readonly linked: readonly AccountSummary[];
 }) {
   const { result, data: loaded, refresh } = useQuery(edit.choices(slot));
+  useSettling(result.waiting);
   const plain = requirement.cardinality === "one";
   const summarize = (account: Account): AccountSummary =>
     linked.find((item) => item.id === account.id) ??
@@ -788,11 +803,12 @@ function ChoiceRow<E>({
   const { account, linked } = choice;
   const link = edit.link(slot, account.id);
   const unlink = edit.unlink(slot, account.id);
-  const runLink = useAtomSet(link, { mode: "promiseExit" });
-  const runUnlink = useAtomSet(unlink, { mode: "promiseExit" });
+  const runLink = useSettled(useAtomSet(link, { mode: "promiseExit" }));
+  const runUnlink = useSettled(useAtomSet(unlink, { mode: "promiseExit" }));
   const linking = useAtomValue(link);
   const unlinking = useAtomValue(unlink);
   const pending = AsyncResult.isWaiting(linking) || AsyncResult.isWaiting(unlinking);
+  useSettling(pending);
   const [error, setError] = useState<Cause.Cause<E>>();
   const id = useId();
   const name = accountName(account);

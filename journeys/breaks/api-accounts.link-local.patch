@@ -1,0 +1,17 @@
+diff --git a/packages/sdk/src/implementation/connection-state.ts b/packages/sdk/src/implementation/connection-state.ts
+index 892faab2eb..9fc9cf77c0 100644
+--- a/packages/sdk/src/implementation/connection-state.ts
++++ b/packages/sdk/src/implementation/connection-state.ts
+@@ -149,11 +149,7 @@ export const finishConnection = (
+       db.updateMany("accountConnections", {
+         where: (b) => b("id", "=", claimed.id),
+         set: {
+-          state: encodeState({
+-            status: "completed",
+-            account,
+-            ...(check === undefined ? {} : { check }),
+-          }),
++          state: encodeState({ status: "pending" }),
+           oauthAttempt: null,
+         },
+       }),

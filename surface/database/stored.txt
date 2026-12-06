@@ -1,0 +1,884 @@
+# Shapes of the structured values hosts keep inside columns: every json, jsonb and bytea column in the database
+# snapshots, then the schemas the product decodes it with. Derived with the TypeScript checker from the read path:
+# each read of a structured column of an Executor ORM table, followed to the schema that decodes it (directly, after
+# Credentials.decrypt, or as part of a whole-row decode). `record` lines are those schemas, one member per line.
+browser_sessions.access  json in local:browser-auth
+browser_sessions.access  json: no decoding schema found on its read path
+executor_account_checks.account_info  json in cloud:cloud, local:executor, self-host:hosted
+executor_account_checks.account_info  json: no decoding schema found on its read path
+executor_account_connections.state  json in cloud:cloud, local:executor, self-host:hosted
+executor_account_connections.state  json: decoded as StoredState
+executor_account_connections.target  json in cloud:cloud, local:executor, self-host:hosted
+executor_account_connections.target  json: decoded as StoredConnectionTarget
+executor_accounts.allowed_hosts  json in cloud:cloud, local:executor, self-host:hosted
+executor_accounts.allowed_hosts  json: decoded as Account (the whole row)
+executor_accounts.allowed_hosts  json: decoded as StoredAccount (the whole row)
+executor_accounts.encrypted_credentials  bytea in cloud:cloud, local:executor, self-host:hosted
+executor_accounts.encrypted_credentials  bytes: no decoding schema found on its read path
+executor_app_records.value  json in cloud:cloud, local:executor, self-host:hosted
+executor_app_records.value  json: no decoding schema found on its read path
+executor_apps.copied_from  json in cloud:cloud, local:executor, self-host:hosted
+executor_apps.copied_from  json: decoded as DeployedApp (the whole row)
+executor_apps.copied_from  json: decoded as StoredApp (the whole row)
+executor_deployments.requirements  json in cloud:cloud, local:executor, self-host:hosted
+executor_deployments.requirements  json: decoded as DeployedIcons (the whole row)
+executor_deployments.requirements  json: decoded as RetainedVersion (the whole row)
+executor_deployments.requirements  json: decoded as StoredVersion (the whole row)
+executor_deployments.requirements  json: decoded as StoredVersionRequirements (the whole row)
+executor_deployments.requirements  json: decoded as executor_deployments.requirements inline schema
+executor_event_subscriptions.arguments  json in cloud:cloud, local:executor, self-host:hosted
+executor_event_subscriptions.arguments  json: decoded as EventArguments
+executor_event_subscriptions.arguments  json: decoded as EventSubscription (the whole row)
+executor_event_subscriptions.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
+executor_event_subscriptions.encrypted  bytes: decoded as SubscriptionSecrets
+executor_event_subscriptions.selection  json in cloud:cloud, local:executor, self-host:hosted
+executor_event_subscriptions.selection  json: decoded as EventSubscription (the whole row)
+executor_events.accounts  json in cloud:cloud, local:executor, self-host:hosted
+executor_events.accounts  json: decoded as executor_events.accounts inline schema
+executor_events.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
+executor_events.encrypted  bytes: decoded as EventBody
+executor_installations.accounts  json in cloud:cloud, local:executor, self-host:hosted
+executor_installations.accounts  json: no decoding schema found on its read path
+executor_installations.request  json in cloud:cloud, local:executor, self-host:hosted
+executor_installations.request  json: no decoding schema found on its read path
+executor_installations.webhook_config  json in cloud:cloud, local:executor, self-host:hosted
+executor_installations.webhook_config  json: no decoding schema found on its read path
+executor_oauth_attempts.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
+executor_oauth_attempts.encrypted  bytes: decoded as OAuthAttemptRecord
+executor_oauth_attempts.encrypted  bytes: decoded as executor_oauth_attempts.encrypted inline schema
+executor_oauth_clients.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
+executor_oauth_clients.encrypted  bytes: decoded as OAuthRegistration
+executor_oauth_clients.encrypted  bytes: decoded as SavedClientSource
+executor_oauth_grants.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
+executor_oauth_grants.encrypted  bytes: decoded as OAuthGrant
+executor_profile_app_copies.accounts  json in cloud:cloud, local:executor, self-host:hosted
+executor_profile_app_copies.accounts  json: no decoding schema found on its read path
+executor_profile_app_copies.enable  json in cloud:cloud, local:executor, self-host:hosted
+executor_profile_app_copies.enable  json: no decoding schema found on its read path
+executor_profile_app_copies.profiles  json in cloud:cloud, local:executor, self-host:hosted
+executor_profile_app_copies.profiles  json: no decoding schema found on its read path
+executor_profile_app_copies.webhook_config  json in cloud:cloud, local:executor, self-host:hosted
+executor_profile_app_copies.webhook_config  json: no decoding schema found on its read path
+executor_providers.definition  json in cloud:cloud, local:executor, self-host:hosted
+executor_providers.definition  json: decoded as Provider (the whole row)
+executor_public_apps.publication  in no host's database
+executor_public_apps.publication  json: no decoding schema found on its read path
+executor_public_apps.source  in no host's database
+executor_public_apps.source  json: no decoding schema found on its read path
+executor_public_listings.release  json in cloud:cloud
+executor_public_listings.release  json: decoded as Listing (the whole row)
+executor_public_listings.source  json in cloud:cloud
+executor_public_listings.source  json: decoded as Listing (the whole row)
+executor_schedules.timing  json in cloud:cloud, local:executor, self-host:hosted
+executor_schedules.timing  json: decoded as ScheduleSettings (the whole row)
+executor_schedules.timing  json: decoded as ScheduleTiming
+executor_stored_oauth_clients.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
+executor_stored_oauth_clients.encrypted  bytes: decoded as StoredClientSecret
+executor_tool_approvals.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
+executor_tool_approvals.encrypted  bytes: decoded as ApprovalPayload
+executor_tool_search.definitions  json in cloud:cloud, local:executor, self-host:hosted
+executor_tool_search.definitions  json: no decoding schema found on its read path
+executor_tool_search.tool  json in cloud:cloud, local:executor, self-host:hosted
+executor_tool_search.tool  json: no decoding schema found on its read path
+executor_tool_search_definitions.definition  json in cloud:cloud, local:executor, self-host:hosted
+executor_tool_search_definitions.definition  json: no decoding schema found on its read path
+executor_tool_search_listings.routers  json in cloud:cloud, local:executor, self-host:hosted
+executor_tool_search_listings.routers  json: no decoding schema found on its read path
+executor_webhook_sources.accounts  json in cloud:cloud, local:executor, self-host:hosted
+executor_webhook_sources.accounts  json: decoded as StoredSource (the whole row)
+executor_webhook_sources.config  json in cloud:cloud, local:executor, self-host:hosted
+executor_webhook_sources.config  json: decoded as StoredSource (the whole row)
+executor_webhook_sources.config  json: decoded as WebhookSource (the whole row)
+executor_webhooks.accounts  json in cloud:cloud, local:executor, self-host:hosted
+executor_webhooks.accounts  json: decoded as StoredWebhook (the whole row)
+executor_webhooks.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
+executor_webhooks.encrypted  bytes: decoded as PrivateState
+executor_webhooks.registered_accounts  json in cloud:cloud, local:executor, self-host:hosted
+executor_webhooks.registered_accounts  json: decoded as StoredWebhook (the whole row)
+executor_webhooks.registered_accounts  json: decoded as WebhookSubscription (the whole row)
+executor_workflow_runs.accounts  json in cloud:cloud, local:executor, self-host:hosted
+executor_workflow_runs.accounts  json: decoded as StoredRun (the whole row)
+executor_workflow_runs.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
+executor_workflow_runs.encrypted  bytes: decoded as Payload
+hosted_connection_access.destination  jsonb in cloud:cloud, self-host:hosted
+hosted_connection_access.destination  no shape derived: no read through the Executor ORM decodes it
+hosted_connection_access.target  jsonb in cloud:cloud, self-host:hosted
+hosted_connection_access.target  no shape derived: no read through the Executor ORM decodes it
+hosted_personal_accounts_backup.row  jsonb in cloud:cloud, self-host:hosted
+hosted_personal_accounts_backup.row  no shape derived: no read through the Executor ORM decodes it
+oauthAccessToken.confirmation  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthAccessToken.confirmation  no shape derived: no read through the Executor ORM decodes it
+oauthAccessToken.requestedUserInfoClaims  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthAccessToken.requestedUserInfoClaims  no shape derived: no read through the Executor ORM decodes it
+oauthAccessToken.resources  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthAccessToken.resources  no shape derived: no read through the Executor ORM decodes it
+oauthAccessToken.scopes  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthAccessToken.scopes  no shape derived: no read through the Executor ORM decodes it
+oauthClient.clientCredentialsScopes  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthClient.clientCredentialsScopes  no shape derived: no read through the Executor ORM decodes it
+oauthClient.contacts  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthClient.contacts  no shape derived: no read through the Executor ORM decodes it
+oauthClient.grantTypes  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthClient.grantTypes  no shape derived: no read through the Executor ORM decodes it
+oauthClient.metadata  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthClient.metadata  no shape derived: no read through the Executor ORM decodes it
+oauthClient.postLogoutRedirectUris  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthClient.postLogoutRedirectUris  no shape derived: no read through the Executor ORM decodes it
+oauthClient.redirectUris  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthClient.redirectUris  no shape derived: no read through the Executor ORM decodes it
+oauthClient.responseTypes  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthClient.responseTypes  no shape derived: no read through the Executor ORM decodes it
+oauthClient.scopes  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthClient.scopes  no shape derived: no read through the Executor ORM decodes it
+oauthClientResource.metadata  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthClientResource.metadata  no shape derived: no read through the Executor ORM decodes it
+oauthConsent.requestedUserInfoClaims  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthConsent.requestedUserInfoClaims  no shape derived: no read through the Executor ORM decodes it
+oauthConsent.resources  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthConsent.resources  no shape derived: no read through the Executor ORM decodes it
+oauthConsent.scopes  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthConsent.scopes  no shape derived: no read through the Executor ORM decodes it
+oauthRefreshToken.confirmation  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthRefreshToken.confirmation  no shape derived: no read through the Executor ORM decodes it
+oauthRefreshToken.requestedUserInfoClaims  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthRefreshToken.requestedUserInfoClaims  no shape derived: no read through the Executor ORM decodes it
+oauthRefreshToken.resources  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthRefreshToken.resources  no shape derived: no read through the Executor ORM decodes it
+oauthRefreshToken.scopes  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthRefreshToken.scopes  no shape derived: no read through the Executor ORM decodes it
+oauthResource.allowedScopes  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthResource.allowedScopes  no shape derived: no read through the Executor ORM decodes it
+oauthResource.customClaims  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthResource.customClaims  no shape derived: no read through the Executor ORM decodes it
+oauthResource.metadata  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
+oauthResource.metadata  no shape derived: no read through the Executor ORM decodes it
+private_v1_import_billing.subscription  jsonb in cloud:cloud
+private_v1_import_billing.subscription  no shape derived: no read through the Executor ORM decodes it
+private_v1_import_org.report  jsonb in cloud:cloud
+private_v1_import_org.report  no shape derived: no read through the Executor ORM decodes it
+record  Account  const, type
+record  Account  type: (typeof Account)["Type"]
+record  Account  value: Struct<{1}>
+record  Account  value{1}.createdAt: Date
+record  Account  value{1}.description: NullOr<String>
+record  Account  value{1}.id: brand<String, "acc">
+record  Account  value{1}.label: String
+record  Account  value{1}.method: NonEmptyString
+record  Account  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  Account  value{1}.provider: brand<String, "prv">
+record  AccountCheckWarning  declared in packages/sdk/src/contracts/account-connection.ts
+record  AccountCheckWarning  type: (typeof AccountCheckWarning)["Type"]
+record  AccountCheckWarning  value: Struct<{1}>
+record  AccountCheckWarning  value{1}.kind: Literals<readonly ["rate_limited", "unavailable", "rejected", "unverified"]>
+record  AccountCheckWarning  value{1}.message: String
+record  AccountRequirement  declared in packages/sdk/src/contracts/apps.ts
+record  AccountRequirement  type: (typeof AccountRequirement)["Type"]
+record  AccountRequirement  value: Struct<{1}>
+record  AccountRequirement  value{1}.cardinality: Literals<readonly ["one", "many"]>
+record  AccountRequirement  value{1}.definition: typeof ProviderDefinition
+record  AccountRequirement  value{1}.health: optionalKey<Literal<true>>
+record  AccountRequirement  value{1}.provider: brand<String, "prv">
+record  AccountRequirement  value{1}.scope: withDecodingDefaultKey<Literals<readonly ["app", "user"]>, never>
+record  AppCopyOrigin  declared in packages/sdk/src/contracts/apps.ts
+record  AppCopyOrigin  type: (typeof AppCopyOrigin)["Type"]
+record  AppCopyOrigin  value: Struct<{1}>
+record  AppCopyOrigin  value{1}.commit: NullOr<String>
+record  AppCopyOrigin  value{1}.name: NonEmptyString
+record  AppCopyOrigin  value{1}.reference: NonEmptyString
+record  AppIcon  declared in packages/apps/src/contracts/icons.ts
+record  AppIcon  type: (typeof AppIcon)["Type"]
+record  AppIcon  value: Struct<{1}>
+record  AppIcon  value{1}.mimeType: optionalKey<String>
+record  AppIcon  value{1}.sizes: optionalKey<$Array<String>>
+record  AppIcon  value{1}.src: String
+record  AppIcon  value{1}.theme: optionalKey<Literals<readonly ["light", "dark"]>>
+record  AppIcons  declared in packages/apps/src/contracts/icons.ts
+record  AppIcons  type: (typeof AppIcons)["Type"]
+record  AppIcons  value: $Array<typeof AppIcon>
+record  AppRequirements  declared in packages/sdk/src/contracts/apps.ts
+record  AppRequirements  type: (typeof AppRequirements)["Type"]
+record  AppRequirements  value: Struct<{1}>
+record  AppRequirements  value{1}.accounts: $Record<NonEmptyString, typeof AccountRequirement>
+record  AppRequirements  value{1}.capabilities: optionalKey<Struct<{1}>>
+record  AppRequirements  value{1}.capabilities{1}.scheduledTools: optionalKey<Literal<true>>
+record  AppRequirements  value{1}.capabilities{1}.sharedDefinitions: optionalKey<Literal<true>>
+record  AppRequirements  value{1}.capabilities{1}.skillSources: optionalKey<Literal<true>>
+record  AppRequirements  value{1}.capabilities{1}.skills: Literal<true>
+record  AppRequirements  value{1}.capabilities{1}.toolIndex: optionalKey<Literal<true>>
+record  AppRequirements  value{1}.database: optionalKey<typeof DatabaseSchema>
+record  AppRequirements  value{1}.events: optionalKey<typeof DeclaredEvents>
+record  AppRequirements  value{1}.icons: optionalKey<typeof AppIcons>
+record  AppRequirements  value{1}.sql: optionalKey<Literal<true>>
+record  ApprovalPayload  const
+record  ApprovalPayload  value: Struct<{1}>
+record  ApprovalPayload  value{1}.invocation: typeof ToolInvocation
+record  ApprovalPayload  value{1}.issuer: optional<brand<NonEmptyString, "ToolApprovalIssuer">>
+record  ApprovalPayload  value{1}.originalInput: Codec<Json, Json, never, never>
+record  CalendarSchedule  declared in packages/apps/src/contracts/schedules.ts
+record  CalendarSchedule  value: Struct<{1}>
+record  CalendarSchedule  value{1}.expression: NonEmptyString
+record  CalendarSchedule  value{1}.timezone: NonEmptyString
+record  DatabaseSchema  declared in packages/app-data/src/contracts/database.ts
+record  DatabaseSchema  type: (typeof DatabaseSchema)["Type"]
+record  DatabaseSchema  value: $Record<String, typeof Table>
+record  DeclaredAccounts  declared in packages/sdk/src/contracts/apps.ts
+record  DeclaredAccounts  type: (typeof DeclaredAccounts)["Type"]
+record  DeclaredAccounts  value: Struct<{1}>
+record  DeclaredAccounts  value{1}.declared: $Array<Struct<{1}>>
+record  DeclaredAccounts  value{1}.declared{1}.definition: typeof ProviderDefinition
+record  DeclaredAccounts  value{1}.declared{1}.name: NonEmptyString
+record  DeclaredAccounts  value{1}.declared{1}.profile: Boolean
+record  DeclaredAccounts  value{1}.declared{1}.provider: brand<String, "prv">
+record  DeclaredAccounts  value{1}.declared{1}.scope: Literals<readonly ["app", "user"]>
+record  DeclaredAccounts  value{1}.url: NullOr<String>
+record  DeclaredAuthMethod  declared in packages/apps/src/contracts/protocols/current.ts
+record  DeclaredAuthMethod  type: (typeof DeclaredAuthMethod)["Type"]
+record  DeclaredAuthMethod  value: Union<readonly [Struct<{1}>, Struct<{2}>, Struct<{3}>, Struct<{4}>, Struct<{5}>]>
+record  DeclaredAuthMethod  value{1}.fields: $Record<String, Codec<Json, Json, never, never>>
+record  DeclaredAuthMethod  value{1}.guide: optionalKey<String>
+record  DeclaredAuthMethod  value{1}.label: String
+record  DeclaredAuthMethod  value{1}.plain: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{1}.raw: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{1}.request: typeof exposure.request
+record  DeclaredAuthMethod  value{1}.type: Literal<"secrets">
+record  DeclaredAuthMethod  value{2}.authorizationParams: optionalKey<$Record<String, String>>
+record  DeclaredAuthMethod  value{2}.authorizationServerMetadataUrl: optionalKey<String>
+record  DeclaredAuthMethod  value{2}.authorizationUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{2}.clientGuide: optionalKey<String>
+record  DeclaredAuthMethod  value{2}.discover: String
+record  DeclaredAuthMethod  value{2}.grant: optionalKey<Literal<"authorization_code">>
+record  DeclaredAuthMethod  value{2}.plain: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{2}.raw: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{2}.request: typeof exposure.request
+record  DeclaredAuthMethod  value{2}.resource: optionalKey<NullOr<String>>
+record  DeclaredAuthMethod  value{2}.response: $Record<String, Codec<Json, Json, never, never>>
+record  DeclaredAuthMethod  value{2}.revocationUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{2}.scopeSeparator: optionalKey<String>
+record  DeclaredAuthMethod  value{2}.scopes: optionalKey<$Array<String>>
+record  DeclaredAuthMethod  value{2}.tokenEndpointAuthMethod: optionalKey<Literals<readonly ["none", "client_secret_post", "client_secret_basic", "client_secret_basic_raw"]>>
+record  DeclaredAuthMethod  value{2}.tokenRequestFormat: optionalKey<Literals<readonly ["form", "json"]>>
+record  DeclaredAuthMethod  value{2}.tokenResponse: typeof oauthOptions.tokenResponse
+record  DeclaredAuthMethod  value{2}.tokenUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{2}.type: Literal<"oauth2">
+record  DeclaredAuthMethod  value{3}.authorizationParams: optionalKey<$Record<String, String>>
+record  DeclaredAuthMethod  value{3}.authorizationServerMetadataUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{3}.authorizationUrl: String
+record  DeclaredAuthMethod  value{3}.clientGuide: optionalKey<String>
+record  DeclaredAuthMethod  value{3}.discover: optionalKey<Never>
+record  DeclaredAuthMethod  value{3}.grant: optionalKey<Literal<"authorization_code">>
+record  DeclaredAuthMethod  value{3}.issuer: optionalKey<String>
+record  DeclaredAuthMethod  value{3}.pkce: optionalKey<Literal<false>>
+record  DeclaredAuthMethod  value{3}.plain: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{3}.raw: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{3}.request: typeof exposure.request
+record  DeclaredAuthMethod  value{3}.resource: optionalKey<NullOr<String>>
+record  DeclaredAuthMethod  value{3}.response: $Record<String, Codec<Json, Json, never, never>>
+record  DeclaredAuthMethod  value{3}.revocationUrl: optionalKey<String>
+record  DeclaredAuthMethod  value{3}.scopeSeparator: optionalKey<String>
+record  DeclaredAuthMethod  value{3}.scopes: $Array<String>
+record  DeclaredAuthMethod  value{3}.tokenEndpointAuthMethod: optionalKey<Literals<readonly ["none", "client_secret_post", "client_secret_basic", "client_secret_basic_raw"]>>
+record  DeclaredAuthMethod  value{3}.tokenRequestFormat: optionalKey<Literals<readonly ["form", "json"]>>
+record  DeclaredAuthMethod  value{3}.tokenResponse: typeof oauthOptions.tokenResponse
+record  DeclaredAuthMethod  value{3}.tokenUrl: String
+record  DeclaredAuthMethod  value{3}.type: Literal<"oauth2">
+record  DeclaredAuthMethod  value{4}.authorizationServerMetadataUrl: optionalKey<String>
+record  DeclaredAuthMethod  value{4}.authorizationUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{4}.clientGuide: optionalKey<String>
+record  DeclaredAuthMethod  value{4}.discover: String
+record  DeclaredAuthMethod  value{4}.grant: Literal<"client_credentials">
+record  DeclaredAuthMethod  value{4}.plain: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{4}.raw: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{4}.request: typeof exposure.request
+record  DeclaredAuthMethod  value{4}.resource: optionalKey<NullOr<String>>
+record  DeclaredAuthMethod  value{4}.response: $Record<String, Codec<Json, Json, never, never>>
+record  DeclaredAuthMethod  value{4}.revocationUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{4}.scopeSeparator: optionalKey<String>
+record  DeclaredAuthMethod  value{4}.scopes: optionalKey<$Array<String>>
+record  DeclaredAuthMethod  value{4}.tokenEndpointAuthMethod: Literals<readonly ["client_secret_post", "client_secret_basic", "client_secret_basic_raw"]>
+record  DeclaredAuthMethod  value{4}.tokenRequestFormat: optionalKey<Literals<readonly ["form", "json"]>>
+record  DeclaredAuthMethod  value{4}.tokenUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{4}.type: Literal<"oauth2">
+record  DeclaredAuthMethod  value{5}.authorizationServerMetadataUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{5}.authorizationUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{5}.clientGuide: optionalKey<String>
+record  DeclaredAuthMethod  value{5}.discover: optionalKey<Never>
+record  DeclaredAuthMethod  value{5}.grant: Literal<"client_credentials">
+record  DeclaredAuthMethod  value{5}.plain: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{5}.raw: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{5}.request: typeof exposure.request
+record  DeclaredAuthMethod  value{5}.resource: optionalKey<NullOr<String>>
+record  DeclaredAuthMethod  value{5}.response: $Record<String, Codec<Json, Json, never, never>>
+record  DeclaredAuthMethod  value{5}.revocationUrl: optionalKey<String>
+record  DeclaredAuthMethod  value{5}.scopeSeparator: optionalKey<String>
+record  DeclaredAuthMethod  value{5}.scopes: $Array<String>
+record  DeclaredAuthMethod  value{5}.tokenEndpointAuthMethod: Literals<readonly ["client_secret_post", "client_secret_basic", "client_secret_basic_raw"]>
+record  DeclaredAuthMethod  value{5}.tokenRequestFormat: optionalKey<Literals<readonly ["form", "json"]>>
+record  DeclaredAuthMethod  value{5}.tokenUrl: String
+record  DeclaredAuthMethod  value{5}.type: Literal<"oauth2">
+record  DeclaredEvent  declared in packages/apps/src/contracts/events.ts
+record  DeclaredEvent  type: (typeof DeclaredEvent)["Type"]
+record  DeclaredEvent  value: Struct<{1}>
+record  DeclaredEvent  value{1}.description: String
+record  DeclaredEvent  value{1}.filters: $Record<String, Codec<Json, Json, never, never>>
+record  DeclaredEvent  value{1}.payload: $Record<String, Codec<Json, Json, never, never>>
+record  DeclaredEvents  declared in packages/apps/src/contracts/events.ts
+record  DeclaredEvents  type: (typeof DeclaredEvents)["Type"]
+record  DeclaredEvents  value: $Record<String, typeof DeclaredEvent>
+record  DeployedApp  const, type
+record  DeployedApp  type: (typeof DeployedApp)["Type"]
+record  DeployedApp  value: withLegacyKeys<typeof DeployedAppFields, {1}>
+record  DeployedApp  value{1}.activeVersion: "activeDeployment"
+record  DeployedAppFields  declared in packages/sdk/src/contracts/apps.ts
+record  DeployedAppFields  value: Struct<{1}>
+record  DeployedAppFields  value{1}.accounts: optionalKey<typeof DeclaredAccounts>
+record  DeployedAppFields  value{1}.activeVersion: brand<String, "dpl">
+record  DeployedAppFields  value{1}.code: brand<String, "code">
+record  DeployedAppFields  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
+record  DeployedAppFields  value{1}.createdAt: Date
+record  DeployedAppFields  value{1}.hostDeployment: optionalKey<String>
+record  DeployedAppFields  value{1}.id: brand<String, "app">
+record  DeployedAppFields  value{1}.name: NonEmptyString
+record  DeployedAppFields  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  DeployedAppFields  value{1}.repository: NullOr<brand<String, "code">>
+record  DeployedAppFields  value{1}.requirements: typeof AppRequirements
+record  DeployedAppFields  value{1}.slug: brand<String, "AppSlug">
+record  DeployedIcons  const
+record  DeployedIcons  value: Struct<{1}>
+record  DeployedIcons  value{1}.requirements: Struct<{1}>
+record  DeployedIcons  value{1}.requirements{1}.icons: optionalKey<typeof AppIcons>
+record  EventArguments  const, type
+record  EventArguments  type: (typeof EventArguments)["Type"]
+record  EventArguments  value: $Record<String, Union<readonly [String, Finite, Boolean]>>
+record  EventBody  const
+record  EventBody  value: Struct<{1}>
+record  EventBody  value{1}.data: Codec<Json, Json, never, never>
+record  EventBody  value{1}.filters: $Record<String, Codec<Json, Json, never, never>>
+record  EventBody  value{1}.relayedEventId: optional<String>
+record  EventSelection  declared in packages/sdk/src/contracts/events.ts
+record  EventSelection  type: (typeof EventSelection)["Type"]
+record  EventSelection  value: Struct<{1}>
+record  EventSelection  value{1}.app: optionalKey<NonEmptyString>
+record  EventSelection  value{1}.event: optionalKey<NonEmptyString>
+record  EventSubscription  const, type
+record  EventSubscription  type: (typeof EventSubscription)["Type"]
+record  EventSubscription  value: Struct<{1}>
+record  EventSubscription  value{1}.app: NullOr<brand<String, "app">>
+record  EventSubscription  value{1}.arguments: $Record<String, Union<readonly [String, Finite, Boolean]>>
+record  EventSubscription  value{1}.callbackUrl: NonEmptyString
+record  EventSubscription  value{1}.createdAt: Date
+record  EventSubscription  value{1}.event: NullOr<String>
+record  EventSubscription  value{1}.expiresAt: Date
+record  EventSubscription  value{1}.id: brand<String, "evs">
+record  EventSubscription  value{1}.name: NonEmptyString
+record  EventSubscription  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  EventSubscription  value{1}.principal: NonEmptyString
+record  EventSubscription  value{1}.selection: NullOr<typeof EventSelection>
+record  EventSubscription  value{1}.status: Literals<readonly ["active", "stopped"]>
+record  EventSubscription  value{1}.stopped: NullOr<Literals<readonly ["unsubscribed", "expired", "revoked", "gone", "changed"]>>
+record  EventSubscription  value{1}.subject: String
+record  Field  declared in packages/app-data/src/contracts/database.ts
+record  Field  type: (typeof Field)["Type"]
+record  Field  value: Struct<{1}>
+record  Field  value{1}.default: optional<Union<readonly [String, Finite, Boolean]>>
+record  Field  value{1}.kind: Literals<readonly ["string", "number", "boolean", "id", "userId"]>
+record  Field  value{1}.optional: optional<Boolean>
+record  Field  value{1}.references: optional<String>
+record  Index  declared in packages/app-data/src/contracts/database.ts
+record  Index  value: Struct<{1}>
+record  Index  value{1}.fields: NonEmptyArray<String>
+record  Index  value{1}.name: String
+record  InvocationAccount  declared in packages/sdk/src/contracts/tools.ts
+record  InvocationAccount  value: Struct<{1}>
+record  InvocationAccount  value{1}.id: brand<String, "acc">
+record  InvocationAccount  value{1}.method: String
+record  InvocationAccount  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  InvocationAccount  value{1}.provider: brand<String, "prv">
+record  InvocationSlots  declared in packages/sdk/src/contracts/tools.ts
+record  InvocationSlots  value: $Record<String, Union<readonly [typeof InvocationAccount, $Array<typeof InvocationAccount>]>>
+record  LegacyEncoded  declared in packages/utils/src/legacy-keys.ts
+record  LegacyEncoded  type: Omit<S["Encoded"], keyof M> & {} & {}
+record  LegacyEncoded type parameters: <S extends Struct<Fields>, M extends Mapping<S>>
+record  Listing  const, type
+record  Listing  type: (typeof Listing)["Type"]
+record  Listing  value: Struct<{1}>
+record  Listing  value{1}.app: brand<String, "app">
+record  Listing  value{1}.label: NonEmptyString
+record  Listing  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  Listing  value{1}.release: typeof Release
+record  Listing  value{1}.source: typeof SourceRevision
+record  ManualWebhookDescriptor  declared in packages/apps/src/contracts/webhook-protocol.ts
+record  ManualWebhookDescriptor  value: Struct<{1}>
+record  ManualWebhookDescriptor  value{1}.instructions: NonEmptyString
+record  ManualWebhookDescriptor  value{1}.signingSecret: Literals<readonly ["executor", "provider"]>
+record  ManualWebhookDescriptor  value{1}.stateSchema: $Record<String, Codec<Json, Json, never, never>>
+record  Mapping  declared in packages/utils/src/legacy-keys.ts
+record  Mapping type parameters: <S extends Struct<Fields>>
+record  Mapping[number]: string | undefined
+record  Mapping[string]: string | undefined
+record  Mapping[symbol]: string | undefined
+record  OAuthAttempt  declared in packages/sdk/src/contracts/oauth.ts
+record  OAuthAttempt  type: (typeof OAuthAttempt)["Type"]
+record  OAuthAttempt  value: Struct<{1}>
+record  OAuthAttempt  value{1}.account: brand<String, "acc">
+record  OAuthAttempt  value{1}.client: typeof OAuthRegistration
+record  OAuthAttempt  value{1}.connection: brand<String, "con">
+record  OAuthAttempt  value{1}.connectionClient: optionalKey<typeof OAuthConnectionClient>
+record  OAuthAttempt  value{1}.label: optionalKey<String>
+record  OAuthAttempt  value{1}.method: NonEmptyString
+record  OAuthAttempt  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  OAuthAttempt  value{1}.provider: brand<String, "prv">
+record  OAuthAttempt  value{1}.reconnect: optional<Boolean>
+record  OAuthAttempt  value{1}.redirectUri: String
+record  OAuthAttempt  value{1}.resource: optional<String>
+record  OAuthAttempt  value{1}.resourceSource: optional<Literals<readonly ["declared", "metadata", "operator", "inferred_scope_audience", "none"]>>
+record  OAuthAttempt  value{1}.response: $Record<String, Codec<Json, Json, never, never>>
+record  OAuthAttempt  value{1}.saveClient: optionalKey<Literal<true>>
+record  OAuthAttempt  value{1}.server: typeof OAuthServer
+record  OAuthAttempt  value{1}.state: NonEmptyString
+record  OAuthAttempt  value{1}.storedClient: optionalKey<typeof OAuthClientUse>
+record  OAuthAttempt  value{1}.tokenRequestFormat: optional<Literals<readonly ["form", "json"]>>
+record  OAuthAttempt  value{1}.tokenResponse: optional<typeof OAuthTokenResponse>
+record  OAuthAttempt  value{1}.verifier: optionalKey<NonEmptyString>
+record  OAuthAttemptRecord  const
+record  OAuthAttemptRecord  value: Union<readonly [typeof OAuthAttempt, typeof OAuthFirstPartyAttempt]>
+record  OAuthClientUse  declared in packages/sdk/src/contracts/oauth.ts
+record  OAuthClientUse  type: (typeof OAuthClientUse)["Type"]
+record  OAuthClientUse  value: Struct<{1}>
+record  OAuthClientUse  value{1}.fresh: Boolean
+record  OAuthClientUse  value{1}.id: brand<NonEmptyString, "OAuthClientId">
+record  OAuthClientUse  value{1}.source: Literals<readonly ["registered", "metadata", "manual"]>
+record  OAuthClientUse  value{1}.version: NonEmptyString
+record  OAuthConfidentialRegistration  declared in packages/sdk/src/contracts/oauth.ts
+record  OAuthConfidentialRegistration  type: (typeof OAuthConfidentialRegistration)["Type"]
+record  OAuthConfidentialRegistration  value: Struct<{1}>
+record  OAuthConfidentialRegistration  value{1}.client_id: NonEmptyString
+record  OAuthConfidentialRegistration  value{1}.client_secret: NonEmptyString
+record  OAuthConfidentialRegistration  value{1}.client_secret_expires_at: optional<Number>
+record  OAuthConfidentialRegistration  value{1}.token_endpoint_auth_method: Literals<readonly ["client_secret_post", "client_secret_basic", "client_secret_basic_raw"]>
+record  OAuthConnectionClient  declared in packages/sdk/src/contracts/oauth.ts
+record  OAuthConnectionClient  type: (typeof OAuthConnectionClient)["Type"]
+record  OAuthConnectionClient  value: Struct<{1}>
+record  OAuthConnectionClient  value{1}.registrationAccessToken: optionalKey<NonEmptyString>
+record  OAuthConnectionClient  value{1}.registrationClientUri: optionalKey<String>
+record  OAuthConnectionClient  value{1}.rejected: optionalKey<Literal<true>>
+record  OAuthFirstPartyAttempt  declared in packages/sdk/src/contracts/oauth.ts
+record  OAuthFirstPartyAttempt  type: (typeof OAuthFirstPartyAttempt)["Type"]
+record  OAuthFirstPartyAttempt  value: Struct<{1}>
+record  OAuthFirstPartyAttempt  value{1}.account: brand<String, "acc">
+record  OAuthFirstPartyAttempt  value{1}.connection: brand<String, "con">
+record  OAuthFirstPartyAttempt  value{1}.firstParty: brand<String, "FirstPartyOAuthClientId">
+record  OAuthFirstPartyAttempt  value{1}.label: optionalKey<String>
+record  OAuthFirstPartyAttempt  value{1}.method: NonEmptyString
+record  OAuthFirstPartyAttempt  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  OAuthFirstPartyAttempt  value{1}.provider: brand<String, "prv">
+record  OAuthFirstPartyAttempt  value{1}.reconnect: optional<Boolean>
+record  OAuthFirstPartyAttempt  value{1}.redirectUri: String
+record  OAuthFirstPartyAttempt  value{1}.response: $Record<String, Codec<Json, Json, never, never>>
+record  OAuthFirstPartyAttempt  value{1}.state: NonEmptyString
+record  OAuthFirstPartyAttempt  value{1}.verifier: optionalKey<NonEmptyString>
+record  OAuthGrant  const, type
+record  OAuthGrant  type: (typeof OAuthGrant)["Type"]
+record  OAuthGrant  value: Union<readonly [Struct<{1}>, Struct<{2}>, Struct<{3}>]>
+record  OAuthGrant  value{1}.client: typeof OAuthRegistration
+record  OAuthGrant  value{1}.connectionClient: optionalKey<typeof OAuthConnectionClient>
+record  OAuthGrant  value{1}.expiresAt: optional<Number>
+record  OAuthGrant  value{1}.fields: $Record<String, Codec<Json, Json, never, never>>
+record  OAuthGrant  value{1}.generation: optional<Int>
+record  OAuthGrant  value{1}.grant: optionalKey<Literal<"authorization_code">>
+record  OAuthGrant  value{1}.oauthClient: optionalKey<brand<NonEmptyString, "OAuthClientId">>
+record  OAuthGrant  value{1}.redirectUri: optional<String>
+record  OAuthGrant  value{1}.refreshToken: optional<NonEmptyString>
+record  OAuthGrant  value{1}.rejectionRenewalAt: optional<Number>
+record  OAuthGrant  value{1}.resource: optional<String>
+record  OAuthGrant  value{1}.response: $Record<String, Codec<Json, Json, never, never>>
+record  OAuthGrant  value{1}.scopes: optionalKey<$Array<String>>
+record  OAuthGrant  value{1}.server: typeof OAuthServer
+record  OAuthGrant  value{1}.tokenRequestFormat: optional<Literals<readonly ["form", "json"]>>
+record  OAuthGrant  value{1}.tokenResponse: optional<typeof OAuthTokenResponse>
+record  OAuthGrant  value{2}.client: typeof OAuthConfidentialRegistration
+record  OAuthGrant  value{2}.expiresAt: optional<Number>
+record  OAuthGrant  value{2}.fields: $Record<String, Codec<Json, Json, never, never>>
+record  OAuthGrant  value{2}.generation: optional<Int>
+record  OAuthGrant  value{2}.grant: Literal<"client_credentials">
+record  OAuthGrant  value{2}.rejectionRenewalAt: optional<Number>
+record  OAuthGrant  value{2}.resource: optional<String>
+record  OAuthGrant  value{2}.response: $Record<String, Codec<Json, Json, never, never>>
+record  OAuthGrant  value{2}.scopeSeparator: optional<NonEmptyString>
+record  OAuthGrant  value{2}.scopes: $Array<String>
+record  OAuthGrant  value{2}.server: typeof OAuthTokenServer
+record  OAuthGrant  value{2}.tokenRequestFormat: optional<Literals<readonly ["form", "json"]>>
+record  OAuthGrant  value{3}.expiresAt: optional<Number>
+record  OAuthGrant  value{3}.fields: $Record<String, Codec<Json, Json, never, never>>
+record  OAuthGrant  value{3}.firstParty: brand<String, "FirstPartyOAuthClientId">
+record  OAuthGrant  value{3}.generation: Int
+record  OAuthGrant  value{3}.grant: Literal<"authorization_code">
+record  OAuthGrant  value{3}.redirectUri: optional<String>
+record  OAuthGrant  value{3}.refreshToken: optional<NonEmptyString>
+record  OAuthGrant  value{3}.rejectionRenewalAt: optional<Number>
+record  OAuthGrant  value{3}.response: $Record<String, Codec<Json, Json, never, never>>
+record  OAuthGrant  value{3}.scopes: optionalKey<$Array<String>>
+record  OAuthRegistration  const, type
+record  OAuthRegistration  type: (typeof OAuthRegistration)["Type"]
+record  OAuthRegistration  value: Union<readonly [Struct<{1}>, typeof OAuthConfidentialRegistration]>
+record  OAuthRegistration  value{1}.client_id: NonEmptyString
+record  OAuthRegistration  value{1}.client_secret_expires_at: optional<Number>
+record  OAuthRegistration  value{1}.token_endpoint_auth_method: Literal<"none">
+record  OAuthServer  declared in packages/sdk/src/contracts/oauth.ts
+record  OAuthServer  type: (typeof OAuthServer)["Type"]
+record  OAuthServer  value: Struct<{1}>
+record  OAuthServer  value{1}.authorization_endpoint: String
+record  OAuthServer  value{1}.authorization_response_iss_parameter_supported: optional<Boolean>
+record  OAuthServer  value{1}.client_id_metadata_document_supported: optional<Boolean>
+record  OAuthServer  value{1}.code_challenge_methods_supported: optional<$Array<String>>
+record  OAuthServer  value{1}.grant_types_supported: optional<$Array<String>>
+record  OAuthServer  value{1}.issuer: String
+record  OAuthServer  value{1}.issuer_derived: optional<Literal<true>>
+record  OAuthServer  value{1}.jwks_uri: optional<String>
+record  OAuthServer  value{1}.prompt_values_supported: optional<$Array<String>>
+record  OAuthServer  value{1}.registration_endpoint: optional<String>
+record  OAuthServer  value{1}.revocation_endpoint: optional<String>
+record  OAuthServer  value{1}.scopes_supported: optional<$Array<String>>
+record  OAuthServer  value{1}.token_endpoint: String
+record  OAuthServer  value{1}.token_endpoint_auth_methods_supported: optional<$Array<String>>
+record  OAuthTokenResponse  declared in packages/apps/src/contracts/provider.ts
+record  OAuthTokenResponse  type: (typeof OAuthTokenResponse)["Type"]
+record  OAuthTokenResponse  value: Struct<{1}>
+record  OAuthTokenResponse  value{1}.path: String
+record  OAuthTokenServer  declared in packages/sdk/src/contracts/oauth.ts
+record  OAuthTokenServer  type: (typeof OAuthTokenServer)["Type"]
+record  OAuthTokenServer  value: Struct<{1}>
+record  OAuthTokenServer  value{1}.authorization_endpoint: optional<String>
+record  OAuthTokenServer  value{1}.authorization_response_iss_parameter_supported: optional<Boolean>
+record  OAuthTokenServer  value{1}.client_id_metadata_document_supported: optional<Boolean>
+record  OAuthTokenServer  value{1}.code_challenge_methods_supported: optional<$Array<String>>
+record  OAuthTokenServer  value{1}.grant_types_supported: optional<$Array<String>>
+record  OAuthTokenServer  value{1}.issuer: String
+record  OAuthTokenServer  value{1}.issuer_derived: optional<Literal<true>>
+record  OAuthTokenServer  value{1}.jwks_uri: optional<String>
+record  OAuthTokenServer  value{1}.prompt_values_supported: optional<$Array<String>>
+record  OAuthTokenServer  value{1}.registration_endpoint: optional<String>
+record  OAuthTokenServer  value{1}.revocation_endpoint: optional<String>
+record  OAuthTokenServer  value{1}.scopes_supported: optional<$Array<String>>
+record  OAuthTokenServer  value{1}.token_endpoint: String
+record  OAuthTokenServer  value{1}.token_endpoint_auth_methods_supported: optional<$Array<String>>
+record  Payload  const
+record  Payload  value: Struct<{1}>
+record  Payload  value{1}.failure: optionalKey<typeof WorkflowRunFailure>
+record  Payload  value{1}.input: Codec<Json, Json, never, never>
+record  Payload  value{1}.output: optionalKey<Codec<Json, Json, never, never>>
+record  Payload  value{1}.request: Codec<Json, Json, never, never>
+record  Placement  declared in packages/apps/src/contracts/placement.ts
+record  Placement  type: (typeof Placement)["Type"]
+record  Placement  value: Union<readonly [Struct<{1}>, Struct<{2}>]>
+record  Placement  value{1}.in: Literal<"header">
+record  Placement  value{1}.name: String
+record  Placement  value{1}.value: typeof template
+record  Placement  value{2}.in: Literal<"query">
+record  Placement  value{2}.name: NonEmptyString
+record  Placement  value{2}.value: typeof template
+record  PlacementBase64  declared in packages/apps/src/contracts/placement.ts
+record  PlacementBase64  type: (typeof PlacementBase64)["Type"]
+record  PlacementBase64  value: Struct<{1}>
+record  PlacementBase64  value{1}.base64: $Array<typeof PlacementText>
+record  PlacementField  declared in packages/apps/src/contracts/placement.ts
+record  PlacementField  type: (typeof PlacementField)["Type"]
+record  PlacementField  value: Struct<{1}>
+record  PlacementField  value{1}.field: NonEmptyString
+record  PlacementPart  declared in packages/apps/src/contracts/placement.ts
+record  PlacementPart  type: (typeof PlacementPart)["Type"]
+record  PlacementPart  value: Union<readonly [String, typeof PlacementField, typeof PlacementBase64]>
+record  PlacementText  declared in packages/apps/src/contracts/placement.ts
+record  PlacementText  type: (typeof PlacementText)["Type"]
+record  PlacementText  value: Union<readonly [String, typeof PlacementField]>
+record  Placements  declared in packages/apps/src/contracts/placement.ts
+record  Placements  value: $Array<typeof Placement>
+record  PrivateState  const
+record  PrivateState  value: Struct<{1}>
+record  PrivateState  value{1}.config: Codec<Json, Json, never, never>
+record  PrivateState  value{1}.secret: String
+record  PrivateState  value{1}.setup: optional<typeof ManualWebhookDescriptor>
+record  PrivateState  value{1}.state: Codec<Json, Json, never, never>
+record  Provider  const, type
+record  Provider  type: (typeof Provider)["Type"]
+record  Provider  value: Struct<{1}>
+record  Provider  value{1}.definition: typeof ProviderDefinition
+record  Provider  value{1}.id: brand<String, "prv">
+record  ProviderDefinition  declared in packages/sdk/src/contracts/provider.ts
+record  ProviderDefinition  type: (typeof ProviderDefinition)["Type"]
+record  ProviderDefinition  value: Struct<{1}>
+record  ProviderDefinition  value{1}.auth: $Record<NonEmptyString, typeof DeclaredAuthMethod>
+record  ProviderDefinition  value{1}.hosts: optionalKey<$Array<Union<readonly [String, String]>>>
+record  ProviderDefinition  value{1}.name: NonEmptyString
+record  PublicationIcon  declared in packages/sdk/src/contracts/registry.ts
+record  PublicationIcon  type: (typeof PublicationIcon)["Type"]
+record  PublicationIcon  value: Struct<{1}>
+record  PublicationIcon  value{1}.src: String
+record  Release  declared in packages/app-registry/src/implementation/storage.ts
+record  Release  value: Struct<{1}>
+record  Release  value{1}.commit: String
+record  Release  value{1}.description: String
+record  Release  value{1}.icon: optional<typeof PublicationIcon>
+record  Release  value{1}.publishedAt: String
+record  Release  value{1}.title: optional<String>
+record  RetainedVersion  const, type
+record  RetainedVersion  type: (typeof RetainedVersion)["Type"]
+record  RetainedVersion  value: Struct<{1}>
+record  RetainedVersion  value{1}.build: brand<String, "bld">
+record  RetainedVersion  value{1}.code: brand<String, "code">
+record  RetainedVersion  value{1}.createdAt: Date
+record  RetainedVersion  value{1}.id: brand<String, "dpl">
+record  RetainedVersion  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  RetainedVersion  value{1}.requirements: typeof AppRequirements
+record  RetainedVersion  value{1}.sourceCommit: NullOr<String>
+record  SavedClientSource  const
+record  SavedClientSource  value: Struct<{1}>
+record  SavedClientSource  value{1}.executor_source: optionalKey<Literals<readonly ["registered", "metadata", "manual"]>>
+record  ScheduleSettings  const, type
+record  ScheduleSettings  type: (typeof ScheduleSettings)["Type"]
+record  ScheduleSettings  value: Struct<{1}>
+record  ScheduleSettings  value{1}.accountRequired: optionalKey<NonEmptyString>
+record  ScheduleSettings  value{1}.activeRun: NullOr<brand<NonEmptyString, "ScheduledRunId">>
+record  ScheduleSettings  value{1}.actor: NullOr<NonEmptyString>
+record  ScheduleSettings  value{1}.app: brand<String, "app">
+record  ScheduleSettings  value{1}.approvalMode: Literals<readonly ["automatic", "browser"]>
+record  ScheduleSettings  value{1}.enabled: Boolean
+record  ScheduleSettings  value{1}.id: brand<NonEmptyString, "ScheduleId">
+record  ScheduleSettings  value{1}.name: NonEmptyString
+record  ScheduleSettings  value{1}.nextAt: NullOr<Date>
+record  ScheduleSettings  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  ScheduleSettings  value{1}.reconnectAccount: optionalKey<brand<String, "acc">>
+record  ScheduleSettings  value{1}.revision: String
+record  ScheduleSettings  value{1}.timing: typeof ScheduleTiming
+record  ScheduleTiming  const, type
+record  ScheduleTiming  type: (typeof ScheduleTiming)["Type"]
+record  ScheduleTiming  value: Union<readonly [Struct<{1}>, Struct<{2}>]>
+record  ScheduleTiming  value{1}.kind: Literal<"interval">
+record  ScheduleTiming  value{1}.milliseconds: Int
+record  ScheduleTiming  value{2}.calendar: typeof CalendarSchedule
+record  ScheduleTiming  value{2}.kind: Literal<"cron">
+record  SourceRevision  declared in packages/sdk/src/contracts/source.ts
+record  SourceRevision  type: (typeof SourceRevision)["Type"]
+record  SourceRevision  value: Struct<{1}>
+record  SourceRevision  value{1}.code: brand<String, "code">
+record  SourceRevision  value{1}.commit: String
+record  StoredAccount  const, type
+record  StoredAccount  type: (typeof StoredAccount)["Type"]
+record  StoredAccount  value: Struct<{1}>
+record  StoredAccount  value{1}.allowedHosts: NullOr<$Array<String>>
+record  StoredAccount  value{1}.createdAt: Date
+record  StoredAccount  value{1}.credentialGeneration: Int
+record  StoredAccount  value{1}.description: NullOr<String>
+record  StoredAccount  value{1}.encryptedCredentials: RedactedFromValue<Uint8Array>
+record  StoredAccount  value{1}.id: brand<String, "acc">
+record  StoredAccount  value{1}.label: String
+record  StoredAccount  value{1}.method: NonEmptyString
+record  StoredAccount  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  StoredAccount  value{1}.provider: brand<String, "prv">
+record  StoredApp  const, type
+record  StoredApp  type: (typeof StoredApp)["Type"]
+record  StoredApp  value: decodeTo<Struct<{1}>, Struct<{2}>, never, never>
+record  StoredApp  value{1}.accounts: optionalKey<typeof DeclaredAccounts>
+record  StoredApp  value{1}.activatedSequence: Int
+record  StoredApp  value{1}.activeVersion: NullOr<brand<String, "dpl">>
+record  StoredApp  value{1}.code: brand<String, "code">
+record  StoredApp  value{1}.copiedFrom: NullOr<typeof AppCopyOrigin>
+record  StoredApp  value{1}.createdAt: Date
+record  StoredApp  value{1}.deploySequence: Int
+record  StoredApp  value{1}.hostDeployment: optionalKey<String>
+record  StoredApp  value{1}.id: brand<String, "app">
+record  StoredApp  value{1}.name: NonEmptyString
+record  StoredApp  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  StoredApp  value{1}.repository: NullOr<brand<String, "code">>
+record  StoredApp  value{1}.slug: brand<String, "AppSlug">
+record  StoredApp  value{2}.accounts: toEncoded<optionalKey<typeof DeclaredAccounts>>
+record  StoredApp  value{2}.activatedSequence: toEncoded<Int>
+record  StoredApp  value{2}.activeDeployment: toEncoded<NullOr<brand<String, "dpl">>>
+record  StoredApp  value{2}.code: toEncoded<brand<String, "code">>
+record  StoredApp  value{2}.copiedFrom: toEncoded<NullOr<typeof AppCopyOrigin>>
+record  StoredApp  value{2}.createdAt: toEncoded<Date>
+record  StoredApp  value{2}.deploySequence: toEncoded<Int>
+record  StoredApp  value{2}.hostDeployment: toEncoded<optionalKey<String>>
+record  StoredApp  value{2}.id: toEncoded<brand<String, "app">>
+record  StoredApp  value{2}.name: toEncoded<NonEmptyString>
+record  StoredApp  value{2}.owner: toEncoded<brand<NonEmptyString, "OwnerId">>
+record  StoredApp  value{2}.repository: toEncoded<NullOr<brand<String, "code">>>
+record  StoredApp  value{2}.slug: toEncoded<brand<String, "AppSlug">>
+record  StoredClientSecret  const, type
+record  StoredClientSecret  type: (typeof StoredClientSecret)["Type"]
+record  StoredClientSecret  value: Struct<{1}>
+record  StoredClientSecret  value{1}.client_id: NonEmptyString
+record  StoredClientSecret  value{1}.client_secret: optional<NonEmptyString>
+record  StoredClientSecret  value{1}.client_secret_expires_at: optional<Number>
+record  StoredClientSecret  value{1}.token_endpoint_auth_method: optional<Literals<readonly ["none", "client_secret_post", "client_secret_basic", "client_secret_basic_raw"]>>
+record  StoredConnectionState  declared in packages/sdk/src/contracts/storage.ts
+record  StoredConnectionState  type: (typeof StoredConnectionState)["Type"]
+record  StoredConnectionState  value: Union<readonly [Struct<{1}>, Struct<{2}>, Struct<{3}>]>
+record  StoredConnectionState  value{1}.failure: optional<Codec<Json, Json, never, never>>
+record  StoredConnectionState  value{1}.status: Literal<"pending">
+record  StoredConnectionState  value{2}.status: Literal<"cancelled">
+record  StoredConnectionState  value{3}.account: typeof Account
+record  StoredConnectionState  value{3}.check: optionalKey<typeof AccountCheckWarning>
+record  StoredConnectionState  value{3}.status: Literal<"completed">
+record  StoredConnectionTarget  const, type
+record  StoredConnectionTarget  type: (typeof StoredConnectionTarget)["Type"]
+record  StoredConnectionTarget  value: Struct<{1}>
+record  StoredConnectionTarget  value{1}.app: brand<String, "app">
+record  StoredConnectionTarget  value{1}.format: optionalKey<Literal<"new">>
+record  StoredConnectionTarget  value{1}.name: NonEmptyString
+record  StoredConnectionTarget  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  StoredConnectionTarget  value{1}.requirement: NonEmptyString
+record  StoredConnectionTarget  value{1}.scope: withDecodingDefaultKey<Literals<readonly ["app", "user"]>, never>
+record  StoredRun  const
+record  StoredRun  value: encodeKeys<Struct<{1}>, {2}>
+record  StoredRun  value{1}.accounts: $Record<NonEmptyString, Union<readonly [brand<String, "acc">, $Array<brand<String, "acc">>]>>
+record  StoredRun  value{1}.actor: NullOr<NonEmptyString>
+record  StoredRun  value{1}.app: brand<String, "app">
+record  StoredRun  value{1}.createdAt: Date
+record  StoredRun  value{1}.encrypted: RedactedFromValue<Uint8Array>
+record  StoredRun  value{1}.failure: NullOr<Literals<readonly ["unavailable", "not_found", "input", "output", "operation", "approval", "credentials", "terminated", "execution", "conflict", "engine"]>>
+record  StoredRun  value{1}.id: brand<NonEmptyString, "wfr">
+record  StoredRun  value{1}.key: String
+record  StoredRun  value{1}.name: String
+record  StoredRun  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  StoredRun  value{1}.scope: Literals<readonly ["app", "user"]>
+record  StoredRun  value{1}.status: Literals<readonly ["queued", "running", "complete", "errored", "terminated"]>
+record  StoredRun  value{1}.version: brand<String, "dpl">
+record  StoredRun  value{2}.version: "deployment"
+record  StoredSource  const, type
+record  StoredSource  type: (typeof StoredSource)["Type"]
+record  StoredSource  value: encodeKeys<Struct<{1}>, {2}>
+record  StoredSource  value{1}.account: brand<String, "acc">
+record  StoredSource  value{1}.actor: NullOr<NonEmptyString>
+record  StoredSource  value{1}.app: brand<String, "app">
+record  StoredSource  value{1}.config: $Record<NonEmptyString, Codec<Json, Json, never, never>>
+record  StoredSource  value{1}.createdAt: Date
+record  StoredSource  value{1}.failure: NullOr<Literals<readonly ["accounts", "configuration", "registration", "cleanup", "deployment"]>>
+record  StoredSource  value{1}.id: String
+record  StoredSource  value{1}.lease: NullOr<String>
+record  StoredSource  value{1}.leaseUntil: Date
+record  StoredSource  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  StoredSource  value{1}.reconciledVersion: NullOr<brand<String, "dpl">>
+record  StoredSource  value{1}.retries: Int
+record  StoredSource  value{1}.revision: Int
+record  StoredSource  value{1}.status: Literals<readonly ["pending", "ready", "needs-setup", "failed", "removing"]>
+record  StoredSource  value{2}.reconciledVersion: "reconciledDeployment"
+record  StoredState  const
+record  StoredState  value: toCodecJson<typeof StoredConnectionState>
+record  StoredVersion  const, type
+record  StoredVersion  type: (typeof StoredVersion)["Type"]
+record  StoredVersion  value: Struct<{1}>
+record  StoredVersion  value{1}.build: brand<String, "bld">
+record  StoredVersion  value{1}.code: brand<String, "code">
+record  StoredVersion  value{1}.createdAt: Date
+record  StoredVersion  value{1}.fileCount: Int
+record  StoredVersion  value{1}.id: brand<String, "dpl">
+record  StoredVersion  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  StoredVersion  value{1}.requirements: typeof AppRequirements
+record  StoredVersion  value{1}.sourceCommit: NullOr<String>
+record  StoredVersionRequirements  const
+record  StoredVersionRequirements  value: Struct<{1}>
+record  StoredVersionRequirements  value{1}.requirements: typeof AppRequirements
+record  StoredWebhook  const
+record  StoredWebhook  value: encodeKeys<Struct<{1}>, {2}>
+record  StoredWebhook  value{1}.actor: NullOr<NonEmptyString>
+record  StoredWebhook  value{1}.app: brand<String, "app">
+record  StoredWebhook  value{1}.callbackUrl: String
+record  StoredWebhook  value{1}.createdAt: Date
+record  StoredWebhook  value{1}.encrypted: RedactedFromValue<Uint8Array>
+record  StoredWebhook  value{1}.failure: NullOr<Literals<readonly ["register", "unregister"]>>
+record  StoredWebhook  value{1}.id: brand<String, "whk">
+record  StoredWebhook  value{1}.key: NonEmptyString
+record  StoredWebhook  value{1}.leaseUntil: Date
+record  StoredWebhook  value{1}.name: NonEmptyString
+record  StoredWebhook  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  StoredWebhook  value{1}.registeredAccounts: NullOr<$Record<NonEmptyString, Union<readonly [brand<String, "acc">, $Array<brand<String, "acc">>]>>>
+record  StoredWebhook  value{1}.registeredActor: NullOr<NonEmptyString>
+record  StoredWebhook  value{1}.revision: String
+record  StoredWebhook  value{1}.sourceAccount: brand<String, "acc">
+record  StoredWebhook  value{1}.status: Literals<readonly ["pending", "setup-required", "active", "stopping", "disabled", "stopped"]>
+record  StoredWebhook  value{1}.version: brand<String, "dpl">
+record  StoredWebhook  value{2}.version: "deployment"
+record  SubscriptionSecrets  const
+record  SubscriptionSecrets  value: Struct<{1}>
+record  SubscriptionSecrets  value{1}.previous: optionalKey<Struct<{1}>>
+record  SubscriptionSecrets  value{1}.previous{1}.secret: String
+record  SubscriptionSecrets  value{1}.previous{1}.until: Number
+record  SubscriptionSecrets  value{1}.secret: String
+record  Table  declared in packages/app-data/src/contracts/database.ts
+record  Table  type: (typeof Table)["Type"]
+record  Table  value: Struct<{1}>
+record  Table  value{1}.fields: $Record<String, typeof Field>
+record  Table  value{1}.indexes: $Array<typeof Index>
+record  ToolInvocation  declared in packages/sdk/src/contracts/tools.ts
+record  ToolInvocation  type: (typeof ToolInvocation)["Type"]
+record  ToolInvocation  value: withLegacyKeys<typeof ToolInvocationFields, {1}>
+record  ToolInvocation  value{1}.version: "deployment"
+record  ToolInvocationFields  declared in packages/sdk/src/contracts/tools.ts
+record  ToolInvocationFields  value: Struct<{1}>
+record  ToolInvocationFields  value{1}.accounts: Struct<{1}>
+record  ToolInvocationFields  value{1}.accounts{1}.app: typeof InvocationSlots
+record  ToolInvocationFields  value{1}.accounts{1}.user: optionalKey<typeof InvocationSlots>
+record  ToolInvocationFields  value{1}.app: brand<String, "app">
+record  ToolInvocationFields  value{1}.input: Codec<Json, Json, never, never>
+record  ToolInvocationFields  value{1}.kind: optionalKey<Literals<readonly ["query", "mutation"]>>
+record  ToolInvocationFields  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  ToolInvocationFields  value{1}.tool: brand<NonEmptyString, "ToolName">
+record  ToolInvocationFields  value{1}.version: brand<String, "dpl">
+record  WebhookSource  const, type
+record  WebhookSource  type: (typeof WebhookSource)["Type"]
+record  WebhookSource  value: withLegacyKeys<typeof WebhookSourceFields, {1}>
+record  WebhookSource  value{1}.reconciledVersion: "reconciledDeployment"
+record  WebhookSourceFields  declared in packages/sdk/src/contracts/webhooks.ts
+record  WebhookSourceFields  value: Struct<{1}>
+record  WebhookSourceFields  value{1}.account: brand<String, "acc">
+record  WebhookSourceFields  value{1}.actor: NullOr<NonEmptyString>
+record  WebhookSourceFields  value{1}.app: brand<String, "app">
+record  WebhookSourceFields  value{1}.config: $Record<NonEmptyString, Codec<Json, Json, never, never>>
+record  WebhookSourceFields  value{1}.createdAt: Date
+record  WebhookSourceFields  value{1}.failure: NullOr<Literals<readonly ["accounts", "configuration", "registration", "cleanup", "deployment"]>>
+record  WebhookSourceFields  value{1}.id: NonEmptyString
+record  WebhookSourceFields  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  WebhookSourceFields  value{1}.reconciledVersion: NullOr<brand<String, "dpl">>
+record  WebhookSourceFields  value{1}.revision: Int
+record  WebhookSourceFields  value{1}.status: Literals<readonly ["pending", "ready", "needs-setup", "failed", "removing"]>
+record  WebhookSubscription  const, type
+record  WebhookSubscription  type: (typeof WebhookSubscription)["Type"]
+record  WebhookSubscription  value: withLegacyKeys<typeof WebhookSubscriptionFields, {1}>
+record  WebhookSubscription  value{1}.version: "deployment"
+record  WebhookSubscriptionFields  declared in packages/sdk/src/contracts/webhooks.ts
+record  WebhookSubscriptionFields  value: Struct<{1}>
+record  WebhookSubscriptionFields  value{1}.actor: NullOr<NonEmptyString>
+record  WebhookSubscriptionFields  value{1}.app: brand<String, "app">
+record  WebhookSubscriptionFields  value{1}.callbackUrl: String
+record  WebhookSubscriptionFields  value{1}.createdAt: Date
+record  WebhookSubscriptionFields  value{1}.failure: NullOr<Literals<readonly ["register", "unregister"]>>
+record  WebhookSubscriptionFields  value{1}.id: brand<String, "whk">
+record  WebhookSubscriptionFields  value{1}.key: NonEmptyString
+record  WebhookSubscriptionFields  value{1}.name: NonEmptyString
+record  WebhookSubscriptionFields  value{1}.owner: brand<NonEmptyString, "OwnerId">
+record  WebhookSubscriptionFields  value{1}.sourceAccount: brand<String, "acc">
+record  WebhookSubscriptionFields  value{1}.status: Literals<readonly ["pending", "setup-required", "active", "stopping", "disabled", "stopped"]>
+record  WebhookSubscriptionFields  value{1}.version: brand<String, "dpl">
+record  WorkflowFailureDetail  declared in packages/apps/src/contracts/workflows.ts
+record  WorkflowFailureDetail  value.errorName: optionalKey<String>
+record  WorkflowFailureDetail  value.message: optionalKey<String>
+record  WorkflowFailureDetail  value.step: optionalKey<String>
+record  WorkflowFailureDetail  value: object
+record  WorkflowRunFailure  declared in packages/apps/src/contracts/workflows.ts
+record  WorkflowRunFailure  type: (typeof WorkflowRunFailure)["Type"]
+record  WorkflowRunFailure  value: Struct<typeof WorkflowFailureDetail>
+record  executor_deployments.requirements inline schema  value: Struct<{1}>
+record  executor_deployments.requirements inline schema  value{1}.events: optional<typeof DeclaredEvents>
+record  executor_events.accounts inline schema  value: $Array<brand<String, "acc">>
+record  executor_oauth_attempts.encrypted inline schema  value: Decoder<A, never>
+record  exposure.request  declared in packages/apps/src/contracts/protocols/current.ts
+record  exposure.request  value: optionalKey<typeof Placements>
+record  oauthOptions.tokenResponse  declared in packages/apps/src/contracts/provider.ts
+record  oauthOptions.tokenResponse  value: optionalKey<typeof OAuthTokenResponse>
+record  template  declared in packages/apps/src/contracts/placement.ts
+record  template  value: $Array<typeof PlacementPart>
+record  withLegacyKeys  declared in packages/utils/src/legacy-keys.ts
+record  withLegacyKeys  extends: decodeTo<S, Codec<LegacyEncoded<S, M>, LegacyEncoded<S, M>, never, never>, never, never>
+record  withLegacyKeys  signature: <S extends Struct<Fields>, M extends Mapping<S>>(mapping: M) => (self: S) => withLegacyKeys<S, M>
+record  withLegacyKeys new: (_: never) => {}
+record  withLegacyKeys type parameters: <S extends Struct<Fields>, M extends Mapping<S>>

@@ -10,6 +10,7 @@ import { AuthFailed, sessionAtom, signInAtom } from "../../contracts/auth.ts";
 import { Button } from "@executor-js/ui/components/button";
 import { Spinner } from "@executor-js/ui/components/spinner";
 import { productTitle, useDocumentTitle } from "@executor-js/ui/hooks/document-title";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 const callbackError = (error: unknown): string | null => {
   if (typeof error !== "string" || error === "") return null;
@@ -96,7 +97,7 @@ export function LoginPage({
   const callbackFailure = callbackError(callbackCode);
   const session = useAtomValue(sessionAtom);
   const refreshSession = useAtomRefresh(sessionAtom);
-  const signIn = useAtomSet(signInAtom, { mode: "promiseExit" });
+  const signIn = useSettled(useAtomSet(signInAtom, { mode: "promiseExit" }));
   const state = useAtomValue(signInAtom);
   const [error, setError] = useState<string | null>(null);
   const [provider, setProvider] = useState<"google" | "github" | "openai" | null>(null);

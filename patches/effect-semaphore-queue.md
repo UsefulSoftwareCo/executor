@@ -23,8 +23,6 @@ alarms with Cloudflare's `exceededMemory`, failing 579 and 718 wakes.
 
 The order requests acquire in is unchanged: 1,500 random workloads (one to four permits,
 requests for zero to all of them, scoped takes and interruptions) gave the same sequence of
-acquisitions and releases as upstream 4.1.4. `e2e/tests/effect-semaphore-queue.spec.ts`
-(`bun run e2e:effect-mcp`) holds the patched semaphore to a queue whose cost grows with its
-length and to that order.
+acquisitions and releases as upstream 4.1.4, measured when this was written. No test in this repository checks this at present.
 
 Drop the patch when upstream wakes waiters without copying or searching the whole queue.

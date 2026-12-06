@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/implementation/dashboard/skill-editor.tsx b/packages/ui/src/implementation/dashboard/skill-editor.tsx
+index e62924d033..6455485fa3 100644
+--- a/packages/ui/src/implementation/dashboard/skill-editor.tsx
++++ b/packages/ui/src/implementation/dashboard/skill-editor.tsx
+@@ -161,7 +161,6 @@ export function SkillFileEditor<E>({
+     const split = splitSkillDocument(next);
+     setBase(next);
+     setParts(split);
+-    setDescription(skillDescription(split.frontmatter));
+     setBody(split.body);
+     setSession({ id: session.id + 1, original: split.body });
+   };

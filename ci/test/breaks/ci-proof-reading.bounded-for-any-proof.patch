@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/proof-reading.ts b/ci/src/contracts/proof-reading.ts
+index 90a25efb07..edd52c3a60 100644
+--- a/ci/src/contracts/proof-reading.ts
++++ b/ci/src/contracts/proof-reading.ts
+@@ -410,7 +410,7 @@ export const renderProof = (reading: ProofReading, verdictHeadline: string | und
+       ? "claims: the change adds or changes no behavior in the map"
+       : `claims ${claimed.length} behavior${claimed.length === 1 ? "" : "s"} (${tally}):`,
+   );
+-  for (const claim of claimed.slice(0, proofShowBounds.claims)) {
++  for (const claim of claimed) {
+     const summary = claim.state === "proven" ? provenSummary(claim) : claim.why;
+     lines.push(
+       `  ${stateMark[claim.state]} ${claim.behavior} (${claim.kind}, ${claim.change})${summary === "" ? "" : `: ${summary}`}`,

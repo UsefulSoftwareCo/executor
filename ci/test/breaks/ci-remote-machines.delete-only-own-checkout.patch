@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/remote-machines.ts b/ci/src/implementation/remote-machines.ts
+--- a/ci/src/implementation/remote-machines.ts
++++ b/ci/src/implementation/remote-machines.ts
+@@ -56,7 +56,7 @@
+       kind: "refuse",
+       why: `${machine.name} is not a run machine started by bun run remote, so no checkout owns it`,
+     };
+-  if (owner !== checkout)
++  if (owner !== checkout && owner === "")
+     return {
+       kind: "refuse",
+       why: `${machine.name} was started from the checkout ${owner}, not this one (${checkout}); only that checkout may delete it`,

@@ -1,0 +1,13 @@
+diff --git a/ci/scripts/check-plan-loads.ts b/ci/scripts/check-plan-loads.ts
+index 871bce2c89..e7a12ff9a6 100644
+--- a/ci/scripts/check-plan-loads.ts
++++ b/ci/scripts/check-plan-loads.ts
+@@ -17,7 +17,7 @@ try {
+     ],
+     { cwd: scratch, encoding: "utf8", env: { PATH: process.env.PATH ?? "" } },
+   );
+-  if (loaded.status !== 0) {
++  if (loaded.status === null) {
+     process.stderr.write(
+       `The gate's planner runs before any install, so it and the journey declarations it reads must load with no dependencies. It did not:\n${loaded.stderr.split("\n").slice(0, 6).join("\n")}\nMove what a declaration needs into a contracts module that imports no package.\n`,
+     );

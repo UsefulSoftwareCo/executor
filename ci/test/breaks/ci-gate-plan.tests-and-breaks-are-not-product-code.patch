@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/gate-paths.ts b/ci/src/contracts/gate-paths.ts
+--- a/ci/src/contracts/gate-paths.ts
++++ b/ci/src/contracts/gate-paths.ts
+@@ -42,8 +42,7 @@
+ export const isSuiteTestFile = (path: string) =>
+   testFilePattern.test(path) && !authorTestExclude.some((pattern) => matchesGlob(path, pattern));
+ 
+-export const isProductCode = (path: string) =>
+-  !/(^|\/)(test|tests|__tests__)\//u.test(path) && !/\.(test|spec)\.tsx?$/u.test(path);
++export const isProductCode = (_path: string) => true;
+ 
+ export const journeyFilePattern = /^journeys\/test\/([a-z0-9][a-z0-9-]*)\.journey\.ts$/u;
+ 

@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/service-settings.ts b/apps/local/server/src/implementation/service-settings.ts
+index 29917c1183..c1dc134faf 100644
+--- a/apps/local/server/src/implementation/service-settings.ts
++++ b/apps/local/server/src/implementation/service-settings.ts
+@@ -24,7 +24,7 @@ export const serviceStart = Effect.gen(function* () {
+ });
+ 
+ export const serviceStop = Effect.gen(function* () {
+-  yield* stop(yield* serviceDirectory);
++  yield* serviceDirectory;
+ });
+ 
+ export const serviceRestart = Effect.gen(function* () {

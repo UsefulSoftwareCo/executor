@@ -12,6 +12,8 @@ import {
   type ExecutorDatabase,
   type Executor,
   type Runtime,
+  activeId,
+  isDeployed,
 } from "@executor-js/sdk/core";
 import {
   AppUiApi,
@@ -36,7 +38,7 @@ import {
 } from "apps/ui/serving";
 import { receiveBrowserTelemetry } from "@executor-js/telemetry/http";
 import { currentTraceContext, recordRoute } from "@executor-js/telemetry";
-import { Effect, Option, Result, Schema, Stream } from "effect";
+import { Effect, Option, Result, Schema, Stream, Context } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { localOwner } from "./owners.ts";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
@@ -53,6 +55,9 @@ const UiBuild = Schema.Struct({ id: VersionId, build: Version.fields.build });
 const accountIds = (accounts: AppAccounts) => [
   ...new Set(invocationEntries(accounts).flatMap(([, ids]) => ids)),
 ];
+const AuthorizedApp = Context.Reference<
+  Effect.Success<ReturnType<Executor["apps"]["get"]>> | undefined
+>("local/AppUiAuthorizedApp", { defaultValue: () => undefined });
 
 export const appUi = (
   executor: Executor,
@@ -70,18 +75,18 @@ export const appUi = (
   const native = runtime;
   const current = (id: AppId) =>
     executor.apps.get({ app: id, owner: localOwner }).pipe(Effect.mapError(() => failed()));
-  const readVersion = (app: Effect.Success<ReturnType<typeof current>>, id = app.activeVersion) =>
+  const readVersion = (app: Effect.Success<ReturnType<typeof current>>, id = activeId(app)) =>
     Effect.gen(function* () {
       if (id === null) return yield* failed();
       const metadata = yield* executor.apps.version({
         app: app.id,
-        owner: localOwner,
+        owner: app.owner,
         version: id,
       });
       return UiBuild.make({ id: metadata.id, build: metadata.build });
     }).pipe(Effect.mapError(() => failed()));
   const dashboardIcon = (app: Effect.Success<ReturnType<typeof current>>) =>
-    app.activeVersion === null
+    !isDeployed(app)
       ? Effect.succeed(HttpServerResponse.empty({ status: 404, headers: privateHeaders }))
       : readVersion(app).pipe(
           Effect.flatMap((version) =>
@@ -101,7 +106,7 @@ export const appUi = (
           ),
         );
   const pages = (app: Effect.Success<ReturnType<typeof current>>) =>
-    app.activeVersion === null
+    !isDeployed(app)
       ? Effect.succeed({ main: false, menuBar: false, icon: false })
       : readVersion(app).pipe(
           Effect.flatMap((version) => appUiPages((path) => readAsset(version.build, path))),
@@ -121,9 +126,9 @@ export const appUi = (
     Schema.is(OAuthReconnectRequired)(error)
       ? failed("account_required")
       : failed("operation_failed");
-  const operation = (payload: typeof UiOperation.Type) =>
+  const operation = (payload: typeof UiOperation.Type, reuse = true) =>
     Effect.gen(function* () {
-      const app = yield* authorize;
+      const app = reuse ? ((yield* AuthorizedApp) ?? (yield* authorize)) : yield* authorize;
       const pinned = yield* Schema.decodeUnknownEffect(VersionId)(payload.version).pipe(
         Effect.mapError(() => failed()),
       );
@@ -167,7 +172,7 @@ export const appUi = (
             Stream.mapEffect((frame) =>
               Effect.gen(function* () {
                 if (frame.type === "heartbeat" || frame.revision > 0)
-                  yield* operation(payload).pipe(
+                  yield* operation(payload, false).pipe(
                     Effect.withSpan(
                       frame.type === "snapshot"
                         ? "app.ui.snapshot.authorize"
@@ -222,7 +227,7 @@ export const appUi = (
     yield* authorize;
     const request = yield* HttpServerRequest.HttpServerRequest;
     const versions = reactivity.subscribe(authorize).pipe(
-      Stream.map(({ value }) => value.activeVersion),
+      Stream.map(({ value }) => activeId(value)),
       Stream.changes,
       Stream.map(
         (version) =>
@@ -342,15 +347,13 @@ export const appUi = (
                 headers: privateHeaders,
               }),
             )
-          : response,
+          : response.pipe(Effect.provideService(AuthorizedApp, access.success)),
       ),
     ),
   );
   const telemetry = (signal: "traces" | "logs") =>
     authorize.pipe(
-      Effect.flatMap((app) =>
-        receiveBrowserTelemetry(signal, app.activeVersion === null ? undefined : app.activeVersion),
-      ),
+      Effect.flatMap((app) => receiveBrowserTelemetry(signal, activeId(app) ?? undefined)),
       htmlResponse,
     );
   return {

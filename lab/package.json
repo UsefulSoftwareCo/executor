@@ -1,0 +1,27 @@
+{
+  "name": "@executor-js/lab",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./patched-copy": "./src/implementation/patched-copy.ts",
+    "./run": "./src/contracts/run.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "4.1.4",
+    "@effect/vitest": "4.1.4",
+    "@executor-js/catalog": "workspace:*",
+    "@executor-js/emulate": "0.16.0",
+    "@executor-js/local-server": "workspace:*",
+    "@modelcontextprotocol/sdk": "1.32.1",
+    "effect": "4.1.4",
+    "playwright": "1.63.0",
+    "undici": "7.29.1",
+    "vitest": "5.0.1"
+  },
+  "optionalDependencies": {
+    "@embedded-postgres/darwin-arm64": "17.12.0-beta.19",
+    "@embedded-postgres/linux-arm64": "17.12.0-beta.19",
+    "@embedded-postgres/linux-x64": "17.12.0-beta.19"
+  }
+}

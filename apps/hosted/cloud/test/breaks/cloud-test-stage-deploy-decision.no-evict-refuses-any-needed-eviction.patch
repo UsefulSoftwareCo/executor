@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts b/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts
+index 36733aa43a..97276a8832 100644
+--- a/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts
++++ b/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts
+@@ -99,7 +99,7 @@ export const deployEvictionDecision = (input: {
+       ? `${input.slug} needs ${needed} test stage${needed === 1 ? "" : "s"} evicted to stay within ${testStageLimit}, but ${evictions.length === 0 ? "no other registered stage is" : `only ${evictions.length} other registered stage${evictions.length === 1 ? " is" : "s are"}`} a PR preview or temporary stage, and eviction keeps every other stage.`
+       : undefined;
+   const refusedBy = input.noEvict ? "--no-evict refuses it" : input.evictionRefusedBy;
+-  if (refusedBy !== undefined && needed > 0)
++  if (refusedBy !== undefined && evictions.length > 0)
+     return {
+       refusal: `Deploying ${input.slug} would evict ${evictions.length} test stage${evictions.length === 1 ? "" : "s"} ${kept === undefined ? `to stay within ${testStageLimit}` : `and still go past ${testStageLimit}`}${evictions.length === 0 ? "" : `: ${evictions.map((stage) => `${stage.slug} (${oneLine(stage.owner)})`).join(", ")}`}. ${refusedBy}, so nothing was reserved, deployed or destroyed. Destroy test stages you own, then deploy again.`,
+     } as const;

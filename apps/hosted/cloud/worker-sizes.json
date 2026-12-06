@@ -1,0 +1,57 @@
+{
+  "api": {
+    "bytes": 5412668,
+    "staticBytes": 3871554,
+    "why": "Cumulative growth from hosted auth, dashboard N+1 batching, Apps V2 direct calls, and provisioning optimizations"
+  },
+  "app-cards": {
+    "bytes": 713080,
+    "staticBytes": 290403,
+    "why": "Draws the preview card image for a public app page"
+  },
+  "app-data": {
+    "bytes": 675393,
+    "staticBytes": 675393,
+    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+  },
+  "app-pages": {
+    "bytes": 2490613,
+    "staticBytes": 2139223,
+    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+  },
+  "authoring": {
+    "bytes": 688863,
+    "staticBytes": 688863,
+    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+  },
+  "compiler": {
+    "bytes": 1578832,
+    "staticBytes": 1578832,
+    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+  },
+  "dashboard": {
+    "bytes": 3861264,
+    "staticBytes": 395123,
+    "why": "Apps V2's dashboard pages (accounts, settings, runs and calls of a new-format app), shipped off by default behind EXECUTOR_APPS_PLATFORM"
+  },
+  "edge": {
+    "bytes": 257893,
+    "staticBytes": 257893,
+    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+  },
+  "formatter": {
+    "bytes": 1960669,
+    "staticBytes": 441516,
+    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+  },
+  "marketing": {
+    "bytes": 263255,
+    "staticBytes": 263255,
+    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+  },
+  "mcp-server": {
+    "bytes": 3497076,
+    "staticBytes": 3364017,
+    "why": "Serves relayed events of proxied remote MCP servers and typed events of every app on events/list (+3.4 KB); the rest is growth since the last record"
+  }
+}

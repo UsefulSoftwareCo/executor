@@ -1,29 +1,31 @@
-import {
-  AppProviderFailed,
-  ToolCallFailed,
-  ToolBlocked,
-  ToolCallKindObserved,
-  invocationAccounts,
-  invocationEntries,
-  type AppAccounts,
-  type ApprovalRequestId,
-  type AppId,
-  type ToolCallResult,
-  type ToolKind,
-  type ToolName,
-  type ToolResumeResult,
-  type VersionId,
+import type {
+  AppId,
+  ApprovalRequestId,
+  ToolCallResult,
+  ToolKind,
+  ToolName,
+  ToolResumeResult,
 } from "@executor-js/sdk/core";
+import {
+  loggedToolCall as sharedLoggedToolCall,
+  loggedToolResume as sharedLoggedToolResume,
+  recordedToolName,
+  toolCallAccountIds,
+  toolCallNameLength as nameLength,
+  ToolCallId,
+  type ToolCallCaller,
+  type ToolCallEnding,
+  type ToolCallLogStore,
+  type ToolCallRow,
+  type ToolCallSource,
+} from "@executor-js/sdk/tool-call-log";
 import {
   Cause,
   Clock,
-  Context,
   Deferred,
   type Duration,
   Effect,
   ErrorReporter,
-  Exit,
-  Match,
   Option,
   Schema,
 } from "effect";
@@ -32,137 +34,15 @@ import { CurrentUserId } from "../contracts/auth.ts";
 import { HostedBackground } from "../contracts/executor.ts";
 import { GroupDatabase } from "../contracts/groups.ts";
 import { CurrentOrganization } from "../contracts/organization.ts";
-import {
-  ToolCallId,
-  type ToolCallCaller,
-  type ToolCallSource,
-} from "../contracts/tool-call-log.ts";
 
-export const toolCallRetentionDays = 30;
+export { recordCallDetails, toolCallRetentionDays } from "@executor-js/sdk/tool-call-log";
+export type { LoggedCall } from "@executor-js/sdk/tool-call-log";
+import { toolCallRetentionDays } from "@executor-js/sdk/tool-call-log";
+
 const awaitedWriteTimeout = "500 millis";
 const backgroundWriteTimeout = "20 seconds";
 const pruneBatch = 5000;
 const pruneBatches = 20;
-
-export const migrateToolCallLog = Effect.gen(function* () {
-  const sql = yield* SqlClient.SqlClient;
-  yield* sql`create table if not exists hosted_tool_calls (
-    id text primary key,
-    organization_id text not null references organization(id) on delete cascade,
-    user_id text references "user"(id) on delete set null,
-    user_name text,
-    source text not null check (source in ('agent', 'api-key', 'dashboard', 'schedule', 'webhook', 'workflow')),
-    source_id text,
-    source_name text,
-    connection_id text,
-    connection_name text,
-    session_id text,
-    run_id text,
-    app_id text not null,
-    app_name text not null,
-    version_id text,
-    tool text,
-    kind text check (kind in ('query', 'mutation')),
-    status text not null check (status in ('awaiting-approval', 'succeeded', 'failed', 'denied', 'expired')),
-    error_type text,
-    status_code integer,
-    approval_id text,
-    approval_expires_at timestamptz,
-    decided_by text references "user"(id) on delete set null,
-    decided_by_name text,
-    decided_at timestamptz,
-    started_at timestamptz not null,
-    duration_ms integer,
-    trace_id text,
-    check ((approval_id is null) = (approval_expires_at is null))
-  )`;
-  yield* sql`create index if not exists hosted_tool_calls_organization_started
-    on hosted_tool_calls (organization_id, started_at desc)`;
-  yield* sql`create index if not exists hosted_tool_calls_user_started
-    on hosted_tool_calls (user_id, started_at desc) where user_id is not null`;
-  yield* sql`create index if not exists hosted_tool_calls_tool_started
-    on hosted_tool_calls (organization_id, app_id, tool, started_at desc)`;
-  yield* sql`create index if not exists hosted_tool_calls_source_started
-    on hosted_tool_calls (organization_id, source_id, started_at desc) where source_id is not null`;
-  yield* sql`create index if not exists hosted_tool_calls_connection_started
-    on hosted_tool_calls (organization_id, connection_id, started_at desc) where connection_id is not null`;
-  yield* sql`create index if not exists hosted_tool_calls_run
-    on hosted_tool_calls (organization_id, run_id) where run_id is not null`;
-  yield* sql`create index if not exists hosted_tool_calls_session_started
-    on hosted_tool_calls (organization_id, session_id, started_at desc) where session_id is not null`;
-  yield* sql`create index if not exists hosted_tool_calls_approval
-    on hosted_tool_calls (organization_id, approval_id) where approval_id is not null`;
-  yield* sql`create index if not exists hosted_tool_calls_awaiting
-    on hosted_tool_calls (approval_expires_at) where status = 'awaiting-approval'`;
-  yield* sql`create index if not exists hosted_tool_calls_decided_by
-    on hosted_tool_calls (decided_by) where decided_by is not null`;
-  yield* sql`create index if not exists hosted_tool_calls_started
-    on hosted_tool_calls (started_at)`;
-  yield* sql`create table if not exists hosted_tool_call_accounts (
-    call_id text not null references hosted_tool_calls(id) on delete cascade,
-    account_id text not null,
-    account_name text not null,
-    shared boolean not null,
-    owner_id text,
-    primary key (call_id, account_id),
-    check (shared = (owner_id is null))
-  )`;
-});
-
-const referenceAlphabet = "0123456789abcdefghjkmnpqrstvwxyz";
-export const mintToolCallId = Effect.sync(() => {
-  const bytes = globalThis.crypto.getRandomValues(new Uint8Array(14));
-  let id = "call_";
-  for (const byte of bytes) id += referenceAlphabet[byte & 31];
-  return ToolCallId.make(id);
-});
-
-interface CallDetails {
-  version?: VersionId | undefined;
-  kind?: ToolKind | undefined;
-  accounts?: AppAccounts | undefined;
-}
-const LoggedCallDetails = Context.Reference<CallDetails | undefined>("hosted/LoggedCallDetails", {
-  defaultValue: () => undefined,
-});
-export const recordCallDetails = (details: CallDetails) =>
-  Effect.map(LoggedCallDetails, (current) => {
-    if (current !== undefined) Object.assign(current, details);
-  });
-
-interface Ending {
-  readonly status: "awaiting-approval" | "succeeded" | "failed" | "denied" | "expired";
-  readonly errorType?: string | undefined;
-  readonly statusCode?: number | undefined;
-}
-
-const ErrorTag = Schema.Struct({
-  _tag: Schema.String.check(Schema.isPattern(/^[A-Z][A-Za-z0-9]{0,79}$/u)),
-});
-const serviceStatus = (error: unknown): number | undefined => {
-  const status = Schema.is(AppProviderFailed)(error)
-    ? error.status
-    : Schema.is(ToolCallFailed)(error)
-      ? (error.response?.status ?? error.mcp?.status)
-      : undefined;
-  return status !== undefined && Number.isInteger(status) && status >= 100 && status <= 599
-    ? status
-    : undefined;
-};
-const failed = (error: unknown): Ending => ({
-  status: Schema.is(ToolBlocked)(error) ? "denied" : "failed",
-  errorType: Schema.is(ErrorTag)(error) ? error._tag : "UnrecognizedFailure",
-  statusCode: serviceStatus(error),
-});
-const endedWith = (cause: Cause.Cause<unknown>): Ending => {
-  if (Cause.hasInterrupts(cause)) return { status: "failed", errorType: "Interrupted" };
-  const error = Cause.findErrorOption(cause);
-  return Option.isSome(error) ? failed(error.value) : { status: "failed", errorType: "Defect" };
-};
-const completed = (result: { readonly toolError?: true | undefined }): Ending =>
-  result.toolError === true
-    ? { status: "failed", errorType: "McpToolError" }
-    : { status: "succeeded" };
 
 const outage = (cause: Cause.Cause<unknown>) => {
   const error = Cause.findErrorOption(cause);
@@ -224,37 +104,10 @@ const awaited =
 
 const logDatabase = Effect.flatten(GroupDatabase);
 const timestamp = (millis: number) => new Date(millis).toISOString();
-const traceId = Effect.currentSpan.pipe(
-  Effect.map((span) => span.traceId),
-  Effect.orElseSucceed(() => undefined),
-);
+const accountIds = (accounts: ToolCallRow["details"]["accounts"]) =>
+  JSON.stringify(toolCallAccountIds(accounts));
 
-const accountIds = (accounts: AppAccounts | undefined) =>
-  JSON.stringify([
-    ...new Set(
-      (accounts === undefined ? [] : invocationEntries(accounts)).flatMap(([, ids]) => ids),
-    ),
-  ]);
-
-interface CallRow {
-  readonly id: ToolCallId;
-  readonly caller: ToolCallCaller;
-  readonly app: AppId;
-  readonly tool: ToolName;
-  readonly details: CallDetails;
-  readonly ending: Ending;
-  readonly approval?: { readonly id: ApprovalRequestId; readonly expiresAt: number } | undefined;
-  readonly startedAt: number;
-  readonly durationMs: number;
-  readonly traceId: string | undefined;
-}
-
-const nameLength = 200;
-
-const recordedTool = (row: CallRow) =>
-  row.ending.errorType === "ToolNotFound" ? null : row.tool.slice(0, nameLength);
-
-const insertCall = (row: CallRow) =>
+const insertCall = (row: ToolCallRow) =>
   Effect.gen(function* () {
     const sql = yield* logDatabase;
     const organization = yield* CurrentOrganization;
@@ -284,7 +137,7 @@ const insertCall = (row: CallRow) =>
             where g.id = ${grant}::text),
           ${row.caller.session ?? null}::text, ${row.caller.execution ?? null}::text,
           app.id, left(app.name, ${nameLength}), ${row.details.version ?? null}::text,
-          ${recordedTool(row)}::text,
+          ${recordedToolName(row)}::text,
           ${row.details.kind ?? null}::text, ${row.ending.status}, ${row.ending.errorType ?? null}::text,
           ${row.ending.statusCode ?? null}::integer, ${row.approval?.id ?? null}::text,
           ${row.approval === undefined ? null : timestamp(row.approval.expiresAt)}::timestamptz,
@@ -304,101 +157,6 @@ const insertCall = (row: CallRow) =>
     return rows.length > 0 ? row.id : undefined;
   });
 
-export interface LoggedCall<A, E> {
-  readonly exit: Exit.Exit<A, E>;
-  readonly reference: ToolCallId | undefined;
-}
-
-export const loggedToolCall = <E, R>(
-  caller: ToolCallCaller | undefined,
-  call: { readonly app: AppId; readonly tool: ToolName; readonly kind?: ToolKind | undefined },
-  approvals: boolean,
-  work: Effect.Effect<ToolCallResult, E, R>,
-) =>
-  Effect.gen(function* () {
-    if (caller === undefined) {
-      yield* Effect.logError("A tool call has no caller to log it under");
-      const unlogged: LoggedCall<ToolCallResult, E> = {
-        exit: yield* Effect.exit(work),
-        reference: undefined,
-      };
-      return unlogged;
-    }
-    const id = yield* mintToolCallId;
-    const startedAt = yield* Clock.currentTimeMillis;
-    const details: CallDetails = { kind: call.kind };
-    let reference: ToolCallId | undefined;
-    const exit = yield* work.pipe(
-      Effect.provideService(LoggedCallDetails, details),
-      Effect.provideService(ToolCallKindObserved, (kind) => {
-        details.kind = kind;
-      }),
-      Effect.onExit((exit) =>
-        Effect.gen(function* () {
-          const durationMs = Math.max(0, (yield* Clock.currentTimeMillis) - startedAt);
-          const row = rowOf(exit, approvals, {
-            id,
-            caller,
-            app: call.app,
-            tool: call.tool,
-            details,
-            startedAt,
-            durationMs,
-            traceId: yield* traceId,
-          });
-          const interrupted = Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause);
-          if (interrupted || row.ending.status === "succeeded")
-            return yield* detached(
-              insertCall(row).pipe(reported(backgroundWriteTimeout), Effect.asVoid),
-            );
-          reference = yield* insertCall(row).pipe(awaited());
-        }),
-      ),
-      Effect.exit,
-    );
-    const logged: LoggedCall<ToolCallResult, E> = { exit, reference };
-    return logged;
-  });
-
-const rowOf = <E>(
-  exit: Exit.Exit<ToolCallResult, E>,
-  approvals: boolean,
-  base: Omit<CallRow, "ending" | "approval">,
-): CallRow => {
-  if (Exit.isFailure(exit)) return { ...base, ending: endedWith(exit.cause) };
-  const result = exit.value;
-  if (result.status === "completed") return { ...base, ending: completed(result) };
-  const details = {
-    ...base.details,
-    version: result.invocation.version,
-    kind: result.invocation.kind ?? base.details.kind,
-    accounts: invocationAccounts(result.invocation),
-  };
-  return approvals
-    ? {
-        ...base,
-        details,
-        ending: { status: "awaiting-approval" },
-        approval: { id: result.requestId, expiresAt: result.expiresAt },
-      }
-    : { ...base, details, ending: { status: "failed", errorType: "ToolApprovalRequired" } };
-};
-
-const resumedEnding = (result: ToolResumeResult): Ending | undefined =>
-  Match.value(result).pipe(
-    Match.when({ status: "completed" }, completed),
-    Match.when({ status: "denied" }, (): Ending => ({ status: "denied" })),
-    Match.when({ status: "cancelled" }, (): Ending => ({ status: "denied" })),
-    Match.when({ status: "already-consumed" }, () => undefined),
-    Match.when({ status: "failed", reason: "expired" }, (): Ending => ({ status: "expired" })),
-    Match.when({ status: "failed", reason: "context-changed" }, (): Ending => ({
-      status: "failed",
-      errorType: "ApprovalUnavailable",
-    })),
-    Match.when({ status: "failed", reason: "execution-failed" }, ({ error }) => failed(error)),
-    Match.exhaustive,
-  );
-
 export const dashboardRunReference = (requestId: ApprovalRequestId) =>
   Effect.gen(function* () {
     const organization = yield* CurrentOrganization;
@@ -412,7 +170,7 @@ export const dashboardRunReference = (requestId: ApprovalRequestId) =>
     )?.id;
   }).pipe(awaited("read"));
 
-const updateResumed = (requestId: ApprovalRequestId, ending: Ending, startedAt: number) =>
+const updateResumed = (requestId: ApprovalRequestId, ending: ToolCallEnding, startedAt: number) =>
   Effect.gen(function* () {
     const now = yield* Clock.currentTimeMillis;
     const organization = yield* CurrentOrganization;
@@ -437,30 +195,46 @@ const updateResumed = (requestId: ApprovalRequestId, ending: Ending, startedAt: 
     )?.id;
   });
 
+const insertRow = (row: ToolCallRow, wait: boolean) =>
+  wait
+    ? insertCall(row).pipe(awaited())
+    : detached(insertCall(row).pipe(reported(backgroundWriteTimeout), Effect.asVoid)).pipe(
+        Effect.as(undefined),
+      );
+const resumeRow = (
+  requestId: ApprovalRequestId,
+  ending: ToolCallEnding,
+  startedAt: number,
+  wait: boolean,
+) =>
+  Effect.gen(function* () {
+    const update = updateResumed(requestId, ending, startedAt);
+    if (!wait) {
+      yield* detached(
+        update.pipe(Effect.retry({ times: 1 }), reported(backgroundWriteTimeout), Effect.asVoid),
+      );
+      return undefined;
+    }
+    const reference = yield* update.pipe(awaited());
+    if (reference === undefined)
+      yield* detached(update.pipe(reported(backgroundWriteTimeout), Effect.asVoid));
+    return reference;
+  });
+const hostedStore: ToolCallLogStore<
+  Effect.Services<ReturnType<typeof insertRow>> | Effect.Services<ReturnType<typeof resumeRow>>
+> = { insert: insertRow, resume: resumeRow };
+
+export const loggedToolCall = <E, R>(
+  caller: ToolCallCaller | undefined,
+  call: { readonly app: AppId; readonly tool: ToolName; readonly kind?: ToolKind | undefined },
+  approvals: boolean,
+  work: Effect.Effect<ToolCallResult, E, R>,
+) => sharedLoggedToolCall(hostedStore, caller, call, approvals, work);
+
 export const loggedToolResume = <E, R>(
   requestId: ApprovalRequestId,
   work: Effect.Effect<ToolResumeResult, E, R>,
-) =>
-  Effect.gen(function* () {
-    const startedAt = yield* Clock.currentTimeMillis;
-    const exit = yield* Effect.exit(work);
-    const ending = Exit.isSuccess(exit) ? resumedEnding(exit.value) : undefined;
-    let reference: ToolCallId | undefined;
-    if (ending !== undefined) {
-      const update = updateResumed(requestId, ending, startedAt);
-      const retried = detached(update.pipe(reported(backgroundWriteTimeout), Effect.asVoid));
-      if (ending.status === "succeeded")
-        yield* detached(
-          update.pipe(Effect.retry({ times: 1 }), reported(backgroundWriteTimeout), Effect.asVoid),
-        );
-      else {
-        reference = yield* update.pipe(awaited());
-        if (reference === undefined) yield* retried;
-      }
-    }
-    const logged: LoggedCall<ToolResumeResult, E> = { exit, reference };
-    return logged;
-  });
+) => sharedLoggedToolResume(hostedStore, requestId, work);
 
 export const pruneToolCallLog = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;

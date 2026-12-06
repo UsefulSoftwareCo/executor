@@ -1,0 +1,1691 @@
+# Database schema of the cloud after every migration ran on a fresh database (cloud).
+# Read from the Postgres catalog of the PGlite databases the migrations created.
+# Cloud runs on Postgres behind Hyperdrive; here its own migration steps (cloudMigrations and the hosted
+# auth and SDK schemas) ran on PGlite, without the advisory-lock transaction migrateHostedDatabase adds.
+cloud  function public.cloud_mark_organization_edit() returns trigger
+cloud  function public.cloud_queue_welcome_email() returns trigger
+cloud  function public.hosted_queue_member() returns trigger
+cloud  function public.hosted_queue_team() returns trigger
+cloud  function public.hosted_queue_user() returns trigger
+cloud  function public.hosted_require_api_key_membership() returns trigger
+cloud  function public.hosted_revoke_member_api_keys() returns trigger
+cloud  trigger CREATE TRIGGER cloud_organization_logo_edit AFTER UPDATE OF logo ON public.organization FOR EACH ROW EXECUTE FUNCTION cloud_mark_organization_edit('logo')
+cloud  trigger CREATE TRIGGER cloud_organization_name_edit AFTER UPDATE OF name ON public.organization FOR EACH ROW EXECUTE FUNCTION cloud_mark_organization_edit('name')
+cloud  trigger CREATE TRIGGER cloud_welcome_email_created AFTER INSERT ON public."user" FOR EACH ROW EXECUTE FUNCTION cloud_queue_welcome_email()
+cloud  trigger CREATE TRIGGER hosted_api_key_membership BEFORE INSERT OR UPDATE OF metadata, "referenceId" ON public.apikey FOR EACH ROW EXECUTE FUNCTION hosted_require_api_key_membership()
+cloud  trigger CREATE TRIGGER hosted_member_api_key_revocation AFTER DELETE ON public.member FOR EACH ROW EXECUTE FUNCTION hosted_revoke_member_api_keys()
+cloud  trigger CREATE TRIGGER hosted_provision_member AFTER INSERT OR DELETE OR UPDATE OF role ON public.member FOR EACH ROW EXECUTE FUNCTION hosted_queue_member()
+cloud  trigger CREATE TRIGGER hosted_provision_team AFTER INSERT OR UPDATE OF slug ON public.organization FOR EACH ROW EXECUTE FUNCTION hosted_queue_team()
+cloud  trigger CREATE TRIGGER hosted_provision_user AFTER INSERT OR UPDATE OF "emailVerified" ON public."user" FOR EACH ROW EXECUTE FUNCTION hosted_queue_user()
+cloud public.account  column accessToken: text
+cloud public.account  column accessTokenExpiresAt: timestamp with time zone
+cloud public.account  column accountId: text not null
+cloud public.account  column createdAt: timestamp with time zone not null default CURRENT_TIMESTAMP
+cloud public.account  column id: text not null
+cloud public.account  column idToken: text
+cloud public.account  column password: text
+cloud public.account  column providerId: text not null
+cloud public.account  column refreshToken: text
+cloud public.account  column refreshTokenExpiresAt: timestamp with time zone
+cloud public.account  column scope: text
+cloud public.account  column updatedAt: timestamp with time zone not null
+cloud public.account  column userId: text not null
+cloud public.account  constraint account_accountId_not_null: NOT NULL "accountId"
+cloud public.account  constraint account_createdAt_not_null: NOT NULL "createdAt"
+cloud public.account  constraint account_id_not_null: NOT NULL id
+cloud public.account  constraint account_pkey: PRIMARY KEY (id)
+cloud public.account  constraint account_providerId_not_null: NOT NULL "providerId"
+cloud public.account  constraint account_updatedAt_not_null: NOT NULL "updatedAt"
+cloud public.account  constraint account_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.account  constraint account_userId_not_null: NOT NULL "userId"
+cloud public.account  index account_pkey: CREATE UNIQUE INDEX account_pkey ON public.account USING btree (id)
+cloud public.account  index account_userId_idx: CREATE INDEX "account_userId_idx" ON public.account USING btree ("userId")
+cloud public.account  table
+cloud public.apikey  column configId: text not null
+cloud public.apikey  column createdAt: timestamp with time zone not null
+cloud public.apikey  column enabled: boolean
+cloud public.apikey  column expiresAt: timestamp with time zone
+cloud public.apikey  column id: text not null
+cloud public.apikey  column key: text not null
+cloud public.apikey  column lastRefillAt: timestamp with time zone
+cloud public.apikey  column lastRequest: timestamp with time zone
+cloud public.apikey  column metadata: text
+cloud public.apikey  column name: text
+cloud public.apikey  column permissions: text
+cloud public.apikey  column prefix: text
+cloud public.apikey  column rateLimitEnabled: boolean
+cloud public.apikey  column rateLimitMax: integer
+cloud public.apikey  column rateLimitTimeWindow: integer
+cloud public.apikey  column referenceId: text not null
+cloud public.apikey  column refillAmount: integer
+cloud public.apikey  column refillInterval: integer
+cloud public.apikey  column remaining: integer
+cloud public.apikey  column requestCount: integer
+cloud public.apikey  column start: text
+cloud public.apikey  column updatedAt: timestamp with time zone not null
+cloud public.apikey  constraint apikey_configId_not_null: NOT NULL "configId"
+cloud public.apikey  constraint apikey_createdAt_not_null: NOT NULL "createdAt"
+cloud public.apikey  constraint apikey_id_not_null: NOT NULL id
+cloud public.apikey  constraint apikey_key_not_null: NOT NULL key
+cloud public.apikey  constraint apikey_pkey: PRIMARY KEY (id)
+cloud public.apikey  constraint apikey_referenceId_not_null: NOT NULL "referenceId"
+cloud public.apikey  constraint apikey_updatedAt_not_null: NOT NULL "updatedAt"
+cloud public.apikey  index apikey_configId_idx: CREATE INDEX "apikey_configId_idx" ON public.apikey USING btree ("configId")
+cloud public.apikey  index apikey_key_idx: CREATE INDEX apikey_key_idx ON public.apikey USING btree (key)
+cloud public.apikey  index apikey_pkey: CREATE UNIQUE INDEX apikey_pkey ON public.apikey USING btree (id)
+cloud public.apikey  index apikey_referenceId_idx: CREATE INDEX "apikey_referenceId_idx" ON public.apikey USING btree ("referenceId")
+cloud public.apikey  table
+cloud public.cloud_app_domain  column checked_at: timestamp with time zone not null
+cloud public.cloud_app_domain  column organization_id: text not null
+cloud public.cloud_app_domain  column slug: text not null
+cloud public.cloud_app_domain  column status: text not null
+cloud public.cloud_app_domain  constraint cloud_app_domain_checked_at_not_null: NOT NULL checked_at
+cloud public.cloud_app_domain  constraint cloud_app_domain_organization_id_fkey: FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE CASCADE
+cloud public.cloud_app_domain  constraint cloud_app_domain_organization_id_not_null: NOT NULL organization_id
+cloud public.cloud_app_domain  constraint cloud_app_domain_pkey: PRIMARY KEY (organization_id)
+cloud public.cloud_app_domain  constraint cloud_app_domain_slug_not_null: NOT NULL slug
+cloud public.cloud_app_domain  constraint cloud_app_domain_status_check: CHECK ((status = ANY (ARRAY['pending'::text, 'ready'::text, 'failed'::text])))
+cloud public.cloud_app_domain  constraint cloud_app_domain_status_not_null: NOT NULL status
+cloud public.cloud_app_domain  index cloud_app_domain_pkey: CREATE UNIQUE INDEX cloud_app_domain_pkey ON public.cloud_app_domain USING btree (organization_id)
+cloud public.cloud_app_domain  table
+cloud public.cloud_billing_seats  column checked_at: timestamp with time zone
+cloud public.cloud_billing_seats  column organization_id: text not null
+cloud public.cloud_billing_seats  column seat_plan: boolean not null default false
+cloud public.cloud_billing_seats  column synced_count: integer
+cloud public.cloud_billing_seats  constraint cloud_billing_seats_organization_id_fkey: FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE CASCADE
+cloud public.cloud_billing_seats  constraint cloud_billing_seats_organization_id_not_null: NOT NULL organization_id
+cloud public.cloud_billing_seats  constraint cloud_billing_seats_pkey: PRIMARY KEY (organization_id)
+cloud public.cloud_billing_seats  constraint cloud_billing_seats_seat_plan_not_null: NOT NULL seat_plan
+cloud public.cloud_billing_seats  constraint cloud_billing_seats_synced_count_check: CHECK ((synced_count >= 0))
+cloud public.cloud_billing_seats  index cloud_billing_seats_pkey: CREATE UNIQUE INDEX cloud_billing_seats_pkey ON public.cloud_billing_seats USING btree (organization_id)
+cloud public.cloud_billing_seats  table
+cloud public.cloud_company_profile  column attempts: integer not null default 0
+cloud public.cloud_company_profile  column domain: text not null
+cloud public.cloud_company_profile  column lease: text
+cloud public.cloud_company_profile  column profile: text
+cloud public.cloud_company_profile  column retry_at: timestamp with time zone not null default now()
+cloud public.cloud_company_profile  column status: text not null default 'pending'::text
+cloud public.cloud_company_profile  constraint cloud_company_profile_attempts_not_null: NOT NULL attempts
+cloud public.cloud_company_profile  constraint cloud_company_profile_check: CHECK (((status = 'ready'::text) = (profile IS NOT NULL)))
+cloud public.cloud_company_profile  constraint cloud_company_profile_domain_not_null: NOT NULL domain
+cloud public.cloud_company_profile  constraint cloud_company_profile_pkey: PRIMARY KEY (domain)
+cloud public.cloud_company_profile  constraint cloud_company_profile_retry_at_not_null: NOT NULL retry_at
+cloud public.cloud_company_profile  constraint cloud_company_profile_status_check: CHECK ((status = ANY (ARRAY['pending'::text, 'ready'::text, 'unavailable'::text])))
+cloud public.cloud_company_profile  constraint cloud_company_profile_status_not_null: NOT NULL status
+cloud public.cloud_company_profile  index cloud_company_profile_pkey: CREATE UNIQUE INDEX cloud_company_profile_pkey ON public.cloud_company_profile USING btree (domain)
+cloud public.cloud_company_profile  table
+cloud public.cloud_email_preferences  column optional_emails_unsubscribed_at: timestamp with time zone
+cloud public.cloud_email_preferences  column user_id: text not null
+cloud public.cloud_email_preferences  constraint cloud_email_preferences_pkey: PRIMARY KEY (user_id)
+cloud public.cloud_email_preferences  constraint cloud_email_preferences_user_id_fkey: FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.cloud_email_preferences  constraint cloud_email_preferences_user_id_not_null: NOT NULL user_id
+cloud public.cloud_email_preferences  index cloud_email_preferences_pkey: CREATE UNIQUE INDEX cloud_email_preferences_pkey ON public.cloud_email_preferences USING btree (user_id)
+cloud public.cloud_email_preferences  table
+cloud public.cloud_organization_removal_start  column instance_id: text not null
+cloud public.cloud_organization_removal_start  column organization_id: text not null
+cloud public.cloud_organization_removal_start  column started_at: timestamp with time zone not null default now()
+cloud public.cloud_organization_removal_start  constraint cloud_organization_removal_start_instance_id_not_null: NOT NULL instance_id
+cloud public.cloud_organization_removal_start  constraint cloud_organization_removal_start_organization_id_not_null: NOT NULL organization_id
+cloud public.cloud_organization_removal_start  constraint cloud_organization_removal_start_pkey: PRIMARY KEY (organization_id)
+cloud public.cloud_organization_removal_start  constraint cloud_organization_removal_start_started_at_not_null: NOT NULL started_at
+cloud public.cloud_organization_removal_start  index cloud_organization_removal_start_pkey: CREATE UNIQUE INDEX cloud_organization_removal_start_pkey ON public.cloud_organization_removal_start USING btree (organization_id)
+cloud public.cloud_organization_removal_start  table
+cloud public.cloud_organization_setup  column applied: boolean not null default false
+cloud public.cloud_organization_setup  column domain: text
+cloud public.cloud_organization_setup  column logo_edited: boolean not null default false
+cloud public.cloud_organization_setup  column name_edited: boolean not null default false
+cloud public.cloud_organization_setup  column organization_id: text not null
+cloud public.cloud_organization_setup  column user_id: text not null
+cloud public.cloud_organization_setup  constraint cloud_organization_setup_applied_not_null: NOT NULL applied
+cloud public.cloud_organization_setup  constraint cloud_organization_setup_domain_fkey: FOREIGN KEY (domain) REFERENCES cloud_company_profile(domain)
+cloud public.cloud_organization_setup  constraint cloud_organization_setup_logo_edited_not_null: NOT NULL logo_edited
+cloud public.cloud_organization_setup  constraint cloud_organization_setup_name_edited_not_null: NOT NULL name_edited
+cloud public.cloud_organization_setup  constraint cloud_organization_setup_organization_id_fkey: FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE CASCADE
+cloud public.cloud_organization_setup  constraint cloud_organization_setup_organization_id_key: UNIQUE (organization_id)
+cloud public.cloud_organization_setup  constraint cloud_organization_setup_organization_id_not_null: NOT NULL organization_id
+cloud public.cloud_organization_setup  constraint cloud_organization_setup_pkey: PRIMARY KEY (user_id)
+cloud public.cloud_organization_setup  constraint cloud_organization_setup_user_id_fkey: FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.cloud_organization_setup  constraint cloud_organization_setup_user_id_not_null: NOT NULL user_id
+cloud public.cloud_organization_setup  index cloud_organization_setup_organization_id_key: CREATE UNIQUE INDEX cloud_organization_setup_organization_id_key ON public.cloud_organization_setup USING btree (organization_id)
+cloud public.cloud_organization_setup  index cloud_organization_setup_pkey: CREATE UNIQUE INDEX cloud_organization_setup_pkey ON public.cloud_organization_setup USING btree (user_id)
+cloud public.cloud_organization_setup  table
+cloud public.cloud_setup_assignment  column assigned_at: timestamp with time zone not null default now()
+cloud public.cloud_setup_assignment  column exposed_at: timestamp with time zone
+cloud public.cloud_setup_assignment  column organization_id: text not null
+cloud public.cloud_setup_assignment  column user_id: text not null
+cloud public.cloud_setup_assignment  column variant: text not null
+cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_assigned_at_not_null: NOT NULL assigned_at
+cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_organization_id_not_null: NOT NULL organization_id
+cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_pkey: PRIMARY KEY (user_id)
+cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_user_id_not_null: NOT NULL user_id
+cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_variant_check: CHECK ((variant = ANY (ARRAY['accounts_first'::text, 'assistant_first'::text])))
+cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_variant_not_null: NOT NULL variant
+cloud public.cloud_setup_assignment  index cloud_setup_assignment_pkey: CREATE UNIQUE INDEX cloud_setup_assignment_pkey ON public.cloud_setup_assignment USING btree (user_id)
+cloud public.cloud_setup_assignment  table
+cloud public.cloud_setup_skip_assignment  column assigned_at: timestamp with time zone not null default now()
+cloud public.cloud_setup_skip_assignment  column completed_at: timestamp with time zone
+cloud public.cloud_setup_skip_assignment  column exposed_at: timestamp with time zone
+cloud public.cloud_setup_skip_assignment  column organization_id: text not null
+cloud public.cloud_setup_skip_assignment  column user_id: text not null
+cloud public.cloud_setup_skip_assignment  column variant: text not null
+cloud public.cloud_setup_skip_assignment  constraint cloud_setup_skip_assignment_assigned_at_not_null: NOT NULL assigned_at
+cloud public.cloud_setup_skip_assignment  constraint cloud_setup_skip_assignment_organization_id_not_null: NOT NULL organization_id
+cloud public.cloud_setup_skip_assignment  constraint cloud_setup_skip_assignment_pkey: PRIMARY KEY (user_id)
+cloud public.cloud_setup_skip_assignment  constraint cloud_setup_skip_assignment_user_id_not_null: NOT NULL user_id
+cloud public.cloud_setup_skip_assignment  constraint cloud_setup_skip_assignment_variant_check: CHECK ((variant = ANY (ARRAY['skippable'::text, 'required'::text])))
+cloud public.cloud_setup_skip_assignment  constraint cloud_setup_skip_assignment_variant_not_null: NOT NULL variant
+cloud public.cloud_setup_skip_assignment  index cloud_setup_skip_assignment_pkey: CREATE UNIQUE INDEX cloud_setup_skip_assignment_pkey ON public.cloud_setup_skip_assignment USING btree (user_id)
+cloud public.cloud_setup_skip_assignment  table
+cloud public.cloud_welcome_email  column attempted_at: timestamp with time zone
+cloud public.cloud_welcome_email  column created_at: timestamp with time zone not null default now()
+cloud public.cloud_welcome_email  column sent_at: timestamp with time zone
+cloud public.cloud_welcome_email  column status: text not null default 'pending'::text
+cloud public.cloud_welcome_email  column user_id: text not null
+cloud public.cloud_welcome_email  constraint cloud_welcome_email_check1: CHECK (((status = 'sent'::text) = (sent_at IS NOT NULL)))
+cloud public.cloud_welcome_email  constraint cloud_welcome_email_check: CHECK (((status = 'pending'::text) = (attempted_at IS NULL)))
+cloud public.cloud_welcome_email  constraint cloud_welcome_email_created_at_not_null: NOT NULL created_at
+cloud public.cloud_welcome_email  constraint cloud_welcome_email_pkey: PRIMARY KEY (user_id)
+cloud public.cloud_welcome_email  constraint cloud_welcome_email_status_check: CHECK ((status = ANY (ARRAY['pending'::text, 'attempting'::text, 'sent'::text, 'uncertain'::text])))
+cloud public.cloud_welcome_email  constraint cloud_welcome_email_status_not_null: NOT NULL status
+cloud public.cloud_welcome_email  constraint cloud_welcome_email_user_id_fkey: FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.cloud_welcome_email  constraint cloud_welcome_email_user_id_not_null: NOT NULL user_id
+cloud public.cloud_welcome_email  index cloud_welcome_email_pending: CREATE INDEX cloud_welcome_email_pending ON public.cloud_welcome_email USING btree (created_at, user_id) WHERE (status = 'pending'::text)
+cloud public.cloud_welcome_email  index cloud_welcome_email_pkey: CREATE UNIQUE INDEX cloud_welcome_email_pkey ON public.cloud_welcome_email USING btree (user_id)
+cloud public.cloud_welcome_email  table
+cloud public.executor_account_checks  column account: character varying(255) not null
+cloud public.executor_account_checks  column account_info: json default 'null'::json
+cloud public.executor_account_checks  column app: character varying(255) not null
+cloud public.executor_account_checks  column checked_at: timestamp without time zone not null
+cloud public.executor_account_checks  column credential_generation: integer not null
+cloud public.executor_account_checks  column deployment: character varying(255) not null
+cloud public.executor_account_checks  column id: character varying(255) not null
+cloud public.executor_account_checks  column info_checked_at: timestamp without time zone
+cloud public.executor_account_checks  column message: text
+cloud public.executor_account_checks  column status: character varying(32) not null
+cloud public.executor_account_checks  constraint executor_account_checks_account_not_null: NOT NULL account
+cloud public.executor_account_checks  constraint executor_account_checks_app_not_null: NOT NULL app
+cloud public.executor_account_checks  constraint executor_account_checks_checked_at_not_null: NOT NULL checked_at
+cloud public.executor_account_checks  constraint executor_account_checks_credential_generation_not_null: NOT NULL credential_generation
+cloud public.executor_account_checks  constraint executor_account_checks_deployment_not_null: NOT NULL deployment
+cloud public.executor_account_checks  constraint executor_account_checks_id_not_null: NOT NULL id
+cloud public.executor_account_checks  constraint executor_account_checks_pkey: PRIMARY KEY (id)
+cloud public.executor_account_checks  constraint executor_account_checks_status_not_null: NOT NULL status
+cloud public.executor_account_checks  index executor_account_checks_account_app: CREATE INDEX executor_account_checks_account_app ON public.executor_account_checks USING btree (account, app)
+cloud public.executor_account_checks  index executor_account_checks_pkey: CREATE UNIQUE INDEX executor_account_checks_pkey ON public.executor_account_checks USING btree (id)
+cloud public.executor_account_checks  table
+cloud public.executor_account_connections  column created_at: timestamp without time zone not null
+cloud public.executor_account_connections  column expires_at: timestamp without time zone not null
+cloud public.executor_account_connections  column id: character varying(255) not null
+cloud public.executor_account_connections  column oauth_attempt: character varying(255)
+cloud public.executor_account_connections  column owner: character varying(255) not null
+cloud public.executor_account_connections  column provider: character varying(255) not null
+cloud public.executor_account_connections  column reconnect_account: character varying(255)
+cloud public.executor_account_connections  column revision: character varying(255) not null
+cloud public.executor_account_connections  column state: json not null
+cloud public.executor_account_connections  column target: json not null
+cloud public.executor_account_connections  constraint executor_account_connections_created_at_not_null: NOT NULL created_at
+cloud public.executor_account_connections  constraint executor_account_connections_expires_at_not_null: NOT NULL expires_at
+cloud public.executor_account_connections  constraint executor_account_connections_id_not_null: NOT NULL id
+cloud public.executor_account_connections  constraint executor_account_connections_owner_not_null: NOT NULL owner
+cloud public.executor_account_connections  constraint executor_account_connections_pkey: PRIMARY KEY (id)
+cloud public.executor_account_connections  constraint executor_account_connections_provider_not_null: NOT NULL provider
+cloud public.executor_account_connections  constraint executor_account_connections_revision_not_null: NOT NULL revision
+cloud public.executor_account_connections  constraint executor_account_connections_state_not_null: NOT NULL state
+cloud public.executor_account_connections  constraint executor_account_connections_target_not_null: NOT NULL target
+cloud public.executor_account_connections  index executor_account_connections_pkey: CREATE UNIQUE INDEX executor_account_connections_pkey ON public.executor_account_connections USING btree (id)
+cloud public.executor_account_connections  table
+cloud public.executor_accounts  column allowed_hosts: json default 'null'::json
+cloud public.executor_accounts  column created_at: timestamp without time zone not null
+cloud public.executor_accounts  column credential_generation: integer not null default 0
+cloud public.executor_accounts  column description: text
+cloud public.executor_accounts  column encrypted_credentials: bytea not null
+cloud public.executor_accounts  column id: character varying(255) not null
+cloud public.executor_accounts  column label: text not null
+cloud public.executor_accounts  column method: text not null
+cloud public.executor_accounts  column owner: character varying(255) not null
+cloud public.executor_accounts  column provider: character varying(255) not null
+cloud public.executor_accounts  constraint accounts_providers_providerDefinition_fk: FOREIGN KEY (provider) REFERENCES executor_providers(id) ON UPDATE RESTRICT ON DELETE RESTRICT
+cloud public.executor_accounts  constraint executor_accounts_created_at_not_null: NOT NULL created_at
+cloud public.executor_accounts  constraint executor_accounts_credential_generation_not_null: NOT NULL credential_generation
+cloud public.executor_accounts  constraint executor_accounts_encrypted_credentials_not_null: NOT NULL encrypted_credentials
+cloud public.executor_accounts  constraint executor_accounts_id_not_null: NOT NULL id
+cloud public.executor_accounts  constraint executor_accounts_label_not_null: NOT NULL label
+cloud public.executor_accounts  constraint executor_accounts_method_not_null: NOT NULL method
+cloud public.executor_accounts  constraint executor_accounts_owner_not_null: NOT NULL owner
+cloud public.executor_accounts  constraint executor_accounts_pkey: PRIMARY KEY (id)
+cloud public.executor_accounts  constraint executor_accounts_provider_not_null: NOT NULL provider
+cloud public.executor_accounts  index executor_accounts_owner_id: CREATE INDEX executor_accounts_owner_id ON public.executor_accounts USING btree (owner, id)
+cloud public.executor_accounts  index executor_accounts_pkey: CREATE UNIQUE INDEX executor_accounts_pkey ON public.executor_accounts USING btree (id)
+cloud public.executor_accounts  table
+cloud public.executor_app_records  column app: character varying(255) not null
+cloud public.executor_app_records  column id: character varying(255) not null
+cloud public.executor_app_records  column record_key: character varying(255) not null
+cloud public.executor_app_records  column table_name: character varying(255) not null
+cloud public.executor_app_records  column value: json not null
+cloud public.executor_app_records  constraint executor_app_records_app_not_null: NOT NULL app
+cloud public.executor_app_records  constraint executor_app_records_app_table_key: UNIQUE (app, table_name, record_key)
+cloud public.executor_app_records  constraint executor_app_records_id_not_null: NOT NULL id
+cloud public.executor_app_records  constraint executor_app_records_pkey: PRIMARY KEY (id)
+cloud public.executor_app_records  constraint executor_app_records_record_key_not_null: NOT NULL record_key
+cloud public.executor_app_records  constraint executor_app_records_table_name_not_null: NOT NULL table_name
+cloud public.executor_app_records  constraint executor_app_records_value_not_null: NOT NULL value
+cloud public.executor_app_records  index executor_app_records_app_table_key: CREATE UNIQUE INDEX executor_app_records_app_table_key ON public.executor_app_records USING btree (app, table_name, record_key)
+cloud public.executor_app_records  index executor_app_records_pkey: CREATE UNIQUE INDEX executor_app_records_pkey ON public.executor_app_records USING btree (id)
+cloud public.executor_app_records  table
+cloud public.executor_apps  column activated_sequence: integer not null default 0
+cloud public.executor_apps  column active_deployment: character varying(255)
+cloud public.executor_apps  column code: character varying(255) not null
+cloud public.executor_apps  column copied_from: json
+cloud public.executor_apps  column created_at: timestamp without time zone not null
+cloud public.executor_apps  column deploy_sequence: integer not null default 0
+cloud public.executor_apps  column id: character varying(255) not null
+cloud public.executor_apps  column name: character varying(255) not null
+cloud public.executor_apps  column owner: character varying(255) not null
+cloud public.executor_apps  column repository: character varying(255)
+cloud public.executor_apps  column slug: character varying(63) not null
+cloud public.executor_apps  constraint apps_deployments_deployment_fk: FOREIGN KEY (active_deployment, code) REFERENCES executor_deployments(id, code) ON UPDATE RESTRICT ON DELETE RESTRICT
+cloud public.executor_apps  constraint executor_apps_activated_sequence_not_null: NOT NULL activated_sequence
+cloud public.executor_apps  constraint executor_apps_code_not_null: NOT NULL code
+cloud public.executor_apps  constraint executor_apps_created_at_not_null: NOT NULL created_at
+cloud public.executor_apps  constraint executor_apps_deploy_sequence_not_null: NOT NULL deploy_sequence
+cloud public.executor_apps  constraint executor_apps_id_not_null: NOT NULL id
+cloud public.executor_apps  constraint executor_apps_name_not_null: NOT NULL name
+cloud public.executor_apps  constraint executor_apps_owner_name: UNIQUE (owner, name)
+cloud public.executor_apps  constraint executor_apps_owner_not_null: NOT NULL owner
+cloud public.executor_apps  constraint executor_apps_owner_slug: UNIQUE (owner, slug)
+cloud public.executor_apps  constraint executor_apps_pkey: PRIMARY KEY (id)
+cloud public.executor_apps  constraint executor_apps_slug_not_null: NOT NULL slug
+cloud public.executor_apps  index executor_apps_owner_name: CREATE UNIQUE INDEX executor_apps_owner_name ON public.executor_apps USING btree (owner, name)
+cloud public.executor_apps  index executor_apps_owner_slug: CREATE UNIQUE INDEX executor_apps_owner_slug ON public.executor_apps USING btree (owner, slug)
+cloud public.executor_apps  index executor_apps_pkey: CREATE UNIQUE INDEX executor_apps_pkey ON public.executor_apps USING btree (id)
+cloud public.executor_apps  table
+cloud public.executor_deployments  column build: character varying(255) not null
+cloud public.executor_deployments  column code: character varying(255) not null
+cloud public.executor_deployments  column created_at: timestamp without time zone not null
+cloud public.executor_deployments  column file_count: integer not null
+cloud public.executor_deployments  column id: character varying(255) not null
+cloud public.executor_deployments  column owner: character varying(255) not null
+cloud public.executor_deployments  column requirements: json not null
+cloud public.executor_deployments  column source_commit: character varying(40)
+cloud public.executor_deployments  constraint executor_deployments_build_not_null: NOT NULL build
+cloud public.executor_deployments  constraint executor_deployments_code_not_null: NOT NULL code
+cloud public.executor_deployments  constraint executor_deployments_created_at_not_null: NOT NULL created_at
+cloud public.executor_deployments  constraint executor_deployments_file_count_not_null: NOT NULL file_count
+cloud public.executor_deployments  constraint executor_deployments_id_code: UNIQUE (id, code)
+cloud public.executor_deployments  constraint executor_deployments_id_not_null: NOT NULL id
+cloud public.executor_deployments  constraint executor_deployments_owner_not_null: NOT NULL owner
+cloud public.executor_deployments  constraint executor_deployments_pkey: PRIMARY KEY (id)
+cloud public.executor_deployments  constraint executor_deployments_requirements_not_null: NOT NULL requirements
+cloud public.executor_deployments  index executor_deployments_code_created: CREATE INDEX executor_deployments_code_created ON public.executor_deployments USING btree (code, created_at)
+cloud public.executor_deployments  index executor_deployments_id_code: CREATE UNIQUE INDEX executor_deployments_id_code ON public.executor_deployments USING btree (id, code)
+cloud public.executor_deployments  index executor_deployments_pkey: CREATE UNIQUE INDEX executor_deployments_pkey ON public.executor_deployments USING btree (id)
+cloud public.executor_deployments  table
+cloud public.executor_event_deliveries  column attempts: integer not null
+cloud public.executor_event_deliveries  column created_at: timestamp without time zone not null
+cloud public.executor_event_deliveries  column event: character varying(64) not null
+cloud public.executor_event_deliveries  column finished_at: timestamp without time zone
+cloud public.executor_event_deliveries  column id: character varying(255) not null
+cloud public.executor_event_deliveries  column last_error: character varying(32)
+cloud public.executor_event_deliveries  column lease: character varying(64)
+cloud public.executor_event_deliveries  column lease_until: timestamp without time zone not null
+cloud public.executor_event_deliveries  column next_at: timestamp without time zone not null
+cloud public.executor_event_deliveries  column status: character varying(32) not null
+cloud public.executor_event_deliveries  column subscription: character varying(64) not null
+cloud public.executor_event_deliveries  constraint executor_event_deliveries_attempts_not_null: NOT NULL attempts
+cloud public.executor_event_deliveries  constraint executor_event_deliveries_created_at_not_null: NOT NULL created_at
+cloud public.executor_event_deliveries  constraint executor_event_deliveries_event_not_null: NOT NULL event
+cloud public.executor_event_deliveries  constraint executor_event_deliveries_id_not_null: NOT NULL id
+cloud public.executor_event_deliveries  constraint executor_event_deliveries_lease_until_not_null: NOT NULL lease_until
+cloud public.executor_event_deliveries  constraint executor_event_deliveries_next_at_not_null: NOT NULL next_at
+cloud public.executor_event_deliveries  constraint executor_event_deliveries_pkey: PRIMARY KEY (id)
+cloud public.executor_event_deliveries  constraint executor_event_deliveries_status_not_null: NOT NULL status
+cloud public.executor_event_deliveries  constraint executor_event_deliveries_subscription_event: UNIQUE (subscription, event)
+cloud public.executor_event_deliveries  constraint executor_event_deliveries_subscription_not_null: NOT NULL subscription
+cloud public.executor_event_deliveries  index executor_event_deliveries_age: CREATE INDEX executor_event_deliveries_age ON public.executor_event_deliveries USING btree (status, created_at)
+cloud public.executor_event_deliveries  index executor_event_deliveries_due: CREATE INDEX executor_event_deliveries_due ON public.executor_event_deliveries USING btree (status, next_at)
+cloud public.executor_event_deliveries  index executor_event_deliveries_finished: CREATE INDEX executor_event_deliveries_finished ON public.executor_event_deliveries USING btree (finished_at)
+cloud public.executor_event_deliveries  index executor_event_deliveries_pkey: CREATE UNIQUE INDEX executor_event_deliveries_pkey ON public.executor_event_deliveries USING btree (id)
+cloud public.executor_event_deliveries  index executor_event_deliveries_subscription_event: CREATE UNIQUE INDEX executor_event_deliveries_subscription_event ON public.executor_event_deliveries USING btree (subscription, event)
+cloud public.executor_event_deliveries  table
+cloud public.executor_event_subscriptions  column app: character varying(255) default NULL::character varying
+cloud public.executor_event_subscriptions  column arguments: json not null
+cloud public.executor_event_subscriptions  column callback_url: text not null
+cloud public.executor_event_subscriptions  column created_at: timestamp without time zone not null
+cloud public.executor_event_subscriptions  column encrypted: bytea not null
+cloud public.executor_event_subscriptions  column event: character varying(64) default NULL::character varying
+cloud public.executor_event_subscriptions  column expires_at: timestamp without time zone not null
+cloud public.executor_event_subscriptions  column id: character varying(64) not null
+cloud public.executor_event_subscriptions  column name: character varying(255) not null
+cloud public.executor_event_subscriptions  column owner: character varying(255) not null
+cloud public.executor_event_subscriptions  column principal: character varying(255) not null
+cloud public.executor_event_subscriptions  column revision: character varying(64) not null
+cloud public.executor_event_subscriptions  column selection: json default 'null'::json
+cloud public.executor_event_subscriptions  column status: character varying(32) not null
+cloud public.executor_event_subscriptions  column stopped: character varying(32)
+cloud public.executor_event_subscriptions  column subject: character varying(255) not null
+cloud public.executor_event_subscriptions  column verified_at: timestamp without time zone not null
+cloud public.executor_event_subscriptions  constraint executor_event_subscriptions_arguments_not_null: NOT NULL arguments
+cloud public.executor_event_subscriptions  constraint executor_event_subscriptions_callback_url_not_null: NOT NULL callback_url
+cloud public.executor_event_subscriptions  constraint executor_event_subscriptions_created_at_not_null: NOT NULL created_at
+cloud public.executor_event_subscriptions  constraint executor_event_subscriptions_encrypted_not_null: NOT NULL encrypted
+cloud public.executor_event_subscriptions  constraint executor_event_subscriptions_expires_at_not_null: NOT NULL expires_at
+cloud public.executor_event_subscriptions  constraint executor_event_subscriptions_id_not_null: NOT NULL id
+cloud public.executor_event_subscriptions  constraint executor_event_subscriptions_name_not_null: NOT NULL name
+cloud public.executor_event_subscriptions  constraint executor_event_subscriptions_owner_not_null: NOT NULL owner
+cloud public.executor_event_subscriptions  constraint executor_event_subscriptions_pkey: PRIMARY KEY (id)
+cloud public.executor_event_subscriptions  constraint executor_event_subscriptions_principal_not_null: NOT NULL principal
+cloud public.executor_event_subscriptions  constraint executor_event_subscriptions_revision_not_null: NOT NULL revision
+cloud public.executor_event_subscriptions  constraint executor_event_subscriptions_status_not_null: NOT NULL status
+cloud public.executor_event_subscriptions  constraint executor_event_subscriptions_subject_not_null: NOT NULL subject
+cloud public.executor_event_subscriptions  constraint executor_event_subscriptions_verified_at_not_null: NOT NULL verified_at
+cloud public.executor_event_subscriptions  index executor_event_subscriptions_app_event: CREATE INDEX executor_event_subscriptions_app_event ON public.executor_event_subscriptions USING btree (app, event, status)
+cloud public.executor_event_subscriptions  index executor_event_subscriptions_owner_selection: CREATE INDEX executor_event_subscriptions_owner_selection ON public.executor_event_subscriptions USING btree (owner, status) WHERE (app IS NULL)
+cloud public.executor_event_subscriptions  index executor_event_subscriptions_pkey: CREATE UNIQUE INDEX executor_event_subscriptions_pkey ON public.executor_event_subscriptions USING btree (id)
+cloud public.executor_event_subscriptions  index executor_event_subscriptions_principal_url: CREATE INDEX executor_event_subscriptions_principal_url ON public.executor_event_subscriptions USING btree (principal, callback_url)
+cloud public.executor_event_subscriptions  table
+cloud public.executor_events  column account: character varying(255)
+cloud public.executor_events  column accounts: json not null
+cloud public.executor_events  column app: character varying(255) not null
+cloud public.executor_events  column created_at: timestamp without time zone not null
+cloud public.executor_events  column encrypted: bytea not null
+cloud public.executor_events  column event_id: character varying(255) not null
+cloud public.executor_events  column id: character varying(64) not null
+cloud public.executor_events  column name: character varying(64) not null
+cloud public.executor_events  column occurred_at: timestamp without time zone not null
+cloud public.executor_events  constraint executor_events_accounts_not_null: NOT NULL accounts
+cloud public.executor_events  constraint executor_events_app_name_event: UNIQUE (app, name, event_id)
+cloud public.executor_events  constraint executor_events_app_not_null: NOT NULL app
+cloud public.executor_events  constraint executor_events_created_at_not_null: NOT NULL created_at
+cloud public.executor_events  constraint executor_events_encrypted_not_null: NOT NULL encrypted
+cloud public.executor_events  constraint executor_events_event_id_not_null: NOT NULL event_id
+cloud public.executor_events  constraint executor_events_id_not_null: NOT NULL id
+cloud public.executor_events  constraint executor_events_name_not_null: NOT NULL name
+cloud public.executor_events  constraint executor_events_occurred_at_not_null: NOT NULL occurred_at
+cloud public.executor_events  constraint executor_events_pkey: PRIMARY KEY (id)
+cloud public.executor_events  index executor_events_app_name_event: CREATE UNIQUE INDEX executor_events_app_name_event ON public.executor_events USING btree (app, name, event_id)
+cloud public.executor_events  index executor_events_created: CREATE INDEX executor_events_created ON public.executor_events USING btree (created_at)
+cloud public.executor_events  index executor_events_pkey: CREATE UNIQUE INDEX executor_events_pkey ON public.executor_events USING btree (id)
+cloud public.executor_events  table
+cloud public.executor_installations  column accounts: json not null
+cloud public.executor_installations  column app: character varying(255) not null
+cloud public.executor_installations  column created_at: timestamp without time zone not null
+cloud public.executor_installations  column enabled: boolean not null
+cloud public.executor_installations  column failure: text
+cloud public.executor_installations  column id: character varying(255) not null
+cloud public.executor_installations  column idempotency_key: character varying(128) not null
+cloud public.executor_installations  column lease: text
+cloud public.executor_installations  column lease_until: timestamp without time zone not null
+cloud public.executor_installations  column name: character varying(128)
+cloud public.executor_installations  column owner: character varying(255) not null
+cloud public.executor_installations  column reconciled_deployment: character varying(255)
+cloud public.executor_installations  column reconciled_revision: integer
+cloud public.executor_installations  column request: json not null
+cloud public.executor_installations  column revision: integer not null
+cloud public.executor_installations  column status: character varying(32) not null
+cloud public.executor_installations  column subject: character varying(255) not null
+cloud public.executor_installations  column webhook_config: json not null
+cloud public.executor_installations  constraint executor_installations_accounts_not_null: NOT NULL accounts
+cloud public.executor_installations  constraint executor_installations_app_not_null: NOT NULL app
+cloud public.executor_installations  constraint executor_installations_created_at_not_null: NOT NULL created_at
+cloud public.executor_installations  constraint executor_installations_enabled_not_null: NOT NULL enabled
+cloud public.executor_installations  constraint executor_installations_id_not_null: NOT NULL id
+cloud public.executor_installations  constraint executor_installations_idempotency_key_not_null: NOT NULL idempotency_key
+cloud public.executor_installations  constraint executor_installations_lease_until_not_null: NOT NULL lease_until
+cloud public.executor_installations  constraint executor_installations_owner_not_null: NOT NULL owner
+cloud public.executor_installations  constraint executor_installations_pkey: PRIMARY KEY (id)
+cloud public.executor_installations  constraint executor_installations_request: UNIQUE (app, subject, idempotency_key)
+cloud public.executor_installations  constraint executor_installations_request_not_null: NOT NULL request
+cloud public.executor_installations  constraint executor_installations_revision_not_null: NOT NULL revision
+cloud public.executor_installations  constraint executor_installations_status_not_null: NOT NULL status
+cloud public.executor_installations  constraint executor_installations_subject_not_null: NOT NULL subject
+cloud public.executor_installations  constraint executor_installations_webhook_config_not_null: NOT NULL webhook_config
+cloud public.executor_installations  index executor_installations_owner_app: CREATE INDEX executor_installations_owner_app ON public.executor_installations USING btree (owner, app)
+cloud public.executor_installations  index executor_installations_pkey: CREATE UNIQUE INDEX executor_installations_pkey ON public.executor_installations USING btree (id)
+cloud public.executor_installations  index executor_installations_request: CREATE UNIQUE INDEX executor_installations_request ON public.executor_installations USING btree (app, subject, idempotency_key)
+cloud public.executor_installations  table
+cloud public.executor_oauth_attempts  column encrypted: bytea not null
+cloud public.executor_oauth_attempts  column expires_at: timestamp without time zone not null
+cloud public.executor_oauth_attempts  column id: character varying(255) not null
+cloud public.executor_oauth_attempts  column status: text not null
+cloud public.executor_oauth_attempts  constraint executor_oauth_attempts_encrypted_not_null: NOT NULL encrypted
+cloud public.executor_oauth_attempts  constraint executor_oauth_attempts_expires_at_not_null: NOT NULL expires_at
+cloud public.executor_oauth_attempts  constraint executor_oauth_attempts_id_not_null: NOT NULL id
+cloud public.executor_oauth_attempts  constraint executor_oauth_attempts_pkey: PRIMARY KEY (id)
+cloud public.executor_oauth_attempts  constraint executor_oauth_attempts_status_not_null: NOT NULL status
+cloud public.executor_oauth_attempts  index executor_oauth_attempts_pkey: CREATE UNIQUE INDEX executor_oauth_attempts_pkey ON public.executor_oauth_attempts USING btree (id)
+cloud public.executor_oauth_attempts  table
+cloud public.executor_oauth_clients  column encrypted: bytea not null
+cloud public.executor_oauth_clients  column id: character varying(255) not null
+cloud public.executor_oauth_clients  constraint executor_oauth_clients_encrypted_not_null: NOT NULL encrypted
+cloud public.executor_oauth_clients  constraint executor_oauth_clients_id_not_null: NOT NULL id
+cloud public.executor_oauth_clients  constraint executor_oauth_clients_pkey: PRIMARY KEY (id)
+cloud public.executor_oauth_clients  index executor_oauth_clients_pkey: CREATE UNIQUE INDEX executor_oauth_clients_pkey ON public.executor_oauth_clients USING btree (id)
+cloud public.executor_oauth_clients  table
+cloud public.executor_oauth_grants  column encrypted: bytea not null
+cloud public.executor_oauth_grants  column id: character varying(255) not null
+cloud public.executor_oauth_grants  column status: text not null
+cloud public.executor_oauth_grants  column updated_at: timestamp without time zone not null
+cloud public.executor_oauth_grants  constraint executor_oauth_grants_encrypted_not_null: NOT NULL encrypted
+cloud public.executor_oauth_grants  constraint executor_oauth_grants_id_not_null: NOT NULL id
+cloud public.executor_oauth_grants  constraint executor_oauth_grants_pkey: PRIMARY KEY (id)
+cloud public.executor_oauth_grants  constraint executor_oauth_grants_status_not_null: NOT NULL status
+cloud public.executor_oauth_grants  constraint executor_oauth_grants_updated_at_not_null: NOT NULL updated_at
+cloud public.executor_oauth_grants  index executor_oauth_grants_pkey: CREATE UNIQUE INDEX executor_oauth_grants_pkey ON public.executor_oauth_grants USING btree (id)
+cloud public.executor_oauth_grants  table
+cloud public.executor_profile_app_copies  column accounts: json not null
+cloud public.executor_profile_app_copies  column app: character varying(255) not null
+cloud public.executor_profile_app_copies  column created_at: timestamp without time zone not null
+cloud public.executor_profile_app_copies  column enable: json not null
+cloud public.executor_profile_app_copies  column id: character varying(255) not null
+cloud public.executor_profile_app_copies  column label: character varying(128) not null
+cloud public.executor_profile_app_copies  column owner: character varying(255) not null
+cloud public.executor_profile_app_copies  column profiles: json not null
+cloud public.executor_profile_app_copies  column status: character varying(32) not null
+cloud public.executor_profile_app_copies  column subject: character varying(255) not null
+cloud public.executor_profile_app_copies  column webhook_config: json not null
+cloud public.executor_profile_app_copies  constraint executor_profile_app_copies_accounts_not_null: NOT NULL accounts
+cloud public.executor_profile_app_copies  constraint executor_profile_app_copies_app_not_null: NOT NULL app
+cloud public.executor_profile_app_copies  constraint executor_profile_app_copies_created_at_not_null: NOT NULL created_at
+cloud public.executor_profile_app_copies  constraint executor_profile_app_copies_enable_not_null: NOT NULL enable
+cloud public.executor_profile_app_copies  constraint executor_profile_app_copies_id_not_null: NOT NULL id
+cloud public.executor_profile_app_copies  constraint executor_profile_app_copies_label_not_null: NOT NULL label
+cloud public.executor_profile_app_copies  constraint executor_profile_app_copies_owner_not_null: NOT NULL owner
+cloud public.executor_profile_app_copies  constraint executor_profile_app_copies_pkey: PRIMARY KEY (id)
+cloud public.executor_profile_app_copies  constraint executor_profile_app_copies_profiles_not_null: NOT NULL profiles
+cloud public.executor_profile_app_copies  constraint executor_profile_app_copies_status_not_null: NOT NULL status
+cloud public.executor_profile_app_copies  constraint executor_profile_app_copies_subject_not_null: NOT NULL subject
+cloud public.executor_profile_app_copies  constraint executor_profile_app_copies_webhook_config_not_null: NOT NULL webhook_config
+cloud public.executor_profile_app_copies  index executor_profile_app_copies_pkey: CREATE UNIQUE INDEX executor_profile_app_copies_pkey ON public.executor_profile_app_copies USING btree (id)
+cloud public.executor_profile_app_copies  table
+cloud public.executor_providers  column definition: json not null
+cloud public.executor_providers  column id: character varying(255) not null
+cloud public.executor_providers  constraint executor_providers_definition_not_null: NOT NULL definition
+cloud public.executor_providers  constraint executor_providers_id_not_null: NOT NULL id
+cloud public.executor_providers  constraint executor_providers_pkey: PRIMARY KEY (id)
+cloud public.executor_providers  index executor_providers_pkey: CREATE UNIQUE INDEX executor_providers_pkey ON public.executor_providers USING btree (id)
+cloud public.executor_providers  table
+cloud public.executor_public_listings  column app: character varying(255) not null
+cloud public.executor_public_listings  column id: character varying(255) not null
+cloud public.executor_public_listings  column label: character varying(63) not null
+cloud public.executor_public_listings  column owner: character varying(255) not null
+cloud public.executor_public_listings  column release: json not null
+cloud public.executor_public_listings  column source: json not null
+cloud public.executor_public_listings  constraint executor_public_listings_app_not_null: NOT NULL app
+cloud public.executor_public_listings  constraint executor_public_listings_id_not_null: NOT NULL id
+cloud public.executor_public_listings  constraint executor_public_listings_label_not_null: NOT NULL label
+cloud public.executor_public_listings  constraint executor_public_listings_owner_label: UNIQUE (owner, label)
+cloud public.executor_public_listings  constraint executor_public_listings_owner_not_null: NOT NULL owner
+cloud public.executor_public_listings  constraint executor_public_listings_pkey: PRIMARY KEY (id)
+cloud public.executor_public_listings  constraint executor_public_listings_release_not_null: NOT NULL release
+cloud public.executor_public_listings  constraint executor_public_listings_source_not_null: NOT NULL source
+cloud public.executor_public_listings  index executor_public_listings_owner_label: CREATE UNIQUE INDEX executor_public_listings_owner_label ON public.executor_public_listings USING btree (owner, label)
+cloud public.executor_public_listings  index executor_public_listings_pkey: CREATE UNIQUE INDEX executor_public_listings_pkey ON public.executor_public_listings USING btree (id)
+cloud public.executor_public_listings  table
+cloud public.executor_scheduled_runs  column answer: character varying(32)
+cloud public.executor_scheduled_runs  column app: character varying(255) not null
+cloud public.executor_scheduled_runs  column expires_at: timestamp without time zone
+cloud public.executor_scheduled_runs  column failure: text
+cloud public.executor_scheduled_runs  column finished_at: timestamp without time zone
+cloud public.executor_scheduled_runs  column id: character varying(255) not null
+cloud public.executor_scheduled_runs  column installation: character varying(255) default NULL::character varying
+cloud public.executor_scheduled_runs  column name: text not null
+cloud public.executor_scheduled_runs  column owner: character varying(255) not null
+cloud public.executor_scheduled_runs  column request_id: character varying(255)
+cloud public.executor_scheduled_runs  column revision: character varying(255) not null
+cloud public.executor_scheduled_runs  column runner: character varying(255) not null
+cloud public.executor_scheduled_runs  column schedule_id: character varying(255) not null
+cloud public.executor_scheduled_runs  column scheduled_at: timestamp without time zone not null
+cloud public.executor_scheduled_runs  column started_at: timestamp without time zone not null
+cloud public.executor_scheduled_runs  column status: character varying(32) not null
+cloud public.executor_scheduled_runs  constraint executor_scheduled_runs_app_not_null: NOT NULL app
+cloud public.executor_scheduled_runs  constraint executor_scheduled_runs_id_not_null: NOT NULL id
+cloud public.executor_scheduled_runs  constraint executor_scheduled_runs_name_not_null: NOT NULL name
+cloud public.executor_scheduled_runs  constraint executor_scheduled_runs_owner_not_null: NOT NULL owner
+cloud public.executor_scheduled_runs  constraint executor_scheduled_runs_pkey: PRIMARY KEY (id)
+cloud public.executor_scheduled_runs  constraint executor_scheduled_runs_revision_not_null: NOT NULL revision
+cloud public.executor_scheduled_runs  constraint executor_scheduled_runs_runner_not_null: NOT NULL runner
+cloud public.executor_scheduled_runs  constraint executor_scheduled_runs_schedule_id_not_null: NOT NULL schedule_id
+cloud public.executor_scheduled_runs  constraint executor_scheduled_runs_scheduled_at_not_null: NOT NULL scheduled_at
+cloud public.executor_scheduled_runs  constraint executor_scheduled_runs_started_at_not_null: NOT NULL started_at
+cloud public.executor_scheduled_runs  constraint executor_scheduled_runs_status_not_null: NOT NULL status
+cloud public.executor_scheduled_runs  index executor_scheduled_runs_owner: CREATE INDEX executor_scheduled_runs_owner ON public.executor_scheduled_runs USING btree (owner, started_at)
+cloud public.executor_scheduled_runs  index executor_scheduled_runs_pending: CREATE INDEX executor_scheduled_runs_pending ON public.executor_scheduled_runs USING btree (status, expires_at)
+cloud public.executor_scheduled_runs  index executor_scheduled_runs_pkey: CREATE UNIQUE INDEX executor_scheduled_runs_pkey ON public.executor_scheduled_runs USING btree (id)
+cloud public.executor_scheduled_runs  table
+cloud public.executor_schedules  column active_run: character varying(255)
+cloud public.executor_schedules  column actor: character varying(255) default NULL::character varying
+cloud public.executor_schedules  column app: character varying(255) not null
+cloud public.executor_schedules  column approval_mode: character varying(32) not null
+cloud public.executor_schedules  column enabled: boolean not null
+cloud public.executor_schedules  column id: character varying(255) not null
+cloud public.executor_schedules  column installation: character varying(255) default NULL::character varying
+cloud public.executor_schedules  column name: character varying(255) not null
+cloud public.executor_schedules  column next_at: timestamp without time zone
+cloud public.executor_schedules  column owner: character varying(255) not null
+cloud public.executor_schedules  column revision: character varying(255) not null
+cloud public.executor_schedules  column timing: json not null
+cloud public.executor_schedules  constraint executor_schedules_app_not_null: NOT NULL app
+cloud public.executor_schedules  constraint executor_schedules_approval_mode_not_null: NOT NULL approval_mode
+cloud public.executor_schedules  constraint executor_schedules_enabled_not_null: NOT NULL enabled
+cloud public.executor_schedules  constraint executor_schedules_id_not_null: NOT NULL id
+cloud public.executor_schedules  constraint executor_schedules_name_not_null: NOT NULL name
+cloud public.executor_schedules  constraint executor_schedules_owner_not_null: NOT NULL owner
+cloud public.executor_schedules  constraint executor_schedules_pkey: PRIMARY KEY (id)
+cloud public.executor_schedules  constraint executor_schedules_revision_not_null: NOT NULL revision
+cloud public.executor_schedules  constraint executor_schedules_timing_not_null: NOT NULL timing
+cloud public.executor_schedules  index executor_schedules_app: CREATE UNIQUE INDEX executor_schedules_app ON public.executor_schedules USING btree (app, name) WHERE (actor IS NULL)
+cloud public.executor_schedules  index executor_schedules_copy: CREATE UNIQUE INDEX executor_schedules_copy ON public.executor_schedules USING btree (app, name, actor)
+cloud public.executor_schedules  index executor_schedules_due: CREATE INDEX executor_schedules_due ON public.executor_schedules USING btree (enabled, active_run, next_at)
+cloud public.executor_schedules  index executor_schedules_pkey: CREATE UNIQUE INDEX executor_schedules_pkey ON public.executor_schedules USING btree (id)
+cloud public.executor_schedules  table
+cloud public.executor_stored_oauth_client_credentials  column client: character varying(255) not null
+cloud public.executor_stored_oauth_client_credentials  column created_at: timestamp without time zone not null
+cloud public.executor_stored_oauth_client_credentials  column id: character varying(255) not null
+cloud public.executor_stored_oauth_client_credentials  column owner: character varying(255) not null
+cloud public.executor_stored_oauth_client_credentials  column provider: character varying(255) default NULL::character varying
+cloud public.executor_stored_oauth_client_credentials  column withdrawal: character varying(32) default NULL::character varying
+cloud public.executor_stored_oauth_client_credentials  constraint executor_stored_oauth_client_credentials_client_not_null: NOT NULL client
+cloud public.executor_stored_oauth_client_credentials  constraint executor_stored_oauth_client_credentials_created_at_not_null: NOT NULL created_at
+cloud public.executor_stored_oauth_client_credentials  constraint executor_stored_oauth_client_credentials_id_not_null: NOT NULL id
+cloud public.executor_stored_oauth_client_credentials  constraint executor_stored_oauth_client_credentials_owner_not_null: NOT NULL owner
+cloud public.executor_stored_oauth_client_credentials  constraint executor_stored_oauth_client_credentials_pkey: PRIMARY KEY (id)
+cloud public.executor_stored_oauth_client_credentials  index executor_stored_oauth_client_credentials_owner: CREATE INDEX executor_stored_oauth_client_credentials_owner ON public.executor_stored_oauth_client_credentials USING btree (owner)
+cloud public.executor_stored_oauth_client_credentials  index executor_stored_oauth_client_credentials_pkey: CREATE UNIQUE INDEX executor_stored_oauth_client_credentials_pkey ON public.executor_stored_oauth_client_credentials USING btree (id)
+cloud public.executor_stored_oauth_client_credentials  table
+cloud public.executor_stored_oauth_clients  column automatic_key: character varying(255) default NULL::character varying
+cloud public.executor_stored_oauth_clients  column client_id: text not null
+cloud public.executor_stored_oauth_clients  column confirmed: boolean not null default false
+cloud public.executor_stored_oauth_clients  column created_at: timestamp without time zone not null
+cloud public.executor_stored_oauth_clients  column encrypted: bytea not null
+cloud public.executor_stored_oauth_clients  column has_secret: boolean not null
+cloud public.executor_stored_oauth_clients  column id: character varying(255) not null
+cloud public.executor_stored_oauth_clients  column issuer: text
+cloud public.executor_stored_oauth_clients  column owner: character varying(255) not null
+cloud public.executor_stored_oauth_clients  column provider: character varying(255) default NULL::character varying
+cloud public.executor_stored_oauth_clients  column source: character varying(32) not null
+cloud public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_client_id_not_null: NOT NULL client_id
+cloud public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_confirmed_not_null: NOT NULL confirmed
+cloud public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_created_at_not_null: NOT NULL created_at
+cloud public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_encrypted_not_null: NOT NULL encrypted
+cloud public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_has_secret_not_null: NOT NULL has_secret
+cloud public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_id_not_null: NOT NULL id
+cloud public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_owner_not_null: NOT NULL owner
+cloud public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_pkey: PRIMARY KEY (id)
+cloud public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_source_not_null: NOT NULL source
+cloud public.executor_stored_oauth_clients  index executor_stored_oauth_clients_owner_issuer: CREATE INDEX executor_stored_oauth_clients_owner_issuer ON public.executor_stored_oauth_clients USING btree (owner, issuer)
+cloud public.executor_stored_oauth_clients  index executor_stored_oauth_clients_owner_key: CREATE INDEX executor_stored_oauth_clients_owner_key ON public.executor_stored_oauth_clients USING btree (owner, automatic_key)
+cloud public.executor_stored_oauth_clients  index executor_stored_oauth_clients_owner_provider: CREATE INDEX executor_stored_oauth_clients_owner_provider ON public.executor_stored_oauth_clients USING btree (owner, provider)
+cloud public.executor_stored_oauth_clients  index executor_stored_oauth_clients_pkey: CREATE UNIQUE INDEX executor_stored_oauth_clients_pkey ON public.executor_stored_oauth_clients USING btree (id)
+cloud public.executor_stored_oauth_clients  table
+cloud public.executor_tool_approvals  column encrypted: bytea not null
+cloud public.executor_tool_approvals  column expires_at: timestamp without time zone not null
+cloud public.executor_tool_approvals  column id: character varying(255) not null
+cloud public.executor_tool_approvals  column owner: character varying(255) not null
+cloud public.executor_tool_approvals  column revision: character varying(255) not null
+cloud public.executor_tool_approvals  column status: character varying(255) not null
+cloud public.executor_tool_approvals  constraint executor_tool_approvals_encrypted_not_null: NOT NULL encrypted
+cloud public.executor_tool_approvals  constraint executor_tool_approvals_expires_at_not_null: NOT NULL expires_at
+cloud public.executor_tool_approvals  constraint executor_tool_approvals_id_not_null: NOT NULL id
+cloud public.executor_tool_approvals  constraint executor_tool_approvals_owner_not_null: NOT NULL owner
+cloud public.executor_tool_approvals  constraint executor_tool_approvals_pkey: PRIMARY KEY (id)
+cloud public.executor_tool_approvals  constraint executor_tool_approvals_revision_not_null: NOT NULL revision
+cloud public.executor_tool_approvals  constraint executor_tool_approvals_status_not_null: NOT NULL status
+cloud public.executor_tool_approvals  index executor_tool_approvals_pkey: CREATE UNIQUE INDEX executor_tool_approvals_pkey ON public.executor_tool_approvals USING btree (id)
+cloud public.executor_tool_approvals  table
+cloud public.executor_tool_search  column definitions: json not null
+cloud public.executor_tool_search  column id: character varying(80) not null
+cloud public.executor_tool_search  column length: integer not null
+cloud public.executor_tool_search  column listing: character varying(64) not null
+cloud public.executor_tool_search  column name: text not null
+cloud public.executor_tool_search  column read_only: boolean not null
+cloud public.executor_tool_search  column signature: character varying(64) not null
+cloud public.executor_tool_search  column terms: text not null
+cloud public.executor_tool_search  column tool: json not null
+cloud public.executor_tool_search  constraint executor_tool_search_definitions_not_null: NOT NULL definitions
+cloud public.executor_tool_search  constraint executor_tool_search_id_not_null: NOT NULL id
+cloud public.executor_tool_search  constraint executor_tool_search_length_not_null: NOT NULL length
+cloud public.executor_tool_search  constraint executor_tool_search_listing_not_null: NOT NULL listing
+cloud public.executor_tool_search  constraint executor_tool_search_name_not_null: NOT NULL name
+cloud public.executor_tool_search  constraint executor_tool_search_pkey: PRIMARY KEY (id)
+cloud public.executor_tool_search  constraint executor_tool_search_read_only_not_null: NOT NULL read_only
+cloud public.executor_tool_search  constraint executor_tool_search_signature_not_null: NOT NULL signature
+cloud public.executor_tool_search  constraint executor_tool_search_terms_not_null: NOT NULL terms
+cloud public.executor_tool_search  constraint executor_tool_search_tool_not_null: NOT NULL tool
+cloud public.executor_tool_search  index executor_tool_search_listing: CREATE INDEX executor_tool_search_listing ON public.executor_tool_search USING btree (listing)
+cloud public.executor_tool_search  index executor_tool_search_pkey: CREATE UNIQUE INDEX executor_tool_search_pkey ON public.executor_tool_search USING btree (id)
+cloud public.executor_tool_search  index executor_tool_search_terms: CREATE INDEX executor_tool_search_terms ON public.executor_tool_search USING gin (string_to_array(terms, ' '::text))
+cloud public.executor_tool_search  table
+cloud public.executor_tool_search_definitions  column definition: json not null
+cloud public.executor_tool_search_definitions  column id: character varying(80) not null
+cloud public.executor_tool_search_definitions  column listing: character varying(64) not null
+cloud public.executor_tool_search_definitions  column position: integer not null
+cloud public.executor_tool_search_definitions  constraint executor_tool_search_definitions_definition_not_null: NOT NULL definition
+cloud public.executor_tool_search_definitions  constraint executor_tool_search_definitions_id_not_null: NOT NULL id
+cloud public.executor_tool_search_definitions  constraint executor_tool_search_definitions_listing_not_null: NOT NULL listing
+cloud public.executor_tool_search_definitions  constraint executor_tool_search_definitions_pkey: PRIMARY KEY (id)
+cloud public.executor_tool_search_definitions  constraint executor_tool_search_definitions_position_not_null: NOT NULL "position"
+cloud public.executor_tool_search_definitions  index executor_tool_search_definitions_listing: CREATE INDEX executor_tool_search_definitions_listing ON public.executor_tool_search_definitions USING btree (listing)
+cloud public.executor_tool_search_definitions  index executor_tool_search_definitions_pkey: CREATE UNIQUE INDEX executor_tool_search_definitions_pkey ON public.executor_tool_search_definitions USING btree (id)
+cloud public.executor_tool_search_definitions  table
+cloud public.executor_tool_search_listings  column app: character varying(255) not null
+cloud public.executor_tool_search_listings  column at: bigint not null
+cloud public.executor_tool_search_listings  column deployment: character varying(255) not null
+cloud public.executor_tool_search_listings  column digest: character varying(64) not null
+cloud public.executor_tool_search_listings  column listing: character varying(64) not null
+cloud public.executor_tool_search_listings  column owner: character varying(255) not null
+cloud public.executor_tool_search_listings  column profile: character varying(255) default NULL::character varying
+cloud public.executor_tool_search_listings  column routers: json not null
+cloud public.executor_tool_search_listings  column superseded: bigint
+cloud public.executor_tool_search_listings  column target: character varying(64) default NULL::character varying
+cloud public.executor_tool_search_listings  constraint executor_tool_search_listings_app_not_null: NOT NULL app
+cloud public.executor_tool_search_listings  constraint executor_tool_search_listings_at_not_null: NOT NULL at
+cloud public.executor_tool_search_listings  constraint executor_tool_search_listings_deployment_not_null: NOT NULL deployment
+cloud public.executor_tool_search_listings  constraint executor_tool_search_listings_digest_not_null: NOT NULL digest
+cloud public.executor_tool_search_listings  constraint executor_tool_search_listings_listing_not_null: NOT NULL listing
+cloud public.executor_tool_search_listings  constraint executor_tool_search_listings_owner_not_null: NOT NULL owner
+cloud public.executor_tool_search_listings  constraint executor_tool_search_listings_pkey: PRIMARY KEY (listing)
+cloud public.executor_tool_search_listings  constraint executor_tool_search_listings_routers_not_null: NOT NULL routers
+cloud public.executor_tool_search_listings  index executor_tool_search_listings_accounts: CREATE INDEX executor_tool_search_listings_accounts ON public.executor_tool_search_listings USING btree (app, target)
+cloud public.executor_tool_search_listings  index executor_tool_search_listings_pkey: CREATE UNIQUE INDEX executor_tool_search_listings_pkey ON public.executor_tool_search_listings USING btree (listing)
+cloud public.executor_tool_search_listings  table
+cloud public.executor_webhook_accounts  column account: character varying(255) not null
+cloud public.executor_webhook_accounts  column id: character varying(255) not null
+cloud public.executor_webhook_accounts  column subscription: character varying(255) not null
+cloud public.executor_webhook_accounts  constraint executor_webhook_accounts_account_not_null: NOT NULL account
+cloud public.executor_webhook_accounts  constraint executor_webhook_accounts_account_subscription: UNIQUE (account, subscription)
+cloud public.executor_webhook_accounts  constraint executor_webhook_accounts_id_not_null: NOT NULL id
+cloud public.executor_webhook_accounts  constraint executor_webhook_accounts_pkey: PRIMARY KEY (id)
+cloud public.executor_webhook_accounts  constraint executor_webhook_accounts_subscription_account: UNIQUE (subscription, account)
+cloud public.executor_webhook_accounts  constraint executor_webhook_accounts_subscription_not_null: NOT NULL subscription
+cloud public.executor_webhook_accounts  index executor_webhook_accounts_account_subscription: CREATE UNIQUE INDEX executor_webhook_accounts_account_subscription ON public.executor_webhook_accounts USING btree (account, subscription)
+cloud public.executor_webhook_accounts  index executor_webhook_accounts_pkey: CREATE UNIQUE INDEX executor_webhook_accounts_pkey ON public.executor_webhook_accounts USING btree (id)
+cloud public.executor_webhook_accounts  index executor_webhook_accounts_subscription_account: CREATE UNIQUE INDEX executor_webhook_accounts_subscription_account ON public.executor_webhook_accounts USING btree (subscription, account)
+cloud public.executor_webhook_accounts  table
+cloud public.executor_webhook_sources  column account: character varying(255) not null
+cloud public.executor_webhook_sources  column accounts: json not null
+cloud public.executor_webhook_sources  column actor: character varying(255) default NULL::character varying
+cloud public.executor_webhook_sources  column app: character varying(255) not null
+cloud public.executor_webhook_sources  column config: json not null
+cloud public.executor_webhook_sources  column created_at: timestamp without time zone not null
+cloud public.executor_webhook_sources  column failure: character varying(32)
+cloud public.executor_webhook_sources  column id: character varying(255) not null
+cloud public.executor_webhook_sources  column lease: character varying(255)
+cloud public.executor_webhook_sources  column lease_until: timestamp without time zone not null
+cloud public.executor_webhook_sources  column owner: character varying(255) not null
+cloud public.executor_webhook_sources  column reconciled_deployment: character varying(255)
+cloud public.executor_webhook_sources  column retries: integer not null default 0
+cloud public.executor_webhook_sources  column revision: integer not null
+cloud public.executor_webhook_sources  column status: character varying(32) not null
+cloud public.executor_webhook_sources  constraint executor_webhook_sources_account_not_null: NOT NULL account
+cloud public.executor_webhook_sources  constraint executor_webhook_sources_accounts_not_null: NOT NULL accounts
+cloud public.executor_webhook_sources  constraint executor_webhook_sources_app_account: UNIQUE (app, account)
+cloud public.executor_webhook_sources  constraint executor_webhook_sources_app_not_null: NOT NULL app
+cloud public.executor_webhook_sources  constraint executor_webhook_sources_config_not_null: NOT NULL config
+cloud public.executor_webhook_sources  constraint executor_webhook_sources_created_at_not_null: NOT NULL created_at
+cloud public.executor_webhook_sources  constraint executor_webhook_sources_id_not_null: NOT NULL id
+cloud public.executor_webhook_sources  constraint executor_webhook_sources_lease_until_not_null: NOT NULL lease_until
+cloud public.executor_webhook_sources  constraint executor_webhook_sources_owner_not_null: NOT NULL owner
+cloud public.executor_webhook_sources  constraint executor_webhook_sources_pkey: PRIMARY KEY (id)
+cloud public.executor_webhook_sources  constraint executor_webhook_sources_retries_not_null: NOT NULL retries
+cloud public.executor_webhook_sources  constraint executor_webhook_sources_revision_not_null: NOT NULL revision
+cloud public.executor_webhook_sources  constraint executor_webhook_sources_status_not_null: NOT NULL status
+cloud public.executor_webhook_sources  index executor_webhook_sources_app_account: CREATE UNIQUE INDEX executor_webhook_sources_app_account ON public.executor_webhook_sources USING btree (app, account)
+cloud public.executor_webhook_sources  index executor_webhook_sources_intent: CREATE INDEX executor_webhook_sources_intent ON public.executor_webhook_sources USING btree (lease_until) WHERE (((status)::text = 'pending'::text) AND (lease IS NULL))
+cloud public.executor_webhook_sources  index executor_webhook_sources_pkey: CREATE UNIQUE INDEX executor_webhook_sources_pkey ON public.executor_webhook_sources USING btree (id)
+cloud public.executor_webhook_sources  index executor_webhook_sources_retry: CREATE INDEX executor_webhook_sources_retry ON public.executor_webhook_sources USING btree (lease_until) WHERE ((status)::text <> 'ready'::text)
+cloud public.executor_webhook_sources  table
+cloud public.executor_webhooks  column accounts: json not null
+cloud public.executor_webhooks  column actor: character varying(255) default NULL::character varying
+cloud public.executor_webhooks  column app: character varying(255) not null
+cloud public.executor_webhooks  column callback_url: text not null
+cloud public.executor_webhooks  column created_at: timestamp without time zone not null
+cloud public.executor_webhooks  column deployment: character varying(255) not null
+cloud public.executor_webhooks  column encrypted: bytea not null
+cloud public.executor_webhooks  column failure: text
+cloud public.executor_webhooks  column id: character varying(255) not null
+cloud public.executor_webhooks  column installation: character varying(255) default NULL::character varying
+cloud public.executor_webhooks  column installation_revision: integer
+cloud public.executor_webhooks  column lease_until: timestamp without time zone not null
+cloud public.executor_webhooks  column name: text not null
+cloud public.executor_webhooks  column owner: character varying(255) not null
+cloud public.executor_webhooks  column registered_accounts: json default 'null'::json
+cloud public.executor_webhooks  column registered_actor: character varying(255) default NULL::character varying
+cloud public.executor_webhooks  column revision: character varying(255) not null
+cloud public.executor_webhooks  column source_account: character varying(255) not null
+cloud public.executor_webhooks  column status: character varying(32) not null
+cloud public.executor_webhooks  column subscription_key: character varying(128) not null
+cloud public.executor_webhooks  constraint executor_webhooks_accounts_not_null: NOT NULL accounts
+cloud public.executor_webhooks  constraint executor_webhooks_app_not_null: NOT NULL app
+cloud public.executor_webhooks  constraint executor_webhooks_callback_url_not_null: NOT NULL callback_url
+cloud public.executor_webhooks  constraint executor_webhooks_created_at_not_null: NOT NULL created_at
+cloud public.executor_webhooks  constraint executor_webhooks_deployment_not_null: NOT NULL deployment
+cloud public.executor_webhooks  constraint executor_webhooks_encrypted_not_null: NOT NULL encrypted
+cloud public.executor_webhooks  constraint executor_webhooks_id_not_null: NOT NULL id
+cloud public.executor_webhooks  constraint executor_webhooks_lease_until_not_null: NOT NULL lease_until
+cloud public.executor_webhooks  constraint executor_webhooks_name_not_null: NOT NULL name
+cloud public.executor_webhooks  constraint executor_webhooks_owner_not_null: NOT NULL owner
+cloud public.executor_webhooks  constraint executor_webhooks_pkey: PRIMARY KEY (id)
+cloud public.executor_webhooks  constraint executor_webhooks_revision_not_null: NOT NULL revision
+cloud public.executor_webhooks  constraint executor_webhooks_source_account_not_null: NOT NULL source_account
+cloud public.executor_webhooks  constraint executor_webhooks_status_not_null: NOT NULL status
+cloud public.executor_webhooks  constraint executor_webhooks_subscription_key_not_null: NOT NULL subscription_key
+cloud public.executor_webhooks  index executor_webhooks_context_key: CREATE UNIQUE INDEX executor_webhooks_context_key ON public.executor_webhooks USING btree (app, COALESCE(actor, ''::character varying), COALESCE(installation, ''::character varying), subscription_key) WHERE ((status)::text <> 'stopped'::text)
+cloud public.executor_webhooks  index executor_webhooks_pkey: CREATE UNIQUE INDEX executor_webhooks_pkey ON public.executor_webhooks USING btree (id)
+cloud public.executor_webhooks  table
+cloud public.executor_workflow_accounts  column account: character varying(255) not null
+cloud public.executor_workflow_accounts  column id: character varying(255) not null
+cloud public.executor_workflow_accounts  column run: character varying(255) not null
+cloud public.executor_workflow_accounts  constraint executor_workflow_accounts_account_not_null: NOT NULL account
+cloud public.executor_workflow_accounts  constraint executor_workflow_accounts_account_run: UNIQUE (account, run)
+cloud public.executor_workflow_accounts  constraint executor_workflow_accounts_id_not_null: NOT NULL id
+cloud public.executor_workflow_accounts  constraint executor_workflow_accounts_pkey: PRIMARY KEY (id)
+cloud public.executor_workflow_accounts  constraint executor_workflow_accounts_run_not_null: NOT NULL run
+cloud public.executor_workflow_accounts  index executor_workflow_accounts_account_run: CREATE UNIQUE INDEX executor_workflow_accounts_account_run ON public.executor_workflow_accounts USING btree (account, run)
+cloud public.executor_workflow_accounts  index executor_workflow_accounts_pkey: CREATE UNIQUE INDEX executor_workflow_accounts_pkey ON public.executor_workflow_accounts USING btree (id)
+cloud public.executor_workflow_accounts  table
+cloud public.executor_workflow_runs  column accounts: json not null
+cloud public.executor_workflow_runs  column actor: character varying(255) default NULL::character varying
+cloud public.executor_workflow_runs  column app: character varying(255) not null
+cloud public.executor_workflow_runs  column created_at: timestamp without time zone not null
+cloud public.executor_workflow_runs  column deployment: character varying(255) not null
+cloud public.executor_workflow_runs  column encrypted: bytea not null
+cloud public.executor_workflow_runs  column failure: text
+cloud public.executor_workflow_runs  column id: character varying(255) not null
+cloud public.executor_workflow_runs  column installation: character varying(255) default NULL::character varying
+cloud public.executor_workflow_runs  column installation_revision: integer
+cloud public.executor_workflow_runs  column name: text not null
+cloud public.executor_workflow_runs  column owner: character varying(255) not null
+cloud public.executor_workflow_runs  column scope: character varying(16) not null default 'user'::character varying
+cloud public.executor_workflow_runs  column start_key: character varying(128) not null
+cloud public.executor_workflow_runs  column status: text not null
+cloud public.executor_workflow_runs  constraint executor_workflow_runs_accounts_not_null: NOT NULL accounts
+cloud public.executor_workflow_runs  constraint executor_workflow_runs_app_not_null: NOT NULL app
+cloud public.executor_workflow_runs  constraint executor_workflow_runs_created_at_not_null: NOT NULL created_at
+cloud public.executor_workflow_runs  constraint executor_workflow_runs_deployment_not_null: NOT NULL deployment
+cloud public.executor_workflow_runs  constraint executor_workflow_runs_encrypted_not_null: NOT NULL encrypted
+cloud public.executor_workflow_runs  constraint executor_workflow_runs_id_not_null: NOT NULL id
+cloud public.executor_workflow_runs  constraint executor_workflow_runs_name_not_null: NOT NULL name
+cloud public.executor_workflow_runs  constraint executor_workflow_runs_owner_not_null: NOT NULL owner
+cloud public.executor_workflow_runs  constraint executor_workflow_runs_pkey: PRIMARY KEY (id)
+cloud public.executor_workflow_runs  constraint executor_workflow_runs_scope_not_null: NOT NULL scope
+cloud public.executor_workflow_runs  constraint executor_workflow_runs_start_key_not_null: NOT NULL start_key
+cloud public.executor_workflow_runs  constraint executor_workflow_runs_status_not_null: NOT NULL status
+cloud public.executor_workflow_runs  index executor_workflow_runs_pkey: CREATE UNIQUE INDEX executor_workflow_runs_pkey ON public.executor_workflow_runs USING btree (id)
+cloud public.executor_workflow_runs  index executor_workflow_runs_scope_key: CREATE UNIQUE INDEX executor_workflow_runs_scope_key ON public.executor_workflow_runs USING btree (app, COALESCE(actor, ''::character varying), COALESCE(installation, ''::character varying), scope, start_key)
+cloud public.executor_workflow_runs  table
+cloud public.hosted_account_access  column account_id: text not null
+cloud public.hosted_account_access  column audience: text
+cloud public.hosted_account_access  column creator_id: text
+cloud public.hosted_account_access  column kind: text not null
+cloud public.hosted_account_access  column organization_id: text not null
+cloud public.hosted_account_access  column personal_user_id: text
+cloud public.hosted_account_access  column revision: text not null default (gen_random_uuid())::text
+cloud public.hosted_account_access  constraint hosted_account_access_account_id_fkey: FOREIGN KEY (account_id) REFERENCES executor_accounts(id) ON DELETE CASCADE
+cloud public.hosted_account_access  constraint hosted_account_access_account_id_not_null: NOT NULL account_id
+cloud public.hosted_account_access  constraint hosted_account_access_audience_check: CHECK ((audience = ANY (ARRAY['groups'::text, 'everyone'::text])))
+cloud public.hosted_account_access  constraint hosted_account_access_check: CHECK ((((kind = 'personal'::text) AND (personal_user_id IS NOT NULL) AND (audience IS NULL)) OR ((kind = 'shared'::text) AND (personal_user_id IS NULL) AND (audience IS NOT NULL))))
+cloud public.hosted_account_access  constraint hosted_account_access_creator_id_fkey: FOREIGN KEY (creator_id) REFERENCES "user"(id) ON DELETE SET NULL
+cloud public.hosted_account_access  constraint hosted_account_access_kind_check: CHECK ((kind = ANY (ARRAY['personal'::text, 'shared'::text])))
+cloud public.hosted_account_access  constraint hosted_account_access_kind_not_null: NOT NULL kind
+cloud public.hosted_account_access  constraint hosted_account_access_organization_id_account_id_key: UNIQUE (organization_id, account_id)
+cloud public.hosted_account_access  constraint hosted_account_access_organization_id_fkey: FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE CASCADE
+cloud public.hosted_account_access  constraint hosted_account_access_organization_id_not_null: NOT NULL organization_id
+cloud public.hosted_account_access  constraint hosted_account_access_pkey: PRIMARY KEY (account_id)
+cloud public.hosted_account_access  constraint hosted_account_access_revision_not_null: NOT NULL revision
+cloud public.hosted_account_access  index hosted_account_access_organization_id_account_id_key: CREATE UNIQUE INDEX hosted_account_access_organization_id_account_id_key ON public.hosted_account_access USING btree (organization_id, account_id)
+cloud public.hosted_account_access  index hosted_account_access_pkey: CREATE UNIQUE INDEX hosted_account_access_pkey ON public.hosted_account_access USING btree (account_id)
+cloud public.hosted_account_access  table
+cloud public.hosted_account_groups  column account_id: text not null
+cloud public.hosted_account_groups  column group_id: text not null
+cloud public.hosted_account_groups  column organization_id: text not null
+cloud public.hosted_account_groups  constraint hosted_account_groups_account_id_not_null: NOT NULL account_id
+cloud public.hosted_account_groups  constraint hosted_account_groups_group_id_not_null: NOT NULL group_id
+cloud public.hosted_account_groups  constraint hosted_account_groups_organization_id_account_id_fkey: FOREIGN KEY (organization_id, account_id) REFERENCES hosted_account_access(organization_id, account_id) ON DELETE CASCADE
+cloud public.hosted_account_groups  constraint hosted_account_groups_organization_id_group_id_fkey: FOREIGN KEY (organization_id, group_id) REFERENCES hosted_groups(organization_id, id) ON DELETE CASCADE
+cloud public.hosted_account_groups  constraint hosted_account_groups_organization_id_not_null: NOT NULL organization_id
+cloud public.hosted_account_groups  constraint hosted_account_groups_pkey: PRIMARY KEY (account_id, group_id)
+cloud public.hosted_account_groups  index hosted_account_groups_pkey: CREATE UNIQUE INDEX hosted_account_groups_pkey ON public.hosted_account_groups USING btree (account_id, group_id)
+cloud public.hosted_account_groups  table
+cloud public.hosted_app_access  column audience: text not null
+cloud public.hosted_app_access  column creator_id: text
+cloud public.hosted_app_access  column id: text not null
+cloud public.hosted_app_access  column organization_id: text not null
+cloud public.hosted_app_access  column revision: text not null default (gen_random_uuid())::text
+cloud public.hosted_app_access  constraint hosted_app_access_audience_check: CHECK ((audience = ANY (ARRAY['private'::text, 'groups'::text, 'everyone'::text])))
+cloud public.hosted_app_access  constraint hosted_app_access_audience_not_null: NOT NULL audience
+cloud public.hosted_app_access  constraint hosted_app_access_creator_id_fkey: FOREIGN KEY (creator_id) REFERENCES "user"(id) ON DELETE SET NULL
+cloud public.hosted_app_access  constraint hosted_app_access_id_fkey: FOREIGN KEY (id) REFERENCES executor_apps(id) ON DELETE CASCADE
+cloud public.hosted_app_access  constraint hosted_app_access_id_not_null: NOT NULL id
+cloud public.hosted_app_access  constraint hosted_app_access_organization_id_fkey: FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE CASCADE
+cloud public.hosted_app_access  constraint hosted_app_access_organization_id_id_key: UNIQUE (organization_id, id)
+cloud public.hosted_app_access  constraint hosted_app_access_organization_id_not_null: NOT NULL organization_id
+cloud public.hosted_app_access  constraint hosted_app_access_pkey: PRIMARY KEY (id)
+cloud public.hosted_app_access  constraint hosted_app_access_revision_not_null: NOT NULL revision
+cloud public.hosted_app_access  index hosted_app_access_organization_id_id_key: CREATE UNIQUE INDEX hosted_app_access_organization_id_id_key ON public.hosted_app_access USING btree (organization_id, id)
+cloud public.hosted_app_access  index hosted_app_access_pkey: CREATE UNIQUE INDEX hosted_app_access_pkey ON public.hosted_app_access USING btree (id)
+cloud public.hosted_app_access  table
+cloud public.hosted_app_account_links  column account: text not null
+cloud public.hosted_app_account_links  column app: text not null
+cloud public.hosted_app_account_links  column created_at: timestamp with time zone not null default now()
+cloud public.hosted_app_account_links  column linked_by: text not null
+cloud public.hosted_app_account_links  column requirement: text not null
+cloud public.hosted_app_account_links  column subject: text
+cloud public.hosted_app_account_links  constraint hosted_app_account_links_account_fkey: FOREIGN KEY (account) REFERENCES executor_accounts(id) ON DELETE CASCADE
+cloud public.hosted_app_account_links  constraint hosted_app_account_links_account_not_null: NOT NULL account
+cloud public.hosted_app_account_links  constraint hosted_app_account_links_app_fkey: FOREIGN KEY (app) REFERENCES executor_apps(id) ON DELETE CASCADE
+cloud public.hosted_app_account_links  constraint hosted_app_account_links_app_not_null: NOT NULL app
+cloud public.hosted_app_account_links  constraint hosted_app_account_links_created_at_not_null: NOT NULL created_at
+cloud public.hosted_app_account_links  constraint hosted_app_account_links_linked_by_not_null: NOT NULL linked_by
+cloud public.hosted_app_account_links  constraint hosted_app_account_links_requirement_not_null: NOT NULL requirement
+cloud public.hosted_app_account_links  constraint hosted_app_account_links_subject_fkey: FOREIGN KEY (subject) REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.hosted_app_account_links  index hosted_app_account_links_account: CREATE INDEX hosted_app_account_links_account ON public.hosted_app_account_links USING btree (account, app)
+cloud public.hosted_app_account_links  index hosted_app_account_links_app: CREATE UNIQUE INDEX hosted_app_account_links_app ON public.hosted_app_account_links USING btree (app, requirement, account) WHERE (subject IS NULL)
+cloud public.hosted_app_account_links  index hosted_app_account_links_user: CREATE UNIQUE INDEX hosted_app_account_links_user ON public.hosted_app_account_links USING btree (app, subject, requirement, account) WHERE (subject IS NOT NULL)
+cloud public.hosted_app_account_links  table
+cloud public.hosted_app_groups  column app_id: text not null
+cloud public.hosted_app_groups  column group_id: text not null
+cloud public.hosted_app_groups  column organization_id: text not null
+cloud public.hosted_app_groups  constraint hosted_app_groups_app_id_not_null: NOT NULL app_id
+cloud public.hosted_app_groups  constraint hosted_app_groups_group_id_not_null: NOT NULL group_id
+cloud public.hosted_app_groups  constraint hosted_app_groups_organization_id_app_id_fkey: FOREIGN KEY (organization_id, app_id) REFERENCES hosted_app_access(organization_id, id) ON DELETE CASCADE
+cloud public.hosted_app_groups  constraint hosted_app_groups_organization_id_group_id_fkey: FOREIGN KEY (organization_id, group_id) REFERENCES hosted_groups(organization_id, id) ON DELETE CASCADE
+cloud public.hosted_app_groups  constraint hosted_app_groups_organization_id_not_null: NOT NULL organization_id
+cloud public.hosted_app_groups  constraint hosted_app_groups_pkey: PRIMARY KEY (app_id, group_id)
+cloud public.hosted_app_groups  index hosted_app_groups_pkey: CREATE UNIQUE INDEX hosted_app_groups_pkey ON public.hosted_app_groups USING btree (app_id, group_id)
+cloud public.hosted_app_groups  table
+cloud public.hosted_connection_access  column connection_id: text not null
+cloud public.hosted_connection_access  column creator_id: text not null
+cloud public.hosted_connection_access  column destination: jsonb not null
+cloud public.hosted_connection_access  column organization_id: text not null
+cloud public.hosted_connection_access  column target: jsonb not null
+cloud public.hosted_connection_access  constraint hosted_connection_access_connection_id_fkey: FOREIGN KEY (connection_id) REFERENCES executor_account_connections(id) ON DELETE CASCADE
+cloud public.hosted_connection_access  constraint hosted_connection_access_connection_id_not_null: NOT NULL connection_id
+cloud public.hosted_connection_access  constraint hosted_connection_access_creator_id_fkey: FOREIGN KEY (creator_id) REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.hosted_connection_access  constraint hosted_connection_access_creator_id_not_null: NOT NULL creator_id
+cloud public.hosted_connection_access  constraint hosted_connection_access_destination_not_null: NOT NULL destination
+cloud public.hosted_connection_access  constraint hosted_connection_access_organization_id_fkey: FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE CASCADE
+cloud public.hosted_connection_access  constraint hosted_connection_access_organization_id_not_null: NOT NULL organization_id
+cloud public.hosted_connection_access  constraint hosted_connection_access_pkey: PRIMARY KEY (connection_id)
+cloud public.hosted_connection_access  constraint hosted_connection_access_target_not_null: NOT NULL target
+cloud public.hosted_connection_access  index hosted_connection_access_pkey: CREATE UNIQUE INDEX hosted_connection_access_pkey ON public.hosted_connection_access USING btree (connection_id)
+cloud public.hosted_connection_access  table
+cloud public.hosted_group_members  column group_id: text not null
+cloud public.hosted_group_members  column member_id: text not null
+cloud public.hosted_group_members  constraint hosted_group_members_group_id_fkey: FOREIGN KEY (group_id) REFERENCES hosted_groups(id) ON DELETE CASCADE
+cloud public.hosted_group_members  constraint hosted_group_members_group_id_not_null: NOT NULL group_id
+cloud public.hosted_group_members  constraint hosted_group_members_member_id_fkey: FOREIGN KEY (member_id) REFERENCES member(id) ON DELETE CASCADE
+cloud public.hosted_group_members  constraint hosted_group_members_member_id_not_null: NOT NULL member_id
+cloud public.hosted_group_members  constraint hosted_group_members_pkey: PRIMARY KEY (group_id, member_id)
+cloud public.hosted_group_members  index hosted_group_members_member: CREATE INDEX hosted_group_members_member ON public.hosted_group_members USING btree (member_id)
+cloud public.hosted_group_members  index hosted_group_members_pkey: CREATE UNIQUE INDEX hosted_group_members_pkey ON public.hosted_group_members USING btree (group_id, member_id)
+cloud public.hosted_group_members  table
+cloud public.hosted_groups  column description: text not null default ''::text
+cloud public.hosted_groups  column id: text not null default (gen_random_uuid())::text
+cloud public.hosted_groups  column name: text not null
+cloud public.hosted_groups  column organization_id: text not null
+cloud public.hosted_groups  column revision: text not null default (gen_random_uuid())::text
+cloud public.hosted_groups  constraint hosted_groups_description_check: CHECK ((length(description) <= 240))
+cloud public.hosted_groups  constraint hosted_groups_description_not_null: NOT NULL description
+cloud public.hosted_groups  constraint hosted_groups_id_not_null: NOT NULL id
+cloud public.hosted_groups  constraint hosted_groups_name_check: CHECK ((((length(name) >= 1) AND (length(name) <= 80)) AND (name = btrim(name))))
+cloud public.hosted_groups  constraint hosted_groups_name_not_null: NOT NULL name
+cloud public.hosted_groups  constraint hosted_groups_organization_id_fkey: FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE CASCADE
+cloud public.hosted_groups  constraint hosted_groups_organization_id_not_null: NOT NULL organization_id
+cloud public.hosted_groups  constraint hosted_groups_pkey: PRIMARY KEY (id)
+cloud public.hosted_groups  constraint hosted_groups_revision_not_null: NOT NULL revision
+cloud public.hosted_groups  index hosted_groups_org_name: CREATE UNIQUE INDEX hosted_groups_org_name ON public.hosted_groups USING btree (organization_id, lower(name))
+cloud public.hosted_groups  index hosted_groups_organization_identity: CREATE UNIQUE INDEX hosted_groups_organization_identity ON public.hosted_groups USING btree (organization_id, id)
+cloud public.hosted_groups  index hosted_groups_pkey: CREATE UNIQUE INDEX hosted_groups_pkey ON public.hosted_groups USING btree (id)
+cloud public.hosted_groups  table
+cloud public.hosted_oauth_client_access  column audience: text not null
+cloud public.hosted_oauth_client_access  column client_id: text not null
+cloud public.hosted_oauth_client_access  column creator_id: text
+cloud public.hosted_oauth_client_access  column organization_id: text not null
+cloud public.hosted_oauth_client_access  column revision: text not null default (gen_random_uuid())::text
+cloud public.hosted_oauth_client_access  constraint hosted_oauth_client_access_audience_check: CHECK ((audience = ANY (ARRAY['private'::text, 'groups'::text, 'everyone'::text])))
+cloud public.hosted_oauth_client_access  constraint hosted_oauth_client_access_audience_not_null: NOT NULL audience
+cloud public.hosted_oauth_client_access  constraint hosted_oauth_client_access_client_id_fkey: FOREIGN KEY (client_id) REFERENCES executor_stored_oauth_clients(id) ON DELETE CASCADE
+cloud public.hosted_oauth_client_access  constraint hosted_oauth_client_access_client_id_not_null: NOT NULL client_id
+cloud public.hosted_oauth_client_access  constraint hosted_oauth_client_access_creator_id_fkey: FOREIGN KEY (creator_id) REFERENCES "user"(id) ON DELETE SET NULL
+cloud public.hosted_oauth_client_access  constraint hosted_oauth_client_access_organization_id_client_id_key: UNIQUE (organization_id, client_id)
+cloud public.hosted_oauth_client_access  constraint hosted_oauth_client_access_organization_id_fkey: FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE CASCADE
+cloud public.hosted_oauth_client_access  constraint hosted_oauth_client_access_organization_id_not_null: NOT NULL organization_id
+cloud public.hosted_oauth_client_access  constraint hosted_oauth_client_access_pkey: PRIMARY KEY (client_id)
+cloud public.hosted_oauth_client_access  constraint hosted_oauth_client_access_revision_not_null: NOT NULL revision
+cloud public.hosted_oauth_client_access  index hosted_oauth_client_access_organization_id_client_id_key: CREATE UNIQUE INDEX hosted_oauth_client_access_organization_id_client_id_key ON public.hosted_oauth_client_access USING btree (organization_id, client_id)
+cloud public.hosted_oauth_client_access  index hosted_oauth_client_access_pkey: CREATE UNIQUE INDEX hosted_oauth_client_access_pkey ON public.hosted_oauth_client_access USING btree (client_id)
+cloud public.hosted_oauth_client_access  table
+cloud public.hosted_oauth_client_groups  column client_id: text not null
+cloud public.hosted_oauth_client_groups  column group_id: text not null
+cloud public.hosted_oauth_client_groups  column organization_id: text not null
+cloud public.hosted_oauth_client_groups  constraint hosted_oauth_client_groups_client_id_not_null: NOT NULL client_id
+cloud public.hosted_oauth_client_groups  constraint hosted_oauth_client_groups_group_id_not_null: NOT NULL group_id
+cloud public.hosted_oauth_client_groups  constraint hosted_oauth_client_groups_organization_id_client_id_fkey: FOREIGN KEY (organization_id, client_id) REFERENCES hosted_oauth_client_access(organization_id, client_id) ON DELETE CASCADE
+cloud public.hosted_oauth_client_groups  constraint hosted_oauth_client_groups_organization_id_group_id_fkey: FOREIGN KEY (organization_id, group_id) REFERENCES hosted_groups(organization_id, id) ON DELETE CASCADE
+cloud public.hosted_oauth_client_groups  constraint hosted_oauth_client_groups_organization_id_not_null: NOT NULL organization_id
+cloud public.hosted_oauth_client_groups  constraint hosted_oauth_client_groups_pkey: PRIMARY KEY (client_id, group_id)
+cloud public.hosted_oauth_client_groups  index hosted_oauth_client_groups_pkey: CREATE UNIQUE INDEX hosted_oauth_client_groups_pkey ON public.hosted_oauth_client_groups USING btree (client_id, group_id)
+cloud public.hosted_oauth_client_groups  table
+cloud public.hosted_organization_removal  column finished_at: timestamp with time zone
+cloud public.hosted_organization_removal  column instance_id: text not null
+cloud public.hosted_organization_removal  column logo: text
+cloud public.hosted_organization_removal  column organization_id: text not null
+cloud public.hosted_organization_removal  column started_at: timestamp with time zone not null default now()
+cloud public.hosted_organization_removal  column status: text not null default 'running'::text
+cloud public.hosted_organization_removal  constraint hosted_organization_removal_check: CHECK (((status = 'done'::text) = (finished_at IS NOT NULL)))
+cloud public.hosted_organization_removal  constraint hosted_organization_removal_instance_id_not_null: NOT NULL instance_id
+cloud public.hosted_organization_removal  constraint hosted_organization_removal_organization_id_not_null: NOT NULL organization_id
+cloud public.hosted_organization_removal  constraint hosted_organization_removal_pkey: PRIMARY KEY (organization_id)
+cloud public.hosted_organization_removal  constraint hosted_organization_removal_started_at_not_null: NOT NULL started_at
+cloud public.hosted_organization_removal  constraint hosted_organization_removal_status_check: CHECK ((status = ANY (ARRAY['running'::text, 'done'::text])))
+cloud public.hosted_organization_removal  constraint hosted_organization_removal_status_not_null: NOT NULL status
+cloud public.hosted_organization_removal  index hosted_organization_removal_pkey: CREATE UNIQUE INDEX hosted_organization_removal_pkey ON public.hosted_organization_removal USING btree (organization_id)
+cloud public.hosted_organization_removal  table
+cloud public.hosted_personal_accounts_backup  column account_id: text
+cloud public.hosted_personal_accounts_backup  column entry: text not null
+cloud public.hosted_personal_accounts_backup  column id: bigint not null
+cloud public.hosted_personal_accounts_backup  column new_owner: text
+cloud public.hosted_personal_accounts_backup  column outcome: text not null
+cloud public.hosted_personal_accounts_backup  column reason: text
+cloud public.hosted_personal_accounts_backup  column recorded_at: timestamp with time zone not null default now()
+cloud public.hosted_personal_accounts_backup  column row: jsonb not null
+cloud public.hosted_personal_accounts_backup  column run: text not null
+cloud public.hosted_personal_accounts_backup  column target: text
+cloud public.hosted_personal_accounts_backup  constraint hosted_personal_accounts_backup_entry_check: CHECK ((entry = ANY (ARRAY['account'::text, 'user_link'::text, 'app_link'::text, 'webhook_source'::text, 'account_group'::text, 'connection_access'::text])))
+cloud public.hosted_personal_accounts_backup  constraint hosted_personal_accounts_backup_entry_not_null: NOT NULL entry
+cloud public.hosted_personal_accounts_backup  constraint hosted_personal_accounts_backup_id_not_null: NOT NULL id
+cloud public.hosted_personal_accounts_backup  constraint hosted_personal_accounts_backup_outcome_not_null: NOT NULL outcome
+cloud public.hosted_personal_accounts_backup  constraint hosted_personal_accounts_backup_pkey: PRIMARY KEY (id)
+cloud public.hosted_personal_accounts_backup  constraint hosted_personal_accounts_backup_recorded_at_not_null: NOT NULL recorded_at
+cloud public.hosted_personal_accounts_backup  constraint hosted_personal_accounts_backup_row_not_null: NOT NULL "row"
+cloud public.hosted_personal_accounts_backup  constraint hosted_personal_accounts_backup_run_not_null: NOT NULL run
+cloud public.hosted_personal_accounts_backup  index hosted_personal_accounts_backup_pkey: CREATE UNIQUE INDEX hosted_personal_accounts_backup_pkey ON public.hosted_personal_accounts_backup USING btree (id)
+cloud public.hosted_personal_accounts_backup  index hosted_personal_accounts_backup_run: CREATE INDEX hosted_personal_accounts_backup_run ON public.hosted_personal_accounts_backup USING btree (run, entry)
+cloud public.hosted_personal_accounts_backup  table
+cloud public.hosted_provisioning  column attempts: integer not null default 0
+cloud public.hosted_provisioning  column available_at: timestamp with time zone not null default now()
+cloud public.hosted_provisioning  column id: text not null default (gen_random_uuid())::text
+cloud public.hosted_provisioning  column kind: text not null
+cloud public.hosted_provisioning  column organization_id: text
+cloud public.hosted_provisioning  column status: text not null default 'queued'::text
+cloud public.hosted_provisioning  column updated_at: timestamp with time zone not null default now()
+cloud public.hosted_provisioning  column user_id: text
+cloud public.hosted_provisioning  constraint hosted_provisioning_attempts_not_null: NOT NULL attempts
+cloud public.hosted_provisioning  constraint hosted_provisioning_available_at_not_null: NOT NULL available_at
+cloud public.hosted_provisioning  constraint hosted_provisioning_id_not_null: NOT NULL id
+cloud public.hosted_provisioning  constraint hosted_provisioning_kind: CHECK ((kind = ANY (ARRAY['user'::text, 'team'::text, 'member'::text, 'billing'::text, 'domain'::text])))
+cloud public.hosted_provisioning  constraint hosted_provisioning_kind_not_null: NOT NULL kind
+cloud public.hosted_provisioning  constraint hosted_provisioning_organization_id_fkey: FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE CASCADE
+cloud public.hosted_provisioning  constraint hosted_provisioning_pkey: PRIMARY KEY (id)
+cloud public.hosted_provisioning  constraint hosted_provisioning_status_check: CHECK ((status = ANY (ARRAY['queued'::text, 'running'::text, 'succeeded'::text, 'failed'::text])))
+cloud public.hosted_provisioning  constraint hosted_provisioning_status_not_null: NOT NULL status
+cloud public.hosted_provisioning  constraint hosted_provisioning_subject: CHECK ((((kind = 'user'::text) AND (user_id IS NOT NULL) AND (organization_id IS NULL)) OR ((kind = 'member'::text) AND (user_id IS NOT NULL) AND (organization_id IS NOT NULL)) OR ((kind = ANY (ARRAY['team'::text, 'billing'::text, 'domain'::text])) AND (organization_id IS NOT NULL) AND (user_id IS NULL))))
+cloud public.hosted_provisioning  constraint hosted_provisioning_updated_at_not_null: NOT NULL updated_at
+cloud public.hosted_provisioning  constraint hosted_provisioning_user_id_fkey: FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.hosted_provisioning  index hosted_provisioning_member: CREATE INDEX hosted_provisioning_member ON public.hosted_provisioning USING btree (organization_id, user_id, updated_at DESC) WHERE (kind = 'member'::text)
+cloud public.hosted_provisioning  index hosted_provisioning_pending: CREATE INDEX hosted_provisioning_pending ON public.hosted_provisioning USING btree (available_at) WHERE (status = ANY (ARRAY['queued'::text, 'running'::text]))
+cloud public.hosted_provisioning  index hosted_provisioning_pkey: CREATE UNIQUE INDEX hosted_provisioning_pkey ON public.hosted_provisioning USING btree (id)
+cloud public.hosted_provisioning  table
+cloud public.hosted_tool_call_accounts  column account_id: text not null
+cloud public.hosted_tool_call_accounts  column account_name: text not null
+cloud public.hosted_tool_call_accounts  column call_id: text not null
+cloud public.hosted_tool_call_accounts  column owner_id: text
+cloud public.hosted_tool_call_accounts  column shared: boolean not null
+cloud public.hosted_tool_call_accounts  constraint hosted_tool_call_accounts_account_id_not_null: NOT NULL account_id
+cloud public.hosted_tool_call_accounts  constraint hosted_tool_call_accounts_account_name_not_null: NOT NULL account_name
+cloud public.hosted_tool_call_accounts  constraint hosted_tool_call_accounts_call_id_fkey: FOREIGN KEY (call_id) REFERENCES hosted_tool_calls(id) ON DELETE CASCADE
+cloud public.hosted_tool_call_accounts  constraint hosted_tool_call_accounts_call_id_not_null: NOT NULL call_id
+cloud public.hosted_tool_call_accounts  constraint hosted_tool_call_accounts_check: CHECK ((shared = (owner_id IS NULL)))
+cloud public.hosted_tool_call_accounts  constraint hosted_tool_call_accounts_pkey: PRIMARY KEY (call_id, account_id)
+cloud public.hosted_tool_call_accounts  constraint hosted_tool_call_accounts_shared_not_null: NOT NULL shared
+cloud public.hosted_tool_call_accounts  index hosted_tool_call_accounts_pkey: CREATE UNIQUE INDEX hosted_tool_call_accounts_pkey ON public.hosted_tool_call_accounts USING btree (call_id, account_id)
+cloud public.hosted_tool_call_accounts  table
+cloud public.hosted_tool_calls  column app_id: text not null
+cloud public.hosted_tool_calls  column app_name: text not null
+cloud public.hosted_tool_calls  column approval_expires_at: timestamp with time zone
+cloud public.hosted_tool_calls  column approval_id: text
+cloud public.hosted_tool_calls  column connection_id: text
+cloud public.hosted_tool_calls  column connection_name: text
+cloud public.hosted_tool_calls  column decided_at: timestamp with time zone
+cloud public.hosted_tool_calls  column decided_by: text
+cloud public.hosted_tool_calls  column decided_by_name: text
+cloud public.hosted_tool_calls  column duration_ms: integer
+cloud public.hosted_tool_calls  column error_type: text
+cloud public.hosted_tool_calls  column id: text not null
+cloud public.hosted_tool_calls  column kind: text
+cloud public.hosted_tool_calls  column organization_id: text not null
+cloud public.hosted_tool_calls  column run_id: text
+cloud public.hosted_tool_calls  column session_id: text
+cloud public.hosted_tool_calls  column source: text not null
+cloud public.hosted_tool_calls  column source_id: text
+cloud public.hosted_tool_calls  column source_name: text
+cloud public.hosted_tool_calls  column started_at: timestamp with time zone not null
+cloud public.hosted_tool_calls  column status: text not null
+cloud public.hosted_tool_calls  column status_code: integer
+cloud public.hosted_tool_calls  column tool: text
+cloud public.hosted_tool_calls  column trace_id: text
+cloud public.hosted_tool_calls  column user_id: text
+cloud public.hosted_tool_calls  column user_name: text
+cloud public.hosted_tool_calls  column version_id: text
+cloud public.hosted_tool_calls  constraint hosted_tool_calls_app_id_not_null: NOT NULL app_id
+cloud public.hosted_tool_calls  constraint hosted_tool_calls_app_name_not_null: NOT NULL app_name
+cloud public.hosted_tool_calls  constraint hosted_tool_calls_check: CHECK (((approval_id IS NULL) = (approval_expires_at IS NULL)))
+cloud public.hosted_tool_calls  constraint hosted_tool_calls_decided_by_fkey: FOREIGN KEY (decided_by) REFERENCES "user"(id) ON DELETE SET NULL
+cloud public.hosted_tool_calls  constraint hosted_tool_calls_id_not_null: NOT NULL id
+cloud public.hosted_tool_calls  constraint hosted_tool_calls_kind_check: CHECK ((kind = ANY (ARRAY['query'::text, 'mutation'::text])))
+cloud public.hosted_tool_calls  constraint hosted_tool_calls_organization_id_fkey: FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE CASCADE
+cloud public.hosted_tool_calls  constraint hosted_tool_calls_organization_id_not_null: NOT NULL organization_id
+cloud public.hosted_tool_calls  constraint hosted_tool_calls_pkey: PRIMARY KEY (id)
+cloud public.hosted_tool_calls  constraint hosted_tool_calls_source_check: CHECK ((source = ANY (ARRAY['agent'::text, 'api-key'::text, 'dashboard'::text, 'schedule'::text, 'webhook'::text, 'workflow'::text])))
+cloud public.hosted_tool_calls  constraint hosted_tool_calls_source_not_null: NOT NULL source
+cloud public.hosted_tool_calls  constraint hosted_tool_calls_started_at_not_null: NOT NULL started_at
+cloud public.hosted_tool_calls  constraint hosted_tool_calls_status_check: CHECK ((status = ANY (ARRAY['awaiting-approval'::text, 'succeeded'::text, 'failed'::text, 'denied'::text, 'expired'::text])))
+cloud public.hosted_tool_calls  constraint hosted_tool_calls_status_not_null: NOT NULL status
+cloud public.hosted_tool_calls  constraint hosted_tool_calls_user_id_fkey: FOREIGN KEY (user_id) REFERENCES "user"(id) ON DELETE SET NULL
+cloud public.hosted_tool_calls  index hosted_tool_calls_approval: CREATE INDEX hosted_tool_calls_approval ON public.hosted_tool_calls USING btree (organization_id, approval_id) WHERE (approval_id IS NOT NULL)
+cloud public.hosted_tool_calls  index hosted_tool_calls_awaiting: CREATE INDEX hosted_tool_calls_awaiting ON public.hosted_tool_calls USING btree (approval_expires_at) WHERE (status = 'awaiting-approval'::text)
+cloud public.hosted_tool_calls  index hosted_tool_calls_connection_started: CREATE INDEX hosted_tool_calls_connection_started ON public.hosted_tool_calls USING btree (organization_id, connection_id, started_at DESC) WHERE (connection_id IS NOT NULL)
+cloud public.hosted_tool_calls  index hosted_tool_calls_decided_by: CREATE INDEX hosted_tool_calls_decided_by ON public.hosted_tool_calls USING btree (decided_by) WHERE (decided_by IS NOT NULL)
+cloud public.hosted_tool_calls  index hosted_tool_calls_organization_started: CREATE INDEX hosted_tool_calls_organization_started ON public.hosted_tool_calls USING btree (organization_id, started_at DESC)
+cloud public.hosted_tool_calls  index hosted_tool_calls_pkey: CREATE UNIQUE INDEX hosted_tool_calls_pkey ON public.hosted_tool_calls USING btree (id)
+cloud public.hosted_tool_calls  index hosted_tool_calls_run: CREATE INDEX hosted_tool_calls_run ON public.hosted_tool_calls USING btree (organization_id, run_id) WHERE (run_id IS NOT NULL)
+cloud public.hosted_tool_calls  index hosted_tool_calls_session_started: CREATE INDEX hosted_tool_calls_session_started ON public.hosted_tool_calls USING btree (organization_id, session_id, started_at DESC) WHERE (session_id IS NOT NULL)
+cloud public.hosted_tool_calls  index hosted_tool_calls_source_started: CREATE INDEX hosted_tool_calls_source_started ON public.hosted_tool_calls USING btree (organization_id, source_id, started_at DESC) WHERE (source_id IS NOT NULL)
+cloud public.hosted_tool_calls  index hosted_tool_calls_started: CREATE INDEX hosted_tool_calls_started ON public.hosted_tool_calls USING btree (started_at)
+cloud public.hosted_tool_calls  index hosted_tool_calls_tool_started: CREATE INDEX hosted_tool_calls_tool_started ON public.hosted_tool_calls USING btree (organization_id, app_id, tool, started_at DESC)
+cloud public.hosted_tool_calls  index hosted_tool_calls_user_started: CREATE INDEX hosted_tool_calls_user_started ON public.hosted_tool_calls USING btree (user_id, started_at DESC) WHERE (user_id IS NOT NULL)
+cloud public.hosted_tool_calls  table
+cloud public.invitation  column createdAt: timestamp with time zone not null default CURRENT_TIMESTAMP
+cloud public.invitation  column email: text not null
+cloud public.invitation  column expiresAt: timestamp with time zone not null
+cloud public.invitation  column id: text not null
+cloud public.invitation  column inviterId: text not null
+cloud public.invitation  column organizationId: text not null
+cloud public.invitation  column role: text
+cloud public.invitation  column status: text not null
+cloud public.invitation  constraint invitation_createdAt_not_null: NOT NULL "createdAt"
+cloud public.invitation  constraint invitation_email_not_null: NOT NULL email
+cloud public.invitation  constraint invitation_expiresAt_not_null: NOT NULL "expiresAt"
+cloud public.invitation  constraint invitation_id_not_null: NOT NULL id
+cloud public.invitation  constraint invitation_inviterId_fkey: FOREIGN KEY ("inviterId") REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.invitation  constraint invitation_inviterId_not_null: NOT NULL "inviterId"
+cloud public.invitation  constraint invitation_organizationId_fkey: FOREIGN KEY ("organizationId") REFERENCES organization(id) ON DELETE CASCADE
+cloud public.invitation  constraint invitation_organizationId_not_null: NOT NULL "organizationId"
+cloud public.invitation  constraint invitation_pkey: PRIMARY KEY (id)
+cloud public.invitation  constraint invitation_status_not_null: NOT NULL status
+cloud public.invitation  index invitation_email_idx: CREATE INDEX invitation_email_idx ON public.invitation USING btree (email)
+cloud public.invitation  index invitation_organizationId_idx: CREATE INDEX "invitation_organizationId_idx" ON public.invitation USING btree ("organizationId")
+cloud public.invitation  index invitation_pkey: CREATE UNIQUE INDEX invitation_pkey ON public.invitation USING btree (id)
+cloud public.invitation  table
+cloud public.mcpConnection  column createdAt: timestamp with time zone not null
+cloud public.mcpConnection  column id: text not null
+cloud public.mcpConnection  column name: text not null
+cloud public.mcpConnection  column policy: text not null
+cloud public.mcpConnection  column resource: text not null
+cloud public.mcpConnection  column revoked: boolean not null
+cloud public.mcpConnection  column updatedAt: timestamp with time zone not null
+cloud public.mcpConnection  column userId: text not null
+cloud public.mcpConnection  constraint mcpConnection_createdAt_not_null: NOT NULL "createdAt"
+cloud public.mcpConnection  constraint mcpConnection_id_not_null: NOT NULL id
+cloud public.mcpConnection  constraint mcpConnection_name_not_null: NOT NULL name
+cloud public.mcpConnection  constraint mcpConnection_pkey: PRIMARY KEY (id)
+cloud public.mcpConnection  constraint mcpConnection_policy_not_null: NOT NULL policy
+cloud public.mcpConnection  constraint mcpConnection_resource_not_null: NOT NULL resource
+cloud public.mcpConnection  constraint mcpConnection_revoked_not_null: NOT NULL revoked
+cloud public.mcpConnection  constraint mcpConnection_updatedAt_not_null: NOT NULL "updatedAt"
+cloud public.mcpConnection  constraint mcpConnection_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.mcpConnection  constraint mcpConnection_userId_not_null: NOT NULL "userId"
+cloud public.mcpConnection  index mcpConnection_pkey: CREATE UNIQUE INDEX "mcpConnection_pkey" ON public."mcpConnection" USING btree (id)
+cloud public.mcpConnection  table
+cloud public.mcpGrant  column clientId: text not null
+cloud public.mcpGrant  column connection: text
+cloud public.mcpGrant  column id: text not null
+cloud public.mcpGrant  column mode: text
+cloud public.mcpGrant  column policy: text not null
+cloud public.mcpGrant  column resource: text not null
+cloud public.mcpGrant  column revoked: boolean not null
+cloud public.mcpGrant  column userId: text not null
+cloud public.mcpGrant  constraint mcpGrant_clientId_not_null: NOT NULL "clientId"
+cloud public.mcpGrant  constraint mcpGrant_id_not_null: NOT NULL id
+cloud public.mcpGrant  constraint mcpGrant_pkey: PRIMARY KEY (id)
+cloud public.mcpGrant  constraint mcpGrant_policy_not_null: NOT NULL policy
+cloud public.mcpGrant  constraint mcpGrant_resource_not_null: NOT NULL resource
+cloud public.mcpGrant  constraint mcpGrant_revoked_not_null: NOT NULL revoked
+cloud public.mcpGrant  constraint mcpGrant_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.mcpGrant  constraint mcpGrant_userId_not_null: NOT NULL "userId"
+cloud public.mcpGrant  index mcpGrant_pkey: CREATE UNIQUE INDEX "mcpGrant_pkey" ON public."mcpGrant" USING btree (id)
+cloud public.mcpGrant  table
+cloud public.member  column createdAt: timestamp with time zone not null
+cloud public.member  column id: text not null
+cloud public.member  column organizationId: text not null
+cloud public.member  column role: text not null
+cloud public.member  column userId: text not null
+cloud public.member  constraint member_createdAt_not_null: NOT NULL "createdAt"
+cloud public.member  constraint member_id_not_null: NOT NULL id
+cloud public.member  constraint member_organizationId_fkey: FOREIGN KEY ("organizationId") REFERENCES organization(id) ON DELETE CASCADE
+cloud public.member  constraint member_organizationId_not_null: NOT NULL "organizationId"
+cloud public.member  constraint member_pkey: PRIMARY KEY (id)
+cloud public.member  constraint member_role_not_null: NOT NULL role
+cloud public.member  constraint member_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.member  constraint member_userId_not_null: NOT NULL "userId"
+cloud public.member  index member_organizationId_idx: CREATE INDEX "member_organizationId_idx" ON public.member USING btree ("organizationId")
+cloud public.member  index member_pkey: CREATE UNIQUE INDEX member_pkey ON public.member USING btree (id)
+cloud public.member  index member_userId_idx: CREATE INDEX "member_userId_idx" ON public.member USING btree ("userId")
+cloud public.member  table
+cloud public.oauthAccessToken  column authorizationCodeId: text
+cloud public.oauthAccessToken  column clientId: text not null
+cloud public.oauthAccessToken  column confirmation: jsonb
+cloud public.oauthAccessToken  column createdAt: timestamp with time zone not null
+cloud public.oauthAccessToken  column expiresAt: timestamp with time zone not null
+cloud public.oauthAccessToken  column id: text not null
+cloud public.oauthAccessToken  column referenceId: text
+cloud public.oauthAccessToken  column refreshId: text
+cloud public.oauthAccessToken  column requestedUserInfoClaims: jsonb
+cloud public.oauthAccessToken  column resources: jsonb
+cloud public.oauthAccessToken  column revoked: timestamp with time zone
+cloud public.oauthAccessToken  column scopes: jsonb not null
+cloud public.oauthAccessToken  column sessionId: text
+cloud public.oauthAccessToken  column token: text not null
+cloud public.oauthAccessToken  column userId: text
+cloud public.oauthAccessToken  constraint oauthAccessToken_clientId_fkey: FOREIGN KEY ("clientId") REFERENCES "oauthClient"("clientId") ON DELETE CASCADE
+cloud public.oauthAccessToken  constraint oauthAccessToken_clientId_not_null: NOT NULL "clientId"
+cloud public.oauthAccessToken  constraint oauthAccessToken_createdAt_not_null: NOT NULL "createdAt"
+cloud public.oauthAccessToken  constraint oauthAccessToken_expiresAt_not_null: NOT NULL "expiresAt"
+cloud public.oauthAccessToken  constraint oauthAccessToken_id_not_null: NOT NULL id
+cloud public.oauthAccessToken  constraint oauthAccessToken_pkey: PRIMARY KEY (id)
+cloud public.oauthAccessToken  constraint oauthAccessToken_refreshId_fkey: FOREIGN KEY ("refreshId") REFERENCES "oauthRefreshToken"(id) ON DELETE CASCADE
+cloud public.oauthAccessToken  constraint oauthAccessToken_scopes_not_null: NOT NULL scopes
+cloud public.oauthAccessToken  constraint oauthAccessToken_sessionId_fkey: FOREIGN KEY ("sessionId") REFERENCES session(id) ON DELETE SET NULL
+cloud public.oauthAccessToken  constraint oauthAccessToken_token_key: UNIQUE (token)
+cloud public.oauthAccessToken  constraint oauthAccessToken_token_not_null: NOT NULL token
+cloud public.oauthAccessToken  constraint oauthAccessToken_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.oauthAccessToken  index oauthAccessToken_authorizationCodeId_idx: CREATE INDEX "oauthAccessToken_authorizationCodeId_idx" ON public."oauthAccessToken" USING btree ("authorizationCodeId")
+cloud public.oauthAccessToken  index oauthAccessToken_clientId_idx: CREATE INDEX "oauthAccessToken_clientId_idx" ON public."oauthAccessToken" USING btree ("clientId")
+cloud public.oauthAccessToken  index oauthAccessToken_pkey: CREATE UNIQUE INDEX "oauthAccessToken_pkey" ON public."oauthAccessToken" USING btree (id)
+cloud public.oauthAccessToken  index oauthAccessToken_referenceId_createdAt_idx: CREATE INDEX "oauthAccessToken_referenceId_createdAt_idx" ON public."oauthAccessToken" USING btree ("referenceId", "createdAt")
+cloud public.oauthAccessToken  index oauthAccessToken_referenceId_expiresAt_idx: CREATE INDEX "oauthAccessToken_referenceId_expiresAt_idx" ON public."oauthAccessToken" USING btree ("referenceId", "expiresAt")
+cloud public.oauthAccessToken  index oauthAccessToken_refreshId_idx: CREATE INDEX "oauthAccessToken_refreshId_idx" ON public."oauthAccessToken" USING btree ("refreshId")
+cloud public.oauthAccessToken  index oauthAccessToken_sessionId_idx: CREATE INDEX "oauthAccessToken_sessionId_idx" ON public."oauthAccessToken" USING btree ("sessionId")
+cloud public.oauthAccessToken  index oauthAccessToken_token_key: CREATE UNIQUE INDEX "oauthAccessToken_token_key" ON public."oauthAccessToken" USING btree (token)
+cloud public.oauthAccessToken  index oauthAccessToken_userId_idx: CREATE INDEX "oauthAccessToken_userId_idx" ON public."oauthAccessToken" USING btree ("userId")
+cloud public.oauthAccessToken  table
+cloud public.oauthClient  column applicationType: text
+cloud public.oauthClient  column backchannelLogoutSessionRequired: boolean
+cloud public.oauthClient  column backchannelLogoutUri: text
+cloud public.oauthClient  column clientCredentialsScopes: jsonb
+cloud public.oauthClient  column clientDiscoveryId: text
+cloud public.oauthClient  column clientId: text not null
+cloud public.oauthClient  column clientSecret: text
+cloud public.oauthClient  column contacts: jsonb
+cloud public.oauthClient  column createdAt: timestamp with time zone
+cloud public.oauthClient  column disabled: boolean
+cloud public.oauthClient  column dpopBoundAccessTokens: boolean
+cloud public.oauthClient  column enableEndSession: boolean
+cloud public.oauthClient  column grantTypes: jsonb
+cloud public.oauthClient  column icon: text
+cloud public.oauthClient  column id: text not null
+cloud public.oauthClient  column jwks: text
+cloud public.oauthClient  column jwksUri: text
+cloud public.oauthClient  column metadata: jsonb
+cloud public.oauthClient  column name: text
+cloud public.oauthClient  column policy: text
+cloud public.oauthClient  column postLogoutRedirectUris: jsonb
+cloud public.oauthClient  column redirectUris: jsonb not null
+cloud public.oauthClient  column referenceId: text
+cloud public.oauthClient  column requirePKCE: boolean
+cloud public.oauthClient  column responseTypes: jsonb
+cloud public.oauthClient  column scopes: jsonb
+cloud public.oauthClient  column skipConsent: boolean
+cloud public.oauthClient  column softwareId: text
+cloud public.oauthClient  column softwareStatement: text
+cloud public.oauthClient  column softwareVersion: text
+cloud public.oauthClient  column subjectType: text
+cloud public.oauthClient  column tokenEndpointAuthMethod: text
+cloud public.oauthClient  column tos: text
+cloud public.oauthClient  column updatedAt: timestamp with time zone
+cloud public.oauthClient  column uri: text
+cloud public.oauthClient  column userId: text
+cloud public.oauthClient  constraint oauthClient_clientId_key: UNIQUE ("clientId")
+cloud public.oauthClient  constraint oauthClient_clientId_not_null: NOT NULL "clientId"
+cloud public.oauthClient  constraint oauthClient_id_not_null: NOT NULL id
+cloud public.oauthClient  constraint oauthClient_pkey: PRIMARY KEY (id)
+cloud public.oauthClient  constraint oauthClient_redirectUris_not_null: NOT NULL "redirectUris"
+cloud public.oauthClient  constraint oauthClient_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.oauthClient  index oauthClient_clientId_key: CREATE UNIQUE INDEX "oauthClient_clientId_key" ON public."oauthClient" USING btree ("clientId")
+cloud public.oauthClient  index oauthClient_pkey: CREATE UNIQUE INDEX "oauthClient_pkey" ON public."oauthClient" USING btree (id)
+cloud public.oauthClient  index oauthClient_userId_idx: CREATE INDEX "oauthClient_userId_idx" ON public."oauthClient" USING btree ("userId")
+cloud public.oauthClient  table
+cloud public.oauthClientAssertion  column expiresAt: timestamp with time zone not null
+cloud public.oauthClientAssertion  column id: text not null
+cloud public.oauthClientAssertion  constraint oauthClientAssertion_expiresAt_not_null: NOT NULL "expiresAt"
+cloud public.oauthClientAssertion  constraint oauthClientAssertion_id_not_null: NOT NULL id
+cloud public.oauthClientAssertion  constraint oauthClientAssertion_pkey: PRIMARY KEY (id)
+cloud public.oauthClientAssertion  index oauthClientAssertion_pkey: CREATE UNIQUE INDEX "oauthClientAssertion_pkey" ON public."oauthClientAssertion" USING btree (id)
+cloud public.oauthClientAssertion  table
+cloud public.oauthClientResource  column clientId: text not null
+cloud public.oauthClientResource  column createdAt: timestamp with time zone
+cloud public.oauthClientResource  column id: text not null
+cloud public.oauthClientResource  column metadata: jsonb
+cloud public.oauthClientResource  column resourceId: text not null
+cloud public.oauthClientResource  constraint oauthClientResource_clientId_fkey: FOREIGN KEY ("clientId") REFERENCES "oauthClient"("clientId") ON DELETE CASCADE
+cloud public.oauthClientResource  constraint oauthClientResource_clientId_not_null: NOT NULL "clientId"
+cloud public.oauthClientResource  constraint oauthClientResource_id_not_null: NOT NULL id
+cloud public.oauthClientResource  constraint oauthClientResource_pkey: PRIMARY KEY (id)
+cloud public.oauthClientResource  constraint oauthClientResource_resourceId_fkey: FOREIGN KEY ("resourceId") REFERENCES "oauthResource"(identifier) ON DELETE CASCADE
+cloud public.oauthClientResource  constraint oauthClientResource_resourceId_not_null: NOT NULL "resourceId"
+cloud public.oauthClientResource  index oauthClientResource_clientId_idx: CREATE INDEX "oauthClientResource_clientId_idx" ON public."oauthClientResource" USING btree ("clientId")
+cloud public.oauthClientResource  index oauthClientResource_clientId_resourceId_uidx: CREATE UNIQUE INDEX "oauthClientResource_clientId_resourceId_uidx" ON public."oauthClientResource" USING btree ("clientId", "resourceId")
+cloud public.oauthClientResource  index oauthClientResource_pkey: CREATE UNIQUE INDEX "oauthClientResource_pkey" ON public."oauthClientResource" USING btree (id)
+cloud public.oauthClientResource  index oauthClientResource_resourceId_idx: CREATE INDEX "oauthClientResource_resourceId_idx" ON public."oauthClientResource" USING btree ("resourceId")
+cloud public.oauthClientResource  table
+cloud public.oauthConsent  column clientId: text not null
+cloud public.oauthConsent  column createdAt: timestamp with time zone not null
+cloud public.oauthConsent  column id: text not null
+cloud public.oauthConsent  column referenceId: text
+cloud public.oauthConsent  column requestedUserInfoClaims: jsonb
+cloud public.oauthConsent  column resources: jsonb
+cloud public.oauthConsent  column scopes: jsonb not null
+cloud public.oauthConsent  column updatedAt: timestamp with time zone not null
+cloud public.oauthConsent  column userId: text
+cloud public.oauthConsent  constraint oauthConsent_clientId_fkey: FOREIGN KEY ("clientId") REFERENCES "oauthClient"("clientId") ON DELETE CASCADE
+cloud public.oauthConsent  constraint oauthConsent_clientId_not_null: NOT NULL "clientId"
+cloud public.oauthConsent  constraint oauthConsent_createdAt_not_null: NOT NULL "createdAt"
+cloud public.oauthConsent  constraint oauthConsent_id_not_null: NOT NULL id
+cloud public.oauthConsent  constraint oauthConsent_pkey: PRIMARY KEY (id)
+cloud public.oauthConsent  constraint oauthConsent_scopes_not_null: NOT NULL scopes
+cloud public.oauthConsent  constraint oauthConsent_updatedAt_not_null: NOT NULL "updatedAt"
+cloud public.oauthConsent  constraint oauthConsent_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.oauthConsent  index oauthConsent_clientId_idx: CREATE INDEX "oauthConsent_clientId_idx" ON public."oauthConsent" USING btree ("clientId")
+cloud public.oauthConsent  index oauthConsent_pkey: CREATE UNIQUE INDEX "oauthConsent_pkey" ON public."oauthConsent" USING btree (id)
+cloud public.oauthConsent  index oauthConsent_referenceId_idx: CREATE INDEX "oauthConsent_referenceId_idx" ON public."oauthConsent" USING btree ("referenceId")
+cloud public.oauthConsent  index oauthConsent_userId_idx: CREATE INDEX "oauthConsent_userId_idx" ON public."oauthConsent" USING btree ("userId")
+cloud public.oauthConsent  table
+cloud public.oauthRefreshToken  column authTime: timestamp with time zone
+cloud public.oauthRefreshToken  column authorizationCodeId: text
+cloud public.oauthRefreshToken  column clientId: text not null
+cloud public.oauthRefreshToken  column confirmation: jsonb
+cloud public.oauthRefreshToken  column createdAt: timestamp with time zone not null
+cloud public.oauthRefreshToken  column expiresAt: timestamp with time zone not null
+cloud public.oauthRefreshToken  column id: text not null
+cloud public.oauthRefreshToken  column referenceId: text
+cloud public.oauthRefreshToken  column requestedUserInfoClaims: jsonb
+cloud public.oauthRefreshToken  column resources: jsonb
+cloud public.oauthRefreshToken  column revoked: timestamp with time zone
+cloud public.oauthRefreshToken  column rotatedAt: timestamp with time zone
+cloud public.oauthRefreshToken  column rotationReplayExpiresAt: timestamp with time zone
+cloud public.oauthRefreshToken  column rotationReplayResponse: text
+cloud public.oauthRefreshToken  column scopes: jsonb not null
+cloud public.oauthRefreshToken  column sessionId: text
+cloud public.oauthRefreshToken  column token: text not null
+cloud public.oauthRefreshToken  column userId: text not null
+cloud public.oauthRefreshToken  constraint oauthRefreshToken_clientId_fkey: FOREIGN KEY ("clientId") REFERENCES "oauthClient"("clientId") ON DELETE CASCADE
+cloud public.oauthRefreshToken  constraint oauthRefreshToken_clientId_not_null: NOT NULL "clientId"
+cloud public.oauthRefreshToken  constraint oauthRefreshToken_createdAt_not_null: NOT NULL "createdAt"
+cloud public.oauthRefreshToken  constraint oauthRefreshToken_expiresAt_not_null: NOT NULL "expiresAt"
+cloud public.oauthRefreshToken  constraint oauthRefreshToken_id_not_null: NOT NULL id
+cloud public.oauthRefreshToken  constraint oauthRefreshToken_pkey: PRIMARY KEY (id)
+cloud public.oauthRefreshToken  constraint oauthRefreshToken_scopes_not_null: NOT NULL scopes
+cloud public.oauthRefreshToken  constraint oauthRefreshToken_sessionId_fkey: FOREIGN KEY ("sessionId") REFERENCES session(id) ON DELETE SET NULL
+cloud public.oauthRefreshToken  constraint oauthRefreshToken_token_key: UNIQUE (token)
+cloud public.oauthRefreshToken  constraint oauthRefreshToken_token_not_null: NOT NULL token
+cloud public.oauthRefreshToken  constraint oauthRefreshToken_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.oauthRefreshToken  constraint oauthRefreshToken_userId_not_null: NOT NULL "userId"
+cloud public.oauthRefreshToken  index oauthRefreshToken_authorizationCodeId_idx: CREATE INDEX "oauthRefreshToken_authorizationCodeId_idx" ON public."oauthRefreshToken" USING btree ("authorizationCodeId")
+cloud public.oauthRefreshToken  index oauthRefreshToken_clientId_idx: CREATE INDEX "oauthRefreshToken_clientId_idx" ON public."oauthRefreshToken" USING btree ("clientId")
+cloud public.oauthRefreshToken  index oauthRefreshToken_pkey: CREATE UNIQUE INDEX "oauthRefreshToken_pkey" ON public."oauthRefreshToken" USING btree (id)
+cloud public.oauthRefreshToken  index oauthRefreshToken_referenceId_createdAt_idx: CREATE INDEX "oauthRefreshToken_referenceId_createdAt_idx" ON public."oauthRefreshToken" USING btree ("referenceId", "createdAt")
+cloud public.oauthRefreshToken  index oauthRefreshToken_referenceId_live_idx: CREATE INDEX "oauthRefreshToken_referenceId_live_idx" ON public."oauthRefreshToken" USING btree ("referenceId", "expiresAt") WHERE (revoked IS NULL)
+cloud public.oauthRefreshToken  index oauthRefreshToken_sessionId_idx: CREATE INDEX "oauthRefreshToken_sessionId_idx" ON public."oauthRefreshToken" USING btree ("sessionId")
+cloud public.oauthRefreshToken  index oauthRefreshToken_token_key: CREATE UNIQUE INDEX "oauthRefreshToken_token_key" ON public."oauthRefreshToken" USING btree (token)
+cloud public.oauthRefreshToken  index oauthRefreshToken_userId_idx: CREATE INDEX "oauthRefreshToken_userId_idx" ON public."oauthRefreshToken" USING btree ("userId")
+cloud public.oauthRefreshToken  table
+cloud public.oauthResource  column accessTokenTtl: integer
+cloud public.oauthResource  column allowedScopes: jsonb
+cloud public.oauthResource  column createdAt: timestamp with time zone
+cloud public.oauthResource  column customClaims: jsonb
+cloud public.oauthResource  column disabled: boolean
+cloud public.oauthResource  column dpopBoundAccessTokensRequired: boolean
+cloud public.oauthResource  column id: text not null
+cloud public.oauthResource  column identifier: text not null
+cloud public.oauthResource  column metadata: jsonb
+cloud public.oauthResource  column name: text not null
+cloud public.oauthResource  column policyVersion: integer
+cloud public.oauthResource  column refreshTokenTtl: integer
+cloud public.oauthResource  column signingAlgorithm: text
+cloud public.oauthResource  column signingKeyId: text
+cloud public.oauthResource  column updatedAt: timestamp with time zone
+cloud public.oauthResource  constraint oauthResource_id_not_null: NOT NULL id
+cloud public.oauthResource  constraint oauthResource_identifier_key: UNIQUE (identifier)
+cloud public.oauthResource  constraint oauthResource_identifier_not_null: NOT NULL identifier
+cloud public.oauthResource  constraint oauthResource_name_not_null: NOT NULL name
+cloud public.oauthResource  constraint oauthResource_pkey: PRIMARY KEY (id)
+cloud public.oauthResource  index oauthResource_identifier_key: CREATE UNIQUE INDEX "oauthResource_identifier_key" ON public."oauthResource" USING btree (identifier)
+cloud public.oauthResource  index oauthResource_pkey: CREATE UNIQUE INDEX "oauthResource_pkey" ON public."oauthResource" USING btree (id)
+cloud public.oauthResource  table
+cloud public.organization  column createdAt: timestamp with time zone not null
+cloud public.organization  column id: text not null
+cloud public.organization  column logo: text
+cloud public.organization  column metadata: text
+cloud public.organization  column name: text not null
+cloud public.organization  column slug: text not null
+cloud public.organization  constraint organization_createdAt_not_null: NOT NULL "createdAt"
+cloud public.organization  constraint organization_id_not_null: NOT NULL id
+cloud public.organization  constraint organization_name_not_null: NOT NULL name
+cloud public.organization  constraint organization_pkey: PRIMARY KEY (id)
+cloud public.organization  constraint organization_slug_key: UNIQUE (slug)
+cloud public.organization  constraint organization_slug_not_null: NOT NULL slug
+cloud public.organization  index organization_pkey: CREATE UNIQUE INDEX organization_pkey ON public.organization USING btree (id)
+cloud public.organization  index organization_slug_key: CREATE UNIQUE INDEX organization_slug_key ON public.organization USING btree (slug)
+cloud public.organization  table
+cloud public.passkey  column aaguid: text
+cloud public.passkey  column backedUp: boolean not null
+cloud public.passkey  column counter: integer not null
+cloud public.passkey  column createdAt: timestamp with time zone
+cloud public.passkey  column credentialID: text not null
+cloud public.passkey  column deviceType: text not null
+cloud public.passkey  column id: text not null
+cloud public.passkey  column name: text
+cloud public.passkey  column publicKey: text not null
+cloud public.passkey  column transports: text
+cloud public.passkey  column userId: text not null
+cloud public.passkey  constraint passkey_backedUp_not_null: NOT NULL "backedUp"
+cloud public.passkey  constraint passkey_counter_not_null: NOT NULL counter
+cloud public.passkey  constraint passkey_credentialID_not_null: NOT NULL "credentialID"
+cloud public.passkey  constraint passkey_deviceType_not_null: NOT NULL "deviceType"
+cloud public.passkey  constraint passkey_id_not_null: NOT NULL id
+cloud public.passkey  constraint passkey_pkey: PRIMARY KEY (id)
+cloud public.passkey  constraint passkey_publicKey_not_null: NOT NULL "publicKey"
+cloud public.passkey  constraint passkey_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.passkey  constraint passkey_userId_not_null: NOT NULL "userId"
+cloud public.passkey  index passkey_credentialID_idx: CREATE INDEX "passkey_credentialID_idx" ON public.passkey USING btree ("credentialID")
+cloud public.passkey  index passkey_pkey: CREATE UNIQUE INDEX passkey_pkey ON public.passkey USING btree (id)
+cloud public.passkey  index passkey_userId_idx: CREATE INDEX "passkey_userId_idx" ON public.passkey USING btree ("userId")
+cloud public.passkey  table
+cloud public.private_cloud_migrations  column created_at: timestamp with time zone not null default now()
+cloud public.private_cloud_migrations  column migration_id: integer not null
+cloud public.private_cloud_migrations  column name: text not null
+cloud public.private_cloud_migrations  constraint private_cloud_migrations_created_at_not_null: NOT NULL created_at
+cloud public.private_cloud_migrations  constraint private_cloud_migrations_migration_id_not_null: NOT NULL migration_id
+cloud public.private_cloud_migrations  constraint private_cloud_migrations_name_not_null: NOT NULL name
+cloud public.private_cloud_migrations  constraint private_cloud_migrations_pkey: PRIMARY KEY (migration_id)
+cloud public.private_cloud_migrations  index private_cloud_migrations_pkey: CREATE UNIQUE INDEX private_cloud_migrations_pkey ON public.private_cloud_migrations USING btree (migration_id)
+cloud public.private_cloud_migrations  table
+cloud public.private_executor_public_apps_settings  column key: character varying(255) not null
+cloud public.private_executor_public_apps_settings  column value: text not null
+cloud public.private_executor_public_apps_settings  constraint private_executor_public_apps_settings_key_not_null: NOT NULL key
+cloud public.private_executor_public_apps_settings  constraint private_executor_public_apps_settings_pkey: PRIMARY KEY (key)
+cloud public.private_executor_public_apps_settings  constraint private_executor_public_apps_settings_value_not_null: NOT NULL value
+cloud public.private_executor_public_apps_settings  index private_executor_public_apps_settings_pkey: CREATE UNIQUE INDEX private_executor_public_apps_settings_pkey ON public.private_executor_public_apps_settings USING btree (key)
+cloud public.private_executor_public_apps_settings  table
+cloud public.private_executor_settings  column key: character varying(255) not null
+cloud public.private_executor_settings  column value: text not null
+cloud public.private_executor_settings  constraint private_executor_settings_key_not_null: NOT NULL key
+cloud public.private_executor_settings  constraint private_executor_settings_pkey: PRIMARY KEY (key)
+cloud public.private_executor_settings  constraint private_executor_settings_value_not_null: NOT NULL value
+cloud public.private_executor_settings  index private_executor_settings_pkey: CREATE UNIQUE INDEX private_executor_settings_pkey ON public.private_executor_settings USING btree (key)
+cloud public.private_executor_settings  table
+cloud public.private_hosted_data_step_items  column item: text not null
+cloud public.private_hosted_data_step_items  column name: text not null
+cloud public.private_hosted_data_step_items  column outcome: text not null
+cloud public.private_hosted_data_step_items  column owner: text not null
+cloud public.private_hosted_data_step_items  column pass: integer not null
+cloud public.private_hosted_data_step_items  column run: text not null
+cloud public.private_hosted_data_step_items  constraint private_hosted_data_step_items_item_not_null: NOT NULL item
+cloud public.private_hosted_data_step_items  constraint private_hosted_data_step_items_name_not_null: NOT NULL name
+cloud public.private_hosted_data_step_items  constraint private_hosted_data_step_items_outcome_not_null: NOT NULL outcome
+cloud public.private_hosted_data_step_items  constraint private_hosted_data_step_items_owner_not_null: NOT NULL owner
+cloud public.private_hosted_data_step_items  constraint private_hosted_data_step_items_pass_not_null: NOT NULL pass
+cloud public.private_hosted_data_step_items  constraint private_hosted_data_step_items_pkey: PRIMARY KEY (name, run, item)
+cloud public.private_hosted_data_step_items  constraint private_hosted_data_step_items_run_not_null: NOT NULL run
+cloud public.private_hosted_data_step_items  index private_hosted_data_step_items_pkey: CREATE UNIQUE INDEX private_hosted_data_step_items_pkey ON public.private_hosted_data_step_items USING btree (name, run, item)
+cloud public.private_hosted_data_step_items  table
+cloud public.private_hosted_data_steps  column completed_at: timestamp with time zone
+cloud public.private_hosted_data_steps  column cursor: text
+cloud public.private_hosted_data_steps  column lease_until: timestamp with time zone
+cloud public.private_hosted_data_steps  column mode: text not null
+cloud public.private_hosted_data_steps  column name: text not null
+cloud public.private_hosted_data_steps  column pass: integer not null default 1
+cloud public.private_hosted_data_steps  column retry_at: timestamp with time zone
+cloud public.private_hosted_data_steps  column run: text not null
+cloud public.private_hosted_data_steps  column started_at: timestamp with time zone not null default now()
+cloud public.private_hosted_data_steps  constraint private_hosted_data_steps_mode_check: CHECK ((mode = ANY (ARRAY['report'::text, 'apply'::text])))
+cloud public.private_hosted_data_steps  constraint private_hosted_data_steps_mode_not_null: NOT NULL mode
+cloud public.private_hosted_data_steps  constraint private_hosted_data_steps_name_not_null: NOT NULL name
+cloud public.private_hosted_data_steps  constraint private_hosted_data_steps_pass_not_null: NOT NULL pass
+cloud public.private_hosted_data_steps  constraint private_hosted_data_steps_pkey: PRIMARY KEY (name, run)
+cloud public.private_hosted_data_steps  constraint private_hosted_data_steps_run_not_null: NOT NULL run
+cloud public.private_hosted_data_steps  constraint private_hosted_data_steps_started_at_not_null: NOT NULL started_at
+cloud public.private_hosted_data_steps  index private_hosted_data_steps_pkey: CREATE UNIQUE INDEX private_hosted_data_steps_pkey ON public.private_hosted_data_steps USING btree (name, run)
+cloud public.private_hosted_data_steps  table
+cloud public.private_hosted_migrations  column created_at: timestamp with time zone not null default now()
+cloud public.private_hosted_migrations  column migration_id: integer not null
+cloud public.private_hosted_migrations  column name: text not null
+cloud public.private_hosted_migrations  constraint private_hosted_migrations_created_at_not_null: NOT NULL created_at
+cloud public.private_hosted_migrations  constraint private_hosted_migrations_migration_id_not_null: NOT NULL migration_id
+cloud public.private_hosted_migrations  constraint private_hosted_migrations_name_not_null: NOT NULL name
+cloud public.private_hosted_migrations  constraint private_hosted_migrations_pkey: PRIMARY KEY (migration_id)
+cloud public.private_hosted_migrations  index private_hosted_migrations_pkey: CREATE UNIQUE INDEX private_hosted_migrations_pkey ON public.private_hosted_migrations USING btree (migration_id)
+cloud public.private_hosted_migrations  table
+cloud public.private_v1_captured_api_key  column apikey_id: text not null
+cloud public.private_v1_captured_api_key  column captured_at: timestamp with time zone not null default now()
+cloud public.private_v1_captured_api_key  column v1_org_id: text not null
+cloud public.private_v1_captured_api_key  column v1_owner: text not null
+cloud public.private_v1_captured_api_key  column v2_org_id: text not null
+cloud public.private_v1_captured_api_key  column v2_user_id: text not null
+cloud public.private_v1_captured_api_key  column workos_key_id: text not null
+cloud public.private_v1_captured_api_key  constraint private_v1_captured_api_key_apikey_id_not_null: NOT NULL apikey_id
+cloud public.private_v1_captured_api_key  constraint private_v1_captured_api_key_captured_at_not_null: NOT NULL captured_at
+cloud public.private_v1_captured_api_key  constraint private_v1_captured_api_key_pkey: PRIMARY KEY (workos_key_id)
+cloud public.private_v1_captured_api_key  constraint private_v1_captured_api_key_v1_org_id_not_null: NOT NULL v1_org_id
+cloud public.private_v1_captured_api_key  constraint private_v1_captured_api_key_v1_owner_not_null: NOT NULL v1_owner
+cloud public.private_v1_captured_api_key  constraint private_v1_captured_api_key_v2_org_id_not_null: NOT NULL v2_org_id
+cloud public.private_v1_captured_api_key  constraint private_v1_captured_api_key_v2_user_id_not_null: NOT NULL v2_user_id
+cloud public.private_v1_captured_api_key  constraint private_v1_captured_api_key_workos_key_id_not_null: NOT NULL workos_key_id
+cloud public.private_v1_captured_api_key  index private_v1_captured_api_key_pkey: CREATE UNIQUE INDEX private_v1_captured_api_key_pkey ON public.private_v1_captured_api_key USING btree (workos_key_id)
+cloud public.private_v1_captured_api_key  table
+cloud public.private_v1_import_allowed  column added_at: timestamp with time zone not null default now()
+cloud public.private_v1_import_allowed  column displace_v2_org_id: text
+cloud public.private_v1_import_allowed  column into_integrations: text[]
+cloud public.private_v1_import_allowed  column into_mode: text
+cloud public.private_v1_import_allowed  column into_v2_org_id: text
+cloud public.private_v1_import_allowed  column note: text
+cloud public.private_v1_import_allowed  column v1_org_id: text not null
+cloud public.private_v1_import_allowed  constraint private_v1_import_allowed_added_at_not_null: NOT NULL added_at
+cloud public.private_v1_import_allowed  constraint private_v1_import_allowed_pkey: PRIMARY KEY (v1_org_id)
+cloud public.private_v1_import_allowed  constraint private_v1_import_allowed_v1_org_id_not_null: NOT NULL v1_org_id
+cloud public.private_v1_import_allowed  index private_v1_import_allowed_pkey: CREATE UNIQUE INDEX private_v1_import_allowed_pkey ON public.private_v1_import_allowed USING btree (v1_org_id)
+cloud public.private_v1_import_allowed  table
+cloud public.private_v1_import_billing  column organization_id: text not null
+cloud public.private_v1_import_billing  column state: text not null
+cloud public.private_v1_import_billing  column stripe_subscription_id: text
+cloud public.private_v1_import_billing  column subscription: jsonb not null
+cloud public.private_v1_import_billing  column updated_at: timestamp with time zone not null default now()
+cloud public.private_v1_import_billing  column v1_org_id: text not null
+cloud public.private_v1_import_billing  constraint private_v1_import_billing_organization_id_fkey: FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE CASCADE
+cloud public.private_v1_import_billing  constraint private_v1_import_billing_organization_id_not_null: NOT NULL organization_id
+cloud public.private_v1_import_billing  constraint private_v1_import_billing_pkey: PRIMARY KEY (organization_id)
+cloud public.private_v1_import_billing  constraint private_v1_import_billing_state_check: CHECK ((state = ANY (ARRAY['held'::text, 'carried'::text, 'returned'::text])))
+cloud public.private_v1_import_billing  constraint private_v1_import_billing_state_not_null: NOT NULL state
+cloud public.private_v1_import_billing  constraint private_v1_import_billing_subscription_not_null: NOT NULL subscription
+cloud public.private_v1_import_billing  constraint private_v1_import_billing_updated_at_not_null: NOT NULL updated_at
+cloud public.private_v1_import_billing  constraint private_v1_import_billing_v1_org_id_key: UNIQUE (v1_org_id)
+cloud public.private_v1_import_billing  constraint private_v1_import_billing_v1_org_id_not_null: NOT NULL v1_org_id
+cloud public.private_v1_import_billing  index private_v1_import_billing_pkey: CREATE UNIQUE INDEX private_v1_import_billing_pkey ON public.private_v1_import_billing USING btree (organization_id)
+cloud public.private_v1_import_billing  index private_v1_import_billing_v1_org_id_key: CREATE UNIQUE INDEX private_v1_import_billing_v1_org_id_key ON public.private_v1_import_billing USING btree (v1_org_id)
+cloud public.private_v1_import_billing  table
+cloud public.private_v1_import_map  column reason: text
+cloud public.private_v1_import_map  column source_hash: text not null
+cloud public.private_v1_import_map  column status: text not null
+cloud public.private_v1_import_map  column updated_at: timestamp with time zone not null default now()
+cloud public.private_v1_import_map  column v1_id: text not null
+cloud public.private_v1_import_map  column v1_kind: text not null
+cloud public.private_v1_import_map  column v1_org_id: text not null
+cloud public.private_v1_import_map  column v2_id: text
+cloud public.private_v1_import_map  column v2_kind: text
+cloud public.private_v1_import_map  constraint private_v1_import_map_check: CHECK (((status = 'imported'::text) = (v2_id IS NOT NULL)))
+cloud public.private_v1_import_map  constraint private_v1_import_map_source_hash_not_null: NOT NULL source_hash
+cloud public.private_v1_import_map  constraint private_v1_import_map_status_check: CHECK ((status = ANY (ARRAY['imported'::text, 'failed'::text, 'skipped'::text])))
+cloud public.private_v1_import_map  constraint private_v1_import_map_status_not_null: NOT NULL status
+cloud public.private_v1_import_map  constraint private_v1_import_map_updated_at_not_null: NOT NULL updated_at
+cloud public.private_v1_import_map  constraint private_v1_import_map_v1_id_not_null: NOT NULL v1_id
+cloud public.private_v1_import_map  constraint private_v1_import_map_v1_kind_not_null: NOT NULL v1_kind
+cloud public.private_v1_import_map  constraint private_v1_import_map_v1_kind_v1_id_key: UNIQUE (v1_kind, v1_id)
+cloud public.private_v1_import_map  constraint private_v1_import_map_v1_org_id_not_null: NOT NULL v1_org_id
+cloud public.private_v1_import_map  index private_v1_import_map_org: CREATE INDEX private_v1_import_map_org ON public.private_v1_import_map USING btree (v1_org_id)
+cloud public.private_v1_import_map  index private_v1_import_map_v1_kind_v1_id_key: CREATE UNIQUE INDEX private_v1_import_map_v1_kind_v1_id_key ON public.private_v1_import_map USING btree (v1_kind, v1_id)
+cloud public.private_v1_import_map  table
+cloud public.private_v1_import_org  column report: jsonb not null
+cloud public.private_v1_import_org  column run_id: text not null
+cloud public.private_v1_import_org  column state: text not null
+cloud public.private_v1_import_org  column updated_at: timestamp with time zone not null default now()
+cloud public.private_v1_import_org  column v1_org_id: text not null
+cloud public.private_v1_import_org  column v2_org_id: text
+cloud public.private_v1_import_org  constraint private_v1_import_org_pkey: PRIMARY KEY (v1_org_id)
+cloud public.private_v1_import_org  constraint private_v1_import_org_report_not_null: NOT NULL report
+cloud public.private_v1_import_org  constraint private_v1_import_org_run_id_not_null: NOT NULL run_id
+cloud public.private_v1_import_org  constraint private_v1_import_org_state_check: CHECK ((state = ANY (ARRAY['planned'::text, 'frozen'::text, 'importing'::text, 'imported'::text, 'cutover'::text, 'failed'::text, 'rolled_back'::text])))
+cloud public.private_v1_import_org  constraint private_v1_import_org_state_not_null: NOT NULL state
+cloud public.private_v1_import_org  constraint private_v1_import_org_updated_at_not_null: NOT NULL updated_at
+cloud public.private_v1_import_org  constraint private_v1_import_org_v1_org_id_not_null: NOT NULL v1_org_id
+cloud public.private_v1_import_org  index private_v1_import_org_pkey: CREATE UNIQUE INDEX private_v1_import_org_pkey ON public.private_v1_import_org USING btree (v1_org_id)
+cloud public.private_v1_import_org  table
+cloud public.private_v1_legacy_org  column recorded_at: timestamp with time zone not null default now()
+cloud public.private_v1_legacy_org  column v1_org_id: text not null
+cloud public.private_v1_legacy_org  column v1_slug: text not null
+cloud public.private_v1_legacy_org  column v2_org_id: text not null
+cloud public.private_v1_legacy_org  constraint private_v1_legacy_org_pkey: PRIMARY KEY (v1_org_id)
+cloud public.private_v1_legacy_org  constraint private_v1_legacy_org_recorded_at_not_null: NOT NULL recorded_at
+cloud public.private_v1_legacy_org  constraint private_v1_legacy_org_v1_org_id_not_null: NOT NULL v1_org_id
+cloud public.private_v1_legacy_org  constraint private_v1_legacy_org_v1_slug_key: UNIQUE (v1_slug)
+cloud public.private_v1_legacy_org  constraint private_v1_legacy_org_v1_slug_not_null: NOT NULL v1_slug
+cloud public.private_v1_legacy_org  constraint private_v1_legacy_org_v2_org_id_fkey: FOREIGN KEY (v2_org_id) REFERENCES organization(id) ON DELETE CASCADE
+cloud public.private_v1_legacy_org  constraint private_v1_legacy_org_v2_org_id_not_null: NOT NULL v2_org_id
+cloud public.private_v1_legacy_org  index private_v1_legacy_org_pkey: CREATE UNIQUE INDEX private_v1_legacy_org_pkey ON public.private_v1_legacy_org USING btree (v1_org_id)
+cloud public.private_v1_legacy_org  index private_v1_legacy_org_v1_slug_key: CREATE UNIQUE INDEX private_v1_legacy_org_v1_slug_key ON public.private_v1_legacy_org USING btree (v1_slug)
+cloud public.private_v1_legacy_org  index private_v1_legacy_org_v2: CREATE INDEX private_v1_legacy_org_v2 ON public.private_v1_legacy_org USING btree (v2_org_id)
+cloud public.private_v1_legacy_org  table
+cloud public.private_v1_legacy_toolkit  column connection_id: text not null
+cloud public.private_v1_legacy_toolkit  column org_owned: boolean not null
+cloud public.private_v1_legacy_toolkit  column toolkit_slug: text not null
+cloud public.private_v1_legacy_toolkit  column v1_org_id: text not null
+cloud public.private_v1_legacy_toolkit  column v1_toolkit_row: text not null
+cloud public.private_v1_legacy_toolkit  column v2_user_id: text not null
+cloud public.private_v1_legacy_toolkit  constraint private_v1_legacy_toolkit_connection_id_fkey: FOREIGN KEY (connection_id) REFERENCES "mcpConnection"(id) ON UPDATE CASCADE ON DELETE CASCADE
+cloud public.private_v1_legacy_toolkit  constraint private_v1_legacy_toolkit_connection_id_not_null: NOT NULL connection_id
+cloud public.private_v1_legacy_toolkit  constraint private_v1_legacy_toolkit_org_owned_not_null: NOT NULL org_owned
+cloud public.private_v1_legacy_toolkit  constraint private_v1_legacy_toolkit_pkey: PRIMARY KEY (v1_org_id, toolkit_slug, v2_user_id)
+cloud public.private_v1_legacy_toolkit  constraint private_v1_legacy_toolkit_toolkit_slug_not_null: NOT NULL toolkit_slug
+cloud public.private_v1_legacy_toolkit  constraint private_v1_legacy_toolkit_v1_org_id_fkey: FOREIGN KEY (v1_org_id) REFERENCES private_v1_legacy_org(v1_org_id) ON DELETE CASCADE
+cloud public.private_v1_legacy_toolkit  constraint private_v1_legacy_toolkit_v1_org_id_not_null: NOT NULL v1_org_id
+cloud public.private_v1_legacy_toolkit  constraint private_v1_legacy_toolkit_v1_toolkit_row_not_null: NOT NULL v1_toolkit_row
+cloud public.private_v1_legacy_toolkit  constraint private_v1_legacy_toolkit_v2_user_id_fkey: FOREIGN KEY (v2_user_id) REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.private_v1_legacy_toolkit  constraint private_v1_legacy_toolkit_v2_user_id_not_null: NOT NULL v2_user_id
+cloud public.private_v1_legacy_toolkit  index private_v1_legacy_toolkit_pkey: CREATE UNIQUE INDEX private_v1_legacy_toolkit_pkey ON public.private_v1_legacy_toolkit USING btree (v1_org_id, toolkit_slug, v2_user_id)
+cloud public.private_v1_legacy_toolkit  table
+cloud public.private_v1_session_handoff  column expires_at: timestamp with time zone not null
+cloud public.private_v1_session_handoff  column jti: text not null
+cloud public.private_v1_session_handoff  column used_at: timestamp with time zone not null default now()
+cloud public.private_v1_session_handoff  constraint private_v1_session_handoff_expires_at_not_null: NOT NULL expires_at
+cloud public.private_v1_session_handoff  constraint private_v1_session_handoff_jti_not_null: NOT NULL jti
+cloud public.private_v1_session_handoff  constraint private_v1_session_handoff_pkey: PRIMARY KEY (jti)
+cloud public.private_v1_session_handoff  constraint private_v1_session_handoff_used_at_not_null: NOT NULL used_at
+cloud public.private_v1_session_handoff  index private_v1_session_handoff_expires: CREATE INDEX private_v1_session_handoff_expires ON public.private_v1_session_handoff USING btree (expires_at)
+cloud public.private_v1_session_handoff  index private_v1_session_handoff_pkey: CREATE UNIQUE INDEX private_v1_session_handoff_pkey ON public.private_v1_session_handoff USING btree (jti)
+cloud public.private_v1_session_handoff  table
+cloud public.rateLimit  column count: integer not null
+cloud public.rateLimit  column id: text not null
+cloud public.rateLimit  column key: text not null
+cloud public.rateLimit  column lastRequest: bigint not null
+cloud public.rateLimit  constraint rateLimit_count_not_null: NOT NULL count
+cloud public.rateLimit  constraint rateLimit_id_not_null: NOT NULL id
+cloud public.rateLimit  constraint rateLimit_key_key: UNIQUE (key)
+cloud public.rateLimit  constraint rateLimit_key_not_null: NOT NULL key
+cloud public.rateLimit  constraint rateLimit_lastRequest_not_null: NOT NULL "lastRequest"
+cloud public.rateLimit  constraint rateLimit_pkey: PRIMARY KEY (id)
+cloud public.rateLimit  index rateLimit_key_key: CREATE UNIQUE INDEX "rateLimit_key_key" ON public."rateLimit" USING btree (key)
+cloud public.rateLimit  index rateLimit_pkey: CREATE UNIQUE INDEX "rateLimit_pkey" ON public."rateLimit" USING btree (id)
+cloud public.rateLimit  table
+cloud public.session  column activeOrganizationId: text
+cloud public.session  column createdAt: timestamp with time zone not null default CURRENT_TIMESTAMP
+cloud public.session  column expiresAt: timestamp with time zone not null
+cloud public.session  column id: text not null
+cloud public.session  column impersonatedBy: text
+cloud public.session  column ipAddress: text
+cloud public.session  column token: text not null
+cloud public.session  column updatedAt: timestamp with time zone not null
+cloud public.session  column userAgent: text
+cloud public.session  column userId: text not null
+cloud public.session  constraint session_createdAt_not_null: NOT NULL "createdAt"
+cloud public.session  constraint session_expiresAt_not_null: NOT NULL "expiresAt"
+cloud public.session  constraint session_id_not_null: NOT NULL id
+cloud public.session  constraint session_pkey: PRIMARY KEY (id)
+cloud public.session  constraint session_token_key: UNIQUE (token)
+cloud public.session  constraint session_token_not_null: NOT NULL token
+cloud public.session  constraint session_updatedAt_not_null: NOT NULL "updatedAt"
+cloud public.session  constraint session_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE CASCADE
+cloud public.session  constraint session_userId_not_null: NOT NULL "userId"
+cloud public.session  index session_pkey: CREATE UNIQUE INDEX session_pkey ON public.session USING btree (id)
+cloud public.session  index session_token_key: CREATE UNIQUE INDEX session_token_key ON public.session USING btree (token)
+cloud public.session  index session_userId_idx: CREATE INDEX "session_userId_idx" ON public.session USING btree ("userId")
+cloud public.session  table
+cloud public.ssoProvider  column domain: text not null
+cloud public.ssoProvider  column domainVerified: boolean
+cloud public.ssoProvider  column id: text not null
+cloud public.ssoProvider  column issuer: text not null
+cloud public.ssoProvider  column oidcConfig: text
+cloud public.ssoProvider  column organizationId: text not null
+cloud public.ssoProvider  column providerId: text not null
+cloud public.ssoProvider  column samlConfig: text
+cloud public.ssoProvider  column userId: text
+cloud public.ssoProvider  constraint ssoProvider_domain_not_null: NOT NULL domain
+cloud public.ssoProvider  constraint ssoProvider_id_not_null: NOT NULL id
+cloud public.ssoProvider  constraint ssoProvider_issuer_not_null: NOT NULL issuer
+cloud public.ssoProvider  constraint ssoProvider_organizationId_fkey: FOREIGN KEY ("organizationId") REFERENCES organization(id) ON DELETE CASCADE
+cloud public.ssoProvider  constraint ssoProvider_organizationId_key: UNIQUE ("organizationId")
+cloud public.ssoProvider  constraint ssoProvider_organizationId_not_null: NOT NULL "organizationId"
+cloud public.ssoProvider  constraint ssoProvider_pkey: PRIMARY KEY (id)
+cloud public.ssoProvider  constraint ssoProvider_providerId_key: UNIQUE ("providerId")
+cloud public.ssoProvider  constraint ssoProvider_providerId_not_null: NOT NULL "providerId"
+cloud public.ssoProvider  constraint ssoProvider_userId_fkey: FOREIGN KEY ("userId") REFERENCES "user"(id) ON DELETE SET NULL
+cloud public.ssoProvider  index ssoProvider_organizationId_key: CREATE UNIQUE INDEX "ssoProvider_organizationId_key" ON public."ssoProvider" USING btree ("organizationId")
+cloud public.ssoProvider  index ssoProvider_pkey: CREATE UNIQUE INDEX "ssoProvider_pkey" ON public."ssoProvider" USING btree (id)
+cloud public.ssoProvider  index ssoProvider_providerId_key: CREATE UNIQUE INDEX "ssoProvider_providerId_key" ON public."ssoProvider" USING btree ("providerId")
+cloud public.ssoProvider  table
+cloud public.user  column banExpires: timestamp with time zone
+cloud public.user  column banReason: text
+cloud public.user  column banned: boolean
+cloud public.user  column createdAt: timestamp with time zone not null default CURRENT_TIMESTAMP
+cloud public.user  column email: text not null
+cloud public.user  column emailVerified: boolean not null
+cloud public.user  column id: text not null
+cloud public.user  column image: text
+cloud public.user  column name: text not null
+cloud public.user  column role: text
+cloud public.user  column updatedAt: timestamp with time zone not null default CURRENT_TIMESTAMP
+cloud public.user  constraint user_createdAt_not_null: NOT NULL "createdAt"
+cloud public.user  constraint user_emailVerified_not_null: NOT NULL "emailVerified"
+cloud public.user  constraint user_email_key: UNIQUE (email)
+cloud public.user  constraint user_email_not_null: NOT NULL email
+cloud public.user  constraint user_id_not_null: NOT NULL id
+cloud public.user  constraint user_name_not_null: NOT NULL name
+cloud public.user  constraint user_pkey: PRIMARY KEY (id)
+cloud public.user  constraint user_updatedAt_not_null: NOT NULL "updatedAt"
+cloud public.user  index user_email_key: CREATE UNIQUE INDEX user_email_key ON public."user" USING btree (email)
+cloud public.user  index user_pkey: CREATE UNIQUE INDEX user_pkey ON public."user" USING btree (id)
+cloud public.user  table
+cloud public.verification  column createdAt: timestamp with time zone not null default CURRENT_TIMESTAMP
+cloud public.verification  column expiresAt: timestamp with time zone not null
+cloud public.verification  column id: text not null
+cloud public.verification  column identifier: text not null
+cloud public.verification  column updatedAt: timestamp with time zone not null default CURRENT_TIMESTAMP
+cloud public.verification  column value: text not null
+cloud public.verification  constraint verification_createdAt_not_null: NOT NULL "createdAt"
+cloud public.verification  constraint verification_expiresAt_not_null: NOT NULL "expiresAt"
+cloud public.verification  constraint verification_id_not_null: NOT NULL id
+cloud public.verification  constraint verification_identifier_not_null: NOT NULL identifier
+cloud public.verification  constraint verification_pkey: PRIMARY KEY (id)
+cloud public.verification  constraint verification_updatedAt_not_null: NOT NULL "updatedAt"
+cloud public.verification  constraint verification_value_not_null: NOT NULL value
+cloud public.verification  index verification_identifier_idx: CREATE INDEX verification_identifier_idx ON public.verification USING btree (identifier)
+cloud public.verification  index verification_pkey: CREATE UNIQUE INDEX verification_pkey ON public.verification USING btree (id)
+cloud public.verification  table

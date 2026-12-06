@@ -1,0 +1,4 @@
+{
+  "fails": "created",
+  "why": "The app is created for the server's origin instead of the URL entered, so the new app cannot reach the server's tools."
+}

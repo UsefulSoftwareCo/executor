@@ -102,6 +102,9 @@ export const catalogCache = <A extends { readonly name: string }, S>(
     readonly summary: { readonly schema: Schema.Decoder<S>; readonly of: (tool: A) => S };
     /** Past `freshFor`, serve the kept catalog while refreshing, or refresh first. */
     readonly stale?: "serve" | "revalidate";
+    /** Optional extra cache keys piggybacked onto the single resolve round trip. */
+    readonly extraReads?: () => readonly JsonValue[];
+    readonly onExtraReads?: (values: readonly unknown[]) => void;
     /**
      * Load the catalog. A refresh also gets the catalog it replaces, if one is kept, so a source
      * that can confirm it is unchanged need not load it again.
@@ -293,6 +296,8 @@ export const catalogCache = <A extends { readonly name: string }, S>(
           reading = deferred;
           const together = Object.hasOwn(cache, getWithReads) ? cache[getWithReads] : undefined;
           let hinted: string | undefined;
+          let partRequested = false;
+          let extraCount = 0;
           const fetched =
             together === undefined
               ? fromPromise(
@@ -301,13 +306,20 @@ export const catalogCache = <A extends { readonly name: string }, S>(
                 )(getOptions).pipe(Effect.map((manifest) => ({ manifest })))
               : fromPromise(method({ together }, "together"), "cache")(getOptions, (stored) => {
                   hinted = tool === undefined ? undefined : seenRevisions.get(stored);
-                  return hinted === undefined || tool === undefined
-                    ? []
-                    : [part(hinted, "tool", tool)];
+                  const partKey =
+                    hinted === undefined || tool === undefined ? [] : [part(hinted, "tool", tool)];
+                  partRequested = partKey.length > 0;
+                  const extras = tool === undefined ? [] : (options.extraReads?.() ?? []);
+                  extraCount = extras.length;
+                  return [...partKey, ...extras];
                 }).pipe(
                   Effect.map(({ value: manifest, key: stored, reads }) => {
                     seen(stored, manifest.revision);
-                    return manifest.revision === hinted && reads !== undefined
+                    if (extraCount > 0 && reads !== undefined) {
+                      const offset = partRequested ? 1 : 0;
+                      options.onExtraReads?.(reads.slice(offset, offset + extraCount));
+                    }
+                    return manifest.revision === hinted && partRequested && reads !== undefined
                       ? { manifest, part: { value: reads[0] } }
                       : { manifest };
                   }),

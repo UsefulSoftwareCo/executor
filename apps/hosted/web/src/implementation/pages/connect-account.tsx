@@ -39,12 +39,13 @@ import {
   registerOAuthClientAtom,
   updateOAuthClientAtom,
 } from "../../contracts/oauth-clients.ts";
+import { useSettled, leaveDocument, runSettled } from "@executor-js/ui/hooks/settle";
 
 export const OAuthReturnContext = createContext<OAuthReturn | undefined>(undefined);
 
 export function openAccountOAuth(pending: typeof PendingOAuth.Type, authorizationUrl: string) {
   sessionStorage.setItem("executor:hosted:oauth", JSON.stringify(pending));
-  window.location.assign(authorizationUrl);
+  leaveDocument((here) => here.assign(authorizationUrl));
 }
 
 export function ConnectionFields({
@@ -64,8 +65,8 @@ export function ConnectionFields({
 }) {
   const { organization, slug: organizationSlug } = useOrganizationRoute();
   const params = { organization, connection: connection.id };
-  const submit = useAtomSet(submitConnectionAtom(params), { mode: "promiseExit" });
-  const startOAuth = useAtomSet(startOAuthAtom(params), { mode: "promiseExit" });
+  const submit = useSettled(useAtomSet(submitConnectionAtom(params), { mode: "promiseExit" }));
+  const startOAuth = useSettled(useAtomSet(startOAuthAtom(params), { mode: "promiseExit" }));
   if (connection.state.status !== "pending")
     return (
       <>
@@ -154,11 +155,13 @@ export function HostedAccountForm<A extends HostedOAuthSignIn>({
 }) {
   const { organization } = useOrganizationRoute();
   const requestName = useAtomSet(accountToNameAtom);
-  const checkCredentials = useAtomSet(checkCredentialsAtom, { mode: "promiseExit" });
+  const checkCredentials = useSettled(useAtomSet(checkCredentialsAtom, { mode: "promiseExit" }));
   const role = useOrganizationDetails()?.role;
   const admin = role !== undefined && role !== "member";
   const registry = useContext(RegistryContext);
-  const register = useAtomSet(registerOAuthClientAtom(organization), { mode: "promiseExit" });
+  const register = useSettled(
+    useAtomSet(registerOAuthClientAtom(organization), { mode: "promiseExit" }),
+  );
   const registered = useRef<{
     readonly issuer: string;
     readonly clientId: string;
@@ -178,7 +181,7 @@ export function HostedAccountForm<A extends HostedOAuthSignIn>({
       return Promise.resolve(Exit.succeed(undefined));
     const { update } = input;
     if (update !== undefined)
-      return Effect.runPromiseExit(
+      return runSettled(
         Effect.gen(function* () {
           const directory = yield* AtomRegistry.getResult(
             registry,

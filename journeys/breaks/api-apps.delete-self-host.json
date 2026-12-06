@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Deleting an app removes its schedules, runs and records but leaves the app itself, so it is still listed after the delete answers."
+}

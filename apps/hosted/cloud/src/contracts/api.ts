@@ -4,7 +4,7 @@ import { HostedApi, hostedApiDocument } from "@executor-js/hosted-server/contrac
 import { HostedOrganizationRemoval, HostedUserRemoval } from "@executor-js/hosted-server";
 import { billingGroup } from "./billing.ts";
 import { onboardingGroup, setupGroup } from "./onboarding.ts";
-import { RequestRejection } from "@executor-js/sdk/core";
+import { RequestRejection, withoutAnswers } from "@executor-js/sdk/core";
 import { OpenApi } from "effect/http-api";
 
 export const ExecutorCloudApi = HostedApi.add(HostedAppUi, billingGroup)
@@ -16,4 +16,7 @@ export const ExecutorCloudApi = HostedApi.add(HostedAppUi, billingGroup)
   .annotate(OpenApi.Title, "Executor Cloud");
 
 export const executorCloudApiDocument = (origin: string) =>
-  hostedApiDocument(ExecutorCloudApi, origin, cloudSessionCookiePrefix(origin));
+  withoutAnswers(hostedApiDocument(ExecutorCloudApi, origin, cloudSessionCookiePrefix(origin)), [
+    "DeployLimitReached",
+    "NewFormatAppsOff",
+  ]);

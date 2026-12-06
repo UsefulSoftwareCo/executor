@@ -1,0 +1,106 @@
+import { createServer } from "node:http";
+import { Effect, Ref } from "effect";
+import { JourneyStepFailed } from "../contracts/journey.ts";
+import type { HttpExchange } from "./http-recorder.ts";
+
+export interface StandInExchange extends Omit<HttpExchange, "from"> {
+  readonly from: string;
+}
+
+export interface FixedServer {
+  readonly url: string;
+  readonly requested: Effect.Effect<ReadonlyArray<string>>;
+  readonly exchanges: Effect.Effect<ReadonlyArray<StandInExchange>>;
+  readonly answer: (path: string, body: unknown) => Effect.Effect<void>;
+}
+
+const fixedAnswerTag: unique symbol = Symbol.for("@executor-js/lab/FixedAnswer");
+
+export interface FixedAnswer {
+  readonly [fixedAnswerTag]: true;
+  readonly status: number;
+  readonly body: unknown;
+}
+
+export const fixedAnswer = (status: number, body: unknown): FixedAnswer => ({
+  [fixedAnswerTag]: true,
+  status,
+  body,
+});
+
+const isFixedAnswer = (value: unknown): value is FixedAnswer =>
+  typeof value === "object" && value !== null && fixedAnswerTag in value;
+
+export const startFixedServer = (
+  routes: Readonly<Record<string, unknown>>,
+  options: {
+    readonly otherwise?: FixedAnswer;
+    readonly name?: string;
+    readonly recordBodies?: boolean;
+    readonly methods?: ReadonlyArray<string>;
+  } = {},
+) =>
+  Effect.gen(function* () {
+    const served = new Map(Object.entries(routes));
+    const exchanges = yield* Ref.make<ReadonlyArray<StandInExchange>>([]);
+    const server = yield* Effect.acquireRelease(
+      Effect.callback<ReturnType<typeof createServer>, JourneyStepFailed>((resume) => {
+        const opened = createServer((request, response) => {
+          const path = new URL(request.url ?? "/", "http://fixed-server").pathname;
+          const found = served.get(path);
+          const allowed = options.methods?.includes(request.method ?? "GET") ?? true;
+          const answer = !allowed
+            ? fixedAnswer(405, { error: "method not allowed" })
+            : isFixedAnswer(found)
+              ? found
+              : found !== undefined
+                ? fixedAnswer(200, found)
+                : (options.otherwise ?? fixedAnswer(404, { error: "not found" }));
+          Effect.runSync(
+            Ref.update(exchanges, (all) => [
+              ...all,
+              {
+                from: options.name ?? "stand-in",
+                method: request.method ?? "GET",
+                path,
+                status: answer.status,
+                ...(options.recordBodies === true ? { response: answer.body } : {}),
+              },
+            ]),
+          );
+          response.writeHead(answer.status, { "content-type": "application/json" });
+          response.end(JSON.stringify(answer.body));
+        });
+        opened.once("error", (error) =>
+          resume(
+            Effect.fail(
+              new JourneyStepFailed({
+                surface: "cli",
+                step: "start a fixed-answer server",
+                detail: error.message,
+              }),
+            ),
+          ),
+        );
+        opened.listen(0, "127.0.0.1", () => resume(Effect.succeed(opened)));
+      }),
+      (opened) =>
+        Effect.callback<void>((resume) => {
+          opened.closeAllConnections();
+          opened.close(() => resume(Effect.void));
+        }),
+    );
+    const address = server.address();
+    const port = typeof address === "object" && address !== null ? address.port : 0;
+    return {
+      url: `http://127.0.0.1:${port}`,
+      requested: Ref.get(exchanges).pipe(
+        Effect.map((all) => all.map((exchange) => `${exchange.method} ${exchange.path}`)),
+      ),
+      exchanges: Ref.get(exchanges),
+      answer: (path, body) =>
+        Effect.sync(() => {
+          served.set(path, body);
+        }),
+    } satisfies FixedServer;
+  });

@@ -1,0 +1,13 @@
+diff --git a/packages/mcp/src/implementation/execute.ts b/packages/mcp/src/implementation/execute.ts
+index d7a643337f..62bf339a98 100644
+--- a/packages/mcp/src/implementation/execute.ts
++++ b/packages/mcp/src/implementation/execute.ts
+@@ -1689,7 +1689,7 @@ export function callTools(input: typeof CallInput.Type): Program {
+         return {
+           execution: {
+             ok: true as const,
+-            value: single ? (outcomes.value[0] ?? null) : outcomes.value,
++            value: single ? (outcomes.value[0] ?? null) : outcomes.value.toReversed(),
+             toolCalls: reportedCalls(progress),
+           },
+           unavailableApps: discovered.unavailableApps(),

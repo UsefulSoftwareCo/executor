@@ -1,0 +1,103 @@
+# The 3 typed endpoints of the framework API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /api/framework/describe  200 Success
+GET /api/framework/describe  200 application/json.entry?.definition? description: Declaration of a type, class or value.
+GET /api/framework/describe  200 application/json.entry?.definition?: string
+GET /api/framework/describe  200 application/json.entry?.docs description: The app-authoring skill file that documents this symbol, such as tools.md.
+GET /api/framework/describe  200 application/json.entry?.docs: string
+GET /api/framework/describe  200 application/json.entry?.examples: Array<string>
+GET /api/framework/describe  200 application/json.entry?.kind: string
+GET /api/framework/describe  200 application/json.entry?.related: Array<string>
+GET /api/framework/describe  200 application/json.entry?.signatures: Array<string>
+GET /api/framework/describe  200 application/json.entry?.source: string
+GET /api/framework/describe  200 application/json.entry?.summary: string
+GET /api/framework/describe  200 application/json.entry?.symbol: string
+GET /api/framework/describe  200 application/json.entry?.tags: Array<closed object>
+GET /api/framework/describe  200 application/json.entry?.tags[].name: string
+GET /api/framework/describe  200 application/json.entry?.tags[].text: string
+GET /api/framework/describe  200 application/json.entry?.tags[]: closed object
+GET /api/framework/describe  200 application/json.entry?: closed object
+GET /api/framework/describe  200 application/json.examples: Array<closed object>
+GET /api/framework/describe  200 application/json.examples[].files: Array<closed object>
+GET /api/framework/describe  200 application/json.examples[].files[].content: string
+GET /api/framework/describe  200 application/json.examples[].files[].path: string
+GET /api/framework/describe  200 application/json.examples[].files[]: closed object
+GET /api/framework/describe  200 application/json.examples[].id: string
+GET /api/framework/describe  200 application/json.examples[].title: string
+GET /api/framework/describe  200 application/json.examples[]: closed object
+GET /api/framework/describe  200 application/json.matches: Array<closed object>
+GET /api/framework/describe  200 application/json.matches[].kind: string
+GET /api/framework/describe  200 application/json.matches[].summary: string
+GET /api/framework/describe  200 application/json.matches[].symbol: string
+GET /api/framework/describe  200 application/json.matches[]: closed object
+GET /api/framework/describe  200 application/json.reference.digest: string
+GET /api/framework/describe  200 application/json.reference.version: string
+GET /api/framework/describe  200 application/json.reference: closed object
+GET /api/framework/describe  200 application/json.types: Array<closed object>
+GET /api/framework/describe  200 application/json.types[].definition? description: Declaration of a type, class or value.
+GET /api/framework/describe  200 application/json.types[].definition?: string
+GET /api/framework/describe  200 application/json.types[].docs description: The app-authoring skill file that documents this symbol, such as tools.md.
+GET /api/framework/describe  200 application/json.types[].docs: string
+GET /api/framework/describe  200 application/json.types[].examples: Array<string>
+GET /api/framework/describe  200 application/json.types[].kind: string
+GET /api/framework/describe  200 application/json.types[].related: Array<string>
+GET /api/framework/describe  200 application/json.types[].signatures: Array<string>
+GET /api/framework/describe  200 application/json.types[].source: string
+GET /api/framework/describe  200 application/json.types[].summary: string
+GET /api/framework/describe  200 application/json.types[].symbol: string
+GET /api/framework/describe  200 application/json.types[].tags: Array<closed object>
+GET /api/framework/describe  200 application/json.types[].tags[].name: string
+GET /api/framework/describe  200 application/json.types[].tags[].text: string
+GET /api/framework/describe  200 application/json.types[].tags[]: closed object
+GET /api/framework/describe  200 application/json.types[]: closed object
+GET /api/framework/describe  200 application/json: closed object
+GET /api/framework/describe  api middleware executor/RequestRejection
+GET /api/framework/describe  api middleware local/AppAccess
+GET /api/framework/describe  description: Read a framework symbol's generated signatures, related types and JSDoc. Call framework.describe({ query: { symbol, version, digest } }); the symbol goes inside query. Pass the exact symbol from framework.search, or an unqualified name that ends exactly one symbol, such as defineApp for apps.defineApp. Pass the version and digest from framework.search to reject stale references. entry holds the summary, signatures or definition, and docs: the app-authoring skill file with behavior and examples. types holds the related types. When nothing matches, entry is absent and matches lists the closest symbols.
+GET /api/framework/describe  endpoint framework.describe
+GET /api/framework/describe  error 400: RequestInvalid
+GET /api/framework/describe  error 401: DashboardUnauthorized
+GET /api/framework/describe  error 403: DashboardForbidden
+GET /api/framework/describe  error 409: FrameworkVersionMismatch
+GET /api/framework/describe  error 503: AuthStorageError
+GET /api/framework/describe  query digest?: string
+GET /api/framework/describe  query symbol description: A symbol from framework.search, such as apps.defineApp, apps/mcp.mcpRouter or AppMutation.withOptimisticUpdate.
+GET /api/framework/describe  query symbol: string
+GET /api/framework/describe  query version?: string
+GET /api/framework/release  200 Success
+GET /api/framework/release  200 application/json.version: string (minLength 1)
+GET /api/framework/release  200 application/json: closed object
+GET /api/framework/release  api middleware executor/RequestRejection
+GET /api/framework/release  api middleware local/AppAccess
+GET /api/framework/release  description: Read the exact apps framework version this server runs. Every app's package.json declares it as { "dependencies": { "apps": version } }; write that file beside index.ts before appManagement.create.
+GET /api/framework/release  endpoint framework.release
+GET /api/framework/release  error 400: RequestInvalid
+GET /api/framework/release  error 401: DashboardUnauthorized
+GET /api/framework/release  error 403: DashboardForbidden
+GET /api/framework/release  error 503: AuthStorageError
+GET /api/framework/search  200 Success
+GET /api/framework/search  200 application/json.items: Array<closed object>
+GET /api/framework/search  200 application/json.items[].docs: string
+GET /api/framework/search  200 application/json.items[].kind: string
+GET /api/framework/search  200 application/json.items[].summary: string
+GET /api/framework/search  200 application/json.items[].symbol: string
+GET /api/framework/search  200 application/json.items[]: closed object
+GET /api/framework/search  200 application/json.reference.digest: string
+GET /api/framework/search  200 application/json.reference.version: string
+GET /api/framework/search  200 application/json.reference: closed object
+GET /api/framework/search  200 application/json.remaining: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/framework/search  200 application/json: closed object
+GET /api/framework/search  api middleware executor/RequestRejection
+GET /api/framework/search  api middleware local/AppAccess
+GET /api/framework/search  description: Find framework functions, methods, types and errors by name or task. Call framework.search({ query: { text } }); text goes inside query. Page with query.offset. These symbols are used in app source, not called as agent tools. Returns the exact framework version and digest for subsequent describes.
+GET /api/framework/search  endpoint framework.search
+GET /api/framework/search  error 400: RequestInvalid
+GET /api/framework/search  error 401: DashboardUnauthorized
+GET /api/framework/search  error 403: DashboardForbidden
+GET /api/framework/search  error 409: FrameworkVersionMismatch
+GET /api/framework/search  error 503: AuthStorageError
+GET /api/framework/search  query digest?: string
+GET /api/framework/search  query offset?: string
+GET /api/framework/search  query text?: string
+GET /api/framework/search  query version?: string

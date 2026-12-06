@@ -1,0 +1,13 @@
+diff --git a/packages/app-management/src/cli.ts b/packages/app-management/src/cli.ts
+index ddbd5f02ea..9ef703a57d 100644
+--- a/packages/app-management/src/cli.ts
++++ b/packages/app-management/src/cli.ts
+@@ -298,7 +298,7 @@ const saveSource = (input: {
+     });
+   });
+ 
+-const notSignedIn = `Not signed in to this host for app commands. Run executor login, which signs in to hosted Executor and makes later commands use it, or executor login --host <origin> for another host. A self-hosted Executor from before app commands used that sign-in refuses it: update the host. Commands use --host, then EXECUTOR_HOST, then the host you signed in to last, then the local background Executor; for a local server at --host, set EXECUTOR_API_KEY to its API key.`;
++const notSignedIn = `Not signed in to this host for app commands. Sign in first, which signs in to hosted Executor and makes later commands use it, or executor login --host <origin> for another host. A self-hosted Executor from before app commands used that sign-in refuses it: update the host. Commands use --host, then EXECUTOR_HOST, then the host you signed in to last, then the local background Executor; for a local server at --host, set EXECUTOR_API_KEY to its API key.`;
+ const toolsNotSignedIn = (host: string | undefined) =>
+   host === undefined
+     ? "No Executor host is named or signed in to. Run executor login to sign in to hosted Executor, or pass --host."

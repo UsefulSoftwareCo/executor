@@ -197,11 +197,16 @@ interface SiteProps {
   readonly env?: Readonly<Record<string, unknown>>;
 }
 
+const measuredRelease = "2.0.0-beta.0";
+
 const buildSite = (props: SiteProps, buildVersion: string) =>
   Effect.gen(function* () {
     const path = yield* Path.Path;
     const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
-    const env: Record<string, string> = { EXECUTOR_BUILD_VERSION: buildVersion };
+    const env: Record<string, string> = {
+      EXECUTOR_BUILD_VERSION: buildVersion,
+      EXECUTOR_PUBLISHED_RELEASE: measuredRelease,
+    };
     for (const [name, value] of Object.entries(props.env ?? {})) {
       if (value === undefined) continue;
       if (Output.isOutput(value)) {

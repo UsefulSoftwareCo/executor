@@ -1,4 +1,5 @@
 import { hydrated } from "@executor-js/ui/contracts/http";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { Cause, Effect, Match, Option, type Schema } from "effect";
 import type { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
@@ -38,7 +39,7 @@ export const userRemovalPreviewAtom = CloudClient.query(
   "userRemoval",
   "preview",
   hydrated({}),
-).pipe(revalidated);
+).pipe(revalidated, settles);
 
 export const deleteUserAtom = CloudClient.runtime.fn<void>()(() =>
   Effect.flatMap(CloudClient, (client) => client.userRemoval.remove()),

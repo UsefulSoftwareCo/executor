@@ -1,0 +1,13 @@
+diff --git a/scripts/check-conflict-markers.ts b/scripts/check-conflict-markers.ts
+index 6a0341b310..073c360dd3 100644
+--- a/scripts/check-conflict-markers.ts
++++ b/scripts/check-conflict-markers.ts
+@@ -20,7 +20,7 @@ const found = grep.stdout
+     const [file = "", number = "", ...text] = line.split("\0");
+     return { file, number, text: text.join("\0") };
+   })
+-  .filter(({ file, text }) => marker.test(text) && !allowed.has(file));
++  .filter(({ file, text }) => marker.test(text) && allowed.has(file));
+ 
+ if (found.length) {
+   console.error("Leftover merge conflict markers. Resolve each conflict and remove its markers:");

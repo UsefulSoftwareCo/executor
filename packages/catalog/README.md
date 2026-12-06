@@ -21,7 +21,7 @@ const prepared = yield * catalog.prepare({ entry: selectedEntry.id });
 ## The feed
 
 Official apps are vetted `@executor.sh/<service>` packages in the integrations
-repository. Its `scripts/feed.ts` writes a static feed: `index.json` lists each
+repository. Its feed script writes a static feed: `index.json` lists each
 app's id, package, title, description, auth methods, category and icons; `apps/<id>.json` holds the app's complete source; icons are
 files beside them. Paths in the index are relative to it. Hosts read the feed at
 `EXECUTOR_CATALOG_URL`. Local and self-host read it with `catalogFeedSetting`: the published

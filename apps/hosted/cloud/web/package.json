@@ -11,9 +11,8 @@
     "./document": "./src/contracts/document.ts"
   },
   "scripts": {
-    "dev": "node ../scripts/development-web.ts",
-    "build": "vp build",
-    "typecheck": "tsc --noEmit"
+    "dev": "bun run --cwd ../../../.. hosted:cloud:dev",
+    "build": "vp build"
   },
   "dependencies": {
     "@better-auth/passkey": "1.7.20",

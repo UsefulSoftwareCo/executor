@@ -8,6 +8,7 @@ import type { FailureProps } from "../../contracts/dashboard.ts";
 import { Code } from "./code.tsx";
 import { Button } from "../components/button.tsx";
 import { Textarea } from "../components/textarea.tsx";
+import { useSettled, useSettling } from "../hooks/settle.ts";
 type Start<E> = Atom.AtomResultFn<
   { readonly workflow: string; readonly input: Json; readonly key: string },
   WorkflowRun,
@@ -31,7 +32,7 @@ export function WorkflowStart<E>({
   const [invalid, setInvalid] = useState(false);
   const [result, setResult] = useState<Exit.Exit<WorkflowRun, E>>();
   const [pending, setPending] = useState(false);
-  const submit = useAtomSet(start, { mode: "promiseExit" });
+  const submit = useSettled(useAtomSet(start, { mode: "promiseExit" }));
   return (
     <div className="mt-3 space-y-3">
       <details>
@@ -111,6 +112,7 @@ export function WorkflowTerminate<E>({
 }) {
   const stop = useAtomSet(terminate),
     result = useAtomValue(terminate);
+  useSettling(result.waiting);
   const terminal =
     run.status === "complete" || run.status === "errored" || run.status === "terminated";
   return (

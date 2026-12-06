@@ -1,0 +1,943 @@
+# Every entrypoint the snapshots enumerate, joined to the feature map: the features that claim it, or why none does.
+# Scopes: web routes per web app, HTTP routes per server (every host and role host of that server together),
+# CLI command paths, MCP tool names and desktop IPC channels. Reasons for unclaimed entries are listed in
+# journeys/src/unclaimed.ts, one of these kinds:
+#   telemetry: telemetry the product sends about itself.
+#   health: health, version and server identity checks.
+#   internal: internal controls other parts of the product call.
+#   discovery: machine-readable discovery documents a client reads before a feature starts.
+#   document: documents the server renders for a page the feature map names by its web route.
+#   asset: static files and assets.
+#   content: pages that only present content, with no product behavior.
+#   protocol: steps of a protocol whose user-facing feature is claimed elsewhere.
+cli executor  local.open-dashboard
+cli executor apps  not a feature, internal: A command group that only prints its subcommands; each subcommand is claimed.
+cli executor apps catalog  publishing.install-published
+cli executor apps commit  apps.source
+cli executor apps copy  apps.copy-app
+cli executor apps create  apps.create-app
+cli executor apps credential  apps.source
+cli executor apps deploy  apps.deploy
+cli executor apps framework  apps.create-app
+cli executor apps git  apps.source
+cli executor apps history  apps.source
+cli executor apps install  publishing.install-published
+cli executor apps list  apps.browse-apps, sign-in.cli-sign-in
+cli executor apps publish  publishing.publish
+cli executor apps published  publishing.publish
+cli executor apps source  apps.source
+cli executor apps unpublish  publishing.publish
+cli executor call  tools.find-and-call
+cli executor describe  tools.find-and-call
+cli executor execute  tools.execute
+cli executor login  sign-in.cli-sign-in
+cli executor logout  sign-in.cli-sign-in
+cli executor mcp  connections.stdio
+cli executor resume  approvals.agent-approvals
+cli executor search  tools.find-and-call
+cli executor serve  local.background-server
+cli executor service  local.background-server
+cli executor service get  local.background-server
+cli executor service pair  local.open-dashboard
+cli executor service restart  local.background-server
+cli executor service rotate-key  local.rotate-api-key
+cli executor service set  local.background-server
+cli executor service start  local.background-server
+cli executor service status  local.background-server
+cli executor service stop  local.background-server
+cli executor service unset  local.background-server
+cli executor skills  skills.read-skills
+cli executor upgrade  install.upgrade
+cli executor whoami  sign-in.cli-sign-in
+http cloud * /*  not a feature, internal: The edge host's fallback, which redirects Executor v1 addresses to their new place or answers not found.
+http cloud * /:selector/mcp  connections.legacy-urls
+http cloud * /:selector/mcp/toolkits/:toolkit  connections.legacy-urls
+http cloud * /api/:channel/*  not a feature, telemetry: The analytics proxy and the browser error tunnel of the website and dashboard.
+http cloud * /api/auth/*  connections.authorize-client, organizations.join-organization, organizations.members, organizations.organization-settings, profile.passkeys, profile.profile, profile.sessions, profile.tokens, sign-in.web-sign-in
+http cloud * /api/auth/callback  connections.legacy-urls
+http cloud * /api/auth/login  connections.legacy-urls
+http cloud * /api/auth/logout  connections.legacy-urls
+http cloud * /api/auth/me  connections.legacy-urls
+http cloud * /api/auth/oauth2/authorize  connections.authorize-client
+http cloud * /api/auth/oauth2/device-authorization  connections.authorize-client
+http cloud * /api/auth/oauth2/introspect  connections.authorize-client
+http cloud * /api/auth/oauth2/register  connections.authorize-client
+http cloud * /api/auth/oauth2/revoke  connections.authorize-client
+http cloud * /api/auth/oauth2/token  connections.authorize-client
+http cloud * /api/email/unsubscribe  profile.email-preferences
+http cloud * /api/organizations/:organization/:first/*  not a feature, internal: Hands a request for a path today's API does not serve to the new-format twin when the caller acts for an organisation named in EXECUTOR_APPS_PLATFORM_ORGANIZATIONS; every other request is answered not found, as before.
+http cloud * /api/webhooks/:appId/:subscriptionId  automation.webhooks
+http cloud * /dashboard/api/apps-host/*  not a feature, internal: Hands a request for a path today's API does not serve to the new-format twin when the caller acts for an organisation named in EXECUTOR_APPS_PLATFORM_ORGANIZATIONS; every other request is answered not found, as before.
+http cloud * /mcp  connections.authorize-client
+http cloud * /mcp/toolkits/:toolkit  connections.legacy-urls
+http cloud * /org/:organization/mcp  connections.authorize-client
+http cloud DELETE /api/organizations/:organization  organizations.delete-organization
+http cloud DELETE /api/organizations/:organization/accounts/:account  accounts.manage-account
+http cloud DELETE /api/organizations/:organization/apps/:app  apps.delete-app
+http cloud DELETE /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
+http cloud DELETE /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
+http cloud DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  automation.schedules
+http cloud DELETE /api/organizations/:organization/apps/:app/webhooks/:subscription  automation.webhooks
+http cloud DELETE /api/organizations/:organization/groups/:group  organizations.groups
+http cloud DELETE /api/organizations/:organization/oauth-clients/:client  accounts.oauth-clients
+http cloud DELETE /api/organizations/:organization/webhook-setup/:app/:subscription  automation.webhook-setup
+http cloud DELETE /api/user  profile.delete-account
+http cloud GET /  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http cloud GET /.well-known/agent-skills/*  not a feature, discovery: The Agent Skills index an agent reads to find the Executor app's skills; skills.read-skills is the feature.
+http cloud GET /.well-known/executor  not a feature, health: Server identity and health checks.
+http cloud GET /.well-known/oauth-authorization-server  connections.authorize-client
+http cloud GET /.well-known/oauth-authorization-server/api/auth  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
+http cloud GET /.well-known/oauth-protected-resource  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
+http cloud GET /.well-known/oauth-protected-resource/:selector/mcp  connections.legacy-urls
+http cloud GET /.well-known/oauth-protected-resource/:selector/mcp/toolkits/:toolkit  connections.legacy-urls
+http cloud GET /.well-known/oauth-protected-resource/api  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
+http cloud GET /.well-known/oauth-protected-resource/api/desktop  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
+http cloud GET /.well-known/oauth-protected-resource/mcp  connections.authorize-client
+http cloud GET /.well-known/oauth-protected-resource/mcp/toolkits/:toolkit  connections.legacy-urls
+http cloud GET /.well-known/openai-apps-challenge  not a feature, discovery: The domain check OpenAI reads to list Executor as a ChatGPT app.
+http cloud GET /.well-known/security.txt  not a feature, asset: Static files of the website, docs and dashboard.
+http cloud GET /_astro/*  not a feature, asset: Static files of the website, docs and dashboard.
+http cloud GET /about-executor  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud GET /account  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http cloud GET /account/profile  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http cloud GET /account/security  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http cloud GET /account/tokens  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http cloud GET /api  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
+http cloud GET /api/auth/callback/:provider  not a feature, protocol: The edge host forwards social sign-in callbacks to the dashboard origin; sign-in.web-sign-in is the feature.
+http cloud GET /api/auth/organization/list  organizations.switch-organization
+http cloud GET /api/catalog  apps.add-from-catalog
+http cloud GET /api/context  sign-in.cli-sign-in
+http cloud GET /api/entry  sign-in.web-sign-in
+http cloud GET /api/mcp/approvals/:requestId  approvals.agent-approvals
+http cloud GET /api/oauth/callback  accounts.connect-oauth
+http cloud GET /api/oauth/client-id-metadata.json  connections.legacy-urls
+http cloud GET /api/oauth/client-id-metadata/*  connections.legacy-urls
+http cloud GET /api/onboarding/icons/:owner/:key  organizations.create-organization
+http cloud GET /api/organizations/:organization/access  organizations.switch-organization
+http cloud GET /api/organizations/:organization/accounts/:account  accounts.browse-accounts
+http cloud GET /api/organizations/:organization/app-publications  publishing.publish
+http cloud GET /api/organizations/:organization/app-publications/published  publishing.publish
+http cloud GET /api/organizations/:organization/apps  apps.browse-apps
+http cloud GET /api/organizations/:organization/apps/:app  apps.app-page
+http cloud GET /api/organizations/:organization/apps/:app/access  apps.app-access
+http cloud GET /api/organizations/:organization/apps/:app/accounts/app  accounts.app-accounts
+http cloud GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  accounts.app-accounts
+http cloud GET /api/organizations/:organization/apps/:app/accounts/user  accounts.app-accounts
+http cloud GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  accounts.app-accounts
+http cloud GET /api/organizations/:organization/apps/:app/authoring  apps.source
+http cloud GET /api/organizations/:organization/apps/:app/commits/:commit/display/file  apps.source
+http cloud GET /api/organizations/:organization/apps/:app/deployments  apps.deploy
+http cloud GET /api/organizations/:organization/apps/:app/deployments/:version/display/file  apps.deploy
+http cloud GET /api/organizations/:organization/apps/:app/git  apps.source
+http cloud GET /api/organizations/:organization/apps/:app/history  apps.source
+http cloud GET /api/organizations/:organization/apps/:app/icon  apps.app-page
+http cloud GET /api/organizations/:organization/apps/:app/schedules  automation.schedules
+http cloud GET /api/organizations/:organization/apps/:app/schedules/definitions  automation.schedules
+http cloud GET /api/organizations/:organization/apps/:app/skill-bundle  skills.read-skills
+http cloud GET /api/organizations/:organization/apps/:app/skills  skills.read-skills
+http cloud GET /api/organizations/:organization/apps/:app/skills/:name  skills.read-skills
+http cloud GET /api/organizations/:organization/apps/:app/source  apps.source
+http cloud GET /api/organizations/:organization/apps/:app/source/display  apps.source
+http cloud GET /api/organizations/:organization/apps/:app/tools  tools.browse-tools
+http cloud GET /api/organizations/:organization/apps/:app/tools/:tool  tools.browse-tools
+http cloud GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  tools.run-tool
+http cloud GET /api/organizations/:organization/apps/:app/tools/index  tools.browse-tools
+http cloud GET /api/organizations/:organization/apps/:app/ui  apps.app-ui
+http cloud GET /api/organizations/:organization/apps/:app/versions  apps.deploy
+http cloud GET /api/organizations/:organization/apps/:app/versions/:version/display/file  apps.deploy
+http cloud GET /api/organizations/:organization/apps/:app/webhook-definitions  automation.webhooks
+http cloud GET /api/organizations/:organization/apps/:app/webhook-sources  automation.webhooks
+http cloud GET /api/organizations/:organization/apps/:app/webhooks  automation.webhooks
+http cloud GET /api/organizations/:organization/apps/:app/webhooks/:subscription  automation.webhooks
+http cloud GET /api/organizations/:organization/apps/:app/webhooks/:subscription/setup-link  automation.webhook-setup
+http cloud GET /api/organizations/:organization/apps/:app/workflow-runs  automation.workflows
+http cloud GET /api/organizations/:organization/apps/:app/workflow-runs/:run  automation.workflows
+http cloud GET /api/organizations/:organization/apps/:app/workflows  automation.workflows
+http cloud GET /api/organizations/:organization/apps/:app/workspace  apps.source
+http cloud GET /api/organizations/:organization/apps/:app/workspace/display  apps.source
+http cloud GET /api/organizations/:organization/billing  billing.plans
+http cloud GET /api/organizations/:organization/billing/member-limit  organizations.members
+http cloud GET /api/organizations/:organization/catalog  apps.add-from-catalog
+http cloud GET /api/organizations/:organization/connections/:connection  accounts.connect-from-link
+http cloud GET /api/organizations/:organization/framework/describe  apps.create-app
+http cloud GET /api/organizations/:organization/framework/release  apps.create-app
+http cloud GET /api/organizations/:organization/framework/search  apps.create-app
+http cloud GET /api/organizations/:organization/groups  organizations.groups
+http cloud GET /api/organizations/:organization/groups/:group  organizations.groups
+http cloud GET /api/organizations/:organization/icons/:key  organizations.organization-settings
+http cloud GET /api/organizations/:organization/inventory  accounts.browse-accounts, apps.browse-apps, organizations.setup
+http cloud GET /api/organizations/:organization/mcp-agents  connections.manage-connections
+http cloud GET /api/organizations/:organization/mcp-connections  connections.manage-connections, organizations.setup
+http cloud GET /api/organizations/:organization/oauth-clients  accounts.oauth-clients
+http cloud GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  accounts.connect-oauth
+http cloud GET /api/organizations/:organization/removal  organizations.delete-organization
+http cloud GET /api/organizations/:organization/resources  apps.app-access
+http cloud GET /api/organizations/:organization/scheduled-runs  approvals.scheduled-run-approvals
+http cloud GET /api/organizations/:organization/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
+http cloud GET /api/organizations/:organization/setup  organizations.setup
+http cloud GET /api/organizations/:organization/setup/gate  organizations.setup
+http cloud GET /api/organizations/:organization/tool-calls  activity.tool-calls
+http cloud GET /api/organizations/:organization/tool-calls/filters  activity.tool-calls
+http cloud GET /api/organizations/:organization/webhook-setup/:app/:subscription  automation.webhook-setup
+http cloud GET /api/registry/apps  publishing.app-directory
+http cloud GET /api/registry/file  publishing.app-directory
+http cloud GET /api/registry/icon  not a feature, asset: A listing's icon as an image, which its public page's preview card draws; publishing.app-directory is the feature.
+http cloud GET /api/registry/source  publishing.app-directory
+http cloud GET /api/user/removal  profile.delete-account
+http cloud GET /api/v1-handoff  connections.legacy-urls
+http cloud GET /api/viewer  organizations.switch-organization, profile.profile
+http cloud GET /app-auth  apps.app-ui
+http cloud GET /apps/*  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud GET /assets/*  not a feature, asset: Static files of the website, docs and dashboard.
+http cloud GET /blog/*  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud GET /create  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http cloud GET /device  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http cloud GET /docs/*  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud GET /docs/_astro/*  not a feature, asset: Static files of the website, docs and dashboard.
+http cloud GET /email/unsubscribe  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http cloud GET /experiments/*  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud GET /git/:owner/:repo/info/refs  apps.source
+http cloud GET /google-oauth  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud GET /google-workspace  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud GET /health  not a feature, health: Server identity and health checks.
+http cloud GET /health/build  not a feature, health: Server identity and health checks.
+http cloud GET /home  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http cloud GET /index.md  install.agent-readable-site
+http cloud GET /invite  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http cloud GET /llms.txt  install.agent-readable-site
+http cloud GET /login  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http cloud GET /login/sso  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http cloud GET /mcp/approve/*  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http cloud GET /mcp/authorize  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http cloud GET /mcp/whoami  not a feature, protocol: An MCP client asks who it is signed in as; connections.manage-connections is the feature.
+http cloud GET /oauth/callback  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http cloud GET /oauth/client-metadata.json  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
+http cloud GET /openapi.json  not a feature, discovery: The OpenAPI document of the HTTP API; the API's endpoints are claimed by the features they serve.
+http cloud GET /org/*  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http cloud GET /org/:organizationSlug  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http cloud GET /pricing  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud GET /pricing.md  install.agent-readable-site
+http cloud GET /privacy  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud GET /setup-prompt.md  install.agent-readable-site
+http cloud GET /sign-up  connections.legacy-urls
+http cloud GET /signup  connections.legacy-urls
+http cloud GET /terms  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud OPTIONS /api/registry/*  not a feature, protocol: The browser's CORS preflight before it reads the public registry; publishing.app-directory is the feature.
+http cloud PATCH /api/organizations/:organization/accounts/:account  accounts.manage-account
+http cloud PATCH /api/organizations/:organization/apps/:app/access  apps.app-access
+http cloud PATCH /api/organizations/:organization/apps/:app/name  apps.rename-app
+http cloud PATCH /api/organizations/:organization/apps/:app/schedules/:name  automation.schedules
+http cloud PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  automation.schedules
+http cloud PATCH /api/organizations/:organization/groups/:group  organizations.groups
+http cloud PATCH /api/organizations/:organization/oauth-clients/:client  accounts.oauth-clients
+http cloud POST /api/:channel/submit  not a feature, telemetry: The analytics proxy and the browser error tunnel of the website and dashboard.
+http cloud POST /api/dashboard/batch  not a feature, internal: The dashboard batches its reads into one request here.
+http cloud POST /api/events/relay/:subscriptionId  automation.webhooks
+http cloud POST /api/internal/app-domains/drain  not a feature, internal: Controls the Worker's scheduled jobs and app-domain stack call with a shared secret.
+http cloud POST /api/internal/app-domains/resume  not a feature, internal: Controls the Worker's scheduled jobs and app-domain stack call with a shared secret.
+http cloud POST /api/internal/jobs/:job  not a feature, internal: Controls the Worker's scheduled jobs and app-domain stack call with a shared secret.
+http cloud POST /api/mcp/approvals/:requestId  approvals.agent-approvals
+http cloud POST /api/oauth/callback/resolve  accounts.connect-oauth
+http cloud POST /api/onboarding/create  organizations.create-organization
+http cloud POST /api/onboarding/prepare  organizations.create-organization
+http cloud POST /api/organizations/:organization/accounts/:account/health  accounts.manage-account
+http cloud POST /api/organizations/:organization/app-publications/unpublish  publishing.publish
+http cloud POST /api/organizations/:organization/apps  apps.create-app
+http cloud POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  accounts.connect-account
+http cloud POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  accounts.connect-account
+http cloud POST /api/organizations/:organization/apps/:app/activate  apps.deploy
+http cloud POST /api/organizations/:organization/apps/:app/commits  skills.edit-skills
+http cloud POST /api/organizations/:organization/apps/:app/credential-checks  accounts.connect-account
+http cloud POST /api/organizations/:organization/apps/:app/data/mutate  apps.app-ui
+http cloud POST /api/organizations/:organization/apps/:app/data/query  apps.app-ui
+http cloud POST /api/organizations/:organization/apps/:app/data/subscribe  apps.app-ui
+http cloud POST /api/organizations/:organization/apps/:app/deploy  apps.deploy, skills.edit-skills
+http cloud POST /api/organizations/:organization/apps/:app/publication  publishing.publish
+http cloud POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  automation.schedules
+http cloud POST /api/organizations/:organization/apps/:app/schedules/:name/run  automation.schedules
+http cloud POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  tools.run-tool
+http cloud POST /api/organizations/:organization/apps/:app/tools/call  tools.find-and-call
+http cloud POST /api/organizations/:organization/apps/:app/tools/run  tools.run-tool
+http cloud POST /api/organizations/:organization/apps/:app/webhooks  automation.webhooks
+http cloud POST /api/organizations/:organization/apps/:app/webhooks/:subscription/confirm-removal  automation.webhooks
+http cloud POST /api/organizations/:organization/apps/:app/webhooks/:subscription/reconcile  automation.webhooks
+http cloud POST /api/organizations/:organization/apps/:app/workflow-runs  automation.workflows
+http cloud POST /api/organizations/:organization/apps/:app/workflow-runs/:run/terminate  automation.workflows
+http cloud POST /api/organizations/:organization/apps/copies  apps.copy-app
+http cloud POST /api/organizations/:organization/apps/deploy  apps.deploy
+http cloud POST /api/organizations/:organization/apps/import  apps.add-from-mcp-server
+http cloud POST /api/organizations/:organization/apps/install  apps.add-from-catalog
+http cloud POST /api/organizations/:organization/billing/checkout  billing.plans
+http cloud POST /api/organizations/:organization/billing/portal  billing.plans
+http cloud POST /api/organizations/:organization/connections/:connection/oauth/complete  accounts.connect-oauth
+http cloud POST /api/organizations/:organization/connections/:connection/oauth/start  accounts.connect-oauth
+http cloud POST /api/organizations/:organization/connections/:connection/submit  accounts.connect-from-link
+http cloud POST /api/organizations/:organization/feedback  not a feature, telemetry: Feedback typed into the sidebar's Feedback dialog goes to product analytics; it changes nothing in Executor.
+http cloud POST /api/organizations/:organization/groups  organizations.groups
+http cloud POST /api/organizations/:organization/icon  organizations.organization-settings
+http cloud POST /api/organizations/:organization/mcp-agents/:agent/revoke  connections.manage-connections
+http cloud POST /api/organizations/:organization/mcp-connections  connections.manage-connections
+http cloud POST /api/organizations/:organization/mcp-connections/:connection/revoke  connections.manage-connections
+http cloud POST /api/organizations/:organization/oauth-clients  accounts.oauth-clients
+http cloud POST /api/organizations/:organization/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
+http cloud POST /api/organizations/:organization/webhook-setup/:app/:subscription  automation.webhook-setup
+http cloud POST /api/organizations/:organization/webhook-setup/:app/:subscription/confirm-removal  automation.webhook-setup
+http cloud POST /api/telemetry/logs  not a feature, telemetry: Browser telemetry the dashboard sends.
+http cloud POST /api/telemetry/traces  not a feature, telemetry: Browser telemetry the dashboard sends.
+http cloud POST /git/:owner/:repo/git-receive-pack  apps.source
+http cloud POST /git/:owner/:repo/git-upload-pack  apps.source
+http cloud PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
+http cloud PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
+http cloud PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  automation.webhooks
+http cloud PUT /api/organizations/:organization/mcp-connections/:connection  connections.manage-connections
+http local * /api/auth/*  connections.authorize-client
+http local * /api/webhooks/:appId/:subscriptionId  automation.webhooks
+http local * /mcp  connections.authorize-client
+http local DELETE /auth/session  local.open-dashboard
+http local DELETE /dashboard/api/accounts/:account  accounts.manage-account
+http local DELETE /dashboard/api/apps/:app  apps.delete-app
+http local DELETE /dashboard/api/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
+http local DELETE /dashboard/api/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
+http local DELETE /dashboard/api/apps/:app/schedules/:name/copies/:copy  automation.schedules
+http local DELETE /v1/accounts/:account  accounts.manage-account
+http local DELETE /v1/apps/:app  apps.delete-app
+http local DELETE /v1/apps/:app/schedules/:name/copies/:copy  automation.schedules
+http local DELETE /v1/apps/:app/webhook-sources/:account  automation.webhooks
+http local DELETE /v1/apps/:app/webhooks/:subscription  automation.webhooks
+http local DELETE /v1/oauth-clients/:client  accounts.oauth-clients
+http local DELETE /webhook-setup/api/:app/:subscription  automation.webhook-setup
+http local GET *  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /.well-known/agent-skills/*  not a feature, discovery: The Agent Skills index an agent reads to find the Executor app's skills; skills.read-skills is the feature.
+http local GET /.well-known/executor  not a feature, health: Server identity a client checks before it talks to the server.
+http local GET /.well-known/oauth-authorization-server  connections.authorize-client
+http local GET /.well-known/oauth-authorization-server/api/auth  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
+http local GET /.well-known/oauth-protected-resource  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
+http local GET /.well-known/oauth-protected-resource/mcp  connections.authorize-client
+http local GET /_executor/*  not a feature, internal: An app's own host refuses Executor's paths so an app page cannot reach the product's API.
+http local GET /_executor/assets/:version/*  not a feature, asset: Static files of the dashboard and of app pages.
+http local GET /_executor/auth/callback  apps.app-ui
+http local GET /_executor/icon.svg  not a feature, asset: Static files of the dashboard and of app pages.
+http local GET /_executor/menubar  not a feature, document: The page an installed app shows in the desktop menu bar; desktop.installed-apps is the feature.
+http local GET /_executor/version  not a feature, asset: Static files of the dashboard and of app pages.
+http local GET /account-connect/:connection  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /accounts  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /accounts/:account  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /accounts/:account/disconnect  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /activity  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /api/app-publications  publishing.publish
+http local GET /api/app-publications/published  publishing.publish
+http local GET /api/apps  apps.browse-apps
+http local GET /api/apps/:app/authoring  apps.source
+http local GET /api/apps/:app/commits/:commit/display/file  apps.source
+http local GET /api/apps/:app/git  apps.source
+http local GET /api/apps/:app/history  apps.source
+http local GET /api/apps/:app/workspace  apps.source
+http local GET /api/apps/:app/workspace/display  apps.source
+http local GET /api/desktop/oauth-returns  accounts.connect-oauth
+http local GET /api/framework/describe  apps.create-app
+http local GET /api/framework/release  apps.create-app
+http local GET /api/framework/search  apps.create-app
+http local GET /api/oauth/callback  accounts.connect-oauth
+http local GET /app-auth  apps.app-ui
+http local GET /approvals  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /approvals/:run  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /apps  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /apps/:app  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /apps/:app/delete  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /apps/:app/setup  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /assets/:name  not a feature, asset: Static files of the dashboard and of app pages.
+http local GET /auth/*  not a feature, internal: An app's own host refuses Executor's paths so an app page cannot reach the product's API.
+http local GET /auth/session  local.open-dashboard
+http local GET /connections  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /connections/:connection  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /dashboard/*  not a feature, internal: An app's own host refuses Executor's paths so an app page cannot reach the product's API.
+http local GET /dashboard/api/accounts/:account  accounts.browse-accounts
+http local GET /dashboard/api/apps/:app  apps.app-page, apps.deploy
+http local GET /dashboard/api/apps/:app/accounts/app  accounts.app-accounts
+http local GET /dashboard/api/apps/:app/accounts/app/:requirement  accounts.app-accounts
+http local GET /dashboard/api/apps/:app/accounts/user  accounts.app-accounts
+http local GET /dashboard/api/apps/:app/accounts/user/:requirement  accounts.app-accounts
+http local GET /dashboard/api/apps/:app/icon  apps.app-page
+http local GET /dashboard/api/apps/:app/schedules  automation.schedules
+http local GET /dashboard/api/apps/:app/schedules/definitions  automation.schedules
+http local GET /dashboard/api/apps/:app/skill-bundle  skills.read-skills
+http local GET /dashboard/api/apps/:app/skills  skills.read-skills
+http local GET /dashboard/api/apps/:app/skills/:name  skills.read-skills
+http local GET /dashboard/api/apps/:app/tools  tools.browse-tools
+http local GET /dashboard/api/apps/:app/tools/:tool  tools.browse-tools
+http local GET /dashboard/api/apps/:app/tools/approvals/:requestId  tools.run-tool
+http local GET /dashboard/api/apps/:app/versions/:version  apps.deploy
+http local GET /dashboard/api/apps/:app/versions/:version/display  apps.deploy
+http local GET /dashboard/api/apps/:app/versions/:version/display/file  apps.deploy
+http local GET /dashboard/api/apps/:app/webhook-sources  automation.webhooks
+http local GET /dashboard/api/apps/:app/webhooks  automation.webhooks
+http local GET /dashboard/api/apps/:app/workflow-runs  automation.workflows
+http local GET /dashboard/api/apps/:app/workflows  automation.workflows
+http local GET /dashboard/api/catalog  apps.add-from-catalog
+http local GET /dashboard/api/live/accounts/:account  accounts.browse-accounts
+http local GET /dashboard/api/live/apps/:app  apps.app-page
+http local GET /dashboard/api/live/apps/:app/tools  tools.browse-tools
+http local GET /dashboard/api/live/overview  apps.browse-apps
+http local GET /dashboard/api/mcp-installation  connections.connect-assistant
+http local GET /dashboard/api/mcp/approvals/:requestId  approvals.agent-approvals
+http local GET /dashboard/api/mcp/connections  connections.manage-connections
+http local GET /dashboard/api/overview  accounts.browse-accounts, apps.browse-apps
+http local GET /dashboard/api/owner-migration  local.owner-migration
+http local GET /dashboard/api/scheduled-runs  approvals.scheduled-run-approvals
+http local GET /dashboard/api/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
+http local GET /dashboard/api/tool-calls  activity.tool-calls
+http local GET /dashboard/api/tool-calls/filters  activity.tool-calls
+http local GET /favicon.png  not a feature, asset: Static files of the dashboard and of app pages.
+http local GET /git/:owner/:repo/info/refs  apps.source
+http local GET /mcp/*  not a feature, internal: An app's own host refuses Executor's paths so an app page cannot reach the product's API.
+http local GET /mcp/approve/:requestId  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /mcp/authorize  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /mcp/whoami  not a feature, protocol: An MCP client asks who it is signed in as; connections.manage-connections is the feature.
+http local GET /openapi.json  not a feature, discovery: The OpenAPI document of the HTTP API; the API's endpoints are claimed by the features they serve.
+http local GET /v1/*  not a feature, internal: An app's own host refuses Executor's paths so an app page cannot reach the product's API.
+http local GET /v1/account-connections/:connection  accounts.connect-account
+http local GET /v1/account-health  accounts.browse-accounts
+http local GET /v1/accounts  accounts.browse-accounts
+http local GET /v1/accounts/:account  accounts.browse-accounts
+http local GET /v1/accounts/:account/health  accounts.browse-accounts
+http local GET /v1/accounts/:account/provider  accounts.browse-accounts
+http local GET /v1/accounts/:account/revocation  accounts.manage-account
+http local GET /v1/accounts/:account/sign-in  accounts.manage-account
+http local GET /v1/apps  apps.browse-apps
+http local GET /v1/apps/:app  apps.app-page
+http local GET /v1/apps/:app/deployment  apps.deploy
+http local GET /v1/apps/:app/deployments  apps.deploy
+http local GET /v1/apps/:app/history  apps.source
+http local GET /v1/apps/:app/revisions/:commit  apps.source
+http local GET /v1/apps/:app/schedules  automation.schedules
+http local GET /v1/apps/:app/schedules/:name/copy  automation.schedules
+http local GET /v1/apps/:app/schedules/definitions  automation.schedules
+http local GET /v1/apps/:app/skill-bundle  skills.read-skills
+http local GET /v1/apps/:app/skills  skills.read-skills
+http local GET /v1/apps/:app/skills/:name  skills.read-skills
+http local GET /v1/apps/:app/source  apps.source
+http local GET /v1/apps/:app/version  apps.deploy
+http local GET /v1/apps/:app/versions  apps.deploy
+http local GET /v1/apps/:app/webhook-definitions  automation.webhooks
+http local GET /v1/apps/:app/webhook-sources  automation.webhooks
+http local GET /v1/apps/:app/webhooks  automation.webhooks
+http local GET /v1/apps/:app/webhooks/:subscription  automation.webhooks
+http local GET /v1/apps/:app/workflow-runs  automation.workflows
+http local GET /v1/apps/:app/workflow-runs/:run  automation.workflows
+http local GET /v1/apps/:app/workflow-runs/:run/pinned  automation.workflows
+http local GET /v1/apps/:app/workflows  automation.workflows
+http local GET /v1/apps/:app/workspace  apps.source
+http local GET /v1/oauth-client-issuers  accounts.oauth-clients
+http local GET /v1/oauth-clients  accounts.oauth-clients
+http local GET /v1/oauth-clients/:client  accounts.oauth-clients
+http local GET /v1/providers  accounts.browse-accounts
+http local GET /v1/publications  publishing.publish
+http local GET /v1/publications/status  publishing.publish
+http local GET /v1/registry/apps  publishing.install-published
+http local GET /v1/registry/file  publishing.install-published
+http local GET /v1/registry/icon  not a feature, asset: A listing's icon as an image, which its public page's preview card draws; publishing.app-directory is the feature.
+http local GET /v1/registry/source  publishing.install-published
+http local GET /v1/scheduled-runs  automation.schedules
+http local GET /v1/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
+http local GET /v1/tools  tools.browse-tools
+http local GET /v1/tools/get  tools.find-and-call
+http local GET /v1/tools/index  tools.find-and-call
+http local GET /webhook-setup/api/:app/:subscription  automation.webhook-setup
+http local GET /webhook-setup/api/:app/:subscription/link  automation.webhook-setup
+http local GET /webhooks/:app/:subscription  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local PATCH /dashboard/api/accounts/:account  accounts.manage-account
+http local PATCH /dashboard/api/apps/:app/name  apps.rename-app
+http local PATCH /dashboard/api/apps/:app/schedules/:name  automation.schedules
+http local PATCH /dashboard/api/apps/:app/schedules/:name/copies/:copy  automation.schedules
+http local PATCH /v1/accounts/:account  accounts.manage-account
+http local PATCH /v1/apps/:app/name  apps.rename-app
+http local PATCH /v1/apps/:app/schedules/:name  automation.schedules
+http local PATCH /v1/apps/:app/schedules/:name/copies/:copy  automation.schedules
+http local PATCH /v1/apps/:app/webhook-sources/:account  automation.webhooks
+http local PATCH /v1/oauth-clients/:client  accounts.oauth-clients
+http local POST /_executor/api/mutate  apps.app-ui
+http local POST /_executor/api/query  apps.app-ui
+http local POST /_executor/api/subscribe  apps.app-ui
+http local POST /_executor/api/telemetry/logs  not a feature, telemetry: Browser telemetry an app's page sends.
+http local POST /_executor/api/telemetry/traces  not a feature, telemetry: Browser telemetry an app's page sends.
+http local POST /account-connect/api/apps/:app/accounts/app/:requirement/connections  accounts.connect-from-link
+http local POST /account-connect/api/apps/:app/accounts/user/:requirement/connections  accounts.connect-from-link
+http local POST /account-connect/api/cancel  accounts.connect-from-link
+http local POST /account-connect/api/oauth/complete  accounts.connect-from-link
+http local POST /account-connect/api/oauth/setup  accounts.connect-from-link
+http local POST /account-connect/api/oauth/start  accounts.connect-from-link
+http local POST /account-connect/api/read  accounts.connect-from-link
+http local POST /account-connect/api/requests  accounts.connect-from-link
+http local POST /account-connect/api/submit  accounts.connect-from-link
+http local POST /api/app-publications/unpublish  publishing.publish
+http local POST /api/apps  apps.create-app
+http local POST /api/apps/:app/commits  skills.edit-skills
+http local POST /api/apps/:app/deploy  apps.deploy, skills.edit-skills
+http local POST /api/apps/:app/publication  publishing.publish
+http local POST /api/apps/copies  apps.copy-app
+http local POST /api/desktop/oauth-returns  accounts.connect-oauth
+http local POST /api/events/relay/:subscriptionId  automation.webhooks
+http local POST /auth/exchange  local.open-dashboard
+http local POST /auth/pair  local.open-dashboard
+http local POST /dashboard/api/accounts/:account/health  accounts.manage-account
+http local POST /dashboard/api/accounts/oauth/complete  accounts.connect-oauth
+http local POST /dashboard/api/accounts/oauth/setup  accounts.connect-oauth
+http local POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  accounts.connect-account
+http local POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth  accounts.connect-oauth
+http local POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  accounts.connect-account
+http local POST /dashboard/api/apps/:app/accounts/user/:requirement/connections/oauth  accounts.connect-oauth
+http local POST /dashboard/api/apps/:app/credential-checks  accounts.connect-account
+http local POST /dashboard/api/apps/:app/schedules/:name/copies/:copy/run  automation.schedules
+http local POST /dashboard/api/apps/:app/schedules/:name/run  automation.schedules
+http local POST /dashboard/api/apps/:app/tools/approvals/:requestId  tools.run-tool
+http local POST /dashboard/api/apps/:app/tools/run  tools.run-tool
+http local POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  automation.webhooks
+http local POST /dashboard/api/apps/:app/workflow-runs  automation.workflows
+http local POST /dashboard/api/apps/:app/workflow-runs/:run/terminate  automation.workflows
+http local POST /dashboard/api/apps/import  apps.add-from-mcp-server
+http local POST /dashboard/api/catalog/import  apps.add-from-catalog
+http local POST /dashboard/api/mcp/approvals/:requestId  approvals.agent-approvals
+http local POST /dashboard/api/mcp/connections  connections.manage-connections
+http local POST /dashboard/api/mcp/connections/:connection/revoke  connections.manage-connections
+http local POST /dashboard/api/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
+http local POST /dashboard/api/telemetry/logs  not a feature, telemetry: Browser telemetry the dashboard sends.
+http local POST /dashboard/api/telemetry/traces  not a feature, telemetry: Browser telemetry the dashboard sends.
+http local POST /git/:owner/:repo/git-receive-pack  apps.source
+http local POST /git/:owner/:repo/git-upload-pack  apps.source
+http local POST /v1/account-connections  accounts.connect-account
+http local POST /v1/account-connections/:connection/cancel  accounts.connect-account
+http local POST /v1/account-connections/oauth/complete  accounts.connect-oauth
+http local POST /v1/account-connections/oauth/find  accounts.connect-oauth
+http local POST /v1/account-connections/oauth/setup  accounts.connect-oauth
+http local POST /v1/account-connections/oauth/start  accounts.connect-oauth
+http local POST /v1/account-connections/submit  accounts.connect-account
+http local POST /v1/accounts/:account/health  accounts.manage-account
+http local POST /v1/app-data/mutate  apps.app-ui
+http local POST /v1/app-data/query  apps.app-ui
+http local POST /v1/app-data/subscribe  apps.app-ui
+http local POST /v1/apps  apps.create-app
+http local POST /v1/apps/:app/activate  apps.deploy
+http local POST /v1/apps/:app/commits  apps.source
+http local POST /v1/apps/:app/credential-checks  accounts.app-accounts
+http local POST /v1/apps/:app/publication-preview  publishing.publish
+http local POST /v1/apps/:app/publications  publishing.publish
+http local POST /v1/apps/:app/schedules/:name/copies/:copy/run  automation.schedules
+http local POST /v1/apps/:app/webhooks  automation.webhooks
+http local POST /v1/apps/:app/webhooks/:subscription/confirm-removal  automation.webhooks
+http local POST /v1/apps/:app/webhooks/:subscription/deliver  automation.webhooks
+http local POST /v1/apps/:app/webhooks/:subscription/reconcile  automation.webhooks
+http local POST /v1/apps/:app/workflow-runs  automation.workflows
+http local POST /v1/apps/:app/workflow-runs/:run/terminate  automation.workflows
+http local POST /v1/apps/copies  apps.copy-app
+http local POST /v1/apps/deploy  apps.deploy
+http local POST /v1/feedback  not a feature, telemetry: Feedback typed into the sidebar's Feedback dialog goes to product analytics; it changes nothing in Executor.
+http local POST /v1/oauth-clients  accounts.oauth-clients
+http local POST /v1/publications/removals  publishing.publish
+http local POST /v1/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
+http local POST /v1/tools/approvals/prune  approvals.agent-approvals
+http local POST /v1/tools/call  tools.find-and-call
+http local POST /v1/tools/resume  approvals.agent-approvals
+http local POST /webhook-setup/api/:app/:subscription  automation.webhook-setup
+http local POST /webhook-setup/api/:app/:subscription/confirm-removal  automation.webhook-setup
+http local PUT /dashboard/api/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
+http local PUT /dashboard/api/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
+http local PUT /dashboard/api/apps/:app/webhook-sources/:account/config  automation.webhooks
+http local PUT /dashboard/api/mcp/connections/:connection  connections.manage-connections
+http local PUT /v1/apps/:app/webhook-sources/:account  automation.webhooks
+http self-host * /api/auth/*  connections.authorize-client, organizations.join-organization, organizations.members, organizations.organization-settings, profile.profile, profile.sessions, profile.tokens, sign-in.first-run-setup, sign-in.web-sign-in
+http self-host * /api/webhooks/:appId/:subscriptionId  automation.webhooks
+http self-host * /mcp  connections.authorize-client
+http self-host * /org/:organization/mcp  connections.authorize-client
+http self-host DELETE /api/organizations/:organization/accounts/:account  accounts.manage-account
+http self-host DELETE /api/organizations/:organization/apps/:app  apps.delete-app
+http self-host DELETE /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
+http self-host DELETE /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
+http self-host DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  automation.schedules
+http self-host DELETE /api/organizations/:organization/apps/:app/webhooks/:subscription  automation.webhooks
+http self-host DELETE /api/organizations/:organization/groups/:group  organizations.groups
+http self-host DELETE /api/organizations/:organization/oauth-clients/:client  accounts.oauth-clients
+http self-host DELETE /api/organizations/:organization/webhook-setup/:app/:subscription  automation.webhook-setup
+http self-host GET *  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http self-host GET /.well-known/*  not a feature, internal: An app's own host refuses Executor's paths so an app page cannot reach the product's API.
+http self-host GET /.well-known/agent-skills/*  not a feature, discovery: The Agent Skills index an agent reads to find the Executor app's skills; skills.read-skills is the feature.
+http self-host GET /.well-known/executor  not a feature, health: Server identity and health checks.
+http self-host GET /.well-known/oauth-authorization-server  connections.authorize-client
+http self-host GET /.well-known/oauth-authorization-server/api/auth  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
+http self-host GET /.well-known/oauth-protected-resource  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
+http self-host GET /.well-known/oauth-protected-resource/api  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
+http self-host GET /.well-known/oauth-protected-resource/api/desktop  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
+http self-host GET /.well-known/oauth-protected-resource/mcp  connections.authorize-client
+http self-host GET /_executor/*  not a feature, internal: An app's own host refuses Executor's paths so an app page cannot reach the product's API.
+http self-host GET /_executor/assets/:version/*  not a feature, asset: Static files of app pages.
+http self-host GET /_executor/auth/callback  apps.app-ui
+http self-host GET /_executor/icon.svg  not a feature, asset: Static files of app pages.
+http self-host GET /_executor/menubar  not a feature, document: The page an installed app shows in the desktop menu bar; desktop.installed-apps is the feature.
+http self-host GET /_executor/version  not a feature, asset: Static files of app pages.
+http self-host GET /api  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
+http self-host GET /api/*  not a feature, internal: An app's own host refuses Executor's paths so an app page cannot reach the product's API.
+http self-host GET /api/catalog  apps.add-from-catalog
+http self-host GET /api/context  sign-in.cli-sign-in
+http self-host GET /api/mcp/approvals/:requestId  approvals.agent-approvals
+http self-host GET /api/oauth/callback  accounts.connect-oauth
+http self-host GET /api/organizations/:organization/access  organizations.switch-organization
+http self-host GET /api/organizations/:organization/accounts/:account  accounts.browse-accounts
+http self-host GET /api/organizations/:organization/app-publications  publishing.publish
+http self-host GET /api/organizations/:organization/app-publications/published  publishing.publish
+http self-host GET /api/organizations/:organization/apps  apps.browse-apps
+http self-host GET /api/organizations/:organization/apps/:app  apps.app-page
+http self-host GET /api/organizations/:organization/apps/:app/access  apps.app-access
+http self-host GET /api/organizations/:organization/apps/:app/accounts/app  accounts.app-accounts
+http self-host GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  accounts.app-accounts
+http self-host GET /api/organizations/:organization/apps/:app/accounts/user  accounts.app-accounts
+http self-host GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  accounts.app-accounts
+http self-host GET /api/organizations/:organization/apps/:app/authoring  apps.source
+http self-host GET /api/organizations/:organization/apps/:app/commits/:commit/display/file  apps.source
+http self-host GET /api/organizations/:organization/apps/:app/deployments  apps.deploy
+http self-host GET /api/organizations/:organization/apps/:app/deployments/:version/display/file  apps.deploy
+http self-host GET /api/organizations/:organization/apps/:app/git  apps.source
+http self-host GET /api/organizations/:organization/apps/:app/history  apps.source
+http self-host GET /api/organizations/:organization/apps/:app/icon  apps.app-page
+http self-host GET /api/organizations/:organization/apps/:app/schedules  automation.schedules
+http self-host GET /api/organizations/:organization/apps/:app/schedules/definitions  automation.schedules
+http self-host GET /api/organizations/:organization/apps/:app/skill-bundle  skills.read-skills
+http self-host GET /api/organizations/:organization/apps/:app/skills  skills.read-skills
+http self-host GET /api/organizations/:organization/apps/:app/skills/:name  skills.read-skills
+http self-host GET /api/organizations/:organization/apps/:app/source  apps.source
+http self-host GET /api/organizations/:organization/apps/:app/source/display  apps.source
+http self-host GET /api/organizations/:organization/apps/:app/tools  tools.browse-tools
+http self-host GET /api/organizations/:organization/apps/:app/tools/:tool  tools.browse-tools
+http self-host GET /api/organizations/:organization/apps/:app/tools/approvals/:requestId  tools.run-tool
+http self-host GET /api/organizations/:organization/apps/:app/tools/index  tools.browse-tools
+http self-host GET /api/organizations/:organization/apps/:app/ui  apps.app-ui
+http self-host GET /api/organizations/:organization/apps/:app/versions  apps.deploy
+http self-host GET /api/organizations/:organization/apps/:app/versions/:version/display/file  apps.deploy
+http self-host GET /api/organizations/:organization/apps/:app/webhook-definitions  automation.webhooks
+http self-host GET /api/organizations/:organization/apps/:app/webhook-sources  automation.webhooks
+http self-host GET /api/organizations/:organization/apps/:app/webhooks  automation.webhooks
+http self-host GET /api/organizations/:organization/apps/:app/webhooks/:subscription  automation.webhooks
+http self-host GET /api/organizations/:organization/apps/:app/webhooks/:subscription/setup-link  automation.webhook-setup
+http self-host GET /api/organizations/:organization/apps/:app/workflow-runs  automation.workflows
+http self-host GET /api/organizations/:organization/apps/:app/workflow-runs/:run  automation.workflows
+http self-host GET /api/organizations/:organization/apps/:app/workflows  automation.workflows
+http self-host GET /api/organizations/:organization/apps/:app/workspace  apps.source
+http self-host GET /api/organizations/:organization/apps/:app/workspace/display  apps.source
+http self-host GET /api/organizations/:organization/catalog  apps.add-from-catalog
+http self-host GET /api/organizations/:organization/connections/:connection  accounts.connect-from-link
+http self-host GET /api/organizations/:organization/framework/describe  apps.create-app
+http self-host GET /api/organizations/:organization/framework/release  apps.create-app
+http self-host GET /api/organizations/:organization/framework/search  apps.create-app
+http self-host GET /api/organizations/:organization/groups  organizations.groups
+http self-host GET /api/organizations/:organization/groups/:group  organizations.groups
+http self-host GET /api/organizations/:organization/icons/:key  organizations.organization-settings
+http self-host GET /api/organizations/:organization/inventory  accounts.browse-accounts, apps.browse-apps, organizations.setup
+http self-host GET /api/organizations/:organization/mcp-agents  connections.manage-connections
+http self-host GET /api/organizations/:organization/mcp-connections  connections.manage-connections, organizations.setup
+http self-host GET /api/organizations/:organization/oauth-clients  accounts.oauth-clients
+http self-host GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  accounts.connect-oauth
+http self-host GET /api/organizations/:organization/resources  apps.app-access
+http self-host GET /api/organizations/:organization/scheduled-runs  approvals.scheduled-run-approvals
+http self-host GET /api/organizations/:organization/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
+http self-host GET /api/organizations/:organization/tool-calls  activity.tool-calls
+http self-host GET /api/organizations/:organization/tool-calls/filters  activity.tool-calls
+http self-host GET /api/organizations/:organization/webhook-setup/:app/:subscription  automation.webhook-setup
+http self-host GET /api/self-host/update  install.self-host-update
+http self-host GET /api/viewer  organizations.switch-organization, profile.profile
+http self-host GET /app-auth  apps.app-ui
+http self-host GET /git/:owner/:repo/info/refs  apps.source
+http self-host GET /health  not a feature, health: Server identity and health checks.
+http self-host GET /mcp/*  not a feature, internal: An app's own host refuses Executor's paths so an app page cannot reach the product's API.
+http self-host GET /mcp/whoami  not a feature, protocol: An MCP client asks who it is signed in as; connections.manage-connections is the feature.
+http self-host GET /oauth/client-metadata.json  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
+http self-host GET /openapi.json  not a feature, discovery: The OpenAPI document of the HTTP API; the API's endpoints are claimed by the features they serve.
+http self-host PATCH /api/organizations/:organization/accounts/:account  accounts.manage-account
+http self-host PATCH /api/organizations/:organization/apps/:app/access  apps.app-access
+http self-host PATCH /api/organizations/:organization/apps/:app/name  apps.rename-app
+http self-host PATCH /api/organizations/:organization/apps/:app/schedules/:name  automation.schedules
+http self-host PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  automation.schedules
+http self-host PATCH /api/organizations/:organization/groups/:group  organizations.groups
+http self-host PATCH /api/organizations/:organization/oauth-clients/:client  accounts.oauth-clients
+http self-host POST /_executor/api/mutate  apps.app-ui
+http self-host POST /_executor/api/query  apps.app-ui
+http self-host POST /_executor/api/subscribe  apps.app-ui
+http self-host POST /_executor/api/telemetry/logs  not a feature, telemetry: Browser telemetry an app's page sends.
+http self-host POST /_executor/api/telemetry/traces  not a feature, telemetry: Browser telemetry an app's page sends.
+http self-host POST /api/dashboard/batch  not a feature, internal: The dashboard batches its reads into one request here.
+http self-host POST /api/events/relay/:subscriptionId  automation.webhooks
+http self-host POST /api/mcp/approvals/:requestId  approvals.agent-approvals
+http self-host POST /api/oauth/callback/resolve  accounts.connect-oauth
+http self-host POST /api/organizations/:organization/accounts/:account/health  accounts.manage-account
+http self-host POST /api/organizations/:organization/app-publications/unpublish  publishing.publish
+http self-host POST /api/organizations/:organization/apps  apps.create-app
+http self-host POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  accounts.connect-account
+http self-host POST /api/organizations/:organization/apps/:app/accounts/user/:requirement/connections  accounts.connect-account
+http self-host POST /api/organizations/:organization/apps/:app/activate  apps.deploy
+http self-host POST /api/organizations/:organization/apps/:app/commits  skills.edit-skills
+http self-host POST /api/organizations/:organization/apps/:app/credential-checks  accounts.connect-account
+http self-host POST /api/organizations/:organization/apps/:app/data/mutate  apps.app-ui
+http self-host POST /api/organizations/:organization/apps/:app/data/query  apps.app-ui
+http self-host POST /api/organizations/:organization/apps/:app/data/subscribe  apps.app-ui
+http self-host POST /api/organizations/:organization/apps/:app/deploy  apps.deploy, skills.edit-skills
+http self-host POST /api/organizations/:organization/apps/:app/publication  publishing.publish
+http self-host POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  automation.schedules
+http self-host POST /api/organizations/:organization/apps/:app/schedules/:name/run  automation.schedules
+http self-host POST /api/organizations/:organization/apps/:app/tools/approvals/:requestId  tools.run-tool
+http self-host POST /api/organizations/:organization/apps/:app/tools/call  tools.find-and-call
+http self-host POST /api/organizations/:organization/apps/:app/tools/run  tools.run-tool
+http self-host POST /api/organizations/:organization/apps/:app/webhooks  automation.webhooks
+http self-host POST /api/organizations/:organization/apps/:app/webhooks/:subscription/confirm-removal  automation.webhooks
+http self-host POST /api/organizations/:organization/apps/:app/webhooks/:subscription/reconcile  automation.webhooks
+http self-host POST /api/organizations/:organization/apps/:app/workflow-runs  automation.workflows
+http self-host POST /api/organizations/:organization/apps/:app/workflow-runs/:run/terminate  automation.workflows
+http self-host POST /api/organizations/:organization/apps/copies  apps.copy-app
+http self-host POST /api/organizations/:organization/apps/deploy  apps.deploy
+http self-host POST /api/organizations/:organization/apps/import  apps.add-from-mcp-server
+http self-host POST /api/organizations/:organization/apps/install  apps.add-from-catalog
+http self-host POST /api/organizations/:organization/connections/:connection/oauth/complete  accounts.connect-oauth
+http self-host POST /api/organizations/:organization/connections/:connection/oauth/start  accounts.connect-oauth
+http self-host POST /api/organizations/:organization/connections/:connection/submit  accounts.connect-from-link
+http self-host POST /api/organizations/:organization/feedback  not a feature, telemetry: Feedback typed into the sidebar's Feedback dialog goes to product analytics; it changes nothing in Executor.
+http self-host POST /api/organizations/:organization/groups  organizations.groups
+http self-host POST /api/organizations/:organization/icon  organizations.organization-settings
+http self-host POST /api/organizations/:organization/mcp-agents/:agent/revoke  connections.manage-connections
+http self-host POST /api/organizations/:organization/mcp-connections  connections.manage-connections
+http self-host POST /api/organizations/:organization/mcp-connections/:connection/revoke  connections.manage-connections
+http self-host POST /api/organizations/:organization/oauth-clients  accounts.oauth-clients
+http self-host POST /api/organizations/:organization/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
+http self-host POST /api/organizations/:organization/webhook-setup/:app/:subscription  automation.webhook-setup
+http self-host POST /api/organizations/:organization/webhook-setup/:app/:subscription/confirm-removal  automation.webhook-setup
+http self-host POST /api/telemetry/logs  not a feature, telemetry: Browser telemetry the dashboard sends.
+http self-host POST /api/telemetry/traces  not a feature, telemetry: Browser telemetry the dashboard sends.
+http self-host POST /git/:owner/:repo/git-receive-pack  apps.source
+http self-host POST /git/:owner/:repo/git-upload-pack  apps.source
+http self-host PUT /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
+http self-host PUT /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
+http self-host PUT /api/organizations/:organization/apps/:app/webhook-sources/:account/config  automation.webhooks
+http self-host PUT /api/organizations/:organization/mcp-connections/:connection  connections.manage-connections
+ipc executor-app:call  desktop.installed-apps
+ipc executor-app:hello  desktop.installed-apps
+ipc executor-app:notification  desktop.app-permissions
+ipc executor-app:shortcut  desktop.app-permissions
+ipc executor-app:window-event  desktop.app-permissions
+ipc executor-host:account  desktop.accounts
+ipc executor-host:call  desktop.installed-apps
+ipc executor-host:installed  desktop.installed-apps
+ipc executor-host:server  not a feature, internal: The desktop preload asks the main process which server a window shows before the page loads.
+ipc executor-menu:choice  desktop.accounts
+mcp call  approvals.agent-approvals, tools.executor-app, tools.find-and-call
+mcp describe  tools.find-and-call
+mcp execute  approvals.agent-approvals, tools.execute, tools.executor-app
+mcp resume  approvals.agent-approvals
+mcp search  tools.executor-app, tools.find-and-call
+mcp skills  skills.read-skills
+web cloud /  organizations.switch-organization
+web cloud /account  profile.profile
+web cloud /account/profile  profile.delete-account, profile.profile
+web cloud /account/security  profile.passkeys, profile.sessions
+web cloud /account/tokens  profile.tokens
+web cloud /app-auth  apps.app-ui
+web cloud /create  organizations.create-organization
+web cloud /device  sign-in.cli-sign-in
+web cloud /email/unsubscribe  profile.email-preferences
+web cloud /invite  organizations.join-organization
+web cloud /login  sign-in.web-sign-in
+web cloud /login/sso  sign-in.web-sign-in
+web cloud /mcp/approve/$requestId  approvals.agent-approvals
+web cloud /mcp/authorize  connections.authorize-client, connections.legacy-urls
+web cloud /oauth/callback  accounts.connect-oauth
+web cloud /org/$organizationSlug  apps.browse-apps, organizations.switch-organization
+web cloud /org/$organizationSlug/accounts  accounts.browse-accounts, accounts.manage-account, accounts.oauth-clients
+web cloud /org/$organizationSlug/activity  activity.tool-calls
+web cloud /org/$organizationSlug/api-keys  profile.tokens
+web cloud /org/$organizationSlug/approvals  approvals.scheduled-run-approvals
+web cloud /org/$organizationSlug/approvals/$runId  approvals.scheduled-run-approvals
+web cloud /org/$organizationSlug/apps  apps.browse-apps
+web cloud /org/$organizationSlug/apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-access, apps.app-page, apps.app-ui, apps.copy-app, apps.delete-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, publishing.publish, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
+web cloud /org/$organizationSlug/apps/$appId/setup  accounts.connect-account
+web cloud /org/$organizationSlug/apps/add  apps.add-from-catalog, apps.add-from-mcp-server, apps.create-app
+web cloud /org/$organizationSlug/billing  billing.plans
+web cloud /org/$organizationSlug/connect  connections.connect-assistant, connections.manage-connections
+web cloud /org/$organizationSlug/connect/$connectionId  connections.manage-connections
+web cloud /org/$organizationSlug/connections/$connectionId  accounts.connect-from-link
+web cloud /org/$organizationSlug/groups  organizations.groups
+web cloud /org/$organizationSlug/groups/$groupId  organizations.groups
+web cloud /org/$organizationSlug/organization  billing.plans, organizations.delete-organization, organizations.members, organizations.organization-settings
+web cloud /org/$organizationSlug/setup  organizations.setup
+web cloud /org/$organizationSlug/setup/accounts  organizations.setup
+web cloud /org/$organizationSlug/setup/assistant  organizations.setup
+web cloud /org/$organizationSlug/webhooks/$appId/$subscriptionId  automation.webhook-setup
+web docs /docs  not a feature, content: Documentation pages.
+web docs /docs/account  not a feature, content: Documentation pages.
+web docs /docs/activity  not a feature, content: Documentation pages.
+web docs /docs/api-keys  not a feature, content: Documentation pages.
+web docs /docs/approvals  not a feature, content: Documentation pages.
+web docs /docs/apps  not a feature, content: Documentation pages.
+web docs /docs/apps/add  not a feature, content: Documentation pages.
+web docs /docs/apps/executor-app  not a feature, content: Documentation pages.
+web docs /docs/apps/publish  not a feature, content: Documentation pages.
+web docs /docs/apps/share-and-copy  not a feature, content: Documentation pages.
+web docs /docs/apps/source-and-git  not a feature, content: Documentation pages.
+web docs /docs/apps/tools  not a feature, content: Documentation pages.
+web docs /docs/apps/versions  not a feature, content: Documentation pages.
+web docs /docs/author-an-app  not a feature, content: Documentation pages.
+web docs /docs/authoring  not a feature, content: Documentation pages.
+web docs /docs/authoring/accounts  not a feature, content: Documentation pages.
+web docs /docs/authoring/import  not a feature, content: Documentation pages.
+web docs /docs/authoring/input-and-approvals  not a feature, content: Documentation pages.
+web docs /docs/authoring/skills  not a feature, content: Documentation pages.
+web docs /docs/authoring/storage  not a feature, content: Documentation pages.
+web docs /docs/authoring/tools  not a feature, content: Documentation pages.
+web docs /docs/authoring/ui  not a feature, content: Documentation pages.
+web docs /docs/authoring/upgrades  not a feature, content: Documentation pages.
+web docs /docs/changelog  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/changelog/through-2-0-0-beta-61  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/cloud/billing  not a feature, content: Documentation pages.
+web docs /docs/cloud/sso  not a feature, content: Documentation pages.
+web docs /docs/concepts/apps-and-versions  not a feature, content: Documentation pages.
+web docs /docs/concepts/organizations-and-access  not a feature, content: Documentation pages.
+web docs /docs/concepts/providers-and-accounts  not a feature, content: Documentation pages.
+web docs /docs/concepts/tools-and-approvals  not a feature, content: Documentation pages.
+web docs /docs/connect-an-account  not a feature, content: Documentation pages.
+web docs /docs/desktop  not a feature, content: Documentation pages.
+web docs /docs/desktop-apps  not a feature, content: Documentation pages.
+web docs /docs/desktop/troubleshooting  not a feature, content: Documentation pages.
+web docs /docs/executor-og-logo.svg  not a feature, asset: Images the docs pages use.
+web docs /docs/favicon-192.png  not a feature, asset: Images the docs pages use.
+web docs /docs/favicon.png  not a feature, asset: Images the docs pages use.
+web docs /docs/install.ps1  install.install-cli
+web docs /docs/install.sh  install.install-cli
+web docs /docs/mcp  not a feature, content: Documentation pages.
+web docs /docs/mcp-clients  not a feature, content: Documentation pages.
+web docs /docs/mcp/approval-modes  not a feature, content: Documentation pages.
+web docs /docs/mcp/code-mode  not a feature, content: Documentation pages.
+web docs /docs/mcp/events  not a feature, content: Documentation pages.
+web docs /docs/mcp/scoped-connections  not a feature, content: Documentation pages.
+web docs /docs/organizations/groups  not a feature, content: Documentation pages.
+web docs /docs/organizations/members  not a feature, content: Documentation pages.
+web docs /docs/organizations/settings  not a feature, content: Documentation pages.
+web docs /docs/quickstart  not a feature, content: Documentation pages.
+web docs /docs/reference/cli  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/cli/apps  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/cli/apps-2  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/cli/service  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/cli/tools  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/mcp  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/mcp/call  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/mcp/describe  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/mcp/execute  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/mcp/resume  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/mcp/search  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/mcp/skills  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/self-host-env  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/accounts  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/accounts-2  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/accounts-3  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/accounts-4  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/background-work  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/background-work-2  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/deploy  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/deploy-2  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/deploy-3  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/integrations  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/integrations-2  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/integrations-3  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/integrations-4  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/storage  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/tools  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/tools-2  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/ui  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/ui-2  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/ui-3  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/app-authoring/upgrades  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/code-mode  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/code-mode-2  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/reference/skills/executor  not a feature, content: Reference and changelog pages the docs build writes from a published release; apps/docs/reference/pages.json names them.
+web docs /docs/run/cli  not a feature, content: Documentation pages.
+web docs /docs/run/cli/background-server  not a feature, content: Documentation pages.
+web docs /docs/run/cli/from-a-shell  not a feature, content: Documentation pages.
+web docs /docs/run/cli/upgrade  not a feature, content: Documentation pages.
+web docs /docs/run/self-host  not a feature, content: Documentation pages.
+web docs /docs/run/self-host/deploy  not a feature, content: Documentation pages.
+web docs /docs/run/self-host/oauth-clients  not a feature, content: Documentation pages.
+web docs /docs/run/self-host/sign-in-and-sso  not a feature, content: Documentation pages.
+web docs /docs/run/self-host/storage-and-updates  not a feature, content: Documentation pages.
+web docs /docs/run/tracing  not a feature, content: Documentation pages.
+web docs /docs/run/usage-analytics  not a feature, content: Documentation pages.
+web docs /docs/schedules  not a feature, content: Documentation pages.
+web docs /docs/security/credentials  not a feature, content: Documentation pages.
+web docs /docs/skills  not a feature, content: Documentation pages.
+web docs /docs/webhooks  not a feature, content: Documentation pages.
+web docs /docs/where-to-run  not a feature, content: Documentation pages.
+web docs /docs/workflows  not a feature, content: Documentation pages.
+web local /  apps.browse-apps, desktop.updates, local.open-dashboard, local.owner-migration
+web local /$  not a feature, content: The page shown for an address that matches nothing.
+web local /account-connect/$connectionId  accounts.connect-from-link
+web local /accounts  accounts.browse-accounts, accounts.manage-account
+web local /activity  activity.tool-calls
+web local /api/oauth/callback  accounts.connect-oauth
+web local /app-auth  apps.app-ui
+web local /approvals  approvals.scheduled-run-approvals
+web local /approvals/$runId  approvals.scheduled-run-approvals
+web local /apps  apps.browse-apps
+web local /apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-page, apps.app-ui, apps.copy-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
+web local /apps/$appId/delete  apps.delete-app
+web local /apps/$appId/setup  accounts.connect-account
+web local /apps/add  apps.add-from-catalog, apps.add-from-mcp-server, apps.create-app
+web local /connections  connections.connect-assistant, connections.manage-connections
+web local /connections/$connectionId  connections.manage-connections
+web local /mcp/approve/$requestId  approvals.agent-approvals
+web local /mcp/authorize  connections.authorize-client
+web local /webhooks/$appId/$subscriptionId  automation.webhook-setup
+web marketing /  not a feature, content: Marketing pages that present Executor with no product behavior.
+web marketing /404  not a feature, content: The page shown for an address that matches nothing.
+web marketing /about-executor  not a feature, content: Marketing pages that present Executor with no product behavior.
+web marketing /apps  publishing.app-directory
+web marketing /apps/detail  publishing.app-directory
+web marketing /blog  not a feature, content: Marketing pages that present Executor with no product behavior.
+web marketing /blog/$  not a feature, content: Marketing pages that present Executor with no product behavior.
+web marketing /experiments/demo/posthog  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
+web marketing /experiments/demo/workflows  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
+web marketing /experiments/demo/workflows-round-one  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
+web marketing /google-oauth  not a feature, content: Marketing pages that present Executor with no product behavior.
+web marketing /google-workspace  not a feature, content: Marketing pages that present Executor with no product behavior.
+web marketing /index.md  install.agent-readable-site
+web marketing /llms.txt  install.agent-readable-site
+web marketing /pricing  not a feature, content: Marketing pages that present Executor with no product behavior.
+web marketing /pricing.md  install.agent-readable-site
+web marketing /privacy  not a feature, content: Marketing pages that present Executor with no product behavior.
+web marketing /setup-prompt.md  install.agent-readable-site
+web marketing /terms  not a feature, content: Marketing pages that present Executor with no product behavior.
+web self-host /  organizations.switch-organization
+web self-host /account  profile.profile
+web self-host /account/profile  profile.profile
+web self-host /account/security  profile.sessions
+web self-host /account/tokens  profile.tokens
+web self-host /app-auth  apps.app-ui
+web self-host /device  sign-in.cli-sign-in
+web self-host /invite  organizations.join-organization
+web self-host /login  organizations.join-organization, sign-in.first-run-setup, sign-in.web-sign-in
+web self-host /mcp/approve/$requestId  approvals.agent-approvals
+web self-host /mcp/authorize  connections.authorize-client
+web self-host /oauth/callback  accounts.connect-oauth
+web self-host /org/$organizationSlug  apps.browse-apps, organizations.switch-organization
+web self-host /org/$organizationSlug/accounts  accounts.browse-accounts, accounts.manage-account, accounts.oauth-clients
+web self-host /org/$organizationSlug/activity  activity.tool-calls
+web self-host /org/$organizationSlug/api-keys  profile.tokens
+web self-host /org/$organizationSlug/approvals  approvals.scheduled-run-approvals
+web self-host /org/$organizationSlug/approvals/$runId  approvals.scheduled-run-approvals
+web self-host /org/$organizationSlug/apps  apps.browse-apps, install.self-host-update
+web self-host /org/$organizationSlug/apps/$appId  accounts.app-accounts, accounts.connect-account, accounts.connect-oauth, apps.app-access, apps.app-page, apps.app-ui, apps.copy-app, apps.delete-app, apps.deploy, apps.rename-app, apps.source, automation.schedules, automation.webhooks, automation.workflows, desktop.app-permissions, desktop.installed-apps, publishing.publish, skills.edit-skills, skills.read-skills, tools.browse-tools, tools.run-tool
+web self-host /org/$organizationSlug/apps/$appId/setup  accounts.connect-account
+web self-host /org/$organizationSlug/apps/add  apps.add-from-catalog, apps.add-from-mcp-server, apps.create-app
+web self-host /org/$organizationSlug/connect  connections.connect-assistant, connections.manage-connections
+web self-host /org/$organizationSlug/connect/$connectionId  connections.manage-connections
+web self-host /org/$organizationSlug/connections/$connectionId  accounts.connect-from-link
+web self-host /org/$organizationSlug/groups  organizations.groups
+web self-host /org/$organizationSlug/groups/$groupId  organizations.groups
+web self-host /org/$organizationSlug/organization  organizations.members, organizations.organization-settings
+web self-host /org/$organizationSlug/setup  organizations.setup
+web self-host /org/$organizationSlug/setup/accounts  organizations.setup
+web self-host /org/$organizationSlug/setup/assistant  organizations.setup
+web self-host /org/$organizationSlug/webhooks/$appId/$subscriptionId  automation.webhook-setup

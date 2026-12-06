@@ -1,4 +1,5 @@
 import { useHydrated } from "@executor-js/ui/hooks/hydrated";
+import { useSettling, leaveDocument, useDrawnInsteadOfRoute } from "@executor-js/ui/hooks/settle";
 import type { ReactNode } from "react";
 import { DashboardUnauthorized } from "@executor-js/local-server/contracts";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
@@ -6,6 +7,7 @@ import { Cause, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
+  Activity01Icon,
   UserCircleIcon,
   LaptopIcon,
   PackageIcon,
@@ -80,6 +82,8 @@ function Connect({
   unavailable?: boolean;
 }) {
   const connecting = useHydrated() && pending;
+  useSettling(pending);
+  useDrawnInsteadOfRoute(!pending);
   return (
     <div className="connect-page min-h-dvh flex flex-col">
       <div className="connect-brand [&_img]:w-5.25 [&_img]:h-5.25 flex items-center gap-2 py-[24px] px-[30px] font-mono text-[15px] max-[740px]:p-[20px]">
@@ -112,7 +116,9 @@ function Connect({
         {expired && !connecting && !unavailable && (
           <p>Choose File → Open in browser in Executor desktop, or run the CLI’s pair command.</p>
         )}
-        {unavailable && <Button onClick={() => window.location.reload()}>Retry</Button>}
+        {unavailable && (
+          <Button onClick={() => leaveDocument((here) => here.reload())}>Retry</Button>
+        )}
       </div>
     </div>
   );
@@ -186,6 +192,16 @@ function Dashboard() {
           >
             <HugeiconsIcon icon={Shield01Icon} strokeWidth={2} aria-hidden size={16} />
             Approvals
+          </Link>
+          <Link
+            to="/activity"
+            className={cn(
+              section === "activity" &&
+                "active [.sidebar_nav_a&]:bg-accent [.sidebar_nav_a&]:text-foreground",
+            )}
+          >
+            <HugeiconsIcon icon={Activity01Icon} strokeWidth={2} aria-hidden size={16} />
+            Activity
           </Link>
         </>
       }

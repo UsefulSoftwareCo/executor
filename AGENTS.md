@@ -1,49 +1,25 @@
 # Working on Executor
 
-Read [coding style](notes/coding-style.md) before changing code, and [test accounts](notes/test-accounts.md) for authenticated local/stage/production testing.
+Read [CONTEXT.md](CONTEXT.md) for product vocabulary and [coding style](notes/coding-style.md) before changing code.
 
-## Boundaries & architecture
+## Architecture & product boundaries
 
-- **Effect v4 internally, ordinary values and Promises at public SDK / `apps` author boundaries.** Derive author callback types from native contracts; compose Effects directly inside the library.
-- **Product-owned authorization.** Core SDK ownership is a lookup primitive, not permission enforcement. Share capabilities and UI views without forcing hosted organizations into local or adding `isCloud` flags.
-- **Migrations must keep the app online.** Cloud migrations run before the replacement server deploys; a failed deploy does not roll back SQL. Add schema first, deploy code that uses it, drop obsolete fields in a later release. Never drop/rename a required column before replacement deploys, never add a maintenance Worker, never reset data or relabel a schema version. Verify fresh setup, retained data, repeat runs, and rollback on real adapters ([storage](notes/storage.md)).
+- **Effect v4 internally, ordinary values and Promises at public SDK / `apps` author boundaries.** Compose Effects directly inside the library; convert at the external boundary and derive author callback types from native contracts.
+- **Product-owned authorization.** Core SDK ownership is a lookup primitive, not permission enforcement. Share capabilities and UI views by passing product-specific slots from the host; keep local and hosted product models distinct.
+- **Zero-downtime online migrations.** Cloud migrations run before replacement servers deploy (`src/migrate.ts` under a Postgres advisory lock) and failed deploys do not roll back SQL. Add schema first, deploy code using it, drop obsolete fields in a later release; shipped migration/data steps are immutable and idempotent; never reset data, relabel a schema version, or run migrations inside HTTP requests. Verify against `packages/sdk/test/storage-versions.test.ts`.
 
-## Tests are E2E only
+## Verification & testing
 
-- All tests live in `e2e/` and drive a real server through HTTP, MCP, CLI, or browser. Unit tests are banned everywhere else (`scripts/check-no-unit-tests.ts`).
-- Two exceptions only: Go host `go test` in `apps/hosted/self-host/native` and the 7 Rust collector `cargo test` files in `packages/telemetry/collector/tests/`.
-- Locally, run only named scenarios for code you changed (`--test-name '<title>'`). Never run a full suite locally; CI runs full suites.
-- Snapshots (`toMatchInlineSnapshot`) are assertions — update only intentionally with `--update-snapshots --test-name '<title>'`.
-- Never add retries, longer deadlines, or skips to paper over flakes; fix the race. Delete scenarios that no longer guard real user/API behavior.
+- **Every user-visible product change is proven from what a person or agent sees.** For user-visible product behavior changes, update the feature map (`journeys/src/features/` + `bun run features`), then prove the behavior with a journey (`journeys/test/`) or a surface/invariant test (`x.verifies.ts` + `x.test.ts` + `breaks/*.{patch,json}`, regenerated via `bun run tests` and proved via `bun run tests:break <id>`), or block it with a seam reason (`journeys/src/journeys/blocked.ts`). Internal utilities or unwired shared UI primitives do not need feature-map or `blocked.ts` entries.
+- **Never bend a test or journey to pass, and never re-run a failed test or CI job to get a pass.** Replay the printed `LAB_SEED` locally; if the map and product disagree, block and report it.
+- **Heavy suites go through `bun run remote -- <command>`** on shared hosts (`bun run check`, `bun run test`, `bun run test:hosted`, `bun run journeys`, `bun run typecheck`). Cloud journeys need `--size xlarge`.
 
-## Public `v2` export mirror
+## Workflow & releases
 
-- Public `UsefulSoftwareCo/executor` branch `v2` is overwritten from `executor-next` `main` on export. Never merge, push to, or open PRs directly against `v2`.
-- To land an external contributor's `v2` PR so GitHub marks it merged: port it into a draft `executor-next` PR with a commit body line `Public-PR: UsefulSoftwareCo/executor#<number> <full head sha>`. Keep the SHA current if the contributor pushes updates.
-
-## PRs, releases & workflow
-
-- **Workspace:** keep `~/agent-workspace/executor-next` clean on `main`. Do all work in a rift workspace on a named branch; run `bun run workspace:check` before starting and `--task` in the rift.
-- **Before pushing:** run `bun run format` and `bun run pr:check` (`--description <file>` before opening the PR).
-- **Every PR description** requires one fenced ` ```e2e ` block listing `e2e/tests/*.spec.ts` files for callers of changed code, `none` (docs/notes/skills only), `all: <reason>` (harness/toolchain/lockfile/workflows only), or `skip` (lower stack layers only). Ready PRs touching files outside `e2e/narrowing.ts` run the full suite.
-- **Stacks:** land stacks only via `gh stack merge <top PR> --yes --squash` after checking all layers are in one stack on `main`. Never bypass the `main` ruleset (`--admin`, API bypass). Never run CI checks on macOS runners.
-- **Release notes:** for changes users of Cloud, the CLI, desktop, or self-host would notice, add `Release-note: Feature|Improvement|Fix: <plain sentence>` in a commit message body (PR titles are never published; see [RELEASING.md](RELEASING.md#release-notes)). A note goes to every product its change reaches; `bun run pr:check` prints who and the note's hash, and an entry with that hash in `scripts/releases/note-audiences.ts` changes it.
-- **Generated / patched files:** never edit `node_modules` directly (use `bun patch <pkg>`). Never read/edit `packages/apps/protocols/*.json` directly (run `bun run apps:protocols` / `--write`; see [apps publishing](notes/apps-publishing.md#host-protocols)). After editing any `package.json`, run `bun install` and commit `bun.lock`.
-- **Cloud Worker size:** `+50 KB` upload or static-import growth fails `site` unless justified in a fenced ` ```worker-growth ` block (`<worker> +<bytes>: <why>`). Never raise budgets in `worker-build.ts` to fit a change.
-- **CI triage:** compare unrelated failures against `gh run list -w CI -b main -L 3`. Rerun failed jobs at most once with `gh run rerun <run-id> --failed` (never rerun all jobs after a failure — it deletes attempt evidence). Wait with `ci-wait`, never sleep loops.
-
-## Enforcement map
-
-| Rule                                                                     | Enforcer                                                        |
-| ------------------------------------------------------------------------ | --------------------------------------------------------------- |
-| Format, lint, `executor/*` Oxlint rules                                  | `bun run check` (`.oxlintrc.jsonc`, `scripts/oxlint-plugin.ts`) |
-| Types & Effect diagnostics                                               | `bun run typecheck` (`tsc-rs`)                                  |
-| No unit tests outside `e2e/`                                             | `scripts/check-no-unit-tests.ts`                                |
-| E2E import boundary                                                      | `e2e/check-boundary.ts`                                         |
-| Dependency patches & exact versions                                      | `bun run patches:check`, `bun run versions:check`               |
-| `bun.lock` & `packages/apps` version bump                                | `bun run pr:check`, `bun run lockfile:check`                    |
-| Host protocols, telemetry, API errors, auth rate limit, storage versions | `bun run check` (`scripts/check.ts`)                            |
-| PR `e2e` block, stack `skip`, `Release-note:` lines                      | `bun run pr:check` (`e2e/ci-selection.ts`)                      |
-| Cloud Worker upload size budgets                                         | `bun run hosted:cloud:worker-sizes`                             |
-| Docs/marketing broken links                                              | `bun run site:links`                                            |
-| GitHub Actions workflow syntax                                           | `actionlint`                                                    |
+- **Workspace:** keep `~/agent-workspace/executor-next` clean on `main`; do work in a rift workspace on a named branch and run `bun install` + `bun run workspace:check --task`.
+- **Before pushing:** run `bun run format`, `bun run check`, and targeted `bun run test <path>`.
+- **After pushing:** wait with `bun run ci verdict --sha $(git rev-parse HEAD) --pr <N>` (never poll), then verify `bun run ci proof show --pr <N>` before handover. See `bun run ci --help`.
+- **Public `v2` mirror:** `UsefulSoftwareCo/executor` `v2` is exported from `main`. Never push or open PRs directly against `v2`; port external `v2` PRs with `Public-PR: UsefulSoftwareCo/executor#<number> <full head sha>`.
+- **Release notes:** add `Release-note: Feature|Improvement|Fix: <plain sentence>` in commit bodies for user-visible changes (`node scripts/releases/release-notes.ts --check origin/main`).
+- **`apps` versions & protocols:** changes to `packages/apps` require bumping `packages/apps/package.json`, `bun install`, and `bun run apps:record`. Never edit `node_modules` or `packages/apps/protocols/*.json` directly (`bun patch`, `bun run apps:protocols --write`).
+- **Cloud Worker budgets:** never raise budgets to fit a change; record justified growth with `bun run hosted:cloud:worker-sizes --record <worker> "<reason>"`.

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/stage.ts b/apps/hosted/cloud/src/infrastructure/stage.ts
+index 62c553bfa2..4df3fee44b 100644
+--- a/apps/hosted/cloud/src/infrastructure/stage.ts
++++ b/apps/hosted/cloud/src/infrastructure/stage.ts
+@@ -296,7 +296,7 @@ export const cloudAuthRateLimit = (localRuntime: boolean) =>
+     if (Option.getOrUndefined(yield* stageName) === productionStage) return true;
+     const stage = yield* testStage;
+     if (Option.isSome(stage))
+-      return stage.value.slug.startsWith("e2e-") ? Option.getOrElse(configured, () => false) : true;
++      return stage.value.slug.startsWith("e2e-") ? Option.getOrElse(configured, () => false) : Option.getOrElse(configured, () => true);
+     if (!localRuntime || !isLoopbackHostname(new URL(yield* cloudOrigin).hostname)) return true;
+     return Option.getOrElse(configured, () => true);
+   });

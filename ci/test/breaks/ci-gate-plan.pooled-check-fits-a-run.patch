@@ -1,0 +1,11 @@
+diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/plan.ts
+--- a/ci/src/implementation/gate/plan.ts
++++ b/ci/src/implementation/gate/plan.ts
+@@ -717,7 +717,6 @@
+     const waves = Math.ceil(runsPerFile / parallel);
+     const fixedMs = runCostMs(input.kind, cell, { totalMs: 0, longestMs: 0 });
+     const aloneMs = (entry: (typeof input.files)[number]) =>
+-      input.measured?.get(runCostKey(input.kind, entry.file, index)) ??
+       runCostMs(input.kind, cell, entry.shape);
+     const costOf = (batch: ReadonlyArray<(typeof input.files)[number]>) =>
+       fixedMs + batch.reduce((sum, entry) => sum + Math.max(0, aloneMs(entry) - fixedMs), 0);

@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/web/src/implementation/pages/billing.tsx b/apps/hosted/cloud/web/src/implementation/pages/billing.tsx
+index cf30b94f0a..eaa29908f0 100644
+--- a/apps/hosted/cloud/web/src/implementation/pages/billing.tsx
++++ b/apps/hosted/cloud/web/src/implementation/pages/billing.tsx
+@@ -169,7 +169,7 @@ function BillingDetails({ returned, onCheckoutSettled }: BillingProps) {
+               {billing.plans.map((plan) => {
+                 const subscription = billing.subscriptions.find(
+                   (subscription) =>
+-                    subscription.planId === plan.id &&
++                    subscription.planId !== plan.id &&
+                     ["active", "trialing", "scheduled"].includes(subscription.status),
+                 );
+                 return (

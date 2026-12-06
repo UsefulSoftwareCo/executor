@@ -1,4 +1,5 @@
 import { Data, Effect, Option, Schema } from "effect";
+import { settles } from "../implementation/hooks/settle.ts";
 import { AsyncResult, Atom } from "effect/reactivity";
 import {
   desktopBridgeVersion,
@@ -85,20 +86,24 @@ const installedChanges = Atom.family((app: string) =>
 export const desktopInstalledAtom = Atom.family((key: DesktopAppKey) =>
   acknowledgedQuery(
     browserOnly(
-      Atom.make((get) => {
-        get(installedChanges(key.app));
-        return host("read", (bridge) => bridge.installed(key.app));
-      }),
+      settles(
+        Atom.make((get) => {
+          get(installedChanges(key.app));
+          return host("read", (bridge) => bridge.installed(key.app));
+        }),
+      ),
     ),
   ),
 );
 export const desktopPermissionsAtom = Atom.family((key: DesktopAppKey) =>
   acknowledgedQuery(
     browserOnly(
-      Atom.make((get) => {
-        get(installedChanges(key.app));
-        return host("read", (bridge) => bridge.permissions(key.app));
-      }),
+      settles(
+        Atom.make((get) => {
+          get(installedChanges(key.app));
+          return host("read", (bridge) => bridge.permissions(key.app));
+        }),
+      ),
     ),
   ),
 );
@@ -224,17 +229,19 @@ export const currentDesktopAccount = (): AccountBridge | undefined => {
 };
 
 export const desktopAccountAtom = browserOnly(
-  Atom.make((get) => {
-    const bridge = currentDesktopAccount();
-    if (bridge === undefined) return Effect.fail(new DesktopHostFailed({ action: "read" }));
-    get.addFinalizer(
-      bridge.watchAccount((account: DesktopAccount) => get.setSelf(AsyncResult.success(account))),
-    );
-    return Effect.tryPromise({
-      try: () => bridge.account(),
-      catch: () => new DesktopHostFailed({ action: "read" }),
-    });
-  }),
+  settles(
+    Atom.make((get) => {
+      const bridge = currentDesktopAccount();
+      if (bridge === undefined) return Effect.fail(new DesktopHostFailed({ action: "read" }));
+      get.addFinalizer(
+        bridge.watchAccount((account: DesktopAccount) => get.setSelf(AsyncResult.success(account))),
+      );
+      return Effect.tryPromise({
+        try: () => bridge.account(),
+        catch: () => new DesktopHostFailed({ action: "read" }),
+      });
+    }),
+  ),
 );
 
 export const desktopAccountMenuAtom = Atom.fn((options: DesktopAccountMenuOptions) =>

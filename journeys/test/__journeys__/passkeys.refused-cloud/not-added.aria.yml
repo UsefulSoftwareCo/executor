@@ -1,0 +1,8 @@
+- main:
+  - link "Executor home":
+    - /url: /
+  - heading "Create a passkey" [level=1]
+  - paragraph: Sign in faster with your fingerprint, face, or password manager.
+  - button "Create a passkey"
+  - button "Not now"
+  - alert: Passkey was not added. Try again or choose Not now to continue.

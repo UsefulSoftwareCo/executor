@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/app-authoring.ts b/packages/sdk/src/implementation/app-authoring.ts
+index 2424032015..b92b59054d 100644
+--- a/packages/sdk/src/implementation/app-authoring.ts
++++ b/packages/sdk/src/implementation/app-authoring.ts
+@@ -97,7 +97,7 @@ export const makeAppAuthoring = (
+         yield* sourcePathsFit(input.files);
+         const { revision, removed } = yield* sources.commit({
+           code: app.code,
+-          expected: input.expected,
++          expected: (yield* sources.workspace(app.code))?.revision.commit ?? input.expected,
+           files: input.files,
+           message: input.message,
+         });

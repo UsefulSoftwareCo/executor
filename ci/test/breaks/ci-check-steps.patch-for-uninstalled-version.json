@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the version match, a selector Bun ignores because nothing installed has its version passes."
+}

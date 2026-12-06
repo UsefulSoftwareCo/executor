@@ -1,0 +1,4 @@
+{
+  "fails": "member",
+  "why": "A member who cannot edit the app is told they lack permission to use it, not that only its editors can change its app schedules."
+}

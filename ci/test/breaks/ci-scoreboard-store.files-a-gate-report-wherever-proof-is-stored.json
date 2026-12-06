@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A gate-report rule that lists its own branches drifts from the proof store's: a base run's proof is stored and its gate report refused, and the proof job fails after posting a passing status."
+}

@@ -1,3 +1,4 @@
+import { recordCallDetails } from "@executor-js/sdk/tool-call-log";
 import {
   AccountChoiceUnsupported,
   AccountId,
@@ -19,7 +20,7 @@ import {
   type ResourceLifecycle,
 } from "@executor-js/sdk/core";
 import type { ProfileAppCopiesHost } from "@executor-js/app-management/data-steps";
-import { Effect, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import type { AppAccountLink, AppAccountRequirement } from "../contracts/dashboard.ts";
 import { RequirementMismatch } from "../contracts/requirement-mismatch.ts";
@@ -217,10 +218,13 @@ export const versionRequirementAccounts = (
 ) =>
   Object.keys(version.requirements.accounts).length === 0
     ? Effect.succeed({ appLinks: {}, userLinks: {} })
-    : Effect.all({
-        app: linkedAccountsOf(sql, executor, version.app, null),
-        user: linkedAccountsOf(sql, executor, version.app, localActor),
-      }).pipe(
+    : Effect.all(
+        {
+          app: linkedAccountsOf(sql, executor, version.app, null),
+          user: linkedAccountsOf(sql, executor, version.app, localActor),
+        },
+        { concurrency: "unbounded" },
+      ).pipe(
         Effect.map((links) => ({
           appLinks: linkedRequirements(version.requirements.accounts, "app", links.app),
           userLinks: linkedRequirements(version.requirements.accounts, "user", links.user),
@@ -261,6 +265,7 @@ export const linkedOperation =
       const app = yield* executor.apps.get({ app: input.app });
       const version = yield* appVersion(executor, app, input.version);
       const accounts = yield* versionAccounts(sql, executor, version);
+      yield* recordCallDetails({ version: version.version ?? undefined, accounts });
       return yield* operation({ ...input, accounts }, ...rest);
     });
 
@@ -572,9 +577,50 @@ export const localResourceLifecycle = (
       Effect.flatMap(executor, (sdk) => unlinkSource(sdk, input.app, input.account)),
     appResolving,
     appsResolving: (owner, apps) =>
-      Effect.forEach(apps, (app) =>
-        Effect.result(appResolving({ id: app.id, owner }, app.accounts, app.appUses)),
-      ),
+      Effect.gen(function* () {
+        const needed = apps.filter((app) => app.appUses.length > 0);
+        if (needed.length === 0)
+          return apps.map((app) => Result.succeed(passing(app.accounts, [], () => true)));
+        const sdk = yield* executor;
+        const appIds = [...new Set(needed.map((app) => app.id))];
+        const accountIds = [
+          ...new Set(needed.flatMap((app) => app.appUses.map((use) => use.account.id))),
+        ];
+        const rows =
+          accountIds.length === 0
+            ? []
+            : yield* decode(
+                Schema.Struct({
+                  app: AppId,
+                  requirement: Schema.NonEmptyString,
+                  account: AccountId,
+                }),
+              )(
+                yield* readLinks(
+                  sdk,
+                  sql`select app, requirement, account from local_app_account_links
+                    where subject is null and ${sql.in("app", appIds)}
+                      and ${sql.in("account", accountIds)}`,
+                ),
+              );
+        const current = new Map<AppId, Set<string>>();
+        for (const row of rows) {
+          const links = current.get(row.app) ?? new Set<string>();
+          links.add(`${row.requirement}\u0000${row.account}`);
+          current.set(row.app, links);
+        }
+        return apps.map((app) =>
+          Result.succeed(
+            passing(
+              app.accounts,
+              app.appUses,
+              (use) =>
+                use.account.owner === owner &&
+                (current.get(app.id)?.has(`${use.requirement}\u0000${use.account.id}`) ?? false),
+            ),
+          ),
+        );
+      }).pipe(Effect.catchTags(sqlFailures)),
     removalResolving: (app, accounts, appUses) =>
       Effect.succeed(passing(accounts, appUses, (use) => use.account.owner === app.owner)),
     accountsResolving: (accounts) => Effect.succeed(new Set(accounts.map((account) => account.id))),

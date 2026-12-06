@@ -1,0 +1,50 @@
+$ executor apps source --app <id:1>
+(<registry> stands for the journey's stand-in npm registry)
+stdout:
+  {
+    "error": {
+      "code": "AppNotFound",
+      "status": 404,
+      "message": "Executor could not find the requested app.",
+      "recovery": {
+        "action": "Return to Apps and open an available app.",
+        "instructions": "Check whether the app was removed or is unavailable in the current organization. Find the intended accessible app and reopen its account setup. Do not redirect the connection to a different app without the user’s choice."
+      },
+      "details": {
+        "app": "<id:1>"
+      },
+      "update": "This CLI (v2.1.0) is out of date; the latest is v2.9.0. Run: executor upgrade"
+    }
+  }
+stderr:
+  Error: Executor could not find the requested app.
+  Code: AppNotFound (HTTP 404)
+  Next step: Return to Apps and open an available app.
+  For agents: Check whether the app was removed or is unavailable in the current organization. Find the intended accessible app and reopen its account setup. Do not redirect the connection to a different app without the user’s choice.
+  This CLI (v2.1.0) is out of date; the latest is v2.9.0. Run: executor upgrade
+exit 1
+
+$ executor apps source --app <id:1>
+(<registry> stands for the journey's stand-in npm registry)
+stdout:
+  {
+    "error": {
+      "code": "AppNotFound",
+      "status": 404,
+      "message": "Executor could not find the requested app.",
+      "recovery": {
+        "action": "Return to Apps and open an available app.",
+        "instructions": "Check whether the app was removed or is unavailable in the current organization. Find the intended accessible app and reopen its account setup. Do not redirect the connection to a different app without the user’s choice."
+      },
+      "details": {
+        "app": "<id:1>"
+      }
+    }
+  }
+stderr:
+  Error: Executor could not find the requested app.
+  Code: AppNotFound (HTTP 404)
+  Next step: Return to Apps and open an available app.
+  For agents: Check whether the app was removed or is unavailable in the current organization. Find the intended accessible app and reopen its account setup. Do not redirect the connection to a different app without the user’s choice.
+exit 1
+

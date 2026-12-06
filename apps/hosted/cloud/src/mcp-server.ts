@@ -7,6 +7,8 @@ import { cloudAuthDatabase } from "./infrastructure/auth-database.ts";
 import { McpSession, SessionNamespace } from "./infrastructure/mcp.ts";
 import { cloudMcpIdentity } from "./infrastructure/mcp-auth.ts";
 import { McpServer } from "./infrastructure/mcp-server-worker.ts";
+import { namedOrganizationsLive } from "./infrastructure/named-organizations.ts";
+import { sessionPlacement } from "./infrastructure/organization-route.ts";
 import { makeMcpSession } from "./infrastructure/mcp-session.ts";
 import { mcpSessionKeys } from "./infrastructure/mcp-session-keys.ts";
 import { postHogBindings } from "./infrastructure/posthog.ts";
@@ -17,9 +19,14 @@ import {
   cloudTelemetry,
   telemetryBindings,
 } from "./infrastructure/telemetry.ts";
+import { frontsBuildAppsPlatform } from "./infrastructure/apps-platform-setting.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
+import { coloBindings } from "./infrastructure/colo.ts";
+import { doLocationHintBinding } from "./infrastructure/location-hint.ts";
+import { identityBindings } from "./infrastructure/release.ts";
+import { workerCode } from "./infrastructure/deploy-bundles.ts";
 
-const mcpSession = Effect.gen(function* () {
+export const mcpSession = Effect.gen(function* () {
   const executor = yield* cloudServingProduct(yield* appDataSupervisors);
   const environment = yield* Cloudflare.WorkerEnvironment;
   const idFromName = Schema.decodeUnknownEffect(SessionNamespace)(environment.McpSession).pipe(
@@ -31,6 +38,7 @@ const mcpSession = Effect.gen(function* () {
     identity: yield* cloudMcpIdentity,
     keys: yield* mcpSessionKeys,
     idFromName,
+    placement: yield* sessionPlacement,
   });
 }).pipe(Effect.orDie);
 
@@ -38,8 +46,14 @@ export default McpServer.make(
   Effect.gen(function* () {
     if (globalThis.__ALCHEMY_RUNTIME__) return { main: import.meta.url };
     return {
-      main: import.meta.url,
-      build: workerBuild("mcp-server", { localTestHooks: (yield* AlchemyContext).dev }),
+      ...(yield* workerCode(
+        "McpServer",
+        import.meta.url,
+        workerBuild("mcp-server", {
+          localTestHooks: (yield* AlchemyContext).dev,
+          appsPlatform: yield* frontsBuildAppsPlatform.pipe(Effect.orDie),
+        }),
+      )),
       ...(yield* cloudObservability),
       workersDev: false,
       compatibility: {
@@ -52,13 +66,16 @@ export default McpServer.make(
         ],
       },
       env: {
-        ...(yield* postHogBindings).env,
+        ...(yield* postHogBindings("McpServer")).env,
         AppWorkflows: Cloudflare.Workflow("AppWorkflows", {
           className: "AppWorkflows",
           scriptName: (yield* Api).workerName,
         }),
-        ...(yield* telemetryBindings),
-        ...(yield* sentryBindings).env,
+        ...(yield* telemetryBindings("McpServer")),
+        ...(yield* sentryBindings("McpServer")).env,
+        ...(yield* identityBindings("McpServer")),
+        ...(yield* coloBindings),
+        ...(yield* doLocationHintBinding),
       },
     };
   }),
@@ -66,6 +83,7 @@ export default McpServer.make(
     Effect.provide(
       Layer.mergeAll(McpSession.make(mcpSession), cloudTelemetry).pipe(
         Layer.provide(cloudAuthDatabase),
+        Layer.provide(namedOrganizationsLive),
       ),
     ),
   ),

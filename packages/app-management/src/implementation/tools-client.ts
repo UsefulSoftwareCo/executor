@@ -42,15 +42,39 @@ const clientInfo = {
 const authorizedFetch =
   <E>(target: ToolsTarget<E>, failures: Array<unknown>): FetchLike =>
   async (input, init) => {
-    const token = await Effect.runPromiseExit(target.token);
-    if (Exit.isFailure(token)) {
-      failures.push(Option.getOrUndefined(Exit.findErrorOption(token)));
-      throw new Error("The credential for this request could not be resolved.");
+    const send = async () => {
+      const token = await Effect.runPromiseExit(target.token);
+      if (Exit.isFailure(token)) {
+        failures.push(Option.getOrUndefined(Exit.findErrorOption(token)));
+        throw new Error("The credential for this request could not be resolved.");
+      }
+      const headers = new Headers(init?.headers);
+      headers.set("authorization", `Bearer ${Redacted.value(token.value)}`);
+      return fetch(input, { ...init, headers, redirect: "error" });
+    };
+    const refresh = target.refresh;
+    if (refresh === undefined) return send();
+    const replayable =
+      init?.body === undefined || init.body === null || typeof init.body === "string";
+    let first: Response;
+    try {
+      first = await send();
+    } catch (error) {
+      await Effect.runPromise(refresh);
+      if (replayable && connectionRefused(error)) return send();
+      throw error;
     }
-    const headers = new Headers(init?.headers);
-    headers.set("authorization", `Bearer ${Redacted.value(token.value)}`);
-    return fetch(input, { ...init, headers, redirect: "error" });
+    if (first.status !== 401) return first;
+    await Effect.runPromise(refresh);
+    if (!replayable) return first;
+    await first.body?.cancel();
+    return send();
   };
+
+const refusedCode = (error: unknown) =>
+  error instanceof Error && "code" in error && error.code === "ECONNREFUSED";
+const connectionRefused = (error: unknown) =>
+  refusedCode(error) || (error instanceof Error && refusedCode(error.cause));
 
 const httpStatus = (error: unknown) => {
   if (error instanceof StreamableHTTPError) return error.code;

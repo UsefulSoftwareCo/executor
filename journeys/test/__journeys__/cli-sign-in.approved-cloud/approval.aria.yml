@@ -1,0 +1,19 @@
+- main:
+  - text: executor
+  - heading "Connect to Executor" [level=1]
+  - paragraph:
+    - strong: Executor CLI
+    - text: on another device wants to connect to Executor.
+  - term: Code
+  - definition: <user-code>
+  - term: Organization
+  - definition: <team>
+  - term: Access
+  - definition:
+    - combobox "Access": All apps
+  - term: Approvals
+  - definition:
+    - combobox "Approvals": Automatic
+  - paragraph: Only continue if your device shows this code.
+  - button "Deny"
+  - button "Connect"

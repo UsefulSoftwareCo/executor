@@ -1,3 +1,4 @@
+import { settles } from "@executor-js/ui/hooks/settle";
 import { browserOnly } from "@executor-js/ui/contracts/http";
 import type { AppId } from "@executor-js/sdk";
 import { DashboardClient, appAtom, overviewAtom, toolsAtom } from "./api.ts";
@@ -7,7 +8,9 @@ import { acknowledge, invalidate } from "@executor-js/ui/contracts/mutations";
 import { accountAtom } from "./accounts.ts";
 import { linkedAccountIds } from "@executor-js/ui/contracts/app-accounts";
 
-export const catalogAtom = browserOnly(DashboardClient.query("dashboard", "catalog", {}));
+export const catalogAtom = browserOnly(
+  DashboardClient.query("dashboard", "catalog", {}).pipe(settles),
+);
 export const importCustomAppAtom = DashboardClient.mutation("dashboard", "importCustomApp");
 export const deleteAppAtom = Atom.family((app: AppId) =>
   DashboardClient.runtime.fn((_: void, get) =>

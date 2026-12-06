@@ -1,9 +1,18 @@
-import { type Duration, Effect } from "effect";
+import { Clock, Duration, Effect } from "effect";
 import { AsyncResult, Atom } from "effect/reactivity";
 import type { ScheduleSettings, WebhookSubscription, WorkflowRun } from "@executor-js/sdk";
 
 const reconcileInterval: Duration.Input = "30 seconds";
 const activeInterval: Duration.Input = "5 seconds";
+
+const intervalMillis = (interval: Duration.Input) =>
+  Duration.toMillis(Duration.fromInputUnsafe(interval));
+
+const sleepToIntervalBoundary = (interval: number) =>
+  Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis;
+    yield* Effect.sleep(Duration.millis(interval - (now % interval)));
+  });
 
 export interface PollingOptions<A> {
   readonly idle?: Duration.Input;
@@ -19,10 +28,11 @@ export const pollingQuery = <A>(
     (get) => {
       const value = get(source);
       if (typeof window === "undefined") return value;
+      const interval = intervalMillis(active?.(value) ? activeInterval : idle);
       get.addFinalizer(
         Effect.runCallback(
           Effect.forever(
-            Effect.sleep(active?.(value) ? activeInterval : idle).pipe(
+            sleepToIntervalBoundary(interval).pipe(
               Effect.andThen(() =>
                 Effect.sync(() => {
                   if (document.visibilityState === "visible") get.refresh(source);

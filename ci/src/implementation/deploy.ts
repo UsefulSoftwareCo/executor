@@ -1,0 +1,407 @@
+import { Clock, Console, Effect, Fiber, Option, Path } from "effect";
+import {
+  deployBundlesSetting,
+  sameWorkerBundleSettings,
+  siteDirectory,
+  workerBundleSettingsFrom,
+  workerCarryingTheAppsFramework,
+  workersCarryingTheSite,
+  type DeployBundleManifest,
+} from "@executor-js/hosted-cloud/deploy-bundles";
+import { keptReleasesSetting, objectHosts } from "@executor-js/hosted-cloud/release";
+import {
+  DeployFailed,
+  DeployRefused,
+  type BundleSource,
+  type DeployedWorker,
+  type DeployRecord,
+  type DeployRequest,
+} from "../contracts/deploy.ts";
+import { alchemyDeploy, workerScripts } from "./alchemy.ts";
+import {
+  buildBundles,
+  hashDirectory,
+  readManifest,
+  repositoryRoot,
+  restoreGenerated,
+} from "./bundles.ts";
+import { activeVersion } from "./cloudflare.ts";
+import { followUp } from "./follow-up.ts";
+import { branchTip, descends, fetchBundles, pushedAt } from "./github.ts";
+import { awaitObjects, keepObjectsBusy, objectsWatch, probe } from "./probe.ts";
+import { completeRecord, latestServing, writeRecord } from "./records.ts";
+import { rollbackTo } from "./rollback.ts";
+import { reportOutcome, writeRecordFile } from "./summary.ts";
+import { isoNow, makePhases, output, run, runUrl } from "./run.ts";
+
+const identityHash = (id: string, worker: string, manifest: DeployBundleManifest) =>
+  [
+    worker,
+    ...(workersCarryingTheSite.has(id) ? [manifest.site.hash] : []),
+    ...(id === workerCarryingTheAppsFramework ? [manifest.apps.digest] : []),
+  ].join("+");
+
+const describeSettings = (settings: Readonly<Record<string, string>>) =>
+  Object.keys(settings).length === 0
+    ? "no new-format app settings"
+    : Object.entries(settings)
+        .map(([name, value]) => `${name}=${value}`)
+        .join(", ");
+
+const probeSeconds = 60;
+const objectsSeconds = 330;
+
+const deployOnce = (request: DeployRequest) =>
+  Effect.gen(function* () {
+    const startedAtMillis = yield* Clock.currentTimeMillis;
+    const startedAt = new Date(startedAtMillis).toISOString();
+    const since = request.landedAt === null ? startedAtMillis : Date.parse(request.landedAt);
+    const phases = yield* makePhases;
+    const path = yield* Path.Path;
+    const commit = yield* output("git", ["rev-parse", "HEAD"]);
+    const tree = yield* output("git", ["rev-parse", "HEAD^{tree}"]);
+
+    const { previous, superseded, tip } = yield* phases.timed("confirm")(
+      Effect.gen(function* () {
+        const previous = yield* latestServing(request.stage);
+        if (Option.isSome(previous) && !(yield* descends(previous.value.commit, commit)))
+          return yield* new DeployRefused({
+            message: `${request.stage} serves ${previous.value.commit}, which ${commit} does not contain. A deploy never moves a stage backwards; roll back with \`ci rollback\` instead.`,
+          });
+        const tip = yield* branchTip(request.branch);
+        const superseded = tip !== commit && tip !== "" && (yield* descends(commit, tip));
+        return { previous, superseded, tip };
+      }),
+    );
+    const deploying = workerBundleSettingsFrom(process.env);
+    const record = (fields: Partial<DeployRecord>) =>
+      Effect.gen(function* () {
+        const value: DeployRecord = {
+          format: 2,
+          stage: request.stage,
+          commit,
+          tree,
+          settings: deploying,
+          outcome: "serving",
+          landedAt: request.landedAt,
+          startedAt,
+          servingAt: null,
+          finishedAt: yield* isoNow,
+          bundles: null,
+          phases: yield* phases.all,
+          site: { hash: "" },
+          workers: {},
+          alchemy: null,
+          probe: null,
+          objects: null,
+          failure: null,
+          rollbackOf: null,
+          supersededBy: null,
+          runUrl: yield* runUrl,
+          ...fields,
+        };
+        yield* writeRecord(value);
+        return value;
+      });
+    if (
+      Option.isSome(previous) &&
+      previous.value.commit === commit &&
+      sameWorkerBundleSettings(previous.value.settings ?? {}, deploying)
+    ) {
+      yield* Console.log(
+        `${request.stage} already serves ${commit} (${describeSettings(deploying)}); nothing to deploy.`,
+      );
+      return previous.value;
+    }
+    if (superseded) {
+      const passed = yield* record({ outcome: "superseded", supersededBy: tip });
+      const takeover =
+        request.artifactRun &&
+        (yield* run("confirm", "git", [
+          "fetch",
+          "--quiet",
+          "--no-tags",
+          "--filter=blob:none",
+          "origin",
+          tip,
+        ]).pipe(
+          Effect.andThen(output("git", ["diff", "--quiet", "HEAD", tip, "--", "bun.lock"])),
+          Effect.as(true),
+          Effect.orElseSucceed(() => false),
+        ));
+      if (!takeover) {
+        yield* Console.log(
+          `${request.branch} moved past ${commit}; the deploy of ${tip} serves this change.`,
+        );
+        yield* reportOutcome(passed, null, request.recordFile);
+        return passed;
+      }
+      yield* Console.log(
+        `${request.branch} moved past ${commit}; deploying ${tip}, which contains it, in this run.`,
+      );
+      yield* run("confirm", "git", ["checkout", "--quiet", "--detach", tip]);
+      return { takeover: tip } as const;
+    }
+
+    const root = yield* path.fromFileUrl(repositoryRoot);
+    const { directory, source } = yield* phases
+      .timed("bundles")(
+        Effect.gen(function* () {
+          if (request.bundles !== null)
+            return { directory: path.resolve(request.bundles), source: "prebuilt" as BundleSource };
+          const directory = path.join(root, ".local/deploy-bundles");
+          if (request.artifactRun) {
+            const fetched = yield* fetchBundles(request.stage, tree, directory);
+            if (Option.isSome(fetched)) {
+              const { builtWith } = yield* readManifest(directory);
+              if (sameWorkerBundleSettings(builtWith, deploying)) {
+                yield* Console.log(
+                  `Using the bundles run ${fetched.value.run} built for tree ${tree}.`,
+                );
+                return { directory, source: "prebuilt" as BundleSource };
+              }
+              yield* Console.log(
+                `The bundles run ${fetched.value.run} built for tree ${tree} were built with ${describeSettings(builtWith)}, and this deploy has ${describeSettings(deploying)}; building them again.`,
+              );
+            }
+          }
+          yield* Console.log(
+            `No bundle artifact for tree ${tree} was found${request.artifactRun ? ": none was built for it, or it has expired, or GitHub removed it when every job of its run was re-run" : ""}; installing every workspace package and building them now.`,
+          );
+          yield* run("bundles", "bun", ["install", "--frozen-lockfile"], {
+            cwd: root,
+            env: { ELECTRON_SKIP_BINARY_DOWNLOAD: "1" },
+          });
+          const config: Record<string, string> = {};
+          if (
+            request.stage === "v2" &&
+            process.env.EXECUTOR_CLOUD_RELEASE_NOTES_FILE === undefined
+          ) {
+            const notesFile = path.join(root, ".local/cloud-release-notes.json");
+            yield* run(
+              "bundles",
+              "node",
+              ["scripts/releases/release-notes.ts", "--cloud", notesFile, "--to", commit],
+              { cwd: root },
+            );
+            config.EXECUTOR_CLOUD_RELEASE_NOTES_FILE = notesFile;
+          }
+          yield* buildBundles(
+            { stage: request.stage, out: directory },
+            { config, site: {} },
+            { liveState: true },
+          );
+          return { directory, source: "built-at-deploy" as BundleSource };
+        }),
+      )
+      .pipe(
+        Effect.catchTag("DeployFailed", (error) =>
+          Effect.gen(function* () {
+            const failed = yield* record({ outcome: "failed", failure: error.message });
+            yield* reportOutcome(failed, null, request.recordFile);
+            return yield* error;
+          }),
+        ),
+      );
+    const manifest = yield* readManifest(directory);
+    if (manifest.tree !== tree || manifest.stage !== request.stage)
+      return yield* new DeployRefused({
+        message: `The bundles in ${directory} were built for ${manifest.stage} at tree ${manifest.tree}, not ${request.stage} at ${tree}.`,
+      });
+    if (!sameWorkerBundleSettings(manifest.builtWith, deploying))
+      return yield* new DeployRefused({
+        message: `The bundles in ${directory} were built with ${describeSettings(manifest.builtWith)}, and this deploy has ${describeSettings(deploying)}. Build them again with the settings this deploy uses.`,
+      });
+    const siteHash = yield* hashDirectory(path.join(directory, siteDirectory));
+    if (siteHash !== manifest.site.hash)
+      return yield* new DeployRefused({
+        message: `The site in ${directory} hashes to ${siteHash}, not the ${manifest.site.hash} its manifest records; the bundles lost or changed files on the way here.`,
+      });
+    yield* restoreGenerated(directory);
+
+    const workers: Record<string, DeployedWorker> = {};
+    const kept: Record<string, string> = {};
+    for (const [id, worker] of Object.entries(manifest.workers)) {
+      const hash = identityHash(id, worker.hash, manifest);
+      const before = Option.getOrUndefined(previous)?.workers[id];
+      const release = before !== undefined && before.hash === hash ? before.release : commit;
+      if (release !== commit) kept[id] = release;
+      workers[id] = { hash, release };
+    }
+
+    const objectsExpected = Object.fromEntries(
+      Object.entries(objectHosts).flatMap(([object, host]) =>
+        workers[host]?.release === commit ? [[object, commit] as const] : [],
+      ),
+    );
+    const watch = yield* objectsWatch(request.stage, objectsExpected, since);
+    const busy =
+      Object.keys(objectsExpected).length === 0
+        ? Option.none()
+        : Option.some(yield* Effect.forkChild(keepObjectsBusy(watch)));
+
+    const expected = Object.fromEntries(
+      Object.entries(workers).map(([id, worker]) => [id, worker.release]),
+    );
+    const restore = (failure: string) =>
+      Effect.gen(function* () {
+        if (Option.isSome(busy)) yield* Fiber.interrupt(busy.value);
+        const failed = yield* record({
+          outcome: "failed",
+          bundles: source,
+          site: { hash: manifest.site.hash },
+          workers,
+          failure,
+        });
+        yield* Console.error(`${request.stage} did not serve ${commit}: ${failure}`);
+        if (Option.isNone(previous)) {
+          yield* reportOutcome(failed, null, request.recordFile);
+          return yield* new DeployFailed({
+            phase: "probe",
+            message: `${failure} There is no earlier serving record to restore.`,
+          });
+        }
+        const restored = yield* rollbackTo(previous.value, commit);
+        yield* reportOutcome(failed, restored, request.recordFile);
+        return yield* new DeployFailed({
+          phase: "probe",
+          message: `${failure} ${request.stage} serves ${previous.value.commit} again (${restored.moved.length} Workers re-activated).`,
+        });
+      });
+
+    const alchemy = yield* phases
+      .timed("deploy")(
+        alchemyDeploy(request.stage, {
+          [deployBundlesSetting]: directory,
+          [keptReleasesSetting]: JSON.stringify(kept),
+          EXECUTOR_BUILD_VERSION: commit,
+        }),
+      )
+      .pipe(
+        Effect.catchTag("DeployFailed", (error) =>
+          restore(`alchemy deploy failed: ${error.message}.`),
+        ),
+      );
+
+    const served = yield* phases
+      .timed("probe")(
+        probe(request.stage, expected, {
+          timeoutSeconds: probeSeconds,
+          since: yield* Clock.currentTimeMillis,
+        }),
+      )
+      .pipe(
+        Effect.catchTag("ProbeTimedOut", (error) =>
+          restore(`The outside probe saw no full match within ${probeSeconds}s (${error.last}).`),
+        ),
+      );
+    const servingAt = new Date(served.servingAt).toISOString();
+    const servingAfterSeconds = Math.round(served.servingAt - since) / 1000;
+    yield* Console.log(
+      `${request.stage} serves ${commit} ${servingAfterSeconds}s after ${request.landedAt === null ? "the deploy started" : "it landed"}.`,
+    );
+
+    yield* phases.timed("versions")(
+      Effect.gen(function* () {
+        const scripts = yield* workerScripts(request.stage);
+        yield* Effect.forEach(
+          Object.keys(workers),
+          (id) =>
+            Effect.gen(function* () {
+              const script = scripts[id];
+              const current = workers[id];
+              if (script === undefined || current === undefined) return;
+              const version = yield* activeVersion(script);
+              workers[id] = { ...current, script, version };
+            }),
+          { concurrency: "unbounded" },
+        );
+      }),
+    );
+    const written = yield* phases.timed("record")(
+      record({
+        servingAt,
+        bundles: source,
+        site: { hash: manifest.site.hash },
+        workers,
+        alchemy,
+        probe: { ...served.result, servingAfterSeconds },
+      }),
+    );
+    yield* phases.timed("follow-up")(
+      followUp(written, directory).pipe(
+        Effect.catchCause((cause) =>
+          Console.error(`A follow-up step failed and did not affect serving: ${String(cause)}`),
+        ),
+      ),
+    );
+    yield* writeRecordFile(written, request.recordFile);
+    if (Option.isNone(busy)) {
+      yield* reportOutcome(written, null, request.recordFile);
+      return written;
+    }
+    const objects = yield* phases.timed("objects")(
+      awaitObjects(watch, {
+        hosts: objectHosts,
+        since,
+        deadline: served.servingAt + objectsSeconds * 1000,
+        superseded: branchTip(request.branch).pipe(
+          Effect.map((tip) => tip !== "" && tip !== commit),
+          Effect.orElseSucceed(() => false),
+        ),
+      }),
+    );
+    yield* Fiber.interrupt(busy.value);
+    const completed = { ...written, objects, phases: yield* phases.all };
+    yield* completeRecord(completed);
+    yield* reportOutcome(completed, null, request.recordFile);
+    return completed;
+  });
+
+export const deploy = (request: DeployRequest) =>
+  Effect.gen(function* () {
+    let current = request;
+    while (true) {
+      const result = yield* deployOnce(current);
+      if (!("takeover" in result)) return result;
+      current = { ...current, landedAt: yield* pushedAt(current.branch, result.takeover) };
+    }
+  });
+
+export const describeRecord = (record: DeployRecord) => ({
+  stage: record.stage,
+  commit: record.commit,
+  outcome: record.outcome,
+  bundles: record.bundles,
+  landedAt: record.landedAt,
+  servingAt: record.servingAt,
+  landedToServingSeconds:
+    record.landedAt === null || record.servingAt === null
+      ? null
+      : (Date.parse(record.servingAt) - Date.parse(record.landedAt)) / 1000,
+  phases: Object.fromEntries(record.phases.map((phase) => [phase.phase, phase.seconds])),
+  plan: record.alchemy?.plan ?? null,
+  changed: record.alchemy?.changed ?? [],
+  releases: Object.fromEntries(
+    Object.entries(record.workers).map(([id, worker]) => [id, worker.release.slice(0, 10)]),
+  ),
+  unobservable: record.probe?.unobservable ?? [],
+  objects:
+    record.objects === null
+      ? null
+      : {
+          servingAfterSeconds: record.objects.servingAfterSeconds,
+          stoppedBecause: record.objects.stoppedBecause,
+          adopted: Object.fromEntries(
+            Object.entries(record.objects.adopted).map(([name, seen]) => [
+              name,
+              seen.servingAfterSeconds,
+            ]),
+          ),
+          waiting: record.objects.waiting,
+        },
+  failure: record.failure,
+});
+
+export const describe = (record: DeployRecord) =>
+  Console.log(JSON.stringify(describeRecord(record)));

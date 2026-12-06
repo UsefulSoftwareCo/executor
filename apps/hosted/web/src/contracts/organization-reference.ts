@@ -32,6 +32,17 @@ const decodeReference = (value: string) =>
   Option.liftThrowable(decodeURIComponent)(value).pipe(
     Option.flatMap(Schema.decodeUnknownOption(OrganizationReference)),
   );
+export const actingOrganizationHeader = "x-executor-organization";
+const pageOrganization = /^\/org\/([^/]+)/u;
+const actingOrganization = (get: Atom.AtomContext) => {
+  const page = globalThis.location?.pathname;
+  const encoded = page === undefined ? undefined : pageOrganization.exec(page)?.[1];
+  if (encoded === undefined) return undefined;
+  const reference = decodeReference(encoded);
+  return Option.isNone(reference)
+    ? undefined
+    : get.registry.get(organizationTargetAtom(reference.value));
+};
 export const organizationHttpClient = (get: Atom.AtomContext) =>
   Layer.effect(
     HttpClient.HttpClient,
@@ -39,6 +50,12 @@ export const organizationHttpClient = (get: Atom.AtomContext) =>
       client.pipe(
         HttpClient.mapRequest((request) => {
           const url = URL.parse(request.url, "https://executor.invalid");
+          if (url?.pathname.startsWith("/dashboard/api/apps-host/") === true) {
+            const organization = actingOrganization(get);
+            return organization === undefined
+              ? request
+              : HttpClientRequest.setHeader(request, actingOrganizationHeader, organization);
+          }
           if (url === null || !url.pathname.startsWith("/api/organizations/")) return request;
           const segments = url.pathname.split("/");
           const encoded = segments[3];

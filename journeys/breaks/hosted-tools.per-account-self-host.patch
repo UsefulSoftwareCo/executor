@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/linked-accounts.ts b/packages/sdk/src/implementation/linked-accounts.ts
+index fbaaa4c..e371988 100644
+--- a/packages/sdk/src/implementation/linked-accounts.ts
++++ b/packages/sdk/src/implementation/linked-accounts.ts
+@@ -53,7 +53,7 @@ const resolveScope = (
+     const resolved: Record<string, ReadonlyArray<AccountId>> = {};
+     for (const [slot, requirement] of Object.entries(requirements)) {
+       if (requirement.cardinality === "many") {
+-        resolved[slot] = requirement.accounts.map((account) => account.id);
++        resolved[slot] = requirement.accounts.slice(0, 1).map((account) => account.id);
+         continue;
+       }
+       const account = plainAccount(requirement.accounts);

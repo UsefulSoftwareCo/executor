@@ -1,0 +1,4 @@
+{
+  "fails": "needs-account",
+  "why": "An app whose server needs sign-in no longer says no account is linked, so its Tools tab shows an empty list with no way to connect one."
+}

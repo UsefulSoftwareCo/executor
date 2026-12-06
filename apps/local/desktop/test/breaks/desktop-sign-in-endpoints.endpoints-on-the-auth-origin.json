@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Requiring the endpoints on the dashboard origin refuses Cloud, whose dashboard is on app.executor.sh and whose endpoints are on executor.sh, with \"app.executor.sh sends desktop sign-in to another address\", as main did before this change."
+}

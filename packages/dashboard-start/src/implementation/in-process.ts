@@ -27,13 +27,19 @@ export const withHostPipeline = <E, R>(
   serve: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
 ): Effect.Effect<HttpServerResponse.HttpServerResponse, E, Exclude<R, HostPipeline>> =>
   Effect.flatMap(Effect.context<Exclude<R, HostPipeline>>(), (context) => {
-    const handler = Context.get(context, InProcessReadFixture)((request) => pipeline(request));
+    let pipeline: WebHandler | undefined;
+    const handler = Context.get(
+      context,
+      InProcessReadFixture,
+    )((request) => {
+      pipeline ??= HttpEffect.toWebHandlerWith<
+        Exclude<R, HostPipeline>,
+        Exclude<R, HostPipeline>,
+        never
+      >(context)(self);
+      return pipeline(request);
+    });
     const self = Effect.provideService(serve, HostPipeline, handler);
-    const pipeline = HttpEffect.toWebHandlerWith<
-      Exclude<R, HostPipeline>,
-      Exclude<R, HostPipeline>,
-      never
-    >(context)(self);
     return self;
   });
 

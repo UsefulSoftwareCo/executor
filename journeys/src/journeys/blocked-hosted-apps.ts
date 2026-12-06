@@ -1,0 +1,128 @@
+import type { BehaviorId, Blocked } from "../contracts/journey.ts";
+
+const hostedToolError =
+  "map and product disagree: on Cloud and self-host a tool that throws shows only The tool failed. It may have already made changes. Check before trying again. (the hosted text for ToolCallFailed, apps/hosted/web/src/contracts/errors.ts), not the service's error, which Local shows for the same app";
+const failedBuild =
+  "product defect: when Deploy latest fails to build on Cloud or self-host, the Source tab says only Unable to complete this request. The app could not be built. Check its source or try a different catalog entry., naming no stage, file or line (the build fails on index.ts:3); the previous version does stay live";
+const catalog =
+  "needs hosted support for the catalog stand-in: the lab's catalog feed serves Local's catalog journeys (add-from-catalog.*), but the harness hands its address (EXECUTOR_CATALOG_URL) only to a Local instance and the journeys check accepts a catalog only on Local, so neither Cloud's runtime nor self-host's container is pointed at the feed";
+const mcpServerEgress =
+  "product gap: on self-host an MCP server app's tools are listed by the app's own request to the server, and an app on self-host may reach only public addresses: creating an app from the MCP server stand-in's address makes its Tools tab say Tools could not be loaded, with The app threw NetworkRefused (private_address): Executor refused a request to the stand-in: apps on this instance can reach only public addresses, and it is a private, loopback or internal address. The request was not sent. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does";
+const copyPrompt =
+  "map and product disagree: on Cloud and self-host no skill has a Copy prompt; the only Copy prompt is on the No skills yet panel of an app with no skills, where it copies a prompt to add skills to the app (and is disabled for someone who cannot edit it), not one that points an agent at a skill (evidence: the No skills yet panel in packages/ui/src/implementation/dashboard/app-skills.tsx, the only Copy prompt in the Skills tab)";
+const appPage =
+  "needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin";
+const cloudAppDomain =
+  "needs control of Cloud's app domain while it is still being prepared; the lab's Cloud has no stand-in for the step that prepares an app's domain";
+const selfHostAppDomain =
+  "needs a self-host server on an origin that is not localhost and has no EXECUTOR_APP_UI_BASE_URL; the journeys serve self-host on localhost, where it always derives an app domain";
+const selfHostPublishing =
+  "map and product disagree: self-host reads published apps from the public registry and has no registry of its own, so Publish is disabled with Publishing is not available on this server. for every person (packages/sdk/src/implementation/registry.ts answers publishing: false); no listing can be published, refused or limited to admins on self-host";
+const unknownSkill =
+  "no path on the hosted dashboard: the Skills tab keeps the open skill in the page, not the address (?view=skills), so a person cannot ask it for a skill that does not exist";
+const hostedReconnect =
+  "product defect: when the service stops accepting an app's linked account, hosted's Tools tab (apps/hosted/web/src/implementation/pages/app-tools.tsx) shows only Review the linked accounts in Accounts to load tools.; it does not say the account's credentials were refused and offers neither Reconnect nor View accounts, which the map promises and Local shows";
+const sharedCatalog =
+  "needs a Cloud of its own: executor apps catalog lists every publication on the Cloud instance, and the journeys share one Cloud per run, so the listing changes with whatever other journeys published";
+const updateNotice =
+  "needs the self-host container started with a release EXECUTOR_BUILD_VERSION (the lab image is built as lab, which turns the check off), the npm registry stand-in serving /-/package/executor/dist-tags with a newer release, and a signal for when the background check has answered (the dashboard reads a value that check fills in later)";
+
+const runNowStale =
+  "product defect: after Run now, the hosted Schedules tab reads as settled and still says Enabled; only a reload shows Run active (seen on both products in the recording run and in a probe), so the run, and the approval it waits for, cannot be followed from the page";
+const unknownPackage =
+  "product defect: executor apps install for a package that is not published is refused with The public app listing or its selected commit does not exist. (RegistryError, HTTP 400), which does not name the package or commit asked for";
+
+const selfHostProvisioning =
+  "product defect: right after first-run setup, self-host's Apps page can load and read as settled with No apps available and no Installing app status while the organisation's default Executor app is still being installed (the app exists before its access record, and the install flag is false once it exists), and the page does not update when it lands (1 of 10 shuffled runs); its list and search are the default app's card, so they need the npm registry stand-in and meet this window";
+const appsPageProvisioning =
+  "product defect: the checkpoint is the Apps page, which also shows the organisation's default Executor app; on self-host without the npm registry stand-in that app never installs and the page shows Installing app and never settles, and with the stand-in its card is missing until provisioning writes its access record (the page reads as settled without it, 1 of 10 runs); on Cloud the card reads Needs account until its account lands (2 of 10 runs)";
+const cloudProvisioning =
+  "product defect: a new Cloud organisation's Apps page reads as settled while its default Executor app is still waiting for its account, listing it as Needs account and later as Your Executor access (2 of 10 shuffled runs); the installing flag clears when the app exists, before its account lands";
+
+const webhookStaysListed =
+  "map and product disagree: after Remove webhook and Confirm removal (the page says Removal confirmed), the Webhooks tab still lists the subscription, as pushes stopped, instead of no longer listing it: the subscriptions list returns stopped rows (packages/sdk/src/implementation/webhooks.ts, list) and the tab draws every row with its status (packages/ui/src/implementation/dashboard/webhooks.tsx), seen on Local and Cloud; self-host runs the same list and tab";
+
+export const selfHostAppEgress =
+  "product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does";
+
+const backgroundRegistration =
+  "needs a completion the product does not expose: saving a webhook configuration answers before the subscription is registered (the handler only wakes the background worker), the service's answer arrives before Executor stores the subscription's state, and Cloud's Webhooks tab does not refresh by itself (a defect), so nothing tells a journey when the listed state (active, or failed with Retry webhook) is in place. Either the save answering only once registration has finished, or the tab refreshing when a subscription's state changes, would let list-subscriptions and retry be written as journeys; the stand-in's journey proves delivery by waiting for an actual delivery instead. Configure meets the same thing: a valid configuration saved with an account connected starts a registration, so after the reload the tab shows No webhook subscriptions or the subscription as active depending on whether registration has finished, and a journey that recorded the page after the reload gave two different pages for one commit";
+
+const callReference =
+  "product defect: the server waits only 500 ms for the tool call log write (awaitedWriteTimeout in apps/hosted/server/src/implementation/tool-call-log.ts); if the write takes longer it answers without the call reference, and nothing sends the reference later, so the tool runner shows no Call reference for that call (1 of 10 runs on Cloud, with The tool call log write outlasted its caller's wait in Cloud's log); a reference from the tool runner can only be proven with the reference present";
+
+const both = (seam: string, behaviors: ReadonlyArray<BehaviorId>): ReadonlyArray<Blocked> =>
+  behaviors.flatMap((behavior) => [
+    { behavior, surface: "cloud-web" as const, seam },
+    { behavior, surface: "self-host-web" as const, seam },
+  ]);
+const on = (
+  surface: Blocked["surface"],
+  seam: string,
+  behaviors: ReadonlyArray<BehaviorId>,
+): ReadonlyArray<Blocked> => behaviors.map((behavior) => ({ behavior, surface, seam }));
+
+export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
+  ...on("self-host-web", selfHostProvisioning, [
+    "apps.browse-apps/list",
+    "apps.browse-apps/search",
+    "apps.browse-apps/empty",
+  ]),
+  ...on("cloud-web", cloudProvisioning, [
+    "apps.browse-apps/list",
+    "apps.browse-apps/search",
+    "apps.browse-apps/empty",
+  ]),
+  ...both(appsPageProvisioning, ["apps.rename-app/rename", "apps.delete-app/delete"]),
+  ...both(hostedToolError, ["tools.run-tool/tool-fails"]),
+  ...both(callReference, ["activity.tool-calls/find-by-reference"]),
+  ...both(failedBuild, ["apps.deploy/failed-build-keeps-version"]),
+  ...both(catalog, [
+    "apps.add-from-catalog/search-catalog",
+    "apps.add-from-catalog/add-catalog-app",
+    "apps.add-from-catalog/name-taken",
+  ]),
+  ...on("self-host-web", mcpServerEgress, [
+    "apps.add-from-mcp-server/create-from-url",
+    "apps.add-from-mcp-server/server-sign-in",
+  ]),
+  ...both(copyPrompt, ["skills.read-skills/copy-prompt"]),
+  ...both(appPage, [
+    "apps.app-ui/open-page",
+    "apps.app-ui/page-follows-deploys",
+    "apps.app-ui/not-deployed",
+    "apps.app-ui/ended-sign-in",
+  ]),
+  ...on("cloud-web", cloudAppDomain, ["apps.app-ui/domain-being-prepared"]),
+  ...on("self-host-web", selfHostAppDomain, ["apps.app-ui/no-app-domain"]),
+  ...on("cloud-web", backgroundRegistration, [
+    "automation.webhooks/list-subscriptions",
+    "automation.webhooks/configure",
+    "automation.webhooks/retry",
+  ]),
+  ...on("cloud-web", hostedReconnect, ["tools.browse-tools/account-needs-reconnect"]),
+  ...both(webhookStaysListed, ["automation.webhook-setup/remove"]),
+  ...on("self-host-web", selfHostAppEgress, [
+    "tools.browse-tools/account-needs-reconnect",
+    "accounts.app-accounts/refused-account",
+    "accounts.app-accounts/reconnect-refused-account",
+    "automation.webhooks/list-subscriptions",
+    "automation.webhooks/configure",
+    "automation.webhooks/invalid-configuration",
+    "automation.webhooks/retry",
+  ]),
+  ...on("self-host-web", selfHostPublishing, [
+    "publishing.publish/publish-commit",
+    "publishing.publish/fix-before-publishing",
+    "publishing.publish/name-in-another-scope",
+    "publishing.publish/only-admins-publish",
+  ]),
+  ...both(unknownSkill, ["skills.read-skills/unknown-skill"]),
+  ...both(runNowStale, ["automation.schedules/run-now", "automation.schedules/approval-mode"]),
+  ...on("cli", unknownPackage, ["publishing.install-published/unknown-package"]),
+  ...on("cli", sharedCatalog, ["publishing.install-published/list-published"]),
+  ...on("self-host-web", updateNotice, [
+    "install.self-host-update/notice-when-newer",
+    "install.self-host-update/update-steps",
+  ]),
+];

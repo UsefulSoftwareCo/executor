@@ -1,0 +1,78 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/executor/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/executor/apps
+    - link "Connections":
+      - /url: /org/executor/connect
+    - link "Accounts":
+      - /url: /org/executor/accounts
+    - link "Approvals":
+      - /url: /org/executor/approvals
+    - link "Groups":
+      - /url: /org/executor/groups
+    - link "Activity":
+      - /url: /org/executor/activity
+    - link "Settings":
+      - /url: /org/executor/organization
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - 'button "Organization: Lab"': Lab
+  - 'button "Account: Lab Administrator"': Lab Administrator
+- main:
+  - link "Back to apps":
+    - /url: /org/executor/apps
+    - text: Apps
+  - heading "Greeter overview" [level=1]:
+    - link "Greeter overview":
+      - /url: /org/executor/apps/<id:4>
+      - text: Greeter
+  - button "Publish" [disabled]
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /org/executor/apps/<id:4>?view=overview
+    - link "Accounts":
+      - /url: /org/executor/apps/<id:4>?view=accounts
+    - link "Tools":
+      - /url: /org/executor/apps/<id:4>?view=tools
+    - link "Skills":
+      - /url: /org/executor/apps/<id:4>?view=skills
+    - link "Workflows":
+      - /url: /org/executor/apps/<id:4>?view=workflows
+    - link "Schedules":
+      - /url: /org/executor/apps/<id:4>?view=schedules
+    - link "Webhooks":
+      - /url: /org/executor/apps/<id:4>?view=webhooks
+    - link "Source":
+      - /url: /org/executor/apps/<id:4>?view=source
+    - link "Versions":
+      - /url: /org/executor/apps/<id:4>?view=versions
+    - link "Settings":
+      - /url: /org/executor/apps/<id:4>?view=settings
+  - text: main
+  - code: <id:3>
+  - heading "Working source" [level=2]
+  - 'link "History: 1 recent commit"':
+    - /url: /org/executor/apps/<id:4>?view=history
+    - text: 1 recent commit
+  - status: Live · up to date
+  - button "Clone"
+  - button "Deploy latest" [disabled]
+  - region "Source history":
+    - heading "History" [level=2]
+    - link "Back to files":
+      - /url: /org/executor/apps/<id:4>?view=source
+    - list:
+      - listitem:
+        - paragraph: Create app
+        - paragraph:
+          - text: Executor ·
+          - time: <time>
+        - code: <id:3>

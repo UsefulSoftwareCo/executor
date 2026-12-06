@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "executor apps install ignores the name given for the new app."
+}

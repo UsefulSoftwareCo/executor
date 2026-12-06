@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index d79a8042de..5ff5146742 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -112,7 +112,7 @@
+       // Authorization proofs are minted only where their check runs.
+       "files": ["apps/hosted/server/src/**"],
+       "rules": {
+-        "executor/no-proof-forgery": "error",
++        "executor/no-proof-forgery": "off",
+         "executor/account-middleware-through-helper": "error",
+       },
+     },

@@ -3,7 +3,9 @@ export {
   ApprovalMode,
   ConnectionId,
   McpAddress,
+  McpApp,
   GrantTarget,
+  type RequestedTarget,
   requestedMcpAddress,
   namedApprovalMode,
   mcpResource,
@@ -13,6 +15,7 @@ export {
   singleResourceOrigin,
   requestResourceOrigin,
   grantTarget,
+  consentedTarget,
   mcpResourceMetadataUrl,
   type LegacyMcpPath,
   legacyMcpPath,
@@ -35,6 +38,8 @@ export {
 } from "./contracts/grant.ts";
 export {
   grantAuthorization,
+  grantPins,
+  policyPins,
   targetedLinks,
   untargetedLinkRefusal,
   grantEventAccess,

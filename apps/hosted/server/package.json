@@ -29,7 +29,10 @@
     "./browser": "./src/browser.ts",
     "./browser/contracts": "./src/contracts/browser.ts",
     "./app-management": "./src/app-management.ts",
-    "./document": "./src/implementation/document.ts"
+    "./document": "./src/implementation/document.ts",
+    "./apps-host": "./src/apps-host.ts",
+    "./apps-host-accounts": "./src/apps-host-accounts.ts",
+    "./apps-host/contracts": "./src/contracts/apps-host.ts"
   },
   "dependencies": {
     "@better-auth/api-key": "1.7.20",
@@ -37,6 +40,7 @@
     "@better-auth/oauth-provider": "1.7.20",
     "@executor-js/app-management": "workspace:*",
     "@executor-js/app-templates": "workspace:*",
+    "@executor-js/apps-host": "workspace:*",
     "@executor-js/authorization": "workspace:*",
     "@executor-js/catalog": "workspace:*",
     "@executor-js/dashboard-start": "workspace:*",
@@ -49,5 +53,7 @@
     "better-auth": "1.7.20",
     "effect": "4.1.4"
   },
-  "devDependencies": {}
+  "devDependencies": {
+    "@executor-js/lab": "workspace:*"
+  }
 }

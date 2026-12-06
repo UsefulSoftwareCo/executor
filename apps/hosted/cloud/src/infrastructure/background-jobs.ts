@@ -5,6 +5,7 @@ import type { Fetcher } from "@cloudflare/workers-types";
 import { Cause, Effect, Exit, Option, Redacted, Schema } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { timingSafeEqual } from "node:crypto";
+import { cronsOf, type JobWorker } from "../contracts/job-crons.ts";
 import { JobOutcome, jobFailedWith, type JobError } from "../contracts/job-outcome.ts";
 import { previewActivity } from "./preview-activity.ts";
 import { previewLifetime } from "./test-stage-expiry.ts";
@@ -132,9 +133,14 @@ export const cloudBackgroundJobs = Effect.gen(function* () {
     );
 
   return {
-    schedule: (cron: string, ...jobs: ReadonlyArray<BackgroundJob>) =>
-      Cloudflare.Workers.cron(cron, () =>
-        Effect.forEach(jobs, dispatch, { concurrency: "unbounded", discard: true }),
+    scheduleCrons: (worker: JobWorker) =>
+      Effect.forEach(
+        cronsOf(worker),
+        ({ cron, jobs }) =>
+          Cloudflare.Workers.cron(cron, () =>
+            Effect.forEach(jobs, dispatch, { concurrency: "unbounded", discard: true }),
+          ),
+        { discard: true },
       ),
     request,
     route: <E extends JobError, R>(run: (job: BackgroundJob) => Effect.Effect<JobOutcome, E, R>) =>

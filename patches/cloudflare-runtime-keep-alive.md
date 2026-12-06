@@ -59,13 +59,7 @@ arriving, and the answer can be lost before the proxy reads it. In a local
 reproduction, 1 MB bodies lost the answer on 12 of 20 connections (16 of 20
 before this patch).
 
-`mcp-protocol-versions.spec.ts` sends its unknown-session request and the next
-one on a single kept-alive connection and expects the next to be answered on
-it; `patchGuards` in `e2e/ci-selection.ts` runs it whenever this patch
-changes. `cloud-proxy-keep-alive.spec.ts` (`bun run e2e:cloud-proxy-keep-alive`,
-in CI's `tooling-release` job) runs the patched proxy under Node and Bun in front of a
-fake workerd: an early answer to a 32 MB upload that workerd stops reading, and
-an answer the proxy cannot frame while it holds the next request. After
+No test in this repository checks this at present. After
 editing `src/core/proxy/KeepAlive.ts`, rebuild `dist/core/node/proxy/KeepAlive.mjs`
 with `bun build src/core/proxy/KeepAlive.ts --no-bundle --target=node`, between
 a `//#region src/core/proxy/KeepAlive.ts` line with the `node:net` import and

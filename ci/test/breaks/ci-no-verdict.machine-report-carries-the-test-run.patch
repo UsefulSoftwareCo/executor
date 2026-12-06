@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/gate/machine-results.ts b/ci/src/implementation/gate/machine-results.ts
+--- a/ci/src/implementation/gate/machine-results.ts
++++ b/ci/src/implementation/gate/machine-results.ts
+@@ -38,7 +38,7 @@
+   outcomes.map((outcome) => {
+     if (outcome.status !== "passed" || run === undefined) return outcome;
+     const test = run.tests.find((candidate) => candidate.name.startsWith(`${outcome.journey}:`));
+-    if (test === undefined || test.state !== "failed") return outcome;
++    if (test === undefined || test.state !== "failed" || test !== undefined) return outcome;
+     const error = firstLine(test.errors[0] ?? "the test failed with no error");
+     return {
+       ...outcome,

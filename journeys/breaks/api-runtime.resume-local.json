@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "Resuming a declined call runs it anyway, so a refusal through the API still writes the note."
+}

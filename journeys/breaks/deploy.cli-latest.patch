@@ -1,0 +1,22 @@
+diff --git a/packages/sdk/src/implementation/apps.ts b/packages/sdk/src/implementation/apps.ts
+index 779f445b63..7be1265cf5 100644
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -585,7 +585,7 @@ export const makeApps = (
+             owner: input.owner,
+             name: existing?.name ?? deployName,
+             slug: appSlug(existing?.name ?? deployName),
+-            activeVersion: promote ? version.id : existing.activeVersion,
++            activeVersion: existing === undefined ? version.id : existing.activeVersion,
+             copiedFrom: existing === undefined ? copiedFrom : existing.copiedFrom,
+             createdAt: existing === undefined ? createdAt : existing.createdAt,
+           };
+@@ -597,7 +597,7 @@ export const makeApps = (
+               activatedSequence: sequence,
+             });
+             if (lifecycle) yield* lifecycle.appCreated({ ...app, requirements });
+-          } else if (promote)
++          } else if (existing === undefined && promote)
+             yield* query(() =>
+               tx.updateMany("apps", {
+                 where: (b) => b("id", "=", app.id),

@@ -2,7 +2,7 @@ import * as Cloudflare from "alchemy/Cloudflare";
 import type { DurableObjectNamespace, WorkerLoader } from "@cloudflare/workers-types";
 import { Effect, Layer, Option, Schema } from "effect";
 import { EvaluatedSupervisor } from "@executor-js/app-data/evaluated";
-import { coloOf } from "./infrastructure/colo.ts";
+import { coloBindings, coloOf } from "./infrastructure/colo.ts";
 import {
   makeFacetSupervisor,
   FacetInvocation,
@@ -10,6 +10,7 @@ import {
 } from "@executor-js/app-data/cloudflare";
 import { AppData, runnerReadsBuilds } from "./infrastructure/app-data-worker.ts";
 import { AppDataSupervisor, appDataSupervisors } from "./infrastructure/app-data.ts";
+import { AppCluster } from "./infrastructure/app-cluster.ts";
 import { RuntimeContext } from "alchemy";
 import { CacheCommand } from "@executor-js/app-cache/contracts";
 import { BlobStore } from "@executor-js/sdk/core";
@@ -19,6 +20,7 @@ import {
   serveAppRunner,
   type AppDataHost,
   type AppRunnerHost,
+  type RemoteAppRunner,
   type RemoteCapabilities,
 } from "@executor-js/sdk/workerd";
 import { owned, withRemoteSpan } from "@executor-js/telemetry";
@@ -35,6 +37,10 @@ import {
   cloudTelemetry,
   telemetryBindings,
 } from "./infrastructure/telemetry.ts";
+import { identityBindings } from "./infrastructure/release.ts";
+import { workerCode } from "./infrastructure/deploy-bundles.ts";
+import { workerIdentity } from "./implementation/worker-identity.ts";
+import { doLocationHintBinding, doLocationHintFromEnv } from "./infrastructure/location-hint.ts";
 
 const NativeLoader = Schema.declare(
   (value): value is Pick<WorkerLoader, "get"> =>
@@ -58,6 +64,7 @@ const CacheAnswered = Schema.Struct({
     wokeEarlier: Schema.optionalKey(Schema.Boolean),
     wokeByWake: Schema.optionalKey(Schema.Boolean),
     isolateWoke: Schema.optionalKey(Schema.Boolean),
+    handleMs: Schema.optionalKey(Schema.Finite),
   }),
 });
 const annotateCacheSupervisor = (reply: unknown) => {
@@ -66,7 +73,7 @@ const annotateCacheSupervisor = (reply: unknown) => {
     return Effect.gen(function* () {
       (yield* IsolateStarted)("unknown");
     });
-  const { woke, wokeEarlier, wokeByWake, isolateWoke, instanceMs, isolateMs, colo } =
+  const { woke, wokeEarlier, wokeByWake, isolateWoke, instanceMs, isolateMs, colo, handleMs } =
     answered.value.supervisor;
   return Effect.gen(function* () {
     if (woke || wokeByWake === true) {
@@ -87,6 +94,7 @@ const annotateCacheSupervisor = (reply: unknown) => {
       "cache.supervisor.instance_ms": instanceMs,
       "cache.supervisor.isolate_ms": isolateMs,
       "cache.supervisor.colo": colo,
+      ...(handleMs === undefined ? {} : { "cache.supervisor.handle_ms": handleMs }),
     });
   });
 };
@@ -159,6 +167,7 @@ const AppDataSupervisorLive = AppDataSupervisor.make(
     const environment = yield* Cloudflare.WorkerEnvironment;
     const credentials = yield* appCredentialOutbound;
     const runnerFor = yield* runnerBindings;
+    const identity = yield* workerIdentity;
     return Effect.gen(function* () {
       const loader = yield* Schema.decodeUnknownEffect(NativeLoader)(
         environment.AppDataLoader,
@@ -182,9 +191,27 @@ const AppDataSupervisorLive = AppDataSupervisor.make(
         cache: (namespace, command) => supervisor.cache(namespace, command),
       };
       const waitUntil = (task: Promise<unknown>) => state.raw.waitUntil(task);
-      const colo = () => coloOf((lookup) => state.raw.waitUntil(Effect.runPromise(lookup)));
+      const colo = () =>
+        coloOf((lookup) => state.raw.waitUntil(Effect.runPromise(lookup)), environment);
       colo();
+      const served: { runner?: RemoteAppRunner<Effect.Effect<string>> } = {};
+      const supervisorRunner = Effect.suspend(() =>
+        served.runner === undefined
+          ? runnerFor({
+              data: () => local,
+              waitUntil,
+              within: { supervisor: { serves } },
+            }).pipe(
+              Effect.tap((runner) =>
+                Effect.sync(() => {
+                  served.runner = runner;
+                }),
+              ),
+            )
+          : Effect.succeed(served.runner),
+      );
       return {
+        build: () => Effect.succeed(identity),
         cache: (namespace: string, command: unknown, trace?: string, invocation?: string) =>
           supervisor.observedCache(namespace, command, trace, invocation).pipe(
             Effect.map(({ reply, supervisor: running, wokeEarlier, wokeByWake, isolateWoke }) => ({
@@ -210,11 +237,9 @@ const AppDataSupervisorLive = AppDataSupervisor.make(
             ),
         cancel: (id: string) => supervisor.cancel(id),
         run: (invocation: string, capabilities: RemoteCapabilities) =>
-          runnerFor({
-            data: () => local,
-            waitUntil,
-            within: { supervisor: { serves } },
-          }).pipe(Effect.flatMap((served) => served.invoke(invocation, capabilities))),
+          supervisorRunner.pipe(
+            Effect.flatMap((runner) => runner.invoke(invocation, capabilities)),
+          ),
         fetch: Effect.gen(function* () {
           const [response, socket] = yield* Cloudflare.upgrade();
           yield* supervisor.initial(socket.ws).pipe(Effect.orDie);
@@ -231,36 +256,58 @@ const AppDataSupervisorLive = AppDataSupervisor.make(
   }),
 );
 
+// external: an alarm a Durable Object set fires on whichever release is deployed; this release sets it again so the release that set it finds it still set when it is back.
+const clusterAlarmRearmMillis = 2 * 60_000;
+
+const AppClusterLive = AppCluster.make(
+  Effect.gen(function* () {
+    const state = yield* Cloudflare.DurableObjectState;
+    return Effect.succeed({
+      call: () => Effect.die(new Error("AppCluster serves nothing in this release")),
+      facetAlarm: () => Effect.die(new Error("AppCluster serves nothing in this release")),
+      alarm: () =>
+        Effect.promise(() => state.raw.storage.setAlarm(Date.now() + clusterAlarmRearmMillis)),
+    });
+  }),
+);
+
 export default AppData.make(
   Effect.gen(function* () {
     if (globalThis.__ALCHEMY_RUNTIME__) return { main: import.meta.url };
+    // external: Cloudflare's region placement proxy strips ctx.props on cross-colo loopback exports.default({ props }) globalOutbound fetches, which causes AppData.fetch to return 404.
     return {
-      main: import.meta.url,
-      build: workerBuild("app-data"),
+      ...(yield* workerCode("AppData", import.meta.url, workerBuild("app-data"))),
       ...(yield* cloudObservability),
       workersDev: false,
       compatibility: { date: "2026-09-08", flags: ["nodejs_compat", "no_brotli_content_encoding"] },
       env: {
-        ...(yield* telemetryBindings),
+        ...(yield* telemetryBindings("AppData")),
         ...(yield* appOutboundBindings),
         [runnerReadsBuilds.name]: runnerReadsBuilds.value,
-        ...(yield* sentryBindings).env,
+        ...(yield* sentryBindings("AppData")).env,
+        ...(yield* identityBindings("AppData")),
+        ...(yield* coloBindings),
+        ...(yield* doLocationHintBinding),
       },
     };
   }),
   Effect.gen(function* () {
     const credentials = yield* appCredentialOutbound;
     const databases = yield* appDataSupervisors;
+    const environment = yield* Cloudflare.WorkerEnvironment;
+    // external: a binding naming this Worker's own script is checked against the live version, which lacks the class on the deploy that adds it, and Cloudflare refuses that deploy.
+    yield* AppCluster;
     const runnerFor = yield* runnerBindings;
-    const runner = Effect.gen(function* () {
+    const served: { runner?: RemoteAppRunner<Effect.Effect<string>> } = {};
+    const buildRunner = Effect.gen(function* () {
       const { waitUntil } = yield* Effect.promise(() => import("cloudflare:workers"));
       return yield* runnerFor({
         waitUntil,
         data: (app) => {
-          const target = databases.getByName(app);
+          const target = databases.getByName(app, doLocationHintFromEnv(environment));
           let commands = 0;
           const invocation = crypto.randomUUID();
-          const colo = () => coloOf((lookup) => waitUntil(Effect.runPromise(lookup)));
+          const colo = () => coloOf((lookup) => waitUntil(Effect.runPromise(lookup)), environment);
           colo();
           return {
             invoke: (input, load, elicit, controls) =>
@@ -304,12 +351,25 @@ export default AppData.make(
         },
       });
     });
+    const runner = Effect.suspend(() =>
+      served.runner === undefined
+        ? buildRunner.pipe(
+            Effect.tap((built) =>
+              Effect.sync(() => {
+                served.runner = built;
+              }),
+            ),
+          )
+        : Effect.succeed(served.runner),
+    );
+    const identity = yield* workerIdentity;
     return {
       fetch: credentials.serve(Effect.succeed(HttpServerResponse.empty({ status: 404 }))),
+      build: () => Effect.succeed(identity),
       invoke: (invocation: string, capabilities: RemoteCapabilities) =>
         runner.pipe(Effect.flatMap((served) => served.invoke(invocation, capabilities))),
       declare: (bundle: string, headers: Readonly<Record<string, string>>) =>
         runner.pipe(Effect.flatMap((served) => served.declare(bundle, headers))),
     };
-  }).pipe(Effect.provide(Layer.mergeAll(AppDataSupervisorLive, cloudTelemetry))),
+  }).pipe(Effect.provide(Layer.mergeAll(AppDataSupervisorLive, AppClusterLive, cloudTelemetry))),
 );

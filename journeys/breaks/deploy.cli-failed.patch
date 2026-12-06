@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/apps.ts b/packages/sdk/src/implementation/apps.ts
+index 779f445b63..9bacbd3ee5 100644
+--- a/packages/sdk/src/implementation/apps.ts
++++ b/packages/sdk/src/implementation/apps.ts
+@@ -92,7 +92,7 @@ const versionBuildFailed = (owner: OwnerId, name: string, error: RuntimeBuildFai
+     name,
+     reason: hint ?? error.declaration?.message ?? "App build failed",
+     stage,
+-    ...(location === undefined ? {} : { location }),
++
+     message: `App build failed at the ${stage} stage${where}${detail === undefined ? "." : `: ${detail}`}`,
+   });
+ };

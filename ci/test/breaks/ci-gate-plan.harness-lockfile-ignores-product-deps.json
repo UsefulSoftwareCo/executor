@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If harnessLockfileDigest hashes the entire bun.lock instead of only test-harness packages and their patches, every workspace version bump or product dependency change triggers thousands of harness admission units."
+}

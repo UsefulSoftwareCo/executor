@@ -18,6 +18,7 @@ import { LocalTime, RelativeTime, shortMoment } from "../components/local-time.t
 import { Skeleton } from "../components/skeleton.tsx";
 import { AgentIcon } from "./agent-icon.tsx";
 import { QueryView } from "./context.tsx";
+import { useSettled } from "../hooks/settle.ts";
 
 const agentName = (agent: ConnectedAgent) => agent.name?.trim() || "Unnamed MCP client";
 
@@ -46,7 +47,7 @@ export function ConnectedAgents<E, EL extends E, ER extends E>({
   readonly Failure: ComponentType<FailureProps<E>>;
 }) {
   const [revoking, setRevoking] = useState<ConnectedAgent>();
-  const submit = useAtomSet(revoke, { mode: "promiseExit" });
+  const submit = useSettled(useAtomSet(revoke, { mode: "promiseExit" }));
   const state = useAtomValue(revoke);
   return (
     <section aria-label="Connected agents" className="mt-10">

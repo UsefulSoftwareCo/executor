@@ -4,16 +4,25 @@ import { McpSchema, type McpServer } from "effect/ai";
 type BlobResource = typeof McpSchema.EmbeddedResource.Encoded & {
   readonly resource: typeof McpSchema.BlobResourceContents.Encoded;
 };
+type TextResource = typeof McpSchema.EmbeddedResource.Encoded & {
+  readonly resource: typeof McpSchema.TextResourceContents.Encoded;
+};
 type MediaBlock =
   | typeof McpSchema.ImageContent.Encoded
   | typeof McpSchema.AudioContent.Encoded
-  | BlobResource;
+  | BlobResource
+  | TextResource
+  | typeof McpSchema.ResourceLink.Encoded;
 
 const isImage = Schema.decodeUnknownOption(McpSchema.ImageContent);
 const isAudio = Schema.decodeUnknownOption(McpSchema.AudioContent);
 const isBlobResource = Schema.decodeUnknownOption(
   Schema.Struct({ type: Schema.Literal("resource"), resource: McpSchema.BlobResourceContents }),
 );
+const isTextResource = Schema.decodeUnknownOption(
+  Schema.Struct({ type: Schema.Literal("resource"), resource: McpSchema.TextResourceContents }),
+);
+const isResourceLink = Schema.decodeUnknownOption(McpSchema.ResourceLink);
 
 const standardBase64 = (data: string) => {
   const compact = data.replaceAll(/\s/gu, "").replaceAll("-", "+").replaceAll("_", "/");
@@ -44,8 +53,36 @@ const mediaBlock = (value: Record<string, unknown>): Lifted | undefined => {
       placeholder: (contentIndex) => ({ type: media.type, mimeType: media.mimeType, contentIndex }),
     };
   }
+  if (value.type === "resource_link") {
+    if (Option.isNone(isResourceLink(value))) return undefined;
+    const link = value as typeof McpSchema.ResourceLink.Encoded;
+    return {
+      block: link,
+      key: `resource_link\0${JSON.stringify(link)}`,
+      placeholder: (contentIndex) => ({
+        type: "resource_link",
+        uri: link.uri,
+        name: link.name,
+        contentIndex,
+      }),
+    };
+  }
   if (value.type !== "resource" || !isRecord(value.resource)) return undefined;
-  const { blob } = value.resource;
+  const { blob, text } = value.resource;
+  if (typeof text === "string" && blob === undefined) {
+    if (Option.isNone(isTextResource(value))) return undefined;
+    const embedded = value as TextResource;
+    const { uri, mimeType } = embedded.resource;
+    return {
+      block: embedded,
+      key: `resource\0${uri}\0${mimeType ?? ""}\0text\0${text}`,
+      placeholder: (contentIndex) => ({
+        type: "resource",
+        resource: mimeType === undefined ? { uri } : { uri, mimeType },
+        contentIndex,
+      }),
+    };
+  }
   if (typeof blob !== "string") return undefined;
   const block = { ...value, resource: { ...value.resource, blob: standardBase64(blob) } };
   if (Option.isNone(isBlobResource(block))) return undefined;
@@ -58,23 +95,69 @@ const mediaBlock = (value: Record<string, unknown>): Lifted | undefined => {
   };
 };
 
+const setProperty = (target: Record<string, unknown>, key: string, value: unknown) => {
+  if (key === "__proto__") {
+    Object.defineProperty(target, key, {
+      value,
+      enumerable: true,
+      writable: true,
+      configurable: true,
+    });
+  } else {
+    target[key] = value;
+  }
+};
+
 export const executionResultContent: McpServer.ResultContent["Service"] = (encoded) => {
   const media: Array<MediaBlock> = [];
-  const indexes = new Map<string, number>();
+  let indexes: Map<string, number> | undefined;
   const lift = (value: unknown): unknown => {
-    if (Array.isArray(value)) return value.map(lift);
-    if (!isRecord(value)) return value;
-    const lifted = mediaBlock(value);
-    if (lifted !== undefined) {
-      let contentIndex = indexes.get(lifted.key);
-      if (contentIndex === undefined) {
-        media.push(lifted.block);
-        contentIndex = media.length;
-        indexes.set(lifted.key, contentIndex);
+    if (typeof value !== "object" || value === null) return value;
+    if (Array.isArray(value)) {
+      let copy: Array<unknown> | undefined;
+      for (let i = 0; i < value.length; i++) {
+        const item = value[i];
+        const lifted = lift(item);
+        if (lifted !== item) {
+          copy ??= value.slice(0, i);
+        }
+        if (copy !== undefined) copy.push(lifted);
       }
-      return lifted.placeholder(contentIndex);
+      return copy ?? value;
     }
-    return Object.fromEntries(Object.entries(value).map(([key, field]) => [key, lift(field)]));
+    const record = value as Record<string, unknown>;
+    const type = record.type;
+    if (type === "image" || type === "audio" || type === "resource_link" || type === "resource") {
+      const lifted = mediaBlock(record);
+      if (lifted !== undefined) {
+        indexes ??= new Map();
+        let contentIndex = indexes.get(lifted.key);
+        if (contentIndex === undefined) {
+          media.push(lifted.block);
+          contentIndex = media.length;
+          indexes.set(lifted.key, contentIndex);
+        }
+        return lifted.placeholder(contentIndex);
+      }
+    }
+    let copy: Record<string, unknown> | undefined;
+    for (const key in record) {
+      if (!Object.prototype.hasOwnProperty.call(record, key)) continue;
+      const field = record[key];
+      const lifted = lift(field);
+      if (lifted !== field) {
+        if (copy === undefined) {
+          copy = {};
+          for (const prev in record) {
+            if (prev === key) break;
+            if (Object.prototype.hasOwnProperty.call(record, prev))
+              setProperty(copy, prev, record[prev]);
+          }
+        }
+      }
+      if (copy !== undefined) setProperty(copy, key, lifted);
+    }
+    return copy ?? record;
   };
   const structured = lift(encoded) as typeof Schema.Json.Type;
   return {

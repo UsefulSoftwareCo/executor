@@ -6,7 +6,7 @@ import type {
   ApprovalMode,
   GrantAccessChoice,
   GrantSettings,
-  GrantTarget,
+  RequestedTarget,
   LegacyMcpPath,
 } from "@executor-js/mcp-auth/grants";
 import type { OrganizationId } from "@executor-js/hosted-server/organization";
@@ -46,7 +46,7 @@ export function useGrantChoices({
   organizations,
   disabled,
 }: {
-  readonly target: GrantTarget;
+  readonly target: RequestedTarget;
   readonly legacy?: LegacyMcpPath | undefined;
   readonly organizations: readonly OrganizationSummary[];
   readonly disabled: boolean;

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Counting the change's own product failing to build or start as a machine that never ran tells the author nothing failed and to push again, and every push gets the same answer."
+}
