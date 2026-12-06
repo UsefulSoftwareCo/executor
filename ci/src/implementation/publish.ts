@@ -319,6 +319,10 @@ export const publisher = (request: PublishRequest) =>
 
     let exported = "";
     const exportUrl = `https://x-access-token:${process.env.GH_TOKEN ?? ""}@github.com/${destination.exportRepository}.git`;
+    const exportAuth = [
+      "-c",
+      `http.https://github.com/${destination.exportRepository}.git.extraheader=`,
+    ];
     const GitObject = Schema.Struct({ object: Schema.Struct({ sha: Schema.String }) });
     const GitCommit = Schema.Struct({
       sha: Schema.String,
@@ -399,6 +403,7 @@ export const publisher = (request: PublishRequest) =>
               reason: `${destination.exportBranch} already holds ${tipVersion}, newer than ${version}; nothing was changed`,
             });
           yield* must("export", "git", [
+            ...exportAuth,
             "-C",
             request.root,
             "fetch",
@@ -453,6 +458,7 @@ export const publisher = (request: PublishRequest) =>
           { env: identity },
         )).trim();
         yield* must("export", "git", [
+          ...exportAuth,
           "-C",
           request.root,
           "push",
