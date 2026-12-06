@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a missing app id answers OrganizationForbidden, reading it does not say it was not found."
+}
