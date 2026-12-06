@@ -83,6 +83,17 @@ export const AuthorizationServer = Schema.Struct({
   revocation_endpoint: Schema.optionalKey(Schema.String),
 });
 
+export const endpointsOnAuthOrigin = (
+  metadata: typeof AuthorizationServer.Type,
+  origins: ServerOrigins,
+) =>
+  [
+    metadata.authorization_endpoint,
+    metadata.token_endpoint,
+    metadata.registration_endpoint,
+    ...(metadata.revocation_endpoint === undefined ? [] : [metadata.revocation_endpoint]),
+  ].every((endpoint) => URL.parse(endpoint)?.origin === origins.auth);
+
 export const RegisteredClient = Schema.Struct({ client_id: Schema.NonEmptyString });
 
 export const TokenResponse = Schema.Struct({

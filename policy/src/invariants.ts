@@ -1158,6 +1158,13 @@ export const invariants = {
       "Only a deployment with role hosts has an issuer on another origin than the browser origin, and lab starts Cloud on one loopback origin without them, so its metadata names the browser origin for both and no test reaches the split.",
     imports: ["../src/contracts/issuer-endpoints.ts"],
   },
+  "desktop-sign-in-endpoints-on-the-auth-origin": {
+    file: "apps/local/desktop/test/sign-in-endpoints.test.ts",
+    rule: "The desktop app accepts a server's authorization-server metadata for sign-in exactly when every endpoint it sends to (authorize, token, register and, when listed, revoke) is a URL on the auth origin the server declares, whether the server's dashboard and API are on that origin or on others.",
+    whyNoSurface:
+      "Only a deployment with role hosts declares a dashboard on another origin than its sign-in, and lab starts Cloud on one loopback origin without them; no journey driver speaks to the desktop app, whose sign-in starts from its account menu.",
+    imports: ["../src/contracts/servers.ts"],
+  },
   "cloud-stand-ins-never-on-production": {
     file: "apps/hosted/cloud/test/emulators.test.ts",
     rule: "Cloud uses stand-ins for its outside services only when its own origin is loopback, or on a test-e2e- stage with emulators.dev stand-ins; never on any other origin or stage, and never loopback stand-ins on a deployed stage.",

@@ -18,6 +18,7 @@
     "proper-lockfile": "4.1.2"
   },
   "devDependencies": {
+    "@executor-js/lab": "workspace:*",
     "@types/proper-lockfile": "4.1.4",
     "electron": "44.4.2",
     "electron-builder": "26.15.6",
