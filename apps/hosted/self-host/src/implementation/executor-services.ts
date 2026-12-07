@@ -59,7 +59,7 @@ import { Digest, SecureRandom } from "effect/crypto";
 import { HostedAppRuntime } from "@executor-js/hosted-server/app-ui/contracts";
 import { workerdHostHandler, type RegistryRead } from "@executor-js/sdk/workerd";
 import type { AppRuntime, BlobStorage, WorkflowRuntime } from "@executor-js/sdk/core";
-import { Cause, Config, Effect, Layer, Option, Deferred, Schedule, Context, Scope } from "effect";
+import { Config, Effect, Layer, Option, Deferred, Context, Scope } from "effect";
 import { GroupDatabase } from "@executor-js/hosted-server/groups";
 import { SqlClient } from "effect/sql";
 
@@ -236,14 +236,7 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
         ),
       );
       yield* Effect.forkScoped(
-        pruneToolCallLog.pipe(
-          Effect.catchCause((cause) =>
-            Cause.hasInterrupts(cause)
-              ? Effect.interrupt
-              : Effect.logWarning("Tool call log pruning failed", cause),
-          ),
-          Effect.repeat(Schedule.spaced("5 minutes")),
-        ),
+        pruneToolCallLog.pipe(repeatEvery("5 minutes", "Tool call log pruning failed")),
       );
       const initialize = yield* organizationDefaults(executor, origin, api.document, false);
       const scheduleAuthority = yield* makeScheduledAuthority(executor);
