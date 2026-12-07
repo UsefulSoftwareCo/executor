@@ -130,6 +130,25 @@ test("an authenticated MCP client initializes, lists tools, and executes code", 
   expect(JSON.stringify(await call.json())).toContain("42");
 });
 
+test("an early roots change is acknowledged without opening an MCP session", async () => {
+  const { token } = await signInBootstrap();
+  const rootsChanged = { jsonrpc: "2.0", method: "notifications/roots/list_changed" };
+
+  const early = await mcp(token, rootsChanged);
+  expect(early.status).toBe(202);
+  expect(await early.text()).toBe("");
+  expect(early.headers.get("mcp-session-id")).toBeNull();
+
+  const untrusted = await mcp("", rootsChanged);
+  expect(untrusted.status).toBe(401);
+
+  const invalid = await mcp(token, { ...rootsChanged, params: "invalid" });
+  expect(invalid.status).toBe(400);
+
+  const sessionId = await initSession(token);
+  expect((await mcp(token, rootsChanged, sessionId)).status).toBe(202);
+});
+
 test("an MCP session cannot be reused by another user, and unauth is rejected", async () => {
   const alice = await signUp("alice2@mcp.test");
   const bob = await signUp("bob2@mcp.test");

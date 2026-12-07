@@ -24,7 +24,7 @@ import {
   McpSessionStore,
   orgWriteAccessForPrincipal,
   Principal as PrincipalSchema,
-  preInitializeMethodNotFound,
+  preInitializeResponse,
   type McpResource,
   type McpDispatchResult,
   type Principal,
@@ -246,9 +246,9 @@ const postBody = (body: unknown, headers: Record<string, string> = MCP_POST_HEAD
   });
 
 const guard = (request: Request): Promise<Response | null> =>
-  Effect.runPromise(preInitializeMethodNotFound(request));
+  Effect.runPromise(preInitializeResponse(request));
 
-describe("preInitializeMethodNotFound", () => {
+describe("preInitializeResponse", () => {
   it("answers an unknown pre-init method with -32601 on a 200, echoing the id", async () => {
     const response = await guard(
       postBody({ jsonrpc: "2.0", id: 7, method: "server/discover", params: {} }),
