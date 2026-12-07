@@ -113,7 +113,7 @@ export const invariants = {
   },
   "release-decided-before-building": {
     file: "ci/test/release-rules.test.ts",
-    rule: "A release or candidate is refused before any builder starts when its version is already public or a newer one of its channel is, when a release's commit is already released, or when the workflows running are not the ones in the commit being built.",
+    rule: "A release or candidate is refused before any builder starts when its version is already public or a newer one of its channel is, when a release's commit is already released, when another run holds the publication lock (for a release), or when the workflows running are not the ones in the commit being built.",
     whyNoSurface:
       "The release pipeline is not the product and has no surface a test can start; this decision is a pure function of the inputs the pipeline gives it, and a rehearsal shows only one case of it.",
     imports: ["../src/contracts/release-rules.ts", "../src/contracts/release.ts"],
@@ -134,9 +134,16 @@ export const invariants = {
       "@effect/platform-node",
     ],
   },
+  "release-publication-held-by-one-run": {
+    file: "ci/test/release-rules.test.ts",
+    rule: "The publication lock is taken by a run only when no run holds it, kept when the same run (a re-run of its failed jobs) claims it again, and refused to every other run, so a second release can never write public surfaces over a publication that began and has not finished.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start; who may publish is a pure function of the lock and the claiming run, and a rehearsal shows only one case of it.",
+    imports: ["../src/contracts/release-rules.ts", "../src/contracts/release.ts"],
+  },
   "release-candidate-cadence": {
     file: "ci/test/release-rules.test.ts",
-    rule: "A candidate is built only on the event its cadence acts on, only when main changed since the last release, only when its interval has passed, only when main's head has none and no attempt for main's head is unfinished; a release follows only under a cadence that releases when ready, and never over an unfinished attempt.",
+    rule: "Nothing starts on an event the cadence does not act on, or while a Release run is queued or running. A publication that holds the lock comes first: its run is resumed while it has had fewer attempts than the limit, and otherwise the check fails and nothing else builds or releases. Otherwise a candidate is built only when main changed since the last release, its interval has passed and main's head has none; a release follows only under a cadence that releases when ready. A failed candidate, or a release that failed before its first public write, does not stop the next check from trying main's head again.",
     whyNoSurface:
       "The release pipeline is not the product and has no surface a test can start; this decision is a pure function of the inputs the pipeline gives it, and a rehearsal shows only one case of it.",
     imports: ["../src/contracts/release-rules.ts", "../src/contracts/release.ts"],

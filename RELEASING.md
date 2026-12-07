@@ -69,6 +69,36 @@ cadence) and asks `bun run ci release due`:
 3. When the candidate succeeds, the run starts `release.yml` for that commit, passing the time the
    release fell due. The release promotes the candidate, and its record counts from that time.
 
+Failures are retried, and a stuck release is a red check, never a silent skip:
+
+- **The publication lock.** Right before a release's first public write (the export push) and again
+  as its `draft` step starts, the publisher claims `releases/publishing/public.json` in the store
+  for its run, commit and version. It removes the lock only after every step has published. A re-run
+  of the same run's failed jobs keeps the lock; every other run is refused, both by `decide` before
+  anything builds and by the publisher itself. So no queued, scheduled or hand-started release can
+  write over a publication that began and has not finished, whatever stopped it (a failed step, a
+  crash, a cancelled or timed-out runner).
+- **A failed candidate, or a release that failed before its first public write**, holds no lock. The
+  next scheduled check tries `main`'s head again with a fresh decision. Products that already built
+  are in the store and are reused; anything that failed is built again, which for a fresh version
+  includes the versioned products (images, signed and notarized desktop builds).
+- **A release that holds the lock** is resumed: the next check re-runs that run's failed jobs (the
+  same commit and version, see "Recovery" below), counting attempts with GitHub's own run attempt,
+  up to three in all. Until it publishes, nothing else builds or releases. After the third attempt
+  every scheduled check fails, naming the run.
+- **When the publisher itself is broken**, a re-run cannot help: it runs the run's own commit. Fix
+  the cause on `main`, then reconcile what the stranded run made public by hand (finish or remove
+  its draft, image tag and anything later in the order), and release the lock with
+  `bun run ci release unlock --destination public --run <run id>`. The next check then releases
+  afresh with the fixed code.
+- A **Release** run that is queued, running or waiting holds every check back; the check after it
+  ends decides again. `release.yml` queues every dispatch (`queue: max`) instead of letting a new one
+  replace a pending one.
+
+To stop scheduled releases on purpose, set the repository variable `PAUSE_RELEASES` to `true`; delete
+it to resume. It skips new due checks only: a candidate run already past its due check still starts
+its release, and **Release** can still be started by hand.
+
 So a release's clock starts at the scheduled check that finds it due; the check runs every 30 minutes,
 so up to 30 minutes after the six-hour mark (GitHub may run schedules later still). A release started
 by hand from **Release** (`release.yml`) for a named commit builds inline when that commit has no
@@ -101,9 +131,8 @@ pipeline:
   builder waits for it. It refuses a version that is public or passed by a newer one, and a commit that
   is already released, before any machine starts building. A refused run costs about a minute.
 - **Counting a failure against a version it never attempted, and a hold that this trips.** There is no
-  count and no daily limit. Each run records its own attempt (its commit and the version it decided).
-  The due check starts nothing more for that commit until the attempt succeeds, by re-running its
-  failed jobs. A new commit on `main` starts afresh, and nothing has to be cleared.
+  daily limit. A failed run is red and the next scheduled check retries it: a fresh decision when
+  it made nothing public, a re-run of the same run while it holds the publication lock.
 - **Waiting for "a release run" rather than the one started.** Nothing waits on another run. The
   candidate run starts the release and ends.
 - **An automation commit that triggers nothing after it.** This pipeline pushes nothing to this
@@ -111,8 +140,10 @@ pipeline:
   store. The due check runs on a schedule, not on pushes.
 - **Recovery broken by an early stop.** A resume is a re-run of the failed jobs of the same run: it keeps
   the run's decision (commit and version), and every publish step reads what is already there and
-  continues. Nothing stops a run because its own version is partly public. A different, later run is
-  never a resume: it decides afresh, and is refused if its version is public or its commit released.
+  continues. Nothing stops a run because its own version is partly public. The scheduled check starts
+  these re-runs itself for the run that holds the publication lock. A different, later run is never a
+  resume: it decides afresh, takes the next version that is not public, and is refused if its commit
+  is released or another run holds the lock.
 
 The rules are `decisionRefusals` and `candidateDue` in `ci/src/contracts/release-rules.ts`, tested as
 the invariants `release-decided-before-building` and `release-candidate-cadence`.

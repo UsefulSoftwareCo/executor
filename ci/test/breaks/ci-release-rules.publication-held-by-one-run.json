@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If any run may keep a lock another run holds, a queued or hand-started release takes over a half-published version, reuses its draft for another commit and makes it public."
+}

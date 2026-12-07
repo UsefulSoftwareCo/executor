@@ -145,6 +145,16 @@ export const docsSurface = "install commands in the docs";
 export const Unmeasured = Schema.Struct({ surface: Schema.String, why: Schema.String });
 export type Unmeasured = typeof Unmeasured.Type;
 
+export const PublicationLock = Schema.Struct({
+  format: Schema.Literal(1),
+  run: Schema.String,
+  url: Schema.String,
+  commit: Schema.String,
+  version: Schema.String,
+  startedAt: Schema.String,
+});
+export type PublicationLock = typeof PublicationLock.Type;
+
 export const ReleaseRecord = Schema.Struct({
   format: Schema.Literal(1),
   requirement: Schema.Literal("release-duration"),
