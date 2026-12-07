@@ -12,7 +12,7 @@ export const deliverEvents = (executor: { readonly events: Pick<Executor["events
       Effect.repeat({ while: (more) => more }),
       Effect.withTracerEnabled(false),
       traceFailure("events.dispatch"),
-      Effect.catch(() => Effect.logError("Event delivery failed")),
+      Effect.catchCause((cause) => Effect.logError("Event delivery failed", cause)),
       Effect.repeat(Schedule.spaced("2 seconds")),
     );
   });
