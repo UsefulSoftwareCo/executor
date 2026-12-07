@@ -39,8 +39,8 @@ export const startScheduleWorker = (
       return yield* Effect.forever(
         executor[WebhookSourceHost].tick(config.concurrency).pipe(
           Effect.withSpan("schedule.dispatch"),
-          Effect.catch(() =>
-            Effect.logError("Webhook source dispatch failed").pipe(Effect.as(false)),
+          Effect.catchCause((cause) =>
+            Effect.logError("Webhook source dispatch failed", cause).pipe(Effect.as(false)),
           ),
           Effect.flatMap((more) =>
             more ? Effect.void : Queue.take(sourcesChanged).pipe(Effect.timeoutOption("5 seconds")),
