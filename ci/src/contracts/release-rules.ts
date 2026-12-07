@@ -118,7 +118,20 @@ export const candidateCadences = {
 >;
 export type CandidateCadence = keyof typeof candidateCadences;
 
-export type UnfinishedAttempt = "none" | "candidate" | "release";
+export const publicationResumeLimit = 3;
+
+export interface UnfinishedPublication {
+  readonly run: string;
+  readonly url: string;
+  readonly attempts: number;
+}
+
+export type PublicationClaim = "take" | "hold" | "refuse";
+
+export const publicationClaim = (
+  held: { readonly run: string } | undefined,
+  run: string,
+): PublicationClaim => (held === undefined ? "take" : held.run === run ? "hold" : "refuse");
 
 export interface CandidateFacts {
   readonly event: CandidateEvent;
@@ -126,14 +139,19 @@ export interface CandidateFacts {
   readonly hoursSinceCandidate: number | undefined;
   readonly headIsCandidate: boolean;
   readonly headIsReleased: boolean;
-  readonly headAttempt: UnfinishedAttempt;
+  readonly releaseRunning: boolean;
+  readonly unfinishedPublication: UnfinishedPublication | undefined;
 }
 
 export interface CandidateDecision {
   readonly build: boolean;
   readonly release: boolean;
+  readonly resume: string | undefined;
+  readonly stalled: boolean;
   readonly why: string;
 }
+
+const idle = { build: false, release: false, resume: undefined, stalled: false } as const;
 
 export const candidateDue = (
   cadence: CandidateCadence,
@@ -141,33 +159,34 @@ export const candidateDue = (
 ): CandidateDecision => {
   const rule = candidateCadences[cadence];
   if (facts.event !== rule.trigger)
+    return { ...idle, why: `${cadence} acts on ${rule.trigger}, not ${facts.event}` };
+  if (facts.releaseRunning)
     return {
-      build: false,
-      release: false,
-      why: `${cadence} acts on ${rule.trigger}, not ${facts.event}`,
+      ...idle,
+      why: "a Release run is queued or running; the next check decides again after it ends",
     };
-  if (facts.headIsReleased)
-    return { build: false, release: false, why: "main has not changed since the last release" };
-  if (facts.headAttempt === "release")
+  const unfinished = facts.unfinishedPublication;
+  if (unfinished !== undefined && unfinished.attempts < publicationResumeLimit)
     return {
-      build: false,
-      release: false,
-      why: "a release of main's head was started and has not published: it is running, or it failed and waits for its failed jobs to be re-run; a new commit on main starts afresh",
+      ...idle,
+      resume: unfinished.run,
+      why: `${unfinished.url} failed after it started publishing; re-run its failed jobs, which resume the same version (attempt ${unfinished.attempts + 1} of ${publicationResumeLimit})`,
     };
-  if (facts.headAttempt === "candidate" && !facts.headIsCandidate)
+  if (unfinished !== undefined)
     return {
-      build: false,
-      release: false,
-      why: "a candidate for main's head was started and is not recorded: it is running, or it failed; a new commit on main starts afresh",
+      ...idle,
+      stalled: true,
+      why: `${unfinished.url} failed after it started publishing, ${unfinished.attempts} times; nothing else publishes until it does. Fix the cause, then finish it with gh run rerun ${unfinished.run} --failed`,
     };
+  if (facts.headIsReleased) return { ...idle, why: "main has not changed since the last release" };
   const elapsed = rule.since === "release" ? facts.hoursSinceRelease : facts.hoursSinceCandidate;
   if (elapsed !== undefined && elapsed < rule.everyHours)
     return {
-      build: false,
-      release: false,
+      ...idle,
       why: `${elapsed.toFixed(1)} h since the last ${rule.since}, under ${rule.everyHours} h`,
     };
   return {
+    ...idle,
     build: !facts.headIsCandidate,
     release: rule.releaseWhenReady,
     why: facts.headIsCandidate
@@ -182,6 +201,7 @@ export interface DecisionFacts {
   readonly released: ReadonlyArray<string>;
   readonly commitReleasedAs: string | undefined;
   readonly workflowsAreTheCommits: boolean;
+  readonly publicationHeldBy: string | undefined;
 }
 
 export const decisionRefusals = (facts: DecisionFacts): ReadonlyArray<string> => {
@@ -203,6 +223,10 @@ export const decisionRefusals = (facts: DecisionFacts): ReadonlyArray<string> =>
   }
   if (facts.mode === "release" && facts.commitReleasedAs !== undefined)
     problems.push(`this commit is already released as ${facts.commitReleasedAs}`);
+  if (facts.mode === "release" && facts.publicationHeldBy !== undefined)
+    problems.push(
+      `${facts.publicationHeldBy} began publishing and has not finished; it is resumed first, or reconciled and unlocked by hand (RELEASING.md)`,
+    );
   if (!facts.workflowsAreTheCommits)
     problems.push(
       "the workflows running are not the ones in the commit being built; start the release from that commit's own workflows",

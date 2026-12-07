@@ -36,12 +36,17 @@ export default {
     },
     "candidate-cadence": {
       title:
-        "a candidate is built only when its cadence, main's changes and the head's own candidate and attempts call for one",
+        "a candidate is built only when its cadence, main's changes and the head's own candidate call for one, and none while a release runs",
       invariant: "release-candidate-cadence",
+    },
+    "publication-held-by-one-run": {
+      title:
+        "a publication is claimed only when no run holds it, kept by the run that holds it, and refused to every other run",
+      invariant: "release-publication-held-by-one-run",
     },
     "decided-before-building": {
       title:
-        "a release or candidate is refused before anything builds when its version is public or passed, its commit is released, or the workflows are not its own",
+        "a release or candidate is refused before anything builds when its version is public or passed, its commit is released, the workflows are not its own, or (for a release) another run holds the publication",
       invariant: "release-decided-before-building",
     },
     "export-no-private-details": {

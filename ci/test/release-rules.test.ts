@@ -10,9 +10,11 @@ import {
   channelMove,
   danglingAfter,
   decisionRefusals,
+  publicationResumeLimit,
   publishOrder,
   releasePath,
   storePermissionProblems,
+  publicationClaim,
   type CandidateCadence,
 } from "../src/contracts/release-rules.ts";
 import { candidateCadence } from "../src/contracts/release.ts";
@@ -119,7 +121,6 @@ const publicFragments = [
 ] as const;
 
 const cadences = Object.keys(candidateCadences) as ReadonlyArray<CandidateCadence>;
-const attempts = ["none", "candidate", "release"] as const;
 const decisionVersions = [
   "2.0.0-beta.7",
   "2.0.0-beta.8",
@@ -129,6 +130,20 @@ const decisionVersions = [
 ] as const;
 const decisionBetas = 4;
 const hours = [undefined, 0, 1, 1.9, 2, 5.9, 6, 30] as const;
+const publications = [
+  undefined,
+  { run: "101", url: "https://github.com/o/r/actions/runs/101", attempts: 1 },
+  {
+    run: "102",
+    url: "https://github.com/o/r/actions/runs/102",
+    attempts: publicationResumeLimit - 1,
+  },
+  {
+    run: "103",
+    url: "https://github.com/o/r/actions/runs/103",
+    attempts: publicationResumeLimit,
+  },
+] as const;
 const releaseVersions = ["2.0.0-beta.80", "2.0.0-beta.1001", "2.1.0", "3.0.0-beta.7"] as const;
 
 tests(declarations, {
@@ -291,36 +306,59 @@ tests(declarations, {
       sinceCandidate: index(hours.length),
       headIsCandidate: Schema.Boolean,
       headIsReleased: Schema.Boolean,
-      headAttempt: index(attempts.length),
+      releaseRunning: Schema.Boolean,
+      unfinished: index(publications.length),
     },
     (choice) =>
       Effect.sync(() => {
         const cadence = cadences[choice.cadence]!;
         const rule = candidateCadences[cadence];
         const event = choice.event === 0 ? "push" : "schedule";
+        const unfinishedPublication = publications[choice.unfinished];
         const facts = {
           event,
           hoursSinceRelease: hours[choice.sinceRelease],
           hoursSinceCandidate: hours[choice.sinceCandidate],
           headIsCandidate: choice.headIsCandidate,
           headIsReleased: choice.headIsReleased,
-          headAttempt: attempts[choice.headAttempt]!,
+          releaseRunning: choice.releaseRunning,
+          unfinishedPublication,
         } as const;
         const decision = candidateDue(cadence, facts);
         const elapsed =
           rule.since === "release" ? facts.hoursSinceRelease : facts.hoursSinceCandidate;
-        const unfinished =
-          facts.headAttempt === "release" ||
-          (facts.headAttempt === "candidate" && !facts.headIsCandidate);
+        const acting = event === rule.trigger && !facts.releaseRunning;
+        const resumable =
+          unfinishedPublication !== undefined &&
+          unfinishedPublication.attempts < publicationResumeLimit;
         const due =
-          event === rule.trigger &&
+          acting &&
+          unfinishedPublication === undefined &&
           !facts.headIsReleased &&
-          !unfinished &&
           (elapsed === undefined || elapsed >= rule.everyHours);
-        expect(decision.build).toBe(due && !facts.headIsCandidate);
-        expect(decision.release).toBe(due && rule.releaseWhenReady);
+        expect({
+          build: decision.build,
+          release: decision.release,
+          resume: decision.resume,
+          stalled: decision.stalled,
+        }).toEqual({
+          build: due && !facts.headIsCandidate,
+          release: due && rule.releaseWhenReady,
+          resume: acting && resumable ? unfinishedPublication.run : undefined,
+          stalled: acting && unfinishedPublication !== undefined && !resumable,
+        });
         expect(cadences).toContain(candidateCadence);
       }),
+  ),
+  "publication-held-by-one-run": property({ held: index(4), run: index(3) }, ({ held, run }) =>
+    Effect.sync(() => {
+      const runs = ["701", "702", "by hand"] as const;
+      const holder = held === 3 ? undefined : { run: runs[held]! };
+      const claim = publicationClaim(holder, runs[run]!);
+      expect(claim).toBe(
+        holder === undefined ? "take" : holder.run === runs[run] ? "hold" : "refuse",
+      );
+    }),
   ),
   "decided-before-building": property(
     {
@@ -329,6 +367,7 @@ tests(declarations, {
       released: Schema.Array(index(decisionVersions.length)).check(Schema.isBetweenLength(0, 5)),
       commitReleased: Schema.Boolean,
       workflowsAreTheCommits: Schema.Boolean,
+      publicationHeld: Schema.Boolean,
     },
     (choice) =>
       Effect.sync(() => {
@@ -341,6 +380,9 @@ tests(declarations, {
           released,
           commitReleasedAs: choice.commitReleased ? "2.0.0-beta.7" : undefined,
           workflowsAreTheCommits: choice.workflowsAreTheCommits,
+          publicationHeldBy: choice.publicationHeld
+            ? "https://github.com/o/r/actions/runs/701"
+            : undefined,
         });
         const rank = (value: string) => decisionVersions.indexOf(value as never);
         const orderable = rank(version) < decisionBetas;
@@ -352,6 +394,7 @@ tests(declarations, {
           !takenOrPassed &&
           !released.includes(version) &&
           !(mode === "release" && choice.commitReleased) &&
+          !(mode === "release" && choice.publicationHeld) &&
           choice.workflowsAreTheCommits;
         expect(refusals.length === 0).toBe(allowed);
       }),

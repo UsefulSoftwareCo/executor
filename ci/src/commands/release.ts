@@ -14,6 +14,7 @@ import {
   releaseEnvironments,
   retiredReleaseEnvironment,
   Phase,
+  PublicationLock,
   ReleaseRecord,
   Surface,
   Unmeasured,
@@ -22,11 +23,21 @@ import {
   type ReleasePath,
 } from "../contracts/release.ts";
 import { releaseDuration } from "../contracts/requirements.ts";
-import { candidateDue, decisionRefusals, releasePath } from "../contracts/release-rules.ts";
+import {
+  candidateDue,
+  decisionRefusals,
+  releasePath,
+  publicationClaim,
+} from "../contracts/release-rules.ts";
 import { decodeManifest, encodeManifest, runProducts } from "../implementation/engine.ts";
 import { forgeNotice, forgeOutput, forgeRun, forgeSummary } from "../implementation/forge.ts";
 import { readSourceTree } from "../implementation/inputs.ts";
-import { publishSteps, publisher, type PublishStep } from "../implementation/publish.ts";
+import {
+  PublishFailed,
+  publishSteps,
+  publisher,
+  type PublishStep,
+} from "../implementation/publish.ts";
 import { feedNotesOf, NotesHistoryJson } from "../implementation/publication.ts";
 import { exportedContentProblems, exportedEntries } from "../implementation/public-export.ts";
 import { exportProblems } from "../contracts/public-export.ts";
@@ -41,6 +52,8 @@ import { copyTree } from "../implementation/store-local.ts";
 import { decideStored, decisionKeys } from "../implementation/release-decision.ts";
 import { remoteClient, remoteStore, remoteStoreLayer } from "../implementation/store-remote.ts";
 import { nextBeta } from "../implementation/version.ts";
+
+const forgeRepository = process.env.GITHUB_REPOSITORY ?? "UsefulSoftwareCo/executor-next";
 
 const root = fileURLToPath(new URL("../../../", import.meta.url)).replace(/[\\/]$/u, "");
 
@@ -128,20 +141,6 @@ const runKey = (destination: Destination, run: string, name: string) =>
 
 const CandidateJson = Schema.fromJsonString(Candidate);
 
-const attemptKey = (destination: Destination, commit: string, mode: "candidate" | "release") =>
-  objectKey(
-    `${destination.name === "public" ? storePrefixes.releases : storePrefixes.rehearsals}attempts/${destination.name}/${commit}-${mode}.json`,
-  );
-const Attempt = Schema.Struct({
-  format: Schema.Literal(1),
-  commit: Schema.String,
-  mode: Schema.Literals(["candidate", "release"]),
-  version: Schema.String,
-  run: Schema.String,
-  at: Schema.String,
-});
-const AttemptJson = Schema.fromJsonString(Attempt);
-
 const publishedRecords = (
   store: Effect.Success<ReturnType<typeof client>>,
   destination: Destination,
@@ -168,6 +167,27 @@ const publishedRecords = (
       .toSorted((left, right) => left.triggeredAt.localeCompare(right.triggeredAt));
   });
 
+const lockKey = (destination: Destination) =>
+  objectKey(
+    `${destination.name === "public" ? storePrefixes.releases : storePrefixes.rehearsals}publishing/${destination.name}.json`,
+  );
+
+const PublicationLockJson = Schema.fromJsonString(PublicationLock);
+
+const heldPublication = (
+  store: Effect.Success<ReturnType<typeof client>>,
+  destination: Destination,
+) =>
+  store
+    .getText(lockKey(destination))
+    .pipe(
+      Effect.map((text) =>
+        Option.getOrUndefined(
+          Option.flatMap(text, Schema.decodeUnknownOption(PublicationLockJson)),
+        ),
+      ),
+    );
+
 const iso = Effect.map(Clock.currentTimeMillis, (ms) => new Date(ms).toISOString());
 
 const decideCommand = Command.make(
@@ -184,12 +204,6 @@ const decideCommand = Command.make(
         "The commit whose workflows run this decision; refused unless its .github tree is the built commit's",
       ),
       Flag.optional,
-    ),
-    recordAttempt: Flag.Boolean("record-attempt").pipe(
-      Flag.withDescription(
-        "Record this attempt in the store, so the due check never starts another over it",
-      ),
-      Flag.withDefault(false),
     ),
   },
   (options) =>
@@ -222,20 +236,6 @@ const decideCommand = Command.make(
         }),
       );
       const store = yield* remoteClient.pipe(Effect.provide(http));
-      if (options.recordAttempt) {
-        const run = yield* forgeRun;
-        yield* store.putText(
-          attemptKey(destination, source.commit, options.mode),
-          Schema.encodeSync(AttemptJson)({
-            format: 1,
-            commit: source.commit,
-            mode: options.mode,
-            version,
-            run: Option.isSome(run) ? `${run.value.url}/attempts/${run.value.attempt}` : "by hand",
-            at: yield* iso,
-          }),
-        );
-      }
       const workflowsAreTheCommits = yield* Option.match(options.workflowCommit, {
         onNone: () => Effect.succeed(true),
         onSome: (workflow) =>
@@ -258,12 +258,18 @@ const decideCommand = Command.make(
       const commitReleasedAs = (yield* phase("records", publishedRecords(store, destination))).find(
         (record) => record.commit === source.commit,
       )?.version;
+      const held = yield* heldPublication(store, destination);
+      const thisRun = yield* forgeRun;
       const refusals = decisionRefusals({
         mode: options.mode,
         version,
         released,
         commitReleasedAs,
         workflowsAreTheCommits,
+        publicationHeldBy:
+          held !== undefined && (Option.isNone(thisRun) || held.run !== thisRun.value.id)
+            ? held.url
+            : undefined,
       });
       if (refusals.length > 0) {
         yield* forgeNotice("error", "Nothing was built", refusals.join("; "));
@@ -460,7 +466,34 @@ const publishCommand = Command.make(
       const feedNotes = history === undefined ? undefined : feedNotesOf(history, manifest.version);
       if (feedNotes !== undefined && feedNotes.value === undefined)
         return yield* Effect.die(new Error(feedNotes.problems.join("; ")));
+      const store = yield* client();
+      const run = yield* forgeRun;
+      const runId = Option.isSome(run) ? run.value.id : "by hand";
+      const lock = {
+        format: 1,
+        run: runId,
+        url: Option.isSome(run) ? run.value.url : "a publication by hand",
+        commit: manifest.commit,
+        version: manifest.version,
+        startedAt: yield* iso,
+      } as const;
+      const claim = Effect.gen(function* () {
+        const held = yield* heldPublication(store, destination);
+        const outcome = publicationClaim(held, runId);
+        if (outcome === "refuse")
+          return yield* new PublishFailed({
+            step: "claim",
+            reason: `${held?.url} holds the publication of ${held?.version}; nothing else publishes until it finishes or is unlocked`,
+          });
+        if (outcome === "take")
+          yield* store.putText(lockKey(destination), Schema.encodeSync(PublicationLockJson)(lock));
+      }).pipe(
+        Effect.catchTag("StoreFailed", (error) =>
+          Effect.fail(new PublishFailed({ step: "claim", reason: error.message })),
+        ),
+      );
       yield* publisher({
+        claim,
         root,
         destination,
         manifest,
@@ -475,6 +508,8 @@ const publishCommand = Command.make(
             : notes,
         feedNotes: feedNotes?.value,
       });
+      if (publicationClaim(yield* heldPublication(store, destination), runId) === "hold")
+        yield* store.remove(lockKey(destination));
       yield* Console.log(`published ${manifest.version} to the ${destination.name} destination`);
     }),
 ).pipe(
@@ -627,16 +662,15 @@ const recordCommand = Command.make(
       const run = yield* forgeRun;
       const gh = (endpoint: string) =>
         processes.string(ChildProcess.make("gh", ["api", endpoint], { stdin: "ignore" }));
-      const repository = process.env.GITHUB_REPOSITORY ?? "UsefulSoftwareCo/executor-next";
       const runInfo = Option.isSome(run)
         ? Schema.decodeUnknownSync(Schema.fromJsonString(GithubRun))(
-            yield* gh(`repos/${repository}/actions/runs/${run.value.id}`),
+            yield* gh(`repos/${forgeRepository}/actions/runs/${run.value.id}`),
           )
         : undefined;
       const jobs = Option.isSome(run)
         ? Schema.decodeUnknownSync(Schema.fromJsonString(GithubJobs))(
             yield* gh(
-              `repos/${repository}/actions/runs/${run.value.id}/attempts/${run.value.attempt}/jobs?per_page=100`,
+              `repos/${forgeRepository}/actions/runs/${run.value.id}/attempts/${run.value.attempt}/jobs?per_page=100`,
             ),
           ).jobs
         : [];
@@ -995,6 +1029,21 @@ const PublishedReleases = Schema.Array(
   }),
 );
 
+const WorkflowRuns = Schema.fromJsonString(
+  Schema.Struct({
+    total_count: Schema.Number,
+    workflow_runs: Schema.Array(
+      Schema.Struct({
+        id: Schema.Number,
+      }),
+    ),
+  }),
+);
+
+const RunAttempt = Schema.fromJsonString(Schema.Struct({ run_attempt: Schema.Number }));
+
+const activeRunStatuses = ["queued", "in_progress", "waiting", "pending", "requested"] as const;
+
 const dueCommand = Command.make(
   "due",
   {
@@ -1026,14 +1075,6 @@ const dueCommand = Command.make(
         iso === undefined ? undefined : (now - Date.parse(iso)) / 3_600_000;
       const records = yield* publishedRecords(store, destination);
       const last = records.at(-1);
-      const attempted = (mode: "candidate" | "release") =>
-        store
-          .getText(attemptKey(destination, source.commit, mode))
-          .pipe(
-            Effect.map((text) =>
-              Option.isSome(Option.flatMap(text, Schema.decodeUnknownOption(AttemptJson))),
-            ),
-          );
       const listed = Schema.decodeUnknownSync(Schema.fromJsonString(PublishedReleases))(
         yield* processes.string(
           ChildProcess.make(
@@ -1066,17 +1107,38 @@ const dueCommand = Command.make(
       const headIsCandidate = Option.isSome(
         yield* store.getText(candidateKey(destination, source.commit)),
       );
+      const ghJson = <A>(schema: Schema.Decoder<A, never>, path: string) =>
+        processes
+          .string(
+            ChildProcess.make("gh", ["api", `repos/${forgeRepository}/${path}`], {
+              stdin: "ignore",
+            }),
+          )
+          .pipe(Effect.map(Schema.decodeUnknownSync(schema)));
+      const releaseRuns = (query: string) =>
+        ghJson(WorkflowRuns, `actions/workflows/release.yml/runs?${query}`);
+      const releaseRunning = (yield* Effect.forEach(activeRunStatuses, (status) =>
+        releaseRuns(`status=${status}&per_page=1`),
+      )).some((runs) => runs.total_count > 0);
+      const held = yield* heldPublication(store, destination);
+      const stranded =
+        held === undefined
+          ? undefined
+          : {
+              run: held.run,
+              url: held.url,
+              attempts: yield* ghJson(RunAttempt, `actions/runs/${held.run}`).pipe(
+                Effect.map((run) => run.run_attempt),
+              ),
+            };
       const decision = candidateDue(candidateCadence, {
         event: options.event,
         hoursSinceRelease: hoursSince(lastReleaseAt),
         hoursSinceCandidate: hoursSince(newestCandidate),
         headIsCandidate,
         headIsReleased: records.some((record) => record.commit === source.commit),
-        headAttempt: (yield* attempted("release"))
-          ? "release"
-          : (yield* attempted("candidate"))
-            ? "candidate"
-            : "none",
+        releaseRunning,
+        unfinishedPublication: stranded,
       });
       yield* Console.log(
         `cadence ${candidateCadence}, ${options.event}, ${source.commit.slice(0, 12)}, last release ${lastReleaseAt ?? "none"}${Option.isSome(options.asOf) ? `, deciding as of ${options.asOf.value}` : ""}: ${decision.why}`,
@@ -1085,10 +1147,41 @@ const dueCommand = Command.make(
       yield* forgeOutput("release", String(decision.release));
       yield* forgeOutput("commit", source.commit);
       yield* forgeOutput("decided_at", decidedAt);
+      yield* forgeOutput("resume", decision.resume ?? "");
+      if (decision.stalled) return yield* Effect.die(new Error(decision.why));
     }),
 ).pipe(
   Command.withDescription(
     "Say whether this event should build a candidate and whether a release follows it",
+  ),
+);
+
+const unlockCommand = Command.make(
+  "unlock",
+  {
+    destination: destinationFlag,
+    run: Flag.String("run").pipe(
+      Flag.withDescription("The run id that holds the publication, as `release due` names it"),
+    ),
+  },
+  (options) =>
+    Effect.gen(function* () {
+      const destination = destinationOf(options.destination);
+      const store = yield* client();
+      const held = yield* heldPublication(store, destination);
+      if (held === undefined) return yield* Console.log("no publication holds the lock");
+      if (publicationClaim(held, options.run) !== "hold")
+        return yield* Effect.die(
+          new Error(`${held.url} holds the lock for ${held.version}, not run ${options.run}`),
+        );
+      yield* store.remove(lockKey(destination));
+      yield* Console.log(
+        `unlocked ${held.version} (commit ${held.commit.slice(0, 12)}) held by ${held.url}; reconcile what it made public first (RELEASING.md)`,
+      );
+    }),
+).pipe(
+  Command.withDescription(
+    "Release the publication lock a stranded run holds, after reconciling what it made public by hand",
   ),
 );
 
@@ -1111,9 +1204,7 @@ const BranchPolicies = Schema.Struct({
 const splitCheckCommand = Command.make(
   "split-check",
   {
-    repository: Flag.String("repository").pipe(
-      Flag.withDefault(process.env.GITHUB_REPOSITORY ?? "UsefulSoftwareCo/executor-next"),
-    ),
+    repository: Flag.String("repository").pipe(Flag.withDefault(forgeRepository)),
   },
   (options) =>
     Effect.gen(function* () {
@@ -1189,6 +1280,7 @@ const cli = Command.make("release").pipe(
     appsWatchCommand,
     exportCheckCommand,
     dueCommand,
+    unlockCommand,
     splitCheckCommand,
   ]),
 );

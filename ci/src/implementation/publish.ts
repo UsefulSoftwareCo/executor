@@ -50,6 +50,7 @@ export interface PublishRequest {
   readonly interruptAfter: PublishStep | undefined;
   readonly releaseNotes: string;
   readonly feedNotes: FeedNotes | undefined;
+  readonly claim: Effect.Effect<void, PublishFailed>;
 }
 
 interface Shell {
@@ -457,6 +458,7 @@ export const publisher = (request: PublishRequest) =>
           ],
           { env: identity },
         )).trim();
+        yield* request.claim;
         yield* must("export", "git", [
           ...exportAuth,
           "-C",
@@ -474,6 +476,7 @@ export const publisher = (request: PublishRequest) =>
     yield* step(
       "draft",
       Effect.gen(function* () {
+        yield* request.claim;
         const existing = yield* findRelease(destination.releaseRepository, tag);
         const release = Option.isSome(existing)
           ? existing.value

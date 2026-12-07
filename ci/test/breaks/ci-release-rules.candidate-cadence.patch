@@ -1,13 +1,12 @@
 diff --git a/ci/src/contracts/release-rules.ts b/ci/src/contracts/release-rules.ts
-index 9b9dc44..955b263 100644
+index 0c24e9c02e..4af20e5e22 100644
 --- a/ci/src/contracts/release-rules.ts
 +++ b/ci/src/contracts/release-rules.ts
-@@ -146,8 +146,6 @@ export const candidateDue = (
-       release: false,
-       why: `${cadence} acts on ${rule.trigger}, not ${facts.event}`,
+@@ -209,7 +209,6 @@ export const candidateDue = (
+       stalled: true,
+       why: `${unfinished.url} failed after it started publishing, ${unfinished.attempts} times; nothing else publishes until it does. Fix the cause, then finish it with gh run rerun ${unfinished.run} --failed`,
      };
--  if (facts.headIsReleased)
--    return { build: false, release: false, why: "main has not changed since the last release" };
-   if (facts.headAttempt === "release")
+-  if (facts.headIsReleased) return { ...idle, why: "main has not changed since the last release" };
+   const elapsed = rule.since === "release" ? facts.hoursSinceRelease : facts.hoursSinceCandidate;
+   if (elapsed !== undefined && elapsed < rule.everyHours)
      return {
-       build: false,

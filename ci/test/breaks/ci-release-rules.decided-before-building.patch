@@ -1,13 +1,13 @@
 diff --git a/ci/src/contracts/release-rules.ts b/ci/src/contracts/release-rules.ts
-index 9b9dc44..ba12346 100644
+index f6a921eb8c..2411c28b85 100644
 --- a/ci/src/contracts/release-rules.ts
 +++ b/ci/src/contracts/release-rules.ts
-@@ -201,8 +201,6 @@ export const decisionRefusals = (facts: DecisionFacts): ReadonlyArray<string> =>
+@@ -221,8 +221,6 @@ export const decisionRefusals = (facts: DecisionFacts): ReadonlyArray<string> =>
      if (newer !== undefined)
        problems.push(`${newer} is already public, newer than ${facts.version}`);
    }
 -  if (facts.mode === "release" && facts.commitReleasedAs !== undefined)
 -    problems.push(`this commit is already released as ${facts.commitReleasedAs}`);
-   if (!facts.workflowsAreTheCommits)
+   if (facts.mode === "release" && facts.publicationHeldBy !== undefined)
      problems.push(
-       "the workflows running are not the ones in the commit being built; start the release from that commit's own workflows",
+       `${facts.publicationHeldBy} began publishing and has not finished; it is resumed first, or reconciled and unlocked by hand (RELEASING.md)`,
