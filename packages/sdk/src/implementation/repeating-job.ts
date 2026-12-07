@@ -4,6 +4,6 @@ export const repeatEvery =
   (interval: Duration.Input, failed: string) =>
   <A, E, R>(pass: Effect.Effect<A, E, R>) =>
     pass.pipe(
-      Effect.catch(() => Effect.logWarning(failed)),
+      Effect.catchCause((cause) => Effect.logWarning(failed, cause)),
       Effect.repeat(Schedule.spaced(interval)),
     );
