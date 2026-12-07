@@ -589,7 +589,7 @@ http self-host GET /api/organizations/:organization/apps/:app  apps.app-page
 http self-host GET /api/organizations/:organization/apps/:app/access  apps.app-access
 http self-host GET /api/organizations/:organization/apps/:app/accounts/app  accounts.app-accounts
 http self-host GET /api/organizations/:organization/apps/:app/accounts/app/:requirement  accounts.app-accounts
-http self-host GET /api/organizations/:organization/apps/:app/accounts/user  accounts.app-accounts
+http self-host GET /api/organizations/:organization/apps/:app/accounts/user  accounts.app-accounts, install.self-host-public-url
 http self-host GET /api/organizations/:organization/apps/:app/accounts/user/:requirement  accounts.app-accounts
 http self-host GET /api/organizations/:organization/apps/:app/authoring  apps.source
 http self-host GET /api/organizations/:organization/apps/:app/commits/:commit/display/file  apps.source
@@ -603,7 +603,7 @@ http self-host GET /api/organizations/:organization/apps/:app/schedules/definiti
 http self-host GET /api/organizations/:organization/apps/:app/skill-bundle  skills.read-skills
 http self-host GET /api/organizations/:organization/apps/:app/skills  skills.read-skills
 http self-host GET /api/organizations/:organization/apps/:app/skills/:name  skills.read-skills
-http self-host GET /api/organizations/:organization/apps/:app/source  apps.source
+http self-host GET /api/organizations/:organization/apps/:app/source  apps.source, install.self-host-public-url
 http self-host GET /api/organizations/:organization/apps/:app/source/display  apps.source
 http self-host GET /api/organizations/:organization/apps/:app/tools  tools.browse-tools
 http self-host GET /api/organizations/:organization/apps/:app/tools/:tool  tools.browse-tools

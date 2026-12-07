@@ -206,6 +206,7 @@ export const behaviorIds = [
   "install.install-cli/failed-download-stops",
   "install.install-cli/one-line-install",
   "install.install-cli/unsupported-system-refused",
+  "install.self-host-public-url/default-app-follows",
   "install.self-host-update/notice-when-newer",
   "install.self-host-update/update-steps",
   "install.upgrade/downgrade-needs-confirmation",

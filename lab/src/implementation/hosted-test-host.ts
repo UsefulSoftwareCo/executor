@@ -3,12 +3,14 @@ import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import * as NodeServices from "@effect/platform-node/NodeServices";
-import { Effect, Redacted, Schema } from "effect";
+import { Effect, FileSystem, Redacted, Schedule, Schema, Scope } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
+import { TestClock } from "effect/testing";
 import { freshConnectionHttpClient } from "./fresh-connections.ts";
 import { inject } from "vitest";
 import {
   type ClientAddress,
+  type HostedSession,
   clientAddressHeaders,
   HostedSignInFailed,
   hostedHost,
@@ -17,6 +19,8 @@ import {
   signInSelfHost,
 } from "./hosted.ts";
 import { startSelfHost } from "./self-host.ts";
+import type { Host } from "../contracts/host.ts";
+import { scaled } from "../contracts/time-scale.ts";
 
 export const HostedTarget = Schema.Union([
   Schema.Struct({
@@ -24,7 +28,11 @@ export const HostedTarget = Schema.Union([
     url: Schema.String,
     control: Schema.String,
   }),
-  Schema.Struct({ product: Schema.Literal("self-host"), image: Schema.String }),
+  Schema.Struct({
+    product: Schema.Literal("self-host"),
+    image: Schema.String,
+    registry: Schema.optional(Schema.String),
+  }),
 ]);
 export type HostedTarget = typeof HostedTarget.Type;
 
@@ -86,6 +94,96 @@ export const hostedTestHost = Effect.gen(function* () {
   });
   yield* holdStarvation;
   return hostedHost({ product: "self-host", baseUrl: instance.url, session });
+});
+
+const ManagedApp = Schema.Struct({
+  id: Schema.String,
+  activeVersion: Schema.NullOr(Schema.String),
+  copiedFrom: Schema.NullOr(Schema.Struct({ name: Schema.String })),
+});
+const ManagedLink = Schema.Struct({ account: Schema.Struct({ label: Schema.String }) });
+
+const provisioned = (host: Host & { readonly organization: HostedSession["organization"] }) =>
+  Effect.gen(function* () {
+    const http = yield* host.http();
+    const read = <A, I>(path: string, schema: Schema.Codec<A, I>) =>
+      http.execute(HttpClientRequest.get(path)).pipe(
+        Effect.flatMap((response) => response.json),
+        Effect.flatMap(Schema.decodeUnknownEffect(schema)),
+      );
+    const organization = `/api/organizations/${host.organization.id}`;
+    const app = (yield* read(`${organization}/apps`, Schema.Array(ManagedApp))).find(
+      (listed) => listed.copiedFrom?.name === "executor" && listed.activeVersion !== null,
+    );
+    if (app === undefined) return false;
+    const links = yield* read(
+      `${organization}/apps/${app.id}/accounts/user`,
+      Schema.Array(ManagedLink),
+    );
+    return links.some((link) => link.account.label === "Your Executor access");
+  });
+
+const untilProvisioned = (host: Host & { readonly organization: HostedSession["organization"] }) =>
+  Effect.repeat(provisioned(host), {
+    schedule: Schedule.spaced("500 millis"),
+    until: (done) => done,
+  }).pipe(
+    Effect.timeoutOrElse({
+      duration: `${scaled(provisioningWithinSeconds)} seconds`,
+      orElse: () =>
+        Effect.die(
+          new Error(
+            `the default Executor app and its managed key were not provisioned within ${scaled(provisioningWithinSeconds)} seconds`,
+          ),
+        ),
+    }),
+    Effect.orDie,
+    Effect.asVoid,
+    TestClock.withLive,
+  );
+
+const provisioningWithinSeconds = 180;
+
+export const movingSelfHost = Effect.gen(function* () {
+  const target = Schema.decodeUnknownSync(HostedTarget)(inject("labHosted"));
+  if (target.product !== "self-host" || target.registry === undefined)
+    return yield* Effect.die(
+      new Error("movingSelfHost needs the self-host product with its npm registry stand-in"),
+    );
+  const registry = target.registry;
+  const name = unique();
+  const evidence = yield* FileSystem.FileSystem.pipe(
+    Effect.flatMap((fs) => fs.makeTempDirectoryScoped()),
+    Effect.provide(NodeServices.layer),
+  );
+  const start = (run: number, template?: string) =>
+    startSelfHost({
+      image: target.image,
+      trustLabAsProxy: true,
+      npmRegistry: { packed: registry, evidence },
+      logFile: join(tmpdir(), `executor-lab-self-host-${name}-${run}.log`),
+      ...(template === undefined ? {} : { template }),
+    }).pipe(Effect.provide(NodeServices.layer));
+  const first = yield* start(1);
+  const session = yield* signInSelfHost({
+    baseUrl: first.url,
+    from: newClientAddress("self-host"),
+    email: `lab-${name}@example.com`,
+    password: Redacted.make(unique()),
+    organization: "Lab",
+  });
+  yield* holdStarvation;
+  const before = hostedHost({ product: "self-host", baseUrl: first.url, session });
+  yield* untilProvisioned(before);
+  const scope = yield* Effect.scope;
+  return {
+    before,
+    move: Effect.gen(function* () {
+      yield* first.halt;
+      const second = yield* start(2, first.volume).pipe(Scope.provide(scope));
+      return hostedHost({ product: "self-host", baseUrl: second.url, session });
+    }),
+  };
 });
 
 export interface HostedSignIns {

@@ -5,6 +5,7 @@ import { feature as localOwnerMigration } from "./local/owner-migration.ts";
 import { feature as localRotateApiKey } from "./local/rotate-api-key.ts";
 import { feature as installAgentReadableSite } from "./install/agent-readable-site.ts";
 import { feature as installInstallCli } from "./install/install-cli.ts";
+import { feature as installSelfHostPublicUrl } from "./install/self-host-public-url.ts";
 import { feature as installSelfHostUpdate } from "./install/self-host-update.ts";
 import { feature as installUpgrade } from "./install/upgrade.ts";
 import { feature as signInCliSignIn } from "./sign-in/cli-sign-in.ts";
@@ -76,7 +77,13 @@ import { feature as desktopUpdates } from "./desktop/updates.ts";
 
 export const featureMap: FeatureMap = {
   local: [localBackgroundServer, localOpenDashboard, localOwnerMigration, localRotateApiKey],
-  install: [installAgentReadableSite, installInstallCli, installSelfHostUpdate, installUpgrade],
+  install: [
+    installAgentReadableSite,
+    installInstallCli,
+    installSelfHostPublicUrl,
+    installSelfHostUpdate,
+    installUpgrade,
+  ],
   "sign-in": [signInCliSignIn, signInFirstRunSetup, signInWebSignIn],
   organizations: [
     organizationsCreateOrganization,
