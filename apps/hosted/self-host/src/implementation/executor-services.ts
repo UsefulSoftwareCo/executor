@@ -53,7 +53,7 @@ import {
 } from "@executor-js/hosted-server";
 import { hostedResourceLifecycle } from "@executor-js/hosted-server/resource-lifecycle";
 import { hostedEventAuthority } from "@executor-js/hosted-server/events";
-import { deliverEvents } from "@executor-js/sdk/scheduling";
+import { deliverEvents, repeatEvery } from "@executor-js/sdk/scheduling";
 import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { Digest, SecureRandom } from "effect/crypto";
 import { HostedAppRuntime } from "@executor-js/hosted-server/app-ui/contracts";
@@ -222,20 +222,17 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
       );
       yield* Effect.forkScoped(
         expireIdleAgentGrants(auth.agentGrants, "private_hosted").pipe(
-          Effect.catch(() => Effect.logWarning("Idle agent grant expiry failed")),
-          Effect.repeat(Schedule.spaced("1 day")),
+          repeatEvery("1 day", "Idle agent grant expiry failed"),
         ),
       );
       yield* Effect.forkScoped(
         executor[RepositoryHost].recover.pipe(
-          Effect.catch(() => Effect.logWarning("App repository recovery failed")),
-          Effect.repeat(Schedule.spaced("10 seconds")),
+          repeatEvery("10 seconds", "App repository recovery failed"),
         ),
       );
       yield* Effect.forkScoped(
         executor[WorkflowHost].reconcile.pipe(
-          Effect.catch(() => Effect.logWarning("Workflow queue reconciliation failed")),
-          Effect.repeat(Schedule.spaced("5 seconds")),
+          repeatEvery("5 seconds", "Workflow queue reconciliation failed"),
         ),
       );
       yield* Effect.forkScoped(
