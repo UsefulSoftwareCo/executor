@@ -1,0 +1,32 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/browser-channel-object.ts b/apps/hosted/cloud/src/infrastructure/browser-channel-object.ts
+--- a/apps/hosted/cloud/src/infrastructure/browser-channel-object.ts
++++ b/apps/hosted/cloud/src/infrastructure/browser-channel-object.ts
+@@ -51,26 +51,7 @@
+     }
+     return Array.from(records.values());
+   },
+-  save: (records: readonly DisconnectedInstanceRecord[]) => {
+-    const desired = new Map<string, DisconnectedInstanceRecord>();
+-    for (const record of records) {
+-      const kvKey = `${DISCONNECTED_KEY_PREFIX}${record.key}`;
+-      desired.set(kvKey, {
+-        key: record.key,
+-        credentialKey: record.credentialKey,
+-        disconnectedAt: record.disconnectedAt,
+-      });
+-    }
+-    for (const [kvKey, value] of desired) {
+-      kv.put(kvKey, value);
+-    }
+-    for (const [existingKey] of kv.list({ prefix: DISCONNECTED_KEY_PREFIX })) {
+-      if (!desired.has(existingKey)) {
+-        kv.delete(existingKey);
+-      }
+-    }
+-    if (kv.get(LEGACY_DISCONNECTED_STORE_KEY) !== undefined) {
+-      kv.delete(LEGACY_DISCONNECTED_STORE_KEY);
+-    }
++  save: () => {
++    void 0;
+   },
+ });

@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/browser-channel-object.ts b/apps/hosted/cloud/src/infrastructure/browser-channel-object.ts
+--- a/apps/hosted/cloud/src/infrastructure/browser-channel-object.ts
++++ b/apps/hosted/cloud/src/infrastructure/browser-channel-object.ts
+@@ -479,7 +479,6 @@
+       fetch,
+       listPublic: (principal: BridgePrincipal) =>
+         Effect.gen(function* () {
+-          yield* rehydrate;
+           const sessions = yield* bridge.listPublic(principal);
+           const now = yield* Clock.currentTimeMillis;
+           return { sessions, now };

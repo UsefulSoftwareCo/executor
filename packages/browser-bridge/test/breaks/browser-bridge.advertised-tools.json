@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If pdf is left off the list, the browser MCP no longer advertises every tool the extension runs."
+}

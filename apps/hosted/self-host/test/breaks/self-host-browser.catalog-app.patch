@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/server/src/implementation/browser-app.ts b/apps/hosted/server/src/implementation/browser-app.ts
+--- a/apps/hosted/server/src/implementation/browser-app.ts
++++ b/apps/hosted/server/src/implementation/browser-app.ts
+@@ -43,7 +43,6 @@
+         fields: ["token", "organization"],
+         placements: [
+           { carrier: "header", name: "Authorization", field: "token", prefix: "Bearer " },
+-          { carrier: "header", name: "X-Executor-Organization", field: "organization" },
+         ],
+       },
+     },

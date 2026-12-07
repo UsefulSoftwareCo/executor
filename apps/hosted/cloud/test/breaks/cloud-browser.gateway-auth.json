@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the DO fetch handler omits the missing-principal check, a direct DO call without a verified principal is not refused with 403."
+}

@@ -1,0 +1,17 @@
+diff --git a/packages/browser-bridge/src/contracts/protocol.ts b/packages/browser-bridge/src/contracts/protocol.ts
+--- a/packages/browser-bridge/src/contracts/protocol.ts
++++ b/packages/browser-bridge/src/contracts/protocol.ts
+@@ -390,13 +390,6 @@
+     required: ["expression"],
+     annotations: MUTATING_HINT,
+   },
+-  {
+-    name: "pdf",
+-    description:
+-      "Print the page to PDF (printBackground defaults to true). Developer tools must be on.",
+-    input: { landscape: bool, printBackground: bool },
+-    annotations: READ_ONLY,
+-  },
+   {
+     name: "viewport.set",
+     description:

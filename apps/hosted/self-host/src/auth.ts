@@ -135,6 +135,7 @@ export const selfHostAuth = Effect.gen(function* () {
         organization,
         desktop: options?.desktop,
         tools: options?.tools,
+        browserMcp: options?.browserMcp,
       }).pipe(
         Effect.provideService(SqlClient.SqlClient, sql),
         Effect.tap(({ access, userId }) =>

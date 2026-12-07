@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a credential matches on user alone, one organization lists the other organization's session."
+}

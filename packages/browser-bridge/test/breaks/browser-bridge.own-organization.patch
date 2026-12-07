@@ -1,0 +1,12 @@
+diff --git a/packages/browser-bridge/src/implementation/bridge.ts b/packages/browser-bridge/src/implementation/bridge.ts
+--- a/packages/browser-bridge/src/implementation/bridge.ts
++++ b/packages/browser-bridge/src/implementation/bridge.ts
+@@ -212,7 +212,7 @@
+ }
+ 
+ function sameCredential(session: BridgeSession, principal: BridgePrincipal): boolean {
+-  return session.userId === principal.userId && session.organizationId === principal.organizationId;
++  return session.userId === principal.userId;
+ }
+ 
+ function visibleTo(session: BridgeSession, principal: BridgePrincipal): boolean {

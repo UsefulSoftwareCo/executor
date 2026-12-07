@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the policy check is gone, a grant limited to selected actions is given a principal."
+}

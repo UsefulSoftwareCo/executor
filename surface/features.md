@@ -18,27 +18,27 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 
 ## Counts
 
-- features: 74
-- behaviors: 385
+- features: 75
+- behaviors: 388
 - features on `local-web`: 35
-- features on `cloud-web`: 55
-- features on `self-host-web`: 49
-- features on `local-api`: 27
-- features on `cloud-api`: 25
-- features on `self-host-api`: 25
+- features on `cloud-web`: 56
+- features on `self-host-web`: 50
+- features on `local-api`: 28
+- features on `cloud-api`: 26
+- features on `self-host-api`: 26
 - features on `desktop`: 10
 - features on `cli`: 18
 - features on `mcp`: 6
 - features on `docs`: 1
 - features on `marketing`: 2
 - claimed local web routes: 18
-- claimed Cloud web routes: 36
-- claimed self-host web routes: 32
+- claimed Cloud web routes: 37
+- claimed self-host web routes: 33
 - claimed docs routes: 2
 - claimed marketing routes: 7
-- claimed local HTTP endpoints: 221
-- claimed Cloud HTTP endpoints: 199
-- claimed self-host HTTP endpoints: 151
+- claimed local HTTP endpoints: 225
+- claimed Cloud HTTP endpoints: 203
+- claimed self-host HTTP endpoints: 155
 - claimed CLI commands: 42
 - claimed MCP tools: 6
 - claimed IPC channels: 9
@@ -2661,6 +2661,39 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `api-list` works: Listing tools through the API returns the tools apps expose for their linked accounts.
 - behavior `api-list` proof: A tool of a newly added app appears in the list.
 - behavior `api-list` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## tools.browser
+
+- title: Control a connected browser
+- summary: A browser extension connects to this server, and agents drive that browser through the Executor Browser app (via Executor's MCP and CLI) or the direct browser MCP endpoint.
+- surfaces: `cloud-web`, `self-host-web`, `local-api`, `cloud-api`, `self-host-api`
+- reach `cloud-web` 1: Open Browsers in the sidebar
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/browsers`
+- reach `self-host-web` 1: Open Browsers in the sidebar
+- reach `self-host-web` 1 web-route: `/org/$organizationSlug/browsers`
+- reach `local-api` 1: Connect Executor Browser with the server API key or a full-consent local OAuth token › Call a browser tool
+- reach `local-api` 1 http: `* /api/browser-bridge/*`
+- reach `local-api` 1 http: `DELETE /browsers/sessions/:sessionId`
+- reach `local-api` 1 http: `GET /browsers`
+- reach `local-api` 1 http: `GET /browsers/sessions`
+- reach `cloud-api` 1: Connect Executor Browser with Sign in with Executor or an organization API key › Call a browser tool
+- reach `cloud-api` 1 http: `* /api/browser-bridge/*`
+- reach `cloud-api` 1 http: `DELETE /browsers/sessions/:sessionId`
+- reach `cloud-api` 1 http: `GET /browsers`
+- reach `cloud-api` 1 http: `GET /browsers/sessions`
+- reach `self-host-api` 1: Connect Executor Browser with Sign in with Executor or an organization API key › Call a browser tool
+- reach `self-host-api` 1 http: `* /api/browser-bridge/*`
+- reach `self-host-api` 1 http: `DELETE /browsers/sessions/:sessionId`
+- reach `self-host-api` 1 http: `GET /browsers`
+- reach `self-host-api` 1 http: `GET /browsers/sessions`
+- behavior `connect` works: A browser that presents a valid API key or full-consent OAuth grant opens a session and is listed for that credential.
+- behavior `connect` proof: The session list and Browsers page name that browser and no other credential's browser.
+- behavior `drive` works: An agent calls a tool and the connected browser runs it.
+- behavior `drive` proof: The tool result is the browser's result, and a second connected browser is named by its connection.
+- behavior `drive` only on: `local-api`, `self-host-api`, `cloud-api`
+- behavior `refuse-limited-grant` refuses: A missing or rejected key, and a grant that is not full consent, cannot open a session or call a tool.
+- behavior `refuse-limited-grant` proof: Missing or invalid credentials answer 401, a limited grant answers 403, and a limited grant does not count as signed in on the status page.
+- behavior `refuse-limited-grant` only on: `local-api`, `self-host-api`, `cloud-api`
 
 ## tools.execute
 

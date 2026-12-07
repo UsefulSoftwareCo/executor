@@ -29,10 +29,15 @@ import {
   OrganizationRemovalRecoveryLive,
 } from "./infrastructure/organization-removal-recovery.ts";
 import {
+  CurrentUserId,
   HostedExecutor,
   lazyHostedApiDocument,
   pruneToolCallLog,
 } from "@executor-js/hosted-server";
+import { ensureBrowserAppInstalledAndLinked } from "@executor-js/hosted-server/browser-account";
+import { browserAppSource, withBrowserCatalog } from "@executor-js/hosted-server/browser-app";
+import { isBrowserCredentialActive } from "@executor-js/hosted-server/browser-channel";
+import { OrganizationId } from "@executor-js/hosted-server/organization";
 import { BillingMeter } from "./contracts/billing-meter.ts";
 import { billingBindings } from "./infrastructure/billing-settings.ts";
 import { coloBindings } from "./infrastructure/colo.ts";
@@ -65,7 +70,7 @@ import { cloudSiteAssets } from "./infrastructure/site-assets.ts";
 import { retainedAssetFolders, retainedAssetPath } from "./contracts/retained-assets.ts";
 import * as Output from "alchemy/Output";
 import { AlchemyContext } from "alchemy/AlchemyContext";
-import { Config, Effect, Layer, Option, Path, Ref } from "effect";
+import { Config, Effect, Layer, Option, Path, Ref, Schema } from "effect";
 import { Digest } from "effect/crypto";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { cloudAuth } from "./infrastructure/auth.ts";
@@ -74,6 +79,8 @@ import { legacyMcp, legacyProtectedResource } from "./implementation/v1-legacy-m
 import { invocationSql } from "./infrastructure/invocation-database.ts";
 import { cloudOnboarding } from "./infrastructure/onboarding-service.ts";
 import { cloudMcp } from "./infrastructure/mcp.ts";
+import { mcpSessionKeys } from "./infrastructure/mcp-session-keys.ts";
+import { cloudBrowserChannel } from "./infrastructure/browser-channel.ts";
 import { cloudApi } from "./implementation/api.ts";
 import { cachedFeedClient } from "./implementation/catalog-feed-cache.ts";
 import { billingLive } from "./implementation/billing.ts";
@@ -403,12 +410,16 @@ export const apiRuntime = Effect.suspend(() =>
       Layer.provide(appUi.dashboard),
       Layer.provide(requestServices(auth.appSessions).layer),
       HttpRouter.provideRequest(
-        catalogLive(
-          document.document,
-          catalogClient === undefined ? egress : { ...egress, client: catalogClient },
-          clientMetadata,
-          apiOrigin,
-          catalogFeedUrl,
+        withBrowserCatalog(apiOrigin).pipe(
+          Layer.provide(
+            catalogLive(
+              document.document,
+              catalogClient === undefined ? egress : { ...egress, client: catalogClient },
+              clientMetadata,
+              apiOrigin,
+              catalogFeedUrl,
+            ),
+          ),
         ),
       ),
       Layer.provide(schedules.layer),
@@ -554,6 +565,66 @@ export const apiRuntime = Effect.suspend(() =>
       HttpRouter.add("*", "/api/:channel/*", analytics.proxy),
       HttpRouter.add("POST", "/api/:channel/submit", errorTunnel),
     );
+    const browserChannel = yield* cloudBrowserChannel({
+      dashboardOrigin: auth.origin,
+      publicOrigin: apiOrigin,
+      allowedOrigins: Array.from(new Set([auth.origin, auth.hosts.deployment])),
+      wsKeys: yield* mcpSessionKeys,
+      verifyCredentialActive: (credentialRef, principal) => {
+        if (principal.organizationId === undefined) return Effect.succeed(false);
+        return withSql(
+          Effect.gen(function* () {
+            const sql = yield* SqlClient.SqlClient;
+            return yield* isBrowserCredentialActive(
+              sql,
+              credentialRef,
+              principal.userId,
+              principal.organizationId!,
+            );
+          }),
+        ).pipe(Effect.catch(() => Effect.succeed(false)));
+      },
+      onSessionOpened: (principal) => {
+        const organizationId = principal.organizationId;
+        if (organizationId === undefined) return Effect.void;
+        const parsed = Schema.decodeUnknownOption(OrganizationId)(organizationId);
+        if (Option.isNone(parsed)) return Effect.void;
+        return Effect.gen(function* () {
+          const [sdkInstance, sql] = yield* Effect.all([
+            Effect.flatten(HostedExecutor),
+            Effect.flatten(GroupDatabase),
+          ]);
+          yield* ensureBrowserAppInstalledAndLinked(
+            sdkInstance,
+            sql,
+            {
+              organizationId: parsed.value,
+              userId: principal.userId,
+              prepareSource: browserAppSource(apiOrigin),
+            },
+            true,
+          );
+        }).pipe(
+          Effect.provide(executor),
+          Effect.provideService(CurrentUserId, principal.userId),
+          Effect.scoped,
+          Effect.catch((error) =>
+            Effect.logWarning("Auto-installing Executor Browser app failed", error),
+          ),
+          Effect.asVoid,
+        );
+      },
+    });
+    const browserRoutes = Layer.mergeAll(
+      HttpRouter.add("*", "/api/browser-bridge/*", browserChannel.api),
+      HttpRouter.add("GET", "/browsers/sessions", browserChannel.sessions),
+      HttpRouter.add("DELETE", "/browsers/sessions/:sessionId", browserChannel.disconnectSession),
+      HttpRouter.add("GET", "/browsers", browserChannel.page),
+    ).pipe(HttpRouter.provideRequest(auth.identity), HttpRouter.provideRequest(auth.apiIdentity));
+    const browserApiHostRoutes = Layer.mergeAll(
+      HttpRouter.add("*", "/api/browser-bridge/*", browserChannel.api),
+      HttpRouter.add("GET", "/browsers", browserChannel.apiHostRedirect),
+    ).pipe(HttpRouter.provideRequest(auth.apiIdentity));
     const routes = Layer.mergeAll(
       HttpRouter.add(
         "GET",
@@ -651,6 +722,7 @@ export const apiRuntime = Effect.suspend(() =>
         clientMetadataDocument(deploymentDocument),
       ).pipe(HttpRouter.provideRequest(auth.identity)),
       mcpRoutes,
+      browserRoutes,
       authorizationServerRoutes,
       HttpRouter.add("GET", "/.well-known/openai-apps-challenge", openAiAppsChallenge),
       Layer.mergeAll(
@@ -676,6 +748,7 @@ export const apiRuntime = Effect.suspend(() =>
     );
     const apiHost = yield* Layer.mergeAll(
       apiRoutes,
+      browserApiHostRoutes,
       apiDiscoveryRoutes,
       HttpRouter.add("GET", "/.well-known/oauth-protected-resource/mcp", mcpProtectedResource).pipe(
         HttpRouter.provideRequest(auth.mcpIdentity),
@@ -774,8 +847,12 @@ export const apiRuntime = Effect.suspend(() =>
         withHostPipeline,
         activity.http(
           (request) =>
-            request.headers.authorization !== undefined ||
-            hasSessionCookie(new Headers(request.headers), auth.cookiePrefix),
+            !(
+              request.method === "GET" &&
+              /^\/api\/browser-bridge\/session\/[^/]+\/jobs(?:$|\?)/.test(request.url)
+            ) &&
+            (request.headers.authorization !== undefined ||
+              hasSessionCookie(new Headers(request.headers), auth.cookiePrefix)),
         ),
         lifetime.http,
         servedRequest,

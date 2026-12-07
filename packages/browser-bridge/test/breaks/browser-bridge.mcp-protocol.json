@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a notification is answered with a JSON-RPC error, a client that cancelled a call is told the method is unknown."
+}

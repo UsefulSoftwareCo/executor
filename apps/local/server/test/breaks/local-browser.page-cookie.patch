@@ -1,0 +1,11 @@
+diff --git a/apps/local/server/src/implementation/browser-auth.ts b/apps/local/server/src/implementation/browser-auth.ts
+--- a/apps/local/server/src/implementation/browser-auth.ts
++++ b/apps/local/server/src/implementation/browser-auth.ts
+@@ -35,6 +35,6 @@
+ export const localBrowserPagePrincipal = (
+   hostAllowed: boolean,
+   signedIn: boolean,
+ ): { readonly principal: { readonly userId: "local" } | null } => ({
+-  principal: hostAllowed && signedIn ? { userId: "local" } : null,
++  principal: hostAllowed ? { userId: "local" } : null,
+ });

@@ -2,6 +2,7 @@ import { hostedAppCapabilities } from "@executor-js/hosted-server/app-management
 import { AppGitOrigins, AppManagementHost } from "@executor-js/app-management";
 import { PackageRegistryError, PackageRegistryHost } from "@executor-js/app-atproto";
 import {
+  HostedExecutor,
   ScheduledAuthority,
   makeScheduledAuthority,
   OrganizationIcons,
@@ -14,6 +15,7 @@ import {
   withDeploySetupWake,
   withExecutorAnalytics,
 } from "@executor-js/hosted-server";
+import { withBrowserAccountLink } from "@executor-js/hosted-server/browser-app";
 import type { HostedApiDocument } from "@executor-js/hosted-server/contracts";
 import { AppRepositoryRecovery, RepositoryHost, StorageError } from "@executor-js/sdk/core";
 import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo";
@@ -84,15 +86,28 @@ export const cloudProduct = Effect.fn(function* (
       ),
     ),
   );
+  const linkedSdk = Effect.all([sdk, sql]).pipe(
+    Effect.map(([executor, database]) =>
+      withBrowserAccountLink(executor, database, apiOrigin, apiOrigin, {
+        requireVerifiedEmail: true,
+      }),
+    ),
+  );
   const removals = makeOrganizationRemovals(
     sql.pipe(Effect.mapError(() => new OrganizationRemovalUnavailable())),
   );
   return Layer.mergeAll(
     services,
     Layer.succeed(
+      HostedExecutor,
+      linkedSdk.pipe(
+        Effect.map((executor) => withDeploySetupWake(withExecutorAnalytics(executor))),
+      ),
+    ),
+    Layer.succeed(
       AppManagementHost,
       Effect.all({
-        executor: sdk.pipe(
+        executor: linkedSdk.pipe(
           Effect.map((executor) => withDeploySetupWake(withExecutorAnalytics(executor))),
         ),
         access,

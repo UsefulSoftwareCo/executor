@@ -57,6 +57,12 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { localBearer, localRequest, requestOrigin, sessionCookie, type LocalAuth } from "./auth.ts";
 import { createCatalog, deployedCopy } from "@executor-js/catalog";
+import {
+  linkLocalBrowserAccount,
+  localBrowserCatalogEntry,
+  localBrowserCatalogPackage,
+  withLocalBrowserCatalog,
+} from "./browser-app.ts";
 import { connectForApp } from "./account-connections.ts";
 import { localOwner as owner, localOwners } from "./owners.ts";
 import type { HostEgress } from "@executor-js/utils/url-policy";
@@ -175,11 +181,15 @@ export const dashboard = (
     };
   },
 ) => {
-  const appCatalog = createCatalog({
-    egress,
-    clientMetadataUrl: config.oauthClientMetadataUrl,
-    feedUrl: catalogFeedUrl,
-  });
+  const localBrowserOrigin = `http://127.0.0.1:${config.port}`;
+  const appCatalog = withLocalBrowserCatalog(
+    createCatalog({
+      egress,
+      clientMetadataUrl: config.oauthClientMetadataUrl,
+      feedUrl: catalogFeedUrl,
+    }),
+    localBrowserOrigin,
+  );
   const signIn = (account: AccountId) =>
     executor.accounts.signIn({ account }).pipe(
       Effect.map((state) =>
@@ -661,10 +671,11 @@ export const dashboard = (
           const existing = yield* executor.apps.list({ owner, name: payload.name });
           if (existing.length > 0) return yield* new AppNameTaken({ owner, name: payload.name });
           const generated = yield* appCatalog.prepare(payload);
-          if (generated.origin !== undefined)
-            return yield* executor.apps
+          if (generated.origin !== undefined) {
+            const origin = generated.origin;
+            const app = yield* executor.apps
               .copy({
-                from: { files: generated.files, origin: generated.origin, activation: "deploy" },
+                from: { files: generated.files, origin, activation: "deploy" },
                 owner,
                 name: payload.name,
               })
@@ -676,6 +687,17 @@ export const dashboard = (
                 }),
                 Effect.flatMap(deployedCopy),
               );
+            if (
+              origin.name === localBrowserCatalogPackage &&
+              origin.reference === localBrowserCatalogEntry(localBrowserOrigin).id
+            ) {
+              yield* linkLocalBrowserAccount(executor, sql, config, owner, app, {
+                origin: localBrowserOrigin,
+                recordInstalled: true,
+              });
+            }
+            return app;
+          }
           const { app } = yield* executor.apps.deploy({
             owner,
             name: payload.name,
