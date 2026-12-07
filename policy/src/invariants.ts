@@ -1714,6 +1714,20 @@ export const invariants = {
       "Referential identity when no media is present and own `__proto__` descriptor preservation are internal allocation and safety invariants of the MCP result formatter not observable through HTTP JSON responses.",
     imports: ["../src/contracts/media.ts"],
   },
+  "openapi-json-text-ascii-and-same-value": {
+    file: "packages/apps/test/document-text.test.ts",
+    rule: "A document collected from its decoded chunks, however its bytes were split, is JSON exactly when its own text starts with `{` after whitespace; a JSON document whose non-ASCII characters are few enough that escaping them shrinks its text below two bytes per character is collected as ASCII text that parses to exactly the value its own text parses to, and any other document is collected unchanged.",
+    whyNoSurface:
+      "A surface sees only the tools compiled from the parsed document, which are the same whether its text was held at one byte per character or two; the difference is the app's memory while it lists its tools, which no surface measures.",
+    imports: ["../src/implementation/document-text.ts"],
+  },
+  "openapi-json-text-invalid-stays-invalid": {
+    file: "packages/apps/test/document-text.test.ts",
+    rule: "A JSON document whose text has a non-ASCII character right after an escaping backslash is rejected, so escaping never turns invalid JSON into JSON that parses.",
+    whyNoSurface:
+      "A surface sees an invalid document fail to load either way; only the collected text shows whether escaping turned it into JSON that parses to something the document does not say.",
+    imports: ["../src/implementation/document-text.ts"],
+  },
 } as const satisfies Readonly<Record<string, Invariant>>;
 
 export type InvariantId = keyof typeof invariants;

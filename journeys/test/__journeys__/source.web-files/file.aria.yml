@@ -80,5 +80,5 @@
           - button "package.json" [pressed]
     - text: package.json 8 lines
     - button "Copy source": Copy
-    - code: "{ \"name\": \"greeter\", \"private\": true, \"type\": \"module\", \"dependencies\": { \"apps\": \"0.0.1-beta.150\" } }"
+    - code: "{ \"name\": \"greeter\", \"private\": true, \"type\": \"module\", \"dependencies\": { \"apps\": \"0.0.1-beta.151\" } }"
   - status
