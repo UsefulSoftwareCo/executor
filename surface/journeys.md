@@ -9,7 +9,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `self-host-web` | 194       | 115            | 74      | 5       |
 | `local-api`     | 26        | 19             | 7       | 0       |
 | `cloud-api`     | 24        | 19             | 5       | 0       |
-| `self-host-api` | 24        | 17             | 7       | 0       |
+| `self-host-api` | 25        | 17             | 7       | 1       |
 | `desktop`       | 36        | 0              | 1       | 35      |
 | `cli`           | 69        | 59             | 10      | 0       |
 | `mcp`           | 25        | 23             | 2       | 0       |
@@ -649,6 +649,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `automation.schedules/api-run-now` (works): blocked: a client can only learn of the run by polling: on Cloud and self-host, run now answers with the schedule (activeRun null, nextAt moved) and no run id, and GET /scheduled-runs straight after lists nothing; the run is started later by the scheduler with no signal the API gives
 - `automation.webhooks/api-subscribe` (works): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
 - `automation.workflows/api-start` (works): journey `api-runtime.workflows-self-host`
+- `install.self-host-public-url/default-app-follows` (works): none
 - `publishing.publish/api-publish` (works): blocked: map and product disagree: the map says self-host's API previews and publishes a commit, but self-host has no registry of its own and reads published apps from the public one; its registry answers publishing: false (packages/sdk/src/implementation/registry.ts), and the dashboard disables Publish with Publishing is not available on this server
 - `sign-in.cli-sign-in/api-context` (works): journey `api-runtime.context-self-host`
 - `skills.read-skills/api-read` (works): journey `api-runtime.skills-self-host`

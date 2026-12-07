@@ -1,0 +1,238 @@
+import {
+  AppId,
+  sourceFilesEqual,
+  sourceText,
+  StorageError,
+  VersionId,
+  type Executor,
+  type SourceFiles,
+} from "@executor-js/sdk/core";
+import { pinnedBeforeDeploy } from "@executor-js/app-management/data-steps";
+import { Cause, Effect, Schema } from "effect";
+import { SqlClient } from "effect/sql";
+import type { HostedApiDocument } from "../contracts/api.ts";
+import type { OrganizationDefaults } from "../contracts/organization-defaults.ts";
+import { OrganizationId, organizationOwner } from "../contracts/organization.ts";
+
+const executorApp = Effect.promise(() => import("./executor-app.ts"));
+
+const Installed = Schema.Struct({
+  organization: OrganizationId,
+  app: AppId,
+  deployment: Schema.NullOr(VersionId),
+});
+
+export type DefaultAppMove =
+  | "current"
+  | "move"
+  | "moved"
+  | "edited"
+  | "unknown"
+  | "undeployed"
+  | "conflict"
+  | "build-failed"
+  | "removed";
+
+export const defaultAppMoveMessage = (from: string, to: string) =>
+  `Move the Executor app from ${from} to ${to}\n\nThe server's public URL changed, so Executor regenerated this app for the new URL. It was unedited.`;
+
+const discovered = /\bdiscover"?\s*:\s*"([^"]+)\/api"/u;
+
+const discoveredOrigin = (files: SourceFiles) => {
+  const provider = sourceText(files, "provider.ts");
+  return provider === undefined ? undefined : discovered.exec(provider)?.[1];
+};
+
+const recordDeployment = (organization: OrganizationId, deployment: VersionId) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`update "organization" set metadata = jsonb_set(
+        metadata::jsonb, '{executorDefaults,deployment}', to_jsonb(${deployment}::text)
+      )::text where id = ${organization}`;
+  }).pipe(Effect.mapError(() => new StorageError()));
+
+const moveDefaultApp = (
+  executor: Executor,
+  resourceOrigin: string,
+  document: Effect.Effect<HostedApiDocument>,
+  installed: typeof Installed.Type,
+  mode: "report" | "apply",
+) =>
+  Effect.gen(function* () {
+    const owner = organizationOwner(installed.organization);
+    const target = { owner, app: installed.app };
+    const app = yield* executor.apps.get(target);
+    if (app.activeVersion === null) return "undeployed" as const;
+    const running = yield* executor.apps.source(target);
+    if (running.id !== app.activeVersion) return "conflict" as const;
+    const from = discoveredOrigin(running.files);
+    if (from === undefined) return "unknown" as const;
+    if (mode === "report")
+      return from === resourceOrigin ? ("current" as const) : ("move" as const);
+    const workspace = yield* executor.apps.workspace(target);
+    const { defaultExecutorAppSource } = yield* executorApp;
+    const generated = (origin: string) =>
+      Effect.flatMap(document, (read) => defaultExecutorAppSource(origin, read)).pipe(
+        Effect.map((source) => source.files),
+      );
+    const next = yield* generated(resourceOrigin);
+    const generatedHere = sourceFilesEqual(running.files, yield* generated(from));
+    const managed = installed.deployment === running.id || generatedHere;
+    const matches = (files: SourceFiles) =>
+      sourceFilesEqual(workspace.files, files) || pinnedBeforeDeploy(workspace.files, files);
+    const mainBehind =
+      !sourceFilesEqual(workspace.files, running.files) &&
+      (pinnedBeforeDeploy(workspace.files, running.files) ||
+        (yield* Effect.gen(function* () {
+          const earlier = (yield* executor.apps.versions(target)).filter(
+            (version) => version.createdAt.getTime() < running.createdAt.getTime(),
+          );
+          for (const version of earlier)
+            if (matches((yield* executor.apps.source({ ...target, version: version.id })).files))
+              return true;
+          return false;
+        })));
+    const mainUnedited = sourceFilesEqual(workspace.files, running.files) || mainBehind;
+    const commit = (to: SourceFiles, origin: string) =>
+      executor.apps
+        .commit({
+          ...target,
+          expected: workspace.revision.commit,
+          files: to,
+          message: defaultAppMoveMessage(origin, resourceOrigin),
+        })
+        .pipe(
+          Effect.catchTag("SourceError", (error) =>
+            error.reason === "conflict"
+              ? Effect.logWarning("Executor app main changed during its move", installed.app)
+              : Effect.fail(error),
+          ),
+        );
+
+    if (from === resourceOrigin) {
+      if (generatedHere && installed.deployment !== running.id)
+        yield* recordDeployment(installed.organization, running.id);
+      if (generatedHere && mainBehind)
+        yield* commit(running.files, discoveredOrigin(workspace.files) ?? from);
+      return "current" as const;
+    }
+    if (!managed || !mainUnedited) {
+      yield* Effect.logWarning(
+        `The Executor app was edited, so it still uses ${from}. Change ${from} to ${resourceOrigin} in its provider.ts, index.ts and openapi.json, then deploy it.`,
+        installed.app,
+      );
+      return "edited" as const;
+    }
+    const deployed = yield* executor.apps
+      .deployReplacing({ ...target, files: next, expectedVersion: running.id })
+      .pipe(
+        Effect.map((result) => result.app),
+        Effect.catchTags({
+          VersionBuildFailed: (error) =>
+            Effect.logWarning(
+              "Executor app does not build for its new URL",
+              installed.app,
+              error,
+            ).pipe(Effect.as("build-failed" as const)),
+          BuildUnanswered: () => Effect.succeed("build-failed" as const),
+          AppVersionChanged: () => Effect.succeed("conflict" as const),
+        }),
+      );
+    if (typeof deployed === "string") return deployed;
+    yield* recordDeployment(installed.organization, deployed.activeVersion);
+    yield* commit(next, from);
+    return "moved" as const;
+  }).pipe(
+    Effect.catchTag("AppNotFound", () => Effect.succeed("removed" as const)),
+    Effect.map((outcome): DefaultAppMove => outcome),
+    Effect.tap((outcome) => Effect.annotateCurrentSpan("executor.default_app.move", outcome)),
+    Effect.withSpan("hosted.defaultApp.followOrigin", {
+      attributes: { "app.id": installed.app, "executor.default_app.mode": mode },
+    }),
+  );
+
+const OutgrownKey = Schema.Struct({
+  organization: OrganizationId,
+  userId: Schema.String,
+  name: Schema.String,
+});
+
+const outgrownManagedKeys = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  return yield* sql`select o.id as organization, u.id as "userId", u.name
+    from "organization" o
+    cross join lateral jsonb_each_text(
+      coalesce(o.metadata::jsonb -> 'executorKeyAccounts', '{}'::jsonb)
+    ) as key(user_id, account_id)
+    join member m on m."organizationId" = o.id and m."userId" = key.user_id
+    join "user" u on u.id = key.user_id
+    join executor_apps app on app.id = o.metadata::jsonb -> 'executorDefaults' ->> 'app'
+      and app.active_deployment = o.metadata::jsonb -> 'executorDefaults' ->> 'deployment'
+    join executor_deployments d on d.id = app.active_deployment
+    join executor_accounts a on a.id = key.account_id
+    where a.provider is distinct from d.requirements::jsonb -> 'accounts' -> 'service' ->> 'provider'
+    order by o.id, u.id`.pipe(
+    Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(OutgrownKey))),
+    Effect.mapError(() => new StorageError()),
+  );
+});
+
+const warnUnlessInterrupted =
+  (message: string, subject: string) =>
+  <E>(cause: Cause.Cause<E>) =>
+    Cause.hasInterrupts(cause) ? Effect.interrupt : Effect.logWarning(message, subject, cause);
+
+export const followResourceOrigin = (
+  executor: Executor,
+  resourceOrigin: string,
+  document: Effect.Effect<HostedApiDocument>,
+  initialize: OrganizationDefaults["Service"],
+  mode: "report" | "apply",
+) =>
+  Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const rows = yield* sql`select id as organization,
+        metadata::jsonb -> 'executorDefaults' ->> 'app' as app,
+        metadata::jsonb -> 'executorDefaults' ->> 'deployment' as deployment
+      from "organization"
+      where metadata::jsonb -> 'executorDefaults' ->> 'app' is not null
+      order by id`.pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Installed))),
+      Effect.mapError(() => new StorageError()),
+    );
+    const outcomes: Record<string, number> = {};
+    for (const installed of rows) {
+      const outcome = yield* moveDefaultApp(
+        executor,
+        resourceOrigin,
+        document,
+        installed,
+        mode,
+      ).pipe(
+        Effect.catchCause((cause) =>
+          warnUnlessInterrupted(
+            "Executor app origin check failed",
+            installed.app,
+          )(cause).pipe(Effect.as("failed")),
+        ),
+      );
+      outcomes[outcome] = (outcomes[outcome] ?? 0) + 1;
+    }
+    const outgrown = yield* outgrownManagedKeys;
+    yield* Effect.logInfo("Executor app origin check finished", {
+      mode,
+      origin: resourceOrigin,
+      outcomes,
+      outgrownKeys: outgrown.length,
+    });
+    if (mode === "report") return;
+    for (const key of outgrown)
+      yield* initialize(key.organization, { userId: key.userId, name: key.name }).pipe(
+        Effect.catchCause(
+          warnUnlessInterrupted("Managed Executor key replacement failed", key.organization),
+        ),
+      );
+  }).pipe(
+    Effect.catchCause(warnUnlessInterrupted("Executor app origin check failed", resourceOrigin)),
+    Effect.withSpan("hosted.defaultApp.followOrigin.all"),
+  );
