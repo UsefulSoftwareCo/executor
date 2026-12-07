@@ -43,6 +43,6 @@ export {
   McpServingRoutes,
   McpDiscoveryRoutes,
   jsonRpcErrorBody,
-  preInitializeMethodNotFound,
+  preInitializeResponse,
   UNAVAILABLE_RETRY_AFTER_SECONDS,
 } from "./envelope";

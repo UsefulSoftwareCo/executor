@@ -2,7 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, expect, test } from "@effect/vitest";
+import { afterAll, assert, expect, test } from "@effect/vitest";
 
 import { mintInviteCode } from "../testing/mint-invite";
 
@@ -130,6 +130,25 @@ test("an authenticated MCP client initializes, lists tools, and executes code", 
   expect(JSON.stringify(await call.json())).toContain("42");
 });
 
+test("an early roots change is acknowledged without opening an MCP session", async () => {
+  const { token } = await signInBootstrap();
+  const rootsChanged = { jsonrpc: "2.0", method: "notifications/roots/list_changed" };
+
+  const early = await mcp(token, rootsChanged);
+  expect(early.status).toBe(202);
+  expect(await early.text()).toBe("");
+  expect(early.headers.get("mcp-session-id")).toBeNull();
+
+  const untrusted = await mcp("", rootsChanged);
+  expect(untrusted.status).toBe(401);
+
+  const invalid = await mcp(token, { ...rootsChanged, params: "invalid" });
+  expect(invalid.status).toBe(400);
+
+  const sessionId = await initSession(token);
+  expect((await mcp(token, rootsChanged, sessionId)).status).toBe(202);
+});
+
 test("an MCP session cannot be reused by another user, and unauth is rejected", async () => {
   const alice = await signUp("alice2@mcp.test");
   const bob = await signUp("bob2@mcp.test");
@@ -215,6 +234,26 @@ test("GET /mcp without a session id is 400; DELETE without a session id is 204",
   );
   expect(del.status).toBe(204);
   expect(await del.text()).toBe("");
+});
+
+test("GET /mcp opens an idle SSE stream for an existing session", async () => {
+  const token = await signUp("sse@mcp.test");
+  const sessionId = await initSession(token);
+  const response = await account(token, "/mcp", {
+    headers: { accept: "text/event-stream", "mcp-session-id": sessionId },
+  });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toBe("text/event-stream");
+
+  const reader = response.body?.getReader();
+  assert(reader, "Expected an SSE body");
+  const deadline = setTimeout(() => void reader.cancel(), 1_000);
+  const first = await reader.read().finally(() => {
+    clearTimeout(deadline);
+    return reader.cancel();
+  });
+  expect(first.done).toBe(false);
+  expect(new TextDecoder().decode(first.value)).toMatch(/^:[^\n]*\n\n$/);
 });
 
 test("a browser approval uses the bootstrap admin's demoted membership at the sink", async () => {

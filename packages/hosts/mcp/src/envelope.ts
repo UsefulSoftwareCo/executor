@@ -1,4 +1,9 @@
-import { isJSONRPCRequest } from "@modelcontextprotocol/sdk/types.js";
+import {
+  isJSONRPCNotification,
+  isJSONRPCRequest,
+  RootsListChangedNotificationSchema,
+  SUPPORTED_PROTOCOL_VERSIONS,
+} from "@modelcontextprotocol/sdk/types.js";
 import { Effect, Match, Predicate } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/unstable/http";
 
@@ -160,7 +165,7 @@ const METHOD_NOT_FOUND = -32601;
  *   - `Content-Type` must include `application/json`, else 415 Unsupported
  *     Media Type.
  *
- * The guard below answers 200 without ever consulting the transport, so it must
+ * The guard below can answer without consulting the transport, so it must
  * not fire on a request the transport would have refused — that would turn a
  * 406 or a 415 into a success. These are the SDK's own substring tests on the
  * raw header values, copied so the two agree; a request that fails either falls
@@ -177,43 +182,13 @@ const passesTransportContentNegotiation = (request: Request): boolean => {
 };
 
 /**
- * The pre-initialize dispatch guard, for the session-less POST every host
- * handles before it hands the request to a fresh streamable-HTTP transport.
- *
- * Only `initialize` can open a session, so the transport answers every OTHER
- * method with HTTP **400** + `-32000 Server not initialized`. A 400 is a
- * transport-level failure: clients tear the connection down rather than treat
- * it as one request failing. So a client that opens with an optional probe —
- * MCP 2026-07-28 clients lead with `server/discover` — is disconnected before
- * it can fall back to `initialize`, and the handshake never happens.
- *
- * JSON-RPC already has the right answer for a method the dispatcher doesn't
- * know: `-32601 Method not found`, carried on a normal HTTP 200. It is a
- * per-request error, so the connection survives and the client falls back.
- *
- * This deliberately covers ANY method other than `initialize` rather than
- * naming `server/discover`: pre-session, `initialize` is the only method this
- * dispatcher implements, so -32601 is the literal truth for the rest. It also
- * can't silently mask a future real `server/discover` — implementing it means
- * it stops being unknown here, instead of a special case going stale.
- *
- * The guard REPLACES one transport answer and must not shadow any of the
- * others, so it fires only where it is the whole story: a POST that clears the
- * transport's content negotiation AND carries a structurally valid JSON-RPC 2.0
- * request. Everything else succeeds with `null` and reaches the transport
- * untouched, keeping the transport's own response — a non-POST, a bad
- * `Accept`/`Content-Type` (406/415), unparseable JSON or a message that is not
- * a valid JSON-RPC request (400 parse error: a fractional id, a non-object
- * `params`, an unknown top-level field), a batch, a notification or a response
- * (no id to answer), and `initialize` itself.
- *
- * Structural validity is decided by the SDK's own `isJSONRPCRequest`, the exact
- * predicate behind the transport's `JSONRPCMessageSchema.parse`, rather than a
- * hand-rolled re-implementation that could drift from it.
- *
- * Reads a clone, leaving the caller's request body intact for the transport.
+ * Handle the authenticated POSTs that can arrive before a client has a session ID.
+ * Unknown requests get a JSON-RPC error so clients can fall back to initialize.
+ * Antigravity can also send a roots change while opening the connection. Executor
+ * does not consume client roots, so acknowledge it without creating a session.
+ * Other inputs fall through to the transport with their request body intact.
  */
-export const preInitializeMethodNotFound = (request: Request): Effect.Effect<Response | null> =>
+export const preInitializeResponse = (request: Request): Effect.Effect<Response | null> =>
   request.method !== "POST" || !passesTransportContentNegotiation(request)
     ? Effect.succeed(null)
     : Effect.tryPromise({
@@ -222,11 +197,20 @@ export const preInitializeMethodNotFound = (request: Request): Effect.Effect<Res
       }).pipe(
         // A body we cannot read is simply not ours to answer; hand it on.
         Effect.orElseSucceed(() => null),
-        Effect.map(renderPreInitializeMethodNotFound),
+        Effect.map((body) =>
+          renderPreInitializeResponse(body, request.headers.get("mcp-protocol-version")),
+        ),
       );
 
-/** The pure decision behind {@link preInitializeMethodNotFound}. */
-const renderPreInitializeMethodNotFound = (body: unknown): Response | null => {
+/** The pure decision behind {@link preInitializeResponse}. */
+const renderPreInitializeResponse = (body: unknown, version: string | null): Response | null => {
+  if (
+    (version === null || SUPPORTED_PROTOCOL_VERSIONS.includes(version)) &&
+    isJSONRPCNotification(body) &&
+    RootsListChangedNotificationSchema.safeParse(body).success
+  ) {
+    return new Response(null, { status: 202 });
+  }
   if (!isJSONRPCRequest(body)) return null;
   if (body.method === "initialize") return null;
   // An INNER response like every other store/handler error body: the host's

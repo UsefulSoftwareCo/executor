@@ -19,7 +19,7 @@ import {
   makeInProcessBrowserApprovalStore,
   type InProcessBrowserApprovalStore,
 } from "./browser-approval-store";
-import { jsonRpcErrorBody, preInitializeMethodNotFound } from "./envelope";
+import { jsonRpcErrorBody, preInitializeResponse } from "./envelope";
 import {
   McpSessionStore,
   MCP_ORG_WRITE_ACCESS_HEADER,
@@ -372,6 +372,25 @@ export const makeInMemoryMcpSessionStore = (
             transport.handleRequest(withOrgWriteAccess(request, orgWriteAccess)),
           );
     return handle.pipe(
+      Effect.map((response) => {
+        if (
+          request.method !== "GET" ||
+          response.headers.get("content-type") !== "text/event-stream" ||
+          !response.body
+        ) {
+          return response;
+        }
+        // Flush the response on an otherwise idle stream. Some MCP clients
+        // wait for this GET before sending notifications/initialized.
+        const stream = response.body.pipeThrough(
+          new TransformStream<Uint8Array, Uint8Array>({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode(": connected\n\n"));
+            },
+          }),
+        );
+        return new Response(stream, response);
+      }),
       Effect.tap(() => Effect.sync(finish)),
       Effect.catchCause((cause) =>
         Effect.sync(() => {
@@ -508,17 +527,15 @@ export const makeInMemoryMcpSessionStore = (
   };
 
   /**
-   * The session-less POST path: answer a probe for anything but `initialize`
-   * with -32601 (see `preInitializeMethodNotFound`) rather than let the
-   * transport reject it with a connection-killing 400, and only then build a
-   * server and open a session.
+   * Handle connection probes and early roots notifications before building an
+   * engine for an initialize request.
    */
   const create = (
     principal: Principal,
     resource: McpResource,
     request: Request,
   ): Effect.Effect<McpDispatchResult> =>
-    preInitializeMethodNotFound(request).pipe(
+    preInitializeResponse(request).pipe(
       Effect.flatMap((unsupported) =>
         unsupported
           ? Effect.succeed<McpDispatchResult>(unsupported)
