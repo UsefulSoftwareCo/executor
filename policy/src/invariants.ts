@@ -1204,6 +1204,13 @@ export const invariants = {
       "../src/implementation/schedule-worker.ts",
     ],
   },
+  "event-delivery-outlives-a-failed-pass": {
+    file: "packages/sdk/test/event-delivery.test.ts",
+    rule: "The engine's event delivery runs another pass after a pass that fails or dies, so events recorded later still reach their subscribers; and it stops for good when it is interrupted.",
+    whyNoSurface:
+      "No request is known to make a delivery pass die; the rule is that a defect, whatever causes it, does not end delivery, and through the product the only sign of a delivery that ended is events that never arrive.",
+    imports: ["../src/contracts/shared.ts", "../src/implementation/event-worker.ts"],
+  },
   "destination-never-a-private-address": {
     file: "packages/utils/test/url-policy.test.ts",
     rule: "The destination check admits no spelling of a private, loopback, link-local, shared, benchmarking, multicast or reserved address (dotted, integer, hex, octal, short, IPv4-mapped, IPv4-compatible, NAT64, 6to4 or native IPv6) when loopback is disallowed, and nothing but loopback when only loopback is allowed.",

@@ -5,7 +5,7 @@ import { ScheduleHostReady } from "../contracts/schedule-worker.ts";
 
 const batch = 32;
 
-export const deliverEvents = (executor: Executor) =>
+export const deliverEvents = (executor: { readonly events: Pick<Executor["events"], "deliver"> }) =>
   Effect.gen(function* () {
     yield* Effect.flatten(ScheduleHostReady);
     yield* executor.events.deliver({ maxDeliveries: batch }).pipe(
