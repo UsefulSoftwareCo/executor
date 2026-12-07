@@ -372,6 +372,25 @@ export const makeInMemoryMcpSessionStore = (
             transport.handleRequest(withOrgWriteAccess(request, orgWriteAccess)),
           );
     return handle.pipe(
+      Effect.map((response) => {
+        if (
+          request.method !== "GET" ||
+          response.headers.get("content-type") !== "text/event-stream" ||
+          !response.body
+        ) {
+          return response;
+        }
+        // Flush the response on an otherwise idle stream. Some MCP clients
+        // wait for this GET before sending notifications/initialized.
+        const stream = response.body.pipeThrough(
+          new TransformStream<Uint8Array, Uint8Array>({
+            start(controller) {
+              controller.enqueue(new TextEncoder().encode(": connected\n\n"));
+            },
+          }),
+        );
+        return new Response(stream, response);
+      }),
       Effect.tap(() => Effect.sync(finish)),
       Effect.catchCause((cause) =>
         Effect.sync(() => {

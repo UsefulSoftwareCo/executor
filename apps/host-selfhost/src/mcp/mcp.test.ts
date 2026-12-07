@@ -2,7 +2,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 
-import { afterAll, expect, test } from "@effect/vitest";
+import { afterAll, assert, expect, test } from "@effect/vitest";
 
 import { mintInviteCode } from "../testing/mint-invite";
 
@@ -234,6 +234,26 @@ test("GET /mcp without a session id is 400; DELETE without a session id is 204",
   );
   expect(del.status).toBe(204);
   expect(await del.text()).toBe("");
+});
+
+test("GET /mcp opens an idle SSE stream for an existing session", async () => {
+  const token = await signUp("sse@mcp.test");
+  const sessionId = await initSession(token);
+  const response = await account(token, "/mcp", {
+    headers: { accept: "text/event-stream", "mcp-session-id": sessionId },
+  });
+  expect(response.status).toBe(200);
+  expect(response.headers.get("content-type")).toBe("text/event-stream");
+
+  const reader = response.body?.getReader();
+  assert(reader, "Expected an SSE body");
+  const deadline = setTimeout(() => void reader.cancel(), 1_000);
+  const first = await reader.read().finally(() => {
+    clearTimeout(deadline);
+    return reader.cancel();
+  });
+  expect(first.done).toBe(false);
+  expect(new TextDecoder().decode(first.value)).toMatch(/^:[^\n]*\n\n$/);
 });
 
 test("a browser approval uses the bootstrap admin's demoted membership at the sink", async () => {
