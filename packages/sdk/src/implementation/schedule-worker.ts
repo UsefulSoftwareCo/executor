@@ -6,7 +6,7 @@ import type { ScheduleAuthority } from "../contracts/scheduler.ts";
 import { ScheduleHostReady, ScheduleWorkerOptions } from "../contracts/schedule-worker.ts";
 
 export const startScheduleWorker = (
-  executor: Executor,
+  executor: Pick<Executor, "scheduler" | typeof WebhookSourceHost>,
   authorize: (target: ScheduleAuthority) => Effect.Effect<void, Error>,
   options: ScheduleWorkerOptions,
 ) =>

@@ -1193,6 +1193,17 @@ export const invariants = {
       "A product runs only the storage history it ships, which is valid; a history with a wrong index-only version can only be built in a test.",
     imports: ["../src/implementation/storage-migrations.ts", "fumadb-effect/schema"],
   },
+  "webhook-sweep-outlives-a-failed-pass": {
+    file: "packages/sdk/test/webhook-sweep.test.ts",
+    rule: "The engine's webhook sweep runs another pass after a pass that fails or dies, so a source linked or unlinked later is still reconciled; and it stops for good when the scope that started it closes.",
+    whyNoSurface:
+      "A pass dies on a defect, such as a source whose app is removed between the two transactions that claim and release it; no request can hold that window open, so through the product such a pass happens only by chance, and only the sweep's missing work afterwards shows it.",
+    imports: [
+      "../src/contracts/shared.ts",
+      "../src/contracts/webhooks.ts",
+      "../src/implementation/schedule-worker.ts",
+    ],
+  },
   "destination-never-a-private-address": {
     file: "packages/utils/test/url-policy.test.ts",
     rule: "The destination check admits no spelling of a private, loopback, link-local, shared, benchmarking, multicast or reserved address (dotted, integer, hex, octal, short, IPv4-mapped, IPv4-compatible, NAT64, 6to4 or native IPv6) when loopback is disallowed, and nothing but loopback when only loopback is allowed.",
