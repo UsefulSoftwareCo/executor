@@ -1211,6 +1211,13 @@ export const invariants = {
       "No request is known to make a delivery pass die; the rule is that a defect, whatever causes it, does not end delivery, and through the product the only sign of a delivery that ended is events that never arrive.",
     imports: ["../src/contracts/shared.ts", "../src/implementation/event-worker.ts"],
   },
+  "repeating-job-outlives-a-failed-pass": {
+    file: "packages/sdk/test/repeating-job.test.ts",
+    rule: "A job the hosts repeat on an interval, such as workflow queue reconciliation, app repository recovery, idle agent grant expiry or tool call log pruning, runs its next pass after a pass that fails, dies or is interrupted on its own; and it stops for good when the job itself is interrupted.",
+    whyNoSurface:
+      "No request is known to make one of these passes die; the rule is that a defect, whatever causes it, does not end the job, and through the product the only sign of a job that ended is work that is never done again.",
+    imports: ["../src/contracts/shared.ts", "../src/implementation/repeating-job.ts"],
+  },
   "destination-never-a-private-address": {
     file: "packages/utils/test/url-policy.test.ts",
     rule: "The destination check admits no spelling of a private, loopback, link-local, shared, benchmarking, multicast or reserved address (dotted, integer, hex, octal, short, IPv4-mapped, IPv4-compatible, NAT64, 6to4 or native IPv6) when loopback is disallowed, and nothing but loopback when only loopback is allowed.",
