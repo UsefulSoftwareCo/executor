@@ -99,10 +99,15 @@ export const danglingAfter = (
 export type CandidateEvent = "push" | "schedule";
 
 export const candidateCadences = {
-  "every-push": { trigger: "push", everyHours: 0, since: "candidate", releaseWhenReady: false },
-  "when-due": { trigger: "schedule", everyHours: 6, since: "release", releaseWhenReady: true },
+  "every-push": { triggers: ["push"], everyHours: 0, since: "candidate", releaseWhenReady: false },
+  "when-due": {
+    triggers: ["push", "schedule"],
+    everyHours: 6,
+    since: "release",
+    releaseWhenReady: true,
+  },
   "every-two-hours": {
-    trigger: "schedule",
+    triggers: ["schedule"],
     everyHours: 2,
     since: "candidate",
     releaseWhenReady: false,
@@ -110,7 +115,7 @@ export const candidateCadences = {
 } as const satisfies Record<
   string,
   {
-    readonly trigger: CandidateEvent;
+    readonly triggers: ReadonlyArray<CandidateEvent>;
     readonly everyHours: number;
     readonly since: "release" | "candidate";
     readonly releaseWhenReady: boolean;
@@ -158,8 +163,9 @@ export const candidateDue = (
   facts: CandidateFacts,
 ): CandidateDecision => {
   const rule = candidateCadences[cadence];
-  if (facts.event !== rule.trigger)
-    return { ...idle, why: `${cadence} acts on ${rule.trigger}, not ${facts.event}` };
+  const triggers: ReadonlyArray<CandidateEvent> = rule.triggers;
+  if (!triggers.includes(facts.event))
+    return { ...idle, why: `${cadence} acts on ${triggers.join(" and ")}, not ${facts.event}` };
   if (facts.releaseRunning)
     return {
       ...idle,

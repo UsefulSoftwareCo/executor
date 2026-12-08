@@ -34,6 +34,11 @@ export default {
         "the exported source names the release version in apps/cli/package.json and bun.lock, and nothing else changes",
       invariant: "release-export-names-its-version",
     },
+    "due-release-starts-on-push": {
+      title:
+        "under the cadence in use, the first push to main after a release falls due starts it, without waiting for the schedule",
+      invariant: "release-due-on-push",
+    },
     "candidate-cadence": {
       title:
         "a candidate is built only when its cadence, main's changes and the head's own candidate call for one, and none while a release runs",

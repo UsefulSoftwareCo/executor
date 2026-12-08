@@ -58,8 +58,10 @@ A candidate is every release product for one commit and the version it would get
 release and kept in the store (`candidates/public/<commit>.json` records it). A candidate publishes
 nothing.
 
-`release-candidate.yml` runs every 30 minutes (and on pushes to `main`, which do nothing under this
-cadence) and asks `bun run ci release due`:
+`release-candidate.yml` runs on every push to `main` and every 30 minutes, and asks
+`bun run ci release due`. The push is what normally finds a release due; GitHub runs a frequent
+schedule late or not at all (14 hours apart on 2026-12-07), so the schedule only catches a release
+that falls due while nothing is pushed:
 
 1. The last release is the newer of the newest published `executor@*` release and the newest release
    record. If six hours have passed since then and `main`'s head is not that release's commit, a
@@ -99,8 +101,8 @@ To stop scheduled releases on purpose, set the repository variable `PAUSE_RELEAS
 it to resume. It skips new due checks only: a candidate run already past its due check still starts
 its release, and **Release** can still be started by hand.
 
-So a release's clock starts at the scheduled check that finds it due; the check runs every 30 minutes,
-so up to 30 minutes after the six-hour mark (GitHub may run schedules later still). A release started
+So a release's clock starts at the check that finds it due: the first push to `main` after the
+six-hour mark, or failing that the next scheduled check, which GitHub may run late. A release started
 by hand from **Release** (`release.yml`) for a named commit builds inline when that commit has no
 candidate.
 
@@ -137,7 +139,7 @@ pipeline:
   candidate run starts the release and ends.
 - **An automation commit that triggers nothing after it.** This pipeline pushes nothing to this
   repository. It writes to the public repository, the tap, the image registry, npm and the product
-  store. The due check runs on a schedule, not on pushes.
+  store, so no run of the pipeline starts another due check.
 - **Recovery broken by an early stop.** A resume is a re-run of the failed jobs of the same run: it keeps
   the run's decision (commit and version), and every publish step reads what is already there and
   continues. Nothing stops a run because its own version is partly public. The scheduled check starts

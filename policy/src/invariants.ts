@@ -148,6 +148,13 @@ export const invariants = {
       "The gate is not the product and has no surface a test can start; which overlays the base gets is a pure function of the overlays, whether journeys run and which commits the base holds.",
     imports: ["../src/contracts/gate-paths.ts"],
   },
+  "release-due-on-push": {
+    file: "ci/test/release-rules.test.ts",
+    rule: "Under the cadence the pipeline uses, a push to main that finds a release due, with no release running or held and main's head unreleased, starts it; a due release never waits for GitHub to run the scheduled check, which it may run hours late.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start; whether a push starts a release is a pure function of the cadence and the facts the pipeline gives it.",
+    imports: ["../src/contracts/release-rules.ts", "../src/contracts/release.ts"],
+  },
   "release-candidate-cadence": {
     file: "ci/test/release-rules.test.ts",
     rule: "Nothing starts on an event the cadence does not act on, or while a Release run is queued or running. A publication that holds the lock comes first: its run is resumed while it has had fewer attempts than the limit, and otherwise the check fails and nothing else builds or releases. Otherwise a candidate is built only when main changed since the last release, its interval has passed and main's head has none; a release follows only under a cadence that releases when ready. A failed candidate, or a release that failed before its first public write, does not stop the next check from trying main's head again.",
