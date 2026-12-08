@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If journeys lacking different numbers of passes shared a unit, each would run as many times as the one that lacks most, so the admission would schedule runs no journey owes."
+}

@@ -1,12 +1,13 @@
 diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/plan.ts
+index 1e30e27574..f4a28083ba 100644
 --- a/ci/src/implementation/gate/plan.ts
 +++ b/ci/src/implementation/gate/plan.ts
-@@ -1448,7 +1448,7 @@
-       const record = records.get(`${subject.key.slice(0, 40)}-c${cell}`);
-       return {
-         cell,
--        remaining: Math.max(0, required - (record?.passed ?? 0)),
-+        remaining: Math.max(0, required),
-         failed: record?.failed ?? false,
-         unfinishableMs:
-           record?.unfinishableAloneMs !== undefined && record.unfinishableAloneMs >= budget
+@@ -1932,7 +1932,7 @@ export const journeyAdmission = (input: {
+         {
+           cell,
+           required,
+-          remaining: Math.max(0, required - (record?.passed ?? 0)),
++          remaining: Math.max(0, required),
+           failed: record?.failed ?? false,
+           unfinishableMs:
+             record?.unfinishableAloneMs !== undefined && record.unfinishableAloneMs >= budget

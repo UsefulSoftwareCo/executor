@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a run that does not await its units sent its whole budget to the backlog, a scheduled re-earning budget above 256 would plan a matrix GitHub refuses to start."
+}

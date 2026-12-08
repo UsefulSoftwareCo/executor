@@ -21,8 +21,33 @@ export default {
     },
     "harness-check-covers-every-file": {
       title:
-        "a harness change's pooled check runs every file under every condition, at least the pooled number of runs in all, and a batch of files never outgrows a unit",
+        "a harness change's pooled check runs the pooled number of runs, or one for each file when there are more, gives every file a run and each as many as any other give or take one, spreads each file's runs evenly over the conditions, gives each condition between every file's share rounded down and rounded up, plans the same conditions whatever order the files come in, and a batch of files never outgrows a unit",
       invariant: "gate-harness-check-covers-every-file",
+    },
+    "a-slice-key-names-its-slice": {
+      title:
+        "when measured costs change and a harness check's members are cut into differently sized slices, two units share a cache key only when they are the same slice: the same members in the same cell with the same credit, runs owed, slice index and size",
+      invariant: "gate-a-slice-key-names-its-slice",
+    },
+    "harness-check-fills-the-backlog": {
+      title:
+        "whatever the admission budget, a harness check's waiting units fill the backlog to its cap after the budget's units are chosen, while every other unit stays within the budget",
+      invariant: "gate-harness-check-fills-the-backlog",
+    },
+    "a-roster-change-moves-only-its-member": {
+      title:
+        "adding or removing one file or journey of a harness check leaves every other one in the conditions it had: each keeps the runs it had in each condition up to its new count, and exactly its conditions when its count is unchanged",
+      invariant: "gate-a-roster-change-moves-only-its-member",
+    },
+    "the-backlog-fits-one-matrix": {
+      title:
+        "whatever the admission budget, awaited or not and sampled or not, the backlog holds no more units than one matrix takes and the units run now no more than their cap, and every pending unit is scheduled or counted as deferred",
+      invariant: "gate-the-backlog-fits-one-matrix",
+    },
+    "journey-batches-ask-what-they-owe": {
+      title:
+        "a journey with passes recorded in a cell is asked there for exactly the passes it still lacks, whatever the journeys batched with it lack",
+      invariant: "gate-journey-batches-ask-what-they-owe",
     },
     "admission-units-cover-every-run": {
       title:

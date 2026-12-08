@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A harness check whose one slow file excuses the whole check is admitted at a verdict while every other file still owes its passes."
+}

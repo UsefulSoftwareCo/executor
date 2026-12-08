@@ -1178,10 +1178,48 @@ const harnessFileCredits = (finished: FinishedUnits, checkKey: string) => {
     };
 };
 
-export const harnessRunsPerFile = (kind: AdmissionKind, files: number) => {
-  const matrix =
-    kind === "journeys" ? journeyAdmissionMatrix : admissionMatrix(admissionMachineCpus);
-  return Math.max(1, Math.ceil(harnessCheckRuns[kind] / (files * matrix.length)));
+export type HarnessAssignment = {
+  readonly total: number;
+  readonly cells: number;
+  readonly runsIn: (member: string, cell: number) => number;
+};
+
+const harnessSpotOf = (kind: AdmissionKind, member: string) =>
+  sha256(`harness spot\n${kind}\n${member}`);
+
+export const harnessAssignment = (
+  kind: AdmissionKind,
+  members: ReadonlyArray<string>,
+): HarnessAssignment => {
+  const cells = (
+    kind === "journeys" ? journeyAdmissionMatrix : admissionMatrix(admissionMachineCpus)
+  ).length;
+  const spotted = [...new Set(members)]
+    .map((member) => ({ member, spot: harnessSpotOf(kind, member) }))
+    .toSorted((left, right) =>
+      left.spot === right.spot
+        ? left.member < right.member
+          ? -1
+          : 1
+        : left.spot < right.spot
+          ? -1
+          : 1,
+    );
+  const total = spotted.length === 0 ? 0 : Math.max(harnessCheckRuns[kind], spotted.length);
+  const runs = new Map<string, ReadonlyArray<number>>();
+  for (const [rank, { member, spot }] of spotted.entries()) {
+    const count = Math.floor(total / spotted.length) + (rank < total % spotted.length ? 1 : 0);
+    const start = Number.parseInt(spot.slice(0, 12), 16) % cells;
+    runs.set(
+      member,
+      Array.from(
+        { length: cells },
+        (_, cell) =>
+          Math.floor(count / cells) + ((cell - start + cells) % cells < count % cells ? 1 : 0),
+      ),
+    );
+  }
+  return { total, cells, runsIn: (member, cell) => runs.get(member)?.[cell] ?? 0 };
 };
 
 export const fileHarnessPlan = (input: {
@@ -1191,20 +1229,24 @@ export const fileHarnessPlan = (input: {
   readonly finished: FinishedUnits;
   readonly units: ReadonlyArray<AdmissionUnit>;
 }): AdmissionFilePlan => {
-  const matrix = admissionMatrix(admissionMachineCpus);
   const credit = harnessFileCredits(input.finished, input.key);
-  const runsPerFile = harnessRunsPerFile(input.kind, input.files.length);
-  const cells = matrix.flatMap((_, cell) =>
-    input.files.map((file) => ({ file, cell, ...credit(file, cell) })),
+  const assigned = harnessAssignment(input.kind, input.files);
+  const cells = Array.from({ length: assigned.cells }, (_, cell) => cell).flatMap((cell) =>
+    input.files.flatMap((file) => {
+      const required = assigned.runsIn(file, cell);
+      return required === 0 ? [] : [{ file, cell, required, ...credit(file, cell) }];
+    }),
   );
   const failed = cells.filter((entry) => entry.failed);
   const unfinishable = input.units.flatMap((unit) => {
     const record = input.finished.get(unit.cacheKey);
-    return record?.outcome === "unfinishable" && record.runningMs >= unitBudgetOf(unit)
-      ? [{ cell: unit.cell, runningMs: record.runningMs }]
+    return record?.outcome === "unfinishable" &&
+      record.runningMs >= unitBudgetOf(unit) &&
+      !unit.file.includes(admissionFileSeparator)
+      ? [{ cell: unit.cell, runningMs: record.runningMs, member: unit.file }]
       : [];
   });
-  const done = cells.filter((entry) => !entry.failed && entry.passed >= runsPerFile).length;
+  const done = cells.filter((entry) => !entry.failed && entry.passed >= entry.required).length;
   return {
     kind: input.kind,
     file: harnessCheckLabel(input.kind),
@@ -1212,9 +1254,14 @@ export const fileHarnessPlan = (input: {
     units: cells.length,
     done,
     passes: {
-      earned: cells.reduce((sum, entry) => sum + Math.min(runsPerFile, entry.passed), 0),
-      required: runsPerFile * cells.length,
+      earned: cells.reduce((sum, entry) => sum + Math.min(entry.required, entry.passed), 0),
+      required: assigned.total,
     },
+    owed: cells.flatMap((entry) =>
+      entry.failed || entry.passed >= entry.required
+        ? []
+        : [{ cell: entry.cell, passes: entry.required - entry.passed, member: entry.file }],
+    ),
     failed: failed.map((entry) => `${entry.file} cell ${entry.cell}`),
     unfinishable,
     state:
@@ -1238,13 +1285,22 @@ export const harnessCheckUnits = (input: {
   const matrix =
     input.kind === "journeys" ? journeyAdmissionMatrix : admissionMatrix(admissionMachineCpus);
   if (input.files.length === 0) return [];
-  const runsPerFile = harnessRunsPerFile(input.kind, input.files.length);
+  const files = input.files.toSorted((left, right) =>
+    left.file < right.file ? -1 : left.file > right.file ? 1 : 0,
+  );
+  const assigned = harnessAssignment(
+    input.kind,
+    files.map((entry) => entry.file),
+  );
   const credit = harnessFileCredits(input.finished ?? new Map(), input.key);
   const budget = admissionUnitBudgetMs[input.kind];
   const sessionMs = input.kind === "hosted" ? hostedSessionEstimateMs : 0;
   return matrix.flatMap((cell, index) => {
     const parallel = parallelismOf(input.kind, cell, admissionMachineCpus);
-    const waves = Math.ceil(runsPerFile / parallel);
+    const owedOf = (entry: (typeof input.files)[number]) =>
+      assigned.runsIn(entry.file, index) - credit(entry.file, index).passed;
+    const wavesOf = (batch: ReadonlyArray<(typeof input.files)[number]>) =>
+      Math.ceil(owedOf(batch[0]!) / parallel);
     const fixedMs = runCostMs(input.kind, cell, { totalMs: 0, longestMs: 0 });
     const aloneMs = (entry: (typeof input.files)[number]) =>
       input.measured?.get(runCostKey(input.kind, entry.file, index)) ??
@@ -1252,18 +1308,16 @@ export const harnessCheckUnits = (input: {
     const costOf = (batch: ReadonlyArray<(typeof input.files)[number]>) =>
       fixedMs + batch.reduce((sum, entry) => sum + Math.max(0, aloneMs(entry) - fixedMs), 0);
     const batches: Array<Array<(typeof input.files)[number]>> = [];
-    const open = input.files.filter((entry) => {
-      const earned = credit(entry.file, index);
-      return !earned.failed && earned.passed < runsPerFile;
-    });
-    const remainingOf = (batch: ReadonlyArray<(typeof input.files)[number]>) =>
-      Math.max(...batch.map((entry) => runsPerFile - credit(entry.file, index).passed));
+    const open = files
+      .filter((entry) => !credit(entry.file, index).failed && owedOf(entry) > 0)
+      .toSorted((left, right) => owedOf(right) - owedOf(left));
     for (const entry of open) {
       const last = batches.at(-1);
       if (
         last !== undefined &&
-        waves * costOf(last) <= budget &&
-        waves * costOf([...last, entry]) <= budget
+        owedOf(last[0]!) === owedOf(entry) &&
+        wavesOf(last) * costOf(last) <= budget &&
+        wavesOf(last) * costOf([...last, entry]) <= budget
       )
         last.push(entry);
       else batches.push([entry]);
@@ -1271,24 +1325,38 @@ export const harnessCheckUnits = (input: {
     let part = 0;
     return batches.flatMap((batch) => {
       const costMs = costOf(batch);
-      const longer = longerBudget(budget, waves * costMs);
+      const longer = longerBudget(budget, wavesOf(batch) * costMs);
       const unitBudget = longer.budgetMs ?? budget;
-      const remaining = remainingOf(batch);
+      const remaining = owedOf(batch[0]!);
       const perUnit = Math.min(remaining, Math.max(1, Math.floor(unitBudget / costMs)) * parallel);
-      const files = batch.map((entry) => entry.file);
-      const batchKey = sha256(JSON.stringify({ check: input.key, cell: index, files, remaining }));
-      return Array.from({ length: Math.ceil(remaining / perUnit) }, (_, slice) => {
+      const members = batch.map((entry) => entry.file);
+      const credited = batch.map((entry) => credit(entry.file, index).passed);
+      const slices = Math.ceil(remaining / perUnit);
+      return Array.from({ length: slices }, (_, slice) => {
         const runs = Math.min(perUnit, remaining - slice * perUnit);
+        const sliceKey = sha256(
+          JSON.stringify({
+            check: input.key,
+            cell: index,
+            files: members,
+            credited,
+            remaining,
+            slice,
+            slices,
+            from: slice * perUnit,
+            runs,
+          }),
+        );
         const unit = {
           kind: input.kind,
-          file: files.join(admissionFileSeparator),
+          file: members.join(admissionFileSeparator),
           key: input.key,
           cell: index,
           part,
           runs,
           estimatedMs: sessionMs + Math.ceil(runs / parallel) * costMs,
           ...longer,
-          cacheKey: `${admissionCachePrefix}${input.kind}h-${batchKey.slice(0, 40)}-c${index}-p${slice}`,
+          cacheKey: `${admissionCachePrefix}${input.kind}h-${sliceKey.slice(0, 40)}-c${index}-p${slice}`,
         };
         part += 1;
         return unit;
@@ -1811,7 +1879,7 @@ export const journeyBatchUnits = (input: {
   for (const item of input.items.toSorted((left, right) =>
     left.journey.localeCompare(right.journey),
   )) {
-    const group = journeyPoolOf(journeyOf.get(item.journey)!);
+    const group = `${journeyPoolOf(journeyOf.get(item.journey)!)} ${String(item.runs).padStart(6, "0")}`;
     groups.set(group, [...(groups.get(group) ?? []), item]);
   }
   const batches: Array<ReadonlyArray<JourneyBatchItem>> = [];
@@ -1847,7 +1915,7 @@ export const journeyBatchUnits = (input: {
   }
   return batches.flatMap((members) => {
     const shape = shapeOf(members);
-    const runs = Math.max(...members.map((member) => member.runs));
+    const runs = members[0]!.runs;
     const runMs = runMsOf(members);
     const parallel = unitParallelism(shape, cell, admissionMachineCpus);
     const timing = {
@@ -1857,9 +1925,13 @@ export const journeyBatchUnits = (input: {
       oneAtATime: startsOneAtATime(shape, cell),
     };
     const perUnit = runsThatFit({ ...timing, most: runs, budgetMs: unitBudgetOf(shape) });
-    const unitKey = input.unitKeyOf(members, runs);
-    return Array.from({ length: Math.ceil(runs / perUnit) }, (_, part) => {
+    const batchKey = input.unitKeyOf(members, runs);
+    const parts = Math.ceil(runs / perUnit);
+    return Array.from({ length: parts }, (_, part) => {
       const partRuns = Math.min(perUnit, runs - part * perUnit);
+      const unitKey = sha256(
+        JSON.stringify({ batch: batchKey, part, parts, from: part * perUnit, runs: partRuns }),
+      );
       return {
         ...shape,
         key: unitKey,
@@ -1883,26 +1955,33 @@ export const journeyAdmission = (input: {
   readonly timings: ReadonlyMap<string, number>;
   readonly starts?: ProductStarts;
   readonly runsPerCell?: number;
+  readonly requiredIn?: (subject: JourneySubject, cell: number) => number;
 }) => {
   const records = journeyRecordsOf(input.finished);
-  const required = input.runsPerCell ?? journeyRunsPerCell;
+  const requiredIn = input.requiredIn ?? (() => input.runsPerCell ?? journeyRunsPerCell);
   const states = input.subjects.map((subject) => {
-    const cells = journeyAdmissionMatrix.map((_, cell) => {
+    const cells = journeyAdmissionMatrix.flatMap((_, cell) => {
+      const required = requiredIn(subject, cell);
+      if (required === 0) return [];
       const budget = journeyBudgetOf(
         { file: subject.file, journeys: [{ journey: subject.journey, key: subject.key }] },
         cell,
       );
       const record = records.get(`${subject.key.slice(0, 40)}-c${cell}`);
-      return {
-        cell,
-        remaining: Math.max(0, required - (record?.passed ?? 0)),
-        failed: record?.failed ?? false,
-        unfinishableMs:
-          record?.unfinishableAloneMs !== undefined && record.unfinishableAloneMs >= budget
-            ? record.unfinishableAloneMs
-            : undefined,
-        alone: (record?.unfinishableInBatch ?? false) || record?.unfinishableAloneMs !== undefined,
-      };
+      return [
+        {
+          cell,
+          required,
+          remaining: Math.max(0, required - (record?.passed ?? 0)),
+          failed: record?.failed ?? false,
+          unfinishableMs:
+            record?.unfinishableAloneMs !== undefined && record.unfinishableAloneMs >= budget
+              ? record.unfinishableAloneMs
+              : undefined,
+          alone:
+            (record?.unfinishableInBatch ?? false) || record?.unfinishableAloneMs !== undefined,
+        },
+      ];
     });
     const failed = cells.filter((cell) => cell.failed).map((cell) => `cell ${cell.cell}`);
     const unfinishable = cells.flatMap((cell) =>
@@ -1944,7 +2023,16 @@ export const journeyAdmission = (input: {
       ...(input.starts === undefined ? {} : { starts: input.starts }),
       unitKeyOf: (members, runs) =>
         sha256(
-          JSON.stringify({ cell, runs, members: members.map((member) => member.key).toSorted() }),
+          JSON.stringify({
+            cell,
+            runs,
+            members: members
+              .map(
+                (member) =>
+                  `${member.key} ${records.get(`${member.key.slice(0, 40)}-c${cell}`)?.passed ?? 0}`,
+              )
+              .toSorted(),
+          }),
         ),
     }),
   );
@@ -1963,8 +2051,8 @@ export const journeyAdmission = (input: {
       units: done + (state.state === "pending" ? mine : 0),
       done,
       passes: {
-        earned: state.cells.reduce((sum, cell) => sum + (required - cell.remaining), 0),
-        required: required * state.cells.length,
+        earned: state.cells.reduce((sum, cell) => sum + (cell.required - cell.remaining), 0),
+        required: state.cells.reduce((sum, cell) => sum + cell.required, 0),
       },
       failed: state.failed,
       unfinishable: state.unfinishable,
@@ -1973,6 +2061,14 @@ export const journeyAdmission = (input: {
   });
   return {
     plans,
+    cells: states.flatMap((state) =>
+      state.cells.map((cell) => ({
+        journey: state.subject.journey,
+        cell: cell.cell,
+        remaining: cell.remaining,
+        settled: cell.failed || cell.unfinishableMs !== undefined,
+      })),
+    ),
     groups:
       units.length === 0
         ? []
@@ -1990,11 +2086,6 @@ export const journeyAdmission = (input: {
 export const harnessMemberKey = (checkKey: string, journey: string) =>
   sha256(`harness member\n${checkKey}\n${journey}`);
 
-export const harnessJourneyRunsPerCell = Math.max(
-  1,
-  Math.ceil(harnessCheckRuns.journeys / (declaredJourneys.length * journeyAdmissionMatrix.length)),
-);
-
 export const journeyHarnessCheck = (input: {
   readonly key: string;
   readonly finished: FinishedUnits;
@@ -2002,6 +2093,10 @@ export const journeyHarnessCheck = (input: {
   readonly timings: ReadonlyMap<string, number>;
   readonly starts?: ProductStarts;
 }) => {
+  const assigned = harnessAssignment(
+    "journeys",
+    declaredJourneys.map((journey) => journey.id),
+  );
   const admitted = journeyAdmission({
     subjects: declaredJourneys.map((journey) => ({
       journey: journey.id,
@@ -2012,21 +2107,28 @@ export const journeyHarnessCheck = (input: {
     costs: input.costs,
     timings: input.timings,
     ...(input.starts === undefined ? {} : { starts: input.starts }),
-    runsPerCell: harnessJourneyRunsPerCell,
+    requiredIn: (subject, cell) => assigned.runsIn(subject.journey, cell),
   });
   const plans = admitted.plans;
   const plan: AdmissionFilePlan = {
     kind: "journeys",
     file: harnessCheckLabel("journeys"),
     key: input.key,
-    units: plans.reduce((sum, entry) => sum + entry.units, 0),
-    done: plans.reduce((sum, entry) => sum + entry.done, 0),
+    units: admitted.cells.length,
+    done: admitted.cells.filter((cell) => !cell.settled && cell.remaining === 0).length,
     passes: {
       earned: plans.reduce((sum, entry) => sum + (entry.passes?.earned ?? 0), 0),
       required: plans.reduce((sum, entry) => sum + (entry.passes?.required ?? 0), 0),
     },
+    owed: admitted.cells.flatMap((cell) =>
+      cell.settled || cell.remaining === 0
+        ? []
+        : [{ cell: cell.cell, passes: cell.remaining, member: cell.journey }],
+    ),
     failed: plans.flatMap((entry) => entry.failed.map((cell) => `${entry.journey} ${cell}`)),
-    unfinishable: plans.flatMap((entry) => entry.unfinishable),
+    unfinishable: plans.flatMap((entry) =>
+      entry.unfinishable.map((cell) => ({ ...cell, member: entry.journey! })),
+    ),
     state: plans.some((entry) => entry.state === "failed")
       ? "failed"
       : plans.some((entry) => entry.state === "unfinishable")
@@ -2100,7 +2202,12 @@ export const scheduleAdmission = (
     };
   });
   const pending = remainders
-    .filter((_, index) => plans[index]!.state === "pending")
+    .filter(
+      (_, index) =>
+        plans[index]!.state === "pending" ||
+        (plans[index]!.state === "unfinishable" &&
+          files[index]!.file.startsWith(harnessCheckPrefix)),
+    )
     .map((mine) =>
       mine.flatMap((entry) =>
         !entry.left.failed && entry.left.unit !== undefined ? [entry.left.unit] : [],
@@ -2110,15 +2217,17 @@ export const scheduleAdmission = (
     .flat();
   const awaitable = (unit: AdmissionUnit) =>
     isAwaitable(unit) && unit.budgetMs === undefined && unit.estimatedMs <= unitBudgetOf(unit);
+  const harnessKeys = new Set(
+    files
+      .filter((entry) => entry.file.startsWith(harnessCheckPrefix))
+      .flatMap((entry) => entry.units.map((unit) => unit.cacheKey)),
+  );
+  const ofHarnessCheck = (unit: AdmissionUnit) =>
+    harnessKeys.has(unit.cacheKey.replace(/-k\d+$/u, ""));
   if (sample) {
-    const harnessKeys = new Set(
-      files
-        .filter((entry) => entry.file.startsWith(harnessCheckPrefix))
-        .flatMap((entry) => entry.units.map((unit) => unit.cacheKey)),
-    );
     const chosen = new Map<string, AdmissionUnit>();
     for (const unit of pending) {
-      const slot = `${sampleClassOf(unit, harnessKeys.has(unit.cacheKey.replace(/-k\d+$/u, "")))} ${sampleLoadOf(unit)}`;
+      const slot = `${sampleClassOf(unit, ofHarnessCheck(unit))} ${sampleLoadOf(unit)}`;
       if (!chosen.has(slot)) chosen.set(slot, unit);
     }
     const plannedMemoryOf = (unit: AdmissionUnit) => {
@@ -2134,28 +2243,33 @@ export const scheduleAdmission = (
       .toSorted((left, right) => plannedMemoryOf(right) - plannedMemoryOf(left))[0];
     if (heaviest !== undefined) chosen.set("journeys most memory at once", heaviest);
     const picked = [...new Set(chosen.values())];
+    const now = awaited ? picked.filter(awaitable).slice(0, admissionUnitsNow) : [];
+    const later = picked.filter((unit) => !now.includes(unit)).slice(0, admissionUnitsLater);
     return {
       plans,
-      units: {
-        now: awaited ? picked.filter(awaitable) : [],
-        later: awaited ? picked.filter((unit) => !awaitable(unit)) : picked,
-        deferred: pending.length - picked.length,
-      },
+      units: { now, later, deferred: pending.length - now.length - later.length },
     };
   }
   const fits = pending.filter(awaitable);
   const nowCount = awaited ? Math.min(admissionUnitsNow, Math.max(0, budget)) : 0;
   const now = fits.slice(0, nowCount);
   const rest = pending.filter((unit) => !now.includes(unit));
-  const laterCount = awaited
-    ? Math.min(admissionUnitsLater, Math.max(0, budget - now.length))
-    : Math.max(0, budget);
+  const laterCount = Math.min(
+    admissionUnitsLater,
+    Math.max(0, awaited ? budget - now.length : budget),
+  );
+  const budgeted = rest.slice(0, laterCount);
+  const harness = rest
+    .slice(laterCount)
+    .filter(ofHarnessCheck)
+    .slice(0, Math.max(0, admissionUnitsLater - budgeted.length));
+  const later = [...budgeted, ...harness];
   return {
     plans,
     units: {
       now,
-      later: rest.slice(0, laterCount),
-      deferred: Math.max(0, rest.length - laterCount),
+      later,
+      deferred: rest.length - later.length,
     },
   };
 };

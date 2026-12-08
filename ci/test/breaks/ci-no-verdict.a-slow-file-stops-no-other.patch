@@ -1,0 +1,15 @@
+diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/plan.ts
+index 9f877418be..c3dc17f0be 100644
+--- a/ci/src/implementation/gate/plan.ts
++++ b/ci/src/implementation/gate/plan.ts
+@@ -2204,9 +2204,7 @@ export const scheduleAdmission = (
+   const pending = remainders
+     .filter(
+       (_, index) =>
+-        plans[index]!.state === "pending" ||
+-        (plans[index]!.state === "unfinishable" &&
+-          files[index]!.file.startsWith(harnessCheckPrefix)),
++        plans[index]!.state === "pending",
+     )
+     .map((mine) =>
+       mine.flatMap((entry) =>

@@ -71,7 +71,7 @@ export const renderPlan = (plan: GatePlan) => {
     );
   else if (plan.admissionBudget.units === 0 && units.deferred > 0)
     lines.push(
-      `admission is switched off for this repository by ${plan.admissionBudget.variable}; ${plan.admission.filter((entry) => entry.state === "pending").length} files are waiting, and nothing admitted earlier is lost. The verdict cannot pass until it is switched on.`,
+      `${plan.admissionBudget.variable} is 0, so no new or changed test file or journey is admitted on this push: ${plan.admission.filter((entry) => entry.state === "pending" && !entry.file.startsWith("harness:")).length} are waiting, nothing admitted earlier is lost, and the verdict cannot pass while any of them waits. Harness checks are not held to that budget: the ${units.later.length} units in the backlog are theirs.`,
     );
   else if (units.deferred > 0 || plan.kind === "local")
     lines.push(

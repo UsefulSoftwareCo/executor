@@ -1,12 +1,15 @@
 diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/plan.ts
+index 1e30e27574..8b30e3f73e 100644
 --- a/ci/src/implementation/gate/plan.ts
 +++ b/ci/src/implementation/gate/plan.ts
-@@ -1603,7 +1603,7 @@
+@@ -2002,7 +2002,9 @@ export const journeyAdmission = (input: {
        units: done + (state.state === "pending" ? mine : 0),
        done,
        passes: {
--        earned: state.cells.reduce((sum, cell) => sum + (required - cell.remaining), 0),
-+        earned: state.cells.filter((cell) => cell.remaining === 0).length * required,
-         required: required * state.cells.length,
+-        earned: state.cells.reduce((sum, cell) => sum + (cell.required - cell.remaining), 0),
++        earned: state.cells
++          .filter((cell) => cell.remaining === 0)
++          .reduce((sum, cell) => sum + cell.required, 0),
+         required: state.cells.reduce((sum, cell) => sum + cell.required, 0),
        },
        failed: state.failed,

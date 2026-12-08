@@ -1,4 +1,4 @@
 {
   "fails": "assertion",
-  "why": "If the pooled check ran one run per file and condition regardless of how few files there are, a kind with few files would merge a harness change on far fewer runs than the pooled number."
+  "why": "If a file's runs all went to the one condition its hash picks, a lab change that breaks a file only under the other conditions would never be sampled for that file."
 }

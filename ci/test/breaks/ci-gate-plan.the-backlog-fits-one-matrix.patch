@@ -1,0 +1,18 @@
+diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/plan.ts
+index cf6f24025f..944745f1f3 100644
+--- a/ci/src/implementation/gate/plan.ts
++++ b/ci/src/implementation/gate/plan.ts
+@@ -2230,10 +2230,9 @@ export const scheduleAdmission = (
+   const nowCount = awaited ? Math.min(admissionUnitsNow, Math.max(0, budget)) : 0;
+   const now = fits.slice(0, nowCount);
+   const rest = pending.filter((unit) => !now.includes(unit));
+-  const laterCount = Math.min(
+-    admissionUnitsLater,
+-    Math.max(0, awaited ? budget - now.length : budget),
+-  );
++  const laterCount = awaited
++    ? Math.min(admissionUnitsLater, Math.max(0, budget - now.length))
++    : Math.max(0, budget);
+   const budgeted = rest.slice(0, laterCount);
+   const harness = rest
+     .slice(laterCount)

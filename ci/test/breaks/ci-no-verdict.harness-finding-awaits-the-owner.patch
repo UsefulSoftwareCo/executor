@@ -1,14 +1,13 @@
 diff --git a/ci/src/implementation/gate/commands.ts b/ci/src/implementation/gate/commands.ts
+index d4250f45f0..4e31cd736c 100644
 --- a/ci/src/implementation/gate/commands.ts
 +++ b/ci/src/implementation/gate/commands.ts
-@@ -914,9 +914,7 @@
-       entry.state === "failed" || failedHere.length > 0
-         ? "failed"
-         : unfinishableHere.length > 0
--          ? entry.file.startsWith(harnessCheckPrefix)
--            ? "awaits-owner"
--            : "unfinishable"
-+          ? "unfinishable"
-           : entry.state === "reused"
-             ? "reused"
-             : done >= entry.units
+@@ -1108,7 +1108,7 @@ export const admissionResults = (
+           ? (entry.owed === undefined ? done < entry.units : owedLeft.length > 0)
+             ? "pending"
+             : excused.size > 0
+-              ? "awaits-owner"
++              ? "unfinishable"
+               : entry.state === "reused"
+                 ? "reused"
+                 : "admitted"

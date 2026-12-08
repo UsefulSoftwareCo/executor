@@ -1,0 +1,15 @@
+diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/plan.ts
+index 9f877418be..5b117dd551 100644
+--- a/ci/src/implementation/gate/plan.ts
++++ b/ci/src/implementation/gate/plan.ts
+@@ -1341,10 +1341,6 @@ export const harnessCheckUnits = (input: {
+             files: members,
+             credited,
+             remaining,
+-            slice,
+-            slices,
+-            from: slice * perUnit,
+-            runs,
+           }),
+         );
+         const unit = {

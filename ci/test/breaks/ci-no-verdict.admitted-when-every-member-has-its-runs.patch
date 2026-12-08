@@ -1,0 +1,17 @@
+diff --git a/ci/src/implementation/gate/commands.ts b/ci/src/implementation/gate/commands.ts
+index 2e5fd38c5b..03bda45f32 100644
+--- a/ci/src/implementation/gate/commands.ts
++++ b/ci/src/implementation/gate/commands.ts
+@@ -1029,11 +1029,9 @@ export const admissionResults = (
+             return unit.outcome === "unfinishable"
+               ? sum
+               : (unit.journeys ?? [])
+-                  .filter((run) => owns(run) && run.journey === member && run.failedRuns === 0)
++                  .filter((run) => owns(run) && run.failedRuns === 0)
+                   .reduce((runs, run) => runs + run.runs, sum);
+           if (unit.outcome !== "passed" || unit.failedRuns !== 0) return sum;
+-          if (member !== undefined && !unit.file.split(admissionFileSeparator).includes(member))
+-            return sum;
+           return sum + unit.runs;
+         }, 0);
+     const earnedHere = entry.file.startsWith(harnessCheckPrefix)

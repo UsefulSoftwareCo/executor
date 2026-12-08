@@ -3,7 +3,7 @@ diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/pla
 +++ b/ci/src/implementation/gate/plan.ts
 @@ -1405,7 +1405,7 @@
      const shape = shapeOf(members);
-     const runs = Math.max(...members.map((member) => member.runs));
+     const runs = members[0]!.runs;
      const runMs = runMsOf(members);
 -    const parallel = unitParallelism(shape, cell, admissionMachineCpus);
 +    const parallel = cpuParallelism(shape, cell, admissionMachineCpus);

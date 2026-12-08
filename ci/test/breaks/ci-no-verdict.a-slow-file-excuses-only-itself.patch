@@ -1,0 +1,14 @@
+diff --git a/ci/src/implementation/gate/commands.ts b/ci/src/implementation/gate/commands.ts
+index d4250f45f0..abb11ad491 100644
+--- a/ci/src/implementation/gate/commands.ts
++++ b/ci/src/implementation/gate/commands.ts
+@@ -1105,7 +1105,8 @@ export const admissionResults = (
+       entry.state === "failed" || failedHere.length > 0
+         ? "failed"
+         : harnessCheck
+-          ? (entry.owed === undefined ? done < entry.units : owedLeft.length > 0)
++          ? excused.size === 0 &&
++            (entry.owed === undefined ? done < entry.units : owedLeft.length > 0)
+             ? "pending"
+             : excused.size > 0
+               ? "awaits-owner"

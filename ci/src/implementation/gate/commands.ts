@@ -999,17 +999,43 @@ export const admissionResults = (
     const failedHere = here.filter((unit) =>
       byJourney ? failedRunsOf(unit) > 0 || wholeUnitFailed(unit) : unit.outcome === "failed",
     );
-    const unfinishableHere = [
+    const harnessCheck = entry.file.startsWith(harnessCheckPrefix);
+    const aloneMemberOf = (unit: AdmissionUnitResult) => {
+      if (harnessJourneys)
+        return unit.journeys?.length === 1 && owns(unit.journeys[0]!)
+          ? unit.journeys[0]!.journey
+          : undefined;
+      return unit.file.includes(admissionFileSeparator) ? undefined : unit.file;
+    };
+    const unfinishableHere: ReadonlyArray<{
+      readonly cell: number;
+      readonly runningMs: number;
+      readonly member?: string;
+    }> = [
       ...entry.unfinishable,
-      ...here
-        .filter(
-          (unit) => unit.outcome === "unfinishable" && (!byJourney || unit.journeys?.length === 1),
-        )
-        .map((unit) => ({ cell: unit.cell, runningMs: unit.runningMs ?? 0 })),
+      ...here.flatMap((unit) => {
+        if (unit.outcome !== "unfinishable") return [];
+        if (harnessCheck) {
+          const member = aloneMemberOf(unit);
+          return member === undefined
+            ? []
+            : [{ cell: unit.cell, runningMs: unit.runningMs ?? 0, member }];
+        }
+        return !byJourney || unit.journeys?.length === 1
+          ? [{ cell: unit.cell, runningMs: unit.runningMs ?? 0 }]
+          : [];
+      }),
     ];
-    const slowFiles = [
-      ...new Set(here.filter((unit) => unit.outcome === "unfinishable").map((unit) => unit.file)),
-    ];
+    const excused = new Set(
+      unfinishableHere.flatMap((unit) => (unit.member === undefined ? [] : [unit.member])),
+    );
+    const slowFiles = harnessCheck
+      ? [...excused]
+      : [
+          ...new Set(
+            here.filter((unit) => unit.outcome === "unfinishable").map((unit) => unit.file),
+          ),
+        ];
     const later = plan.admissionUnits.later.filter(
       (unit) => unit.key === entry.key || memberOf(unit) !== undefined,
     ).length;
@@ -1021,18 +1047,39 @@ export const admissionResults = (
     const finishedHere = here.filter(
       (unit) => unit.runs >= unit.plannedRuns && failedRunsOf(unit) === 0,
     );
-    const earnedHere = here.reduce(
-      (sum, unit) =>
-        sum +
-        (byJourney || harnessJourneys
-          ? (unit.journeys ?? [])
-              .filter(owns)
-              .reduce((runs, member) => runs + (member.failedRuns === 0 ? member.runs : 0), 0)
-          : unit.outcome === "passed" || (unit.outcome === "unfinishable" && unit.failedRuns === 0)
-            ? unit.runs
-            : 0),
-      0,
-    );
+    const passingRuns = (cell: number, member: string | undefined) =>
+      here
+        .filter((unit) => unit.cell === cell)
+        .reduce((sum, unit) => {
+          if (harnessJourneys)
+            return unit.outcome === "unfinishable"
+              ? sum
+              : (unit.journeys ?? [])
+                  .filter((run) => owns(run) && run.journey === member && run.failedRuns === 0)
+                  .reduce((runs, run) => runs + run.runs, sum);
+          if (unit.outcome !== "passed" || unit.failedRuns !== 0) return sum;
+          if (member !== undefined && !unit.file.split(admissionFileSeparator).includes(member))
+            return sum;
+          return sum + unit.runs;
+        }, 0);
+    const earnedHere = entry.file.startsWith(harnessCheckPrefix)
+      ? (entry.owed ?? []).reduce(
+          (sum, owed) => sum + Math.min(owed.passes, passingRuns(owed.cell, owed.member)),
+          0,
+        )
+      : here.reduce(
+          (sum, unit) =>
+            sum +
+            (byJourney
+              ? (unit.journeys ?? [])
+                  .filter(owns)
+                  .reduce((runs, member) => runs + (member.failedRuns === 0 ? member.runs : 0), 0)
+              : unit.outcome === "passed" ||
+                  (unit.outcome === "unfinishable" && unit.failedRuns === 0)
+                ? unit.runs
+                : 0),
+          0,
+        );
     const passes =
       entry.passes === undefined
         ? undefined
@@ -1040,36 +1087,42 @@ export const admissionResults = (
             earned: Math.min(entry.passes.required, entry.passes.earned + earnedHere),
             required: entry.passes.required,
           };
-    const passingRuns = (cell: number) =>
-      here
-        .filter((unit) => unit.cell === cell && unit.outcome === "passed" && unit.failedRuns === 0)
-        .reduce((sum, unit) => sum + unit.runs, 0);
     const done = Math.min(
       entry.units,
       entry.done +
-        (entry.owed?.filter((owed) => passingRuns(owed.cell) >= owed.passes).length ?? 0) +
+        (entry.owed?.filter((owed) => passingRuns(owed.cell, owed.member) >= owed.passes).length ??
+          0) +
         new Set(
-          (entry.owed === undefined ? finishedHere : []).flatMap((unit) =>
-            harnessJourneys
-              ? (unit.journeys ?? []).filter(owns).map((member) => `${unit.cell}-${member.journey}`)
-              : entry.file.startsWith(harnessCheckPrefix)
-                ? unit.file.split(admissionFileSeparator).map((file) => `${unit.cell}-${file}`)
-                : [`${unit.cell}-${unit.part}`],
-          ),
+          (entry.owed === undefined ? finishedHere : []).map((unit) => `${unit.cell}-${unit.part}`),
         ).size,
+    );
+    const owedLeft = (entry.owed ?? []).filter(
+      (owed) =>
+        (owed.member === undefined || !excused.has(owed.member)) &&
+        passingRuns(owed.cell, owed.member) < owed.passes,
     );
     const state: AdmissionResult["state"] =
       entry.state === "failed" || failedHere.length > 0
         ? "failed"
-        : unfinishableHere.length > 0
-          ? entry.file.startsWith(harnessCheckPrefix)
-            ? "awaits-owner"
-            : "unfinishable"
-          : entry.state === "reused"
-            ? "reused"
-            : done >= entry.units
-              ? "admitted"
-              : "pending";
+        : harnessCheck
+          ? (entry.owed === undefined ? done < entry.units : owedLeft.length > 0)
+            ? "pending"
+            : excused.size > 0
+              ? "awaits-owner"
+              : entry.state === "reused"
+                ? "reused"
+                : "admitted"
+          : unfinishableHere.length > 0
+            ? "unfinishable"
+            : entry.state === "reused"
+              ? "reused"
+              : done >= entry.units
+                ? "admitted"
+                : "pending";
+    const finding =
+      excused.size === 0
+        ? undefined
+        : `${slowFiles.join(", ")} cannot finish one run alone in ${[...new Set(unfinishableHere.filter((unit) => unit.member !== undefined).map((unit) => `cell ${unit.cell}`))].join(", ")}: still going after ${(Math.min(...unfinishableHere.filter((unit) => unit.member !== undefined).map((unit) => unit.runningMs)) / 1000).toFixed(0)} s, the largest budget a unit gets. This is a finding about ${excused.size === 1 ? "that test" : "those tests"}, too slow under starvation, not about this change: the change touched the ${entry.kind} harness, not ${excused.size === 1 ? "this test" : "these tests"}, so ${excused.size === 1 ? "it does" : "they do"} not fail the pull request and ${excused.size === 1 ? "waits" : "wait"} for ${excused.size === 1 ? "the test's owner" : "their owners"}. Reproduce: ${admissionUnitCommand({ kind: entry.kind, file: harnessJourneys ? journeyFileOf(slowFiles[0]!) : slowFiles[0]!, cell: unfinishableHere.find((unit) => unit.member === slowFiles[0])!.cell, runs: 1, ...(harnessJourneys ? { journey: slowFiles[0]! } : {}) })} (${reproduceWhere})`;
     const everyRunFailed =
       failedHere.length > 0 &&
       failedHere.every((unit) => failedRunsOf(unit) === unit.runs) &&
@@ -1113,13 +1166,13 @@ export const admissionResults = (
               )
               .join(", ")}); the same inputs give the same result, so it is not run again`
           : state === "awaits-owner"
-            ? `${slowFiles.length === 0 ? "one of its files" : slowFiles.join(", ")} cannot finish one run alone in ${[...new Set(unfinishableHere.map((unit) => `cell ${unit.cell}`))].join(", ")}: still going after ${(Math.min(...unfinishableHere.map((unit) => unit.runningMs)) / 1000).toFixed(0)} s, the largest budget a unit gets. This is a finding about that test, too slow under starvation, not about this change: the change touched the ${entry.kind} harness, not this test, so it does not fail the pull request and waits for the test's owner. Reproduce: ${admissionUnitCommand({ kind: entry.kind, file: slowFiles[0] ?? entry.file, cell: unfinishableHere[0]!.cell, runs: 1 })} (${reproduceWhere})`
+            ? finding
             : state === "unfinishable"
               ? `cannot be admitted here: in ${[...new Set(unfinishableHere.map((unit) => unit.cell))].map((cell) => `cell ${cell} (${describeCell(cellOfSlot(entry.kind === "journeys" ? journeyAdmissionMatrix : admissionMatrix(admissionMachineCpus), cell)!)})`).join(", ")}, no run finished inside the unit's ${(entry.kind === "journeys" ? journeyBudgetOf({ file: entry.file, ...(entry.journey === undefined ? {} : { journeys: [{ journey: entry.journey, key: entry.key }] }) }, unfinishableHere[0]!.cell) : unitBudgetOf({ kind: entry.kind, file: entry.file })) / 1000} s budget (runs were still going ${(Math.min(...unfinishableHere.map((unit) => unit.runningMs)) / 1000).toFixed(1)} s after they started). This is not a flaky test and it is not waiting: ${entry.journey === undefined ? "the file" : `the journey ${entry.journey}, run alone,`} needs a run that fits the budget under that condition. Reproduce: ${admissionUnitCommand({ kind: entry.kind, file: entry.file, cell: unfinishableHere[0]!.cell, runs: 1, ...(entry.journey === undefined ? {} : { journey: entry.journey }) })} (${reproduceWhere})`
               : state === "pending"
-                ? plan.admissionBudget.units === 0
-                  ? `admission is switched off for this repository by ${plan.admissionBudget.variable}; ${plan.admission.filter((candidate) => candidate.state === "pending").length} files are waiting, and nothing admitted earlier is lost`
-                  : `${passes === undefined ? "" : `${passes.earned} of ${passes.required} passes earned; `}${silent > 0 ? `${silent} unit${silent === 1 ? "" : "s"} this verdict waited for returned no result: the job ended before it recorded one (see the run's admission jobs), so nothing about ${silent === 1 ? "it" : "them"} is judged, neither a pass nor a failure, and ${silent === 1 ? "it runs" : "they run"} again on the next push or "re-run all jobs"; ` : ""}${entry.units - done} of ${entry.units} units still to finish${later > 0 ? `; ${later} run in this run's backlog and keep their results, so the next push or "re-run all jobs" sees them` : '; they run on the next push or on "re-run all jobs"'}${plan.admissionUnits.deferred > 0 ? `; this push scheduled ${plan.admissionUnits.now.length + plan.admissionUnits.later.length} units, the budget ${plan.admissionBudget.set ? `${plan.admissionBudget.variable} sets` : "the gate gives when that variable is unset"} (${plan.admissionBudget.units}), and ${plan.admissionUnits.deferred} more wait for later pushes` : ""}`
+                ? plan.admissionBudget.units === 0 && !harnessCheck
+                  ? `${plan.admissionBudget.variable} is 0, so no new or changed test file or journey is admitted on this push: ${plan.admission.filter((candidate) => candidate.state === "pending" && !candidate.file.startsWith(harnessCheckPrefix)).length} are waiting, and nothing admitted earlier is lost; harness checks are not held to that budget and still fill the backlog`
+                  : `${finding === undefined ? "" : `${finding}; the check still waits for every other ${harnessJourneys ? "journey" : "file"} to have its owed passes: `}${passes === undefined ? "" : `${passes.earned} of ${passes.required} passes earned; `}${silent > 0 ? `${silent} unit${silent === 1 ? "" : "s"} this verdict waited for returned no result: the job ended before it recorded one (see the run's admission jobs), so nothing about ${silent === 1 ? "it" : "them"} is judged, neither a pass nor a failure, and ${silent === 1 ? "it runs" : "they run"} again on the next push or "re-run all jobs"; ` : ""}${entry.units - done} of ${entry.units} units still to finish${later > 0 ? `; ${later} run in this run's backlog and keep their results, so the next push or "re-run all jobs" sees them` : '; they run on the next push or on "re-run all jobs"'}${plan.admissionUnits.deferred > 0 ? `; this push scheduled ${plan.admissionUnits.now.length + plan.admissionUnits.later.length} units, the budget ${plan.admissionBudget.set ? `${plan.admissionBudget.variable} sets` : "the gate gives when that variable is unset"} (${plan.admissionBudget.units}), and ${plan.admissionUnits.deferred} more wait for later pushes` : ""}`
                 : undefined;
     return {
       kind: entry.kind,
