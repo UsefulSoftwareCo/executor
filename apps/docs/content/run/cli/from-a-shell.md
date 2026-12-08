@@ -74,7 +74,9 @@ Tool and app-management operations select a host in this order:
 
 `executor whoami` and `executor logout` require a target from the first three options. Both login commands use the host flag or `EXECUTOR_HOST`, then default to Cloud.
 
-The CLI tries your operating system's credential store first: tool sign-ins use service `Executor Tools`, app sign-ins use `Executor Registry`, and host mappings use `Executor Registry Git`. If writing to the OS credential store fails (even when an OS store exists), the CLI can save the session under `~/.local/state/executor/auth`. New session files request POSIX mode `0600` and the fallback directory requests `0700`. The CLI attempts to refresh saved sessions when it uses them within 60 seconds of expiry.
+The CLI tries your operating system's credential store first: tool sign-ins use service `Executor Tools`, app sign-ins use `Executor Registry`, and host mappings use `Executor Registry Git`. On Linux that store is a Secret Service such as GNOME Keyring or KWallet. If there is no OS credential store, or writing to it fails, the CLI saves the session under `~/.local/state/executor/auth` instead. When both hold a session, the CLI uses the one saved last. New session files request POSIX mode `0600` and the fallback directory requests `0700`. Earlier CLI releases could keep a Linux sign-in in the kernel keyring; this CLI does not read it, so run `executor login` once after upgrading.
+
+The CLI renews a saved session when it uses it within 60 seconds of expiry. If the host refuses the renewal, the command says to run `executor login`. If the host can't be reached or fails, the command reports the host's failure and keeps the sign-in, so a later command can renew it.
 
 Tool and app commands resolve their hosted credentials separately. To run hosted app commands with a personal access token, set `EXECUTOR_ACCESS_TOKEN` and pass `--organization`. In CI, set `EXECUTOR_HOST` or pass `--host` to select the server explicitly. See [Deploy from CI](/docs/api-keys#deploy-from-ci).
 

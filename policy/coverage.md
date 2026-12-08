@@ -10,7 +10,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | --------------- | --------- | ---- | ------------ | --------- | ------- |
 | `local`         | 19        | 1    | 12           | 0         | 6       |
 | `install`       | 15        | 0    | 2            | 0         | 13      |
-| `sign-in`       | 20        | 0    | 18           | 0         | 2       |
+| `sign-in`       | 23        | 0    | 18           | 0         | 5       |
 | `organizations` | 30        | 0    | 21           | 0         | 9       |
 | `profile`       | 21        | 0    | 14           | 0         | 7       |
 | `billing`       | 5         | 0    | 2            | 0         | 3       |
@@ -24,7 +24,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `connections`   | 21        | 0    | 16           | 0         | 5       |
 | `activity`      | 8         | 0    | 7            | 0         | 1       |
 | `desktop`       | 33        | 0    | 0            | 0         | 33      |
-| all             | 358       | 8    | 240          | 0         | 110     |
+| all             | 361       | 8    | 240          | 0         | 113     |
 
 ## Entrypoints
 
@@ -214,6 +214,9 @@ The only tests that reach code without a public surface. Each states a rule over
 - `docs-surface-lists-generated-pages-from-their-manifest` in `ci/test/surface-sites.test.ts`: The docs surface lists every page apps/docs/reference/pages.json names exactly once, as generated, beside the content pages and public files, and gives the same listing whether or not a build has left copies of those pages in content/. No surface shows it: The listing is an input of the surface snapshot itself. The docs build writes those pages into content/ without tracking them, so a listing read from the disk alone would differ between a clean checkout and one that has built the docs, and no journey reads the snapshot.
 - `cache-prefetch-session-linearizable` in `packages/sdk/test/cache-prefetch.test.ts`: A cache prefetch session serves matching multi-key reads and fresh non-refresh acquires from its prefetched snapshot, invalidates keys on misses, expiry or refresh, clears the snapshot on any mutating cache command, ignores snapshots from another namespace, and emits one bounded ordered hint only when observed keys differ from the prefetched set. No surface shows it: Cache prefetching is an internal host optimization invisible on product surfaces when correct; stale-read invalidation and hint bounding across arbitrary command sequences can only be asserted directly on the prefetch session.
 - `mcp-media-content-copy-on-write` in `packages/mcp/test/media-content.test.ts`: executionResultContent returns the original object untouched without cloning when no media block is present, lifts and deduplicates valid media blocks without mutating the input, and preserves own `__proto__` properties safely. No surface shows it: Referential identity when no media is present and own `__proto__` descriptor preservation are internal allocation and safety invariants of the MCP result formatter not observable through HTTP JSON responses.
+- `apps-host-calls-through-host-fetch` in `packages/apps-host/test/host-fetch.test.ts`: Every request the control plane sends into an app (a tool call, a listing) goes through the app host's fetch it was given, never through a fetch client the surrounding runtime built before, whatever the method and path. No surface shows it: The reuse happens only in a runtime that already built Effect's fetch client for something else (Cloud's telemetry, billing and analytics); the hosted surface's server builds none, so its tool calls pass either way.
+- `openapi-json-text-ascii-and-same-value` in `packages/apps/test/document-text.test.ts`: A document collected from its decoded chunks, however its bytes were split, is JSON exactly when its own text starts with `{` after whitespace; a JSON document whose non-ASCII characters are few enough that escaping them shrinks its text below two bytes per character is collected as ASCII text that parses to exactly the value its own text parses to, and any other document is collected unchanged. No surface shows it: A surface sees only the tools compiled from the parsed document, which are the same whether its text was held at one byte per character or two; the difference is the app's memory while it lists its tools, which no surface measures.
+- `openapi-json-text-invalid-stays-invalid` in `packages/apps/test/document-text.test.ts`: A JSON document whose text has a non-ASCII character right after an escaping backslash is rejected, so escaping never turns invalid JSON into JSON that parses. No surface shows it: A surface sees an invalid document fail to load either way; only the collected text shows whether escaping turned it into JSON that parses to something the document does not say.
 
 ## Checks
 
@@ -352,6 +355,9 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `sign-in.cli-sign-in/apps-command-no-sign-in-host` (refuses; cli): journey `cli-sign-in.apps-no-sign-in-host (cli)`
 - `sign-in.cli-sign-in/whoami` (works; cli): journey `cli-sign-in.approved-cloud (cli)`, `cli-sign-in.approved-self-host (cli)`, `cli-sign-in.whoami (cli)`
 - `sign-in.cli-sign-in/logout` (works; cli): journey `cli-sign-in.logout-cloud (cli)`, `cli-sign-in.logout-self-host (cli)`
+- `sign-in.cli-sign-in/stays-signed-in` (works; cli): neither
+- `sign-in.cli-sign-in/renewal-refused` (refuses; cli): neither
+- `sign-in.cli-sign-in/renewal-host-failed` (fails; cli): neither
 - `sign-in.cli-sign-in/api-context` (works; cloud-api, self-host-api): journey `api-runtime.context-cloud (cloud-api)`, `api-runtime.context-self-host (self-host-api)`
 - `sign-in.first-run-setup/create-administrator` (works; self-host-web): journey `first-run-setup.create (self-host-web)`
 - `sign-in.first-run-setup/setup-only-once` (refuses; self-host-web): journey `first-run-setup.only-once (self-host-web)`

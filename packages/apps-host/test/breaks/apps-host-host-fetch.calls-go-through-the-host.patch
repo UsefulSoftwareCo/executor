@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/node/host-fetch.ts b/packages/apps-host/src/node/host-fetch.ts
+--- a/packages/apps-host/src/node/host-fetch.ts
++++ b/packages/apps-host/src/node/host-fetch.ts
+@@ -11,6 +11,6 @@
+  * copy and ignores `send`, so `Layer.fresh` builds this one with `send` every time.
+  */
+ export const throughHost = (send: typeof globalThis.fetch) =>
+-  Layer.fresh(FetchHttpClient.layer).pipe(
++  FetchHttpClient.layer.pipe(
+     Layer.provide(Layer.succeed(FetchHttpClient.Fetch, send)),
+   );

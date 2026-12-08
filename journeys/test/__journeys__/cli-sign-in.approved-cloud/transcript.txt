@@ -7,6 +7,7 @@ stderr:
   and check that it shows the code <user-code>
   
   Waiting for approval...
+  No system credential store is available, so the session is saved in <journey>/home/.local/state/executor/auth/<id:1>.json, readable only by you.
 exit 0
 
 $ executor whoami
@@ -29,7 +30,7 @@ exit 0
 $ executor apps framework
 stdout:
   {
-    "version": "0.0.1-beta.150"
+    "version": "0.0.1-beta.151"
   }
 exit 0
 

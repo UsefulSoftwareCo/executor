@@ -256,9 +256,11 @@ const relayRefusal = (failure: unknown) => {
     return "Executor refused this CLI's sign-in. Run `executor login` in a terminal, then restart this MCP server.";
   if (Schema.is(AppClientError)(failure)) return "Executor refused this request (HTTP 403).";
   if (Schema.is(HostRequestFailed)(failure))
-    return failure.status === undefined
+    return failure.reason === "network"
       ? "Executor did not answer. Check that it is running and reachable, then retry."
-      : `Executor answered HTTP ${failure.status}.`;
+      : failure.reason === "response"
+        ? "Executor's answer could not be read; this CLI and Executor may be different releases."
+        : `Executor answered HTTP ${failure.status ?? "error"}.`;
   return "Executor did not answer this request.";
 };
 

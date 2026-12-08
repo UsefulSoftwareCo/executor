@@ -2,14 +2,14 @@
   authorization: Bearer <this organization's token>
 ← 200
   {
-    "version": "0.0.1-beta.150"
+    "version": "0.0.1-beta.151"
   }
 
 → GET /api/organizations/<organization>/framework/release
   authorization: Bearer <this organization's token>
 ← 200
   {
-    "version": "0.0.1-beta.150"
+    "version": "0.0.1-beta.151"
   }
 
 → POST /api/organizations/<organization>/apps
@@ -23,7 +23,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.150\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.151\"\n  }\n}\n"
       }
     ]
   }
@@ -60,7 +60,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.150\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.151\"\n  }\n}\n"
       }
     ],
     "namespace": "<team-slug>.executor.community",
@@ -133,7 +133,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.150\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.151\"\n  }\n}\n"
       }
     ],
     "namespace": "<team-slug>.executor.community",
@@ -155,7 +155,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.150\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.151\"\n  }\n}\n"
       }
     ]
   }
@@ -228,7 +228,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.150\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.151\"\n  }\n}\n"
       }
     ]
   }

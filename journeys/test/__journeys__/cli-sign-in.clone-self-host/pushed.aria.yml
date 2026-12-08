@@ -32,62 +32,62 @@
     - text: Apps
   - heading "Greeter overview" [level=1]:
     - link "Greeter overview":
-      - /url: /org/executor/apps/<id:1>
+      - /url: /org/executor/apps/<id:2>
       - text: Greeter
   - button "Publish" [disabled]
   - navigation "App navigation":
     - link "Overview":
-      - /url: /org/executor/apps/<id:1>?view=overview
+      - /url: /org/executor/apps/<id:2>?view=overview
     - link "Accounts":
-      - /url: /org/executor/apps/<id:1>?view=accounts
+      - /url: /org/executor/apps/<id:2>?view=accounts
     - link "Tools":
-      - /url: /org/executor/apps/<id:1>?view=tools
+      - /url: /org/executor/apps/<id:2>?view=tools
     - link "Skills":
-      - /url: /org/executor/apps/<id:1>?view=skills
+      - /url: /org/executor/apps/<id:2>?view=skills
     - link "Workflows":
-      - /url: /org/executor/apps/<id:1>?view=workflows
+      - /url: /org/executor/apps/<id:2>?view=workflows
     - link "Schedules":
-      - /url: /org/executor/apps/<id:1>?view=schedules
+      - /url: /org/executor/apps/<id:2>?view=schedules
     - link "Webhooks":
-      - /url: /org/executor/apps/<id:1>?view=webhooks
+      - /url: /org/executor/apps/<id:2>?view=webhooks
     - link "Source":
-      - /url: /org/executor/apps/<id:1>?view=source
+      - /url: /org/executor/apps/<id:2>?view=source
     - link "Versions":
-      - /url: /org/executor/apps/<id:1>?view=versions
+      - /url: /org/executor/apps/<id:2>?view=versions
     - link "Settings":
-      - /url: /org/executor/apps/<id:1>?view=settings
+      - /url: /org/executor/apps/<id:2>?view=settings
   - text: main
-  - code: <id:5>
+  - code: <id:6>
   - heading "Working source" [level=2]
   - 'link "History: 3 recent commits"':
-    - /url: /org/executor/apps/<id:1>?view=history
+    - /url: /org/executor/apps/<id:2>?view=history
     - text: 3 recent commits
   - status:
     - text: Live
-    - code: <id:6>
+    - code: <id:7>
     - text: · 2 newer commits not deployed
   - button "Clone"
   - button "Deploy latest"
   - region "Source history":
     - heading "History" [level=2]
     - link "Back to files":
-      - /url: /org/executor/apps/<id:1>?view=source
+      - /url: /org/executor/apps/<id:2>?view=source
     - list:
       - listitem:
         - paragraph: Greet in Spanish
         - paragraph:
           - text: Lab Person ·
           - time: <time>
-        - code: <id:5>
+        - code: <id:6>
       - listitem:
         - paragraph: Greet in French
         - paragraph:
           - text: Executor ·
           - time: <time>
-        - code: <id:7>
+        - code: <id:8>
       - listitem:
         - paragraph: Create app
         - paragraph:
           - text: Executor ·
           - time: <time>
-        - code: <id:6>
+        - code: <id:7>

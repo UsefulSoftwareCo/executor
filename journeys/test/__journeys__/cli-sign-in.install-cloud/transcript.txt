@@ -7,13 +7,14 @@ stderr:
   and check that it shows the code <user-code>
   
   Waiting for approval...
+  No system credential store is available, so the session is saved in <journey>/home/.local/state/executor/auth/<id:1>.json, readable only by you.
 exit 0
 
-$ executor apps history --app <id:1>
+$ executor apps history --app <id:2>
 stdout:
   [
     {
-      "commit": "<id:2>",
+      "commit": "<id:3>",
       "author": "Executor",
       "message": "Create app",
       "timestamp": "<time>"
@@ -21,31 +22,31 @@ stdout:
   ]
 exit 0
 
-$ executor apps publish --app <id:1> --commit <id:2>
+$ executor apps publish --app <id:2> --commit <id:3>
 stdout:
   {
     "name": "@<team-slug>.executor.community/greeter",
-    "commit": "<id:2>",
+    "commit": "<id:3>",
     "description": "",
     "publishedAt": "<time>"
   }
 exit 0
 
-$ executor apps install --package @<team-slug>.executor.community/greeter --commit <id:2> --name "Greeter copy"
+$ executor apps install --package @<team-slug>.executor.community/greeter --commit <id:3> --name "Greeter copy"
 stdout:
   {
-    "id": "<id:3>",
+    "id": "<id:4>",
     "slug": "greeter-copy",
-    "code": "<id:4>",
+    "code": "<id:5>",
     "repository": null,
     "owner": "organization:<organization>",
     "name": "Greeter copy",
-    "activeVersion": "<id:5>",
-    "activeDeployment": "<id:5>",
+    "activeVersion": "<id:6>",
+    "activeDeployment": "<id:6>",
     "copiedFrom": {
-      "reference": "http://<loopback>/api/registry/source?name=%40<team-slug>.executor.community%2Fgreeter&commit=<id:2>",
+      "reference": "http://<loopback>/api/registry/source?name=%40<team-slug>.executor.community%2Fgreeter&commit=<id:3>",
       "name": "@<team-slug>.executor.community/greeter",
-      "commit": "<id:2>"
+      "commit": "<id:3>"
     },
     "requirements": {
       "capabilities": {
@@ -61,17 +62,17 @@ stdout:
   }
 exit 0
 
-$ executor apps history --app <id:1>
+$ executor apps history --app <id:2>
 stdout:
   [
     {
-      "commit": "<id:6>",
+      "commit": "<id:7>",
       "author": "Executor",
       "message": "Greet in French",
       "timestamp": "<time>"
     },
     {
-      "commit": "<id:2>",
+      "commit": "<id:3>",
       "author": "Executor",
       "message": "Create app",
       "timestamp": "<time>"
@@ -79,22 +80,22 @@ stdout:
   ]
 exit 0
 
-$ executor apps publish --app <id:1> --commit <id:6>
+$ executor apps publish --app <id:2> --commit <id:7>
 stdout:
   {
     "name": "@<team-slug>.executor.community/greeter",
-    "commit": "<id:6>",
+    "commit": "<id:7>",
     "description": "",
     "publishedAt": "<time>"
   }
 exit 0
 
-$ executor apps source --app <id:3>
+$ executor apps source --app <id:4>
 stdout:
   {
     "revision": {
-      "code": "<id:4>",
-      "commit": "<id:7>"
+      "code": "<id:5>",
+      "commit": "<id:8>"
     },
     "files": [
       {
@@ -103,7 +104,7 @@ stdout:
       },
       {
         "path": "package.json",
-        "content": "{\"name\":\"@<team-slug>.executor.community/greeter\",\"type\":\"module\",\"dependencies\":{\"apps\":\"0.0.1-beta.150\"}}"
+        "content": "{\"name\":\"@<team-slug>.executor.community/greeter\",\"type\":\"module\",\"dependencies\":{\"apps\":\"0.0.1-beta.151\"}}"
       }
     ],
     "namespace": "<team-slug>.executor.community",
@@ -122,11 +123,11 @@ stdout:
   }
 exit 0
 
-$ executor apps history --app <id:3>
+$ executor apps history --app <id:4>
 stdout:
   [
     {
-      "commit": "<id:7>",
+      "commit": "<id:8>",
       "author": "Executor",
       "message": "Create app",
       "timestamp": "<time>"
