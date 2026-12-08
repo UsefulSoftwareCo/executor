@@ -1714,6 +1714,13 @@ export const invariants = {
       "Referential identity when no media is present and own `__proto__` descriptor preservation are internal allocation and safety invariants of the MCP result formatter not observable through HTTP JSON responses.",
     imports: ["../src/contracts/media.ts"],
   },
+  "apps-host-calls-through-host-fetch": {
+    file: "packages/apps-host/test/host-fetch.test.ts",
+    rule: "Every request the control plane sends into an app (a tool call, a listing) goes through the app host's fetch it was given, never through a fetch client the surrounding runtime built before, whatever the method and path.",
+    whyNoSurface:
+      "The reuse happens only in a runtime that already built Effect's fetch client for something else (Cloud's telemetry, billing and analytics); the hosted surface's server builds none, so its tool calls pass either way.",
+    imports: ["../src/node/host-fetch.ts"],
+  },
   "openapi-json-text-ascii-and-same-value": {
     file: "packages/apps/test/document-text.test.ts",
     rule: "A document collected from its decoded chunks, however its bytes were split, is JSON exactly when its own text starts with `{` after whitespace; a JSON document whose non-ASCII characters are few enough that escaping them shrinks its text below two bytes per character is collected as ASCII text that parses to exactly the value its own text parses to, and any other document is collected unchanged.",
