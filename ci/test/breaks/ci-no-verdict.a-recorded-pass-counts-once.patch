@@ -1,0 +1,22 @@
+diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/plan.ts
+index 9f877418be..f7d999bafd 100644
+--- a/ci/src/implementation/gate/plan.ts
++++ b/ci/src/implementation/gate/plan.ts
+@@ -1339,7 +1339,6 @@ export const harnessCheckUnits = (input: {
+             check: input.key,
+             cell: index,
+             files: members,
+-            credited,
+             remaining,
+             slice,
+             slices,
+@@ -2028,8 +2027,7 @@ export const journeyAdmission = (input: {
+             runs,
+             members: members
+               .map(
+-                (member) =>
+-                  `${member.key} ${records.get(`${member.key.slice(0, 40)}-c${cell}`)?.passed ?? 0}`,
++                (member) => member.key,
+               )
+               .toSorted(),
+           }),

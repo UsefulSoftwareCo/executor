@@ -37,7 +37,8 @@ import {
   isNewFormat,
 } from "@executor-js/sdk";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
-import { lazy, Suspense, useState, type ReactNode } from "react";
+import { lazy, useState, type ReactNode } from "react";
+import { SplitViewBoundary } from "@executor-js/dashboard-start/split-views";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@executor-js/ui/components/button";
@@ -505,7 +506,7 @@ export function AppDetailPage({
       {needsSetup !== null && (
         <AppSetupNotice message={needsSetup.message} settings={needsSetup.settings} />
       )}
-      <Suspense fallback={<TabLoading>{pending}</TabLoading>}>
+      <SplitViewBoundary view={selectedView} fallback={<TabLoading>{pending}</TabLoading>}>
         {appWideViews.has(selectedView) || !canUse ? (
           <QueryResult
             result={allResults({ access: authority.result, current: query.result })}
@@ -708,12 +709,12 @@ export function AppDetailPage({
                         {...(nextFormat ? { workflowsView: "runs" as const } : {})}
                         workflows={
                           nextFormat ? (
-                            <Suspense fallback={<WorkflowRunsLoading />}>
+                            <SplitViewBoundary view="runs" fallback={<WorkflowRunsLoading />}>
                               <AppRunsPreview
                                 runs={hostedRunsAtom({ organization, app: current.id })}
                                 Failure={RecordsFailure}
                               />
-                            </Suspense>
+                            </SplitViewBoundary>
                           ) : (
                             <AppWorkflowPreview
                               empty={previewEmpty}
@@ -804,7 +805,7 @@ export function AppDetailPage({
             }}
           </QueryResult>
         )}
-      </Suspense>
+      </SplitViewBoundary>
     </AppDetailLayout>
   );
 }

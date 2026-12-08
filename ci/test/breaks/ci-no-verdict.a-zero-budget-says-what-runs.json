@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A plan that says admission is switched off while its harness checks fill the backlog tells the reader nothing runs when it does."
+}

@@ -3,6 +3,7 @@ import { property, tests } from "@executor-js/lab";
 import { Effect, FileSystem, Option, Path, Schema } from "effect";
 import type {
   AdmissionUnit,
+  AdmissionUnitResult,
   GatePlan,
   GateReport,
   JourneySideRun,
@@ -14,8 +15,15 @@ import {
   recordBacklogUnits,
 } from "../src/implementation/gate/commands.ts";
 import {
+  admissionFileSeparator,
+  admissionUnitBudgetMs,
+  journeyFileOf,
+} from "../src/contracts/gate-paths.ts";
+import { journeys as declaredJourneys } from "../../journeys/src/journeys/index.ts";
+import {
   fileAdmissionPlan,
   fileHarnessPlan,
+  harnessCheckLabel,
   fileRunsPerCell,
   finishedUnitKey,
   finishedUnitsOf,
@@ -24,12 +32,13 @@ import {
   harnessMemberKey,
   journeyAdmission,
   journeyRecordKey,
-  harnessRunsPerFile,
+  harnessAssignment,
   journeyCostKey,
   journeyHarnessCheck,
   readFinishedUnits,
   runCostKey,
   scheduleAdmission,
+  type FinishedUnits,
 } from "../src/implementation/gate/plan.ts";
 import { AdmissionUnitResultJson } from "../src/contracts/gate.ts";
 import { NodeServices } from "@effect/platform-node";
@@ -50,8 +59,98 @@ import { causesOf } from "../src/contracts/verdict.ts";
 import { failuresTail, summarizeTests } from "../src/implementation/gate/tests.ts";
 import { gateSteps, hostedStepId } from "../src/implementation/gate/steps.ts";
 import { artifactsToDownload } from "../src/implementation/gate/run-artifacts.ts";
-import { admissionProgressOf } from "../src/implementation/gate/plan-render.ts";
+import { admissionProgressOf, renderPlan } from "../src/implementation/gate/plan-render.ts";
 import declarations from "./no-verdict.verifies.ts";
+
+const slowMs = 3_600_000;
+
+const membersOfUnit = (unit: AdmissionUnit) =>
+  unit.journeys?.map((member) => member.journey) ?? unit.file.split(admissionFileSeparator);
+
+const unitResultOf = (
+  unit: AdmissionUnit,
+  outcome: "passed" | "unfinishable",
+  runs: number,
+): AdmissionUnitResult => ({
+  kind: unit.kind,
+  file: unit.file,
+  key: unit.key,
+  cacheKey: unit.cacheKey,
+  plannedRuns: unit.runs,
+  cell: unit.cell,
+  part: unit.part,
+  outcome,
+  runs,
+  ...(outcome === "unfinishable" ? { runningMs: slowMs } : {}),
+  failedRuns: 0,
+  durationMs: 1_000,
+  commit: "c".repeat(40),
+  recordedAt: "2026-12-07T09:00:00.000Z",
+  ...(unit.journeys === undefined
+    ? {}
+    : {
+        journeys: unit.journeys.map((member) => ({
+          journey: member.journey,
+          key: member.key,
+          runs,
+          failedRuns: 0,
+          longestMs: 1_000,
+        })),
+      }),
+});
+
+const slowHarnessCheck = (input: {
+  readonly kind: "tests" | "hosted" | "journeys";
+  readonly key: string;
+  readonly count: number;
+  readonly pick: number;
+  readonly finished: FinishedUnits;
+}) => {
+  const files = Array.from({ length: input.count }, (_, index) =>
+    input.kind === "hosted"
+      ? `apps/hosted/x/test/s${index}.test.ts`
+      : `packages/x/test/s${index}.test.ts`,
+  );
+  if (input.kind === "journeys") {
+    const ids = declaredJourneys.map((journey) => journey.id);
+    const slow = ids[input.pick % ids.length]!;
+    const check = journeyHarnessCheck({
+      key: input.key,
+      finished: input.finished,
+      costs: new Map(
+        Array.from({ length: 12 }, (_, cell) => [journeyCostKey(slow, cell), slowMs] as const),
+      ),
+      timings: new Map(),
+    });
+    return { slow, ...check };
+  }
+  const kind = input.kind;
+  const slow = files[input.pick % files.length]!;
+  const measured = new Map(
+    Array.from(
+      { length: 12 },
+      (_, cell) => [runCostKey(kind, slow, cell), admissionUnitBudgetMs[kind]] as const,
+    ),
+  );
+  const units = harnessCheckUnits({
+    kind,
+    key: input.key,
+    files: files.map((file) => ({ file, shape: { totalMs: 3_000, longestMs: 1_000 } })),
+    measured,
+    finished: input.finished,
+  });
+  return {
+    slow,
+    units,
+    plan: fileHarnessPlan({
+      kind,
+      key: input.key,
+      files,
+      finished: input.finished,
+      units,
+    }),
+  };
+};
 
 const Fate = Schema.Literals([
   "reported",
@@ -584,6 +683,7 @@ tests(declarations, {
               key: "k",
               units: 3,
               done: 2,
+              ...(harness ? { owed: [{ cell, passes: 1, member: slow }] } : {}),
               failed: [],
               unfinishable: [],
               state: "pending",
@@ -618,6 +718,227 @@ tests(declarations, {
         expect(result!.detail).toContain(`cell ${cell}`);
         expect(result!.detail).toContain(`${runningSeconds} s`);
         expect(result!.detail).toContain("does not fail the pull request");
+      }),
+  ),
+  "a-slow-file-excuses-only-itself": property(
+    {
+      kind: Schema.Literals(["tests", "hosted", "journeys"]),
+      count: Schema.Int.check(Schema.isBetween({ minimum: 2, maximum: 80 })),
+      pick: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 400 })),
+      passed: Schema.Array(Schema.Boolean).check(Schema.isBetweenLength(1, 24)),
+      everyOther: Schema.Boolean,
+    },
+    ({ kind, count, pick, passed, everyOther }) =>
+      Effect.sync(() => {
+        const check = slowHarnessCheck({
+          kind,
+          key: "c".repeat(64),
+          count,
+          pick,
+          finished: new Map(),
+        });
+        const slowUnit = check.units.find((unit) => {
+          const members = membersOfUnit(unit);
+          return members.length === 1 && members[0] === check.slow;
+        });
+        expect(slowUnit).toBeDefined();
+        const results = check.units.flatMap((unit, index) =>
+          unit === slowUnit
+            ? [unitResultOf(unit, "unfinishable", 0)]
+            : membersOfUnit(unit).includes(check.slow) ||
+                !(everyOther || passed[index % passed.length]!)
+              ? []
+              : [unitResultOf(unit, "passed", unit.runs)],
+        );
+        const got = new Map<string, number>();
+        for (const result of results)
+          if (result.outcome === "passed")
+            for (const member of result.journeys?.map((run) => run.journey) ??
+              result.file.split(admissionFileSeparator))
+              got.set(
+                `${member} ${result.cell}`,
+                (got.get(`${member} ${result.cell}`) ?? 0) + result.runs,
+              );
+        const others = (check.plan.owed ?? []).filter((owed) => owed.member !== check.slow);
+        expect(others.length).toBeGreaterThan(0);
+        const othersHaveTheirPasses = others.every(
+          (owed) => (got.get(`${owed.member} ${owed.cell}`) ?? 0) >= owed.passes,
+        );
+        const [verdict] = admissionResults(
+          {
+            admission: [check.plan],
+            admissionUnits: { now: check.units, later: [], deferred: 0 },
+            admissionBudget: { units: 384, set: false, variable: "GATE_ADMISSION_UNITS" },
+          } as unknown as GatePlan,
+          results,
+        );
+        expect(verdict!.state).toBe(othersHaveTheirPasses ? "awaits-owner" : "pending");
+        expect(verdictOf({ steps: [], admissions: [verdict!] })).toBe(
+          othersHaveTheirPasses ? "pass" : "fail",
+        );
+        expect(verdict!.detail).toContain(check.slow);
+        expect(verdict!.detail).toContain("cannot finish one run alone");
+      }),
+  ),
+  "a-slow-file-stops-no-other": property(
+    {
+      kind: Schema.Literals(["tests", "hosted", "journeys"]),
+      count: Schema.Int.check(Schema.isBetween({ minimum: 2, maximum: 80 })),
+      pick: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 400 })),
+    },
+    ({ kind, count, pick }) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const known = yield* fs.makeTempDirectoryScoped({ prefix: "slow-file-known-" });
+          const reports = yield* fs.makeTempDirectoryScoped({ prefix: "slow-file-" });
+          const key = "d".repeat(64);
+          const first = slowHarnessCheck({ kind, key, count, pick, finished: new Map() });
+          const slowUnit = first.units.find((unit) => {
+            const members = membersOfUnit(unit);
+            return members.length === 1 && members[0] === first.slow;
+          })!;
+          expect(slowUnit).toBeDefined();
+          const directory = path.join(reports, "gate-backlog-0-attempt-1");
+          yield* fs.makeDirectory(directory, { recursive: true });
+          yield* fs.writeFileString(
+            path.join(directory, "admission-unit.json"),
+            Schema.encodeSync(AdmissionUnitResultJson)(unitResultOf(slowUnit, "unfinishable", 0)),
+          );
+          yield* recordBacklogUnits(reports, known);
+          const finished = readFinishedUnits(known);
+          const second = slowHarnessCheck({ kind, key, count, pick, finished });
+          const owing = second.units.filter(
+            (unit) => !membersOfUnit(unit).includes(first.slow),
+          ).length;
+          expect(owing).toBeGreaterThan(0);
+          const scheduled = scheduleAdmission(
+            [{ kind, file: harnessCheckLabel(kind), key, units: second.units }],
+            finished,
+          );
+          const stillToRun = second.units.filter(
+            (unit) => unit.cacheKey !== slowUnit.cacheKey,
+          ).length;
+          expect(
+            scheduled.units.now.length + scheduled.units.later.length + scheduled.units.deferred,
+          ).toBe(stillToRun);
+          const [verdict] = admissionResults(
+            {
+              admission: [second.plan],
+              admissionUnits: scheduled.units,
+              admissionBudget: { units: 384, set: false, variable: "GATE_ADMISSION_UNITS" },
+            } as unknown as GatePlan,
+            [],
+          );
+          expect(verdict!.state).toBe("pending");
+          expect(verdict!.detail).toContain(first.slow);
+        }),
+      ).pipe(Effect.provide(NodeServices.layer)),
+    { runs: 12 },
+  ),
+  "a-zero-budget-says-what-runs": property(
+    {
+      harnessFiles: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 80 })),
+      ownFiles: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 6 })),
+    },
+    ({ harnessFiles, ownFiles }) =>
+      Effect.sync(() => {
+        const harnessKey = "e".repeat(64);
+        const roster = Array.from(
+          { length: harnessFiles },
+          (_, index) => `packages/x/test/z${index}.test.ts`,
+        );
+        const harnessUnits = harnessCheckUnits({
+          kind: "tests",
+          key: harnessKey,
+          files: roster.map((file) => ({ file, shape: { totalMs: 3_000, longestMs: 1_000 } })),
+        });
+        const own = Array.from({ length: ownFiles }, (_, index) => ({
+          file: `packages/y/test/own${index}.test.ts`,
+          key: `${index}`.repeat(64).slice(0, 64),
+        }));
+        const ownUnits = own.map((entry) =>
+          unitsOfFile("tests", entry.file, entry.key, { totalMs: 3_000, longestMs: 1_000 }),
+        );
+        const scheduled = scheduleAdmission(
+          [
+            {
+              kind: "tests",
+              file: harnessCheckLabel("tests"),
+              key: harnessKey,
+              units: harnessUnits,
+            },
+            ...own.map((entry, index) => ({
+              kind: "tests" as const,
+              file: entry.file,
+              key: entry.key,
+              units: ownUnits[index]!,
+            })),
+          ],
+          new Map(),
+          0,
+        );
+        expect(scheduled.units.now).toEqual([]);
+        expect(scheduled.units.later.length).toBeGreaterThan(0);
+        for (const unit of scheduled.units.later) expect(unit.key).toBe(harnessKey);
+        const plan = {
+          commits: { tested: "a".repeat(40), head: "a".repeat(40), base: "b".repeat(40) },
+          kind: "pull-request",
+          changedFiles: [],
+          proofCode: { touched: false, paths: [] },
+          hosted: { planned: false, because: [] },
+          journeys: {
+            planned: [],
+            considered: 0,
+            shards: [],
+            sharedReasons: [],
+            overlays: [],
+            notAffected: [],
+            unattributedContract: [],
+          },
+          admission: [
+            fileHarnessPlan({
+              kind: "tests",
+              key: harnessKey,
+              files: roster,
+              finished: new Map(),
+              units: harnessUnits,
+            }),
+            ...own.map((entry) =>
+              fileAdmissionPlan({
+                kind: "tests",
+                file: entry.file,
+                key: entry.key,
+                finished: new Map(),
+                units: [],
+              }),
+            ),
+          ],
+          admissionUnits: scheduled.units,
+          admissionBudget: { units: 0, set: true, variable: "GATE_ADMISSION_UNITS" },
+        } as unknown as GatePlan;
+        const text = renderPlan(plan);
+        expect(text).not.toContain("switched off");
+        expect(text).toContain(
+          `GATE_ADMISSION_UNITS is 0, so no new or changed test file or journey is admitted on this push: ${ownFiles} are waiting`,
+        );
+        expect(text).toContain(
+          `the ${scheduled.units.later.length} units in the backlog are theirs`,
+        );
+        const verdicts = admissionResults(plan, []);
+        for (const verdict of verdicts) {
+          expect(verdict.state).toBe("pending");
+          expect(verdict.detail).not.toContain("switched off");
+        }
+        const [harness, ...rest] = verdicts;
+        expect(harness!.detail).toContain(
+          `${scheduled.units.later.length} run in this run's backlog`,
+        );
+        for (const verdict of rest)
+          expect(verdict.detail).toContain(
+            "no new or changed test file or journey is admitted on this push",
+          );
       }),
   ),
   "a-cloud-worker-death-names-the-cause": property(
@@ -930,7 +1251,12 @@ tests(declarations, {
               .filter((unit) => unit.journeys === undefined)
               .flatMap((unit) => unit.file.split(",").map((file) => `${file} c${unit.cell}`));
           const earnedJourneys = new Set(journeyCells(finishedUnits));
-          const needed = harnessRunsPerFile("tests", files.length);
+          const journeysGiven = harnessAssignment("journeys", ids);
+          const filesGiven = harnessAssignment("tests", files);
+          const needed = (fileCell: string) => {
+            const [file, cell] = fileCell.split(" c");
+            return filesGiven.runsIn(file!, Number(cell));
+          };
           const runsByFileCell = new Map<string, number>();
           for (const unit of finishedUnits.filter((entry) => entry.journeys === undefined))
             for (const file of unit.file.split(","))
@@ -939,7 +1265,7 @@ tests(declarations, {
                 (runsByFileCell.get(`${file} c${unit.cell}`) ?? 0) + unit.runs,
               );
           const earnedFiles = new Set(
-            [...runsByFileCell].flatMap(([cell, runs]) => (runs >= needed ? [cell] : [])),
+            [...runsByFileCell].flatMap(([cell, runs]) => (runs >= needed(cell) ? [cell] : [])),
           );
 
           const askedJourneys = journeyCells(second.units);
@@ -947,7 +1273,14 @@ tests(declarations, {
           for (const cell of askedJourneys) expect(earnedJourneys.has(cell)).toBe(false);
           for (const cell of askedFiles) expect(earnedFiles.has(cell)).toBe(false);
           expect(new Set(askedJourneys).size).toBe(askedJourneys.length);
-          expect(askedJourneys.length + earnedJourneys.size).toBe(ids.length * 6);
+          const givenJourneyCells = ids.flatMap((id) =>
+            [0, 1, 2, 3, 4, 5].flatMap((cell) =>
+              journeysGiven.runsIn(id, cell) > 0 ? [`${id} c${cell}`] : [],
+            ),
+          );
+          for (const cell of [...askedJourneys, ...earnedJourneys])
+            expect(givenJourneyCells).toContain(cell);
+          expect(askedJourneys.length + earnedJourneys.size).toBe(givenJourneyCells.length);
           expect(ids.length).toBeGreaterThan(300);
           const askedRuns = new Map<string, number>();
           for (const unit of secondFiles)
@@ -958,7 +1291,10 @@ tests(declarations, {
               );
           for (const file of files)
             for (let cell = 0; cell < 12; cell += 1) {
-              const owed = Math.max(0, needed - (runsByFileCell.get(`${file} c${cell}`) ?? 0));
+              const owed = Math.max(
+                0,
+                needed(`${file} c${cell}`) - (runsByFileCell.get(`${file} c${cell}`) ?? 0),
+              );
               expect(askedRuns.get(`${file} c${cell}`) ?? 0).toBe(owed);
             }
           expect(second.plan.done).toBe(earnedJourneys.size);
@@ -970,7 +1306,13 @@ tests(declarations, {
             units: secondFiles,
           });
           expect(filePlan.done).toBe(earnedFiles.size);
-          expect(filePlan.units).toBe(files.length * 12);
+          expect(filePlan.units).toBe(
+            files.flatMap((file) =>
+              Array.from({ length: 12 }, (_, cell) => filesGiven.runsIn(file, cell)).filter(
+                (runs) => runs > 0,
+              ),
+            ).length,
+          );
           const firstKeys = new Set(firstFiles.map((unit) => unit.cacheKey));
           for (const unit of secondFiles)
             if (firstKeys.has(unit.cacheKey))
@@ -980,6 +1322,315 @@ tests(declarations, {
         }),
       ).pipe(Effect.provide(NodeServices.layer)),
     { runs: 12 },
+  ),
+  "a-recorded-pass-counts-once": property(
+    {
+      count: Schema.Int.check(Schema.isBetween({ minimum: 4, maximum: 12 })),
+      removed: Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 11 }))).check(
+        Schema.isBetweenLength(1, 3),
+      ),
+      ran: Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 9 }))).check(
+        Schema.isBetweenLength(1, 12),
+      ),
+      journeys: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 8 })),
+      owed: Schema.Int.check(Schema.isBetween({ minimum: 2, maximum: 12 })),
+      lift: Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 11 }))).check(
+        Schema.isBetweenLength(1, 6),
+      ),
+    },
+    ({ count, removed, ran, journeys: journeyCount, owed, lift }) =>
+      Effect.scoped(
+        Effect.gen(function* () {
+          const fs = yield* FileSystem.FileSystem;
+          const path = yield* Path.Path;
+          const known = yield* fs.makeTempDirectoryScoped({ prefix: "pass-once-known-" });
+          let round = 0;
+          const record = (results: ReadonlyArray<AdmissionUnitResult>) =>
+            Effect.gen(function* () {
+              round += 1;
+              const reports = yield* fs.makeTempDirectoryScoped({ prefix: "pass-once-" });
+              for (const [index, result] of results.entries()) {
+                const directory = path.join(reports, `gate-backlog-${index}-attempt-${round}`);
+                yield* fs.makeDirectory(directory, { recursive: true });
+                yield* fs.writeFileString(
+                  path.join(directory, "admission-unit.json"),
+                  Schema.encodeSync(AdmissionUnitResultJson)(result),
+                );
+              }
+              yield* recordBacklogUnits(reports, known);
+              return readFinishedUnits(known);
+            });
+          const passedOf = (unit: AdmissionUnit, runs: number): AdmissionUnitResult => ({
+            kind: unit.kind,
+            file: unit.file,
+            key: unit.key,
+            cacheKey: unit.cacheKey,
+            plannedRuns: unit.runs,
+            cell: unit.cell,
+            part: unit.part,
+            outcome: "passed",
+            runs,
+            failedRuns: 0,
+            durationMs: 60_000,
+            commit: "c".repeat(40),
+            recordedAt: "2026-12-07T06:00:00.000Z",
+            ...(unit.journeys === undefined
+              ? {}
+              : {
+                  journeys: unit.journeys.map((member) => ({
+                    journey: member.journey,
+                    key: member.key,
+                    runs,
+                    failedRuns: 0,
+                    longestMs: 1_000,
+                  })),
+                }),
+          });
+
+          const key = "a".repeat(64);
+          const kind = "tests" as const;
+          const roster = Array.from(
+            { length: count },
+            (_, index) => `packages/x/test/r${index}.test.ts`,
+          );
+          const shrunk = roster.filter((_, index) => !removed.includes(index));
+          const costs = new Map(
+            roster.flatMap((file) =>
+              Array.from(
+                { length: 12 },
+                (_, cell) => [runCostKey(kind, file, cell), admissionUnitBudgetMs[kind]] as const,
+              ),
+            ),
+          );
+          const shaped = (files: ReadonlyArray<string>) =>
+            files.map((file) => ({ file, shape: { totalMs: 5_000, longestMs: 2_000 } }));
+          const before = harnessAssignment(kind, roster);
+          const after = harnessAssignment(kind, shrunk);
+          const first = harnessCheckUnits({ kind, key, files: shaped(roster), measured: costs });
+          for (const unit of first) expect(unit.file).not.toContain(admissionFileSeparator);
+          const partial = first.flatMap((unit, index) => {
+            const raised = after.runsIn(unit.file, unit.cell) - before.runsIn(unit.file, unit.cell);
+            const runs =
+              unit.cacheKey.endsWith("-p0") && raised > 0 && raised < unit.runs
+                ? raised
+                : Math.min(unit.runs, ran[index % ran.length]!);
+            return runs === 0 ? [] : [{ unit, runs }];
+          });
+          let finished = yield* record(partial.map(({ unit, runs }) => passedOf(unit, runs)));
+          const credited = (file: string, cell: number) =>
+            partial
+              .filter(({ unit }) => unit.file === file && unit.cell === cell)
+              .reduce((sum, { runs }) => sum + runs, 0);
+          const second = harnessCheckUnits({
+            kind,
+            key,
+            files: shaped(shrunk),
+            measured: costs,
+            finished,
+          });
+          const scheduledFiles = Array.from({ length: 12 }, (_, cell) => {
+            const scheduled = scheduleAdmission(
+              [
+                {
+                  kind,
+                  file: harnessCheckLabel(kind),
+                  key,
+                  units: second.filter((unit) => unit.cell === cell),
+                },
+              ],
+              finished,
+            );
+            expect(scheduled.units.deferred).toBe(0);
+            return [...scheduled.units.now, ...scheduled.units.later];
+          }).flat();
+          for (const file of shrunk)
+            for (let cell = 0; cell < 12; cell += 1)
+              expect(
+                scheduledFiles
+                  .filter((unit) => unit.file === file && unit.cell === cell)
+                  .reduce((sum, unit) => sum + unit.runs, 0),
+              ).toBe(Math.max(0, after.runsIn(file, cell) - credited(file, cell)));
+          finished = yield* record(scheduledFiles.map((unit) => passedOf(unit, unit.runs)));
+          const settled = fileHarnessPlan({
+            kind,
+            key,
+            files: shrunk,
+            finished,
+            units: harnessCheckUnits({
+              kind,
+              key,
+              files: shaped(shrunk),
+              measured: costs,
+              finished,
+            }),
+          });
+          expect(settled.state).toBe("reused");
+          expect(settled.passes).toEqual({ earned: after.total, required: after.total });
+
+          const subjects = declaredJourneys
+            .filter((journey) => journey.instance !== "cloud" && journey.instance !== "self-host")
+            .slice(0, journeyCount)
+            .map((journey) => ({
+              journey: journey.id,
+              file: journeyFileOf(journey.id),
+              key: harnessMemberKey(key, journey.id),
+            }));
+          const liftIn = (cell: number) => (lift[cell % lift.length]! % (owed - 1)) + 1;
+          const firstJourneys = journeyAdmission({
+            subjects,
+            finished: new Map(),
+            costs: new Map(),
+            timings: new Map(),
+            requiredIn: () => owed,
+          }).groups.flatMap((group) => group.units);
+          const ranJourneys = firstJourneys.filter(
+            (unit) => unit.part === 0 && liftIn(unit.cell) < unit.runs,
+          );
+          finished = yield* record(ranJourneys.map((unit) => passedOf(unit, liftIn(unit.cell))));
+          const raisedIn = (subject: (typeof subjects)[number], cell: number) =>
+            owed +
+            (ranJourneys.some(
+              (unit) =>
+                unit.cell === cell && unit.journeys!.some((member) => member.key === subject.key),
+            )
+              ? liftIn(cell)
+              : 0);
+          const secondJourneys = journeyAdmission({
+            subjects,
+            finished,
+            costs: new Map(),
+            timings: new Map(),
+            requiredIn: raisedIn,
+          }).groups.flatMap((group) => group.units);
+          for (const subject of subjects)
+            for (let cell = 0; cell < 6; cell += 1)
+              expect(
+                secondJourneys
+                  .filter(
+                    (unit) =>
+                      unit.cell === cell &&
+                      unit.journeys!.some((member) => member.key === subject.key),
+                  )
+                  .reduce((sum, unit) => sum + unit.runs, 0),
+              ).toBe(owed);
+          finished = yield* record(secondJourneys.map((unit) => passedOf(unit, unit.runs)));
+          const admitted = journeyAdmission({
+            subjects,
+            finished,
+            costs: new Map(),
+            timings: new Map(),
+            requiredIn: raisedIn,
+          });
+          for (const plan of admitted.plans) {
+            expect(plan.state).toBe("reused");
+            expect(plan.passes!.earned).toBe(plan.passes!.required);
+          }
+        }),
+      ).pipe(Effect.provide(NodeServices.layer)),
+    { runs: 12 },
+  ),
+  "admitted-when-every-member-has-its-runs": property(
+    {
+      files: Schema.Int.check(Schema.isBetween({ minimum: 3, maximum: 30 })),
+      short: Schema.Array(Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3 }))).check(
+        Schema.isBetweenLength(1, 16),
+      ),
+      kind: Schema.Literals(["tests", "journeys"]),
+    },
+    ({ files: fileCount, short, kind }) =>
+      Effect.sync(() => {
+        const key = "b".repeat(64);
+        const files = Array.from(
+          { length: fileCount },
+          (_, index) => `packages/x/test/v${index}.test.ts`,
+        );
+        const check =
+          kind === "journeys"
+            ? journeyHarnessCheck({
+                key,
+                finished: new Map(),
+                costs: new Map(),
+                timings: new Map(),
+              })
+            : (() => {
+                const units = harnessCheckUnits({
+                  kind,
+                  key,
+                  files: files.map((file) => ({
+                    file,
+                    shape: { totalMs: 3_000, longestMs: 1_000 },
+                  })),
+                });
+                return {
+                  units,
+                  plan: fileHarnessPlan({ kind, key, files, finished: new Map(), units }),
+                };
+              })();
+        const shortOf = (index: number) => short[index % short.length]!;
+        const results = check.units.flatMap((unit, index) => {
+          const runs = Math.max(0, unit.runs - shortOf(index));
+          if (runs === 0) return [];
+          return [
+            {
+              kind: unit.kind,
+              file: unit.file,
+              key: unit.key,
+              cacheKey: unit.cacheKey,
+              plannedRuns: runs,
+              cell: unit.cell,
+              part: unit.part,
+              outcome: "passed" as const,
+              runs,
+              failedRuns: 0,
+              durationMs: 1_000,
+              commit: "c".repeat(40),
+              recordedAt: "2026-12-07T08:00:00.000Z",
+              ...(unit.journeys === undefined
+                ? {}
+                : {
+                    journeys: unit.journeys.map((member) => ({
+                      journey: member.journey,
+                      key: member.key,
+                      runs,
+                      failedRuns: 0,
+                      longestMs: 1_000,
+                    })),
+                  }),
+            },
+          ];
+        });
+        const got = new Map<string, number>();
+        for (const result of results)
+          for (const member of result.journeys?.map((run) => run.journey) ??
+            result.file.split(admissionFileSeparator))
+            got.set(
+              `${member} ${result.cell}`,
+              (got.get(`${member} ${result.cell}`) ?? 0) + result.runs,
+            );
+        const owed = check.plan.owed ?? [];
+        expect(owed.length).toBe(check.plan.units);
+        const met = owed.filter(
+          (entry) => (got.get(`${entry.member} ${entry.cell}`) ?? 0) >= entry.passes,
+        );
+        const [verdict] = admissionResults(
+          {
+            admission: [check.plan],
+            admissionUnits: { now: check.units, later: [], deferred: 0 },
+            admissionBudget: { units: 384, set: false, variable: "GATE_ADMISSION_UNITS" },
+          } as unknown as GatePlan,
+          results,
+        );
+        expect(verdict!.done).toBe(met.length);
+        expect(verdict!.state).toBe(met.length === owed.length ? "admitted" : "pending");
+        expect(verdict!.passes).toEqual({
+          earned: owed.reduce(
+            (sum, entry) =>
+              sum + Math.min(entry.passes, got.get(`${entry.member} ${entry.cell}`) ?? 0),
+            0,
+          ),
+          required: check.plan.passes!.required,
+        });
+      }),
   ),
   "progress-counts-passes-earned": property(
     {

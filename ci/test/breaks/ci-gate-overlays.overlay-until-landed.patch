@@ -1,0 +1,12 @@
+diff --git a/ci/src/contracts/gate-paths.ts b/ci/src/contracts/gate-paths.ts
+index 86221679eb..938348d324 100644
+--- a/ci/src/contracts/gate-paths.ts
++++ b/ci/src/contracts/gate-paths.ts
+@@ -150,7 +150,6 @@ export const baseOverlaysFor = (input: {
+ }): ReadonlyArray<string> =>
+   input.journeysPlanned
+     ? input.overlays
+-        .filter((overlay) => !input.baseHas(overlay.landedIn))
+         .map((overlay) => overlay.commit)
+     : [];
+ 

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a harness check's units were held to the per-push budget, a repository budget of 48 would admit a lab change 48 units a push, so a change that passes everything waits dozens of pushes for its harness check."
+}

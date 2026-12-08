@@ -32,6 +32,55 @@ export const invariants = {
       "react-dom/server",
     ],
   },
+  "split-views-keep-the-server-view-through-page-updates": {
+    file: "packages/dashboard-start/test/split-views.test.ts",
+    rule: "An urgent update to the page around a split view, made after the browser has started hydrating and before the view's code has loaded, leaves the view as the server drew it: once the code loads, React hydrates the server's elements, keeping what the person already did to them such as opening a details element, and then shows the update.",
+    whyNoSurface:
+      "A journey's browser loads the dashboard's code as fast as the machine serves it; no driver can hold one chunk request open while the page's live data changes, so whether an update reaches a split view before its code has loaded shows on no page a test reaches, only as timing. The webhooks journey lost an opened configuration this way on CPU-starved machines a few times in fifty runs.",
+    imports: ["./split-views-page.ts", "./split-views-cases.ts"],
+  },
+  "split-views-survive-effect-replay": {
+    file: "packages/dashboard-start/test/split-views-strict.test.ts",
+    rule: "A split view's boundary that is still waiting for its view's code keeps waiting when React runs its effects' cleanup and setup again without unmounting it, as StrictMode does in development: only the view's content or loading state committing, or the boundary unmounting, ends the wait.",
+    whyNoSurface:
+      "React replays effects only in development builds under StrictMode, which no journey runs; whether a replay ends the wait shows only as the same lost state the page-update rule guards, under timing no driver controls.",
+    imports: ["./split-views-development.ts", "./split-views-cases.ts", "./split-views-page.ts"],
+  },
+  "split-views-keep-the-server-view-through-context-changes": {
+    file: "packages/dashboard-start/test/split-views.test.ts",
+    rule: "An urgent change to a context value provided above a split view, made after the browser has started hydrating and before the view's code has loaded, leaves the view as the server drew it: once the code loads, React hydrates the server's elements, keeping what the person already did to them such as opening a details element, and then shows the change.",
+    whyNoSurface:
+      "A journey's browser loads the dashboard's code as fast as the machine serves it; no driver can hold one chunk request open while the page's live data changes, so whether an update reaches a split view before its code has loaded shows on no page a test reaches, only as timing. The webhooks journey lost an opened configuration this way on CPU-starved machines a few times in fifty runs.",
+    imports: ["./split-views-page.ts"],
+  },
+  "split-views-show-another-tab-at-once": {
+    file: "packages/dashboard-start/test/split-views.test.ts",
+    rule: "A tab selected while the split view the server drew for the previous tab is still waiting for its code is drawn in the same commit as the selection: the new tab's content, or its loading state when its own code has not loaded, replaces the previous tab's server HTML at once, and nothing of the previous tab stays on the page.",
+    whyNoSurface:
+      "A journey's browser loads the dashboard's code as fast as the machine serves it; no driver can hold one chunk request open while the page's live data changes, so whether an update reaches a split view before its code has loaded shows on no page a test reaches, only as timing. The selection, not the content, is what a person sees change first, so a tab body that lags behind it shows only while a chunk is slow.",
+    imports: ["./split-views-page.ts"],
+  },
+  "split-views-never-hold-another-organization": {
+    file: "packages/dashboard-start/test/split-views.test.ts",
+    rule: "Switching organization while an app's split view is waiting, drawn by the server and waiting for its code or opened in the browser and loading, commits every page under the new organization with the new organization's details: only a refresh of the same organization's details may wait for a split view the server drew to hydrate.",
+    whyNoSurface:
+      "A journey's browser loads the dashboard's code as fast as the machine serves it; no driver can hold one chunk request open while the page's live data changes, so whether an update reaches a split view before its code has loaded shows on no page a test reaches, only as timing. A page that commits once with the previous organization's details and then catches up shows for one frame, which no driver observes reliably.",
+    imports: ["./split-views-page.ts"],
+  },
+  "split-views-opened-in-the-browser-hold-nothing": {
+    file: "packages/dashboard-start/test/split-views.test.ts",
+    rule: "While the only split views on the page were opened in the browser, an urgent change to a context value provided above them is committed in its own urgent render: no commit shows a value older than the latest.",
+    whyNoSurface:
+      "A split view opened in the browser has no server HTML to keep, so holding a value back there changes only which frame shows it; one stale frame is not something a driver observes reliably.",
+    imports: ["./split-views-page.ts"],
+  },
+  "split-views-add-no-renders-when-nothing-waits": {
+    file: "packages/dashboard-start/test/split-views.test.ts",
+    rule: "When no split view the server drew is waiting for its code, because its content has hydrated or the only split views were opened in the browser, each urgent change to a context value provided above split views renders and commits its provider exactly once, as without split views.",
+    whyNoSurface:
+      "A render that changes nothing on the page is invisible to a person or a driver; only counting the provider's commits shows it.",
+    imports: ["./split-views-page.ts"],
+  },
   "remote-sweep-takes-only-stopped-machines": {
     file: "ci/test/remote-machines.test.ts",
     rule: "A sweep of boat.dev machines deletes exactly this repository's machines whose state is a stopped one, and leaves every other machine of this repository with the reason; a machine that is up is never deleted by a sweep, whatever state word the provider reports for it.",
@@ -139,6 +188,20 @@ export const invariants = {
     rule: "The publication lock is taken by a run only when no run holds it, kept when the same run (a re-run of its failed jobs) claims it again, and refused to every other run, so a second release can never write public surfaces over a publication that began and has not finished.",
     whyNoSurface:
       "The release pipeline is not the product and has no surface a test can start; who may publish is a pure function of the lock and the claiming run, and a rehearsal shows only one case of it.",
+    imports: ["../src/contracts/release-rules.ts", "../src/contracts/release.ts"],
+  },
+  "gate-base-overlay-until-landed": {
+    file: "ci/test/gate-overlays.test.ts",
+    rule: "The base side of a journey comparison gets an overlay only while journeys are planned and the base lacks the main commit that landed the overlay's change, so a squash merge, which gives that change a new commit, never lays the overlay again on a base that already holds it.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; which overlays the base gets is a pure function of the overlays, whether journeys run and which commits the base holds.",
+    imports: ["../src/contracts/gate-paths.ts"],
+  },
+  "release-due-on-push": {
+    file: "ci/test/release-rules.test.ts",
+    rule: "Under the cadence the pipeline uses, a push to main that finds a release due, with no release running or held and main's head unreleased, starts it; a due release never waits for GitHub to run the scheduled check, which it may run hours late.",
+    whyNoSurface:
+      "The release pipeline is not the product and has no surface a test can start; whether a push starts a release is a pure function of the cadence and the facts the pipeline gives it.",
     imports: ["../src/contracts/release-rules.ts", "../src/contracts/release.ts"],
   },
   "release-candidate-cadence": {
@@ -360,7 +423,67 @@ export const invariants = {
   },
   "gate-harness-check-covers-every-file": {
     file: "ci/test/gate-plan.test.ts",
-    rule: "A change to what the suites read is checked before it merges by a pooled sample: every file of the kind runs under every condition, at least the pooled number of runs in all, so a failure the change brings to any file at the pooled rate is caught; a batch of files never outgrows its unit.",
+    rule: "A change to what the suites read is checked before it merges by a pooled sample of exactly the pooled number of runs of the kind, or one run for each of its files or journeys when there are more of them: every file or journey gets at least one run, each gets as many runs as any other give or take one, and each one's runs are spread over the conditions give or take one. Each file or journey gives each condition its own runs divided by the conditions, rounded down or up, so a condition's runs lie between the sum of every file's or journey's rounded-down share and the sum of their rounded-up shares; that is the whole guarantee, and over a large roster the range is many runs wide, so a condition is not held within one run of the check's runs divided by the conditions. Where in that range a condition falls follows from hashes of the files' or journeys' names, so the conditions are even only on average, not exactly. Which conditions a file or journey runs in follows from its name, its kind and its number of runs alone, not from the order or the other names it is listed with, so planning the same check again asks for the same conditions; a file or journey is asked in a condition for exactly the runs it was given there and is done there once it has them, and a batch of files never outgrows its unit.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
+    imports: [
+      "../../journeys/src/contracts/journey.ts",
+      "../src/contracts/gate.ts",
+      "../src/contracts/gate-paths.ts",
+      "../src/contracts/proof-manifest.ts",
+      "../src/implementation/gate/plan.ts",
+      "../src/implementation/gate/watch.ts",
+      "../src/implementation/gate/journey-evidence.ts",
+    ],
+  },
+  "gate-a-roster-change-moves-only-its-member": {
+    file: "ci/test/gate-plan.test.ts",
+    rule: "Adding a file or journey to a harness check, or taking one away, moves no other: every other file or journey keeps the conditions it had, its runs in each condition only growing when its number of runs grows and only shrinking when it shrinks, and exactly the runs it had in each condition when its number of runs is unchanged. So the passes it earned before the change still count after it, up to what it is now owed in each condition.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
+    imports: [
+      "../../journeys/src/contracts/journey.ts",
+      "../src/contracts/gate.ts",
+      "../src/contracts/gate-paths.ts",
+      "../src/contracts/proof-manifest.ts",
+      "../src/implementation/gate/plan.ts",
+      "../src/implementation/gate/watch.ts",
+      "../src/implementation/gate/journey-evidence.ts",
+    ],
+  },
+  "gate-the-backlog-fits-one-matrix": {
+    file: "ci/test/gate-plan.test.ts",
+    rule: "Whatever the admission budget, and whether the run awaits its admission units, re-earns with a scheduled budget or samples one unit of each kind, the backlog a plan schedules holds at most admissionUnitsLater units, the most one GitHub matrix takes, and the units run before the verdict at most admissionUnitsNow; every pending unit is scheduled or counted as deferred to a later run.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
+    imports: [
+      "../../journeys/src/contracts/journey.ts",
+      "../src/contracts/gate.ts",
+      "../src/contracts/gate-paths.ts",
+      "../src/contracts/proof-manifest.ts",
+      "../src/implementation/gate/plan.ts",
+      "../src/implementation/gate/watch.ts",
+      "../src/implementation/gate/journey-evidence.ts",
+    ],
+  },
+  "gate-journey-batches-ask-what-they-owe": {
+    file: "ci/test/gate-plan.test.ts",
+    rule: "Journeys are batched into one admission unit only when they lack the same number of passes in that cell, so each journey is asked in each cell for exactly the passes it lacks there, never for the larger number another journey in its batch lacks.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
+    imports: [
+      "../../journeys/src/contracts/journey.ts",
+      "../src/contracts/gate.ts",
+      "../src/contracts/gate-paths.ts",
+      "../src/contracts/proof-manifest.ts",
+      "../src/implementation/gate/plan.ts",
+      "../src/implementation/gate/watch.ts",
+      "../src/implementation/gate/journey-evidence.ts",
+    ],
+  },
+  "gate-harness-check-fills-the-backlog": {
+    file: "ci/test/gate-plan.test.ts",
+    rule: "A harness check's units are not held to the admission budget a push is given: once the budget's units are chosen, to run now and in the backlog, the harness checks' units still waiting are added to the backlog until it holds its cap, so whatever the budget a push advances a harness check by the backlog's whole cap. Every other unit stays within the budget, no list holds more than its cap, nothing scheduled has finished, and every pending unit is either scheduled or counted as waiting for a later push.",
     whyNoSurface:
       "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
     imports: [
@@ -1337,9 +1460,57 @@ export const invariants = {
       "../src/implementation/gate/machine-results.ts",
     ],
   },
+  "gate-harness-finding-excuses-only-its-member": {
+    file: "ci/test/no-verdict.test.ts",
+    rule: "Under a harness check, a file or journey that cannot finish one run alone inside the largest budget a unit gets is excused only for itself: it is recorded as a finding for its owner, and the check is admitted, its finding letting the verdict pass, only when every other file or journey has, in every cell, the passes it was owed there. While any other one still lacks them the check is pending and the verdict fails; a batch of several that cannot finish excuses none of them, since each can still be run alone.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
+    imports: [
+      "../src/contracts/gate.ts",
+      "../src/implementation/gate/plan.ts",
+      "../src/implementation/gate/commands.ts",
+      "../src/implementation/gate/report.ts",
+    ],
+  },
+  "gate-a-slow-file-stops-no-other": {
+    file: "ci/test/no-verdict.test.ts",
+    rule: "A harness check's unit recorded as unable to finish one run alone never holds back the check's other units: the next plan schedules, or counts as waiting for a later push, every unit the check's other files or journeys still owe.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
+    imports: [
+      "../src/contracts/gate.ts",
+      "../src/implementation/gate/plan.ts",
+      "../src/implementation/gate/commands.ts",
+      "../src/implementation/gate/report.ts",
+    ],
+  },
+  "gate-a-zero-budget-says-what-runs": {
+    file: "ci/test/no-verdict.test.ts",
+    rule: "With an admission budget of 0, no new or changed test file or journey runs on that push, while a harness check's units still fill the backlog; the plan and the verdict say exactly that, naming the harness checks' units in the backlog, and never say admission is switched off.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
+    imports: [
+      "../src/contracts/gate.ts",
+      "../src/implementation/gate/plan.ts",
+      "../src/implementation/gate/commands.ts",
+      "../src/implementation/gate/plan-render.ts",
+    ],
+  },
+  "gate-a-slice-key-names-its-slice": {
+    file: "ci/test/gate-plan.test.ts",
+    rule: "A harness check's unit key is made from everything that defines its slice: the check, the cell, the members, the passes each had already earned there, the runs each is owed, and the slice's index, start and size. So when measured costs change and the same obligation is cut into differently sized slices, two units share a key only when they are the same slice, and a result restored under a key always belongs to the slice that key names.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
+    imports: [
+      "../../journeys/src/contracts/journey.ts",
+      "../src/contracts/gate.ts",
+      "../src/contracts/gate-paths.ts",
+      "../src/implementation/gate/plan.ts",
+    ],
+  },
   "gate-harness-finding-awaits-the-owner": {
     file: "ci/test/no-verdict.test.ts",
-    rule: "When a file cannot finish one run alone inside the largest budget a unit gets, a pull request whose own new or changed test it is fails on it; when the pull request only changed a harness and the file is someone else's test, the harness check records it as a finding about that test, naming the file, the cell and how long its run was still going, and waits for the owner: it neither fails the verdict nor reads as admitted.",
+    rule: "When a file cannot finish one run alone inside the largest budget a unit gets, a pull request whose own new or changed test it is fails on it; when the pull request only changed a harness and the file is someone else's test, the harness check records it as a finding about that test, naming the file, the cell and how long its run was still going, and waits for the owner: once every other file of the check has its owed passes, the finding neither fails the verdict nor reads as admitted. The finding excuses only that file, never the rest of the check.",
     whyNoSurface:
       "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
     imports: [
@@ -1406,7 +1577,31 @@ export const invariants = {
   },
   "gate-harness-credit-survives-a-re-pack": {
     file: "ci/test/no-verdict.test.ts",
-    rule: "A harness check's admission is credited per journey or file and cell, from records the gate writes for each member a unit ran, never per unit: a journeys harness member is keyed by the check and the journey, and a file harness unit records each of its files. So when measured timings change and the next plan packs its batches differently, it never asks again for a journey or file in a cell that is recorded, it asks for each one that is not exactly once, its progress counts what was recorded, and a file harness unit's key names its files, so a record never credits a file that unit did not run.",
+    rule: "A harness check's admission is credited per journey or file and cell, from records the gate writes for each member a unit ran, never per unit: a journeys harness member is keyed by the check and the journey, and a file harness unit records each of its files. So when measured timings change and the next plan packs its batches differently, it never asks again for a journey or file in a cell where it has the runs the check gave it there, it asks for each one that lacks them for exactly the runs it lacks, once, its progress counts what was recorded, and a file harness unit's key names its files and the passes each had, so a record never credits a file that unit did not run.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
+    imports: [
+      "../src/contracts/gate.ts",
+      "../src/implementation/gate/plan.ts",
+      "../src/implementation/gate/commands.ts",
+    ],
+  },
+  "gate-harness-pass-counts-once": {
+    file: "ci/test/no-verdict.test.ts",
+    rule: "A harness check's unit, for files or journeys, is keyed by its check, its cell, its members, the passes each member had already earned there and the runs it asks for, so a result recorded under one unit's key can only be the result of that unit: when the roster or the runs owed change after some passes were recorded, a new unit that asks for the same runs for the same members is still a new unit, and its result is neither taken from an earlier one nor recorded over it. So the next plan asks each file or journey in each cell for exactly the passes it lacks, and once they pass every pass counts once.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
+    imports: [
+      "../src/contracts/gate.ts",
+      "../src/implementation/gate/plan.ts",
+      "../src/implementation/gate/commands.ts",
+      "../src/contracts/gate-paths.ts",
+      "../../journeys/src/journeys/index.ts",
+    ],
+  },
+  "gate-harness-admits-on-runs-owed": {
+    file: "ci/test/no-verdict.test.ts",
+    rule: "A verdict admits a harness check only when every file or journey has, in every cell, the passes the plan said it was owed there, counted from the runs each returned unit made for that file or journey and never from the unit having made the runs it planned; its progress counts each one's passes up to what it was owed.",
     whyNoSurface:
       "The gate is not the product and has no surface a test can start; what it plans, schedules and records is a pure function of the change, the declarations and the recorded results it is given.",
     imports: [
@@ -1714,12 +1909,19 @@ export const invariants = {
       "Referential identity when no media is present and own `__proto__` descriptor preservation are internal allocation and safety invariants of the MCP result formatter not observable through HTTP JSON responses.",
     imports: ["../src/contracts/media.ts"],
   },
+  "apps-host-lists-through-host-fetch": {
+    file: "packages/apps-host/test/host-fetch.test.ts",
+    rule: "Every listing the control plane reads from an app (its MCP handshake and tools/list) goes through the app host's fetch for that app, never through a fetch or fetch client the surrounding runtime provides, whatever the app's MCP path.",
+    whyNoSurface:
+      "A different fetch reaches the listing only in a runtime that already provides one for something else (Cloud's telemetry, billing and analytics); the hosted surface's server provides none, so its listings pass either way.",
+    imports: ["../src/node/control-plane.ts", "../src/node/host-client.ts", "effect/ai"],
+  },
   "apps-host-calls-through-host-fetch": {
     file: "packages/apps-host/test/host-fetch.test.ts",
-    rule: "Every request the control plane sends into an app (a tool call, a listing) goes through the app host's fetch it was given, never through a fetch client the surrounding runtime built before, whatever the method and path.",
+    rule: "Every tool call the control plane sends into an app goes through the app host's fetch for that app, never through a fetch or fetch client the surrounding runtime provides, whatever the app's MCP path and the call's arguments.",
     whyNoSurface:
-      "The reuse happens only in a runtime that already built Effect's fetch client for something else (Cloud's telemetry, billing and analytics); the hosted surface's server builds none, so its tool calls pass either way.",
-    imports: ["../src/node/host-fetch.ts"],
+      "A different fetch reaches the call only in a runtime that already provides one for something else (Cloud's telemetry, billing and analytics); the hosted surface's server provides none, so its tool calls pass either way.",
+    imports: ["../src/node/control-plane.ts", "../src/node/host-client.ts", "effect/ai"],
   },
   "openapi-json-text-ascii-and-same-value": {
     file: "packages/apps/test/document-text.test.ts",

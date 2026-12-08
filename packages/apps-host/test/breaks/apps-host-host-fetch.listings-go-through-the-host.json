@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With the listing given a fetch client built from the surrounding runtime's fetch, the MCP handshake and tools/list go to that fetch instead of the app host, which on Executor Cloud sends http://app.internal to the public network."
+}

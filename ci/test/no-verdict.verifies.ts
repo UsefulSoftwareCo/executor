@@ -14,6 +14,21 @@ export default {
         "a file that cannot finish one run alone fails the pull request when it is the change's own test, and under a harness check is a finding about that test that waits for its owner without failing",
       invariant: "gate-harness-finding-awaits-the-owner",
     },
+    "a-slow-file-excuses-only-itself": {
+      title:
+        "under a harness check, a file or journey that cannot finish one run alone is a finding for its owner that excuses only itself: the check waits, and the verdict fails, until every other file or journey has its owed passes, and only then does the finding let the verdict pass",
+      invariant: "gate-harness-finding-excuses-only-its-member",
+    },
+    "a-slow-file-stops-no-other": {
+      title:
+        "once a harness check's file or journey is recorded as unable to finish one run alone, the next plan still schedules every unit the check's other files or journeys owe",
+      invariant: "gate-a-slow-file-stops-no-other",
+    },
+    "a-zero-budget-says-what-runs": {
+      title:
+        "when the admission budget is 0, the plan and the verdict say that no new or changed file or journey is admitted on that push while the harness checks' units still fill the backlog, and never that admission is switched off",
+      invariant: "gate-a-zero-budget-says-what-runs",
+    },
     "a-cloud-worker-death-names-the-cause": {
       title:
         "a Cloud worker that dies and is replaced during a run fails the head side with its name, reason and time named first, marks every journey that failed from then on as failed while it was replaced, keeps the head's verdict on the base side with a review reason, and fails an admission run",
@@ -41,8 +56,18 @@ export default {
     },
     "harness-credit-survives-a-re-pack": {
       title:
-        "a harness check's finished work is credited per journey or file and cell, so when timings change and the next plan packs its batches differently it never asks again for a recorded journey or file in a cell, asks for every other exactly once, and never credits a file a unit did not run",
+        "a harness check's finished work is credited per journey or file and cell, so when timings change and the next plan packs its batches differently it never asks again for a journey or file in a cell where it has its runs, asks for every other for exactly the runs it lacks, once, and never credits a file a unit did not run",
       invariant: "gate-harness-credit-survives-a-re-pack",
+    },
+    "a-recorded-pass-counts-once": {
+      title:
+        "when a harness check's roster or requirement changes after some of its passes were recorded, the next plan asks each file or journey in each condition for exactly the passes it still lacks, and once those pass the check is done with every pass counted once",
+      invariant: "gate-harness-pass-counts-once",
+    },
+    "admitted-when-every-member-has-its-runs": {
+      title:
+        "a harness check is admitted by a verdict only when every file or journey has in every condition the passes it was owed there, whatever the units that ran said they planned, and its progress counts each one's passes up to what it was owed",
+      invariant: "gate-harness-admits-on-runs-owed",
     },
     "progress-counts-passes-earned": {
       title:

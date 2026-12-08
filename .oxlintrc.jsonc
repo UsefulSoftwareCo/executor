@@ -25,6 +25,7 @@
         ],
       },
     ],
+    "executor/custom-fetch-builds-a-fresh-client": "error",
   },
   "overrides": [
     {
@@ -68,6 +69,20 @@
           },
         ],
       },
+    },
+    {
+      // Browser telemetry gives its export fetch to the telemetry transport, which builds its
+      // client with Layer.fresh (packages/telemetry/src/transport.ts). The file is bundled into
+      // the published apps package, so the exception lives here rather than in the file.
+      "files": ["packages/telemetry/src/browser.ts"],
+      "rules": { "executor/custom-fetch-builds-a-fresh-client": "off" },
+    },
+    {
+      // The journey and hosted-test harness still provides its fresh-connection fetch without
+      // Layer.fresh. Fixing it changes the harness, which re-admits every journey and test, so it
+      // lands on its own; remove this exception with that fix.
+      "files": ["lab/src/implementation/fresh-connections.ts"],
+      "rules": { "executor/custom-fetch-builds-a-fresh-client": "off" },
     },
     {
       // The live host protocol reaches these patterns, and its record is compared with every

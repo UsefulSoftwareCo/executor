@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If each file's conditions followed from its place in the sorted list, adding one file before the others would move every later file to other conditions and the passes they earned would no longer count."
+}

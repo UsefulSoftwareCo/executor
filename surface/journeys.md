@@ -11,7 +11,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `cloud-api`     | 24        | 19             | 5       | 0       |
 | `self-host-api` | 24        | 17             | 7       | 0       |
 | `desktop`       | 36        | 0              | 1       | 35      |
-| `cli`           | 72        | 59             | 13      | 0       |
+| `cli`           | 72        | 59             | 10      | 3       |
 | `mcp`           | 25        | 23             | 2       | 0       |
 | `docs`          | 4         | 0              | 0       | 4       |
 | `marketing`     | 7         | 0              | 0       | 7       |
@@ -751,9 +751,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `sign-in.cli-sign-in/code-approved-in-browser` (works): journey `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`
 - `sign-in.cli-sign-in/denied-code` (refuses): journey `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`
 - `sign-in.cli-sign-in/logout` (works): journey `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`
-- `sign-in.cli-sign-in/renewal-host-failed` (fails): blocked: the CLI renews its sign-in only near the access token's expiry, an hour after executor login, and no journey host can shorten that or make the host refuse or fail a renewal; an in-process test against a stand-in token host comes with the lab's request-recording stand-in
-- `sign-in.cli-sign-in/renewal-refused` (refuses): blocked: the CLI renews its sign-in only near the access token's expiry, an hour after executor login, and no journey host can shorten that or make the host refuse or fail a renewal; an in-process test against a stand-in token host comes with the lab's request-recording stand-in
-- `sign-in.cli-sign-in/stays-signed-in` (works): blocked: the CLI renews its sign-in only near the access token's expiry, an hour after executor login, and no journey host can shorten that or make the host refuse or fail a renewal; an in-process test against a stand-in token host comes with the lab's request-recording stand-in
+- `sign-in.cli-sign-in/renewal-host-failed` (fails): none
+- `sign-in.cli-sign-in/renewal-refused` (refuses): none
+- `sign-in.cli-sign-in/stays-signed-in` (works): none
 - `sign-in.cli-sign-in/whoami` (works): journey `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.whoami`
 - `skills.read-skills/list-skills` (works): journey `read-skills.cli`
 - `skills.read-skills/read-skill` (works): journey `read-skills.cli`

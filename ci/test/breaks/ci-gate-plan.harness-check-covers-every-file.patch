@@ -1,12 +1,13 @@
 diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/plan.ts
+index cf6f24025f..7f456a171a 100644
 --- a/ci/src/implementation/gate/plan.ts
 +++ b/ci/src/implementation/gate/plan.ts
-@@ -943,7 +943,7 @@
- export const harnessRunsPerFile = (kind: AdmissionKind, files: number) => {
-   const matrix =
-     kind === "journeys" ? journeyAdmissionMatrix : admissionMatrix(admissionMachineCpus);
--  return Math.max(1, Math.ceil(harnessCheckRuns[kind] / (files * matrix.length)));
-+  return Math.max(1, 1);
- };
- 
- export const fileHarnessPlan = (input: {
+@@ -1215,7 +1215,7 @@ export const harnessAssignment = (
+       Array.from(
+         { length: cells },
+         (_, cell) =>
+-          Math.floor(count / cells) + ((cell - start + cells) % cells < count % cells ? 1 : 0),
++          cell === start ? count : 0,
+       ),
+     );
+   }

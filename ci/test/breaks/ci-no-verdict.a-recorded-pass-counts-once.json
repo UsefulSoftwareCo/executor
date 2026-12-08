@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a harness unit's key left out the passes its members had already earned, a unit planned after the roster changed could take the key of an earlier partial unit, so its recorded passes would be deducted twice or recorded over."
+}

@@ -1,0 +1,30 @@
+diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/plan.ts
+index cf6f24025f..4de3b4e6b1 100644
+--- a/ci/src/implementation/gate/plan.ts
++++ b/ci/src/implementation/gate/plan.ts
+@@ -1206,18 +1206,13 @@ export const harnessAssignment = (
+           : 1,
+     );
+   const total = spotted.length === 0 ? 0 : Math.max(harnessCheckRuns[kind], spotted.length);
+-  const runs = new Map<string, ReadonlyArray<number>>();
+-  for (const [rank, { member, spot }] of spotted.entries()) {
+-    const count = Math.floor(total / spotted.length) + (rank < total % spotted.length ? 1 : 0);
+-    const start = Number.parseInt(spot.slice(0, 12), 16) % cells;
+-    runs.set(
+-      member,
+-      Array.from(
+-        { length: cells },
+-        (_, cell) =>
+-          Math.floor(count / cells) + ((cell - start + cells) % cells < count % cells ? 1 : 0),
+-      ),
+-    );
++  const sorted = spotted.map((entry) => entry.member).toSorted();
++  const runs = new Map<string, Array<number>>(
++    sorted.map((member) => [member, Array.from({ length: cells }, () => 0)]),
++  );
++  for (let run = 0; run < total; run += 1) {
++    const mine = runs.get(sorted[run % sorted.length]!)!;
++    mine[run % cells] = mine[run % cells]! + 1;
+   }
+   return { total, cells, runsIn: (member, cell) => runs.get(member)?.[cell] ?? 0 };
+ };

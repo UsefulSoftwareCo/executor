@@ -1,0 +1,22 @@
+diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/plan.ts
+index cf6f24025f..385f004bd6 100644
+--- a/ci/src/implementation/gate/plan.ts
++++ b/ci/src/implementation/gate/plan.ts
+@@ -1866,7 +1866,7 @@ export const journeyBatchUnits = (input: {
+   for (const item of input.items.toSorted((left, right) =>
+     left.journey.localeCompare(right.journey),
+   )) {
+-    const group = `${journeyPoolOf(journeyOf.get(item.journey)!)} ${String(item.runs).padStart(6, "0")}`;
++    const group = journeyPoolOf(journeyOf.get(item.journey)!);
+     groups.set(group, [...(groups.get(group) ?? []), item]);
+   }
+   const batches: Array<ReadonlyArray<JourneyBatchItem>> = [];
+@@ -1902,7 +1902,7 @@ export const journeyBatchUnits = (input: {
+   }
+   return batches.flatMap((members) => {
+     const shape = shapeOf(members);
+-    const runs = members[0]!.runs;
++    const runs = Math.max(...members.map((member) => member.runs));
+     const runMs = runMsOf(members);
+     const parallel = unitParallelism(shape, cell, admissionMachineCpus);
+     const timing = {

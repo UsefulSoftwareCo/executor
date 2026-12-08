@@ -102,10 +102,15 @@ const asCaller = <A, E>(
           }),
         },
       }).pipe(
-        Layer.provide(FetchHttpClient.layer),
         Layer.provide(
-          Layer.succeed(FetchHttpClient.Fetch, ((input: RequestInfo | URL, init?: RequestInit) =>
-            handler(new Request(input, init))) as typeof globalThis.fetch),
+          Layer.fresh(FetchHttpClient.layer).pipe(
+            Layer.provide(
+              Layer.succeed(FetchHttpClient.Fetch, ((
+                input: RequestInfo | URL,
+                init?: RequestInit,
+              ) => handler(new Request(input, init))) as typeof globalThis.fetch),
+            ),
+          ),
         ),
       ),
     ),

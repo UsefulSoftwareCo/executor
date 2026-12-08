@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/release-rules.ts b/ci/src/contracts/release-rules.ts
+index 4cd90dc2b3..1699c6845f 100644
+--- a/ci/src/contracts/release-rules.ts
++++ b/ci/src/contracts/release-rules.ts
+@@ -101,7 +101,7 @@ export type CandidateEvent = "push" | "schedule";
+ export const candidateCadences = {
+   "every-push": { triggers: ["push"], everyHours: 0, since: "candidate", releaseWhenReady: false },
+   "when-due": {
+-    triggers: ["push", "schedule"],
++    triggers: ["schedule"],
+     everyHours: 6,
+     since: "release",
+     releaseWhenReady: true,

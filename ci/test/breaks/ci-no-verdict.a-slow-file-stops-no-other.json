@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A harness check that stops scheduling once one of its files is recorded too slow never runs what its other files owe, so it waits for ever."
+}

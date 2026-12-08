@@ -28,7 +28,7 @@ export {
 } from "./implementation/fresh-connections.ts";
 export * from "./contracts/journey.ts";
 export { launchBrowser, openBrowser } from "./implementation/browser.ts";
-export { openCli } from "./implementation/cli.ts";
+export { checkoutCli, openCli } from "./implementation/cli.ts";
 export { freePort, serviceHandle } from "./implementation/service.ts";
 export {
   fixedAnswer,

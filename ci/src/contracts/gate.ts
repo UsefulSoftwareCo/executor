@@ -238,10 +238,24 @@ export const AdmissionFilePlan = Schema.Struct({
   units: Schema.Int,
   done: Schema.Int,
   failed: Schema.Array(Schema.String),
-  unfinishable: Schema.Array(Schema.Struct({ cell: Schema.Int, runningMs: Milliseconds })),
+  unfinishable: Schema.Array(
+    Schema.Struct({
+      cell: Schema.Int,
+      runningMs: Milliseconds,
+      member: Schema.optionalKey(Schema.String),
+    }),
+  ),
   state: Schema.Literals(["reused", "failed", "unfinishable", "pending"]),
   passes: Schema.optionalKey(AdmissionPasses),
-  owed: Schema.optionalKey(Schema.Array(Schema.Struct({ cell: Schema.Int, passes: Schema.Int }))),
+  owed: Schema.optionalKey(
+    Schema.Array(
+      Schema.Struct({
+        cell: Schema.Int,
+        passes: Schema.Int,
+        member: Schema.optionalKey(Schema.String),
+      }),
+    ),
+  ),
 });
 export type AdmissionFilePlan = typeof AdmissionFilePlan.Type;
 

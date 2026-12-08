@@ -1,0 +1,13 @@
+diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/plan.ts
+index 1e30e27574..1b0a478f1d 100644
+--- a/ci/src/implementation/gate/plan.ts
++++ b/ci/src/implementation/gate/plan.ts
+@@ -2194,7 +2194,7 @@ export const scheduleAdmission = (
+   const harness = rest
+     .slice(laterCount)
+     .filter(ofHarnessCheck)
+-    .slice(0, Math.max(0, admissionUnitsLater - budgeted.length));
++    .slice(0, 0);
+   const later = [...budgeted, ...harness];
+   return {
+     plans,

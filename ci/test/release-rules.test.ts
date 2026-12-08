@@ -298,6 +298,29 @@ tests(declarations, {
         );
       }),
   ),
+  "due-release-starts-on-push": property(
+    {
+      sinceRelease: index(hours.length),
+      headIsCandidate: Schema.Boolean,
+    },
+    (choice) =>
+      Effect.sync(() => {
+        const rule = candidateCadences[candidateCadence];
+        const elapsed = hours[choice.sinceRelease];
+        const decision = candidateDue(candidateCadence, {
+          event: "push",
+          hoursSinceRelease: elapsed,
+          hoursSinceCandidate: elapsed,
+          headIsCandidate: choice.headIsCandidate,
+          headIsReleased: false,
+          releaseRunning: false,
+          unfinishedPublication: undefined,
+        });
+        const due = elapsed === undefined || elapsed >= rule.everyHours;
+        expect(decision.release).toBe(due);
+        expect(decision.build).toBe(due && !choice.headIsCandidate);
+      }),
+  ),
   "candidate-cadence": property(
     {
       cadence: index(cadences.length),
@@ -327,7 +350,8 @@ tests(declarations, {
         const decision = candidateDue(cadence, facts);
         const elapsed =
           rule.since === "release" ? facts.hoursSinceRelease : facts.hoursSinceCandidate;
-        const acting = event === rule.trigger && !facts.releaseRunning;
+        const triggers: ReadonlyArray<string> = rule.triggers;
+        const acting = triggers.includes(event) && !facts.releaseRunning;
         const resumable =
           unfinishedPublication !== undefined &&
           unfinishedPublication.attempts < publicationResumeLimit;

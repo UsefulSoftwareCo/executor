@@ -131,9 +131,28 @@ export const journeyRecordingsOf = (journeyId: string) =>
   `journeys/test/__journeys__/${journeyId}/`;
 
 export const journeyBaseOverlays = [
-  "3bfadd78b0044a20c7520d16414d0294404812d2",
-  "ff48064afe3f841a9461ebbbc9e84cf4ee34d5d2",
+  {
+    commit: "3bfadd78b0044a20c7520d16414d0294404812d2",
+    landedIn: "ecd657b1154ab529fdfc0a10c4349ef88ee89125",
+  },
+  {
+    commit: "ff48064afe3f841a9461ebbbc9e84cf4ee34d5d2",
+    landedIn: "ecd657b1154ab529fdfc0a10c4349ef88ee89125",
+  },
 ] as const;
+
+export type BaseOverlay = { readonly commit: string; readonly landedIn: string };
+
+export const baseOverlaysFor = (input: {
+  readonly overlays: ReadonlyArray<BaseOverlay>;
+  readonly journeysPlanned: boolean;
+  readonly baseHas: (commit: string) => boolean;
+}): ReadonlyArray<string> =>
+  input.journeysPlanned
+    ? input.overlays
+        .filter((overlay) => !input.baseHas(overlay.landedIn))
+        .map((overlay) => overlay.commit)
+    : [];
 
 export const journeyPools = {
   local: { setupMs: 15_000, perJourneyMs: 0, workers: 4, runMs: 60_000 },

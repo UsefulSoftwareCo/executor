@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A harness unit key without the slice's index and size gives a differently sized slice of the same files the key of an earlier slice, so its restored result belongs to another obligation."
+}

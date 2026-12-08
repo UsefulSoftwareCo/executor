@@ -1,12 +1,13 @@
 diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/plan.ts
+index 1e30e27574..ab647ebf32 100644
 --- a/ci/src/implementation/gate/plan.ts
 +++ b/ci/src/implementation/gate/plan.ts
-@@ -1639,7 +1639,7 @@
-     );
+@@ -2154,7 +2154,7 @@ export const scheduleAdmission = (
+       .flatMap((entry) => entry.units.map((unit) => unit.cacheKey)),
+   );
+   const ofHarnessCheck = (unit: AdmissionUnit) =>
+-    harnessKeys.has(unit.cacheKey.replace(/-k\d+$/u, ""));
++    harnessKeys.has(unit.key);
+   if (sample) {
      const chosen = new Map<string, AdmissionUnit>();
      for (const unit of pending) {
--      const slot = `${sampleClassOf(unit, harnessKeys.has(unit.cacheKey.replace(/-k\d+$/u, "")))} ${sampleLoadOf(unit)}`;
-+      const slot = `${sampleClassOf(unit, harnessKeys.has(unit.key))} ${sampleLoadOf(unit)}`;
-       if (!chosen.has(slot)) chosen.set(slot, unit);
-     }
-     const plannedMemoryOf = (unit: AdmissionUnit) => {

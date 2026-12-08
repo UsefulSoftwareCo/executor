@@ -1,3 +1,5 @@
+import { fileURLToPath } from "node:url";
+import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   Clock,
   Deferred,
@@ -27,7 +29,7 @@ import {
   ServiceRegistration,
 } from "../contracts/journey.ts";
 import { stdioAgent } from "./cli-mcp.ts";
-import type { Normaliser } from "./normalise.ts";
+import { makeNormaliser, type Normaliser } from "./normalise.ts";
 import { offlineEnvironment } from "../contracts/offline.ts";
 import { scaled, scaledText } from "../contracts/time-scale.ts";
 
@@ -582,3 +584,16 @@ for (const service of ["Executor Registry", "Executor Tools", "Executor Registry
       browserLaunches,
     } satisfies CliDriver;
   });
+
+export const checkoutCli = (options: { readonly host: string }) =>
+  Effect.gen(function* () {
+    const fs = yield* FileSystem.FileSystem;
+    const directory = yield* fs.makeTempDirectoryScoped({ prefix: "executor-cli-" });
+    return yield* openCli({
+      checkout: fileURLToPath(new URL("../../../", import.meta.url)),
+      directory,
+      host: options.host,
+      apiKey: undefined,
+      normaliser: makeNormaliser({ t0: undefined, paths: {} }),
+    });
+  }).pipe(Effect.orDie, Effect.provide(NodeServices.layer));
