@@ -55,6 +55,7 @@ import {
   hostedProductRoots,
   hostedSessionEstimateMs,
   hostedTestPattern,
+  baseOverlaysFor,
   journeyBaseOverlays,
   journeyDeclarationOf,
   journeyEstimateMs,
@@ -2431,9 +2432,11 @@ export const makePlan = (input: {
       sides: scope.sides,
       harnessKey: journeyHarnessKey,
       unattributedContract: attribution.unattributed,
-      overlays: journeyBaseOverlays.filter(
-        (overlay) => planned.length > 0 && !isAncestor(root, overlay, commits.base),
-      ),
+      overlays: baseOverlaysFor({
+        overlays: journeyBaseOverlays,
+        journeysPlanned: planned.length > 0,
+        baseHas: (commit) => isAncestor(root, commit, commits.base),
+      }),
     },
     admission: admissionPlans,
     admissionUnits: scheduled.units,

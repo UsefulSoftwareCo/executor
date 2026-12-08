@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Every overlay is laid on every base, including bases that already hold the change, as when a squash merge gave it a new commit."
+}

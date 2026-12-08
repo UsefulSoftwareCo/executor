@@ -141,6 +141,13 @@ export const invariants = {
       "The release pipeline is not the product and has no surface a test can start; who may publish is a pure function of the lock and the claiming run, and a rehearsal shows only one case of it.",
     imports: ["../src/contracts/release-rules.ts", "../src/contracts/release.ts"],
   },
+  "gate-base-overlay-until-landed": {
+    file: "ci/test/gate-overlays.test.ts",
+    rule: "The base side of a journey comparison gets an overlay only while journeys are planned and the base lacks the main commit that landed the overlay's change, so a squash merge, which gives that change a new commit, never lays the overlay again on a base that already holds it.",
+    whyNoSurface:
+      "The gate is not the product and has no surface a test can start; which overlays the base gets is a pure function of the overlays, whether journeys run and which commits the base holds.",
+    imports: ["../src/contracts/gate-paths.ts"],
+  },
   "release-candidate-cadence": {
     file: "ci/test/release-rules.test.ts",
     rule: "Nothing starts on an event the cadence does not act on, or while a Release run is queued or running. A publication that holds the lock comes first: its run is resumed while it has had fewer attempts than the limit, and otherwise the check fails and nothing else builds or releases. Otherwise a candidate is built only when main changed since the last release, its interval has passed and main's head has none; a release follows only under a cadence that releases when ready. A failed candidate, or a release that failed before its first public write, does not stop the next check from trying main's head again.",
