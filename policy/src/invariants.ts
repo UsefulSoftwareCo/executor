@@ -32,6 +32,55 @@ export const invariants = {
       "react-dom/server",
     ],
   },
+  "split-views-keep-the-server-view-through-page-updates": {
+    file: "packages/dashboard-start/test/split-views.test.ts",
+    rule: "An urgent update to the page around a split view, made after the browser has started hydrating and before the view's code has loaded, leaves the view as the server drew it: once the code loads, React hydrates the server's elements, keeping what the person already did to them such as opening a details element, and then shows the update.",
+    whyNoSurface:
+      "A journey's browser loads the dashboard's code as fast as the machine serves it; no driver can hold one chunk request open while the page's live data changes, so whether an update reaches a split view before its code has loaded shows on no page a test reaches, only as timing. The webhooks journey lost an opened configuration this way on CPU-starved machines a few times in fifty runs.",
+    imports: ["./split-views-page.ts", "./split-views-cases.ts"],
+  },
+  "split-views-survive-effect-replay": {
+    file: "packages/dashboard-start/test/split-views-strict.test.ts",
+    rule: "A split view's boundary that is still waiting for its view's code keeps waiting when React runs its effects' cleanup and setup again without unmounting it, as StrictMode does in development: only the view's content or loading state committing, or the boundary unmounting, ends the wait.",
+    whyNoSurface:
+      "React replays effects only in development builds under StrictMode, which no journey runs; whether a replay ends the wait shows only as the same lost state the page-update rule guards, under timing no driver controls.",
+    imports: ["./split-views-development.ts", "./split-views-cases.ts", "./split-views-page.ts"],
+  },
+  "split-views-keep-the-server-view-through-context-changes": {
+    file: "packages/dashboard-start/test/split-views.test.ts",
+    rule: "An urgent change to a context value provided above a split view, made after the browser has started hydrating and before the view's code has loaded, leaves the view as the server drew it: once the code loads, React hydrates the server's elements, keeping what the person already did to them such as opening a details element, and then shows the change.",
+    whyNoSurface:
+      "A journey's browser loads the dashboard's code as fast as the machine serves it; no driver can hold one chunk request open while the page's live data changes, so whether an update reaches a split view before its code has loaded shows on no page a test reaches, only as timing. The webhooks journey lost an opened configuration this way on CPU-starved machines a few times in fifty runs.",
+    imports: ["./split-views-page.ts"],
+  },
+  "split-views-show-another-tab-at-once": {
+    file: "packages/dashboard-start/test/split-views.test.ts",
+    rule: "A tab selected while the split view the server drew for the previous tab is still waiting for its code is drawn in the same commit as the selection: the new tab's content, or its loading state when its own code has not loaded, replaces the previous tab's server HTML at once, and nothing of the previous tab stays on the page.",
+    whyNoSurface:
+      "A journey's browser loads the dashboard's code as fast as the machine serves it; no driver can hold one chunk request open while the page's live data changes, so whether an update reaches a split view before its code has loaded shows on no page a test reaches, only as timing. The selection, not the content, is what a person sees change first, so a tab body that lags behind it shows only while a chunk is slow.",
+    imports: ["./split-views-page.ts"],
+  },
+  "split-views-never-hold-another-organization": {
+    file: "packages/dashboard-start/test/split-views.test.ts",
+    rule: "Switching organization while an app's split view is waiting, drawn by the server and waiting for its code or opened in the browser and loading, commits every page under the new organization with the new organization's details: only a refresh of the same organization's details may wait for a split view the server drew to hydrate.",
+    whyNoSurface:
+      "A journey's browser loads the dashboard's code as fast as the machine serves it; no driver can hold one chunk request open while the page's live data changes, so whether an update reaches a split view before its code has loaded shows on no page a test reaches, only as timing. A page that commits once with the previous organization's details and then catches up shows for one frame, which no driver observes reliably.",
+    imports: ["./split-views-page.ts"],
+  },
+  "split-views-opened-in-the-browser-hold-nothing": {
+    file: "packages/dashboard-start/test/split-views.test.ts",
+    rule: "While the only split views on the page were opened in the browser, an urgent change to a context value provided above them is committed in its own urgent render: no commit shows a value older than the latest.",
+    whyNoSurface:
+      "A split view opened in the browser has no server HTML to keep, so holding a value back there changes only which frame shows it; one stale frame is not something a driver observes reliably.",
+    imports: ["./split-views-page.ts"],
+  },
+  "split-views-add-no-renders-when-nothing-waits": {
+    file: "packages/dashboard-start/test/split-views.test.ts",
+    rule: "When no split view the server drew is waiting for its code, because its content has hydrated or the only split views were opened in the browser, each urgent change to a context value provided above split views renders and commits its provider exactly once, as without split views.",
+    whyNoSurface:
+      "A render that changes nothing on the page is invisible to a person or a driver; only counting the provider's commits shows it.",
+    imports: ["./split-views-page.ts"],
+  },
   "remote-sweep-takes-only-stopped-machines": {
     file: "ci/test/remote-machines.test.ts",
     rule: "A sweep of boat.dev machines deletes exactly this repository's machines whose state is a stopped one, and leaves every other machine of this repository with the reason; a machine that is up is never deleted by a sweep, whatever state word the provider reports for it.",

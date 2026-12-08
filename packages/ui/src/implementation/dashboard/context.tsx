@@ -1,4 +1,4 @@
-import { createContext, useContext, type ReactNode } from "react";
+import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { RegistryContext, useAtomValue, useAtomRefresh } from "@effect/atom-react";
 import { type Cause, Option } from "effect";
 import { Skeleton } from "../components/skeleton.tsx";
@@ -9,8 +9,15 @@ import type { DashboardBindings, Query, QueryProps } from "../../contracts/dashb
 const Context = createContext<DashboardBindings | null>(null);
 export function DashboardProvider({
   children,
-  ...bindings
+  catalogIcons,
+  AppLink,
+  AccountLink,
+  appIconUrl,
 }: DashboardBindings & { readonly children: ReactNode }) {
+  const bindings = useMemo(
+    () => ({ catalogIcons, AppLink, AccountLink, appIconUrl }),
+    [catalogIcons, AppLink, AccountLink, appIconUrl],
+  );
   return <Context value={bindings}>{children}</Context>;
 }
 export function useDashboard() {

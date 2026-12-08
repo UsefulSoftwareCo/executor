@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "useDeferredValue gets each new value even when nothing is held, so every refresh schedules a second render and commit of its provider after the urgent one."
+}

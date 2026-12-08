@@ -1,5 +1,6 @@
 import { activeId } from "@executor-js/sdk";
-import { lazy, Suspense, type ComponentType } from "react";
+import { lazy, type ComponentType } from "react";
+import { SplitViewBoundary } from "@executor-js/dashboard-start/split-views";
 import type { FailureProps, Query } from "@executor-js/ui/contracts/dashboard";
 import { useState, type ReactNode } from "react";
 import { AppAccounts } from "./app-accounts.tsx";
@@ -344,7 +345,7 @@ export function AppDetailPage({
           settings={query.data.value.needsSetup.settings}
         />
       )}
-      <Suspense fallback={<TabLoading>{pending}</TabLoading>}>
+      <SplitViewBoundary view={tab} fallback={<TabLoading>{pending}</TabLoading>}>
         {appWideViews.has(tab) ? (
           <QueryResult
             result={query.result}
@@ -497,9 +498,9 @@ export function AppDetailPage({
                         {...(current.format === "next" ? { workflowsView: "runs" as const } : {})}
                         workflows={
                           current.format === "next" ? (
-                            <Suspense fallback={<WorkflowRunsLoading />}>
+                            <SplitViewBoundary view="runs" fallback={<WorkflowRunsLoading />}>
                               <AppRunsPreview runs={runsAtom(id)} Failure={RecordsFailure} />
-                            </Suspense>
+                            </SplitViewBoundary>
                           ) : (
                             <AppWorkflowPreview
                               empty={previewEmpty}
@@ -589,7 +590,7 @@ export function AppDetailPage({
             }}
           </QueryResult>
         )}
-      </Suspense>
+      </SplitViewBoundary>
     </AppDetailLayout>
   );
 }

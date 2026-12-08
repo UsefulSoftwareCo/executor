@@ -1,0 +1,27 @@
+diff --git a/packages/dashboard-start/src/implementation/split-views.ts b/packages/dashboard-start/src/implementation/split-views.ts
+index bf8bc5fd0e..324cc47fe7 100644
+--- a/packages/dashboard-start/src/implementation/split-views.ts
++++ b/packages/dashboard-start/src/implementation/split-views.ts
+@@ -108,7 +108,7 @@ function ViewBoundary({ fallback, children }: Inputs) {
+   const [boundary] = useState(() => ({}));
+   const fromServer = useHydratedFromServer(boundary);
+   useLayoutEffect(() => {
+-    if (!fromServer || settled.has(boundary)) return;
++    if (settled.has(boundary)) return;
+     dehydrated.add(boundary);
+     return () => stopWaiting(boundary);
+   }, [boundary, fromServer]);
+@@ -119,12 +119,7 @@ function ViewBoundary({ fallback, children }: Inputs) {
+       createElement(
+         Suspense,
+         {
+-          fallback: createElement(
+-            Fragment,
+-            null,
+-            createElement(Settled, { boundary }),
+-            shown.fallback,
+-          ),
++          fallback: shown.fallback,
+         },
+         createElement(Settled, { boundary }),
+         shown.children,
