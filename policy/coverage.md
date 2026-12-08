@@ -10,7 +10,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | --------------- | --------- | ---- | ------------ | --------- | ------- |
 | `local`         | 19        | 1    | 12           | 0         | 6       |
 | `install`       | 15        | 0    | 2            | 0         | 13      |
-| `sign-in`       | 23        | 0    | 18           | 0         | 5       |
+| `sign-in`       | 23        | 0    | 18           | 3         | 2       |
 | `organizations` | 30        | 0    | 21           | 0         | 9       |
 | `profile`       | 21        | 0    | 14           | 0         | 7       |
 | `billing`       | 5         | 0    | 2            | 0         | 3       |
@@ -24,13 +24,13 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `connections`   | 21        | 0    | 16           | 0         | 5       |
 | `activity`      | 8         | 0    | 7            | 0         | 1       |
 | `desktop`       | 33        | 0    | 0            | 0         | 33      |
-| all             | 361       | 8    | 240          | 0         | 113     |
+| all             | 361       | 8    | 240          | 3         | 110     |
 
 ## Entrypoints
 
 | Scope            | Entrypoints | both | journey only | test only | neither |
 | ---------------- | ----------- | ---- | ------------ | --------- | ------- |
-| `cli`            | 39          | 0    | 38           | 0         | 1       |
+| `cli`            | 39          | 2    | 36           | 0         | 1       |
 | `http cloud`     | 241         | 123  | 35           | 6         | 77      |
 | `http local`     | 255         | 96   | 117          | 0         | 42      |
 | `http self-host` | 169         | 123  | 19           | 2         | 25      |
@@ -41,7 +41,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `web local`      | 19          | 0    | 18           | 0         | 1       |
 | `web marketing`  | 19          | 0    | 0            | 0         | 19      |
 | `web self-host`  | 32          | 0    | 29           | 0         | 3       |
-| all              | 931         | 344  | 293          | 8         | 286     |
+| all              | 931         | 346  | 291          | 8         | 286     |
 
 ## Invariants
 
@@ -369,9 +369,9 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `sign-in.cli-sign-in/apps-command-no-sign-in-host` (refuses; cli): journey `cli-sign-in.apps-no-sign-in-host (cli)`
 - `sign-in.cli-sign-in/whoami` (works; cli): journey `cli-sign-in.approved-cloud (cli)`, `cli-sign-in.approved-self-host (cli)`, `cli-sign-in.whoami (cli)`
 - `sign-in.cli-sign-in/logout` (works; cli): journey `cli-sign-in.logout-cloud (cli)`, `cli-sign-in.logout-self-host (cli)`
-- `sign-in.cli-sign-in/stays-signed-in` (works; cli): neither
-- `sign-in.cli-sign-in/renewal-refused` (refuses; cli): neither
-- `sign-in.cli-sign-in/renewal-host-failed` (fails; cli): neither
+- `sign-in.cli-sign-in/stays-signed-in` (works; cli): test `cli-sign-in-renewal.next-command-uses-renewed-sign-in`
+- `sign-in.cli-sign-in/renewal-refused` (refuses; cli): test `cli-sign-in-renewal.refused-renewal-asks-for-login`
+- `sign-in.cli-sign-in/renewal-host-failed` (fails; cli): test `cli-sign-in-renewal.failed-renewal-keeps-sign-in`
 - `sign-in.cli-sign-in/api-context` (works; cloud-api, self-host-api): journey `api-runtime.context-cloud (cloud-api)`, `api-runtime.context-self-host (self-host-api)`
 - `sign-in.first-run-setup/create-administrator` (works; self-host-web): journey `first-run-setup.create (self-host-web)`
 - `sign-in.first-run-setup/setup-only-once` (refuses; self-host-web): journey `first-run-setup.only-once (self-host-web)`
@@ -751,7 +751,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `cli executor call`: feature journey `api-runtime.call-cloud`, `api-runtime.call-self-host`, `find-and-call.approval-cli`, `find-and-call.approval-mcp`, `find-and-call.call-cli`, `find-and-call.call-mcp`, `find-and-call.describe-cli`, `find-and-call.describe-mcp`, `find-and-call.search-cli`, `find-and-call.search-mcp`, `find-and-call.unavailable-mcp`
 - `cli executor describe`: feature journey `api-runtime.call-cloud`, `api-runtime.call-self-host`, `find-and-call.approval-cli`, `find-and-call.approval-mcp`, `find-and-call.call-cli`, `find-and-call.call-mcp`, `find-and-call.describe-cli`, `find-and-call.describe-mcp`, `find-and-call.search-cli`, `find-and-call.search-mcp`, `find-and-call.unavailable-mcp`
 - `cli executor execute`: feature journey `execute.chained-cli`, `execute.chained-mcp`, `execute.error-cli`, `execute.error-mcp`, `execute.limits-cli`, `execute.limits-mcp`, `execute.pause-cli`, `execute.pause-mcp`
-- `cli executor login`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`
+- `cli executor login`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`; test `cli-sign-in-renewal.refused-renewal-asks-for-login`
 - `cli executor logout`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`
 - `cli executor mcp`: feature journey `stdio.host-unreachable`, `stdio.serve-host`
 - `cli executor resume`: feature journey `agent-approvals.answer-cli`, `agent-approvals.answer-mcp`, `agent-approvals.browser-approve`, `agent-approvals.browser-approve-mcp`, `agent-approvals.browser-decline`, `agent-approvals.cannot-open`, `agent-approvals.client-confirms`, `agent-approvals.resume-refused-cli`, `agent-approvals.resume-refused-mcp`, `api-runtime.resume-local`, `cli-sign-in.browser-approve-cloud`, `hosted-agent-approvals.approve-cloud`, `hosted-agent-approvals.approve-self-host`, `hosted-agent-approvals.decline-cloud`, `hosted-agent-approvals.decline-self-host`, `hosted-agent-approvals.unknown-cloud`, `hosted-agent-approvals.unknown-self-host`
@@ -769,7 +769,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `cli executor service unset`: feature journey `background-server.foreground`, `background-server.invalid-setting`, `background-server.settings`, `background-server.start`, `background-server.stop`
 - `cli executor skills`: feature journey `api-runtime.skills-cloud`, `api-runtime.skills-local`, `api-runtime.skills-self-host`, `hosted-skills.no-version-cloud`, `hosted-skills.no-version-self-host`, `hosted-skills.read-cloud`, `hosted-skills.read-self-host`, `read-skills.cli`, `read-skills.mcp`, `read-skills.web`
 - `cli executor upgrade`: feature journey `upgrade.outdated-notice`, `upgrade.unknown-release`
-- `cli executor whoami`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`
+- `cli executor whoami`: feature journey `api-runtime.context-cloud`, `api-runtime.context-self-host`, `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.apps-no-sign-in-host`, `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`, `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`, `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`, `cli-sign-in.whoami`, `cli-sign-in.wrong-code-cloud`, `cli-sign-in.wrong-code-self-host`; test `cli-sign-in-renewal.failed-renewal-keeps-sign-in`, `cli-sign-in-renewal.next-command-uses-renewed-sign-in`, `cli-sign-in-renewal.refused-renewal-asks-for-login`
 
 ### `http cloud`
 
