@@ -7,13 +7,14 @@ stderr:
   and check that it shows the code <user-code>
   
   Waiting for approval...
+  No system credential store is available, so the session is saved in <journey>/home/.local/state/executor/auth/<id:1>.json, readable only by you.
 exit 0
 
-$ executor apps history --app <id:1>
+$ executor apps history --app <id:2>
 stdout:
   [
     {
-      "commit": "<id:2>",
+      "commit": "<id:3>",
       "author": "Executor",
       "message": "Create app",
       "timestamp": "<time>"
@@ -21,11 +22,11 @@ stdout:
   ]
 exit 0
 
-$ executor apps publish --app <id:1> --commit <id:2>
+$ executor apps publish --app <id:2> --commit <id:3>
 stdout:
   {
     "name": "@<team-slug>.executor.community/greeter",
-    "commit": "<id:2>",
+    "commit": "<id:3>",
     "description": "",
     "publishedAt": "<time>"
   }
@@ -36,7 +37,7 @@ stdout:
   [
     {
       "name": "@<team-slug>.executor.community/greeter",
-      "commit": "<id:2>",
+      "commit": "<id:3>",
       "description": "",
       "publishedAt": "<time>"
     }

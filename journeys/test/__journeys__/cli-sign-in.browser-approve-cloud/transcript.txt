@@ -7,18 +7,19 @@ stderr:
   and check that it shows the code <user-code>
   
   Waiting for approval...
+  No system credential store is available, so the session is saved in <journey>/home/.local/state/executor/auth/<id:1>.json, readable only by you.
 exit 0
 
 $ executor call tools.notebook.record --input "{\"message\":\"Water the plants\"}"
 stdout:
   {
     "status": "approval-required",
-    "requestId": "<id:1>",
+    "requestId": "<id:2>",
     "invocation": {
-      "app": "<id:2>",
+      "app": "<id:3>",
       "owner": "organization:<organization>",
-      "version": "<id:3>",
-      "deployment": "<id:3>",
+      "version": "<id:4>",
+      "deployment": "<id:4>",
       "tool": "record",
       "kind": "mutation",
       "input": {
@@ -38,11 +39,11 @@ stdout:
       }
     },
     "expiresAt": "<time>",
-    "approvalUrl": "http://<loopback>/mcp/approve/<id:1>?sessionId=<id:4>&grantId=<id:5>"
+    "approvalUrl": "http://<loopback>/mcp/approve/<id:2>?sessionId=<id:5>&grantId=<id:6>"
   }
 exit 0
 
-$ executor resume <id:1>
+$ executor resume <id:2>
 stdout:
   {
     "status": "completed",

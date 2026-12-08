@@ -10,7 +10,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | --------------- | --------- | ---- | ------------ | --------- | ------- |
 | `local`         | 19        | 1    | 12           | 0         | 6       |
 | `install`       | 15        | 0    | 2            | 0         | 13      |
-| `sign-in`       | 20        | 0    | 18           | 0         | 2       |
+| `sign-in`       | 23        | 0    | 18           | 0         | 5       |
 | `organizations` | 30        | 0    | 21           | 0         | 9       |
 | `profile`       | 21        | 0    | 14           | 0         | 7       |
 | `billing`       | 5         | 0    | 2            | 0         | 3       |
@@ -24,7 +24,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `connections`   | 21        | 0    | 16           | 0         | 5       |
 | `activity`      | 8         | 0    | 7            | 0         | 1       |
 | `desktop`       | 33        | 0    | 0            | 0         | 33      |
-| all             | 358       | 8    | 240          | 0         | 110     |
+| all             | 361       | 8    | 240          | 0         | 113     |
 
 ## Entrypoints
 
@@ -355,6 +355,9 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `sign-in.cli-sign-in/apps-command-no-sign-in-host` (refuses; cli): journey `cli-sign-in.apps-no-sign-in-host (cli)`
 - `sign-in.cli-sign-in/whoami` (works; cli): journey `cli-sign-in.approved-cloud (cli)`, `cli-sign-in.approved-self-host (cli)`, `cli-sign-in.whoami (cli)`
 - `sign-in.cli-sign-in/logout` (works; cli): journey `cli-sign-in.logout-cloud (cli)`, `cli-sign-in.logout-self-host (cli)`
+- `sign-in.cli-sign-in/stays-signed-in` (works; cli): neither
+- `sign-in.cli-sign-in/renewal-refused` (refuses; cli): neither
+- `sign-in.cli-sign-in/renewal-host-failed` (fails; cli): neither
 - `sign-in.cli-sign-in/api-context` (works; cloud-api, self-host-api): journey `api-runtime.context-cloud (cloud-api)`, `api-runtime.context-self-host (self-host-api)`
 - `sign-in.first-run-setup/create-administrator` (works; self-host-web): journey `first-run-setup.create (self-host-web)`
 - `sign-in.first-run-setup/setup-only-once` (refuses; self-host-web): journey `first-run-setup.only-once (self-host-web)`

@@ -1,13 +1,13 @@
 diff --git a/packages/app-management/src/implementation/tools-client.ts b/packages/app-management/src/implementation/tools-client.ts
-index 4113bf6cd3..dc1c927ddc 100644
+index 6b4f286857..e16f800e71 100644
 --- a/packages/app-management/src/implementation/tools-client.ts
 +++ b/packages/app-management/src/implementation/tools-client.ts
-@@ -233,7 +233,7 @@ const relayRefusal = (failure: unknown) => {
+@@ -257,7 +257,7 @@ const relayRefusal = (failure: unknown) => {
    if (Schema.is(AppClientError)(failure)) return "Executor refused this request (HTTP 403).";
    if (Schema.is(HostRequestFailed)(failure))
-     return failure.status === undefined
+     return failure.reason === "network"
 -      ? "Executor did not answer. Check that it is running and reachable, then retry."
 +      ? ""
-       : `Executor answered HTTP ${failure.status}.`;
-   return "Executor did not answer this request.";
- };
+       : failure.reason === "response"
+         ? "Executor's answer could not be read; this CLI and Executor may be different releases."
+         : `Executor answered HTTP ${failure.status ?? "error"}.`;

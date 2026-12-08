@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 358
+- behaviors: 361
 - features on `local-web`: 36
 - features on `cloud-web`: 54
 - features on `self-host-web`: 49
@@ -2346,6 +2346,15 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `logout` works: executor logout removes the CLI's sign-ins for a host and stops using it by default.
 - behavior `logout` proof: Later commands use the local Executor until the CLI signs in again.
 - behavior `logout` only on: `cli`
+- behavior `stays-signed-in` works: When the CLI's access expires, the next command renews it without asking, and every later command, from any shell or process, uses the renewed sign-in.
+- behavior `stays-signed-in` proof: Commands keep working without running executor login again.
+- behavior `stays-signed-in` only on: `cli`
+- behavior `renewal-refused` refuses: When the host refuses to renew the CLI's sign-in, the command says to run executor login, and signing in again makes commands work.
+- behavior `renewal-refused` proof: The command exits 1, and after executor login the next command works.
+- behavior `renewal-refused` only on: `cli`
+- behavior `renewal-host-failed` fails: When the host fails while renewing the CLI's sign-in, the command says the host failed rather than that the CLI is signed out.
+- behavior `renewal-host-failed` proof: Once the host answers again, the next command works without executor login.
+- behavior `renewal-host-failed` only on: `cli`
 - behavior `api-context` works: With a token, the context endpoint names the organization and role the token acts as.
 - behavior `api-context` proof: The CLI shows that organization after signing in.
 - behavior `api-context` only on: `cloud-api`, `self-host-api`

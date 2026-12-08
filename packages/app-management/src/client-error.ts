@@ -43,6 +43,11 @@ export class LoginFailed extends Schema.TaggedError<LoginFailed>()("LoginFailed"
   ]),
 }) {}
 
+export class SignOutUnconfirmed extends Schema.TaggedError<SignOutUnconfirmed>()(
+  "SignOutUnconfirmed",
+  { host: Schema.String },
+) {}
+
 export class SignInStateInvalid extends Schema.TaggedError<SignInStateInvalid>()(
   "SignInStateInvalid",
   { file: Schema.String },

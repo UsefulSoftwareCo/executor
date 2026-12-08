@@ -46,6 +46,7 @@ import {
   HostRequestFailed,
   LoginFailed,
   SignInStateInvalid,
+  SignOutUnconfirmed,
   SourceRejected,
   PageNotBuiltLocally,
   ToolCallRefused,
@@ -514,6 +515,11 @@ const describeLoaded = (
       code: "WhoamiUnavailable",
       status: 404,
       message: `${error.host} does not report what its tools sign-in reaches; it runs a release from before executor whoami. Tool commands still work with this sign-in.`,
+    };
+  if (Schema.is(SignOutUnconfirmed)(error))
+    return {
+      code: "SignOutUnconfirmed",
+      message: `The CLI removed its saved sign-in for ${error.host}, but could not read the system credential store to confirm it holds none. Unlock the store (for example GNOME Keyring or KWallet), then run executor logout --host ${error.host} again.`,
     };
   if (Schema.is(SignInStateInvalid)(error))
     return {

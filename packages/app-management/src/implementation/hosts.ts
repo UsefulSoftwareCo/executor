@@ -1,7 +1,7 @@
 import { Config, Effect, FileSystem, Option, Path, Redacted, Schema } from "effect";
 import { Flag } from "effect/cli";
 import { hostedExecutorOrigin } from "@executor-js/sdk/core";
-import { LoginFailed, ToolsSignInRequired } from "../client-error.ts";
+import { HostRequestFailed, LoginFailed, ToolsSignInRequired } from "../client-error.ts";
 import {
   RegistryOrigin,
   forgetSession,
@@ -59,7 +59,7 @@ export const toolsTarget = <E, R>(
   options: { readonly fresh: boolean },
 ) =>
   Effect.gen(function* () {
-    const target = (resolved: ToolsTarget<E | ToolsSignInRequired>) => resolved;
+    const target = (resolved: ToolsTarget<E | ToolsSignInRequired | HostRequestFailed>) => resolved;
     const host = yield* namedHost(flag);
     if (Option.isNone(host)) {
       if (localServer === undefined) return yield* new ToolsSignInRequired({});
@@ -104,7 +104,8 @@ export const toolsTarget = <E, R>(
         token: Effect.succeed(key.value),
         local: false,
       });
-    const signedIn = () => new ToolsSignInRequired({ host: origin });
+    const signedIn = (error: Effect.Error<ReturnType<typeof toolsSession>>) =>
+      Schema.is(HostRequestFailed)(error) ? error : new ToolsSignInRequired({ host: origin });
     const session = yield* toolsSession(origin).pipe(Effect.mapError(signedIn));
     const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
     return target({

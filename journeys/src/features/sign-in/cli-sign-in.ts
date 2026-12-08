@@ -98,6 +98,30 @@ export const feature: Feature = {
       surfaces: ["cli"],
     },
     {
+      id: "stays-signed-in",
+      outcome: "works",
+      observed:
+        "When the CLI's access expires, the next command renews it without asking, and every later command, from any shell or process, uses the renewed sign-in.",
+      proof: "Commands keep working without running executor login again.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "renewal-refused",
+      outcome: "refuses",
+      observed:
+        "When the host refuses to renew the CLI's sign-in, the command says to run executor login, and signing in again makes commands work.",
+      proof: "The command exits 1, and after executor login the next command works.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "renewal-host-failed",
+      outcome: "fails",
+      observed:
+        "When the host fails while renewing the CLI's sign-in, the command says the host failed rather than that the CLI is signed out.",
+      proof: "Once the host answers again, the next command works without executor login.",
+      surfaces: ["cli"],
+    },
+    {
       id: "api-context",
       outcome: "works",
       observed:
