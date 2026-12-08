@@ -130,5 +130,9 @@ export default {
       title: "a demo app importing effect directly is refused",
       check: "executor/no-effect-in-author-apps",
     },
+    "custom-fetch-builds-a-fresh-client": {
+      title: "a custom fetch provided to the shared FetchHttpClient.layer is refused",
+      check: "executor/custom-fetch-builds-a-fresh-client",
+    },
   },
 } as const satisfies TestFile;

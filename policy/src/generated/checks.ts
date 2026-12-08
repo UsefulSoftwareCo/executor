@@ -20,6 +20,7 @@ export const checkIds = [
   "exact-versions",
   "executor/account-middleware-through-helper",
   "executor/authored-code-through-adapter",
+  "executor/custom-fetch-builds-a-fresh-client",
   "executor/exportable-schema-pattern",
   "executor/harness-requests-on-fresh-connections",
   "executor/journey-through-harness",

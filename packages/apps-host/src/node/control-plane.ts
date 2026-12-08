@@ -1,4 +1,4 @@
-import { Clock, Deferred, Duration, Effect, Layer, Option, Ref, Schedule, Schema } from "effect";
+import { Clock, Deferred, Duration, Effect, Option, Ref, Schedule, Schema } from "effect";
 import {
   AnswerLost,
   AppHostFailed,
@@ -6,7 +6,8 @@ import {
   PlatformStopped,
 } from "../contracts/host-api.ts";
 import { McpClient, McpClientError, McpProtocol, McpSchema } from "effect/ai";
-import { throughHost } from "./host-fetch.ts";
+import { hostHttpClient } from "./host-fetch.ts";
+import { HttpClient } from "effect/http";
 import { executorClientExtensions, visibleToModel } from "@executor-js/mcp";
 import { SqlClient } from "effect/sql";
 import {
@@ -833,8 +834,9 @@ export const makeControlPlane = (options: {
                 discoveryLimits: { maxPages: memberListedPages, maxItems: memberListedTools },
                 maxMessageBytes: memberListedBytes,
                 ...(client?.skills === true ? { extensions: { skills: true } } : {}),
-              }).pipe(Layer.provide(throughHost(watching.fetch))),
+              }),
             ),
+            Effect.provideService(HttpClient.HttpClient, hostHttpClient(watching.fetch)),
           ),
         );
       });
@@ -926,7 +928,7 @@ export const makeControlPlane = (options: {
               });
             return yield* toolAnswerOf(response.result);
           }),
-        ).pipe(Effect.provide(throughHost(watching.fetch)));
+        ).pipe(Effect.provideService(HttpClient.HttpClient, hostHttpClient(watching.fetch)));
         return closing(watching, running, app)(exchange);
       });
     const listFrom = (

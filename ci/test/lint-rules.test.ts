@@ -185,4 +185,16 @@ tests(declarations, {
     "playground/demo-apps/example/index.ts",
     'import { Schema } from "effect";\n\nexport const Name = Schema.String;\n',
   ),
+  "custom-fetch-builds-a-fresh-client": refuses(
+    "executor/custom-fetch-builds-a-fresh-client",
+    "packages/example/src/client.ts",
+    [
+      'import { Layer } from "effect";',
+      'import { FetchHttpClient } from "effect/http";',
+      "",
+      "export const client = (send: typeof fetch) =>",
+      "  FetchHttpClient.layer.pipe(Layer.provide(Layer.succeed(FetchHttpClient.Fetch, send)));",
+      "",
+    ].join("\n"),
+  ),
 });

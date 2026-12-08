@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/custom-fetch-builds-a-fresh-client off, lint passes a custom fetch provided to the shared FetchHttpClient.layer, which a runtime that already built it ignores."
+}

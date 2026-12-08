@@ -1,4 +1,4 @@
 {
   "fails": "assertion",
-  "why": "Without Layer.fresh, a runtime that already built Effect's fetch client answers the call with its own fetch, and the request to http://app.internal never reaches the app host: on Executor Cloud it goes to the public network and Cloudflare answers 530."
+  "why": "With the tool call given a fetch client built from the surrounding runtime's fetch, the call goes to that fetch instead of the app host, which on Executor Cloud sends http://app.internal to the public network."
 }
