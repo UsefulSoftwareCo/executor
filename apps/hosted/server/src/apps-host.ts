@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect";
 import { HttpRouter, HttpServerResponse } from "effect/http";
-import { AppId, CurrentActor } from "@executor-js/sdk/core";
+import { AppId, CurrentActor, RequestInvalid } from "@executor-js/sdk/core";
 import { RecordsAccessDenied } from "@executor-js/apps-host/contracts/records-api";
 import { CurrentOrganization, OrganizationForbidden } from "./contracts/organization.ts";
 import {
@@ -89,11 +89,13 @@ export const hostedOrganizationRequests = HttpRouter.middleware<{
             | Unauthorized
             | Forbidden
             | OrganizationForbidden
-            | AuthenticationUnavailable =>
+            | AuthenticationUnavailable
+            | RequestInvalid =>
             Schema.is(Unauthorized)(error) ||
             Schema.is(Forbidden)(error) ||
             Schema.is(OrganizationForbidden)(error) ||
-            Schema.is(AuthenticationUnavailable)(error),
+            Schema.is(AuthenticationUnavailable)(error) ||
+            Schema.is(RequestInvalid)(error),
           (error) =>
             Effect.succeed(
               HttpServerResponse.empty({
@@ -102,7 +104,9 @@ export const hostedOrganizationRequests = HttpRouter.middleware<{
                     ? 401
                     : error._tag === "AuthenticationUnavailable"
                       ? 503
-                      : 403,
+                      : error._tag === "RequestInvalid"
+                        ? 400
+                        : 403,
               }),
             ),
         ),

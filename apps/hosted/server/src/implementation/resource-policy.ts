@@ -1,6 +1,7 @@
 import {
   AccountId,
   AppId,
+  AppNotFound,
   OAuthClientId,
   ProviderId,
   StorageError,
@@ -174,9 +175,21 @@ export const resourceAuthorityForApp = (
   Effect.gen(function* () {
     const { actor, access } = yield* resourceAuthorityForApps(organization, user, [app]);
     const [policy] = access;
-    if (policy === undefined) return yield* new OrganizationForbidden();
+    if (policy === undefined) {
+      if (!(yield* appExistsInOrganization(organization, app)))
+        return yield* new AppNotFound({ app });
+      return yield* new OrganizationForbidden();
+    }
     return { actor, access: policy };
   });
+
+const appExistsInOrganization = (organization: OrganizationId, app: AppId) =>
+  Effect.gen(function* () {
+    const sql = yield* policyDatabase;
+    const rows = yield* sql`select 1 from hosted_app_access
+      where id = ${app} and organization_id = ${organization}`;
+    return rows.length > 0;
+  }).pipe(Effect.catchTag("SqlError", () => new StorageError()));
 
 export type LinkScope = { readonly apps: readonly AppId[] } | { readonly account: AccountId };
 const linkScope = (sql: SqlClient.SqlClient, scope: LinkScope) =>
@@ -260,7 +273,12 @@ export const resourceAuthorityForLinks = (
     const row = found[0];
     if (found.length !== 1 || row === undefined) return yield* new OrganizationForbidden();
     const actor = { organization, user, member: row.id, role: row.role };
-    if (row.app === null || row.audience === null || row.revision === null || row.groups === null)
+    if (row.app === null) {
+      if (!(yield* appExistsInOrganization(organization, app)))
+        return yield* new AppNotFound({ app });
+      return yield* new OrganizationForbidden();
+    }
+    if (row.audience === null || row.revision === null || row.groups === null)
       return yield* new OrganizationForbidden();
     return {
       actor,
