@@ -296,7 +296,7 @@ function ApprovalForm({
         </label>
       ))}
       {Object.keys(details).length > 0 && (
-        <details className="text-sm" open>
+        <details className="text-sm" open={review === undefined}>
           <summary className="cursor-pointer font-medium">Approval terms and details</summary>
           <div className="mt-2 max-h-64 overflow-auto rounded-lg [&_pre]:whitespace-pre-wrap [&_pre]:wrap-anywhere">
             <Code code={JSON.stringify(details, null, 2)} lineNumbers={false} />
