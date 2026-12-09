@@ -11,7 +11,7 @@ import {
   type PendingInteraction,
   type ElicitationResponse,
 } from "@executor-js/mcp/browser";
-import { Cause, Exit, Match } from "effect";
+import { Cause, Exit, Match, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import { useEffect, useState, type ReactNode } from "react";
 import { Button } from "../components/button.tsx";
@@ -19,8 +19,26 @@ import { Code } from "./code.tsx";
 import { ErrorNotice } from "./error-notice.tsx";
 import { ApprovalCard } from "./loading.tsx";
 import { Input } from "../components/input.tsx";
+import { Textarea } from "../components/textarea.tsx";
 import { Spinner } from "../components/spinner.tsx";
 import { useSettled } from "../hooks/settle.ts";
+
+/**
+ * Optional presentation a tool attaches to its elicitation under `_meta["io.executor/review"]`:
+ * a title, labelled sections in place of the raw message, and button labels. Anything else in
+ * `_meta` still shows under "Approval terms and details".
+ */
+const REVIEW = "io.executor/review";
+const Review = Schema.Struct({
+  title: Schema.optional(Schema.String),
+  sections: Schema.optional(
+    Schema.Array(Schema.Struct({ label: Schema.String, text: Schema.String })),
+  ),
+  accept: Schema.optional(Schema.String),
+  decline: Schema.optional(Schema.String),
+});
+const reviewOf = (request: PendingInteraction) =>
+  Option.getOrUndefined(Schema.decodeUnknownOption(Review)(request.elicitation._meta?.[REVIEW]));
 
 type Field = PendingInteraction["elicitation"]["requestedSchema"]["properties"][string];
 type Value = string | readonly string[] | undefined;
@@ -217,6 +235,10 @@ function ApprovalForm({
   };
   if (saved !== undefined) return <ApprovalResult status={saved} completion={completion} />;
   const tool = request.status === "approval-required" ? request.invocation.tool : request.tool.tool;
+  const review = reviewOf(request);
+  const details = Object.fromEntries(
+    Object.entries(request.elicitation._meta ?? {}).filter(([key]) => key !== REVIEW),
+  );
   return (
     <form
       onSubmit={(event) => {
@@ -230,14 +252,28 @@ function ApprovalForm({
           {appName === undefined ? tool : `${appName} · ${tool}`}
         </p>
         <h1 className="text-[22px] font-semibold tracking-[-0.035em] leading-[1.35]">
-          {request.status === "approval-required" ? "Review tool request" : "Input requested"}
+          {review?.title ??
+            (request.status === "approval-required" ? "Review tool request" : "Input requested")}
         </h1>
       </header>
-      <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-4 font-sans text-sm">
-        {request.status === "approval-required"
-          ? `Approve ${tool}?\n\nArguments:\n${JSON.stringify(request.invocation.input, null, 2)}`
-          : request.elicitation.message}
-      </pre>
+      {review?.sections ? (
+        review.sections.map((section, index) => (
+          <section key={index} className="space-y-1">
+            <h2 className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
+              {section.label}
+            </h2>
+            <p className="whitespace-pre-wrap break-words rounded-lg bg-muted p-4 text-sm">
+              {section.text}
+            </p>
+          </section>
+        ))
+      ) : (
+        <pre className="max-h-80 overflow-auto whitespace-pre-wrap break-words rounded-lg bg-muted p-4 font-sans text-sm">
+          {request.status === "approval-required"
+            ? `Approve ${tool}?\n\nArguments:\n${JSON.stringify(request.invocation.input, null, 2)}`
+            : request.elicitation.message}
+        </pre>
+      )}
       {Object.entries(schema.properties).map(([name, field]) => (
         <label key={name} className="block space-y-2 text-sm font-medium">
           <span>
@@ -259,15 +295,14 @@ function ApprovalForm({
           )}
         </label>
       ))}
-      {request.elicitation._meta !== undefined &&
-        Object.keys(request.elicitation._meta).length > 0 && (
-          <details className="text-sm" open>
-            <summary className="cursor-pointer font-medium">Approval terms and details</summary>
-            <div className="mt-2 max-h-64 overflow-auto rounded-lg [&_pre]:whitespace-pre-wrap [&_pre]:wrap-anywhere">
-              <Code code={JSON.stringify(request.elicitation._meta, null, 2)} lineNumbers={false} />
-            </div>
-          </details>
-        )}
+      {Object.keys(details).length > 0 && (
+        <details className="text-sm" open>
+          <summary className="cursor-pointer font-medium">Approval terms and details</summary>
+          <div className="mt-2 max-h-64 overflow-auto rounded-lg [&_pre]:whitespace-pre-wrap [&_pre]:wrap-anywhere">
+            <Code code={JSON.stringify(details, null, 2)} lineNumbers={false} />
+          </div>
+        </details>
+      )}
       {scopes.length > 0 && (
         <label className="block space-y-2 text-sm font-medium">
           <span>Remember this approval</span>
@@ -293,7 +328,7 @@ function ApprovalForm({
       )}
       <div className="flex flex-wrap gap-2 border-t pt-5">
         <Button type="submit" disabled={sending} loading={sending}>
-          {request.status === "approval-required" ? "Approve" : "Submit"}
+          {review?.accept ?? (request.status === "approval-required" ? "Approve" : "Submit")}
         </Button>
         <Button
           type="button"
@@ -301,7 +336,7 @@ function ApprovalForm({
           disabled={sending}
           onClick={() => void decide("decline")}
         >
-          Decline
+          {review?.decline ?? "Decline"}
         </Button>
         <Button
           type="button"
@@ -424,6 +459,24 @@ function FormField({
           </select>
         );
       const format = "format" in field ? field.format : undefined;
+      // Free text that spans lines (a message, an email body) gets a textarea.
+      const multiline =
+        format === undefined &&
+        ((typeof field.default === "string" && field.default.includes("\n")) ||
+          ("maxLength" in field && (field.maxLength ?? 0) > 255));
+      if (multiline)
+        return (
+          <Textarea
+            aria-label={field.title ?? name}
+            rows={6}
+            value={typeof value === "string" ? value : ""}
+            minLength={"minLength" in field ? field.minLength : undefined}
+            maxLength={"maxLength" in field ? field.maxLength : undefined}
+            required={required && "minLength" in field && (field.minLength ?? 0) > 0}
+            disabled={disabled}
+            onChange={(event) => change(event.target.value === "" ? undefined : event.target.value)}
+          />
+        );
       return (
         <Input
           aria-label={field.title ?? name}
