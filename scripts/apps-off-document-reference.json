@@ -44,7 +44,8 @@
         "post /v1/apps/{app}/activate",
         "put /dashboard/api/apps/{app}/accounts/app/{requirement}/{account}",
         "put /dashboard/api/apps/{app}/accounts/user/{requirement}/{account}",
-        "delete /v1/apps/{app}"
+        "delete /v1/apps/{app}",
+        "get /v1/apps/{app}/webhook-sources"
       ],
       "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
       "fields": [
@@ -65,6 +66,11 @@
             "put /dashboard/api/apps/{app}/accounts/user/{requirement}/{account}"
           ],
           "why": "on a listed link filled only by makeAgentAccounts(...).links in packages/apps-host/src/node/agent-accounts.ts from apps_host_account_checks; on a link answer only by checkSaved in packages/apps-host/src/node/check-saved.ts; both run only for a new-format app, so a today's app's link never carries it"
+        },
+        {
+          "name": "provider name on a listed webhook source (WebhookSourceSummary)",
+          "in": ["get /v1/apps/{app}/webhook-sources"],
+          "why": "a product change apart from new-format apps: every listed source names its account's provider (providerName), so the dashboard can title each webhook configuration with the account and its provider; it is filled the same with the setting on or off"
         }
       ],
       "deleteWhileOff": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
@@ -125,7 +131,8 @@
         "put /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
         "put /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}",
         "put /api/organizations/{organization}/mcp-connections/{connection}",
-        "delete /api/organizations/{organization}/apps/{app}"
+        "delete /api/organizations/{organization}/apps/{app}",
+        "get /api/organizations/{organization}/apps/{app}/webhook-sources"
       ],
       "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
       "fields": [
@@ -147,6 +154,11 @@
             "put /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}"
           ],
           "why": "on a listed link filled only by makeAgentAccounts(...).links in packages/apps-host/src/node/agent-accounts.ts from apps_host_account_checks; on a link answer only by checkSaved in packages/apps-host/src/node/check-saved.ts; both run only for a new-format app, so a today's app's link never carries it"
+        },
+        {
+          "name": "provider name on a listed webhook source (WebhookSourceSummary)",
+          "in": ["get /api/organizations/{organization}/apps/{app}/webhook-sources"],
+          "why": "a product change apart from new-format apps: every listed source names its account's provider (providerName), so the dashboard can title each webhook configuration with the account and its provider; it is filled the same with the setting on or off"
         }
       ],
       "deleteWhileOff": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
@@ -205,7 +217,8 @@
         "post /api/organizations/{organization}/mcp-connections",
         "put /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
         "put /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}",
-        "put /api/organizations/{organization}/mcp-connections/{connection}"
+        "put /api/organizations/{organization}/mcp-connections/{connection}",
+        "get /api/organizations/{organization}/apps/{app}/webhook-sources"
       ],
       "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
       "fields": [
@@ -227,6 +240,11 @@
             "put /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}"
           ],
           "why": "on a listed link filled only by makeAgentAccounts(...).links in packages/apps-host/src/node/agent-accounts.ts from apps_host_account_checks; on a link answer only by checkSaved in packages/apps-host/src/node/check-saved.ts; both run only for a new-format app, so a today's app's link never carries it"
+        },
+        {
+          "name": "provider name on a listed webhook source (WebhookSourceSummary)",
+          "in": ["get /api/organizations/{organization}/apps/{app}/webhook-sources"],
+          "why": "a product change apart from new-format apps: every listed source names its account's provider (providerName), so the dashboard can title each webhook configuration with the account and its provider; it is filled the same with the setting on or off"
         }
       ],
       "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; the schema stays for the MCP connection refusal"
@@ -968,7 +986,7 @@
         "get /v1/apps/{app}/webhooks": "0bb492fa5d1e2cb5ce5960923510a63f310a61c3f914c64ab46230e928e234ab",
         "post /v1/apps/{app}/webhooks": "e22e43a57e777c9364f15377d556892cdb143d77beced50f577cd64895e873c0",
         "post /v1/apps/{app}/webhooks/{subscription}/reconcile": "d2832295d9a1699c36d2d31caf6061a6612f4c6cf2ee0524628f8144f4eaae01",
-        "get /v1/apps/{app}/webhook-sources": "e9d55908e88a529bafb6926db797312d8c9fb4da42eed1de130ee9bb0304ac06",
+        "get /v1/apps/{app}/webhook-sources": "c3f7036ec79ef5b69afb38161b68bc34226d1c8da4355b68bdf555ea8c7d6ee0",
         "put /v1/apps/{app}/webhook-sources/{account}": "5211a343488052588ab53c9a7358ee10c343d8cedc92f8abb0a34529072a2d1b",
         "delete /v1/apps/{app}/webhook-sources/{account}": "0f9d8449dd3fb51b8f08f61a0b64f2ac6032a04fdbdd0b7dcb7a14046b452f64",
         "patch /v1/apps/{app}/webhook-sources/{account}": "385b55a11d4704211a6d816f7ec7b3d74c00d88117c7ca2e6255eca92ce725ff",
@@ -1117,7 +1135,7 @@
         "get /api/organizations/{organization}/apps/{app}/webhooks": "2f41f7d9320403b9597fc581c88d65c6a3277955639bba8ecefe99ecbb9a8b1f",
         "post /api/organizations/{organization}/apps/{app}/webhooks": "c59b2f273c525aae369dce83151b261cc9a5fcb3442678481d27bebef79cb31b",
         "post /api/organizations/{organization}/apps/{app}/webhooks/{subscription}/reconcile": "b7f8aad1b5466c16dab4aa9f07895ebb4e5e6f2beae49342eea9520aaed32387",
-        "get /api/organizations/{organization}/apps/{app}/webhook-sources": "0ad87a828b8ca118d69d0a9fb5db5c978eaa384f25e3ce0b0fe97d8891c6e48e",
+        "get /api/organizations/{organization}/apps/{app}/webhook-sources": "2b2ff728f0f135ff15c76fe537243bf48fb0cc8b4643b091157fab41c3e5dc4e",
         "put /api/organizations/{organization}/apps/{app}/webhook-sources/{account}/config": "d0b2960b24a3e80652d0a4ff2a7618d7c07078d780068c50fbeabcf4b1b7ef8c",
         "get /api/organizations/{organization}/apps/{app}/workflows": "b204604bd4ce295f770d0ec29e0632e2e18b589865fe3ef34696603fffdf0be2",
         "get /api/organizations/{organization}/apps/{app}/workflow-runs": "4c90657c9bf2c23870ef4a8000b1998c441a91df809c54779416bf9562f7dd5c",
@@ -1380,7 +1398,7 @@
         "get /api/organizations/{organization}/apps/{app}/webhooks": "2f41f7d9320403b9597fc581c88d65c6a3277955639bba8ecefe99ecbb9a8b1f",
         "post /api/organizations/{organization}/apps/{app}/webhooks": "c59b2f273c525aae369dce83151b261cc9a5fcb3442678481d27bebef79cb31b",
         "post /api/organizations/{organization}/apps/{app}/webhooks/{subscription}/reconcile": "b7f8aad1b5466c16dab4aa9f07895ebb4e5e6f2beae49342eea9520aaed32387",
-        "get /api/organizations/{organization}/apps/{app}/webhook-sources": "0ad87a828b8ca118d69d0a9fb5db5c978eaa384f25e3ce0b0fe97d8891c6e48e",
+        "get /api/organizations/{organization}/apps/{app}/webhook-sources": "2b2ff728f0f135ff15c76fe537243bf48fb0cc8b4643b091157fab41c3e5dc4e",
         "put /api/organizations/{organization}/apps/{app}/webhook-sources/{account}/config": "d0b2960b24a3e80652d0a4ff2a7618d7c07078d780068c50fbeabcf4b1b7ef8c",
         "get /api/organizations/{organization}/apps/{app}/workflows": "b204604bd4ce295f770d0ec29e0632e2e18b589865fe3ef34696603fffdf0be2",
         "get /api/organizations/{organization}/apps/{app}/workflow-runs": "4c90657c9bf2c23870ef4a8000b1998c441a91df809c54779416bf9562f7dd5c",

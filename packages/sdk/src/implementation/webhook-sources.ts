@@ -6,6 +6,7 @@ import { AccountRequired, AccountSelectionInvalid } from "../contracts/apps.ts";
 import { AccountNotFound } from "../contracts/account.ts";
 import { CurrentActor, type ResourceLifecycle } from "../contracts/executor.ts";
 import { OAuthReconnectRequired } from "../contracts/oauth.ts";
+import { Provider } from "../contracts/provider.ts";
 import {
   LinkWebhookSource,
   UnlinkWebhookSource,
@@ -420,12 +421,30 @@ export const makeWebhookSources = (
             : yield* query(() =>
                 db.findMany("accounts", {
                   where: (b) => b("id", "in", ids),
-                  select: ["id", "label"],
+                  select: ["id", "label", "provider"],
                 }),
               );
-        const labels = new Map(accounts.map((account) => [account.id, account.label]));
+        const providerIds = [...new Set(accounts.map((account) => account.provider))];
+        const providers =
+          providerIds.length === 0
+            ? []
+            : yield* query(() =>
+                db.findMany("providers", { where: (b) => b("id", "in", providerIds) }),
+              ).pipe(
+                Effect.flatMap((rows) => Schema.decodeUnknownEffect(Schema.Array(Provider))(rows)),
+                Effect.mapError(() => new StorageError()),
+              );
+        const names = new Map(providers.map((provider) => [provider.id, provider.definition.name]));
+        const byId = new Map(accounts.map((account) => [account.id, account]));
         return yield* Schema.decodeUnknownEffect(Schema.Array(WebhookSourceSummary))(
-          rows.map((row) => ({ ...row, label: labels.get(row.account) })),
+          rows.map((row) => {
+            const account = byId.get(row.account);
+            return {
+              ...row,
+              label: account?.label,
+              providerName: account === undefined ? undefined : names.get(account.provider),
+            };
+          }),
         ).pipe(Effect.mapError(() => new StorageError()));
       }).pipe(
         Effect.withSpan("sdk.webhooks.sources", {

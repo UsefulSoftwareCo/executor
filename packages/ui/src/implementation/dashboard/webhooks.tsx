@@ -131,6 +131,10 @@ export function WebhookSourceConfigurations<E>({
     </QueryView>
   );
 }
+const sourceName = (source: WebhookSourceSummary) =>
+  source.label === source.providerName
+    ? source.label
+    : `${source.label || "Unnamed account"} (${source.providerName})`;
 function WebhookConfiguration<E>({
   source,
   update,
@@ -140,6 +144,7 @@ function WebhookConfiguration<E>({
   readonly update: SourceUpdate<E>;
   readonly Failure: ComponentType<FailureProps<E>>;
 }) {
+  const name = sourceName(source);
   const [config, setConfig] = useState(() => JSON.stringify(source.config, null, 2));
   const [invalid, setInvalid] = useState(false);
   const [open, setOpen] = useState(() => source.failure === "configuration");
@@ -152,7 +157,7 @@ function WebhookConfiguration<E>({
       className="max-w-xl"
     >
       <summary className="cursor-pointer text-xs text-muted-foreground">
-        Webhook configuration for {source.label}
+        Webhook configuration for {name}
       </summary>
       <form
         className="mt-3 space-y-3"
@@ -167,7 +172,7 @@ function WebhookConfiguration<E>({
         }}
       >
         <Textarea
-          aria-label={`Webhook configuration for ${source.label}`}
+          aria-label={`Webhook configuration for ${name}`}
           className="min-h-32 font-mono text-xs"
           value={config}
           onChange={(event) => setConfig(event.target.value)}

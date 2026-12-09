@@ -53,8 +53,8 @@
       - /url: /apps/<id:1>?view=settings
   - text: pushesactive
   - group:
-    - text: Webhook configuration for Signals token
-    - textbox "Webhook configuration for Signals token": "{ \"pushes\": { \"repository\": \"notes\" } }"
+    - text: Webhook configuration for Signals token (Signal service)
+    - textbox "Webhook configuration for Signals token (Signal service)": "{ \"pushes\": { \"repository\": \"notes\" } }"
     - paragraph: Enter a JSON object with one configuration per webhook name.
     - button "Save webhook configuration"
   - status

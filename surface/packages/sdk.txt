@@ -8089,6 +8089,7 @@
 @executor-js/sdk  WebhookSourceSummary  value{1}.id: NonEmptyString
 @executor-js/sdk  WebhookSourceSummary  value{1}.label: String
 @executor-js/sdk  WebhookSourceSummary  value{1}.owner: brand<NonEmptyString, "OwnerId">
+@executor-js/sdk  WebhookSourceSummary  value{1}.providerName: String
 @executor-js/sdk  WebhookSourceSummary  value{1}.reconciledVersion: NullOr<brand<String, "dpl">>
 @executor-js/sdk  WebhookSourceSummary  value{1}.revision: Int
 @executor-js/sdk  WebhookSourceSummary  value{1}.status: Literals<readonly ["pending", "ready", "needs-setup", "failed", "removing"]>
