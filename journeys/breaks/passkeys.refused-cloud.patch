@@ -1,10 +1,10 @@
 diff --git a/apps/hosted/cloud/web/src/implementation/components/passkey-enrollment.tsx b/apps/hosted/cloud/web/src/implementation/components/passkey-enrollment.tsx
-index 0c1b7483e2..d6fa0f8f03 100644
+index 0f14538bd9..fa69dd7dd8 100644
 --- a/apps/hosted/cloud/web/src/implementation/components/passkey-enrollment.tsx
 +++ b/apps/hosted/cloud/web/src/implementation/components/passkey-enrollment.tsx
-@@ -62,7 +62,7 @@ function Enrollment({
+@@ -63,7 +63,7 @@ function Enrollment({
              setError(null);
-             const result = await add("Passkey");
+             const result = await add();
              if (Exit.isFailure(result))
 -              setError("Passkey was not added. Try again or choose Not now to continue.");
 +              setError("Passkey added.");

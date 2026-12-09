@@ -61,7 +61,7 @@ function Enrollment({
           onClick={async () => {
             if (!canSubmit || checking || AsyncResult.isFailure(enrollment)) return;
             setError(null);
-            const result = await add("Passkey");
+            const result = await add();
             if (Exit.isFailure(result))
               setError("Passkey was not added. Try again or choose Not now to continue.");
             else await dismiss(userId);

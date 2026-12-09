@@ -1,13 +1,13 @@
-diff --git a/apps/hosted/cloud/web/src/implementation/components/passkeys.tsx b/apps/hosted/cloud/web/src/implementation/components/passkeys.tsx
-index c0010ad43b..69bb505b7e 100644
---- a/apps/hosted/cloud/web/src/implementation/components/passkeys.tsx
-+++ b/apps/hosted/cloud/web/src/implementation/components/passkeys.tsx
-@@ -79,7 +79,7 @@ export function Passkeys() {
-             loading={adding.waiting}
-             onClick={async () => {
-               setError(undefined);
--              const result = await add("Passkey");
-+              const result = await add("Key");
-               if (Exit.isFailure(result))
-                 setError("Passkey was not added. Try again on a device that supports passkeys.");
-             }}
+diff --git a/apps/hosted/cloud/web/src/contracts/auth.ts b/apps/hosted/cloud/web/src/contracts/auth.ts
+index 7d959932e9..b08189e951 100644
+--- a/apps/hosted/cloud/web/src/contracts/auth.ts
++++ b/apps/hosted/cloud/web/src/contracts/auth.ts
+@@ -78,7 +78,7 @@ export const passkeysAtom = acknowledgedQuery(passkeysQuery);
+ // external: better-auth sends addPasskey's `name` as the WebAuthn user name, which password managers
+ // save as the passkey's username and fill into Email. Without it the user name is the account email.
+ export const addPasskeyAtom = BrowserAtoms.fn((_: void, get) =>
+-  authRequest((options) => cloudAuthClient.passkey.addPasskey({}, options)).pipe(
++  authRequest((options) => cloudAuthClient.passkey.addPasskey({ name: "Passkey" }, options)).pipe(
+     (work) => observeBrowserUsage("auth", "add_passkey", work),
+     Effect.tap(() => Effect.sync(() => invalidate(get, passkeysAtom))),
+     Effect.withSpan("ui.auth.addPasskey"),
