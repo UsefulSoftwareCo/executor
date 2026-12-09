@@ -19,7 +19,8 @@ export const feature: Feature = {
       id: "add-passkey",
       outcome: "works",
       observed: "Add passkey saves a passkey from the device.",
-      proof: "The passkey is listed, and Sign in with a passkey works on the next sign-in.",
+      proof:
+        "The passkey is listed, the device saves it under the person's email, and Sign in with a passkey works on the next sign-in.",
     },
     {
       id: "enrollment-prompt",

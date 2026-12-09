@@ -2120,7 +2120,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cloud-web` 2: After signing in › Create a passkey
 - reach `cloud-web` 2 http: `* /api/auth/*`
 - behavior `add-passkey` works: Add passkey saves a passkey from the device.
-- behavior `add-passkey` proof: The passkey is listed, and Sign in with a passkey works on the next sign-in.
+- behavior `add-passkey` proof: The passkey is listed, the device saves it under the person's email, and Sign in with a passkey works on the next sign-in.
 - behavior `enrollment-prompt` works: After signing in, Executor offers Create a passkey, which can be skipped with Not now.
 - behavior `enrollment-prompt` proof: Not now continues to the dashboard without adding a passkey.
 - behavior `enrollment-fails` fails: When the device does not finish, the prompt says the passkey was not added and to try again or choose Not now.
