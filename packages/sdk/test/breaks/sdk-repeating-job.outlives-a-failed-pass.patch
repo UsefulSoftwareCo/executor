@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/repeating-job.ts b/packages/sdk/src/implementation/repeating-job.ts
+index 996a45e3..8060dbc3 100644
+--- a/packages/sdk/src/implementation/repeating-job.ts
++++ b/packages/sdk/src/implementation/repeating-job.ts
+@@ -4,6 +4,6 @@ export const repeatEvery =
+   (interval: Duration.Input, failed: string) =>
+   <A, E, R>(pass: Effect.Effect<A, E, R>) =>
+     pass.pipe(
+-      Effect.catchCause((cause) => Effect.logWarning(failed, cause)),
++      Effect.catch(() => Effect.logWarning(failed)),
+       Effect.repeat(Schedule.spaced(interval)),
+     );

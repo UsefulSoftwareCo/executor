@@ -1323,6 +1323,31 @@ export const invariants = {
       "A product runs only the storage history it ships, which is valid; a history with a wrong index-only version can only be built in a test.",
     imports: ["../src/implementation/storage-migrations.ts", "fumadb-effect/schema"],
   },
+  "webhook-sweep-outlives-a-failed-pass": {
+    file: "packages/sdk/test/webhook-sweep.test.ts",
+    rule: "The engine's webhook sweep runs another pass after a pass that fails or dies, so a source linked or unlinked later is still reconciled; and it stops for good when the scope that started it closes.",
+    whyNoSurface:
+      "A pass dies on a defect, such as a source whose app is removed between the two transactions that claim and release it; no request can hold that window open, so through the product such a pass happens only by chance, and only the sweep's missing work afterwards shows it.",
+    imports: [
+      "../src/contracts/shared.ts",
+      "../src/contracts/webhooks.ts",
+      "../src/implementation/schedule-worker.ts",
+    ],
+  },
+  "event-delivery-outlives-a-failed-pass": {
+    file: "packages/sdk/test/event-delivery.test.ts",
+    rule: "The engine's event delivery runs another pass after a pass that fails or dies, so events recorded later still reach their subscribers; and it stops for good when it is interrupted.",
+    whyNoSurface:
+      "No request is known to make a delivery pass die; the rule is that a defect, whatever causes it, does not end delivery, and through the product the only sign of a delivery that ended is events that never arrive.",
+    imports: ["../src/contracts/shared.ts", "../src/implementation/event-worker.ts"],
+  },
+  "repeating-job-outlives-a-failed-pass": {
+    file: "packages/sdk/test/repeating-job.test.ts",
+    rule: "A job the hosts repeat on an interval, such as workflow queue reconciliation, app repository recovery, idle agent grant expiry or tool call log pruning, runs its next pass after a pass that fails, dies or is interrupted on its own; and it stops for good when the job itself is interrupted.",
+    whyNoSurface:
+      "No request is known to make one of these passes die; the rule is that a defect, whatever causes it, does not end the job, and through the product the only sign of a job that ended is work that is never done again.",
+    imports: ["../src/contracts/shared.ts", "../src/implementation/repeating-job.ts"],
+  },
   "destination-never-a-private-address": {
     file: "packages/utils/test/url-policy.test.ts",
     rule: "The destination check admits no spelling of a private, loopback, link-local, shared, benchmarking, multicast or reserved address (dotted, integer, hex, octal, short, IPv4-mapped, IPv4-compatible, NAT64, 6to4 or native IPv6) when loopback is disallowed, and nothing but loopback when only loopback is allowed.",

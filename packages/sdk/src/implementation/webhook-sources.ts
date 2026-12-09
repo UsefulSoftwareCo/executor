@@ -618,8 +618,10 @@ export const makeWebhookSources = (
           (row) =>
             reconcile({ app: row.app, account: row.account }, true).pipe(
               Effect.as(true),
-              Effect.catch(() =>
-                Effect.logError("Webhook source reconciliation failed").pipe(Effect.as(false)),
+              Effect.catchCause((cause) =>
+                Effect.logError("Webhook source reconciliation failed", cause).pipe(
+                  Effect.as(false),
+                ),
               ),
             ),
           { concurrency: 4 },

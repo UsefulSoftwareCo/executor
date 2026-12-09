@@ -15,6 +15,7 @@ import {
   defaultScheduleWorkerOptions,
   ScheduleObservation,
   deliverEvents,
+  repeatEvery,
 } from "@executor-js/sdk/scheduling";
 import { localScheduleHandlers } from "./schedules.ts";
 import {
@@ -73,7 +74,6 @@ import {
   Schema,
   Result,
   Deferred,
-  Schedule,
   Scope,
   Stream,
 } from "effect";
@@ -357,20 +357,17 @@ export const localApi = (
       yield* Effect.forkScoped(
         expireIdleAgentGrants(oauth.agentGrants, "private_local").pipe(
           Effect.provideService(SqlClient.SqlClient, sql),
-          Effect.catch(() => Effect.logWarning("Idle agent grant expiry failed")),
-          Effect.repeat(Schedule.spaced("1 day")),
+          repeatEvery("1 day", "Idle agent grant expiry failed"),
         ),
       );
       yield* Effect.forkScoped(
         executor[RepositoryHost].recover.pipe(
-          Effect.catch(() => Effect.logWarning("App repository recovery failed")),
-          Effect.repeat(Schedule.spaced("10 seconds")),
+          repeatEvery("10 seconds", "App repository recovery failed"),
         ),
       );
       yield* Effect.forkScoped(
         executor[WorkflowHost].reconcile.pipe(
-          Effect.catch(() => Effect.logWarning("Workflow queue reconciliation failed")),
-          Effect.repeat(Schedule.spaced("5 seconds")),
+          repeatEvery("5 seconds", "Workflow queue reconciliation failed"),
         ),
       );
       const scheduleConcurrency = yield* Config.Number("EXECUTOR_SCHEDULE_CONCURRENCY").pipe(
@@ -424,10 +421,7 @@ export const localApi = (
           localToolCallLog(sql, () => agent),
         );
       yield* Effect.forkScoped(
-        toolCallLog.prune.pipe(
-          Effect.catch(() => Effect.logWarning("Tool call log pruning failed")),
-          Effect.repeat(Schedule.spaced("1 day")),
-        ),
+        toolCallLog.prune.pipe(repeatEvery("1 day", "Tool call log pruning failed")),
       );
       const mcp = yield* localMcp(
         sql,

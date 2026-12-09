@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the sweep loop again recovers only from typed failures, a pass that dies ends the loop and no pass runs after it."
+}

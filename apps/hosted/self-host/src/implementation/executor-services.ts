@@ -53,13 +53,13 @@ import {
 } from "@executor-js/hosted-server";
 import { hostedResourceLifecycle } from "@executor-js/hosted-server/resource-lifecycle";
 import { hostedEventAuthority } from "@executor-js/hosted-server/events";
-import { deliverEvents } from "@executor-js/sdk/scheduling";
+import { deliverEvents, repeatEvery } from "@executor-js/sdk/scheduling";
 import { markdownRefusals } from "@executor-js/sdk/markdown";
 import { Digest, SecureRandom } from "effect/crypto";
 import { HostedAppRuntime } from "@executor-js/hosted-server/app-ui/contracts";
 import { workerdHostHandler, type RegistryRead } from "@executor-js/sdk/workerd";
 import type { AppRuntime, BlobStorage, WorkflowRuntime } from "@executor-js/sdk/core";
-import { Cause, Config, Effect, Layer, Option, Deferred, Schedule, Context, Scope } from "effect";
+import { Config, Effect, Layer, Option, Deferred, Context, Scope } from "effect";
 import { GroupDatabase } from "@executor-js/hosted-server/groups";
 import { SqlClient } from "effect/sql";
 
@@ -222,31 +222,21 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
       );
       yield* Effect.forkScoped(
         expireIdleAgentGrants(auth.agentGrants, "private_hosted").pipe(
-          Effect.catch(() => Effect.logWarning("Idle agent grant expiry failed")),
-          Effect.repeat(Schedule.spaced("1 day")),
+          repeatEvery("1 day", "Idle agent grant expiry failed"),
         ),
       );
       yield* Effect.forkScoped(
         executor[RepositoryHost].recover.pipe(
-          Effect.catch(() => Effect.logWarning("App repository recovery failed")),
-          Effect.repeat(Schedule.spaced("10 seconds")),
+          repeatEvery("10 seconds", "App repository recovery failed"),
         ),
       );
       yield* Effect.forkScoped(
         executor[WorkflowHost].reconcile.pipe(
-          Effect.catch(() => Effect.logWarning("Workflow queue reconciliation failed")),
-          Effect.repeat(Schedule.spaced("5 seconds")),
+          repeatEvery("5 seconds", "Workflow queue reconciliation failed"),
         ),
       );
       yield* Effect.forkScoped(
-        pruneToolCallLog.pipe(
-          Effect.catchCause((cause) =>
-            Cause.hasInterrupts(cause)
-              ? Effect.interrupt
-              : Effect.logWarning("Tool call log pruning failed", cause),
-          ),
-          Effect.repeat(Schedule.spaced("5 minutes")),
-        ),
+        pruneToolCallLog.pipe(repeatEvery("5 minutes", "Tool call log pruning failed")),
       );
       const initialize = yield* organizationDefaults(executor, origin, api.document, false);
       const scheduleAuthority = yield* makeScheduledAuthority(executor);
