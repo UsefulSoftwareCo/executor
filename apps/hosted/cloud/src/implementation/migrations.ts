@@ -228,6 +228,11 @@ export const migrateDropSetupSkipAssignments = Effect.gen(function* () {
   yield* sql`drop table if exists cloud_setup_skip_assignment`;
 }).pipe(Effect.mapError(migrationFailed("product")));
 
+export const migrateDropV1SessionHandoffs = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`drop table if exists private_v1_session_handoff`;
+}).pipe(Effect.mapError(migrationFailed("product")));
+
 export const cloudMigrations = Effect.gen(function* () {
   yield* migrateProductSteps("private_cloud_migrations", {
     "1_baseline": migrateOnboarding.pipe(Effect.andThen(migrateWelcomeEmails)),
@@ -255,6 +260,7 @@ export const cloudMigrations = Effect.gen(function* () {
     "19_drop_legacy_public_listings": migrateDropLegacyPublicListings,
     "20_drop_dead_v1_import_and_setup_tables": migrateDropDeadV1ImportAndSetupTables,
     "21_drop_setup_skip_assignments": migrateDropSetupSkipAssignments,
+    "22_drop_v1_session_handoff": migrateDropV1SessionHandoffs,
   });
 });
 

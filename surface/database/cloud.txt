@@ -1532,16 +1532,6 @@ cloud public.private_v1_legacy_toolkit  constraint private_v1_legacy_toolkit_v2_
 cloud public.private_v1_legacy_toolkit  constraint private_v1_legacy_toolkit_v2_user_id_not_null: NOT NULL v2_user_id
 cloud public.private_v1_legacy_toolkit  index private_v1_legacy_toolkit_pkey: CREATE UNIQUE INDEX private_v1_legacy_toolkit_pkey ON public.private_v1_legacy_toolkit USING btree (v1_org_id, toolkit_slug, v2_user_id)
 cloud public.private_v1_legacy_toolkit  table
-cloud public.private_v1_session_handoff  column expires_at: timestamp with time zone not null
-cloud public.private_v1_session_handoff  column jti: text not null
-cloud public.private_v1_session_handoff  column used_at: timestamp with time zone not null default now()
-cloud public.private_v1_session_handoff  constraint private_v1_session_handoff_expires_at_not_null: NOT NULL expires_at
-cloud public.private_v1_session_handoff  constraint private_v1_session_handoff_jti_not_null: NOT NULL jti
-cloud public.private_v1_session_handoff  constraint private_v1_session_handoff_pkey: PRIMARY KEY (jti)
-cloud public.private_v1_session_handoff  constraint private_v1_session_handoff_used_at_not_null: NOT NULL used_at
-cloud public.private_v1_session_handoff  index private_v1_session_handoff_expires: CREATE INDEX private_v1_session_handoff_expires ON public.private_v1_session_handoff USING btree (expires_at)
-cloud public.private_v1_session_handoff  index private_v1_session_handoff_pkey: CREATE UNIQUE INDEX private_v1_session_handoff_pkey ON public.private_v1_session_handoff USING btree (jti)
-cloud public.private_v1_session_handoff  table
 cloud public.rateLimit  column count: integer not null
 cloud public.rateLimit  column id: text not null
 cloud public.rateLimit  column key: text not null

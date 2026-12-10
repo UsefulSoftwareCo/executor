@@ -1,4 +1,4 @@
-import { Clock, Deferred, Duration, Effect, Option, Ref, Schedule, Schema } from "effect";
+import { Clock, Deferred, Duration, Effect, Option, Schedule, Schema } from "effect";
 import {
   AnswerLost,
   AppHostFailed,
@@ -606,8 +606,6 @@ export const makeControlPlane = (options: {
   readonly toolSearch: ToolSearchStore;
   readonly appUrl: (app: App) => Effect.Effect<string>;
   readonly identity: (owner: string) => CallerIdentity;
-  readonly failActivationWrite?: number | undefined;
-  readonly failActivationWriteForMs?: number | undefined;
   readonly pages?: AppsHostPages | undefined;
   readonly refreshEveryMs?: number | undefined;
   readonly checkDescription?:
@@ -1270,8 +1268,6 @@ export const makeControlPlane = (options: {
         );
         return yield* Deferred.await(done);
       }).pipe(Effect.withSpan("apps-host.relist", { attributes: { "executor.app.id": app } }));
-    const activationWrites = yield* Ref.make(0);
-    const activationWritesFailingSince = yield* Ref.make<number | undefined>(undefined);
     const activate = (row: {
       readonly app: string;
       readonly owner: string;
@@ -1308,19 +1304,6 @@ export const makeControlPlane = (options: {
                   settings: [],
                 } as unknown as StartFailure)
               : null;
-        const write = yield* Ref.updateAndGet(activationWrites, (count) => count + 1);
-        if (options.failActivationWrite !== undefined && write >= options.failActivationWrite) {
-          const now = yield* Clock.currentTimeMillis;
-          const since = yield* Ref.modify(activationWritesFailingSince, (at) => [
-            at ?? now,
-            at ?? now,
-          ]);
-          if (
-            options.failActivationWriteForMs === undefined ||
-            now - since < options.failActivationWriteForMs
-          )
-            return yield* new StorageError();
-        }
         yield* recordActivation({
           id: row.id,
           app: row.app,
