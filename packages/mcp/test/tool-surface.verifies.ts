@@ -28,5 +28,10 @@ export default {
       title: "two grants on one server see only their own apps in tools, instructions and calls",
       invariant: "mcp-tool-surface-follows-grant",
     },
+    "stateless-calls-keep-mcp-name": {
+      title:
+        "a 2026-07-28 tools/call naming a listed router or direct tool, with Mcp-Name equal to that name, runs like the same call in a session, never answering -32020",
+      invariant: "mcp-tool-surface-stateless-name-header",
+    },
   },
 } as const satisfies TestFile;

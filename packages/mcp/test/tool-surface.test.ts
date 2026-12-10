@@ -252,6 +252,7 @@ const pageOf = (message: Message): ListedPage => {
 };
 
 const maxPages = 200;
+const statelessProtocol = "2026-07-28";
 
 const server = Effect.gen(function* () {
   const host = yield* makeMcp({
@@ -270,6 +271,7 @@ const server = Effect.gen(function* () {
     body: Message | ReadonlyArray<Message>,
     session: string | undefined,
     protocol: string,
+    headers: Readonly<Record<string, string>> = {},
   ) =>
     Effect.gen(function* () {
       const request = HttpServerRequest.fromWeb(
@@ -281,6 +283,7 @@ const server = Effect.gen(function* () {
             ...(session === undefined
               ? {}
               : { "mcp-session-id": session, "mcp-protocol-version": protocol }),
+            ...headers,
           },
           body: JSON.stringify(body),
         }),
@@ -377,7 +380,43 @@ const server = Effect.gen(function* () {
           result: record(message["result"]),
           structured: record(record(message["result"])["structuredContent"]),
         }));
-      return { instructions, tools, pages, page, batch, call };
+      const stateless = (name: string, args: Message) =>
+        Effect.gen(function* () {
+          ids += 1;
+          const id = ids;
+          const answered = yield* post(
+            grant,
+            mode,
+            {
+              jsonrpc: "2.0",
+              id,
+              method: "tools/call",
+              params: {
+                name,
+                arguments: args,
+                _meta: {
+                  "io.modelcontextprotocol/protocolVersion": statelessProtocol,
+                  "io.modelcontextprotocol/clientInfo": { name: client, version: "1" },
+                  "io.modelcontextprotocol/clientCapabilities": {},
+                },
+              },
+            },
+            undefined,
+            statelessProtocol,
+            {
+              "mcp-protocol-version": statelessProtocol,
+              "mcp-method": "tools/call",
+              "mcp-name": name,
+            },
+          );
+          const message = answered.messages.find((entry) => entry["id"] === id) ?? {};
+          return {
+            error: message["error"],
+            result: record(message["result"]),
+            structured: record(record(message["result"])["structuredContent"]),
+          };
+        });
+      return { instructions, tools, pages, page, batch, call, stateless };
     });
   return { connect };
 });
@@ -760,6 +799,32 @@ tests(declarations, {
             );
             expect(called.error).toBeDefined();
           }
+        }
+      }),
+  ),
+  "stateless-calls-keep-mcp-name": property(
+    {
+      counts: ToolCounts(1, 8),
+      offset: Offset,
+      mode: Schema.Literals(["optimized", "per-app", "all-tools"]),
+      family: Family,
+    },
+    ({ counts, offset, mode, family }) =>
+      Effect.gen(function* () {
+        const { connect } = yield* server;
+        const grant = makeApps(
+          countsOf(counts).map((count) => Math.max(count, 1)),
+          offset,
+        );
+        const session = yield* connect(grant, mode, family);
+        const listed = (yield* session.tools).filter((tool) => !genericTools.includes(tool.name));
+        expect(listed.length).toBeGreaterThan(0);
+        for (const tool of listed.slice(0, 3)) {
+          const args = mode === "all-tools" ? { query: "s" } : {};
+          const inSession = yield* session.call(tool.name, args);
+          const stateless = yield* session.stateless(tool.name, args);
+          expect(stateless.error).toBeUndefined();
+          expect(stateless.structured["status"]).toBe(inSession.structured["status"]);
         }
       }),
   ),

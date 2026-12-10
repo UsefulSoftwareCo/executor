@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the surface renames a tools/call to its internal tool but keeps the client's Mcp-Name header, the server rejects its own rewritten request with -32020, so every per-app tool fails for 2026-07-28 clients."
+}
