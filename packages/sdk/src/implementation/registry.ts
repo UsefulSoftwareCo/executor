@@ -19,7 +19,7 @@ import {
   type RegistryStorage,
   type StoredPublication,
 } from "../contracts/registry.ts";
-import { JsonObject, type OwnerId } from "../contracts/shared.ts";
+import { JsonObject } from "../contracts/shared.ts";
 import type { AppCopySnapshot } from "../contracts/apps.ts";
 import {
   SourceFiles,
@@ -209,11 +209,7 @@ export const makeRegistry = (
         unpublish: () => Effect.fail(unsupported()),
       },
       listingIcons: {
-        missing: Effect.succeed([]),
-        all: Effect.succeed([]),
-        record: () => Effect.fail(unsupported()),
         resolveForApp: () => Effect.succeed(undefined),
-        snapshotForMigration: () => Effect.succeed(null),
         readRevisionFile: () => Effect.fail(unsupported()),
       },
     };
@@ -282,44 +278,6 @@ export const makeRegistry = (
       });
     }).pipe(Effect.withSpan("sdk.publications.publish"));
   const listingIcons: PublicListingIcons = {
-    missing: Effect.gen(function* () {
-      const missing: Array<{ readonly name: PackageName; readonly owner: OwnerId }> = [];
-      for (const { name } of yield* storage.list()) {
-        const row = yield* listing(name);
-        if (Option.isSome(row) && row.value.icon === undefined)
-          missing.push({ name, owner: row.value.owner });
-      }
-      return missing;
-    }),
-    all: Effect.gen(function* () {
-      const rows: Array<{ readonly name: PackageName; readonly owner: OwnerId }> = [];
-      for (const { name } of yield* storage.list()) {
-        const row = yield* listing(name);
-        if (Option.isSome(row)) rows.push({ name, owner: row.value.owner });
-      }
-      return rows;
-    }),
-    record: (name, apply) =>
-      Effect.gen(function* () {
-        const found = yield* listing(name);
-        if (Option.isNone(found)) return "changed" as const;
-        const row = found.value;
-        if (row.icon !== undefined) return "unchanged" as const;
-        const icon = yield* sources.read(row.source).pipe(
-          Effect.flatMap((files) =>
-            listingIcon(db, blobs, row.source.code, row.publication.commit, files),
-          ),
-          Effect.mapError(() => new RegistryError({ reason: "storage" })),
-        );
-        if (icon === undefined) return "no_icon" as const;
-        if (!apply) return "would_record" as const;
-        return yield* storage.recordIcon({
-          owner: row.owner,
-          name,
-          commit: row.publication.commit,
-          icon,
-        });
-      }),
     resolveForApp: (input) =>
       Effect.gen(function* () {
         const app = yield* storedApp(db, { owner: input.owner, app: input.app }).pipe(
@@ -328,21 +286,6 @@ export const makeRegistry = (
         return yield* listingIcon(db, blobs, app.code, input.commit, input.files).pipe(
           Effect.mapError(() => new RegistryError({ reason: "storage" })),
         );
-      }),
-    snapshotForMigration: (name) =>
-      Effect.gen(function* () {
-        const found = yield* listing(name);
-        if (Option.isNone(found)) return null;
-        const row = found.value;
-        const files = yield* sources
-          .read(row.source)
-          .pipe(Effect.mapError(() => new RegistryError({ reason: "storage" })));
-        const icon =
-          row.icon ??
-          (yield* listingIcon(db, blobs, row.source.code, row.publication.commit, files).pipe(
-            Effect.mapError(() => new RegistryError({ reason: "storage" })),
-          ));
-        return { listing: row, files, icon };
       }),
     readRevisionFile: (input) =>
       Effect.gen(function* () {

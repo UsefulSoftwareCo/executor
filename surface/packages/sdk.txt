@@ -5694,34 +5694,19 @@
 @executor-js/sdk  PublicFileManifest  value{1}.files: $Array<typeof PublicFile>
 @executor-js/sdk  PublicFilePath  const
 @executor-js/sdk  PublicFilePath  value: String
-@executor-js/sdk  PublicListingIconOutcome  const, type
-@executor-js/sdk  PublicListingIconOutcome  type: (typeof PublicListingIconOutcome)["Type"]
-@executor-js/sdk  PublicListingIconOutcome  value: Literals<readonly ["recorded", "would_record", "no_icon", "unchanged", "changed"]>
 @executor-js/sdk  PublicListingIcons  interface
-@executor-js/sdk  PublicListingIcons.all: Effect<ReadonlyArray<{1}>, RegistryError, never>
-@executor-js/sdk  PublicListingIcons.all{1}.name: string
-@executor-js/sdk  PublicListingIcons.all{1}.owner: string & Brand<"OwnerId">
-@executor-js/sdk  PublicListingIcons.missing: Effect<ReadonlyArray<{1}>, RegistryError, never>
-@executor-js/sdk  PublicListingIcons.missing{1}.name: string
-@executor-js/sdk  PublicListingIcons.missing{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  PublicListingIcons.readRevisionFile: (input: {1}) => Effect<Uint8Array<ArrayBufferLike>, RegistryError, never>
 @executor-js/sdk  PublicListingIcons.readRevisionFile{1}.app: string & Brand<"app">
 @executor-js/sdk  PublicListingIcons.readRevisionFile{1}.commit: string
 @executor-js/sdk  PublicListingIcons.readRevisionFile{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  PublicListingIcons.readRevisionFile{1}.path: string
-@executor-js/sdk  PublicListingIcons.record: (name: string, apply: boolean) => Effect<"changed" | "no_icon" | "recorded" | "unchanged" | "would_record", RegistryError, never>
 @executor-js/sdk  PublicListingIcons.resolveForApp: (input: {1}) => Effect<PublicationIcon | undefined, RegistryError, never>
 @executor-js/sdk  PublicListingIcons.resolveForApp{1}.app: string & Brand<"app">
 @executor-js/sdk  PublicListingIcons.resolveForApp{1}.commit: string
 @executor-js/sdk  PublicListingIcons.resolveForApp{1}.files: SourceFiles
 @executor-js/sdk  PublicListingIcons.resolveForApp{1}.owner: string & Brand<"OwnerId">
-@executor-js/sdk  PublicListingIcons.snapshotForMigration: (name: string) => Effect<PublicListingMigrationItem | null, RegistryError, never>
 @executor-js/sdk  PublicListingIconsHost  const
 @executor-js/sdk  PublicListingIconsHost  value: typeof PublicListingIconsHost
-@executor-js/sdk  PublicListingMigrationItem  interface
-@executor-js/sdk  PublicListingMigrationItem.files: SourceFiles
-@executor-js/sdk  PublicListingMigrationItem.icon: PublicationIcon | undefined
-@executor-js/sdk  PublicListingMigrationItem.listing: StoredPublication
 @executor-js/sdk  Publication  const, type
 @executor-js/sdk  Publication  type: (typeof Publication)["Type"]
 @executor-js/sdk  Publication  value: Struct<{1}>
@@ -5960,11 +5945,6 @@
 @executor-js/sdk  RegistryStorage.list: (name?: string | undefined) => Effect<ReadonlyArray<Publication>, RegistryError, never>
 @executor-js/sdk  RegistryStorage.owned: (owner: string & Brand<"OwnerId">) => Effect<ReadonlyArray<Publication>, RegistryError, never>
 @executor-js/sdk  RegistryStorage.publish: (input: StoredPublication) => Effect<Publication, RegistryError, never>
-@executor-js/sdk  RegistryStorage.recordIcon: (input: {1}) => Effect<"changed" | "recorded", RegistryError, never>
-@executor-js/sdk  RegistryStorage.recordIcon{1}.commit: string
-@executor-js/sdk  RegistryStorage.recordIcon{1}.icon: PublicationIcon
-@executor-js/sdk  RegistryStorage.recordIcon{1}.name: string
-@executor-js/sdk  RegistryStorage.recordIcon{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  RegistryStorage.snapshot?: (name: string, commit: string) => Effect<PublicationSnapshot, RegistryError, never> | undefined
 @executor-js/sdk  RegistryStorage.unpublish: (owner: string & Brand<"OwnerId">, name: string) => Effect<void, RegistryError, never>
 @executor-js/sdk  RelationBuilder  declared in packages/fumadb-effect/src/contracts/schema/relation.ts, not exported

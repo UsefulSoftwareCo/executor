@@ -497,19 +497,6 @@
         "fumadb-effect": "workspace:*",
       },
     },
-    "packages/app-registry": {
-      "name": "@executor-js/app-registry",
-      "dependencies": {
-        "@executor-js/sdk": "workspace:*",
-        "@executor-js/utils": "workspace:*",
-        "effect": "4.1.4",
-        "fumadb-effect": "workspace:*",
-      },
-      "devDependencies": {
-        "@effect/platform-node": "4.1.4",
-        "@executor-js/app-source": "workspace:*",
-      },
-    },
     "packages/app-source": {
       "name": "@executor-js/app-source",
       "dependencies": {
@@ -1428,8 +1415,6 @@
     "@executor-js/app-mail": ["@executor-js/app-mail@workspace:playground/demo-apps/mail"],
 
     "@executor-js/app-management": ["@executor-js/app-management@workspace:packages/app-management"],
-
-    "@executor-js/app-registry": ["@executor-js/app-registry@workspace:packages/app-registry"],
 
     "@executor-js/app-source": ["@executor-js/app-source@workspace:packages/app-source"],
 

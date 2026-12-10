@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If the step records icons in report mode, a report writes to live listings before the step is reviewed into the applied range."
-}

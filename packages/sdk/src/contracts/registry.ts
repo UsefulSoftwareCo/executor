@@ -258,16 +258,6 @@ export interface RegistryStorage {
   readonly owned: (owner: OwnerId) => Effect.Effect<ReadonlyArray<Publication>, RegistryError>;
   readonly publish: (input: StoredPublication) => Effect.Effect<Publication, RegistryError>;
   readonly unpublish: (owner: OwnerId, name: string) => Effect.Effect<void, RegistryError>;
-  /**
-   * Keep `icon` on the listing's release of `commit`. A listing that was removed or has since
-   * published another commit is left as it is: `changed`.
-   */
-  readonly recordIcon: (input: {
-    readonly owner: OwnerId;
-    readonly name: PackageName;
-    readonly commit: string;
-    readonly icon: PublicationIcon;
-  }) => Effect.Effect<"recorded" | "changed", RegistryError>;
   /** Optional direct snapshot/file/icon/scope overrides when storage is backed by ATProto. */
   readonly snapshot?: (
     name: string,
@@ -282,49 +272,11 @@ export interface RegistryStorage {
   readonly allowsScope?: (owner: OwnerId, scope: string) => Effect.Effect<boolean, RegistryError>;
 }
 /**
- * Host-only, for data step `14_public_listing_icons`: listings published without the icon their
- * app's code declares. Before #5692 releases kept no icon, and until a listing's icon was also
- * read from builds of the same code, a release of a commit that only renamed or described the app
- * (the Publish dialog's "Rename and continue") was never built and so kept none.
+ * Host-only: reads ATProto publishing needs from an app's own revisions, the icon a build of the
+ * published code declared and the files packed into its bundle.
  */
 export const PublicListingIconsHost = Symbol.for("executor/PublicListingIconsHost");
-/**
- * What the step did with one listing, or would do in a report:
- * - `recorded` / `would_record`: its release now keeps, or would keep, the icon a build of its
- *   published code declared.
- * - `no_icon`: no build among its app's recent ones has its code and declares an inline icon.
- * - `unchanged`: it already keeps an icon.
- * - `changed`: it was removed or published another commit since the step listed it.
- */
-export const PublicListingIconOutcome = Schema.Literals([
-  "recorded",
-  "would_record",
-  "no_icon",
-  "unchanged",
-  "changed",
-]);
-export type PublicListingIconOutcome = typeof PublicListingIconOutcome.Type;
-export interface PublicListingMigrationItem {
-  readonly listing: StoredPublication;
-  readonly files: SourceFiles;
-  readonly icon: PublicationIcon | undefined;
-}
 export interface PublicListingIcons {
-  /** Every listing whose release keeps no icon, by name. Empty when this host keeps no catalog. */
-  readonly missing: Effect.Effect<
-    ReadonlyArray<{ readonly name: PackageName; readonly owner: OwnerId }>,
-    RegistryError
-  >;
-  /** Every listing currently in the legacy catalog, by name and owner. */
-  readonly all: Effect.Effect<
-    ReadonlyArray<{ readonly name: PackageName; readonly owner: OwnerId }>,
-    RegistryError
-  >;
-  /** Find the listing's icon again and, if `apply` is set, keep it on its current release. */
-  readonly record: (
-    name: PackageName,
-    apply: boolean,
-  ) => Effect.Effect<PublicListingIconOutcome, RegistryError>;
   /** Resolve an app commit's inline built icon for publishing into the ATProto registry. */
   readonly resolveForApp: (input: {
     readonly owner: OwnerId;
@@ -332,10 +284,6 @@ export interface PublicListingIcons {
     readonly commit: typeof SourceCommit.Type;
     readonly files: SourceFiles;
   }) => Effect.Effect<PublicationIcon | undefined, RegistryError>;
-  /** Load one legacy listing, its stored source files, and its resolved icon for ATProto migration. */
-  readonly snapshotForMigration: (
-    name: PackageName,
-  ) => Effect.Effect<PublicListingMigrationItem | null, RegistryError>;
   /** Read a binary or stored file from an app revision for packing into an ATProto bundle. */
   readonly readRevisionFile: (input: {
     readonly owner: OwnerId;

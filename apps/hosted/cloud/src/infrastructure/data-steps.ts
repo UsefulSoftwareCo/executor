@@ -1,4 +1,3 @@
-import { PackageRegistryHost } from "@executor-js/app-atproto";
 import { AppManagementHost } from "@executor-js/app-management";
 import {
   catalogCopyRebuildScope,
@@ -14,7 +13,7 @@ import {
   hostedAppCopies,
   ScheduleWakeup,
 } from "@executor-js/hosted-server";
-import { Clock, Config, Effect, Option } from "effect";
+import { Clock, Config, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { cloudBlobs } from "./blobs.ts";
 import { jobUnitCounts } from "../contracts/job-outcome.ts";
@@ -26,6 +25,18 @@ const catalogCopyRebuildPace = 2;
 const catalogCopyRebuildPasses = 24;
 
 const reviewedThrough = "2_app_framework_pin_catch_up";
+
+const removedAfterProductionApplied = new Set([
+  "14_public_listing_icons",
+  "15_migrate_public_listings_to_atproto",
+]);
+
+const stepNumber = (name: string) => Number.parseInt(name, 10);
+
+const appliedThrough = (steps: ReadonlyArray<{ readonly name: string }>, named: string) =>
+  removedAfterProductionApplied.has(named)
+    ? steps.findLastIndex((step) => stepNumber(step.name) < stepNumber(named))
+    : steps.findIndex((step) => step.name === named);
 
 const tickOutcome = (...runs: ReadonlyArray<DataStepRun>) =>
   jobUnitCounts(
@@ -65,14 +76,6 @@ export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
       const wake = yield* ScheduleWakeup;
       const { executor } = yield* Effect.flatten(AppManagementHost);
       const sql = yield* Effect.flatten(GroupDatabase);
-      const packageRegistry = yield* Effect.serviceOption(PackageRegistryHost).pipe(
-        Effect.flatMap(
-          Option.match({
-            onNone: () => Effect.succeed(undefined),
-            onSome: (host) => host.pipe(Effect.catch(() => Effect.succeed(undefined))),
-          }),
-        ),
-      );
       const deadline = (yield* Clock.currentTimeMillis) + tickBudgetMs;
       const catalogRebuildActive =
         mode === "report" ||
@@ -84,7 +87,6 @@ export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
         executor,
         blobs,
         agentGrants,
-        ...(packageRegistry === undefined ? {} : { packageRegistry }),
         executorAppRedeployed: executorDefaultRedeployed(wake),
         appCopies: hostedAppCopies(executor),
         ...(catalogRebuildActive
@@ -107,7 +109,7 @@ export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
           deadline,
         }).pipe(Effect.provideService(SqlClient.SqlClient, sql));
       if (mode === "report") return tickOutcome(yield* run(steps, "report"));
-      const through = steps.findIndex((step) => step.name === applyThrough);
+      const through = appliedThrough(steps, applyThrough);
       if (through < 0) {
         yield* Effect.logError("CLOUD_DATA_STEPS_APPLY_THROUGH names no data step", applyThrough);
         return tickOutcome(yield* run(steps, "report"));

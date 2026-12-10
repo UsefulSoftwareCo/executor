@@ -2222,18 +2222,11 @@ export const invariants = {
     imports: ["../testing/unlink-out-of-requests.ts"],
   },
   "publishing-listing-icon-from-a-build-of-its-code": {
-    file: "packages/app-management/test/public-listing-icons.test.ts",
+    file: "packages/app-management/test/listing-icon.test.ts",
     rule: "A listing keeps the icon its app's build of the published commit declared; when that commit was never deployed, it keeps the icon of a recent build whose code is the same apart from the listing's own words (the root README.md and package.json's name, description and executor.title), as after the Publish dialog's Rename and continue. Publishing builds nothing and evaluates no published source, and a commit whose code differs from every build serves no icon rather than another build's.",
     whyNoSurface:
-      "A listing's icon shows only as the image /api/registry/icon serves and the preview card draws from it; a journey would need a Cloud app whose real build declares an inline icon, an undeployed package.json commit and a byte comparison of that image. The test runs the SDK's real publish, registry and listing storage over a real database, with a stand-in build that declares the icon its app's icon.ts names and counts its builds.",
-    imports: ["../testing/public-listing-icons.ts"],
-  },
-  "publishing-listing-icon-backfill-applied-only": {
-    file: "packages/app-management/test/public-listing-icons.test.ts",
-    rule: "Data step 14_public_listing_icons reports, for each listing kept without an icon, would_record when a build of its published code declares an inline icon and no_icon otherwise, and writes nothing; applied, it records that icon on the listing's current release only, so the registry serves it, and leaves a listing no build of its code declares an icon for as it was.",
-    whyNoSurface:
-      "Data steps run only from Cloud's background job, which applies a step only after it is reviewed into the applied range; no surface starts one or shows its report. The test runs the step through the real data step runner and journal over a real database, against releases stripped of their icon as releases published before icons were kept are.",
-    imports: ["../testing/public-listing-icons.ts"],
+      "A listing's icon shows only as the image /api/registry/icon serves and the preview card draws from it; a journey would need a Cloud app whose real build declares an inline icon, an undeployed package.json commit and a byte comparison of that image. The test runs the SDK's real icon resolution that ATProto publishing calls, over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names and counts its builds.",
+    imports: ["../testing/listing-icon.ts"],
   },
   "apps-copy-hard-deadline-from-crossing": {
     file: "packages/apps-host/test/copy-hooks.test.ts",

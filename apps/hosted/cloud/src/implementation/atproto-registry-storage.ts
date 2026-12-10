@@ -378,6 +378,5 @@ export const makeAtprotoRegistryStorage = (
         ),
         Effect.mapError(mapRegistryError),
       ),
-    recordIcon: () => Effect.succeed("changed" as const),
   };
 };
