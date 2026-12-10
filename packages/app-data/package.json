@@ -4,7 +4,6 @@
   "type": "module",
   "sideEffects": false,
   "exports": {
-    ".": "./src/index.ts",
     "./contracts": "./src/contracts/database.ts",
     "./worker-bundle": "./src/contracts/worker-bundle.ts",
     "./cloudflare": "./src/cloudflare.ts",

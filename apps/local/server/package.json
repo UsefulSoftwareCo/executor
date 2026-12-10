@@ -6,7 +6,6 @@
   },
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
     "./app-management": "./src/contracts/app-management.ts",
     "./contracts": "./src/contracts/dashboard.ts",
     "./account-connections": "./src/contracts/account-connections.ts",

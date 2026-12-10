@@ -3,7 +3,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
     "./styles": "./src/implementation/styles/globals.css",
     "./lib/*": "./src/implementation/lib/*.ts",
     "./components/*": "./src/implementation/components/*.tsx",

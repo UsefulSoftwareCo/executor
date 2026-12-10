@@ -5,7 +5,6 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/http.ts",
-    "./http": "./src/http.ts",
     "./cli": "./src/cli.ts",
     "./tools-cli": "./src/tools-cli.ts",
     "./contracts": "./src/contracts/api.ts",

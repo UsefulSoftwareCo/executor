@@ -8,8 +8,7 @@
     "./deployable": "./src/infrastructure/deployable.ts",
     "./deploy-bundles": "./src/contracts/deploy-bundles.ts",
     "./release": "./src/contracts/release.ts",
-    "./stage": "./src/infrastructure/stage.ts",
-    "./site": "./src/infrastructure/site.ts"
+    "./stage": "./src/infrastructure/stage.ts"
   },
   "scripts": {
     "dev": "bun run framework:build && node scripts/dev.ts",
