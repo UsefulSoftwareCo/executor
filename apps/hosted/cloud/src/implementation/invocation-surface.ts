@@ -22,8 +22,7 @@ const authPath = (pathname: string) =>
   pathname.startsWith("/api/oauth/") ||
   pathname.startsWith("/.well-known/oauth-authorization-server") ||
   pathname === "/oauth/client-metadata.json" ||
-  pathname === "/api/entry" ||
-  pathname === "/api/v1-handoff";
+  pathname === "/api/entry";
 
 const siteTelemetryPath = /^\/api\/[0-9a-f]{16}\//;
 

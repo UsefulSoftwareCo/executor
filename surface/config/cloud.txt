@@ -2,7 +2,6 @@
 # Read from source with the TypeScript checker: every Config constructor call with a known name in the modules
 # apps/hosted/cloud/src/main.ts imports, directly or not. That can include code those modules never run;
 # `(a name its caller passes)` marks a read whose key a caller supplies. Cloudflare bindings are not listed.
-(a name its caller passes)  Config.Redacted in apps/hosted/cloud/src/infrastructure/secrets.ts
 (a name its caller passes)  Config.Redacted in apps/hosted/server/src/implementation/first-party-oauth.ts
 (a name its caller passes)  Config.String in packages/telemetry/src/product-analytics.ts
 (a name its caller passes)  Config.schema in packages/sdk/src/implementation/declaration-config.ts

@@ -187,7 +187,6 @@ export const endpointIds = [
   "http cloud GET /api/registry/resolve",
   "http cloud GET /api/registry/source",
   "http cloud GET /api/user/removal",
-  "http cloud GET /api/v1-handoff",
   "http cloud GET /api/viewer",
   "http cloud GET /app-auth",
   "http cloud GET /apps/*",

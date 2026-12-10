@@ -77,7 +77,6 @@ import { Digest } from "effect/crypto";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { cloudAuth } from "./infrastructure/auth.ts";
 import { cloudAccountCallback } from "./implementation/account-callback.ts";
-import { v1HandoffPath } from "./implementation/v1-session-handoff.ts";
 import { legacyMcp, legacyProtectedResource } from "./implementation/v1-legacy-mcp.ts";
 import { invocationSql } from "./infrastructure/invocation-database.ts";
 import { cloudOnboarding } from "./infrastructure/onboarding-service.ts";
@@ -666,7 +665,6 @@ export const apiRuntime = Effect.suspend(() =>
           publicIdentityCache,
         ),
       ),
-      HttpRouter.add("GET", v1HandoffPath, auth.v1Handoff),
       HttpRouter.add("*", "/api/email/unsubscribe", welcomeEmails.unsubscribe),
       HttpRouter.add(
         "GET",

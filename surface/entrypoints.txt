@@ -198,7 +198,6 @@ http cloud GET /api/registry/package  publishing.signed-packages
 http cloud GET /api/registry/resolve  publishing.signed-packages
 http cloud GET /api/registry/source  publishing.app-directory
 http cloud GET /api/user/removal  profile.delete-account
-http cloud GET /api/v1-handoff  connections.legacy-urls
 http cloud GET /api/viewer  organizations.switch-organization, profile.profile
 http cloud GET /app-auth  apps.app-ui
 http cloud GET /apps/*  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.

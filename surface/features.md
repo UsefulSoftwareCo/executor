@@ -37,7 +37,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - claimed docs routes: 2
 - claimed marketing routes: 6
 - claimed local HTTP endpoints: 222
-- claimed Cloud HTTP endpoints: 201
+- claimed Cloud HTTP endpoints: 200
 - claimed self-host HTTP endpoints: 151
 - claimed CLI commands: 42
 - claimed MCP tools: 6
@@ -1468,7 +1468,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cloud-web` 2 http: `GET /.well-known/oauth-protected-resource/:selector/mcp/toolkits/:toolkit`
 - reach `cloud-web` 2 http: `GET /api/oauth/client-id-metadata.json`
 - reach `cloud-web` 2 http: `GET /api/oauth/client-id-metadata/*`
-- reach `cloud-web` 2 http: `GET /api/v1-handoff`
 - reach `cloud-web` 2 http: `GET /sign-up`
 - reach `cloud-web` 2 http: `GET /signup`
 - behavior `v1-url-connects` works: Signing in from a v1 URL connects the client to the organization that URL names.

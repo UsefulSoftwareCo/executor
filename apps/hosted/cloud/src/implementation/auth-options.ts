@@ -27,7 +27,6 @@ import { emulatedSocialProviders } from "./emulated-auth.ts";
 import { cloudSso, ssoVerifiedEmail } from "./sso.ts";
 import { chatGptSettings, chatGptSignIn } from "./chatgpt-sign-in.ts";
 import { cloudMemberLimit } from "./member-limit.ts";
-import { v1HandoffSessions } from "./v1-session-handoff.ts";
 
 const emailCodeSignInPath = "/sign-in/email-otp";
 
@@ -368,7 +367,6 @@ export const cloudAuthOptions = (
           ),
       }),
       ...(billing === undefined ? [] : [cloudMemberLimit(billing)]),
-      v1HandoffSessions(),
       cloudSso(billing),
       emailOTP({
         storeOTP: "hashed",

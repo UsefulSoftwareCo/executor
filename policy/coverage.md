@@ -31,7 +31,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | Scope            | Entrypoints | both | journey only | test only | neither |
 | ---------------- | ----------- | ---- | ------------ | --------- | ------- |
 | `cli`            | 43          | 2    | 40           | 0         | 1       |
-| `http cloud`     | 262         | 140  | 37           | 6         | 79      |
+| `http cloud`     | 261         | 140  | 37           | 6         | 78      |
 | `http local`     | 263         | 102  | 119          | 1         | 41      |
 | `http self-host` | 177         | 131  | 19           | 2         | 25      |
 | `ipc`            | 10          | 0    | 0            | 0         | 10      |
@@ -41,7 +41,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `web local`      | 19          | 0    | 18           | 0         | 1       |
 | `web marketing`  | 19          | 0    | 0            | 0         | 19      |
 | `web self-host`  | 32          | 0    | 29           | 0         | 3       |
-| all              | 972         | 377  | 299          | 9         | 287     |
+| all              | 971         | 377  | 299          | 9         | 286     |
 
 ## Invariants
 
@@ -969,7 +969,6 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `http cloud GET /api/registry/resolve`: feature journey `cli-sign-in.signed-package-cloud`; test `hosted-package-registry.publish-verify-and-read-over-atproto`, `hosted-package-registry.removed-organization-packages-not-found`
 - `http cloud GET /api/registry/source`: test `hosted-registry-cors.public-reads-allow-other-origins`
 - `http cloud GET /api/user/removal`: feature journey `delete-account.preview-cloud`, `delete-account.sole-owner-cloud`
-- `http cloud GET /api/v1-handoff`: neither
 - `http cloud GET /api/viewer`: feature journey `profile.organizations-cloud`, `profile.rename-cloud`, `profile.rename-self-host`, `switch-organization.no-access-cloud`, `switch-organization.no-access-self-host`, `switch-organization.no-org-self-host`, `switch-organization.switch-cloud`; test `hosted-api-conformance.declared-responses-only`
 - `http cloud GET /app-auth`: feature journey `api-runtime.data-cloud`, `api-runtime.data-local`, `api-runtime.data-self-host`
 - `http cloud GET /apps/*`: neither

@@ -27,7 +27,6 @@ import { HttpEffect, HttpServer, HttpServerRequest, HttpServerResponse } from "e
 import { cloudSentry } from "../implementation/error-reporting.ts";
 import { mcpMethodHeader, mcpToolHeader } from "../implementation/mcp-request-method.ts";
 import { legacyToolkitHeader } from "../implementation/v1-legacy-mcp.ts";
-import { isV1Forward } from "../implementation/v1-mcp-forward.ts";
 import {
   type McpSessionKeys,
   mcpSessionNotFound,
@@ -57,11 +56,7 @@ const hintText = new TextEncoder();
 
 const accessHintKey = (request: HttpServerRequest.HttpServerRequest) => {
   const authorization = request.headers.authorization;
-  if (
-    authorization === undefined ||
-    request.headers[legacyToolkitHeader] !== undefined ||
-    isV1Forward(new Headers({ authorization }))
-  )
+  if (authorization === undefined || request.headers[legacyToolkitHeader] !== undefined)
     return Effect.succeed(undefined);
   const url = new URL(request.url, "https://mcp.internal");
   const named = [

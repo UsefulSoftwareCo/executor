@@ -44,15 +44,13 @@ import * as Cloudflare from "alchemy/Cloudflare";
 import { Context, Effect, Layer, Option, Redacted, Schema, type Scope } from "effect";
 import { HttpBody, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { SendAuthEmail } from "../contracts/email.ts";
-import { cloudSecrets, v1McpForwardSecret, v1SessionHandoffSecret } from "./secrets.ts";
-import { V1HandoffSessionFailed, v1SessionHandoff } from "../implementation/v1-session-handoff.ts";
+import { cloudSecrets } from "./secrets.ts";
 import { recordAuthRefusal } from "../implementation/auth-refusals.ts";
 import { cloudAuthRateLimit } from "./stage.ts";
 import { AuthDatabase, appSessionsPerCall, boundAuthAdapter } from "./auth-database.ts";
 import { invocationSql } from "./invocation-database.ts";
 import { mcpAuthentication, type McpBrowserGrant } from "./mcp-auth.ts";
 import { endpointsOnIssuerOrigin } from "../contracts/issuer-endpoints.ts";
-import { isV1ForwardGrant, v1ForwardBrowserAccess } from "../implementation/v1-mcp-forward.ts";
 import { v1CapturedApiKeys } from "../implementation/v1-captured-api-keys.ts";
 import { cloudV1WorkOSKeys } from "./v1-api-key-settings.ts";
 import { resolveLegacyResource } from "../implementation/v1-legacy-resource.ts";
@@ -68,8 +66,6 @@ export const cloudAuth = (send: SendAuthEmail) =>
       ),
     };
     const secrets = yield* cloudSecrets.pipe(Effect.orDie);
-    const v1Forward = yield* v1McpForwardSecret;
-    const v1Handoff = yield* v1SessionHandoffSecret;
     const meter = yield* BillingMeter.pipe(Effect.provide(yield* billingLive));
     const withSql = yield* invocationSql;
     const callbacks = new AsyncLocalStorage<{
@@ -265,30 +261,14 @@ export const cloudAuth = (send: SendAuthEmail) =>
     };
     const v1Keys = v1CapturedApiKeys(yield* cloudV1WorkOSKeys.pipe(Effect.orDie));
     const mcpBrowserGrant: McpBrowserGrant = (headers, id) =>
-      isV1ForwardGrant(id)
-        ? bound.pipe(
-            Effect.flatMap(([instance, bind]) =>
-              Effect.tryPromise({
-                try: () =>
-                  bind(() =>
-                    instance.api.getSession({
-                      headers,
-                      query: { disableRefresh: true, disableCookieCache: true },
-                    }),
-                  ),
-                catch: () => new AuthenticationUnavailable(),
-              }),
-            ),
-            Effect.flatMap((session) => withSql(v1ForwardBrowserAccess(id, session?.user.id))),
-          )
-        : bound.pipe(
-            Effect.flatMap(([instance, bind]) =>
-              Effect.tryPromise({
-                try: () => bind(() => instance.api.getMcpBrowserAccess({ headers, body: { id } })),
-                catch: mcpBrowserGrantError,
-              }),
-            ),
-          );
+      bound.pipe(
+        Effect.flatMap(([instance, bind]) =>
+          Effect.tryPromise({
+            try: () => bind(() => instance.api.getMcpBrowserAccess({ headers, body: { id } })),
+            catch: mcpBrowserGrantError,
+          }),
+        ),
+      );
     const mcpOAuthServer = Layer.succeed(
       McpOAuthServer,
       McpOAuthServer.of({
@@ -311,7 +291,7 @@ export const cloudAuth = (send: SendAuthEmail) =>
       }),
     );
     const mcpIdentity = Layer.merge(
-      mcpAuthentication(origins, mcpBrowserGrant, withSql, v1Forward, v1Keys),
+      mcpAuthentication(origins, mcpBrowserGrant, withSql, v1Keys),
       mcpOAuthServer,
     );
     const apiIdentity = Layer.effect(
@@ -388,36 +368,8 @@ export const cloudAuth = (send: SendAuthEmail) =>
         Effect.flatMap(Schema.decodeUnknownEffect(BrowserSession)),
         Effect.mapError(() => new AuthenticationUnavailable()),
       );
-    const v1HandoffHandler = v1SessionHandoff({
-      secret: v1Handoff,
-      withSql,
-      currentUser: (headers) =>
-        browserSession(headers).pipe(Effect.map((session) => session?.user.id)),
-      startSession: (headers, userId, organizationId) =>
-        Effect.gen(function* () {
-          const [instance, bind] = yield* bound;
-          const context = yield* Effect.context<
-            RuntimeContext | HttpServerRequest.HttpServerRequest | Scope.Scope
-          >();
-          const result = yield* Effect.tryPromise({
-            try: (signal) =>
-              callbacks.run({ context, signal }, () =>
-                bind(() =>
-                  instance.api.startV1HandoffSession({
-                    headers,
-                    body: { userId, organizationId },
-                    returnHeaders: true,
-                  }),
-                ),
-              ),
-            catch: () => new V1HandoffSessionFailed(),
-          });
-          return result.headers.getSetCookie();
-        }),
-    });
     return {
       browserSession,
-      v1Handoff: v1HandoffHandler,
       identity,
       mcpIdentity,
       mcpBrowserGrant,
