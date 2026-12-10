@@ -2031,6 +2031,55 @@ export const invariants = {
       "Whether an idle copy stays loaded shows only in the app host's own records and its memory use; no product surface shows the copy itself. The test runs the real app host in workerd, which restarts a quiet app host object after about ten seconds as Cloudflare does, with an idle hold longer than that.",
     imports: ["../testing/idle-host.ts"],
   },
+  "apps-account-event-stale-result-changes-nothing": {
+    file: "packages/apps-host/test/account-event-claims.test.ts",
+    rule: "A hook result changes an account event only when it carries the claim the event still holds: the claim is checked in the update that records the result, so a delivery taken over since cannot record its outcome, a retry wait, a profile or an unlink's link removal.",
+    whyNoSurface:
+      "Which delivery's result counts is decided inside the event store between two deliveries of one event, as when an app host restarts mid-hook; a surface sees the event's final state either way, and only interleaving the store's own calls shows a late result overwriting a newer claim.",
+    imports: ["../testing/account-event-claims.ts"],
+  },
+  "apps-account-event-unlink-finalized-with-its-link": {
+    file: "packages/apps-host/test/account-event-claims.test.ts",
+    rule: "An unlink event is finished and its link removed in one transaction: if the link cannot be removed, the event stays pending under the same claim with no attempt counted.",
+    whyNoSurface:
+      "A link removal that fails after its event is finished leaves no trace a person or agent sees until the reaper removes the link later; only a refused removal in the store shows the event finished without it.",
+    imports: ["../testing/account-event-claims.ts"],
+  },
+  "apps-account-event-start-claims-only-what-it-may-run": {
+    file: "packages/apps-host/test/account-event-claims.test.ts",
+    rule: "Starting an account event claims it only when it is due, and an unlink only while what is left of its claim, counted from its first start, can run the shortest hook and record its result; every start's claim differs from every earlier one, and an unlink's start reports how much of its claim is left.",
+    whyNoSurface:
+      "Due-time gating, unique per-delivery claims, and remaining unlink time are decided inside the event store's start call; a surface sees only whether the event eventually finished, not whether a near-expired unlink was claimed or a takeover reused an earlier claim.",
+    imports: ["../testing/account-event-claims.ts"],
+  },
+  "apps-account-event-release-only-own-claim": {
+    file: "packages/apps-host/test/account-event-claims.test.ts",
+    rule: "Releasing an account event's claim clears it only when the event still holds that claim, so a late release never clears the claim of a delivery that took the event over; a released event is due again at once with no attempt counted.",
+    whyNoSurface:
+      "Claim release is an internal handshake between the app host and the event store when a delivery stops before running a hook; a surface sees the event retry either way and cannot tell whether a stale release cleared a newer delivery's claim.",
+    imports: ["../testing/account-event-claims.ts"],
+  },
+  "apps-host-hook-deadline-within-claim": {
+    file: "packages/apps-host/test/hook-claims.test.ts",
+    rule: "The app host gives an account hook at most what the event store said was left of the event's claim, less the time it keeps back to record the result, and records the result with that claim.",
+    whyNoSurface:
+      "How much of a claim is left and whether a hook was reached are between the app host and the event store; a surface sees an unlink finished or not, and only the store's own calls show the hook given more time than its claim, or a claim left held by a hook that never ran.",
+    imports: ["../testing/hook-claims.ts"],
+  },
+  "apps-host-short-claim-released": {
+    file: "packages/apps-host/test/hook-claims.test.ts",
+    rule: "The app host runs no account hook when too little of the event's claim is left to run it and record the result; it releases the claim instead.",
+    whyNoSurface:
+      "How much of a claim is left and whether a hook was reached are between the app host and the event store; a surface sees an unlink finished or not, and only the store's own calls show the hook given more time than its claim, or a claim left held by a hook that never ran.",
+    imports: ["../testing/hook-claims.ts"],
+  },
+  "apps-host-unreached-claim-released": {
+    file: "packages/apps-host/test/hook-claims.test.ts",
+    rule: "A delivery that stops after claiming its event and before running the hook, as when the app is restarted, deployed or removed, runs no hook and records no result; the app host releases the claim, trying again for a bounded time when the event store does not answer.",
+    whyNoSurface:
+      "How much of a claim is left and whether a hook was reached are between the app host and the event store; a surface sees an unlink finished or not, and only the store's own calls show the hook given more time than its claim, or a claim left held by a hook that never ran.",
+    imports: ["../testing/hook-claims.ts"],
+  },
   "openapi-json-text-ascii-and-same-value": {
     file: "packages/apps/test/document-text.test.ts",
     rule: "A document collected from its decoded chunks, however its bytes were split, is JSON exactly when its own text starts with `{` after whitespace; a JSON document whose non-ASCII characters are few enough that escaping them shrinks its text below two bytes per character is collected as ASCII text that parses to exactly the value its own text parses to, and any other document is collected unchanged.",

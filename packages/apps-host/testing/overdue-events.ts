@@ -197,7 +197,12 @@ const program = Effect.gen(function* () {
   }));
   const due = yield* events.due(lost.app.id);
   const started = yield* events.start(lost.app.id, lostEvent);
-  yield* events.result(lost.app.id, lostEvent, { ok: true } as never);
+  yield* events.result(
+    lost.app.id,
+    lostEvent,
+    { ok: true } as never,
+    started.deliver ? started.claim : "",
+  );
   const delivered = (yield* sql`select state, attempts from apps_host_account_events
     where id = ${lostEvent}`)[0];
   const wakesBeforeQuiet = wakes.length;

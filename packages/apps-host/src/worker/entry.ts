@@ -101,7 +101,11 @@ import {
 } from "@executor-js/sdk/named-organizations";
 import { Effect, Schedule, Semaphore } from "effect";
 import { memoryPublicRateLimit, type Admission } from "../node/rate-limit.ts";
-import { cloudPublicRateLimits, suspendedHostRecheck } from "../contracts/limits.ts";
+import {
+  accountHookLimits,
+  cloudPublicRateLimits,
+  suspendedHostRecheck,
+} from "../contracts/limits.ts";
 import { buildApp, type ShippedVendorSet } from "./build.ts";
 import { requireMachineBindings } from "./machine-bindings.ts";
 import {
@@ -914,10 +918,13 @@ const EVENTS_RETRY = "events-retry";
 const EVENTS_FAILURES = "events-handoff-failures";
 const EVENTS_RETRY_CEILING_MS = 10 * 60_000;
 const EVENTS_DUE = "account-events-due";
-const HOOK_MS = 30_000;
-const HOOK_DEADLINE = `accountEvent() did not answer within ${HOOK_MS} ms`;
+const HOOK_MS = accountHookLimits.hookMs;
+const RESULT_RESERVE_MS = accountHookLimits.resultReserveMs;
+const SHORTEST_HOOK_MS = accountHookLimits.shortestHookMs;
+const RELEASE_MS = 5_000;
+const RELEASE_RETRY_MS = 250;
+const hookDeadline = (ms: number) => `accountEvent() did not answer within ${ms} ms`;
 const NOT_A_RESULT = "The app's hook answered with something that is not a result.";
-const hostWritten = (message: string) => message === HOOK_DEADLINE || message === NOT_A_RESULT;
 const DELIVERY_SLACK_MS = 5_000;
 
 const within = <A>(ms: number, what: string, promise: Promise<A>): Promise<A> =>
@@ -965,6 +972,7 @@ export class AppHost extends DurableObject<Environment> {
   #rings = 0;
   #hooksPaused = 0;
   #removed = false;
+  #copyStops = 0;
   #deliveryDeadline: number | undefined;
   #hookCall: Promise<unknown> | undefined;
   #deliveringEvent: AccountEvent | undefined;
@@ -1852,6 +1860,7 @@ export class AppHost extends DurableObject<Environment> {
     else if (cause === "AfterLoadedAppsLimit")
       this.ctx.storage.kv.put<IdleCopy>(IDLE_COPY, "evicted");
     else this.#notIdle();
+    this.#copyStops += 1;
     this.#stoppedFor = cause;
     this.#stoppedBecause = reason;
     for (const call of this.#calls) call.cutOff = true;
@@ -2456,7 +2465,7 @@ export class AppHost extends DurableObject<Environment> {
     this.#opened();
     this.#deliveryDeadline = Date.now() + HOOK_MS + DELIVERY_SLACK_MS;
     this.#rearmInBackground();
-    this.#deliverAccountEvents(app, build, object)
+    this.#deliverAccountEvents(app, build, object, this.#copyStops)
       .then(() => {
         if (this.#rings !== rings && !this.#removed)
           this.ctx.storage.kv.put(EVENTS_DUE, Date.now());
@@ -2480,18 +2489,60 @@ export class AppHost extends DurableObject<Environment> {
     };
   }
 
+  #mayDeliver(copy: number) {
+    return this.#hooksPaused === 0 && !this.#removed && this.#copyStops === copy;
+  }
+
+  async #release(app: string, id: string, claim: string) {
+    const until = Date.now() + RELEASE_MS;
+    let last = "";
+    for (;;) {
+      const answer = await within(
+        Math.max(1, until - Date.now()),
+        "The event store's release",
+        controlCall<{
+          readonly released?: unknown;
+          readonly error?: { readonly message?: unknown };
+        }>(this.env, CapabilityPaths.events(app, "release"), { id, claim }),
+      ).catch((error: unknown) => ({
+        released: undefined,
+        error: { message: describeError(error) },
+      }));
+      if (typeof answer.released === "boolean") return;
+      last = String(answer.error?.message ?? JSON.stringify(answer));
+      if (Date.now() + RELEASE_RETRY_MS >= until) break;
+      await new Promise<void>((resolve) => setTimeout(resolve, RELEASE_RETRY_MS));
+    }
+    console.log(
+      `[apps-host events] ${app}: the claim on ${id} was not released within ${RELEASE_MS} ms (${last.slice(0, 200)}); it is left for the event store's own bound.`,
+    );
+  }
+
   async #deliverOne(
     app: string,
     build: string,
     object: AppObject,
+    copy: number,
     event: AccountEvent,
-  ): Promise<number | null | undefined> {
-    const started = await controlCall<{ deliver: boolean }>(
-      this.env,
-      CapabilityPaths.events(app, "start"),
-      { id: event.id },
-    );
-    if (!started.deliver) return undefined;
+  ): Promise<{ readonly next: number | null | undefined } | "released"> {
+    const sentAt = Date.now();
+    const started = await controlCall<{
+      readonly deliver?: unknown;
+      readonly claim?: unknown;
+      readonly remainingMs?: unknown;
+    }>(this.env, CapabilityPaths.events(app, "start"), { id: event.id });
+    if (started.deliver !== true) return { next: undefined };
+    const claim = typeof started.claim === "string" ? started.claim : undefined;
+    const hookMs =
+      claim !== undefined && typeof started.remainingMs === "number"
+        ? Math.min(HOOK_MS, sentAt + started.remainingMs - RESULT_RESERVE_MS - Date.now())
+        : HOOK_MS;
+    if (!this.#mayDeliver(copy) || (claim !== undefined && hookMs < SHORTEST_HOOK_MS)) {
+      if (claim !== undefined) await this.#release(app, event.id, claim);
+      return "released";
+    }
+    const deadline = hookDeadline(hookMs);
+    const hostWritten = (message: string) => message === deadline || message === NOT_A_RESULT;
     const startedAt = Date.now();
     const hex = (bytes: number) =>
       [...crypto.getRandomValues(new Uint8Array(bytes))]
@@ -2503,14 +2554,14 @@ export class AppHost extends DurableObject<Environment> {
     this.#deliveringEvent = event;
     this.#hostCalls.set(id, `hook:${event.kind}:${event.account.name}`);
     const answered = await within(
-      HOOK_MS,
+      hookMs,
       "accountEvent()",
       object.accountEvent({ ...event, trace, invocation: id }),
     )
       .then(hookResult, (error: unknown) => {
         crashed = error;
-        return describeError(error) === HOOK_DEADLINE
-          ? failure("HookFailed", HOOK_DEADLINE)
+        return describeError(error) === deadline
+          ? failure("HookFailed", deadline)
           : failure(hookTag(error instanceof Error ? error.name : undefined), "");
       })
       .finally(() => {
@@ -2555,12 +2606,12 @@ export class AppHost extends DurableObject<Environment> {
     const recorded = await controlCall<{ next: number | null }>(
       this.env,
       CapabilityPaths.events(app, "result"),
-      { id: event.id, result },
+      claim === undefined ? { id: event.id, result } : { id: event.id, claim, result },
     );
-    return recorded.next;
+    return { next: recorded.next };
   }
 
-  async #deliverAccountEvents(app: string, build: string, object: AppObject) {
+  async #deliverAccountEvents(app: string, build: string, object: AppObject, copy: number) {
     const pending = await controlCall<{ events: ReadonlyArray<AccountEvent>; next: number | null }>(
       this.env,
       CapabilityPaths.events(app, "due"),
@@ -2568,16 +2619,20 @@ export class AppHost extends DurableObject<Environment> {
     );
     let next = pending.next;
     for (const event of pending.events) {
-      if (this.#hooksPaused > 0) {
+      if (this.#hooksPaused > 0 || !this.#mayDeliver(copy)) {
         next = Date.now();
         break;
       }
-      const call = this.#deliverOne(app, build, object, event);
+      const call = this.#deliverOne(app, build, object, copy, event);
       this.#hookCall = call;
       const answered = await call.finally(() => {
         this.#hookCall = undefined;
       });
-      if (answered !== undefined) next = answered;
+      if (answered === "released") {
+        next = Date.now();
+        break;
+      }
+      if (answered.next !== undefined) next = answered.next;
     }
     if (!this.#removed) this.ctx.storage.kv.put(EVENTS_DUE, next);
   }

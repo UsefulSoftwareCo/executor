@@ -132,3 +132,11 @@ export const appLoadLimit = {
   reason:
     "How long a deploy waits for the app host to read a build's code and vendor set, load it and describe it. A build whose load outlives it is refused by name, and the app host's process is restarted, so the next deploy does not wait on what is stuck.",
 } as const;
+
+export const accountHookLimits = {
+  hookMs: 30_000,
+  resultReserveMs: 2_000,
+  shortestHookMs: 1_000,
+  reason:
+    "An account hook runs for at most hookMs. An unlink's claim lasts hookMs from its first start, after which the event store unlinks the account anyway, so the app host gives the hook only what is left of the claim less resultReserveMs to record its result, and runs no hook with less than shortestHookMs.",
+} as const;

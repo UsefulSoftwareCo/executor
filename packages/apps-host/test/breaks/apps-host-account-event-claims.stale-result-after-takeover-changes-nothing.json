@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the update that records a result did not check the event's claim, a delivery taken over since would still record its outcome: a stale ok would deliver an event a newer delivery holds, a stale failure would schedule its retry, and a stale unlink would remove the link."
+}
