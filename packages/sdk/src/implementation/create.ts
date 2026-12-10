@@ -8,7 +8,7 @@ import { gitSourceStorage } from "./git-sources.ts";
 import { makeRegistry } from "./registry.ts";
 import { remoteRegistry } from "./remote-registry.ts";
 import { aesGcmCredentials } from "./credentials.ts";
-import { hostedExecutorOrigin } from "../contracts/registry.ts";
+import { PublicListingIconsHost, hostedExecutorOrigin } from "../contracts/registry.ts";
 import { defaultToolListingPolicy } from "../contracts/declarations.ts";
 import { storedApp } from "./apps.ts";
 import { initializeAppRepository, recoverAppRepositories } from "./initial-source.ts";
@@ -239,6 +239,7 @@ export const createExecutor = (
       ]),
       [OwnerMovesHost]: makeOwnerMoves(db, credentials),
       [UnremovableWebhooksHost]: webhooks.unremovable,
+      [PublicListingIconsHost]: catalog.listingIcons,
       scheduler: schedules.dispatcher,
       events,
       schedules: schedules.operations,

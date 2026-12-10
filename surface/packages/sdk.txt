@@ -2589,6 +2589,7 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type: Omit<FlatExecutor, "appWorkflowRuns" | "appWorkflows" | "apps" | "publications" | "tools"> & {1}
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[OwnerMovesHost]: OwnerMoves
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PrefetchHost]: PrefetchHost
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PublicListingIconsHost]: PublicListingIcons
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[RepositoryHost]: RepositoryHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[SavedOAuthClientsHost]: SavedOAuthClients
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[StorageHost]: StorageHost
@@ -5693,6 +5694,16 @@
 @executor-js/sdk  PublicFileManifest  value{1}.files: $Array<typeof PublicFile>
 @executor-js/sdk  PublicFilePath  const
 @executor-js/sdk  PublicFilePath  value: String
+@executor-js/sdk  PublicListingIconOutcome  const, type
+@executor-js/sdk  PublicListingIconOutcome  type: (typeof PublicListingIconOutcome)["Type"]
+@executor-js/sdk  PublicListingIconOutcome  value: Literals<readonly ["recorded", "would_record", "no_icon", "unchanged", "changed"]>
+@executor-js/sdk  PublicListingIcons  interface
+@executor-js/sdk  PublicListingIcons.missing: Effect<ReadonlyArray<{1}>, RegistryError, never>
+@executor-js/sdk  PublicListingIcons.missing{1}.name: string
+@executor-js/sdk  PublicListingIcons.missing{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  PublicListingIcons.record: (name: string, apply: boolean) => Effect<"changed" | "no_icon" | "recorded" | "unchanged" | "would_record", RegistryError, never>
+@executor-js/sdk  PublicListingIconsHost  const
+@executor-js/sdk  PublicListingIconsHost  value: typeof PublicListingIconsHost
 @executor-js/sdk  Publication  const, type
 @executor-js/sdk  Publication  type: (typeof Publication)["Type"]
 @executor-js/sdk  Publication  value: Struct<{1}>
@@ -5928,6 +5939,11 @@
 @executor-js/sdk  RegistryStorage.list: (name?: string | undefined) => Effect<ReadonlyArray<Publication>, RegistryError, never>
 @executor-js/sdk  RegistryStorage.owned: (owner: string & Brand<"OwnerId">) => Effect<ReadonlyArray<Publication>, RegistryError, never>
 @executor-js/sdk  RegistryStorage.publish: (input: StoredPublication) => Effect<Publication, RegistryError, never>
+@executor-js/sdk  RegistryStorage.recordIcon: (input: {1}) => Effect<"changed" | "recorded", RegistryError, never>
+@executor-js/sdk  RegistryStorage.recordIcon{1}.commit: string
+@executor-js/sdk  RegistryStorage.recordIcon{1}.icon: PublicationIcon
+@executor-js/sdk  RegistryStorage.recordIcon{1}.name: string
+@executor-js/sdk  RegistryStorage.recordIcon{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  RegistryStorage.unpublish: (owner: string & Brand<"OwnerId">, name: string) => Effect<void, RegistryError, never>
 @executor-js/sdk  RelationBuilder  declared in packages/fumadb-effect/src/contracts/schema/relation.ts, not exported
 @executor-js/sdk  RelationBuilder type parameters: <Tables extends Record<string, AnyTable> = Record<string, AnyTable>, K extends number | string | symbol = keyof Tables>
@@ -8745,6 +8761,8 @@
 @executor-js/sdk  isUpload  signature: (file: CommitFile) => file is SourceUpload
 @executor-js/sdk  isolateStarts  const
 @executor-js/sdk  isolateStarts  value: ReadonlySet<"app" | "facet" | "facet-worker" | "runner" | "supervisor" | "supervisor-isolate">
+@executor-js/sdk  listingIconBuilds  const
+@executor-js/sdk  listingIconBuilds  value: 10
 @executor-js/sdk  makeExecutorStorage  const
 @executor-js/sdk  makeExecutorStorage  signature: (options: {1}) => Effect<ExecutorDatabase, never, SqlClient>
 @executor-js/sdk  makeExecutorStorage{1}.provider: "cockroachdb" | "mssql" | "mysql" | "postgresql" | "sqlite"

@@ -350,6 +350,7 @@ record  DeployedAppFields  value{1}.requirements: typeof AppRequirements
 record  DeployedAppFields  value{1}.slug: brand<String, "AppSlug">
 record  DeployedIcons  const
 record  DeployedIcons  value: Struct<{1}>
+record  DeployedIcons  value{1}.id: brand<String, "dpl">
 record  DeployedIcons  value{1}.requirements: Struct<{1}>
 record  DeployedIcons  value{1}.requirements{1}.icons: optionalKey<typeof AppIcons>
 record  EventArguments  const, type

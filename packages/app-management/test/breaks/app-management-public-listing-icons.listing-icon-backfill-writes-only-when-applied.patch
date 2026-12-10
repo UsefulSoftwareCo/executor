@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/registry.ts b/packages/sdk/src/implementation/registry.ts
+index f2a36ea2f8..196c1f5f80 100644
+--- a/packages/sdk/src/implementation/registry.ts
++++ b/packages/sdk/src/implementation/registry.ts
+@@ -283,7 +283,7 @@ export const makeRegistry = (
+           Effect.mapError(() => new RegistryError({ reason: "storage" })),
+         );
+         if (icon === undefined) return "no_icon" as const;
+-        if (!apply) return "would_record" as const;
++        if (!apply && icon === undefined) return "would_record" as const;
+         return yield* storage.recordIcon({
+           owner: row.owner,
+           name,

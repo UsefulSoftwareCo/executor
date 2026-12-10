@@ -91,12 +91,20 @@ export const Publication = Schema.Struct({
 export type Publication = typeof Publication.Type;
 /**
  * The image a listing shows for itself: an icon the app declared on `defineApp`, recorded from
- * its build of the published commit. Kept out of `Publication` so listing every app stays small.
+ * its build of the published commit, or from a build of the same code when that commit only
+ * changed the listing's words. Kept out of `Publication` so listing every app stays small.
  */
 export const PublicationIcon = Schema.Struct({
   src: AppIcon.fields.src.check(Schema.isPattern(/^data:image\//u)),
 });
 export type PublicationIcon = typeof PublicationIcon.Type;
+/**
+ * How many of an app's newest builds publishing compares with a published commit that was never
+ * built. A build's code matches when it differs only in the listing's own words: the root
+ * README.md and package.json's `name`, `description` and `executor.title`. Each comparison reads
+ * one build's retained source.
+ */
+export const listingIconBuilds = 10;
 /**
  * The icon a listing keeps from its app's declared icons: one drawn for a light background, else
  * one for any background, as an inline image. Icons given only by URL are not kept.
@@ -250,6 +258,51 @@ export interface RegistryStorage {
   readonly owned: (owner: OwnerId) => Effect.Effect<ReadonlyArray<Publication>, RegistryError>;
   readonly publish: (input: StoredPublication) => Effect.Effect<Publication, RegistryError>;
   readonly unpublish: (owner: OwnerId, name: string) => Effect.Effect<void, RegistryError>;
+  /**
+   * Keep `icon` on the listing's release of `commit`. A listing that was removed or has since
+   * published another commit is left as it is: `changed`.
+   */
+  readonly recordIcon: (input: {
+    readonly owner: OwnerId;
+    readonly name: PackageName;
+    readonly commit: string;
+    readonly icon: PublicationIcon;
+  }) => Effect.Effect<"recorded" | "changed", RegistryError>;
+}
+/**
+ * Host-only, for data step `14_public_listing_icons`: listings published without the icon their
+ * app's code declares. Before #5692 releases kept no icon, and until a listing's icon was also
+ * read from builds of the same code, a release of a commit that only renamed or described the app
+ * (the Publish dialog's "Rename and continue") was never built and so kept none.
+ */
+export const PublicListingIconsHost = Symbol.for("executor/PublicListingIconsHost");
+/**
+ * What the step did with one listing, or would do in a report:
+ * - `recorded` / `would_record`: its release now keeps, or would keep, the icon a build of its
+ *   published code declared.
+ * - `no_icon`: no build among its app's recent ones has its code and declares an inline icon.
+ * - `unchanged`: it already keeps an icon.
+ * - `changed`: it was removed or published another commit since the step listed it.
+ */
+export const PublicListingIconOutcome = Schema.Literals([
+  "recorded",
+  "would_record",
+  "no_icon",
+  "unchanged",
+  "changed",
+]);
+export type PublicListingIconOutcome = typeof PublicListingIconOutcome.Type;
+export interface PublicListingIcons {
+  /** Every listing whose release keeps no icon, by name. Empty when this host keeps no catalog. */
+  readonly missing: Effect.Effect<
+    ReadonlyArray<{ readonly name: PackageName; readonly owner: OwnerId }>,
+    RegistryError
+  >;
+  /** Find the listing's icon again and, if `apply` is set, keep it on its current release. */
+  readonly record: (
+    name: PackageName,
+    apply: boolean,
+  ) => Effect.Effect<PublicListingIconOutcome, RegistryError>;
 }
 /**
  * Where this executor's public catalog lives. A remote registry only reads another host's

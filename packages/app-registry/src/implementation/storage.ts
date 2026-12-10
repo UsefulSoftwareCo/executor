@@ -259,6 +259,33 @@ export const makeRegistryStorage = (publishers: Publishers) =>
             }),
           ),
         ),
+      recordIcon: (input: Parameters<RegistryStorageContract["recordIcon"]>[0]) =>
+        run(
+          sql.withTransaction(
+            Effect.gen(function* () {
+              const label = packageLabel(input.name);
+              yield* sql`select pg_advisory_xact_lock(hashtextextended(${`${input.owner}/${label}`},0))`;
+              const previous = yield* find(input.owner, label);
+              if (previous === null || previous.release.commit !== input.commit)
+                return "changed" as const;
+              const { title } = previous.release;
+              if (previous.release.icon?.src !== input.icon.src)
+                yield* db.updateMany("listings", {
+                  where: (b) => b.and(b("owner", "=", input.owner), b("label", "=", label)),
+                  set: {
+                    release: {
+                      commit: previous.release.commit,
+                      description: previous.release.description,
+                      publishedAt: previous.release.publishedAt,
+                      ...(title === undefined ? {} : { title }),
+                      icon: { src: input.icon.src },
+                    },
+                  },
+                });
+              return "recorded" as const;
+            }),
+          ),
+        ),
     };
   });
 export type RegistryStorage = Effect.Success<ReturnType<typeof makeRegistryStorage>> &

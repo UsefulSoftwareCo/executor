@@ -27,6 +27,9 @@ const sharedCatalog =
 const updateNotice =
   "needs the self-host container started with a release EXECUTOR_BUILD_VERSION (the lab image is built as lab, which turns the check off), the npm registry stand-in serving /-/package/executor/dist-tags with a newer release, and a signal for when the background check has answered (the dashboard reads a value that check fills in later)";
 
+const listingIcon =
+  "needs a Cloud app whose real build declares an inline icon, then a published commit of only package.json, and the icon shows only as the image /api/registry/icon serves and the preview card draws, which no checkpoint compares; proven by the publishing listing-icon invariants instead";
+
 const handleTakeover =
   "needs one organization's publishing handle to pass to another organization; Cloud gives a slug to only one organization at a time and no surface hands a removed organization's slug to another, so the resolver's refusal is proven by the package registry's identity invariant instead";
 const customDomainEgress =
@@ -126,6 +129,7 @@ export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
   ...on("cli", unknownPackage, ["publishing.install-published/unknown-package"]),
   ...on("cli", sharedCatalog, ["publishing.install-published/list-published"]),
   ...on("cloud-api", handleTakeover, ["publishing.signed-packages/identity-changed"]),
+  ...on("cloud-web", listingIcon, ["publishing.publish/listing-icon"]),
   ...(["cloud-api", "cloud-web", "cli"] as const).flatMap((surface) =>
     on(surface, customDomainEgress, [
       "publishing.signed-packages/claim-custom-domain",

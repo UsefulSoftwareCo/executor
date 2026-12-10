@@ -1926,6 +1926,13 @@ export const invariants = {
       "Cache prefetching is an internal host optimization invisible on product surfaces when correct; stale-read invalidation and hint bounding across arbitrary command sequences can only be asserted directly on the prefetch session.",
     imports: ["../src/contracts/cache-prefetch.ts"],
   },
+  "listing-icon-inputs-ignore-only-listing-words": {
+    file: "packages/sdk/test/listing-icon-inputs.test.ts",
+    rule: "A listing takes another build's icon only when that build's code is the published code apart from the listing's own words: two sources compare the same when they differ only in the root README.md, package.json's name, description or executor.title, package.json key order, or ui/public/ files, which builds never load; any other code file, any other package.json field and any other field of its executor block make them differ.",
+    whyNoSurface:
+      "Which edits keep a listing's icon is decided inside publishing, and a surface shows only the icon it settled on for one pair of commits; the comparison over arbitrary words can only be asserted directly.",
+    imports: ["../src/contracts/source.ts", "../src/implementation/listing-icon.ts"],
+  },
   "mcp-media-content-copy-on-write": {
     file: "packages/mcp/test/media-content.test.ts",
     rule: "executionResultContent returns the original object untouched without cloning when no media block is present, lifts and deduplicates valid media blocks without mutating the input, and preserves own `__proto__` properties safely.",
@@ -2213,6 +2220,20 @@ export const invariants = {
     whyNoSurface:
       "Only the app host gives the SubrequestBudget reason, on Executor Cloud, after a copy has made thousands of outbound requests; the test drives the event store's start and result answers directly against a real database.",
     imports: ["../testing/unlink-out-of-requests.ts"],
+  },
+  "publishing-listing-icon-from-a-build-of-its-code": {
+    file: "packages/app-management/test/public-listing-icons.test.ts",
+    rule: "A listing keeps the icon its app's build of the published commit declared; when that commit was never deployed, it keeps the icon of a recent build whose code is the same apart from the listing's own words (the root README.md and package.json's name, description and executor.title), as after the Publish dialog's Rename and continue. Publishing builds nothing and evaluates no published source, and a commit whose code differs from every build serves no icon rather than another build's.",
+    whyNoSurface:
+      "A listing's icon shows only as the image /api/registry/icon serves and the preview card draws from it; a journey would need a Cloud app whose real build declares an inline icon, an undeployed package.json commit and a byte comparison of that image. The test runs the SDK's real publish, registry and listing storage over a real database, with a stand-in build that declares the icon its app's icon.ts names and counts its builds.",
+    imports: ["../testing/public-listing-icons.ts"],
+  },
+  "publishing-listing-icon-backfill-applied-only": {
+    file: "packages/app-management/test/public-listing-icons.test.ts",
+    rule: "Data step 14_public_listing_icons reports, for each listing kept without an icon, would_record when a build of its published code declares an inline icon and no_icon otherwise, and writes nothing; applied, it records that icon on the listing's current release only, so the registry serves it, and leaves a listing no build of its code declares an icon for as it was.",
+    whyNoSurface:
+      "Data steps run only from Cloud's background job, which applies a step only after it is reviewed into the applied range; no surface starts one or shows its report. The test runs the step through the real data step runner and journal over a real database, against releases stripped of their icon as releases published before icons were kept are.",
+    imports: ["../testing/public-listing-icons.ts"],
   },
   "apps-copy-hard-deadline-from-crossing": {
     file: "packages/apps-host/test/copy-hooks.test.ts",

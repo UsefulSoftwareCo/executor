@@ -10,18 +10,17 @@ import {
   PublicationSnapshot,
   RegistryError,
   packageLabel,
-  publicationIcon,
   packageScope,
   publicPackageName,
+  type PublicListingIcons,
   type PublicationReference,
   type Registry,
   type RegistryOptions,
   type RegistryStorage,
   type StoredPublication,
 } from "../contracts/registry.ts";
-import { JsonObject, StorageError } from "../contracts/shared.ts";
-import { AppRequirements, type AppCopySnapshot } from "../contracts/apps.ts";
-import type { StoredApp } from "../contracts/storage.ts";
+import { JsonObject, type OwnerId } from "../contracts/shared.ts";
+import type { AppCopySnapshot } from "../contracts/apps.ts";
 import {
   SourceFiles,
   isPublicSourcePath,
@@ -29,9 +28,10 @@ import {
   sourceText,
   type AppSourceStorage,
 } from "../contracts/source.ts";
-import { query, type Query } from "./database.ts";
+import type { Query } from "./database.ts";
 import { storedApp } from "./apps.ts";
 import { initializeAppRepository } from "./initial-source.ts";
+import { listingIcon } from "./listing-icon.ts";
 import type { BlobStorage } from "../contracts/blobs.ts";
 
 const invalid = (reason: typeof PublicationIssue.Type.reason, name: string | null = null) =>
@@ -137,28 +137,6 @@ const storedRegistry = (
   };
 };
 
-const DeployedIcons = Schema.Struct({
-  requirements: Schema.Struct({ icons: AppRequirements.fields.icons }),
-});
-
-const builtIcon = (db: Query, app: Pick<StoredApp, "code">, commit: string) =>
-  query(() =>
-    db.findFirst("deployments", {
-      select: ["requirements"],
-      where: (b) => b.and(b("code", "=", app.code), b("sourceCommit", "=", commit)),
-      orderBy: ["createdAt", "desc"],
-    }),
-  ).pipe(
-    Effect.flatMap((row) =>
-      row === null
-        ? Effect.succeed(undefined)
-        : Schema.decodeUnknownEffect(DeployedIcons)(row).pipe(
-            Effect.mapError(() => new StorageError()),
-            Effect.map(({ requirements }) => publicationIcon(requirements.icons)),
-          ),
-    ),
-  );
-
 export const resolvePublication = (
   registry: Registry,
   input: PublicationReference,
@@ -198,6 +176,7 @@ export const makeRegistry = (
   readonly reads: Registry;
   readonly registry: Executor["registry"];
   readonly publications: Executor["publications"];
+  readonly listingIcons: PublicListingIcons;
 } => {
   const stored = "storage" in options ? options.storage : undefined;
   const reads: Registry =
@@ -220,8 +199,16 @@ export const makeRegistry = (
         owned: () => Effect.succeed([]),
         unpublish: () => Effect.fail(unsupported()),
       },
+      listingIcons: { missing: Effect.succeed([]), record: () => Effect.fail(unsupported()) },
     };
   const storage = stored;
+  const listing = (name: string) =>
+    storage.get(name).pipe(
+      Effect.map(Option.some),
+      Effect.catchTag("RegistryError", (error) =>
+        error.reason === "not-found" ? Effect.succeed(Option.none()) : Effect.fail(error),
+      ),
+    );
   const validate = (input: {
     readonly owner: Parameters<Executor["publications"]["publish"]>[0]["owner"];
     readonly namespace: string;
@@ -232,12 +219,7 @@ export const makeRegistry = (
       const manifest = yield* publicationSource(input.files, PublishingManifest);
       if (packageScope(manifest.name) !== input.namespace)
         return yield* new PublicationIssue({ reason: "forbidden-scope", name: manifest.name });
-      const existing = yield* storage.get(manifest.name).pipe(
-        Effect.map(Option.some),
-        Effect.catchTag("RegistryError", (error) =>
-          error.reason === "not-found" ? Effect.succeed(Option.none()) : Effect.fail(error),
-        ),
-      );
+      const existing = yield* listing(manifest.name);
       if (Option.isSome(existing) && existing.value.app !== input.app)
         return yield* new PublicationIssue({ reason: "name-taken", name: manifest.name });
       return manifest;
@@ -258,7 +240,9 @@ export const makeRegistry = (
       const source = yield* sources
         .retain(app.code, files, input.commit)
         .pipe(Effect.mapError(() => new RegistryError({ reason: "storage" })));
-      const icon = yield* builtIcon(db, app, input.commit);
+      const icon = yield* listingIcon(db, blobs, app.code, input.commit, files).pipe(
+        Effect.mapError(() => new RegistryError({ reason: "storage" })),
+      );
       const title = manifest.executor?.title;
       return yield* storage.publish({
         name: manifest.name,
@@ -275,9 +259,42 @@ export const makeRegistry = (
         }),
       });
     }).pipe(Effect.withSpan("sdk.publications.publish"));
+  const listingIcons: PublicListingIcons = {
+    missing: Effect.gen(function* () {
+      const missing: Array<{ readonly name: PackageName; readonly owner: OwnerId }> = [];
+      for (const { name } of yield* storage.list()) {
+        const row = yield* listing(name);
+        if (Option.isSome(row) && row.value.icon === undefined)
+          missing.push({ name, owner: row.value.owner });
+      }
+      return missing;
+    }),
+    record: (name, apply) =>
+      Effect.gen(function* () {
+        const found = yield* listing(name);
+        if (Option.isNone(found)) return "changed" as const;
+        const row = found.value;
+        if (row.icon !== undefined) return "unchanged" as const;
+        const icon = yield* sources.read(row.source).pipe(
+          Effect.flatMap((files) =>
+            listingIcon(db, blobs, row.source.code, row.publication.commit, files),
+          ),
+          Effect.mapError(() => new RegistryError({ reason: "storage" })),
+        );
+        if (icon === undefined) return "no_icon" as const;
+        if (!apply) return "would_record" as const;
+        return yield* storage.recordIcon({
+          owner: row.owner,
+          name,
+          commit: row.publication.commit,
+          icon,
+        });
+      }),
+  };
   return {
     reads,
     registry,
+    listingIcons,
     publications: {
       status: () => Effect.succeed({ publishing: true, origin: reads.origin }),
       preview: (input) =>

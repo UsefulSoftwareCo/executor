@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 75
-- behaviors: 378
+- behaviors: 379
 - features on `local-web`: 36
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -2294,6 +2294,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `only-admins-publish` refuses: Members who are not owners or admins are told that only organization owners and admins can publish apps.
 - behavior `only-admins-publish` proof: The Publish button is disabled for them.
 - behavior `only-admins-publish` only on: `cloud-web`, `self-host-web`
+- behavior `listing-icon` works: A listing shows the icon its app's code declares, also when the published commit only renamed, described or titled the app and was never deployed, as after Rename and continue.
+- behavior `listing-icon` proof: The registry serves that icon for the published commit, and its preview card draws it.
+- behavior `listing-icon` only on: `cloud-web`
 - behavior `unpublish` works: executor apps unpublish removes a listing; installed copies keep working.
 - behavior `unpublish` proof: The listing is gone from the directory, and an app installed from it still runs.
 - behavior `unpublish` only on: `cli`

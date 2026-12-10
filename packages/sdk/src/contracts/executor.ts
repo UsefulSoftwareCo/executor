@@ -64,7 +64,7 @@ import type {
 import type { BlobStorage } from "./blobs.ts";
 import type { MarkdownReader, MarkdownUnavailable } from "./markdown.ts";
 import { RepositoryHost, type RepositoryBackend, type SourceFiles } from "./source.ts";
-import type { RegistryOptions } from "./registry.ts";
+import { PublicListingIconsHost, type RegistryOptions } from "./registry.ts";
 import type { CatalogReadOptions } from "./declarations.ts";
 
 /**
@@ -596,6 +596,8 @@ export type Executor = Omit<
   readonly [OwnerMovesHost]: import("./owner.ts").OwnerMoves;
   /** Host-only: data step 11's repair of registrations no removal can finish. */
   readonly [UnremovableWebhooksHost]: UnremovableWebhooks;
+  /** Host-only: data step 14's backfill of listings published without their app's icon. */
+  readonly [PublicListingIconsHost]: import("./registry.ts").PublicListingIcons;
   readonly scheduler: import("./scheduler.ts").ScheduleDispatcher;
   /** Host-only: products authorize every event operation before calling it. */
   readonly events: import("./events.ts").ExecutorEvents;
@@ -624,6 +626,7 @@ export type PromiseExecutor = Promisify<
     | typeof SavedOAuthClientsHost
     | typeof OwnerMovesHost
     | typeof UnremovableWebhooksHost
+    | typeof PublicListingIconsHost
     | "scheduler"
     | "events"
     | "managedAccounts"
