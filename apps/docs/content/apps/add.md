@@ -110,6 +110,6 @@ Run `executor apps create --name "Hello" --files ./hello`, copy the returned JSO
 
 - [Publish and install published apps](/docs/apps/publish)
 - [App source and Git](/docs/apps/source-and-git)
-- [Author an app](/docs/author-an-app)
+- [Build an app](/docs/build)
 - [Connect an account](/docs/connect-an-account)
 - [The built-in Executor app](/docs/apps/executor-app)

@@ -154,4 +154,4 @@ export default defineApp({ user: { accounts: { service } } }, {
 - [Connect an account](/docs/connect-an-account)
 - [Organizations and access](/docs/concepts/organizations-and-access)
 - [Activity and tool call log](/docs/activity)
-- [Author an app](/docs/author-an-app)
+- [Build an app](/docs/build)

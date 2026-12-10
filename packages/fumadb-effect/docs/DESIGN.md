@@ -26,7 +26,6 @@ transactions use Effect SQL's fiber-scoped transaction connection.
 - `migration`: schema diff, migrator engine, DDL generation per provider,
   database introspection (`from-database` mode), SQLite table-recreate
   transformer (upstream `migration-engine/*` + `adapters/kysely/migration/*`).
-- `cli`: an `effect/cli` command tree mirroring upstream `cli/`.
 
 ## What is out of scope (deliberately)
 
@@ -146,12 +145,12 @@ src/
     names.ts, version.ts
     schema/                 columns, tables, relations and schema definitions
   implementation/
-    database.ts, cuid.ts, schema-codec.ts, cli.ts
+    database.ts, cuid.ts, schema-codec.ts
     query/                  query compiler and foreign-key engine
     migration/              diff and migration planner
     sql/                    Effect SQL queries, DDL, codecs and introspection
   index.ts                  database factory and public types
-  schema.ts, query.ts, migration.ts, sql.ts, adapter.ts, cli.ts
+  schema.ts, query.ts, migration.ts, sql.ts, pglite.ts
 ```
 
 Examples live in `playground/fumadb-effect/` at the repository root and import
@@ -168,7 +167,7 @@ package exports. The original tests and SQL snapshots are retained in `test/`.
   (`findFirst`, `one` joins) uses `null`, matching Prisma and upstream fumadb,
   because those values are the row shape a library author passes on.
 - The client is a plain value, not a service. `sqlAdapter()`, `.client()`,
-  `.names(...)`, and `makeCli()` perform no I/O; a library exposes the
+  and `.names(...)` perform no I/O; a library exposes the
   effects it builds from the client, and the consumer provides the
   `SqlClient` layer. `client.version` queries the settings table each time;
   see `client.cachedVersion` for a memoised read.
@@ -199,10 +198,9 @@ package exports. The original tests and SQL snapshots are retained in `test/`.
 5. MSSQL upsert without `returning` uses `OUTPUT INSERTED.<id>` to learn
    whether the update matched, because the Effect driver's `.raw` does not
    expose a row count.
-6. The CLI logs upstream's "Already up to date." and "Cannot downgrade."
-   notices to `Console` and then fails with a typed `MigrationError`
-   (`AlreadyUpToDate` / `NoPrevious`). Upstream printed the line and called
-   `process.exit(1)`.
+6. `Migrator.up` / `Migrator.down` fail with a typed `MigrationError`
+   (`AlreadyUpToDate` / `NoPrevious`) when there is no next or previous
+   version. Upstream's CLI printed a notice and called `process.exit(1)`.
 7. Soft foreign keys (`relationMode: "fumadb"`): a CASCADE delete and a
    CASCADE / SET NULL update re-enter the engine, so grandchildren are
    reached; upstream cleaned up one level and left grandchildren dangling.

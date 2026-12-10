@@ -173,4 +173,4 @@ Step 7 prints a JSON object with `"file": "SKILL.md"` and its `"content"`.
 - [Background server and key storage](/docs/run/cli/background-server)
 - [MCP endpoint and tools](/docs/mcp)
 - [Add an MCP client](/docs/mcp-clients)
-- [Author an app](/docs/author-an-app)
+- [Build an app](/docs/build)
