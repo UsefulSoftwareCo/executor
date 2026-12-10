@@ -228,8 +228,6 @@ export const behaviorIds = [
   "local.open-dashboard/server-down-offers-retry",
   "local.open-dashboard/unconnected-browser-is-told-how",
   "local.open-dashboard/used-link-is-refused",
-  "local.owner-migration/failed-move-reported",
-  "local.owner-migration/waiting-records-explained",
   "local.rotate-api-key/desktop-rotates",
   "local.rotate-api-key/rotate-then-restart",
   "local.rotate-api-key/server-that-will-not-stop",

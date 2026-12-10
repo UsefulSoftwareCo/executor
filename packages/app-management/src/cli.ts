@@ -33,8 +33,6 @@ import {
   compiledFileLimit,
   publicFileLimits,
   sourceLimits,
-  wireRevision,
-  wireRevisionHeader,
 } from "@executor-js/sdk/core";
 import { GitPushRefused } from "@executor-js/app-source/git-errors";
 import { formatBytes, formatCount, ignoredSource } from "./implementation/format.ts";
@@ -165,7 +163,6 @@ const transport = (host: string, token: Redacted.Redacted<string>, path = (url: 
         request.pipe(
           HttpClientRequest.updateUrl((url) => host + path(url)),
           HttpClientRequest.bearerToken(token),
-          HttpClientRequest.setHeader(wireRevisionHeader, String(wireRevision)),
         ),
       ),
       HttpClient.transform((response) =>

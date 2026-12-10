@@ -1,13 +1,12 @@
 diff --git a/packages/app-management/src/http.ts b/packages/app-management/src/http.ts
-index 4d6b0ddb1e..c21bd43246 100644
 --- a/packages/app-management/src/http.ts
 +++ b/packages/app-management/src/http.ts
-@@ -365,7 +365,7 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
+@@ -560,7 +560,7 @@
+         Effect.gen(function* () {
+           const identity = yield* AppIdentity;
            const host = yield* Effect.flatten(AppManagementHost);
-           const revision = yield* clientRevision;
-           return yield* host.executor.publications
--            .owned({ owner: identity.owner })
-+            .owned({ owner: `${identity.owner}-elsewhere` })
-             .pipe(
-               Effect.flatMap((all) =>
-                 publicationsForRevision(host.executor.registry, revision, all),
+-          return yield* host.executor.publications.owned({ owner: identity.owner });
++          return yield* host.executor.publications.owned({ owner: `${identity.owner}-elsewhere` });
+         }),
+       )
+       .handle("unpublish", ({ payload }) =>

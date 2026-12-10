@@ -866,7 +866,7 @@ POST /api/organizations/:organization/app-publications/unpublish  body applicati
 POST /api/organizations/:organization/app-publications/unpublish  body application/json: closed object
 POST /api/organizations/:organization/app-publications/unpublish  description: Remove a public listing. Existing installed copies remain independent and usable.
 POST /api/organizations/:organization/app-publications/unpublish  endpoint appManagement.unpublish
-POST /api/organizations/:organization/app-publications/unpublish  error 400: FullListingNameRequired | RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+POST /api/organizations/:organization/app-publications/unpublish  error 400: RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
 POST /api/organizations/:organization/app-publications/unpublish  error 401: Unauthorized
 POST /api/organizations/:organization/app-publications/unpublish  error 403: AppAccessDenied | Forbidden | OrganizationForbidden | SourceProtected
 POST /api/organizations/:organization/app-publications/unpublish  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound

@@ -81,7 +81,15 @@
     "gitPath": "/git/<organization>/notebook.git",
     "gitUrl": "http://<loopback>/git/<organization>/notebook.git",
     "canEdit": true,
-    "publication": null
+    "publication": {
+      "status": "blocked",
+      "issue": {
+        "_tag": "PublicationIssue",
+        "reason": "unscoped-name",
+        "name": "notebook"
+      },
+      "suggestedName": "@<team-slug>.executor.community/notebook"
+    }
   }
 
 → POST /api/organizations/<organization>/apps/<id:1>/deploy

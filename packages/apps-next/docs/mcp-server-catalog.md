@@ -22,10 +22,7 @@
 
 **When you upgrade Effect,** run `bun run apps-next:test`. Each Effect behaviour below is pinned by a scenario whose title names what it pins, so a change in Effect fails by name.
 
-The scenarios are in:
-
-- `e2e/tests/apps-next-tool-catalog.spec.ts` (catalog, driven by `testing/tool-catalog.ts`);
-- `e2e/tests/remote-mcp-proxy.spec.ts` (`RemoteMcp.proxy`, driven by `testing/remote-mcp/`).
+The scenarios were in `e2e/tests/apps-next-tool-catalog.spec.ts` (catalog) and `e2e/tests/remote-mcp-proxy.spec.ts` (`RemoteMcp.proxy`), deleted with the old e2e harness in #5521, along with their fixtures. Rows that still cite them name scenarios no test runs today: read them as **not checked** until a test or journey pins them again.
 
 ## Effect behaviours this leans on, and the scenario that pins each
 

@@ -18,9 +18,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 
 ## Counts
 
-- features: 75
-- behaviors: 380
-- features on `local-web`: 36
+- features: 74
+- behaviors: 378
+- features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
 - features on `local-api`: 27
@@ -36,8 +36,8 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - claimed self-host web routes: 32
 - claimed docs routes: 2
 - claimed marketing routes: 6
-- claimed local HTTP endpoints: 222
-- claimed Cloud HTTP endpoints: 200
+- claimed local HTTP endpoints: 221
+- claimed Cloud HTTP endpoints: 199
 - claimed self-host HTTP endpoints: 151
 - claimed CLI commands: 42
 - claimed MCP tools: 6
@@ -1846,20 +1846,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `api-pair` proof: Opening the address signs the browser in to the dashboard.
 - behavior `api-pair` only on: `local-api`
 
-## local.owner-migration
-
-- title: Records of other owners
-- summary: After an upgrade, the local dashboard tells you when records saved under another owner are waiting to move, or could not move, and how to finish.
-- unsure: It appears only on installations upgraded from older versions, so it may be an upgrade notice rather than a feature.
-- surfaces: `local-web`
-- reach `local-web` 1: Any dashboard page › Banner at the top
-- reach `local-web` 1 web-route: `/`
-- reach `local-web` 1 http: `GET /dashboard/api/owner-migration`
-- behavior `waiting-records-explained` works: The banner says that records of other owners wait to move, and says to restart Executor to move them.
-- behavior `waiting-records-explained` proof: After a restart with nothing left to move, the banner is gone.
-- behavior `failed-move-reported` fails: When records could not move, the banner lists each one, such as an OAuth client or a pending approval, with what to do about it.
-- behavior `failed-move-reported` proof: The banner stays, listing the same records, until each is resolved.
-
 ## local.rotate-api-key
 
 - title: Rotate local API key
@@ -2025,7 +2011,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - surfaces: `cloud-web`, `self-host-web`
 - reach `cloud-web` 1: After creating a team › Setup
 - reach `cloud-web` 1 web-route: `/org/$organizationSlug/setup`
-- reach `cloud-web` 1 http: `GET /api/organizations/:organization/setup`
 - reach `cloud-web` 2: Setup › Connect your assistant › Add the MCP server › Send your first prompt
 - reach `cloud-web` 2 web-route: `/org/$organizationSlug/setup/assistant`
 - reach `cloud-web` 2 http: `GET /api/organizations/:organization/mcp-connections`

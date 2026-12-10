@@ -27,7 +27,7 @@ import {
 } from "../../apps-host/src/node/storage.ts";
 import type { KeptVersion } from "../../apps-host/src/node/version-store.ts";
 import { createDataStepJournal, runDataSteps } from "../src/implementation/data-steps.ts";
-import { catalogCopyRebuildScope } from "../src/implementation/catalog-copy-rebuild.ts";
+import { appsHostContractRebuildScope } from "../src/implementation/apps-host-contract-rebuild.ts";
 import { appsHostContractRebuildStep } from "../src/implementation/apps-host-contract-rebuild.ts";
 import {
   appsHostContractRebuildStepName,
@@ -234,7 +234,7 @@ export const withContractRebuildHost = <A, E>(
       dataStep: (mode, scopeText) =>
         withSql(
           Effect.gen(function* () {
-            const scope = yield* catalogCopyRebuildScope(scopeText);
+            const scope = yield* appsHostContractRebuildScope(scopeText);
             const step = appsHostContractRebuildStep(
               {
                 executor: { apps: { activate } },

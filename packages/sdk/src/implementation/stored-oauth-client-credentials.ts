@@ -1,7 +1,7 @@
 import { Effect, Redacted, Result, Schema } from "effect";
 import { SqlError } from "effect/sql";
 import type { OAuthClientId } from "../contracts/oauth.ts";
-import { type OwnerId, type ProviderId, StorageError } from "../contracts/shared.ts";
+import { type OwnerId, StorageError } from "../contracts/shared.ts";
 import type { Credentials } from "../contracts/storage.ts";
 import { query, type Query } from "./database.ts";
 import type { CredentialsWithdrawal } from "./storage-schema.ts";
@@ -18,17 +18,6 @@ export const credentialsDigest = (credentials: Credentials, input: ClientCredent
     "oauth client credentials by issuer",
     Redacted.make(
       JSON.stringify([input.owner, input.issuer, input.clientId, input.secret ?? null]),
-    ),
-  );
-
-export const legacyCredentialsDigest = (
-  credentials: Credentials,
-  input: Omit<ClientCredentials, "issuer"> & { readonly provider: ProviderId },
-) =>
-  credentials.fingerprint(
-    "oauth client credentials",
-    Redacted.make(
-      JSON.stringify([input.owner, input.provider, input.clientId, input.secret ?? null]),
     ),
   );
 
@@ -51,7 +40,6 @@ export const claimCredentials = (
   input: {
     readonly digest: string;
     readonly owner: OwnerId;
-    readonly provider?: ProviderId | null | undefined;
     readonly client: OAuthClientId;
     readonly createdAt: Date;
     readonly reclaim: boolean;
@@ -65,7 +53,6 @@ export const claimCredentials = (
           store.create("storedOAuthClientCredentials", {
             id: input.digest,
             owner: input.owner,
-            provider: input.provider ?? null,
             client: input.client,
             createdAt: input.createdAt,
           }),

@@ -1,6 +1,5 @@
 import type { Effect, Option } from "effect";
 import { Schema } from "effect";
-import type { CatalogCopyRebuildScope } from "./catalog-copy-rebuild.ts";
 
 export const appsHostContractRebuildStepName = "16_rebuild_apps_host_on_contract_v2";
 
@@ -29,6 +28,19 @@ export const appsHostContractRebuildChanged: ReadonlyArray<AppsHostContractRebui
   "not-upgraded",
 ];
 
+export interface AppsHostContractRebuildScope {
+  readonly run: string;
+  readonly all: boolean;
+  readonly owners: ReadonlySet<string>;
+  readonly apps: ReadonlySet<string>;
+  readonly max: number | undefined;
+}
+
+export class AppsHostContractRebuildScopeInvalid extends Schema.TaggedError<AppsHostContractRebuildScopeInvalid>()(
+  "AppsHostContractRebuildScopeInvalid",
+  { token: Schema.String },
+) {}
+
 export interface AppsHostContractDeployment {
   readonly app: string;
   readonly id: string;
@@ -56,7 +68,7 @@ export interface AppsHostContractPlane {
 
 export interface AppsHostContractRebuildSettings {
   readonly plane: AppsHostContractPlane;
-  readonly scope: CatalogCopyRebuildScope;
+  readonly scope: AppsHostContractRebuildScope;
   readonly pace?: number;
   readonly passes: number;
 }

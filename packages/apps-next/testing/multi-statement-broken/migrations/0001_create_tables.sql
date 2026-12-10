@@ -1,3 +1,0 @@
-CREATE TABLE notes (id INTEGER PRIMARY KEY, text TEXT NOT NULL);
-CREATE TABLE note_log (note_id INTEGER NOT NULL, event TEXT NOT NULL);
-INSERT INTO no_such_table (x) VALUES (1);

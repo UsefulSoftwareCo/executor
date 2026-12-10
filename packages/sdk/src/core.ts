@@ -47,14 +47,6 @@ export { makeExecutorStorage, type ExecutorDatabase } from "./implementation/sto
 export { aesGcmCredentials } from "./implementation/credentials.ts";
 export { identifyProvider } from "./implementation/provider.ts";
 export { remoteRegistry } from "./implementation/remote-registry.ts";
-export {
-  packageNameFromRevision,
-  publicationForRevision,
-  publicationsForRevision,
-  readinessForRevision,
-  registryForRevision,
-  scopedNameFor,
-} from "./implementation/wire-revision.ts";
 export { webhookCallback } from "./implementation/webhook-http.ts";
 
 export * from "./contracts/workflows.ts";

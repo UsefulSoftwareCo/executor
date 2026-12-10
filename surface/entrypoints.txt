@@ -185,7 +185,6 @@ http cloud GET /api/organizations/:organization/removal  organizations.delete-or
 http cloud GET /api/organizations/:organization/resources  apps.app-access
 http cloud GET /api/organizations/:organization/scheduled-runs  approvals.scheduled-run-approvals
 http cloud GET /api/organizations/:organization/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
-http cloud GET /api/organizations/:organization/setup  organizations.setup
 http cloud GET /api/organizations/:organization/tool-calls  activity.tool-calls
 http cloud GET /api/organizations/:organization/tool-calls/filters  activity.tool-calls
 http cloud GET /api/organizations/:organization/webhook-setup/:app/:subscription  automation.webhook-setup
@@ -412,7 +411,6 @@ http local GET /dashboard/api/mcp-installation  connections.connect-assistant
 http local GET /dashboard/api/mcp/approvals/:requestId  approvals.agent-approvals
 http local GET /dashboard/api/mcp/connections  connections.manage-connections
 http local GET /dashboard/api/overview  accounts.browse-accounts, apps.browse-apps
-http local GET /dashboard/api/owner-migration  local.owner-migration
 http local GET /dashboard/api/scheduled-runs  approvals.scheduled-run-approvals
 http local GET /dashboard/api/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
 http local GET /dashboard/api/tool-calls  activity.tool-calls
@@ -911,7 +909,7 @@ web docs /docs/skills  not a feature, content: Documentation pages.
 web docs /docs/webhooks  not a feature, content: Documentation pages.
 web docs /docs/where-to-run  not a feature, content: Documentation pages.
 web docs /docs/workflows  not a feature, content: Documentation pages.
-web local /  apps.browse-apps, desktop.updates, local.open-dashboard, local.owner-migration
+web local /  apps.browse-apps, desktop.updates, local.open-dashboard
 web local /$  not a feature, content: The page shown for an address that matches nothing.
 web local /account-connect/$connectionId  accounts.connect-from-link
 web local /accounts  accounts.browse-accounts, accounts.manage-account
@@ -935,9 +933,6 @@ web marketing /404  not a feature, content: The page shown for an address that m
 web marketing /about-executor  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /blog  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /blog/$  not a feature, content: Marketing pages that present Executor with no product behavior.
-web marketing /experiments/demo/posthog  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
-web marketing /experiments/demo/workflows  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
-web marketing /experiments/demo/workflows-round-one  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
 web marketing /explore  publishing.app-directory
 web marketing /explore/detail  publishing.app-directory
 web marketing /google-oauth  not a feature, content: Marketing pages that present Executor with no product behavior.

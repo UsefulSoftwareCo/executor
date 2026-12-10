@@ -18,8 +18,6 @@ export const macJob = ids([
   "cli-archive@darwin-x64",
 ]);
 
-export const macNatives = ids(["collector@darwin-arm64", "collector@darwin-x64", "launcher-stub"]);
-
 export const linuxJob = ids([
   "cli-archive@linux-x64",
   "cli-archive@linux-arm64",

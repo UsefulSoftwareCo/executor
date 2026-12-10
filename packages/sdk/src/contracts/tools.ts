@@ -310,13 +310,6 @@ const refusalMessage =
   };
 
 /**
- * A cause's presentation for a call that may have written, for callers that present a failure
- * themselves rather than through its class or `callFailurePresentation`.
- */
-export const mayHaveWrittenPresentation = (presented: ErrorPresentation): ErrorPresentation =>
-  callPresentation(() => presented)({ mayHaveWritten: true });
-
-/**
  * The same failure, recording that its operation may change data and may have begun. It is
  * encoded and decoded again with `mayHaveWritten`, so the class presents it as its own.
  */

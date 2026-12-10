@@ -287,8 +287,6 @@ interface AppsHostServing {
   readonly identity: (owner: string) => CallerIdentity;
   readonly markdown: MarkdownReader;
   readonly accounts?: AppsHostAccountsOptions | undefined;
-  readonly failActivationWrite?: number | undefined;
-  readonly failActivationWriteForMs?: number | undefined;
   readonly memberListLimits?: MemberListLimits | undefined;
   readonly memberRefreshEveryMs?: number | undefined;
   readonly pages?: AppsHostPages | undefined;
@@ -535,8 +533,6 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
       toolSearch: options.toolSearch,
       appUrl: options.appUrl,
       identity: options.identity,
-      failActivationWrite: options.failActivationWrite,
-      failActivationWriteForMs: options.failActivationWriteForMs,
       checkDescription: (description) =>
         Effect.gen(function* () {
           const problems =

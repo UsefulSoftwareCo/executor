@@ -1,5 +1,5 @@
-# Every HTTP route the local server serves to requests for its product host: 248 routes,
-# 210 of them typed endpoints described in the API group file of the same name.
+# Every HTTP route the local server serves to requests for its product host: 247 routes,
+# 209 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
 # and each GET, HEAD or any-method route also got one request as each of these callers: API key, dashboard session.
@@ -431,11 +431,6 @@ GET /dashboard/api/overview  anonymous: rejected 401 DashboardUnauthorized
 GET /dashboard/api/overview  dashboard session: admitted 200
 GET /dashboard/api/overview  endpoint dashboard.overview
 GET /dashboard/api/overview  router middleware layers 1
-GET /dashboard/api/owner-migration  API key: admitted 200
-GET /dashboard/api/owner-migration  anonymous: rejected 401 DashboardUnauthorized
-GET /dashboard/api/owner-migration  dashboard session: admitted 200
-GET /dashboard/api/owner-migration  endpoint dashboard.ownerMigration
-GET /dashboard/api/owner-migration  router middleware layers 1
 GET /dashboard/api/scheduled-runs  API key: admitted 200
 GET /dashboard/api/scheduled-runs  anonymous: rejected 401 DashboardUnauthorized
 GET /dashboard/api/scheduled-runs  dashboard session: admitted 200

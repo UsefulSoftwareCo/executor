@@ -1,4 +1,3 @@
-import { AlchemyContext } from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, Layer, Schema } from "effect";
 import { Api } from "./infrastructure/api-worker.ts";
@@ -23,7 +22,6 @@ import { frontsBuildAppsPlatform } from "./infrastructure/apps-platform-setting.
 import { workerBuild } from "./infrastructure/worker-build.ts";
 import { coloBindings } from "./infrastructure/colo.ts";
 import { doLocationHintBinding } from "./infrastructure/location-hint.ts";
-import { identityBindings } from "./infrastructure/release.ts";
 import { workerCode } from "./infrastructure/deploy-bundles.ts";
 
 export const mcpSession = Effect.gen(function* () {
@@ -50,7 +48,6 @@ export default McpServer.make(
         "McpServer",
         import.meta.url,
         workerBuild("mcp-server", {
-          localTestHooks: (yield* AlchemyContext).dev,
           appsPlatform: yield* frontsBuildAppsPlatform.pipe(Effect.orDie),
         }),
       )),
@@ -73,7 +70,6 @@ export default McpServer.make(
         }),
         ...(yield* telemetryBindings("McpServer")),
         ...(yield* sentryBindings("McpServer")).env,
-        ...(yield* identityBindings("McpServer")),
         ...(yield* coloBindings),
         ...(yield* doLocationHintBinding),
       },

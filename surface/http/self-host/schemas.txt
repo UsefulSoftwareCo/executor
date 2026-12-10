@@ -871,14 +871,6 @@ FrameworkVersionMismatchEncoded.served.digest: string
 FrameworkVersionMismatchEncoded.served.version: string
 FrameworkVersionMismatchEncoded.served: closed object
 FrameworkVersionMismatchEncoded: closed object
-FullListingNameRequiredEncoded._tag: "FullListingNameRequired"
-FullListingNameRequiredEncoded.fullName: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
-FullListingNameRequiredEncoded.message: string
-FullListingNameRequiredEncoded.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
-FullListingNameRequiredEncoded.recovery.action: string
-FullListingNameRequiredEncoded.recovery.instructions: string
-FullListingNameRequiredEncoded.recovery: closed object
-FullListingNameRequiredEncoded: closed object
 GroupConflictEncoded._tag: "GroupConflict"
 GroupConflictEncoded.message: string
 GroupConflictEncoded.reason: "changed" | "name_taken" | "members_changed"

@@ -5,7 +5,6 @@ import { requestDisplayFormat, timeZoneCookie } from "@executor-js/ui/contracts/
 import {
   Cookies,
   HttpEffect,
-  HttpRouter,
   HttpServerRequest,
   HttpTraceContext,
   type HttpServerResponse,
@@ -42,11 +41,6 @@ export const withHostPipeline = <E, R>(
     const self = Effect.provideService(serve, HostPipeline, handler);
     return self;
   });
-
-export const hostPipelineLayer = HttpRouter.middleware<{ provides: HostPipeline }>()(
-  (serve) => withHostPipeline(serve),
-  { global: true },
-);
 
 const traceHeaders = [
   "traceparent",

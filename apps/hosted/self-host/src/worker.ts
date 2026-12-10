@@ -50,7 +50,7 @@ import {
 import {
   prepareProductFilesystem,
   completeProductBootstrap,
-} from "./implementation/workerd/storage-migration.ts";
+} from "./implementation/workerd/product-bootstrap.ts";
 import { endsWithRequest } from "./implementation/workerd/request-lifetime.ts";
 import { type AppsHostBindings, workerdAppsHost } from "./implementation/workerd/apps-host.ts";
 import {
@@ -75,7 +75,6 @@ interface ProductStub {
 }
 interface Environment {
   readonly PRODUCT: { getByName(name: string): ProductStub };
-  readonly LEGACY_DATABASE: HttpBinding;
   readonly NATIVE: HttpBinding;
   readonly BLOBS: HttpBinding;
   readonly DASHBOARD: HttpBinding;
@@ -129,7 +128,7 @@ const updateCheckKey = "update-check";
 
 const prepare = (state: DurableObjectState, env: Environment) =>
   Effect.gen(function* () {
-    const fs = yield* prepareProductFilesystem(state.storage, env.LEGACY_DATABASE);
+    const fs = yield* prepareProductFilesystem(state.storage);
     const pg = yield* Effect.acquireRelease(
       Effect.tryPromise(async () => {
         const pg = new PGlite({

@@ -959,10 +959,17 @@ export const invariants = {
   },
   "cloud-background-jobs-run-once": {
     file: "apps/hosted/cloud/test/job-crons.test.ts",
-    rule: "Api's crons schedule every Cloud background job, each on exactly one cron. When the Apps V2 twin (ApiApps) is deployed beside Api against the same database, the twin's crons schedule only the jobs whose work is its own (waking its own schedule coordinator, and repository recovery with its sweep of overdue account events); every job that works on the whole database (organization removal, provisioning, data steps, site assets, welcome emails, workflow reconciliation, app domain heartbeat, tool call log pruning, billing reconciliation, agent grant expiry) is scheduled by Api alone, so it runs once per tick.",
+    rule: "Api's crons schedule every Cloud background job, each on exactly one cron. When the Apps V2 twin (ApiApps) is deployed beside Api against the same database, the twin's crons schedule only the jobs whose work is its own (waking its own schedule coordinator, repository recovery with its sweep of overdue account events, and data steps, since only the twin holds the apps host plane the apps host contract rebuild needs, while the shared data step journal leases each step to one worker at a time); every other job that works on the whole database (organization removal, provisioning, site assets, welcome emails, workflow reconciliation, app domain heartbeat, tool call log pruning, billing reconciliation, agent grant expiry) is scheduled by Api alone, so it runs once per tick.",
     whyNoSurface:
       "Crons fire only on a deployed Cloud with the twin, which lab never starts: lab runs one Api with no twin and triggers jobs by hand, so no journey can see a job run twice.",
     imports: ["../src/contracts/job-crons.ts"],
+  },
+  "cloud-data-steps-apply-through-on-each-worker": {
+    file: "apps/hosted/cloud/test/data-steps-through.test.ts",
+    rule: "When CLOUD_DATA_STEPS_APPLY_THROUGH names a data step, Api and the Apps V2 twin each apply every data step they list numbered up to it and report the rest; a named step that production applied and then removed, or the apps host contract rebuild on Api, which has no apps host plane and so does not list it, stands for the listed steps numbered before it, so neither worker falls back to reporting every step. A name that matches no data step applies none.",
+    whyNoSurface:
+      "Data steps run only from the deployed Cloud's per-minute cron against its production journal, with CLOUD_DATA_STEPS set to apply; lab runs one Api with no twin and no apply-through setting, so no journey can see which steps a worker applies.",
+    imports: ["../src/contracts/data-steps-through.ts"],
   },
   "desktop-sign-in-endpoints-on-the-auth-origin": {
     file: "apps/local/desktop/test/sign-in-endpoints.test.ts",
@@ -1022,6 +1029,34 @@ export const invariants = {
     whyNoSurface:
       "Nothing reads executor_app_records and the triggers act only on an installation no code writes any more, so a database that kept them behaves the same on every surface; only the database's own catalog shows them.",
     imports: [
+      "../src/implementation/storage-migrations.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+      "fumadb-effect/sql",
+    ],
+  },
+  "storage-drops-legacy-tables-and-keeps-retired-columns": {
+    file: "packages/sdk/test/storage-versions.test.ts",
+    rule: "Storage migrated to 4.0.19, whether created fresh at 4.0.19 or upgraded through the real history from any shipped version, has no executor_installations, executor_profile_app_copies or executor_oauth_clients table and none of the installation, tool search profile or stored OAuth client provider indexes; an upgraded database still has the nine retired installation, profile and provider columns, a fresh one has none, and the 4.0.19 storage reads and writes stored OAuth clients and selects the affected tables on both.",
+    whyNoSurface:
+      "No code reads the dropped tables or indexes, and the retired columns are nullable and written by nothing, so a database that kept or lost them behaves the same on every surface; only the database's own catalog shows them, and keeping the columns matters only to servers still running the previous release during a rollout.",
+    imports: [
+      "../src/contracts/oauth.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/storage-migrations.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+      "fumadb-effect/sql",
+    ],
+  },
+  "storage-drops-retired-columns-and-rebuilds-unique-keys": {
+    file: "packages/sdk/test/storage-versions.test.ts",
+    rule: "Storage migrated to the latest version, whether created fresh, created fresh at 4.0.19 or upgraded through the real history from any shipped version, has none of the nine retired installation, profile and provider columns and none of the legacy tables or their indexes, and has the workflow run scope key and webhook context key as unique indexes over app, actor and key without installation; where only the installation kept rows apart, the row without an installation, then an active webhook, then the newest row keeps its key and every other renames its key to its first 95 characters, a colon and the md5 of its id, keeping its status; both the 4.0.19 and the latest storage read and write stored OAuth clients and select the affected tables.",
+    whyNoSurface:
+      "The retired columns are written by nothing and the old unique keys only add installation, which is always empty for rows written since 4.0.13, so a database that kept them behaves the same on every surface; only the database's own catalog shows them, and the rows only installation kept apart come from profiles no release can create any more.",
+    imports: [
+      "../src/contracts/oauth.ts",
+      "../src/contracts/shared.ts",
       "../src/implementation/storage-migrations.ts",
       "../src/implementation/storage.ts",
       "fumadb-effect/pglite",

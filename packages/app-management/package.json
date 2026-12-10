@@ -5,15 +5,13 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/http.ts",
-    "./http": "./src/http.ts",
     "./cli": "./src/cli.ts",
     "./tools-cli": "./src/tools-cli.ts",
     "./contracts": "./src/contracts/api.ts",
     "./data-steps": "./src/data-steps.ts",
     "./source-display": "./src/implementation/source-display.ts",
     "./source-format": "./src/implementation/source-format.ts",
-    "./contracts/source-display": "./src/contracts/source-display.ts",
-    "./contracts/local-owners": "./src/contracts/local-owners.ts"
+    "./contracts/source-display": "./src/contracts/source-display.ts"
   },
   "dependencies": {
     "@executor-js/app-atproto": "workspace:*",

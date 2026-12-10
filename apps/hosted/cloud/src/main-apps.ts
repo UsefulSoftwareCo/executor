@@ -283,7 +283,7 @@ export const apiRuntime = Effect.suspend(() =>
           Effect.tap((response) => Ref.set(streamed, response.body._tag === "Stream")),
         );
       });
-    const dataSteps = (yield* cloudDataSteps(auth.agentGrants)).pipe(
+    const dataSteps = (yield* cloudDataSteps).pipe(
       Effect.provide(schedules.layer),
       Effect.provide(executor),
       reportErrors,
@@ -349,13 +349,7 @@ export const apiRuntime = Effect.suspend(() =>
       Effect.as(jobCompleted),
       handledJob(Effect.logError("Billing seat reconciliation failed")),
     );
-    const agentGrantExpiry = Effect.gen(function* () {
-      const sql = yield* Effect.flatten(GroupDatabase);
-      yield* expireIdleAgentGrants(auth.agentGrants, "private_hosted").pipe(
-        Effect.provideService(SqlClient.SqlClient, sql),
-      );
-    }).pipe(
-      Effect.provide(executor),
+    const agentGrantExpiry = expireIdleAgentGrants(auth.agentGrants).pipe(
       reportErrors,
       Effect.scoped,
       Effect.as(jobCompleted),

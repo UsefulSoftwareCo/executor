@@ -27,7 +27,6 @@ import { DesktopAccountMenu } from "@executor-js/ui/dashboard/desktop-accounts";
 import { publicDocsBaseUrl } from "@executor-js/ui/contracts/documentation";
 import { documentBuild } from "@executor-js/dashboard-start/document-build";
 import { NameAccountDialog } from "./pages/name-account-dialog.tsx";
-import { OwnerMigrationBanner } from "./owner-migration.tsx";
 import {
   DesktopUpdateAnnouncement,
   DesktopUpdateBlock,
@@ -221,7 +220,6 @@ function Dashboard() {
           <Failure cause={result.cause} retry={refresh} />
         </div>
       )}
-      <OwnerMigrationBanner />
       <Outlet />
       <NameAccountDialog />
       <DesktopUpdateAnnouncement update={update} />

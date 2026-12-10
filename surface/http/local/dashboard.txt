@@ -1,4 +1,4 @@
-# The 41 typed endpoints of the dashboard API group served by the local server on its product host.
+# The 40 typed endpoints of the dashboard API group served by the local server on its product host.
 # Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
 # endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
 DELETE /dashboard/api/accounts/:account  200 Success
@@ -1995,32 +1995,6 @@ GET /dashboard/api/overview  error 401: DashboardUnauthorized
 GET /dashboard/api/overview  error 403: DashboardForbidden
 GET /dashboard/api/overview  error 500: StorageError
 GET /dashboard/api/overview  error 503: AuthStorageError
-GET /dashboard/api/owner-migration  200 Success
-GET /dashboard/api/owner-migration  200 application/json: closed object | null
-GET /dashboard/api/owner-migration  200 application/json|1.blocked: Array<closed object>
-GET /dashboard/api/owner-migration  200 application/json|1.blocked[].id: string
-GET /dashboard/api/owner-migration  200 application/json|1.blocked[].kind: "oauth_client" | "oauth_grant" | "oauth_sign_in" | "tool_approval" | "account_connection"
-GET /dashboard/api/owner-migration  200 application/json|1.blocked[].owner?: string (minLength 1)
-GET /dashboard/api/owner-migration  200 application/json|1.blocked[]: closed object
-GET /dashboard/api/owner-migration  200 application/json|1.collisions: Array<closed object>
-GET /dashboard/api/owner-migration  200 application/json|1.collisions[].key: string
-GET /dashboard/api/owner-migration  200 application/json|1.collisions[].kind: "app_name" | "app_slug" | "oauth_client_credentials"
-GET /dashboard/api/owner-migration  200 application/json|1.collisions[].records: Array<closed object>
-GET /dashboard/api/owner-migration  200 application/json|1.collisions[].records[].id: string
-GET /dashboard/api/owner-migration  200 application/json|1.collisions[].records[].owner: string (minLength 1)
-GET /dashboard/api/owner-migration  200 application/json|1.collisions[].records[]: closed object
-GET /dashboard/api/owner-migration  200 application/json|1.collisions[]: closed object
-GET /dashboard/api/owner-migration  200 application/json|1.owners: Array<string (minLength 1)>
-GET /dashboard/api/owner-migration  200 application/json|1.status: "pending" | "collision" | "blocked"
-GET /dashboard/api/owner-migration  200 application/json|1.to: string (minLength 1)
-GET /dashboard/api/owner-migration  200 application/json|1: closed object
-GET /dashboard/api/owner-migration  api middleware DashboardAccess
-GET /dashboard/api/owner-migration  api middleware executor/RequestRejection
-GET /dashboard/api/owner-migration  endpoint dashboard.ownerMigration
-GET /dashboard/api/owner-migration  error 400: RequestInvalid
-GET /dashboard/api/owner-migration  error 401: DashboardUnauthorized
-GET /dashboard/api/owner-migration  error 403: DashboardForbidden
-GET /dashboard/api/owner-migration  error 503: AuthStorageError
 PATCH /dashboard/api/accounts/:account  200 Success
 PATCH /dashboard/api/accounts/:account  200 application/json.createdAt: string
 PATCH /dashboard/api/accounts/:account  200 application/json.description: string | null

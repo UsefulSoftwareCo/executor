@@ -6,8 +6,6 @@ import {
   packageScope,
   publishingDomain,
   registryPublicationPath,
-  wireRevision,
-  wireRevisionHeader,
 } from "@executor-js/sdk/core";
 import { Effect, Layer, Option, Schema } from "effect";
 import { HttpClient, HttpClientResponse, HttpServerResponse } from "effect/http";
@@ -93,7 +91,6 @@ const readerFor = (published: ReadonlyArray<ExploreListing>, status = 200) => {
     origin: apiOrigin,
     api: {
       fetch: async (request) => {
-        expect(request.headers.get(wireRevisionHeader)).toBe(String(wireRevision));
         const url = new URL(request.url);
         expect(url.pathname).toBe("/api/registry/explore");
         const requested = url.searchParams.get("name");

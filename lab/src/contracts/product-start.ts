@@ -20,5 +20,3 @@ export type ProductStart = {
   readonly cloud?: CloudStartPhases;
   readonly "self-host"?: SelfHostStartPhases;
 };
-
-export const productStartMs = (start: ProductStart) => start.readyAt - start.startedAt;

@@ -3,9 +3,6 @@
   "private": true,
   "type": "module",
   "sideEffects": false,
-  "exports": {
-    ".": "./src/index.ts"
-  },
   "scripts": {
     "proof-store:deploy": "agent-vault run --env 'CLOUDFLARE_API_TOKEN=op://Agents/Cloudflare API Token/credential' -- env CLOUDFLARE_ACCOUNT_ID=6691acaf4b3f35d16446cce82110a6c5 alchemy deploy alchemy.proof-store.ts --stage shared",
     "proof-store:destroy": "agent-vault run --env 'CLOUDFLARE_API_TOKEN=op://Agents/Cloudflare API Token/credential' -- env CLOUDFLARE_ACCOUNT_ID=6691acaf4b3f35d16446cce82110a6c5 alchemy destroy alchemy.proof-store.ts --stage shared",

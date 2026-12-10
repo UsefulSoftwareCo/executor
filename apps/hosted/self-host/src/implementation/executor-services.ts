@@ -5,7 +5,6 @@ import {
   expireIdleAgentGrants,
   runStartupDataSteps,
   startupAppsHostContractRebuild,
-  startupCatalogCopyRebuild,
 } from "@executor-js/app-management/data-steps";
 import { SelfHostAuth, selfHostAuth } from "../auth.ts";
 import { SelfHostMemberDeparted, type MemberDeparted } from "./member-departure.ts";
@@ -52,8 +51,6 @@ import {
   hostedOAuthClientName,
   withDeploySetupWake,
   withExecutorAnalytics,
-  executorDefaultRedeployed,
-  hostedAppCopies,
   pruneToolCallLog,
 } from "@executor-js/hosted-server";
 import { hostedResourceLifecycle } from "@executor-js/hosted-server/resource-lifecycle";
@@ -168,9 +165,6 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
                 clientMetadataRedirectUri: clientMetadata.value.redirectUri,
               }
             : {}),
-          ...(Option.isSome(accountCallback)
-            ? { savedClientCallbacks: [accountCallback.value] }
-            : {}),
           firstPartyClients,
         },
         cache: {
@@ -207,24 +201,18 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
               endLinksAfterDeparture(extension.memberDeparted(executor), background),
             ),
           );
-      const catalogCopyRebuild = yield* startupCatalogCopyRebuild;
       const appsHostContractRebuild = yield* startupAppsHostContractRebuild(
         appsHostPlane(executor),
       );
       yield* runStartupDataSteps(
         {
           executor,
-          blobs,
-          agentGrants: auth.agentGrants,
-          executorAppRedeployed: executorDefaultRedeployed(Effect.void),
-          appCopies: hostedAppCopies(executor),
-          ...(catalogCopyRebuild === undefined ? {} : { catalogCopyRebuild }),
           ...(appsHostContractRebuild === undefined ? {} : { appsHostContractRebuild }),
         },
         "private_hosted",
       );
       yield* Effect.forkScoped(
-        expireIdleAgentGrants(auth.agentGrants, "private_hosted").pipe(
+        expireIdleAgentGrants(auth.agentGrants).pipe(
           Effect.catch(() => Effect.logWarning("Idle agent grant expiry failed")),
           Effect.repeat(Schedule.spaced("1 day")),
         ),

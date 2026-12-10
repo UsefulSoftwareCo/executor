@@ -15,7 +15,7 @@ const lab = join(repositoryRoot, ".lab");
 const template = join(lab, cloudTemplateName);
 const logs = resolve(repositoryRoot, resultsDirectory, "hosted");
 
-export const prepareCloudTemplate = async () => {
+const prepareCloudTemplate = async () => {
   await run(
     createCloudTemplate({
       checkout: repositoryRoot,

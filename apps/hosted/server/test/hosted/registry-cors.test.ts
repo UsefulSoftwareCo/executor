@@ -68,7 +68,6 @@ tests(declarations, {
         expect([read.url, answer.status]).toEqual([read.url, 200]);
         expect(allowsWebsite(answer.headers)).toBe(true);
         expect(answer.headers["cache-control"]).toBe("public, max-age=0, must-revalidate");
-        expect((answer.headers.vary ?? "").toLowerCase()).toContain("executor-wire-revision");
         if (
           read.url.startsWith("/api/registry/source") ||
           read.url.startsWith("/api/registry/file")
@@ -100,7 +99,7 @@ tests(declarations, {
         HttpClientRequest.make("OPTIONS")("/api/registry/source").pipe(
           HttpClientRequest.setHeaders({
             "access-control-request-method": "GET",
-            "access-control-request-headers": "executor-wire-revision",
+            "access-control-request-headers": "if-none-match",
           }),
         ),
       );
@@ -108,7 +107,7 @@ tests(declarations, {
       expect(allowsWebsite(preflight.headers)).toBe(true);
       expect(preflight.headers["access-control-allow-methods"] ?? "").toContain("GET");
       expect((preflight.headers["access-control-allow-headers"] ?? "").toLowerCase()).toContain(
-        "executor-wire-revision",
+        "if-none-match",
       );
       expect(preflight.headers["access-control-max-age"]).toBe("86400");
       yield* api.appManagement.unpublish({ params: { organization }, payload: { package: name } });
