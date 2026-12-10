@@ -237,7 +237,10 @@
         "get /api/organizations/{organization}/app-packages/resolve",
         "post /api/organizations/{organization}/app-packages/labels",
         "post /api/organizations/{organization}/app-packages/publisher/domain",
-        "post /api/organizations/{organization}/apps/{app}/package-versions"
+        "post /api/organizations/{organization}/apps/{app}/package-versions",
+        "get /api/organizations/{organization}/setup",
+        "get /api/organizations/{organization}/setup/gate",
+        "post /api/onboarding/create"
       ],
       "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
       "fields": [
@@ -1548,10 +1551,9 @@
         "post /api/organizations/{organization}/billing/checkout": "2a05f06cc05455e5911afdae6d2cdd349145d734a5a3c3473bdf05572d57b9d7",
         "post /api/organizations/{organization}/billing/portal": "c993533bb8daa0aba6b82588756dc700ff7b55dc24d51fc056fa7bb7ec33557c",
         "post /api/onboarding/prepare": "737d39dcb1a4952c208049680d640c8b946f800dfdc345a9f4468129bb886ae1",
-        "post /api/onboarding/create": "9dbf4681f34db9b1381d3575108ca714103e99de4f98f5acb07d11fa089a8461",
+        "post /api/onboarding/create": "71f7a31dde51b1755f1bf1126b42af6c53d2a9f6063743677533c4339e10d05b",
         "get /api/onboarding/icons/{owner}/{key}": "fb2037f3baa9c68d4f79c746d4ca086e9ed4cbd3c1cbccb419056f9a4ea14789",
-        "get /api/organizations/{organization}/setup": "ed3e77b2621daea13db70d2bcbf8617558da043b43f59b97485bec93fb8cdd20",
-        "get /api/organizations/{organization}/setup/gate": "87c6ccd748aab6cf93e220a8393330715edecdfef012bcd1a165734080be2f23",
+        "get /api/organizations/{organization}/setup": "1f1ac23d4284b59e3e83c81c3ff1f1b3c1a443d533fc0459ae42a234b76ac6d4",
         "get /api/organizations/{organization}/removal": "7f1eefa83152ae56640d3d4384bb7bbeb622aa477fa7681f96e7f31d254b569e",
         "delete /api/organizations/{organization}": "0d64cc2919a9bd0d91e7d711d35eca265815369033340577ff4d50b662c39727",
         "get /api/user/removal": "27c507a1a3baa6fe74f2f2f8897b086d7924e941d8d013b81ce4dd1f2b453322",

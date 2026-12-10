@@ -175,7 +175,6 @@ export const endpointIds = [
   "http cloud GET /api/organizations/:organization/scheduled-runs",
   "http cloud GET /api/organizations/:organization/scheduled-runs/:run/approval",
   "http cloud GET /api/organizations/:organization/setup",
-  "http cloud GET /api/organizations/:organization/setup/gate",
   "http cloud GET /api/organizations/:organization/tool-calls",
   "http cloud GET /api/organizations/:organization/tool-calls/filters",
   "http cloud GET /api/organizations/:organization/webhook-setup/:app/:subscription",
