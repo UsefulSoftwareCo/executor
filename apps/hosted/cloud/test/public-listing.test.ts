@@ -1,12 +1,13 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
+import { Did, type ExploreListing } from "@executor-js/app-atproto/contracts";
 import {
   PackageName,
+  packageScope,
   publishingDomain,
   registryPublicationPath,
   wireRevision,
   wireRevisionHeader,
-  type Publication,
 } from "@executor-js/sdk/core";
 import { Effect, Option, Schema } from "effect";
 import { HttpServerResponse } from "effect/http";
@@ -60,18 +61,32 @@ const CardVariant = Schema.Literals([
 const Query = Schema.Literals(["", "?x=1", "?utm_source=x&v=2"]);
 
 const commit = "cf5a7f7841efd4aa0c36d965943d3657087e5129";
+const sampleCid = "bafyreiep3mdkruhjttnwpjgg5bchu3ve2rgfnwu63rflio7ramwlioxg7a";
+const sampleIntegrity = "sha256-lYazu5O+SijIEcUJTyRii4CXDRVfGqKMGbRhw5Gq6qY=";
+const sampleDid = Schema.decodeUnknownSync(Did)(
+  "did:web:api.executor.sh:publishers:zgs2ito5w3uqrtnt52nh5otl",
+);
 const siteOrigin = "https://executor.sh";
 const apiOrigin = "https://api.executor.sh";
 
-const makePublication = (name: PackageName, title: string): Publication => ({
-  name,
-  commit,
-  description: `Description for ${title}`,
-  publishedAt: "2026-12-09T00:00:00.000Z",
-  title,
-});
+const makeListing = (name: PackageName, title: string): ExploreListing => {
+  const scope = packageScope(name);
+  const handle = scope.includes(".") ? scope : `${scope}.${publishingDomain}`;
+  return {
+    name,
+    handle,
+    did: sampleDid,
+    version: "1.0.0",
+    cid: sampleCid,
+    integrity: sampleIntegrity,
+    commit,
+    description: `Description for ${title}`,
+    publishedAt: "2026-12-09T00:00:00.000Z",
+    title,
+  };
+};
 
-const readerFor = (published: ReadonlyArray<Publication>, status = 200) => {
+const readerFor = (published: ReadonlyArray<ExploreListing>, status = 200) => {
   const seenNames: Array<string> = [];
   const reader: RegistryReader = {
     origin: apiOrigin,
@@ -79,7 +94,7 @@ const readerFor = (published: ReadonlyArray<Publication>, status = 200) => {
       fetch: async (request) => {
         expect(request.headers.get(wireRevisionHeader)).toBe(String(wireRevision));
         const url = new URL(request.url);
-        expect(url.pathname).toBe("/api/registry/apps");
+        expect(url.pathname).toBe("/api/registry/explore");
         const requested = url.searchParams.get("name");
         if (requested !== null) seenNames.push(requested);
         if (status !== 200) return new Response("error", { status });
@@ -162,9 +177,9 @@ tests(declarations, {
         const bareName = Schema.decodeUnknownSync(PackageName)(`@${org}/${label}`);
         const customScope = `${domain.label}.${domain.tld}`;
         const customName = Schema.decodeUnknownSync(PackageName)(`@${customScope}/${label}`);
-        const communityPub = makePublication(communityName, "Community App");
-        const barePub = makePublication(bareName, "Bare App");
-        const customPub = makePublication(customName, "Custom App");
+        const communityPub = makeListing(communityName, "Community App");
+        const barePub = makeListing(bareName, "Bare App");
+        const customPub = makeListing(customName, "Custom App");
 
         const pagePath = pagePathFor(org, label, pageVariant);
         const parsedPage = listingRoute(pagePath);
@@ -192,7 +207,7 @@ tests(declarations, {
           expect(headPlan).toEqual({
             kind: "rewrite-meta",
             meta: expectedMeta,
-            publication: communityPub,
+            listing: communityPub,
           });
         } else {
           expect(headPlan).toEqual({
@@ -221,24 +236,24 @@ tests(declarations, {
           getTracker,
           1_100,
         );
-        const firstWarm = { key: `${communityName}@${commit}`, token: 1, url: expectedCardUrl };
-        const secondWarm = { key: `${communityName}@${commit}`, token: 2, url: expectedCardUrl };
+        const firstWarm = { key: `${communityName}@${sampleCid}`, token: 1, url: expectedCardUrl };
+        const secondWarm = { key: `${communityName}@${sampleCid}`, token: 2, url: expectedCardUrl };
         if (pageVariant === "canonical") {
           expect(firstGet).toEqual({
             kind: "rewrite-meta",
             meta: expectedMeta,
-            publication: communityPub,
+            listing: communityPub,
             warm: firstWarm,
           });
           expect(secondGet).toEqual({
             kind: "rewrite-meta",
             meta: expectedMeta,
-            publication: communityPub,
+            listing: communityPub,
           });
           expect(expiredGet).toEqual({
             kind: "rewrite-meta",
             meta: expectedMeta,
-            publication: communityPub,
+            listing: communityPub,
             warm: secondWarm,
           });
         } else {
@@ -269,7 +284,7 @@ tests(declarations, {
           1_150,
         );
         expect("warm" in afterMatchingRelease ? afterMatchingRelease.warm : undefined).toEqual({
-          key: `${communityName}@${commit}`,
+          key: `${communityName}@${sampleCid}`,
           token: 3,
           url: expectedCardUrl,
         });
@@ -376,7 +391,7 @@ tests(declarations, {
 
         const cardFetches: Array<string> = [];
         const docFetches: Array<number> = [];
-        const rewrittenPublications: Array<Publication> = [];
+        const rewrittenPublications: Array<ExploreListing> = [];
         const dispatch = (method: string, pathWithQuery: string, docStatus = 200) => {
           const url = new URL(pathWithQuery, siteOrigin);
           const apiReader = readerFor([communityPub]);
@@ -464,7 +479,7 @@ tests(declarations, {
         expect(canonicalPageOutcome.kind).toBe("response");
         expect(rewrittenPublications).toEqual([communityPub]);
 
-        const trickyPub: Publication = {
+        const trickyPub: ExploreListing = {
           ...communityPub,
           title: `App </script>&\u2028\u2029`,
           description: `<!-- unsafe --> <img src=x> & \u2028`,

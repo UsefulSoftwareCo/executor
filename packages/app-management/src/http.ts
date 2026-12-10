@@ -264,11 +264,12 @@ const versionManifest = (files: SourceFiles) =>
         : new PackageRegistryError({ reason: "invalid-manifest" }),
     ),
   );
-const bundleFiles = (files: SourceFiles) =>
+const bundleFiles = (
+  files: SourceFiles,
+  readFile: (path: string) => Effect.Effect<Uint8Array, BundleError>,
+) =>
   Effect.forEach(files, (file) =>
-    sourceFileBytes(file, () => Effect.fail(new BundleError({ reason: "invalid-format" }))).pipe(
-      Effect.map((bytes) => ({ path: file.path, bytes })),
-    ),
+    sourceFileBytes(file, readFile).pipe(Effect.map((bytes) => ({ path: file.path, bytes }))),
   ).pipe(Effect.mapError(() => new PackageRegistryError({ reason: "invalid-source" })));
 const publishingIdentity = AppIdentity.pipe(
   Effect.flatMap((identity) =>
@@ -503,7 +504,16 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
             handle,
             name: manifest.name,
             manifest,
-            files: yield* bundleFiles(files),
+            files: yield* bundleFiles(files, (path) =>
+              host.executor[PublicListingIconsHost]
+                .readRevisionFile({
+                  owner: app.owner,
+                  app: app.id,
+                  commit: payload.commit,
+                  path,
+                })
+                .pipe(Effect.mapError(() => new BundleError({ reason: "invalid-format" }))),
+            ),
             ...(icon === undefined ? {} : { icon }),
             commit: payload.commit,
             visibility: payload.visibility ?? "public",

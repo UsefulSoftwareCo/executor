@@ -1,4 +1,4 @@
-import type { Publication } from "@executor-js/sdk/core";
+import type { ExploreListing } from "@executor-js/app-atproto/contracts";
 import { serializeListingBootstrap, type listingPageMeta } from "./public-listing.ts";
 
 interface PageElement {
@@ -40,14 +40,14 @@ export const withListingUrl = (page: Response, canonical: string): Response =>
 export const withListingMeta = (
   page: Response,
   meta: ListingPageMeta,
-  publication: Publication,
+  listing: ExploreListing,
 ): Response =>
   withoutValidators(
     new HTMLRewriter()
       .on("head", {
         element: (element) => {
           element.append(
-            `<script id="__executor_listing__" type="application/json">${serializeListingBootstrap(publication)}</script>`,
+            `<script id="__executor_listing__" type="application/json">${serializeListingBootstrap(listing)}</script>`,
             { html: true },
           );
         },

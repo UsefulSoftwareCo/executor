@@ -4,20 +4,19 @@ import { Cause, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import {
   type PackageName,
-  Publication,
   registryListingLookupNames,
   registryPublicationPath,
-  type PublicationSnapshot,
-  type RegistryError,
 } from "@executor-js/sdk/core";
 import { ReadmeMarkdown } from "@executor-js/ui/components/readme-markdown";
 import {
+  ExploreListing,
+  type ExploreReadError,
+  type ExploreScreenshot,
   formatLabelTitle,
   formatPublicationTitle,
   publicApps,
   publicApp,
-  publicAppFiles,
-  publicAppIcon,
+  publicAppReadme,
   publicAppsLocation,
   rankExplorePublications,
 } from "../contracts/public-apps.ts";
@@ -124,15 +123,15 @@ const publishedDate = new Intl.DateTimeFormat("en-US", {
 
 const explorePageSize = 33;
 
-function readBootstrappedPublication(
+function readBootstrappedListing(
   candidates: ReadonlyArray<PackageName>,
-): Publication | undefined {
+): ExploreListing | undefined {
   if (typeof document === "undefined") return undefined;
   const script = document.getElementById("__executor_listing__");
   if (script === null || script.textContent === null || script.textContent === "") return undefined;
   try {
     const parsed: unknown = JSON.parse(script.textContent);
-    const decoded = Schema.decodeUnknownOption(Publication)(parsed);
+    const decoded = Schema.decodeUnknownOption(ExploreListing)(parsed);
     if (Option.isSome(decoded) && candidates.includes(decoded.value.name)) return decoded.value;
   } catch {
     return undefined;
@@ -168,7 +167,7 @@ function RegistryQuery<A>({
   children,
   pending,
 }: {
-  readonly result: AsyncResult.AsyncResult<A, RegistryError>;
+  readonly result: AsyncResult.AsyncResult<A, ExploreReadError>;
   readonly children: (value: A) => ReactNode;
   readonly pending: ReactNode;
 }) {
@@ -181,16 +180,14 @@ function RegistryQuery<A>({
   );
 }
 
-function ReadFailure({ cause }: { readonly cause: Cause.Cause<RegistryError> }) {
+function ReadFailure({ cause }: { readonly cause: Cause.Cause<ExploreReadError> }) {
   const error = Option.getOrUndefined(Cause.findErrorOption(cause));
   return (
     <div role="alert" className="mb-6 rounded-lg border border-rule p-5 text-sm leading-6">
       <p>
-        {error?.reason === "changed"
-          ? "A new version has been published. Reload to see it."
-          : error?.reason === "not-found"
-            ? "This app is no longer published. Existing copies are unchanged."
-            : "The published app could not be loaded. Try again."}
+        {error?.reason === "not-found"
+          ? "This app is no longer published. Existing copies are unchanged."
+          : "The published app could not be loaded. Try again."}
       </p>
       <button
         type="button"
@@ -207,7 +204,7 @@ export default function AppsDirectory() {
   const [pathname, setPathname] = useState(() => window.location.pathname);
   const [search, setSearch] = useState("");
   const [visibleCount, setVisibleCount] = useState(explorePageSize);
-  const [visited, setVisited] = useState<Readonly<Record<string, Publication>>>({});
+  const [visited, setVisited] = useState<Readonly<Record<string, ExploreListing>>>({});
 
   useEffect(() => {
     const onPopState = () => {
@@ -226,18 +223,16 @@ export default function AppsDirectory() {
     setVisibleCount((count) => count + explorePageSize);
   }, []);
 
-  const remember = useCallback((publication: Publication) => {
+  const remember = useCallback((listing: ExploreListing) => {
     setVisited((current) => {
-      const prev = current[publication.name];
+      const prev = current[listing.name];
       if (
         prev !== undefined &&
-        prev.commit === publication.commit &&
-        prev.title === publication.title &&
-        prev.description === publication.description &&
-        prev.publishedAt === publication.publishedAt
+        prev.cid === listing.cid &&
+        prev.publishedAt === listing.publishedAt
       )
         return current;
-      return { ...current, [publication.name]: publication };
+      return { ...current, [listing.name]: listing };
     });
   }, []);
 
@@ -250,12 +245,10 @@ export default function AppsDirectory() {
     });
   }, []);
 
-  const navigate = useCallback((href: string, publication?: Publication) => {
-    if (publication !== undefined) {
+  const navigate = useCallback((href: string, listing?: ExploreListing) => {
+    if (listing !== undefined) {
       setVisited((current) =>
-        current[publication.name] === publication
-          ? current
-          : { ...current, [publication.name]: publication },
+        current[listing.name] === listing ? current : { ...current, [listing.name]: listing },
       );
     }
     if (window.location.pathname !== href) window.history.pushState(null, "", href);
@@ -418,16 +411,23 @@ function AppIconBadge({
   src,
   title,
   size,
+  lazy = false,
   onTint,
 }: {
   readonly src: string | null | undefined;
   readonly title: string;
-  readonly size: "md" | "lg";
+  readonly size: "sm" | "md" | "lg";
+  readonly lazy?: boolean;
   readonly onTint?: (tint: string | null) => void;
 }) {
   const [failedSrc, setFailedSrc] = useState<string | null>(null);
   if (src && failedSrc !== src) {
-    const frameSize = size === "md" ? "size-14 rounded-2xl p-2" : "size-16 rounded-2xl p-2.5";
+    const frameSize =
+      size === "sm"
+        ? "size-12 rounded-xl p-1.5"
+        : size === "md"
+          ? "size-14 rounded-2xl p-2"
+          : "size-16 rounded-2xl p-2.5";
     return (
       <span
         className={`${frameSize} inline-flex shrink-0 items-center justify-center overflow-hidden border border-rule bg-white shadow-[0_8px_24px_rgba(0,0,0,0.08),0_2px_6px_rgba(0,0,0,0.04)]`}
@@ -435,6 +435,8 @@ function AppIconBadge({
         <img
           src={src}
           alt=""
+          loading={lazy ? "lazy" : undefined}
+          crossOrigin="anonymous"
           onLoad={(event) => {
             if (onTint !== undefined) onTint(sampleIconTint(event.currentTarget, src));
           }}
@@ -445,9 +447,11 @@ function AppIconBadge({
     );
   }
   const monoSize =
-    size === "md"
-      ? "size-14 rounded-2xl text-xl shadow-[0_8px_24px_rgba(0,0,0,0.08)]"
-      : "size-16 rounded-2xl text-2xl shadow-[0_8px_24px_rgba(0,0,0,0.08)]";
+    size === "sm"
+      ? "size-12 rounded-xl text-lg shadow-[0_6px_16px_rgba(0,0,0,0.08)]"
+      : size === "md"
+        ? "size-14 rounded-2xl text-xl shadow-[0_8px_24px_rgba(0,0,0,0.08)]"
+        : "size-16 rounded-2xl text-2xl shadow-[0_8px_24px_rgba(0,0,0,0.08)]";
   return (
     <span
       aria-hidden
@@ -456,24 +460,6 @@ function AppIconBadge({
       {(Array.from(title)[0] ?? "?").toUpperCase()}
     </span>
   );
-}
-
-function LoadedAppIcon({
-  name,
-  commit,
-  title,
-  size,
-  onTint,
-}: {
-  readonly name: string;
-  readonly commit: string;
-  readonly title: string;
-  readonly size: "md" | "lg";
-  readonly onTint?: (tint: string | null) => void;
-}) {
-  const icon = useAtomValue(publicAppIcon(name, commit));
-  const src = Option.getOrUndefined(AsyncResult.value(icon));
-  return <AppIconBadge src={src} title={title} size={size} onTint={onTint} />;
 }
 
 function ColorWashSurface({
@@ -507,45 +493,133 @@ function ColorWashSurface({
   );
 }
 
-function ExploreCard({
-  publication,
-  onNavigate,
+function ScreenshotShowcase({
+  screenshots,
+  title,
 }: {
-  readonly publication: Publication;
-  readonly onNavigate: (href: string, publication?: Publication) => void;
+  readonly screenshots: ReadonlyArray<ExploreScreenshot>;
+  readonly title: string;
 }) {
-  const cardRef = useRef<HTMLAnchorElement>(null);
-  const [visible, setVisible] = useState(() => typeof IntersectionObserver === "undefined");
-  const [tint, setTint] = useState<string | null>(null);
-  const title = formatPublicationTitle(publication);
-  const { publisher } = packageParts(publication.name);
-  const href = registryPublicationPath(publication.name);
+  const [selected, setSelected] = useState(0);
+  const [zoomed, setZoomed] = useState(false);
+  const active = screenshots[selected] ?? screenshots[0]!;
+  const ratio =
+    active.aspectRatio !== undefined
+      ? `${active.aspectRatio.width} / ${active.aspectRatio.height}`
+      : "16 / 10";
 
   useEffect(() => {
-    const node = cardRef.current;
-    if (node === null || visible || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        if (entries.some((entry) => entry.isIntersecting)) {
-          setVisible(true);
-          observer.disconnect();
-        }
-      },
-      { rootMargin: "240px" },
-    );
-    observer.observe(node);
-    return () => observer.disconnect();
-  }, [visible]);
+    if (!zoomed) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setZoomed(false);
+      else if (event.key === "ArrowRight" && screenshots.length > 1)
+        setSelected((index) => (index + 1) % screenshots.length);
+      else if (event.key === "ArrowLeft" && screenshots.length > 1)
+        setSelected((index) => (index - 1 + screenshots.length) % screenshots.length);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [zoomed, screenshots.length]);
+
+  return (
+    <div className="mb-6">
+      <button
+        type="button"
+        onClick={() => setZoomed(true)}
+        aria-label={active.alt ?? `View ${title} screenshot`}
+        className="group relative block w-full overflow-hidden rounded-2xl border border-rule bg-surface-2 text-left transition-colors hover:border-rule-strong focus-visible:outline-ink"
+      >
+        <div
+          className="flex max-h-[460px] w-full items-center justify-center"
+          style={{ aspectRatio: ratio }}
+        >
+          <img
+            src={active.url}
+            alt={active.alt ?? `${title} screenshot ${selected + 1}`}
+            className="size-full object-contain"
+          />
+        </div>
+      </button>
+      {screenshots.length > 1 && (
+        <div
+          className="mt-3 flex gap-2.5 overflow-x-auto pb-1"
+          role="tablist"
+          aria-label="App screenshots"
+        >
+          {screenshots.map((shot, index) => (
+            <button
+              key={shot.cid}
+              type="button"
+              role="tab"
+              aria-selected={index === selected}
+              onClick={() => setSelected(index)}
+              className={`relative h-14 w-24 shrink-0 overflow-hidden rounded-lg border bg-surface-2 transition-colors focus-visible:outline-ink ${
+                index === selected
+                  ? "border-ink ring-1 ring-ink"
+                  : "border-rule opacity-75 hover:border-rule-strong hover:opacity-100"
+              }`}
+            >
+              <img
+                src={shot.url}
+                alt={shot.alt ?? `${title} screenshot ${index + 1}`}
+                loading="lazy"
+                className="size-full object-cover"
+              />
+            </button>
+          ))}
+        </div>
+      )}
+      {zoomed && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label={`${title} screenshot`}
+          onClick={() => setZoomed(false)}
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/80 p-4 sm:p-8"
+        >
+          <div
+            onClick={(event) => event.stopPropagation()}
+            className="relative max-h-full max-w-6xl"
+          >
+            <img
+              src={active.url}
+              alt={active.alt ?? `${title} screenshot ${selected + 1}`}
+              className="max-h-[85vh] max-w-full rounded-xl border border-white/15 bg-surface object-contain shadow-2xl"
+            />
+            <button
+              type="button"
+              onClick={() => setZoomed(false)}
+              className="absolute right-3 top-3 rounded-lg bg-black/75 px-3 py-1.5 text-xs font-medium text-white transition-opacity hover:opacity-90"
+            >
+              Close
+            </button>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function ExploreCard({
+  listing,
+  onNavigate,
+}: {
+  readonly listing: ExploreListing;
+  readonly onNavigate: (href: string, listing?: ExploreListing) => void;
+}) {
+  const [tint, setTint] = useState<string | null>(null);
+  const title = formatPublicationTitle(listing);
+  const { publisher } = packageParts(listing.name);
+  const href = registryPublicationPath(listing.name);
 
   return (
     <a
-      ref={cardRef}
       href={href}
-      title={publication.name}
+      title={listing.name}
       onClick={(event) => {
         if (!isPlainLeftClick(event)) return;
         event.preventDefault();
-        onNavigate(href, publication);
+        onNavigate(href, listing);
       }}
       className="group block focus-visible:outline-ink"
     >
@@ -554,17 +628,7 @@ function ExploreCard({
         className="aspect-[16/10] rounded-xl transition-colors duration-150 group-hover:border-rule-strong"
       >
         <div className="transition-transform duration-150 group-hover:scale-[1.04]">
-          {visible ? (
-            <LoadedAppIcon
-              name={publication.name}
-              commit={publication.commit}
-              title={title}
-              size="md"
-              onTint={setTint}
-            />
-          ) : (
-            <AppIconBadge src={null} title={title} size="md" />
-          )}
+          <AppIconBadge src={listing.icon?.url} title={title} size="md" lazy onTint={setTint} />
         </div>
       </ColorWashSurface>
       <div className="mt-2.5 px-0.5">
@@ -573,7 +637,7 @@ function ExploreCard({
           <span className="shrink-0 truncate text-[13px] leading-5 text-ink-3">@{publisher}</span>
         </div>
         <p className="mt-0.5 h-5 truncate text-[13px] leading-5 text-ink-2">
-          {publication.description || "\u00a0"}
+          {listing.description || "\u00a0"}
         </p>
       </div>
     </a>
@@ -631,33 +695,29 @@ function Directory({
   readonly visibleCount: number;
   readonly onSearch: (value: string) => void;
   readonly onLoadMore: () => void;
-  readonly onNavigate: (href: string, publication?: Publication) => void;
+  readonly onNavigate: (href: string, listing?: ExploreListing) => void;
 }) {
   usePageTitle("Explore", "/explore");
   const result = useAtomValue(publicApps);
   return (
     <DirectoryFrame search={search} onSearch={onSearch}>
       <RegistryQuery result={result} pending={<DirectoryCardsLoading />}>
-        {(publications) => {
-          const { featured, rest } = rankExplorePublications(publications, search);
+        {(listings) => {
+          const { featured, rest } = rankExplorePublications(listings, search);
           const ordered = [...featured, ...rest];
           const visible = ordered.slice(0, visibleCount);
           const remaining = ordered.length - visible.length;
           return ordered.length === 0 ? (
             <p className="flex min-h-40 items-center justify-center rounded-xl border border-rule p-8 text-center text-sm text-ink-2">
-              {publications.length === 0
+              {listings.length === 0
                 ? "No apps have been published yet."
                 : "No matching apps. Try another search."}
             </p>
           ) : (
             <>
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {visible.map((publication) => (
-                  <ExploreCard
-                    key={publication.name}
-                    publication={publication}
-                    onNavigate={onNavigate}
-                  />
+                {visible.map((listing) => (
+                  <ExploreCard key={listing.name} listing={listing} onNavigate={onNavigate} />
                 ))}
               </div>
               {remaining > 0 && (
@@ -685,20 +745,20 @@ function AppPage({
 }: {
   readonly name: PackageName;
   readonly pathname: string;
-  readonly visited: Readonly<Record<string, Publication>>;
-  readonly onRemember: (publication: Publication) => void;
+  readonly visited: Readonly<Record<string, ExploreListing>>;
+  readonly onRemember: (listing: ExploreListing) => void;
   readonly onForget: (candidates: ReadonlyArray<PackageName>) => void;
-  readonly onNavigate: (href: string, publication?: Publication) => void;
+  readonly onNavigate: (href: string, listing?: ExploreListing) => void;
 }) {
   const candidates = registryListingLookupNames(name);
   const displayName = candidates[0] ?? name;
   const seed =
     candidates.map((candidate) => visited[candidate]).find((item) => item !== undefined) ??
-    readBootstrappedPublication(candidates);
+    readBootstrappedListing(candidates);
   const result = useAtomValue(publicApp(name));
   const data = AsyncResult.value(result);
   const live = Option.isSome(data)
-    ? data.value.find((item) => candidates.includes(item.name))
+    ? (data.value.find((item) => candidates.includes(item.name)) ?? data.value[0])
     : undefined;
 
   usePageTitle(
@@ -716,13 +776,13 @@ function AppPage({
     else onForget(registryListingLookupNames(name));
   }, [data, live, name, onForget, onRemember]);
 
-  const publication = Option.isSome(data) ? live : seed;
+  const listing = Option.isSome(data) ? live : seed;
   return (
     <>
       <BackToExplore onNavigate={onNavigate} />
       {AsyncResult.isFailure(result) && <ReadFailure cause={result.cause} />}
-      {publication !== undefined ? (
-        <AppPublication publication={publication} pathname={pathname} />
+      {listing !== undefined ? (
+        <AppPublication listing={listing} pathname={pathname} />
       ) : Option.isSome(data) ? (
         <>
           <h1 className="text-2xl font-semibold">This app is not published</h1>
@@ -740,7 +800,7 @@ function AppPage({
 function BackToExplore({
   onNavigate,
 }: {
-  readonly onNavigate?: (href: string, publication?: Publication) => void;
+  readonly onNavigate?: (href: string, listing?: ExploreListing) => void;
 }) {
   return (
     <a
@@ -803,7 +863,7 @@ function PublishedReadmeLoading() {
       <Placeholder className="h-4 w-full" />
       <Placeholder className="h-4 w-11/12" />
       <Placeholder className="h-4 w-3/4" />
-      <div className="pt-2 space-y-3">
+      <div className="space-y-3 pt-2">
         <Placeholder className="h-5 w-36" />
         <Placeholder className="h-4 w-5/6" />
         <Placeholder className="h-4 w-2/3" />
@@ -813,36 +873,47 @@ function PublishedReadmeLoading() {
   );
 }
 
-function PublicationHeading({ name, title }: { readonly name: string; readonly title?: string }) {
+function PublicationHeading({
+  name,
+  title,
+  iconSrc,
+}: {
+  readonly name: string;
+  readonly title?: string;
+  readonly iconSrc?: string;
+}) {
   const { label, publisher } = packageParts(name);
   const trimmedTitle = title?.trim();
   const heading =
     trimmedTitle !== undefined && trimmedTitle !== "" ? trimmedTitle : formatLabelTitle(label);
   return (
-    <div className="min-w-0">
-      <h1 className="break-words text-[clamp(1.5rem,2.6vw,2rem)] font-semibold leading-tight tracking-tight text-ink">
-        {heading}
-      </h1>
-      <p className="mt-0.5 truncate text-sm text-ink-3" title={name}>
-        @{publisher}
-      </p>
+    <div className="flex min-w-0 items-center gap-3.5">
+      {iconSrc !== undefined && <AppIconBadge src={iconSrc} title={heading} size="sm" />}
+      <div className="min-w-0">
+        <h1 className="break-words text-[clamp(1.5rem,2.6vw,2rem)] font-semibold leading-tight tracking-tight text-ink">
+          {heading}
+        </h1>
+        <p className="mt-0.5 truncate text-sm text-ink-3" title={name}>
+          @{publisher}
+        </p>
+      </div>
     </div>
   );
 }
 
 function AppPublication({
-  publication,
+  listing,
   pathname,
 }: {
-  readonly publication: typeof Publication.Type;
+  readonly listing: ExploreListing;
   readonly pathname: string;
 }) {
-  const source = useAtomValue(publicAppFiles(publication.name, publication.commit));
-  const title = formatPublicationTitle(publication);
-  const { community } = packageParts(publication.name);
+  const title = formatPublicationTitle(listing);
+  const { community } = packageParts(listing.name);
   const [tint, setTint] = useState<string | null>(null);
   const [promptLabel, setPromptLabel] = useState("Install with your agent");
   const resetTimer = useRef<number | null>(null);
+  const hasScreenshots = listing.screenshots !== undefined && listing.screenshots.length > 0;
 
   usePageTitle(title, pathname);
 
@@ -854,24 +925,26 @@ function AppPublication({
   );
 
   const buildAgentPrompt = () => {
-    const url = new URL(registryPublicationPath(publication.name), window.location.origin).href;
-    return `Install the Executor app ${title} (${publication.name}, commit ${publication.commit}) from ${url}. Review it first before installing or connecting any accounts.`;
+    const url = new URL(registryPublicationPath(listing.name), window.location.origin).href;
+    return `Install the Executor app ${title} (${listing.name}@${listing.version}) from ${url}. Review it first before installing or connecting any accounts.`;
   };
 
   return (
     <>
-      <ColorWashSurface tint={tint} className="mb-6 h-36 rounded-2xl sm:h-40">
-        <LoadedAppIcon
-          name={publication.name}
-          commit={publication.commit}
-          title={title}
-          size="lg"
-          onTint={setTint}
-        />
-      </ColorWashSurface>
+      {hasScreenshots ? (
+        <ScreenshotShowcase screenshots={listing.screenshots!} title={title} />
+      ) : (
+        <ColorWashSurface tint={tint} className="mb-6 h-36 rounded-2xl sm:h-40">
+          <AppIconBadge src={listing.icon?.url} title={title} size="lg" onTint={setTint} />
+        </ColorWashSurface>
+      )}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="min-w-0 flex-1">
-          <PublicationHeading name={publication.name} title={publication.title} />
+          <PublicationHeading
+            name={listing.name}
+            title={listing.title}
+            {...(hasScreenshots ? { iconSrc: listing.icon?.url ?? "" } : {})}
+          />
         </div>
         <button
           type="button"
@@ -893,11 +966,13 @@ function AppPublication({
           {promptLabel}
         </button>
       </div>
-      {publication.description && (
-        <p className="mt-4 max-w-2xl text-base leading-7 text-ink-2">{publication.description}</p>
+      {listing.description && (
+        <p className="mt-4 max-w-2xl text-base leading-7 text-ink-2">{listing.description}</p>
       )}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-y border-rule py-3 text-xs text-ink-3">
-        <span>Published {publishedDate.format(new Date(publication.publishedAt))}</span>
+        <span>
+          v{listing.version} · Published {publishedDate.format(new Date(listing.publishedAt))}
+        </span>
         {community && (
           <span
             role="note"
@@ -908,28 +983,31 @@ function AppPublication({
           </span>
         )}
       </div>
-      <RegistryQuery
-        result={source}
-        pending={
-          <section className="mt-6" aria-label="About this app">
-            <PublishedReadmeLoading />
-          </section>
-        }
-      >
-        {(snapshot) => <PublishedReadme files={snapshot.files} />}
-      </RegistryQuery>
+      {listing.readme !== undefined && <LoadedReadme url={listing.readme.url} />}
     </>
   );
 }
 
-function PublishedReadme({ files }: { readonly files: typeof PublicationSnapshot.Type.files }) {
-  const readme = files.find((item) => /^readme\.md$/iu.test(item.path) && "content" in item);
-  if (readme === undefined || !("content" in readme) || readme.content.trim() === "") return null;
+function LoadedReadme({ url }: { readonly url: string }) {
+  const readme = useAtomValue(publicAppReadme(url));
   return (
-    <section className="mt-6 text-sm leading-7 text-ink-2" aria-label="About this app">
-      <div className="max-w-3xl space-y-4 [&_a]:break-words [&_a]:underline [&_a]:decoration-rule-strong [&_a]:underline-offset-2 [&_a:hover]:text-ink [&_blockquote]:border-l-2 [&_blockquote]:border-rule-strong [&_blockquote]:pl-4 [&_blockquote]:text-ink-2 [&_code]:rounded [&_code]:bg-surface-2 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.85em] [&_code]:text-ink [&_h2]:pt-3 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:tracking-tight [&_h2]:text-ink [&_h3]:pt-2 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-ink [&_h4]:pt-1 [&_h4]:text-sm [&_h4]:font-medium [&_h4]:text-ink [&_hr]:border-rule [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-5 [&_strong]:font-medium [&_strong]:text-ink [&_table]:w-full [&_table]:border-collapse [&_table]:text-left [&_table]:text-xs [&_td]:border-b [&_td]:border-rule [&_td]:px-2 [&_td]:py-1.5 [&_th]:border-b [&_th]:border-rule [&_th]:px-2 [&_th]:py-1.5 [&_th]:font-medium [&_th]:text-ink [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
-        <ReadmeMarkdown>{readme.content}</ReadmeMarkdown>
-      </div>
-    </section>
+    <RegistryQuery
+      result={readme}
+      pending={
+        <section className="mt-6" aria-label="About this app">
+          <PublishedReadmeLoading />
+        </section>
+      }
+    >
+      {(content) =>
+        content.trim() === "" ? null : (
+          <section className="mt-6 text-sm leading-7 text-ink-2" aria-label="About this app">
+            <div className="max-w-3xl space-y-4 [&_a]:break-words [&_a]:underline [&_a]:decoration-rule-strong [&_a]:underline-offset-2 [&_a:hover]:text-ink [&_blockquote]:border-l-2 [&_blockquote]:border-rule-strong [&_blockquote]:pl-4 [&_blockquote]:text-ink-2 [&_code]:rounded [&_code]:bg-surface-2 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.85em] [&_code]:text-ink [&_h2]:pt-3 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:tracking-tight [&_h2]:text-ink [&_h3]:pt-2 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-ink [&_h4]:pt-1 [&_h4]:text-sm [&_h4]:font-medium [&_h4]:text-ink [&_hr]:border-rule [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-5 [&_strong]:font-medium [&_strong]:text-ink [&_table]:w-full [&_table]:border-collapse [&_table]:text-left [&_table]:text-xs [&_td]:border-b [&_td]:border-rule [&_td]:px-2 [&_td]:py-1.5 [&_th]:border-b [&_th]:border-rule [&_th]:px-2 [&_th]:py-1.5 [&_th]:font-medium [&_th]:text-ink [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
+              <ReadmeMarkdown>{content}</ReadmeMarkdown>
+            </div>
+          </section>
+        )
+      }
+    </RegistryQuery>
   );
 }

@@ -150,6 +150,18 @@ GET /api/organizations/:organization/app-packages/resolve  200 application/json.
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.readme?|1.size: integer (minimum -9007199254740991, maximum 9007199254740991)
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.readme?|1.url: string
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.readme?|1: closed object
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.screenshots?: Array<closed object> | null
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.screenshots?|1: Array<closed object>
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.screenshots?|1[].alt?: string | null
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.screenshots?|1[].aspectRatio?: closed object | null
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.screenshots?|1[].aspectRatio?|1.height: integer (minimum 1, maximum 9007199254740991)
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.screenshots?|1[].aspectRatio?|1.width: integer (minimum 1, maximum 9007199254740991)
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.screenshots?|1[].aspectRatio?|1: closed object
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.screenshots?|1[].cid: string (pattern "^b[a-z2-7]{58,}$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.screenshots?|1[].mimeType: string
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.screenshots?|1[].size: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.screenshots?|1[].url: string
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.screenshots?|1[]: closed object
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.source?: closed object | null
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.source?|1.commit: string (pattern "^[a-f0-9]{40}$")
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.source?|1: closed object
@@ -775,6 +787,18 @@ POST /api/organizations/:organization/app-packages/labels  200 application/json.
 POST /api/organizations/:organization/app-packages/labels  200 application/json.readme?|1.size: integer (minimum -9007199254740991, maximum 9007199254740991)
 POST /api/organizations/:organization/app-packages/labels  200 application/json.readme?|1.url: string
 POST /api/organizations/:organization/app-packages/labels  200 application/json.readme?|1: closed object
+POST /api/organizations/:organization/app-packages/labels  200 application/json.screenshots?: Array<closed object> | null
+POST /api/organizations/:organization/app-packages/labels  200 application/json.screenshots?|1: Array<closed object>
+POST /api/organizations/:organization/app-packages/labels  200 application/json.screenshots?|1[].alt?: string | null
+POST /api/organizations/:organization/app-packages/labels  200 application/json.screenshots?|1[].aspectRatio?: closed object | null
+POST /api/organizations/:organization/app-packages/labels  200 application/json.screenshots?|1[].aspectRatio?|1.height: integer (minimum 1, maximum 9007199254740991)
+POST /api/organizations/:organization/app-packages/labels  200 application/json.screenshots?|1[].aspectRatio?|1.width: integer (minimum 1, maximum 9007199254740991)
+POST /api/organizations/:organization/app-packages/labels  200 application/json.screenshots?|1[].aspectRatio?|1: closed object
+POST /api/organizations/:organization/app-packages/labels  200 application/json.screenshots?|1[].cid: string (pattern "^b[a-z2-7]{58,}$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.screenshots?|1[].mimeType: string
+POST /api/organizations/:organization/app-packages/labels  200 application/json.screenshots?|1[].size: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /api/organizations/:organization/app-packages/labels  200 application/json.screenshots?|1[].url: string
+POST /api/organizations/:organization/app-packages/labels  200 application/json.screenshots?|1[]: closed object
 POST /api/organizations/:organization/app-packages/labels  200 application/json.source?: closed object | null
 POST /api/organizations/:organization/app-packages/labels  200 application/json.source?|1.commit: string (pattern "^[a-f0-9]{40}$")
 POST /api/organizations/:organization/app-packages/labels  200 application/json.source?|1: closed object
@@ -1657,6 +1681,18 @@ POST /api/organizations/:organization/apps/:app/package-versions  200 applicatio
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.readme?|1.size: integer (minimum -9007199254740991, maximum 9007199254740991)
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.readme?|1.url: string
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.readme?|1: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.screenshots?: Array<closed object> | null
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.screenshots?|1: Array<closed object>
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.screenshots?|1[].alt?: string | null
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.screenshots?|1[].aspectRatio?: closed object | null
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.screenshots?|1[].aspectRatio?|1.height: integer (minimum 1, maximum 9007199254740991)
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.screenshots?|1[].aspectRatio?|1.width: integer (minimum 1, maximum 9007199254740991)
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.screenshots?|1[].aspectRatio?|1: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.screenshots?|1[].cid: string (pattern "^b[a-z2-7]{58,}$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.screenshots?|1[].mimeType: string
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.screenshots?|1[].size: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.screenshots?|1[].url: string
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.screenshots?|1[]: closed object
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.source?: closed object | null
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.source?|1.commit: string (pattern "^[a-f0-9]{40}$")
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.source?|1: closed object

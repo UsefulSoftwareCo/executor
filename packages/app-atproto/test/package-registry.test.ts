@@ -124,6 +124,7 @@ const publishAs = (
     readonly version: string;
     readonly body: string;
     readonly readme?: string;
+    readonly extraFiles?: ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }>;
     readonly icon?: PublishIconInput;
     readonly visibility?: "public" | "private";
     readonly app?: AppId;
@@ -133,6 +134,7 @@ const publishAs = (
   const files = [
     ...sourceFiles(name, input.version, input.body),
     ...(input.readme === undefined ? [] : [{ path: "README.md", bytes: text(input.readme) }]),
+    ...(input.extraFiles ?? []),
   ];
   return registry.publish({
     owner: input.holder,
@@ -545,6 +547,10 @@ tests(declarations, {
         );
         expect(icon).toBeDefined();
         const readme = `# ${label}\n\nHosted over XRPC.\n`;
+        const samplePng = new Uint8Array([
+          0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+          0x52, 0x00, 0x00, 0x05, 0x00, 0x00, 0x00, 0x03, 0x20, 0x08, 0x06, 0x00, 0x00, 0x00,
+        ]);
         const published = yield* publishAs(home, {
           holder: owner("acme"),
           handle: "acme.home.example",
@@ -552,10 +558,17 @@ tests(declarations, {
           version: `3.${minor}.0`,
           body: "served over xrpc",
           readme,
+          extraFiles: [{ path: "ui/public/screenshots/overview.png", bytes: samplePng }],
           ...(icon === undefined ? {} : { icon }),
         });
         expect(published.icon?.mimeType).toBe("image/svg+xml");
         expect(published.readme?.mimeType).toBe("text/markdown");
+        expect(published.screenshots).toHaveLength(1);
+        expect(published.screenshots?.[0]).toMatchObject({
+          mimeType: "image/png",
+          size: samplePng.length,
+          aspectRatio: { width: 1280, height: 800 },
+        });
         const { handler, dispose } = HttpRouter.toWebHandler(
           packageRegistryRoutes.pipe(
             HttpRouter.provideRequest(Layer.succeed(PackageRegistryHost, Effect.succeed(home))),
@@ -588,6 +601,8 @@ tests(declarations, {
         expect(federated.attestation).toBeNull();
         expect(federated.icon?.cid).toBe(published.icon?.cid);
         expect(federated.readme?.cid).toBe(published.readme?.cid);
+        expect(federated.screenshots?.[0]?.cid).toBe(published.screenshots?.[0]?.cid);
+        expect(federated.screenshots?.[0]?.aspectRatio).toEqual({ width: 1280, height: 800 });
         const blobUrl = new URL(federated.bundle.url);
         expect(blobUrl.origin).toBe("https://home.example");
         const downloaded = yield* Effect.promise(async () => {
@@ -652,6 +667,24 @@ tests(declarations, {
           version: published.version,
           icon: published.icon,
           readme: published.readme,
+          screenshots: published.screenshots,
+        });
+        const shotResponse = yield* Effect.promise(async () => {
+          const response = await serve(new Request(published.screenshots![0]!.url));
+          return response === undefined
+            ? null
+            : {
+                status: response.status,
+                contentType: response.headers.get("content-type"),
+                csp: response.headers.get("content-security-policy"),
+                bytes: new Uint8Array(await response.arrayBuffer()),
+              };
+        });
+        expect(shotResponse).toEqual({
+          status: 200,
+          contentType: "image/png",
+          csp: "default-src 'none'; sandbox",
+          bytes: samplePng,
         });
         const record = yield* Effect.promise(async () => {
           const response = await serve(

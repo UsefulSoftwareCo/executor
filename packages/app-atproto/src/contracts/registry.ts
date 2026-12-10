@@ -3,6 +3,7 @@ import { ApiError } from "@executor-js/utils/api-error";
 import { PackageName, SourceCommit } from "@executor-js/sdk/core";
 import {
   AdvisorySeverity,
+  AspectRatio,
   AtUri,
   CidString,
   Did,
@@ -36,6 +37,16 @@ export const BundleView = Schema.Struct({
 });
 export type BundleView = typeof BundleView.Type;
 
+export const ScreenshotView = Schema.Struct({
+  cid: CidString,
+  size: Schema.Int,
+  mimeType: Schema.String,
+  url: Schema.String,
+  alt: Schema.optional(Schema.String),
+  aspectRatio: Schema.optional(AspectRatio),
+});
+export type ScreenshotView = typeof ScreenshotView.Type;
+
 /**
  * A version the registry resolved and verified: the publisher's DID document key signed the
  * version and package records, the bundle's bytes hash to its CID and integrity, and the handle
@@ -52,6 +63,7 @@ export const ResolvedVersion = Schema.Struct({
   bundle: BundleView,
   icon: Schema.optional(BundleView),
   readme: Schema.optional(BundleView),
+  screenshots: Schema.optional(Schema.Array(ScreenshotView)),
   manifest: VersionManifest,
   visibility: PackageVisibility,
   publishedAt: Schema.String,
@@ -104,6 +116,7 @@ export const ExploreListing = Schema.Struct({
   commit: Schema.optional(SourceCommit),
   icon: Schema.optional(BundleView),
   readme: Schema.optional(BundleView),
+  screenshots: Schema.optional(Schema.Array(ScreenshotView)),
 });
 export type ExploreListing = typeof ExploreListing.Type;
 

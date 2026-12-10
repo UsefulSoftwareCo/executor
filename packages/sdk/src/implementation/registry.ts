@@ -205,6 +205,7 @@ export const makeRegistry = (
         record: () => Effect.fail(unsupported()),
         resolveForApp: () => Effect.succeed(undefined),
         snapshotForMigration: () => Effect.succeed(null),
+        readRevisionFile: () => Effect.fail(unsupported()),
       },
     };
   const storage = stored;
@@ -327,6 +328,21 @@ export const makeRegistry = (
             Effect.mapError(() => new RegistryError({ reason: "storage" })),
           ));
         return { listing: row, files, icon };
+      }),
+    readRevisionFile: (input) =>
+      Effect.gen(function* () {
+        const app = yield* storedApp(db, input).pipe(
+          Effect.mapError(() => new RegistryError({ reason: "not-found" })),
+        );
+        return yield* sources
+          .file({ code: app.code, commit: input.commit }, input.path)
+          .pipe(
+            Effect.mapError((error) =>
+              error.reason === "not-found"
+                ? new RegistryError({ reason: "not-found" })
+                : new RegistryError({ reason: "storage" }),
+            ),
+          );
       }),
   };
   return {

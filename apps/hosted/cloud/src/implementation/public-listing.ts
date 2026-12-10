@@ -1,10 +1,8 @@
 import { Effect, Option, Schema } from "effect";
 import { HttpServerResponse } from "effect/http";
+import { ExploreListing } from "@executor-js/app-atproto/contracts";
 import {
   PackageName,
-  Publication,
-  PublicationIcon,
-  RegistryError,
   packageLabel,
   packageScope,
   parseRegistryListingSegments,
@@ -60,14 +58,14 @@ export const listingRoute = (pathname: string) => {
 
 export const listingLookupNames = registryListingLookupNames;
 
-export const listingCardPath = (publication: Publication) =>
-  `${registryPublicationPath(publication.name)}/og.png?v=${encodeURIComponent(publication.commit)}`;
+export const listingCardPath = (listing: ExploreListing) =>
+  `${registryPublicationPath(listing.name)}/og.png?v=${encodeURIComponent(listing.cid)}`;
 
-export const listingDisplay = (publication: Publication) => {
-  const scope = packageScope(publication.name);
+export const listingDisplay = (listing: ExploreListing) => {
+  const scope = packageScope(listing.name);
   const community = scope.endsWith(`.${publishingDomain}`);
   return {
-    title: publication.title ?? packageLabel(publication.name),
+    title: listing.title ?? packageLabel(listing.name),
     publisher: community ? scope.slice(0, -(publishingDomain.length + 1)) : scope,
     community,
   };
@@ -90,56 +88,53 @@ const json = (response: Response) =>
     catch: () => new ListingUnavailable({ status: response.status }),
   });
 
-const isNotFound = (response: Response) =>
-  response.status === 400
-    ? json(response).pipe(
-        Effect.map((body) =>
-          Option.exists(
-            Schema.decodeUnknownOption(Schema.toCodecJson(RegistryError))(body),
-            (error) => error.reason === "not-found",
-          ),
-        ),
-      )
-    : Effect.succeed(false);
+const bytesToBase64 = (bytes: Uint8Array) => {
+  let binary = "";
+  for (let i = 0; i < bytes.length; i += 0x8000) {
+    binary += String.fromCharCode(...bytes.subarray(i, i + 0x8000));
+  }
+  return btoa(binary);
+};
 
 export const readListing = (reader: RegistryReader, name: PackageName) =>
   Effect.gen(function* () {
     for (const candidate of listingLookupNames(name)) {
       const response = yield* get(
         reader,
-        `/api/registry/apps?name=${encodeURIComponent(candidate)}`,
+        `/api/registry/explore?name=${encodeURIComponent(candidate)}`,
       );
       if (response.status !== 200)
         return yield* new ListingUnavailable({ status: response.status });
       const listings = yield* json(response).pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Publication))),
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(ExploreListing))),
         Effect.mapError(() => new ListingUnavailable({ status: response.status })),
       );
-      const found = listings.find((listing) => listing.name === candidate);
+      const found = listings.find((listing) => listing.name === candidate) ?? listings[0];
       if (found !== undefined) return Option.some(found);
     }
-    return Option.none<Publication>();
+    return Option.none<ExploreListing>();
   }).pipe(Effect.withSpan("site.listing.read"));
 
-export const readListingIcon = (reader: RegistryReader, publication: Publication) =>
+export const readListingIcon = (reader: RegistryReader, listing: ExploreListing) =>
   Effect.gen(function* () {
+    if (listing.icon === undefined) return Option.none<string>();
     const response = yield* get(
       reader,
-      `/api/registry/icon?name=${encodeURIComponent(publication.name)}&commit=${encodeURIComponent(publication.commit)}`,
+      `/xrpc/com.atproto.sync.getBlob?${new URLSearchParams({ did: listing.did, cid: listing.icon.cid }).toString()}`,
     );
-    if (response.status === 200)
-      return Option.some(
-        (yield* json(response).pipe(
-          Effect.flatMap(Schema.decodeUnknownEffect(PublicationIcon)),
-          Effect.mapError(() => new ListingUnavailable({ status: response.status })),
-        )).src,
-      );
-    if (yield* isNotFound(response)) return Option.none<string>();
+    if (response.status === 200) {
+      const bytes = yield* Effect.tryPromise({
+        try: async () => new Uint8Array(await response.arrayBuffer()),
+        catch: () => new ListingUnavailable({ status: response.status }),
+      });
+      return Option.some(`data:${listing.icon.mimeType};base64,${bytesToBase64(bytes)}`);
+    }
+    if (response.status === 400 || response.status === 404) return Option.none<string>();
     return yield* new ListingUnavailable({ status: response.status });
   }).pipe(Effect.withSpan("site.listing.icon"));
 
-export const listingCanonicalRedirect = (publication: Publication, page: URL) => {
-  const canonicalPath = registryPublicationPath(publication.name);
+export const listingCanonicalRedirect = (listing: ExploreListing, page: URL) => {
+  const canonicalPath = registryPublicationPath(listing.name);
   return page.pathname === canonicalPath
     ? Option.none<string>()
     : Option.some(new URL(`${canonicalPath}${page.search}`, page.origin).href);
@@ -147,14 +142,14 @@ export const listingCanonicalRedirect = (publication: Publication, page: URL) =>
 
 export const listingFallbackUrl = (page: URL) => new URL(page.pathname, page.origin).href;
 
-export const listingPageMeta = (publication: Publication, page: URL) => {
-  const { title, publisher } = listingDisplay(publication);
+export const listingPageMeta = (listing: ExploreListing, page: URL) => {
+  const { title, publisher } = listingDisplay(listing);
   const heading = `${title} by ${publisher} — Executor`;
   return {
     heading,
-    description: publication.description === "" ? `${title} on Executor.` : publication.description,
-    canonical: new URL(registryPublicationPath(publication.name), page.origin).href,
-    image: new URL(listingCardPath(publication), page.origin).href,
+    description: listing.description === "" ? `${title} on Executor.` : listing.description,
+    canonical: new URL(registryPublicationPath(listing.name), page.origin).href,
+    image: new URL(listingCardPath(listing), page.origin).href,
   };
 };
 
@@ -199,8 +194,8 @@ export interface WarmCardTask {
   readonly url: string;
 }
 
-export const serializeListingBootstrap = (publication: Publication) =>
-  JSON.stringify(publication)
+export const serializeListingBootstrap = (listing: ExploreListing) =>
+  JSON.stringify(listing)
     .replaceAll("<", "\\u003c")
     .replaceAll(">", "\\u003e")
     .replaceAll("&", "\\u0026")
@@ -221,7 +216,7 @@ export type ListingPagePlan =
   | {
       readonly kind: "rewrite-meta";
       readonly meta: ReturnType<typeof listingPageMeta>;
-      readonly publication: Publication;
+      readonly listing: ExploreListing;
       readonly warm?: WarmCardTask;
     }
   | { readonly kind: "rewrite-url"; readonly canonical: string };
@@ -236,7 +231,7 @@ export const planListingPage = (
     Effect.catchTag("ListingUnavailable", (error) =>
       Effect.logWarning("Listing page served without its listing's head", {
         status: error.status,
-      }).pipe(Effect.as(Option.none<Publication>())),
+      }).pipe(Effect.as(Option.none<ExploreListing>())),
     ),
     Effect.map((found): ListingPagePlan => {
       if (Option.isNone(found)) {
@@ -244,17 +239,17 @@ export const planListingPage = (
         if (Option.isSome(legacy)) return { kind: "redirect", location: legacy.value };
         return { kind: "rewrite-url", canonical: listingFallbackUrl(input.url) };
       }
-      const publication = found.value;
-      const warmKey = `${publication.name}@${publication.commit}`;
+      const listing = found.value;
+      const warmKey = `${listing.name}@${listing.cid}`;
       const token = input.method === "GET" ? warmTracker.claim(warmKey, now) : Option.none();
       const warm = Option.isSome(token)
         ? {
             key: warmKey,
             token: token.value,
-            url: new URL(listingCardPath(publication), input.url.origin).href,
+            url: new URL(listingCardPath(listing), input.url.origin).href,
           }
         : undefined;
-      const redirect = listingCanonicalRedirect(publication, input.url);
+      const redirect = listingCanonicalRedirect(listing, input.url);
       if (Option.isSome(redirect))
         return {
           kind: "redirect",
@@ -263,8 +258,8 @@ export const planListingPage = (
         };
       return {
         kind: "rewrite-meta",
-        meta: listingPageMeta(publication, input.url),
-        publication,
+        meta: listingPageMeta(listing, input.url),
+        listing,
         ...(warm === undefined ? {} : { warm }),
       };
     }),
@@ -287,7 +282,7 @@ export const dispatchMarketingListing = <RC, RO, RF, RW>(
     readonly rewriteMeta: (
       response: Response,
       meta: ReturnType<typeof listingPageMeta>,
-      publication: Publication,
+      listing: ExploreListing,
     ) => Response;
     readonly rewriteUrl: (response: Response, canonical: string) => Response;
     readonly waitUntil: (effect: Effect.Effect<void>) => Effect.Effect<void, never, RW>;
@@ -354,7 +349,7 @@ export const dispatchMarketingListing = <RC, RO, RF, RW>(
           kind: "response",
           response: HttpServerResponse.fromWeb(
             plan.kind === "rewrite-meta"
-              ? deps.rewriteMeta(HttpServerResponse.toWeb(page), plan.meta, plan.publication)
+              ? deps.rewriteMeta(HttpServerResponse.toWeb(page), plan.meta, plan.listing)
               : deps.rewriteUrl(HttpServerResponse.toWeb(page), plan.canonical),
           ),
         } as const;

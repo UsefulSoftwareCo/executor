@@ -1,54 +1,107 @@
 import {
-  type PackageName,
-  type Publication,
-  type Registry,
+  PackageName,
   packageLabel,
   parseRegistryListingSegments,
-  registryListingLookupNames,
-  remoteRegistry,
+  wireRevision,
+  wireRevisionHeader,
 } from "@executor-js/sdk/core";
-import { Data, Effect, Layer, Option } from "effect";
+import { Data, Effect, Layer, Option, Schema } from "effect";
 import { Atom } from "effect/reactivity";
 
+export const ExploreAsset = Schema.Struct({
+  cid: Schema.String,
+  size: Schema.Int,
+  mimeType: Schema.String,
+  url: Schema.String,
+});
+export type ExploreAsset = typeof ExploreAsset.Type;
+
+export const ExploreAspectRatio = Schema.Struct({
+  width: Schema.Int,
+  height: Schema.Int,
+});
+export type ExploreAspectRatio = typeof ExploreAspectRatio.Type;
+
+export const ExploreScreenshot = Schema.Struct({
+  cid: Schema.String,
+  size: Schema.Int,
+  mimeType: Schema.String,
+  url: Schema.String,
+  alt: Schema.optional(Schema.String),
+  aspectRatio: Schema.optional(ExploreAspectRatio),
+});
+export type ExploreScreenshot = typeof ExploreScreenshot.Type;
+
+export const ExploreListing = Schema.Struct({
+  name: PackageName,
+  handle: Schema.String,
+  did: Schema.String,
+  version: Schema.String,
+  cid: Schema.String,
+  integrity: Schema.String,
+  title: Schema.optional(Schema.String),
+  description: Schema.String,
+  publishedAt: Schema.String,
+  commit: Schema.optional(Schema.String),
+  icon: Schema.optional(ExploreAsset),
+  readme: Schema.optional(ExploreAsset),
+  screenshots: Schema.optional(Schema.Array(ExploreScreenshot)),
+});
+export type ExploreListing = typeof ExploreListing.Type;
+
+export class ExploreReadError extends Data.TaggedError("ExploreReadError")<{
+  readonly reason: "not-found" | "unavailable";
+}> {}
+
 const runtime = Atom.runtime(Layer.empty);
-const registry = () => remoteRegistry(import.meta.env.PUBLIC_EXECUTOR_API_ORIGIN);
-export const publicApps = runtime
-  .atom(Effect.suspend(() => registry().list()))
-  .pipe(Atom.refreshOnWindowFocus);
-export const readPublicApp = (client: Pick<Registry, "list">, name: PackageName) =>
+const apiOrigin = () => import.meta.env.PUBLIC_EXECUTOR_API_ORIGIN.replace(/\/+$/u, "");
+
+const fetchExplore = (name?: PackageName) =>
   Effect.gen(function* () {
-    for (const candidate of registryListingLookupNames(name)) {
-      const listings = yield* client.list(candidate);
-      const found = listings.find((item) => item.name === candidate);
-      if (found !== undefined) return [found] as ReadonlyArray<Publication>;
-    }
-    return [] as ReadonlyArray<Publication>;
+    const query = name === undefined ? "" : `?name=${encodeURIComponent(name)}`;
+    const response = yield* Effect.tryPromise({
+      try: () =>
+        fetch(`${apiOrigin()}/api/registry/explore${query}`, {
+          headers: { [wireRevisionHeader]: String(wireRevision) },
+        }),
+      catch: () => new ExploreReadError({ reason: "unavailable" }),
+    });
+    if (!response.ok) return yield* new ExploreReadError({ reason: "unavailable" });
+    const json = yield* Effect.tryPromise({
+      try: (): Promise<unknown> => response.json(),
+      catch: () => new ExploreReadError({ reason: "unavailable" }),
+    });
+    return yield* Schema.decodeUnknownEffect(Schema.Array(ExploreListing))(json).pipe(
+      Effect.mapError(() => new ExploreReadError({ reason: "unavailable" })),
+    );
   });
+
+const fetchReadme = (url: string) =>
+  Effect.gen(function* () {
+    const response = yield* Effect.tryPromise({
+      try: () => fetch(url),
+      catch: () => new ExploreReadError({ reason: "unavailable" }),
+    });
+    if (response.status === 400 || response.status === 404)
+      return yield* new ExploreReadError({ reason: "not-found" });
+    if (!response.ok) return yield* new ExploreReadError({ reason: "unavailable" });
+    return yield* Effect.tryPromise({
+      try: () => response.text(),
+      catch: () => new ExploreReadError({ reason: "unavailable" }),
+    });
+  });
+
+export const publicApps = runtime
+  .atom(Effect.suspend(() => fetchExplore()))
+  .pipe(Atom.refreshOnWindowFocus);
+
 export const publicApp = Atom.family((name: PackageName) =>
-  runtime
-    .atom(Effect.suspend(() => readPublicApp(registry(), name)))
-    .pipe(Atom.refreshOnWindowFocus),
+  runtime.atom(Effect.suspend(() => fetchExplore(name))).pipe(Atom.refreshOnWindowFocus),
 );
-class SnapshotReference extends Data.Class<{ readonly name: string; readonly commit: string }> {}
-const snapshots = Atom.family((reference: SnapshotReference) =>
-  runtime.atom(Effect.suspend(() => registry().snapshot(reference.name, reference.commit))),
-);
-const icons = Atom.family((reference: SnapshotReference) =>
-  runtime.atom(
-    Effect.suspend(() =>
-      registry()
-        .icon(reference.name, reference.commit)
-        .pipe(
-          Effect.map((icon) => icon.src as string | null),
-          Effect.catch(() => Effect.succeed<string | null>(null)),
-        ),
-    ),
-  ),
-);
-export const publicAppFiles = (name: string, commit: string) =>
-  snapshots(new SnapshotReference({ name, commit }));
-export const publicAppIcon = (name: string, commit: string) =>
-  icons(new SnapshotReference({ name, commit }));
+
+const readmes = Atom.family((url: string) => runtime.atom(Effect.suspend(() => fetchReadme(url))));
+
+export const publicAppReadme = (url: string) => readmes(url);
 
 export function formatLabelTitle(label: string): string {
   return label
@@ -58,50 +111,54 @@ export function formatLabelTitle(label: string): string {
     .join(" ");
 }
 
-export function formatPublicationTitle(publication: Publication): string {
-  const trimmed = publication.title?.trim();
+export function formatPublicationTitle(listing: ExploreListing): string {
+  const trimmed = listing.title?.trim();
   return trimmed !== undefined && trimmed !== ""
     ? trimmed
-    : formatLabelTitle(packageLabel(publication.name));
+    : formatLabelTitle(packageLabel(listing.name));
 }
 
-const isFeaturedPublication = (publication: Publication) => {
-  if (publication.title !== undefined && publication.title.trim() !== "") return true;
-  return publication.description.trim() !== "" && packageLabel(publication.name) !== "executor";
+const isOfficialListing = (listing: ExploreListing) => listing.handle === "executor.sh";
+
+const isFeaturedListing = (listing: ExploreListing) => {
+  if (listing.title !== undefined && listing.title.trim() !== "") return true;
+  return listing.description.trim() !== "" && packageLabel(listing.name) !== "executor";
 };
 
-const publicationRank = (publication: Publication) =>
-  publication.title !== undefined && publication.title.trim() !== ""
+const listingRank = (listing: ExploreListing) =>
+  isOfficialListing(listing)
     ? 0
-    : isFeaturedPublication(publication)
+    : listing.title !== undefined && listing.title.trim() !== ""
       ? 1
-      : 2;
+      : isFeaturedListing(listing)
+        ? 2
+        : 3;
 
 export function rankExplorePublications(
-  publications: ReadonlyArray<Publication>,
+  listings: ReadonlyArray<ExploreListing>,
   query: string,
 ): {
-  readonly featured: ReadonlyArray<Publication>;
-  readonly rest: ReadonlyArray<Publication>;
+  readonly featured: ReadonlyArray<ExploreListing>;
+  readonly rest: ReadonlyArray<ExploreListing>;
 } {
   const needle = query.trim().toLowerCase();
   const filtered =
     needle === ""
-      ? publications
-      : publications.filter((item) =>
+      ? listings
+      : listings.filter((item) =>
           `${formatPublicationTitle(item)} ${item.name} ${item.description}`
             .toLowerCase()
             .includes(needle),
         );
   const sorted = filtered.toSorted((left, right) => {
-    const rankDiff = publicationRank(left) - publicationRank(right);
+    const rankDiff = listingRank(left) - listingRank(right);
     if (rankDiff !== 0) return rankDiff;
     return right.publishedAt.localeCompare(left.publishedAt);
   });
   if (needle !== "") return { featured: sorted, rest: [] };
   return {
-    featured: sorted.filter((item) => publicationRank(item) < 2),
-    rest: sorted.filter((item) => publicationRank(item) >= 2),
+    featured: sorted.filter((item) => listingRank(item) < 3),
+    rest: sorted.filter((item) => listingRank(item) >= 3),
   };
 }
 

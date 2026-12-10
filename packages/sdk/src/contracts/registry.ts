@@ -324,6 +324,13 @@ export interface PublicListingIcons {
   readonly snapshotForMigration: (
     name: PackageName,
   ) => Effect.Effect<PublicListingMigrationItem | null, RegistryError>;
+  /** Read a binary or stored file from an app revision for packing into an ATProto bundle. */
+  readonly readRevisionFile: (input: {
+    readonly owner: OwnerId;
+    readonly app: AppId;
+    readonly commit: typeof SourceCommit.Type;
+    readonly path: string;
+  }) => Effect.Effect<Uint8Array, RegistryError>;
 }
 /**
  * Where this executor's public catalog lives. A remote registry only reads another host's

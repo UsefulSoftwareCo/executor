@@ -18,15 +18,20 @@ import {
   LabelRecord,
   maxIconBytes,
   maxReadmeBytes,
+  maxScreenshotBytes,
+  maxScreenshots,
   PackageRecord,
   readmeMimeType,
   VersionRecord,
+  type AspectRatio,
   type BlobRef,
   type Collection,
   type IconMimeType,
   type Integrity,
   type LabelValue,
+  type ScreenshotMimeType,
   type VersionManifest,
+  type VersionScreenshot,
 } from "../contracts/lexicons.ts";
 import {
   handleVerificationPath,
@@ -42,6 +47,7 @@ import {
   type PublisherIdentityView,
   type ResolvedVersion,
   type ResolveQuery,
+  type ScreenshotView,
 } from "../contracts/registry.ts";
 import type {
   PackageRepository,
@@ -123,6 +129,142 @@ export interface PublishIconInput {
 }
 
 const allowedIconMimeTypeSet: ReadonlySet<string> = new Set(iconMimeTypes);
+
+const screenshotMimeForPath = (path: string): ScreenshotMimeType | undefined => {
+  const lower = path.toLowerCase();
+  if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".webp")) return "image/webp";
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+  return undefined;
+};
+
+const validImageMagic = (bytes: Uint8Array, mimeType: ScreenshotMimeType): boolean => {
+  if (mimeType === "image/png")
+    return (
+      bytes.length >= 24 &&
+      bytes[0] === 0x89 &&
+      bytes[1] === 0x50 &&
+      bytes[2] === 0x4e &&
+      bytes[3] === 0x47
+    );
+  if (mimeType === "image/jpeg") return bytes.length >= 4 && bytes[0] === 0xff && bytes[1] === 0xd8;
+  return (
+    bytes.length >= 16 &&
+    bytes[0] === 0x52 &&
+    bytes[1] === 0x49 &&
+    bytes[2] === 0x46 &&
+    bytes[3] === 0x46 &&
+    bytes[8] === 0x57 &&
+    bytes[9] === 0x45 &&
+    bytes[10] === 0x42 &&
+    bytes[11] === 0x50
+  );
+};
+
+const validDimensions = (width: number, height: number): AspectRatio | undefined =>
+  Number.isInteger(width) &&
+  Number.isInteger(height) &&
+  width >= 1 &&
+  height >= 1 &&
+  width <= 16_384 &&
+  height <= 16_384
+    ? { width, height }
+    : undefined;
+
+const imageDimensions = (
+  bytes: Uint8Array,
+  mimeType: ScreenshotMimeType,
+): AspectRatio | undefined => {
+  if (mimeType === "image/png") {
+    if (bytes.length < 24) return undefined;
+    const view = new DataView(bytes.buffer, bytes.byteOffset, bytes.byteLength);
+    return validDimensions(view.getUint32(16, false), view.getUint32(20, false));
+  }
+  if (mimeType === "image/webp") {
+    if (bytes.length < 30) return undefined;
+    const tag = String.fromCharCode(bytes[12]!, bytes[13]!, bytes[14]!, bytes[15]!);
+    if (tag === "VP8X") {
+      const width = 1 + (bytes[24]! | (bytes[25]! << 8) | (bytes[26]! << 16));
+      const height = 1 + (bytes[27]! | (bytes[28]! << 8) | (bytes[29]! << 16));
+      return validDimensions(width, height);
+    }
+    if (tag === "VP8L" && bytes[20] === 0x2f) {
+      const bits =
+        bytes[21]! | (bytes[22]! << 8) | (bytes[23]! << 16) | ((bytes[24]! & 0xff) << 24);
+      return validDimensions((bits & 0x3fff) + 1, ((bits >>> 14) & 0x3fff) + 1);
+    }
+    if (tag === "VP8 " && bytes[23] === 0x9d && bytes[24] === 0x01 && bytes[25] === 0x2a) {
+      const width = (bytes[26]! | (bytes[27]! << 8)) & 0x3fff;
+      const height = (bytes[28]! | (bytes[29]! << 8)) & 0x3fff;
+      return validDimensions(width, height);
+    }
+    return undefined;
+  }
+  let pos = 2;
+  while (pos + 4 <= bytes.length) {
+    if (bytes[pos] !== 0xff) break;
+    while (pos < bytes.length && bytes[pos] === 0xff) pos += 1;
+    if (pos >= bytes.length) break;
+    const marker = bytes[pos]!;
+    pos += 1;
+    if (marker === 0xd8 || marker === 0xd9 || marker === 0x01 || (marker >= 0xd0 && marker <= 0xd7))
+      continue;
+    if (pos + 2 > bytes.length) break;
+    const size = (bytes[pos]! << 8) | bytes[pos + 1]!;
+    if (size < 2 || pos + size > bytes.length) break;
+    const isSof =
+      (marker >= 0xc0 && marker <= 0xc3) ||
+      (marker >= 0xc5 && marker <= 0xc7) ||
+      (marker >= 0xc9 && marker <= 0xcb) ||
+      (marker >= 0xcd && marker <= 0xcf);
+    if (isSof && pos + 7 <= bytes.length) {
+      const height = (bytes[pos + 3]! << 8) | bytes[pos + 4]!;
+      const width = (bytes[pos + 5]! << 8) | bytes[pos + 6]!;
+      return validDimensions(width, height);
+    }
+    pos += size;
+  }
+  return undefined;
+};
+
+const normalizeScreenshotPath = (raw: string) =>
+  raw
+    .trim()
+    .replace(/^\.\/+/u, "")
+    .replace(/^\/+/u, "");
+
+const declaredScreenshotSpecs = (
+  files: ReadonlyArray<BundleFile>,
+): ReadonlyArray<{ readonly path: string; readonly alt?: string }> | undefined => {
+  const manifestFile = files.find((file) => file.path === "package.json");
+  if (manifestFile === undefined) return undefined;
+  try {
+    const parsed: unknown = JSON.parse(new TextDecoder().decode(manifestFile.bytes));
+    if (typeof parsed !== "object" || parsed === null || !("executor" in parsed)) return undefined;
+    const executor = (parsed as Record<string, unknown>).executor;
+    if (typeof executor !== "object" || executor === null || !("screenshots" in executor))
+      return undefined;
+    const raw = (executor as Record<string, unknown>).screenshots;
+    if (!Array.isArray(raw)) return undefined;
+    const specs: Array<{ readonly path: string; readonly alt?: string }> = [];
+    for (const item of raw) {
+      if (typeof item === "string") {
+        const path = normalizeScreenshotPath(item);
+        if (path !== "") specs.push({ path });
+      } else if (typeof item === "object" && item !== null && "path" in item) {
+        const rec = item as Record<string, unknown>;
+        if (typeof rec.path !== "string") continue;
+        const path = normalizeScreenshotPath(rec.path);
+        const alt = typeof rec.alt === "string" ? rec.alt.trim().slice(0, 500) : undefined;
+        if (path !== "") specs.push(alt !== undefined && alt !== "" ? { path, alt } : { path });
+      }
+      if (specs.length >= maxScreenshots) break;
+    }
+    return specs;
+  } catch {
+    return undefined;
+  }
+};
 
 export const decodeDataUriIcon = (src: string): PublishIconInput | undefined => {
   const match = /^data:([^;,]+)(?:;charset=[^;,]+)?(;base64)?,(.*)$/su.exec(src);
@@ -649,6 +791,19 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
       };
       const iconView = assetView(version.icon);
       const readmeView = assetView(version.readme);
+      const screenshotViews = (version.screenshots ?? []).flatMap(
+        (item: VersionScreenshot): ReadonlyArray<ScreenshotView> => {
+          const view = assetView(item.image);
+          if (view === undefined) return [];
+          return [
+            {
+              ...view,
+              ...(item.alt === undefined ? {} : { alt: item.alt }),
+              ...(item.aspectRatio === undefined ? {} : { aspectRatio: item.aspectRatio }),
+            },
+          ];
+        },
+      );
       const resolved: ResolvedVersion = {
         name: query.name,
         handle,
@@ -665,6 +820,7 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
         },
         ...(iconView === undefined ? {} : { icon: iconView }),
         ...(readmeView === undefined ? {} : { readme: readmeView }),
+        ...(screenshotViews.length === 0 ? {} : { screenshots: screenshotViews }),
         manifest: version.manifest,
         visibility: chosen.row.visibility,
         publishedAt: version.createdAt,
@@ -867,6 +1023,49 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
         const cid = yield* cidFor("raw", entry.bytes);
         return { bytes: entry.bytes, mimeType: readmeMimeType, cid };
       });
+      const screenshotAssets = yield* Effect.gen(function* () {
+        const declared = declaredScreenshotSpecs(input.files);
+        const candidates =
+          declared ??
+          input.files
+            .filter((file) =>
+              /^(?:ui\/public\/)?screenshots\/[^/]+\.(?:png|webp|jpe?g)$/iu.test(file.path),
+            )
+            .toSorted((left, right) =>
+              left.path < right.path ? -1 : left.path > right.path ? 1 : 0,
+            )
+            .slice(0, maxScreenshots)
+            .map((file) => ({ path: file.path, alt: undefined as string | undefined }));
+        const results: Array<{
+          readonly bytes: Uint8Array;
+          readonly mimeType: ScreenshotMimeType;
+          readonly cid: Cid;
+          readonly alt?: string;
+          readonly aspectRatio?: AspectRatio;
+        }> = [];
+        for (const spec of candidates) {
+          const entry = input.files.find((file) => file.path === spec.path);
+          if (
+            entry === undefined ||
+            entry.bytes.length === 0 ||
+            entry.bytes.length > maxScreenshotBytes
+          )
+            continue;
+          const mimeType = screenshotMimeForPath(entry.path);
+          if (mimeType === undefined || !validImageMagic(entry.bytes, mimeType)) continue;
+          const cid = yield* cidFor("raw", entry.bytes);
+          const aspectRatio = imageDimensions(entry.bytes, mimeType);
+          results.push({
+            bytes: entry.bytes,
+            mimeType,
+            cid,
+            ...(spec.alt === undefined ? {} : { alt: spec.alt }),
+            ...(aspectRatio === undefined ? {} : { aspectRatio }),
+          });
+          if (results.length >= maxScreenshots) break;
+        }
+        return results;
+      });
       const identity = yield* writeWhileOwnerExists(
         input.owner,
         Effect.gen(function* () {
@@ -941,6 +1140,16 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
                   owner: input.owner,
                 });
               }
+              for (const shot of screenshotAssets) {
+                yield* repository.putBlob({
+                  did: identity.did,
+                  cid: shot.cid.toString(),
+                  bytes: shot.bytes,
+                  mimeType: shot.mimeType,
+                  visibility: input.visibility,
+                  owner: input.owner,
+                });
+              }
               const written = yield* put({
                 did: identity.did,
                 collection: collections.version,
@@ -983,6 +1192,22 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
                           mimeType: readmeAsset.mimeType,
                           size: readmeAsset.bytes.length,
                         },
+                      }),
+                  ...(screenshotAssets.length === 0
+                    ? {}
+                    : {
+                        screenshots: screenshotAssets.map((shot) => ({
+                          image: {
+                            $type: "blob" as const,
+                            ref: { $link: shot.cid.toString() },
+                            mimeType: shot.mimeType,
+                            size: shot.bytes.length,
+                          },
+                          ...(shot.alt === undefined ? {} : { alt: shot.alt }),
+                          ...(shot.aspectRatio === undefined
+                            ? {}
+                            : { aspectRatio: shot.aspectRatio }),
+                        })),
                       }),
                   integrity: bundle.integrity,
                   ...(input.commit === undefined ? {} : { source: { commit: input.commit } }),
@@ -1259,6 +1484,19 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
         };
         const icon = blobViewOf(latest.record.icon);
         const readme = blobViewOf(latest.record.readme);
+        const screenshots = (latest.record.screenshots ?? []).flatMap(
+          (item: VersionScreenshot): ReadonlyArray<ScreenshotView> => {
+            const view = blobViewOf(item.image);
+            if (view === undefined) return [];
+            return [
+              {
+                ...view,
+                ...(item.alt === undefined ? {} : { alt: item.alt }),
+                ...(item.aspectRatio === undefined ? {} : { aspectRatio: item.aspectRatio }),
+              },
+            ];
+          },
+        );
         const title = latest.record.manifest.executor?.title;
         items.push({
           name: fullName,
@@ -1273,6 +1511,7 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
           ...(latest.record.source === undefined ? {} : { commit: latest.record.source.commit }),
           ...(icon === undefined ? {} : { icon }),
           ...(readme === undefined ? {} : { readme }),
+          ...(screenshots.length === 0 ? {} : { screenshots }),
         });
       }
       return items.sort((left, right) =>

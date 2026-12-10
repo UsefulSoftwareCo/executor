@@ -5704,6 +5704,11 @@
 @executor-js/sdk  PublicListingIcons.missing: Effect<ReadonlyArray<{1}>, RegistryError, never>
 @executor-js/sdk  PublicListingIcons.missing{1}.name: string
 @executor-js/sdk  PublicListingIcons.missing{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  PublicListingIcons.readRevisionFile: (input: {1}) => Effect<Uint8Array<ArrayBufferLike>, RegistryError, never>
+@executor-js/sdk  PublicListingIcons.readRevisionFile{1}.app: string & Brand<"app">
+@executor-js/sdk  PublicListingIcons.readRevisionFile{1}.commit: string
+@executor-js/sdk  PublicListingIcons.readRevisionFile{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  PublicListingIcons.readRevisionFile{1}.path: string
 @executor-js/sdk  PublicListingIcons.record: (name: string, apply: boolean) => Effect<"changed" | "no_icon" | "recorded" | "unchanged" | "would_record", RegistryError, never>
 @executor-js/sdk  PublicListingIcons.resolveForApp: (input: {1}) => Effect<PublicationIcon | undefined, RegistryError, never>
 @executor-js/sdk  PublicListingIcons.resolveForApp{1}.app: string & Brand<"app">
