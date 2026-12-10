@@ -5,7 +5,7 @@ const version = (
   JSON.parse(readFileSync("packages/apps-next/package.json", "utf8")) as { version: string }
 ).version;
 const pin = /["']?apps["']?\s*:\s*["'](2\.\d+\.\d+-next\.\d+)["']/gu;
-const files = execFileSync("git", ["ls-files", "e2e", "packages/apps-next"], { encoding: "utf8" })
+const files = execFileSync("git", ["ls-files", "packages/apps-next"], { encoding: "utf8" })
   .split("\n")
   .filter((file) => /\.(ts|tsx|json)$/u.test(file) && file !== "packages/apps-next/package.json");
 
