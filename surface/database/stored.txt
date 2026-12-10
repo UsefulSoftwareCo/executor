@@ -67,14 +67,6 @@ executor_profile_app_copies.webhook_config  json in cloud:cloud, local:executor,
 executor_profile_app_copies.webhook_config  json: no decoding schema found on its read path
 executor_providers.definition  json in cloud:cloud, local:executor, self-host:hosted
 executor_providers.definition  json: decoded as Provider (the whole row)
-executor_public_apps.publication  in no host's database
-executor_public_apps.publication  json: no decoding schema found on its read path
-executor_public_apps.source  in no host's database
-executor_public_apps.source  json: no decoding schema found on its read path
-executor_public_listings.release  json in cloud:cloud
-executor_public_listings.release  json: decoded as Listing (the whole row)
-executor_public_listings.source  json in cloud:cloud
-executor_public_listings.source  json: decoded as Listing (the whole row)
 executor_schedules.timing  json in cloud:cloud, local:executor, self-host:hosted
 executor_schedules.timing  json: decoded as ScheduleSettings (the whole row)
 executor_schedules.timing  json: decoded as ScheduleTiming
@@ -405,14 +397,6 @@ record  InvocationSlots  value: $Record<String, Union<readonly [typeof Invocatio
 record  LegacyEncoded  declared in packages/utils/src/legacy-keys.ts
 record  LegacyEncoded  type: Omit<S["Encoded"], keyof M> & {} & {}
 record  LegacyEncoded type parameters: <S extends Struct<Fields>, M extends Mapping<S>>
-record  Listing  const, type
-record  Listing  type: (typeof Listing)["Type"]
-record  Listing  value: Struct<{1}>
-record  Listing  value{1}.app: brand<String, "app">
-record  Listing  value{1}.label: NonEmptyString
-record  Listing  value{1}.owner: brand<NonEmptyString, "OwnerId">
-record  Listing  value{1}.release: typeof Release
-record  Listing  value{1}.source: typeof SourceRevision
 record  ManualWebhookDescriptor  declared in packages/apps/src/contracts/webhook-protocol.ts
 record  ManualWebhookDescriptor  value: Struct<{1}>
 record  ManualWebhookDescriptor  value{1}.instructions: NonEmptyString
@@ -616,17 +600,6 @@ record  ProviderDefinition  value: Struct<{1}>
 record  ProviderDefinition  value{1}.auth: $Record<NonEmptyString, typeof DeclaredAuthMethod>
 record  ProviderDefinition  value{1}.hosts: optionalKey<$Array<Union<readonly [String, String]>>>
 record  ProviderDefinition  value{1}.name: NonEmptyString
-record  PublicationIcon  declared in packages/sdk/src/contracts/registry.ts
-record  PublicationIcon  type: (typeof PublicationIcon)["Type"]
-record  PublicationIcon  value: Struct<{1}>
-record  PublicationIcon  value{1}.src: String
-record  Release  declared in packages/app-registry/src/implementation/storage.ts
-record  Release  value: Struct<{1}>
-record  Release  value{1}.commit: String
-record  Release  value{1}.description: String
-record  Release  value{1}.icon: optional<typeof PublicationIcon>
-record  Release  value{1}.publishedAt: String
-record  Release  value{1}.title: optional<String>
 record  RetainedVersion  const, type
 record  RetainedVersion  type: (typeof RetainedVersion)["Type"]
 record  RetainedVersion  value: Struct<{1}>
@@ -663,11 +636,6 @@ record  ScheduleTiming  value{1}.kind: Literal<"interval">
 record  ScheduleTiming  value{1}.milliseconds: Int
 record  ScheduleTiming  value{2}.calendar: typeof CalendarSchedule
 record  ScheduleTiming  value{2}.kind: Literal<"cron">
-record  SourceRevision  declared in packages/sdk/src/contracts/source.ts
-record  SourceRevision  type: (typeof SourceRevision)["Type"]
-record  SourceRevision  value: Struct<{1}>
-record  SourceRevision  value{1}.code: brand<String, "code">
-record  SourceRevision  value{1}.commit: String
 record  StoredAccount  const, type
 record  StoredAccount  type: (typeof StoredAccount)["Type"]
 record  StoredAccount  value: Struct<{1}>

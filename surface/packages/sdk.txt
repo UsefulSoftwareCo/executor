@@ -5953,7 +5953,10 @@
 @executor-js/sdk  RegistryOptions  type: Registry | {1}
 @executor-js/sdk  RegistryOptions  type{1}.storage: RegistryStorage
 @executor-js/sdk  RegistryStorage  interface
+@executor-js/sdk  RegistryStorage.allowsScope?: (owner: string & Brand<"OwnerId">, scope: string) => Effect<boolean, RegistryError, never> | undefined
+@executor-js/sdk  RegistryStorage.file?: (name: string, commit: string, path: string) => Effect<Uint8Array<ArrayBufferLike>, RegistryError, never> | undefined
 @executor-js/sdk  RegistryStorage.get: (name: string) => Effect<StoredPublication, RegistryError, never>
+@executor-js/sdk  RegistryStorage.icon?: (name: string, commit: string) => Effect<PublicationIcon, RegistryError, never> | undefined
 @executor-js/sdk  RegistryStorage.list: (name?: string | undefined) => Effect<ReadonlyArray<Publication>, RegistryError, never>
 @executor-js/sdk  RegistryStorage.owned: (owner: string & Brand<"OwnerId">) => Effect<ReadonlyArray<Publication>, RegistryError, never>
 @executor-js/sdk  RegistryStorage.publish: (input: StoredPublication) => Effect<Publication, RegistryError, never>
@@ -5962,6 +5965,7 @@
 @executor-js/sdk  RegistryStorage.recordIcon{1}.icon: PublicationIcon
 @executor-js/sdk  RegistryStorage.recordIcon{1}.name: string
 @executor-js/sdk  RegistryStorage.recordIcon{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  RegistryStorage.snapshot?: (name: string, commit: string) => Effect<PublicationSnapshot, RegistryError, never> | undefined
 @executor-js/sdk  RegistryStorage.unpublish: (owner: string & Brand<"OwnerId">, name: string) => Effect<void, RegistryError, never>
 @executor-js/sdk  RelationBuilder  declared in packages/fumadb-effect/src/contracts/schema/relation.ts, not exported
 @executor-js/sdk  RelationBuilder type parameters: <Tables extends Record<string, AnyTable> = Record<string, AnyTable>, K extends number | string | symbol = keyof Tables>

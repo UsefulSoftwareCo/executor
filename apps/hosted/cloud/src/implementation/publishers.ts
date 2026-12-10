@@ -1,4 +1,3 @@
-import type { Publishers } from "@executor-js/app-registry";
 import {
   OrganizationId,
   organizationOwner,
@@ -8,6 +7,14 @@ import {
 import { OwnerId, RegistryError } from "@executor-js/sdk/core";
 import { Effect, Schema } from "effect";
 import { SqlClient } from "effect/sql";
+
+export interface Publishers {
+  readonly owner: (scope: string) => Effect.Effect<OwnerId | null, RegistryError>;
+  readonly hold: (scope: string) => Effect.Effect<OwnerId | null, RegistryError>;
+  readonly scopes: (
+    owners: ReadonlyArray<OwnerId>,
+  ) => Effect.Effect<ReadonlyMap<OwnerId, string>, RegistryError>;
+}
 
 const Organization = Schema.Struct({ id: OrganizationId, slug: Schema.String });
 const ownerPrefix = "organization:";

@@ -1560,12 +1560,25 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
       };
     });
 
+  const packageOwner = (name: PackageName) =>
+    Effect.gen(function* () {
+      const handle = packageScope(name);
+      const did = yield* resolveHandle(handle);
+      if (did === null || !isLocalDid(did)) return null;
+      const live = yield* livePublisher(did);
+      if (live === null) return null;
+      const row = yield* repository.getRecord(did, collections.package, packageLabel(name));
+      if (row === null) return null;
+      return { owner: live.identity.owner, app: row.app };
+    });
+
   return {
     origin,
     did: serviceDid,
     publish,
     label,
     packageApp,
+    packageOwner,
     resolve,
     packageView,
     explore,

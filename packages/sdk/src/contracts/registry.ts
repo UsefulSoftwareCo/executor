@@ -268,6 +268,18 @@ export interface RegistryStorage {
     readonly commit: string;
     readonly icon: PublicationIcon;
   }) => Effect.Effect<"recorded" | "changed", RegistryError>;
+  /** Optional direct snapshot/file/icon/scope overrides when storage is backed by ATProto. */
+  readonly snapshot?: (
+    name: string,
+    commit: string,
+  ) => Effect.Effect<PublicationSnapshot, RegistryError>;
+  readonly file?: (
+    name: string,
+    commit: string,
+    path: string,
+  ) => Effect.Effect<Uint8Array, RegistryError>;
+  readonly icon?: (name: string, commit: string) => Effect.Effect<PublicationIcon, RegistryError>;
+  readonly allowsScope?: (owner: OwnerId, scope: string) => Effect.Effect<boolean, RegistryError>;
 }
 /**
  * Host-only, for data step `14_public_listing_icons`: listings published without the icon their

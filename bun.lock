@@ -74,7 +74,6 @@
         "@executor-js/app-cache": "workspace:*",
         "@executor-js/app-data": "workspace:*",
         "@executor-js/app-management": "workspace:*",
-        "@executor-js/app-registry": "workspace:*",
         "@executor-js/app-source": "workspace:*",
         "@executor-js/app-templates": "workspace:*",
         "@executor-js/apps-host": "workspace:*",

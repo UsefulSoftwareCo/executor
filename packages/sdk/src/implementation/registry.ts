@@ -116,24 +116,33 @@ const storedRegistry = (
     origin,
     list: storage.list,
     snapshot: (name, commit) =>
-      Effect.gen(function* () {
-        const row = yield* selected(name, commit);
-        const files = yield* sources
-          .read(row.source)
-          .pipe(Effect.mapError(() => new RegistryError({ reason: "storage" })));
-        return PublicationSnapshot.make({ publication: row.publication, files });
-      }),
+      storage.snapshot !== undefined
+        ? storage.snapshot(name, commit)
+        : Effect.gen(function* () {
+            const row = yield* selected(name, commit);
+            const files = yield* sources
+              .read(row.source)
+              .pipe(Effect.mapError(() => new RegistryError({ reason: "storage" })));
+            return PublicationSnapshot.make({ publication: row.publication, files });
+          }),
     file: (name, commit, path) =>
-      selected(name, commit).pipe(Effect.flatMap((row) => read(row.source)(path))),
-    files: (name, commit) => selected(name, commit).pipe(Effect.map((row) => read(row.source))),
+      storage.file !== undefined
+        ? storage.file(name, commit, path)
+        : selected(name, commit).pipe(Effect.flatMap((row) => read(row.source)(path))),
+    files: (name, commit) =>
+      storage.file !== undefined
+        ? Effect.succeed((path: string) => storage.file!(name, commit, path))
+        : selected(name, commit).pipe(Effect.map((row) => read(row.source))),
     icon: (name, commit) =>
-      selected(name, commit).pipe(
-        Effect.flatMap((row) =>
-          row.icon === undefined
-            ? Effect.fail(new RegistryError({ reason: "not-found" }))
-            : Effect.succeed(row.icon),
-        ),
-      ),
+      storage.icon !== undefined
+        ? storage.icon(name, commit)
+        : selected(name, commit).pipe(
+            Effect.flatMap((row) =>
+              row.icon === undefined
+                ? Effect.fail(new RegistryError({ reason: "not-found" }))
+                : Effect.succeed(row.icon),
+            ),
+          ),
   };
 };
 
@@ -224,8 +233,14 @@ export const makeRegistry = (
   }) =>
     Effect.gen(function* () {
       const manifest = yield* publicationSource(input.files, PublishingManifest);
-      if (packageScope(manifest.name) !== input.namespace)
-        return yield* new PublicationIssue({ reason: "forbidden-scope", name: manifest.name });
+      const scope = packageScope(manifest.name);
+      if (scope !== input.namespace) {
+        const allowed =
+          storage.allowsScope !== undefined &&
+          (yield* storage.allowsScope(input.owner, scope).pipe(Effect.orElseSucceed(() => false)));
+        if (!allowed)
+          return yield* new PublicationIssue({ reason: "forbidden-scope", name: manifest.name });
+      }
       const existing = yield* listing(manifest.name);
       if (Option.isSome(existing) && existing.value.app !== input.app)
         return yield* new PublicationIssue({ reason: "name-taken", name: manifest.name });

@@ -556,23 +556,6 @@ cloud public.executor_providers  constraint executor_providers_id_not_null: NOT 
 cloud public.executor_providers  constraint executor_providers_pkey: PRIMARY KEY (id)
 cloud public.executor_providers  index executor_providers_pkey: CREATE UNIQUE INDEX executor_providers_pkey ON public.executor_providers USING btree (id)
 cloud public.executor_providers  table
-cloud public.executor_public_listings  column app: character varying(255) not null
-cloud public.executor_public_listings  column id: character varying(255) not null
-cloud public.executor_public_listings  column label: character varying(63) not null
-cloud public.executor_public_listings  column owner: character varying(255) not null
-cloud public.executor_public_listings  column release: json not null
-cloud public.executor_public_listings  column source: json not null
-cloud public.executor_public_listings  constraint executor_public_listings_app_not_null: NOT NULL app
-cloud public.executor_public_listings  constraint executor_public_listings_id_not_null: NOT NULL id
-cloud public.executor_public_listings  constraint executor_public_listings_label_not_null: NOT NULL label
-cloud public.executor_public_listings  constraint executor_public_listings_owner_label: UNIQUE (owner, label)
-cloud public.executor_public_listings  constraint executor_public_listings_owner_not_null: NOT NULL owner
-cloud public.executor_public_listings  constraint executor_public_listings_pkey: PRIMARY KEY (id)
-cloud public.executor_public_listings  constraint executor_public_listings_release_not_null: NOT NULL release
-cloud public.executor_public_listings  constraint executor_public_listings_source_not_null: NOT NULL source
-cloud public.executor_public_listings  index executor_public_listings_owner_label: CREATE UNIQUE INDEX executor_public_listings_owner_label ON public.executor_public_listings USING btree (owner, label)
-cloud public.executor_public_listings  index executor_public_listings_pkey: CREATE UNIQUE INDEX executor_public_listings_pkey ON public.executor_public_listings USING btree (id)
-cloud public.executor_public_listings  table
 cloud public.executor_scheduled_runs  column answer: character varying(32)
 cloud public.executor_scheduled_runs  column app: character varying(255) not null
 cloud public.executor_scheduled_runs  column expires_at: timestamp without time zone
@@ -1464,13 +1447,6 @@ cloud public.private_cloud_migrations  constraint private_cloud_migrations_name_
 cloud public.private_cloud_migrations  constraint private_cloud_migrations_pkey: PRIMARY KEY (migration_id)
 cloud public.private_cloud_migrations  index private_cloud_migrations_pkey: CREATE UNIQUE INDEX private_cloud_migrations_pkey ON public.private_cloud_migrations USING btree (migration_id)
 cloud public.private_cloud_migrations  table
-cloud public.private_executor_public_apps_settings  column key: character varying(255) not null
-cloud public.private_executor_public_apps_settings  column value: text not null
-cloud public.private_executor_public_apps_settings  constraint private_executor_public_apps_settings_key_not_null: NOT NULL key
-cloud public.private_executor_public_apps_settings  constraint private_executor_public_apps_settings_pkey: PRIMARY KEY (key)
-cloud public.private_executor_public_apps_settings  constraint private_executor_public_apps_settings_value_not_null: NOT NULL value
-cloud public.private_executor_public_apps_settings  index private_executor_public_apps_settings_pkey: CREATE UNIQUE INDEX private_executor_public_apps_settings_pkey ON public.private_executor_public_apps_settings USING btree (key)
-cloud public.private_executor_public_apps_settings  table
 cloud public.private_executor_settings  column key: character varying(255) not null
 cloud public.private_executor_settings  column value: text not null
 cloud public.private_executor_settings  constraint private_executor_settings_key_not_null: NOT NULL key

@@ -1,10 +1,8 @@
-import { makeRegistryStorage } from "@executor-js/app-registry";
 import { migratePackageBlobMimeType, migratePackageRepository } from "@executor-js/app-atproto/sql";
 import {
   appsHostTablesAllowed,
   refuseAppsPlatformOffWithApps,
 } from "../infrastructure/apps-platform-setting.ts";
-import { organizationPublishers } from "./publishers.ts";
 import { PgClient, PgTypes } from "@effect/sql-pg";
 import {
   migrateHostedDatabase,
@@ -213,8 +211,6 @@ export const migrateSetupSkipAssignments = Effect.gen(function* () {
 }).pipe(Effect.mapError(migrationFailed("product")));
 
 export const cloudMigrations = Effect.gen(function* () {
-  const registry = yield* makeRegistryStorage(yield* organizationPublishers);
-  yield* registry.migrate.pipe(Effect.mapError(migrationFailed("product")));
   yield* migrateProductSteps("private_cloud_migrations", {
     "1_baseline": migrateOnboarding.pipe(Effect.andThen(migrateWelcomeEmails)),
     "2_billing_seats": migrateBillingSeats,

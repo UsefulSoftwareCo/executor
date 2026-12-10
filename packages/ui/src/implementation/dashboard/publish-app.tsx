@@ -335,12 +335,8 @@ function PublishAction<E>({
                 Publish {app.name}
               </DialogTitle>
               <DialogDescription className="mt-2 leading-6">
-                Anyone can find it in Add app and make their own copy.
+                Anyone can find it on Explore and make their own copy.
               </DialogDescription>
-              <p className="mt-2 text-xs leading-5 text-muted-foreground">
-                For now, apps can only be published under executor.community. Claiming your own
-                domain is coming soon.
-              </p>
             </div>
             <QueryView
               query={atoms.source(app.id)}

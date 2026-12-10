@@ -40,6 +40,7 @@ import { CloudMemberDeparted } from "./cloud-member-departure.ts";
 import { CloudOverdueAccountEvents } from "./cloud-account-events-sweep.ts";
 import { withCloudAppsHost, type CloudAppsHostBindings } from "./cloud-apps-host.ts";
 import { CloudExecutorAccounts } from "./cloud-executor-accounts.ts";
+import type { CloudRegistryFactory } from "./executor.ts";
 import { cloudProductServices as todaysProductServices } from "./product-services.today.ts";
 import type { AppSources } from "./source.ts";
 import { cloudHosts } from "./stage.ts";
@@ -126,10 +127,11 @@ export const cloudProductServices = Effect.fn(function* (
   databases: Cloudflare.DurableObject<AppDataSupervisor>,
   sources: AppSources,
   markdown: MarkdownReader,
+  registry?: CloudRegistryFactory,
 ) {
   const environment = yield* Cloudflare.WorkerEnvironment;
   if (!globalThis.__ALCHEMY_RUNTIME__ || environment.APPS_HOST === undefined)
-    return yield* todaysProductServices(databases, sources, markdown);
+    return yield* todaysProductServices(databases, sources, markdown, registry);
   const bindings = yield* appsHostBindings;
   const base = yield* cloudAppUiBase.pipe(Effect.orDie);
   const hosts = yield* cloudHosts.pipe(Effect.orDie);
@@ -143,7 +145,7 @@ export const cloudProductServices = Effect.fn(function* (
     recheckAfterForTestMs: recheckAfterForTest(environment.RECHECK_AFTER_FOR_TEST_MS),
     owners: namedOwners(yield* NamedOrganizationsList),
   });
-  const today = yield* todaysProductServices(databases, sources, markdown).pipe(
+  const today = yield* todaysProductServices(databases, sources, markdown, registry).pipe(
     Effect.provideService(CloudExecutorAccounts, accountsFor),
   );
   const wrapped = yield* makeExecutionMemo(

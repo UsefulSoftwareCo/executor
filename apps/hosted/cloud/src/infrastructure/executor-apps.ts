@@ -2,7 +2,6 @@ import { appsPlatformRole, namedEventOwners } from "./organization-route.ts";
 import { newFormatDeclared } from "@executor-js/apps-host/portable";
 import { urlPolicyConfig, type HostEgress } from "@executor-js/utils/url-policy";
 import { Digest, SecureRandom } from "effect/crypto";
-import { makeRegistryStorage } from "@executor-js/app-registry";
 import {
   firstPartyOAuthClients,
   hostedApi,
@@ -17,18 +16,19 @@ import {
   createExecutor,
   declarationConfig,
   httpEventSender,
+  remoteRegistry,
   StorageError,
   makeExecutorStorage,
   type MarkdownReader,
+  type RegistryOptions,
 } from "@executor-js/sdk/core";
 import { hostedEventAuthority } from "@executor-js/hosted-server/events";
 import { SqlClient } from "effect/sql";
 import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo";
 import * as Cloudflare from "alchemy/Cloudflare";
-import { Context, Effect, FiberSet, Option } from "effect";
+import { Context, Effect, FiberSet, Option, type Redacted } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 import { cachedVersionSources } from "../implementation/version-source-cache.ts";
-import { organizationPublishers } from "../implementation/publishers.ts";
 import type { AppSources } from "./source.ts";
 import { isolateDeclarations } from "./isolate-memory.ts";
 import { CloudExecutorAccounts } from "./cloud-executor-accounts.ts";
@@ -72,10 +72,19 @@ const cloudFirstPartyOAuthClients = Effect.gen(function* () {
   return clients;
 });
 
+export type CloudRegistryFactory = (input: {
+  readonly services: Context.Context<SqlClient.SqlClient>;
+  readonly git: ReturnType<AppSources>;
+  readonly origin: string;
+  readonly secret: Redacted.Redacted<string>;
+  readonly egress: HostEgress;
+}) => Effect.Effect<RegistryOptions, unknown>;
+
 export const cloudExecutor = Effect.fn(function* (
   databases: Cloudflare.DurableObject<AppDataSupervisor>,
   appSources: AppSources,
   markdown: MarkdownReader,
+  registryFactory?: CloudRegistryFactory,
 ) {
   const secrets = yield* cloudSecrets.pipe(Effect.orDie);
   const newFormatAccountsFor = yield* CloudExecutorAccounts;
@@ -173,12 +182,23 @@ export const cloudExecutor = Effect.fn(function* (
       const detached = (work: Effect.Effect<void>) => {
         Effect.runForkWith(execution)(background(work));
       };
+      const git = appSources(background);
+      const registry =
+        registryFactory === undefined
+          ? remoteRegistry(apiOrigin ?? origin)
+          : yield* registryFactory({
+              services,
+              git,
+              origin: apiOrigin ?? origin,
+              secret: key,
+              egress,
+            });
       const executor = yield* createExecutor({
         database: storage,
         credentials: yield* isolateCredentials(key),
         origin,
         webhookOrigin,
-        git: appSources(background),
+        git,
         markdown,
         blobs: yield* cachedVersionSources(origin, blobs),
         runtime: yield* Effect.flatMap(ownTelemetryScope, (own) =>
@@ -190,11 +210,7 @@ export const cloudExecutor = Effect.fn(function* (
           ),
         ),
         workflows,
-        registry: {
-          storage: yield* Effect.flatMap(organizationPublishers, makeRegistryStorage).pipe(
-            Effect.provideContext(services),
-          ),
-        },
+        registry,
         hooks:
           newFormatAccountsFor === undefined
             ? lifecycle.hooks
