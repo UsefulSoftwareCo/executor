@@ -1016,6 +1016,18 @@ export const invariants = {
       "A product runs only the storage history it ships, which is valid; a history with a wrong index-only version can only be built in a test.",
     imports: ["../src/implementation/storage-migrations.ts", "fumadb-effect/schema"],
   },
+  "storage-has-no-app-records-or-profile-triggers": {
+    file: "packages/sdk/test/storage-versions.test.ts",
+    rule: "Storage migrated to the latest version, whether created fresh or upgraded through the real history from any shipped version, has no executor_app_records table, no profile insert trigger on workflow runs, webhooks or schedules, and none of the functions those triggers called; a history that reached 4.0.13 had all three triggers and functions before the upgrade.",
+    whyNoSurface:
+      "Nothing reads executor_app_records and the triggers act only on an installation no code writes any more, so a database that kept them behaves the same on every surface; only the database's own catalog shows them.",
+    imports: [
+      "../src/implementation/storage-migrations.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+      "fumadb-effect/sql",
+    ],
+  },
   "destination-never-a-private-address": {
     file: "packages/utils/test/url-policy.test.ts",
     rule: "The destination check admits no spelling of a private, loopback, link-local, shared, benchmarking, multicast or reserved address (dotted, integer, hex, octal, short, IPv4-mapped, IPv4-compatible, NAT64, 6to4 or native IPv6) when loopback is disallowed, and nothing but loopback when only loopback is allowed.",

@@ -81,21 +81,6 @@ executor public.executor_accounts  constraint executor_accounts_provider_not_nul
 executor public.executor_accounts  index executor_accounts_owner_id: CREATE INDEX executor_accounts_owner_id ON public.executor_accounts USING btree (owner, id)
 executor public.executor_accounts  index executor_accounts_pkey: CREATE UNIQUE INDEX executor_accounts_pkey ON public.executor_accounts USING btree (id)
 executor public.executor_accounts  table
-executor public.executor_app_records  column app: character varying(255) not null
-executor public.executor_app_records  column id: character varying(255) not null
-executor public.executor_app_records  column record_key: character varying(255) not null
-executor public.executor_app_records  column table_name: character varying(255) not null
-executor public.executor_app_records  column value: json not null
-executor public.executor_app_records  constraint executor_app_records_app_not_null: NOT NULL app
-executor public.executor_app_records  constraint executor_app_records_app_table_key: UNIQUE (app, table_name, record_key)
-executor public.executor_app_records  constraint executor_app_records_id_not_null: NOT NULL id
-executor public.executor_app_records  constraint executor_app_records_pkey: PRIMARY KEY (id)
-executor public.executor_app_records  constraint executor_app_records_record_key_not_null: NOT NULL record_key
-executor public.executor_app_records  constraint executor_app_records_table_name_not_null: NOT NULL table_name
-executor public.executor_app_records  constraint executor_app_records_value_not_null: NOT NULL value
-executor public.executor_app_records  index executor_app_records_app_table_key: CREATE UNIQUE INDEX executor_app_records_app_table_key ON public.executor_app_records USING btree (app, table_name, record_key)
-executor public.executor_app_records  index executor_app_records_pkey: CREATE UNIQUE INDEX executor_app_records_pkey ON public.executor_app_records USING btree (id)
-executor public.executor_app_records  table
 executor public.executor_apps  column activated_sequence: integer not null default 0
 executor public.executor_apps  column active_deployment: character varying(255)
 executor public.executor_apps  column code: character varying(255) not null

@@ -15,6 +15,7 @@ import {
   version4014Tables,
   version4015Tables,
   version4017Tables,
+  version4018Tables,
   eventSelectionIndexes,
   appScheduleIndex,
   scopedRunKeyIndex,
@@ -334,6 +335,16 @@ const version4013Conversion = [
   ...actorIndexes,
 ] as const;
 
+const version4018Conversion = [
+  "DROP TRIGGER IF EXISTS executor_workflow_runs_profile_actor ON executor_workflow_runs",
+  "DROP TRIGGER IF EXISTS executor_webhooks_profile_actor ON executor_webhooks",
+  "DROP TRIGGER IF EXISTS executor_schedules_profile_actor ON executor_schedules",
+  "DROP FUNCTION IF EXISTS executor_profile_actor()",
+  "DROP FUNCTION IF EXISTS executor_profile_webhook()",
+  "DROP FUNCTION IF EXISTS executor_profile_schedule()",
+  "DROP TABLE IF EXISTS executor_app_records",
+] as const;
+
 const version4 = <Version extends string>(version: Version, up?: CustomMigrationFn) =>
   schema({
     version,
@@ -512,6 +523,25 @@ export const storageSchemas = [
         Effect.map((operations) => [
           ...operations,
           ...eventSelectionIndexes.map((sql) => ({ type: "custom" as const, sql })),
+        ]),
+      ),
+  }),
+  schema({
+    version: "4.0.18",
+    tables: version4018Tables,
+    relations: {
+      accounts: ({ one }) => ({
+        providerDefinition: one("providers", ["provider", "id"]).foreignKey(),
+      }),
+      apps: ({ one }) => ({
+        deployment: one("deployments", ["activeDeployment", "id"], ["code", "code"]).foreignKey(),
+      }),
+    },
+    up: ({ auto }) =>
+      auto.pipe(
+        Effect.map((operations) => [
+          ...operations,
+          ...version4018Conversion.map((sql) => ({ type: "custom" as const, sql })),
         ]),
       ),
   }),

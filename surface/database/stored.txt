@@ -15,7 +15,7 @@ executor_accounts.allowed_hosts  json: decoded as Account (the whole row)
 executor_accounts.allowed_hosts  json: decoded as StoredAccount (the whole row)
 executor_accounts.encrypted_credentials  bytea in cloud:cloud, local:executor, self-host:hosted
 executor_accounts.encrypted_credentials  bytes: no decoding schema found on its read path
-executor_app_records.value  json in cloud:cloud, local:executor, self-host:hosted
+executor_app_records.value  in no host's database
 executor_app_records.value  json: no decoding schema found on its read path
 executor_apps.copied_from  json in cloud:cloud, local:executor, self-host:hosted
 executor_apps.copied_from  json: decoded as DeployedApp (the whole row)
