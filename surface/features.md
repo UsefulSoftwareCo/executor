@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 75
-- behaviors: 379
+- behaviors: 378
 - features on `local-web`: 36
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -2199,25 +2199,23 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## publishing.app-directory
 
 - title: App directory
-- summary: Browse and search published apps on the public website, and read each one's published source.
+- summary: Browse and search published apps on the public website and view each app's overview.
 - surfaces: `marketing`
-- reach `marketing` 1: Website › Apps › Search apps… › A published app at /apps/scope/name › Published source
-- reach `marketing` 1 web-route: `/apps`
-- reach `marketing` 1 web-route: `/apps/detail`
+- reach `marketing` 1: Website › Explore › Search apps… › A published app at /explore/scope/name › About this app
+- reach `marketing` 1 web-route: `/explore`
+- reach `marketing` 1 web-route: `/explore/detail`
 - reach `marketing` 1 http: `GET /api/registry/apps`
 - reach `marketing` 1 http: `GET /api/registry/file`
 - reach `marketing` 1 http: `GET /api/registry/source`
 - behavior `browse` works: The directory lists published apps, and Search apps narrows them.
 - behavior `browse` proof: A newly published app appears in the list.
-- behavior `read-source` works: A published app's page lists its source files and shows a chosen file.
-- behavior `read-source` proof: The files match the published commit.
-- behavior `copy-link` works: Copy link copies the address of a published app's page.
-- behavior `copy-link` proof: Opening the copied address shows the same app.
-- behavior `canonical-url` works: Short bare-scope, @-prefixed, mixed-case, and trailing-slash app URLs permanently redirect to the canonical listing address with query parameters preserved, and missing listings advertise the requested address instead of /apps/detail.
+- behavior `read-source` works: A published app's page shows its overview and README without showing source code.
+- behavior `read-source` proof: The overview matches the published commit.
+- behavior `canonical-url` works: Short bare-scope, @-prefixed, mixed-case, trailing-slash, and legacy /apps URLs permanently redirect to the canonical /explore listing address with query parameters preserved, and missing listings advertise the requested address instead of /explore/detail.
 - behavior `canonical-url` proof: GET and HEAD requests redirect non-canonical URLs with 308 to the canonical listing path.
 - behavior `preview-card` works: Published app pages carry per-app Open Graph and Twitter card metadata and serve a 2400x1260 PNG preview card at both canonical and short or @-prefixed og.png paths.
 - behavior `preview-card` proof: Canonical page metadata names the app and links to its versioned og.png card.
-- behavior `unpublished-app` refuses: The page of an unpublished or unknown app says App not found and links back to Apps.
+- behavior `unpublished-app` refuses: The page of an unpublished or unknown app says App not found and links back to Explore.
 - behavior `unpublished-app` proof: No source files are shown.
 
 ## publishing.install-published

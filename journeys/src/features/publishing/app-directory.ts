@@ -4,21 +4,20 @@ import { http, reach, route } from "../../implementation/build.ts";
 export const feature: Feature = {
   id: "publishing.app-directory",
   title: "App directory",
-  summary:
-    "Browse and search published apps on the public website, and read each one's published source.",
+  summary: "Browse and search published apps on the public website and view each app's overview.",
   reaches: [
     reach(
       "marketing",
       [
         "Website",
-        "Apps",
+        "Explore",
         "Search apps…",
-        "A published app at /apps/scope/name",
-        "Published source",
+        "A published app at /explore/scope/name",
+        "About this app",
       ],
       [
-        route("/apps"),
-        route("/apps/detail"),
+        route("/explore"),
+        route("/explore/detail"),
         http("GET", "/api/registry/apps"),
         http("GET", "/api/registry/source"),
         http("GET", "/api/registry/file"),
@@ -35,20 +34,14 @@ export const feature: Feature = {
     {
       id: "read-source",
       outcome: "works",
-      observed: "A published app's page lists its source files and shows a chosen file.",
-      proof: "The files match the published commit.",
-    },
-    {
-      id: "copy-link",
-      outcome: "works",
-      observed: "Copy link copies the address of a published app's page.",
-      proof: "Opening the copied address shows the same app.",
+      observed: "A published app's page shows its overview and README without showing source code.",
+      proof: "The overview matches the published commit.",
     },
     {
       id: "canonical-url",
       outcome: "works",
       observed:
-        "Short bare-scope, @-prefixed, mixed-case, and trailing-slash app URLs permanently redirect to the canonical listing address with query parameters preserved, and missing listings advertise the requested address instead of /apps/detail.",
+        "Short bare-scope, @-prefixed, mixed-case, trailing-slash, and legacy /apps URLs permanently redirect to the canonical /explore listing address with query parameters preserved, and missing listings advertise the requested address instead of /explore/detail.",
       proof:
         "GET and HEAD requests redirect non-canonical URLs with 308 to the canonical listing path.",
     },
@@ -63,7 +56,7 @@ export const feature: Feature = {
       id: "unpublished-app",
       outcome: "refuses",
       observed:
-        "The page of an unpublished or unknown app says App not found and links back to Apps.",
+        "The page of an unpublished or unknown app says App not found and links back to Explore.",
       proof: "No source files are shown.",
     },
   ],

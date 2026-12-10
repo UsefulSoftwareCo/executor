@@ -15,7 +15,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `profile`       | 21        | 0    | 14           | 0         | 7       |
 | `billing`       | 5         | 0    | 2            | 0         | 3       |
 | `apps`          | 56        | 5    | 44           | 0         | 7       |
-| `publishing`    | 33        | 2    | 8            | 9         | 14      |
+| `publishing`    | 32        | 2    | 8            | 9         | 13      |
 | `accounts`      | 39        | 0    | 29           | 0         | 10      |
 | `tools`         | 27        | 1    | 25           | 0         | 1       |
 | `skills`        | 11        | 1    | 9            | 0         | 1       |
@@ -24,14 +24,14 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `connections`   | 21        | 0    | 16           | 0         | 5       |
 | `activity`      | 8         | 0    | 7            | 0         | 1       |
 | `desktop`       | 33        | 0    | 0            | 0         | 33      |
-| all             | 379       | 10   | 240          | 12        | 117     |
+| all             | 378       | 10   | 240          | 12        | 116     |
 
 ## Entrypoints
 
 | Scope            | Entrypoints | both | journey only | test only | neither |
 | ---------------- | ----------- | ---- | ------------ | --------- | ------- |
 | `cli`            | 43          | 2    | 40           | 0         | 1       |
-| `http cloud`     | 260         | 140  | 36           | 6         | 78      |
+| `http cloud`     | 261         | 140  | 36           | 6         | 79      |
 | `http local`     | 263         | 102  | 119          | 1         | 41      |
 | `http self-host` | 177         | 131  | 19           | 2         | 25      |
 | `ipc`            | 10          | 0    | 0            | 0         | 10      |
@@ -41,7 +41,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `web local`      | 19          | 0    | 18           | 0         | 1       |
 | `web marketing`  | 19          | 0    | 0            | 0         | 19      |
 | `web self-host`  | 32          | 0    | 29           | 0         | 3       |
-| all              | 970         | 377  | 298          | 9         | 286     |
+| all              | 971         | 377  | 298          | 9         | 287     |
 
 ## Invariants
 
@@ -300,7 +300,7 @@ The only tests that reach code without a public surface. Each states a rule over
 - `apps-runtime-reports-only-work-writes` in `packages/apps-host/test/runtime-host-requests.test.ts`: A statement that writes Effect Cluster's messages or replies (INSERT, UPDATE, DELETE or REPLACE, alone or after WITH, in any case or quoting) counts as background work; one that writes only sharding's runners or locks, either store's migration history, the migrator's table or the run records counts as neither work nor page data; one that writes any other table, an author's table named cluster_ something included, counts as page data; a statement that does not write counts as nothing. No surface shows it: Sharding rewrites its runner and lock rows on its own schedule inside the app's Durable Object; a surface sees the app answer the same either way, and only the count of setWake and page-change requests the app makes to its host, which no surface reports, tells them apart.
 - `apps-runtime-host-wakes-by-next-work` in `packages/apps-host/test/runtime-host-requests.test.ts`: However the app's next wake moves, its setWake sends overlap, fail or land after the host's clock has passed them, and the host keeps or ignores the next wake it reads in settle(), wake() and cleanup() answers, once the app has reported since its next wake last moved and every send has been answered, the host will call into the app no later than that next wake (or now, when it is already due); and while the bound the app holds is the wake it last told the host alone, the app sends no setWake for a wake at or after it unless busy work has just settled. No surface shows it: Which host paths keep an answer's next wake and when sends and answers interleave are decided inside the app host's Durable Object; a journey sees a missed wake only as background work starting late, once, on a timing it cannot arrange.
 - `apps-runtime-telemetry-waits-for-answers` in `packages/apps-host/test/runtime-host-requests.test.ts`: The app runtime sends its buffered telemetry to the host itself only once a buffer is half full or something has been dropped, then sends everything buffered in one export and keeps nothing; below that it sends nothing and everything recorded stays buffered, whole and in order, for the next settle(), wake() or cleanup() answer. No surface shows it: Whether a batch reached the host in an answer or in its own export looks the same in the telemetry a surface shows; only the count of requests the app makes to its host, which no surface reports, tells them apart.
-- `cloud-public-listing-routes-resolve-and-canonicalize` in `apps/hosted/cloud/test/public-listing.test.ts`: Public listing page URLs (canonical, trailing-slash, short bare-scope, @-prefixed, percent-encoded, mixed-case or custom-domain) and card URLs (canonical, short, @-prefixed, percent-encoded, mixed-case or custom-domain, without trailing slash) resolve through shared revision-1 lookup candidates (expanding bare scopes under executor.community first and falling back to bare, without altering dotted custom domains), reject double-@, embedded-slash and /apps/detail/index.html paths, plan 308 redirects on GET and HEAD for every non-canonical page path preserving query parameters while never redirecting the canonical path, point missing or unavailable fallback URLs at the requested path rather than /apps/detail, and deduplicate GET card prewarms with bounded TTL expiry while never prewarming on HEAD. No surface shows it: The Marketing and AppCards Workers rewrite link-preview metadata and redirects at Cloudflare's edge outside the hosted server; exercising every URL shape, request plan and registry lookup directly proves routing, canonicalization and warm deduplication without standing up Cloudflare's Workers runtime.
+- `cloud-public-listing-routes-resolve-and-canonicalize` in `apps/hosted/cloud/test/public-listing.test.ts`: Public listing page URLs under /explore or legacy /apps (canonical, trailing-slash, short bare-scope, @-prefixed, percent-encoded, mixed-case or custom-domain) and card URLs (without trailing slash) resolve through shared revision-1 lookup candidates (expanding bare scopes under executor.community first and falling back to bare, without altering dotted custom domains), reject double-@, embedded-slash and /explore/detail/index.html paths, plan 308 redirects on GET and HEAD for every non-canonical or legacy /apps page path to canonical /explore preserving query parameters while never redirecting the canonical /explore path, point missing or unavailable /explore fallback URLs at the requested path rather than /explore/detail, and deduplicate GET card prewarms with bounded TTL expiry while never prewarming on HEAD. No surface shows it: The Marketing and AppCards Workers rewrite link-preview metadata and redirects at Cloudflare's edge outside the hosted server; exercising every URL shape, request plan and registry lookup directly proves routing, canonicalization and warm deduplication without standing up Cloudflare's Workers runtime.
 
 ## Checks
 
@@ -583,7 +583,6 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 
 - `publishing.app-directory/browse` (works; marketing): neither
 - `publishing.app-directory/read-source` (works; marketing): neither
-- `publishing.app-directory/copy-link` (works; marketing): neither
 - `publishing.app-directory/canonical-url` (works; marketing): neither
 - `publishing.app-directory/preview-card` (works; marketing): neither
 - `publishing.app-directory/unpublished-app` (refuses; marketing): neither
@@ -1022,6 +1021,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `http cloud GET /docs/_astro/*`: neither
 - `http cloud GET /email/unsubscribe`: neither
 - `http cloud GET /experiments/*`: neither
+- `http cloud GET /explore/*`: neither
 - `http cloud GET /git/:owner/:repo/info/refs`: feature journey `api-apps.commit-cloud`, `api-apps.commit-local`, `api-apps.commit-self-host`, `cli-sign-in.clone-cloud`, `cli-sign-in.clone-self-host`, `hosted-app.source-cloud`, `hosted-app.source-self-host`, `source.cli-files`, `source.cli-history`, `source.commit`, `source.out`, `source.stale-commit`, `source.web-files`, `source.web-history`
 - `http cloud GET /google-oauth`: neither
 - `http cloud GET /google-workspace`: neither
@@ -1769,13 +1769,13 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `web marketing /`: neither
 - `web marketing /404`: neither
 - `web marketing /about-executor`: neither
-- `web marketing /apps`: neither
-- `web marketing /apps/detail`: neither
 - `web marketing /blog`: neither
 - `web marketing /blog/$`: neither
 - `web marketing /experiments/demo/posthog`: neither
 - `web marketing /experiments/demo/workflows`: neither
 - `web marketing /experiments/demo/workflows-round-one`: neither
+- `web marketing /explore`: neither
+- `web marketing /explore/detail`: neither
 - `web marketing /google-oauth`: neither
 - `web marketing /google-workspace`: neither
 - `web marketing /index.md`: neither

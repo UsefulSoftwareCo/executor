@@ -9,11 +9,14 @@ import {
   type Publication,
 } from "@executor-js/sdk/core";
 import { Effect, Option, Schema } from "effect";
+import { HttpServerResponse } from "effect/http";
 import {
+  dispatchMarketingListing,
   isListingPagePath,
   listingCanonicalRedirect,
   listingCardPath,
   listingFallbackUrl,
+  listingLegacyRedirect,
   listingLookupNames,
   listingPageMeta,
   listingRedirectResponse,
@@ -39,6 +42,8 @@ const PageVariant = Schema.Literals([
   "at-full",
   "uppercase-short",
   "uppercase-full",
+  "legacy-full",
+  "legacy-short",
 ]);
 const CardVariant = Schema.Literals([
   "canonical",
@@ -48,6 +53,8 @@ const CardVariant = Schema.Literals([
   "at-full",
   "uppercase-short",
   "uppercase-full",
+  "legacy-full",
+  "legacy-short",
 ]);
 const Query = Schema.Literals(["", "?x=1", "?utm_source=x&v=2"]);
 
@@ -90,21 +97,25 @@ const pagePathFor = (scope: string, label: string, variant: typeof PageVariant.T
   const full = `${scope}.${publishingDomain}`;
   switch (variant) {
     case "canonical":
-      return `/apps/${full}/${label}`;
+      return `/explore/${full}/${label}`;
     case "trailing-slash":
-      return `/apps/${full}/${label}/`;
+      return `/explore/${full}/${label}/`;
     case "short":
-      return `/apps/${scope}/${label}`;
+      return `/explore/${scope}/${label}`;
     case "at-short":
-      return `/apps/@${scope}/${label}`;
+      return `/explore/@${scope}/${label}`;
     case "encoded-at-short":
-      return `/apps/%40${scope}/${label}`;
+      return `/explore/%40${scope}/${label}`;
     case "at-full":
-      return `/apps/@${full}/${label}`;
+      return `/explore/@${full}/${label}`;
     case "uppercase-short":
-      return `/apps/${scope.toUpperCase()}/${label.toUpperCase()}`;
+      return `/explore/${scope.toUpperCase()}/${label.toUpperCase()}`;
     case "uppercase-full":
-      return `/apps/${full.toUpperCase()}/${label.toUpperCase()}`;
+      return `/explore/${full.toUpperCase()}/${label.toUpperCase()}`;
+    case "legacy-full":
+      return `/apps/${full}/${label}`;
+    case "legacy-short":
+      return `/apps/${scope}/${label}`;
   }
 };
 
@@ -112,19 +123,23 @@ const cardPathFor = (scope: string, label: string, variant: typeof CardVariant.T
   const full = `${scope}.${publishingDomain}`;
   switch (variant) {
     case "canonical":
-      return `/apps/${full}/${label}/og.png`;
+      return `/explore/${full}/${label}/og.png`;
     case "short":
-      return `/apps/${scope}/${label}/og.png`;
+      return `/explore/${scope}/${label}/og.png`;
     case "at-short":
-      return `/apps/@${scope}/${label}/og.png`;
+      return `/explore/@${scope}/${label}/og.png`;
     case "encoded-at-short":
-      return `/apps/%40${scope}/${label}/og.png`;
+      return `/explore/%40${scope}/${label}/og.png`;
     case "at-full":
-      return `/apps/@${full}/${label}/og.png`;
+      return `/explore/@${full}/${label}/og.png`;
     case "uppercase-short":
-      return `/apps/${scope.toUpperCase()}/${label.toUpperCase()}/og.png`;
+      return `/explore/${scope.toUpperCase()}/${label.toUpperCase()}/og.png`;
     case "uppercase-full":
-      return `/apps/${full.toUpperCase()}/${label.toUpperCase()}/og.png`;
+      return `/explore/${full.toUpperCase()}/${label.toUpperCase()}/og.png`;
+    case "legacy-full":
+      return `/apps/${full}/${label}/og.png`;
+    case "legacy-short":
+      return `/apps/${scope}/${label}/og.png`;
   }
 };
 
@@ -159,6 +174,7 @@ tests(declarations, {
 
         const url = new URL(`${pagePath}${query}`, siteOrigin);
         const canonicalPath = registryPublicationPath(communityName);
+        expect(canonicalPath).toBe(`/explore/${org}.${publishingDomain}/${label}`);
         const expectedCardUrl = `${siteOrigin}${listingCardPath(communityPub)}`;
         const expectedMeta = listingPageMeta(communityPub, url);
 
@@ -244,24 +260,49 @@ tests(declarations, {
         });
 
         const missingReader = readerFor([]);
-        expect(
-          yield* planListingPage(
-            missingReader.reader,
-            { method: "GET", url, name: parsedPage.value.name },
-            getTracker,
-            1_200,
-          ),
-        ).toEqual({ kind: "rewrite-url", canonical: `${siteOrigin}${pagePath}` });
+        const missingPlan = yield* planListingPage(
+          missingReader.reader,
+          { method: "GET", url, name: parsedPage.value.name },
+          getTracker,
+          1_200,
+        );
+        if (pagePath.startsWith("/apps/")) {
+          expect(missingPlan).toEqual({
+            kind: "redirect",
+            location: `${siteOrigin}/explore${pagePath.slice("/apps".length)}${query}`,
+          });
+        } else {
+          expect(missingPlan).toEqual({
+            kind: "rewrite-url",
+            canonical: `${siteOrigin}${pagePath}`,
+          });
+        }
 
         const unavailableReader = readerFor([], 503);
-        expect(
-          yield* planListingPage(
-            unavailableReader.reader,
-            { method: "GET", url, name: parsedPage.value.name },
-            getTracker,
-            1_200,
-          ),
-        ).toEqual({ kind: "rewrite-url", canonical: listingFallbackUrl(url) });
+        const unavailablePlan = yield* planListingPage(
+          unavailableReader.reader,
+          { method: "GET", url, name: parsedPage.value.name },
+          getTracker,
+          1_200,
+        );
+        if (pagePath.startsWith("/apps/")) {
+          expect(unavailablePlan).toEqual({
+            kind: "redirect",
+            location: `${siteOrigin}/explore${pagePath.slice("/apps".length)}${query}`,
+          });
+        } else {
+          expect(unavailablePlan).toEqual({
+            kind: "rewrite-url",
+            canonical: listingFallbackUrl(url),
+          });
+        }
+
+        expect(listingLegacyRedirect(new URL(`/apps${query}`, siteOrigin))).toEqual(
+          Option.some(`${siteOrigin}/explore${query}`),
+        );
+        expect(listingLegacyRedirect(new URL(`/explore${query}`, siteOrigin))).toEqual(
+          Option.none(),
+        );
 
         const cardPath = cardPathFor(org, label, cardVariant);
         const parsedCard = listingRoute(cardPath);
@@ -279,10 +320,11 @@ tests(declarations, {
         expect(bareReader.seenNames).toEqual([communityName, bareName]);
 
         const customPaths = [
+          `/explore/${customScope}/${label}`,
+          `/explore/@${customScope}/${label}`,
+          `/explore/${customScope.toUpperCase()}/${label.toUpperCase()}`,
+          `/explore/${customScope}/${label}/`,
           `/apps/${customScope}/${label}`,
-          `/apps/@${customScope}/${label}`,
-          `/apps/${customScope.toUpperCase()}/${label.toUpperCase()}`,
-          `/apps/${customScope}/${label}/`,
         ] as const;
         for (const customPath of customPaths) {
           const customRoute = listingRoute(customPath);
@@ -295,26 +337,114 @@ tests(declarations, {
           );
           const customUrl = new URL(`${customPath}${query}`, siteOrigin);
           const expectedRedirect =
-            customPath === `/apps/${customScope}/${label}`
+            customPath === `/explore/${customScope}/${label}`
               ? Option.none()
-              : Option.some(`${siteOrigin}/apps/${customScope}/${label}${query}`);
+              : Option.some(`${siteOrigin}/explore/${customScope}/${label}${query}`);
           expect(listingCanonicalRedirect(customPub, customUrl)).toEqual(expectedRedirect);
         }
 
         const invalidPaths = [
-          `/apps/@@${org}/${label}`,
-          `/apps/${org}%2Fother/${label}`,
-          `/apps/${org}/${label}%2Fother`,
-          `/apps/%E0%A4%A/${label}`,
-          "/apps/detail",
-          "/apps/detail/index.html",
-          `/apps/${org}/${label}/extra`,
+          `/explore/@@${org}/${label}`,
+          `/explore/${org}%2Fother/${label}`,
+          `/explore/${org}/${label}%2Fother`,
+          `/explore/%E0%A4%A/${label}`,
+          "/explore/detail",
+          "/explore/detail/index.html",
+          `/explore/${org}/${label}/extra`,
+          `/explore/${org}/${label}/og.png/`,
           `/apps/${org}/${label}/og.png/`,
         ];
         for (const invalid of invalidPaths) {
           expect(listingRoute(invalid)).toEqual(Option.none());
         }
-        expect(isListingPagePath("/apps/detail/index.html")).toBe(false);
+        expect(isListingPagePath("/explore/detail/index.html")).toBe(false);
+
+        const cardFetches: Array<string> = [];
+        const docFetches: Array<number> = [];
+        const dispatch = (method: string, pathWithQuery: string, docStatus = 200) => {
+          const url = new URL(pathWithQuery, siteOrigin);
+          const apiReader = readerFor([communityPub]);
+          return dispatchMarketingListing(
+            {
+              api: apiReader.reader.api,
+              cards: () =>
+                Effect.succeed({
+                  fetch: async (request: Request) => {
+                    cardFetches.push(request.url);
+                    return new Response(new Uint8Array([137, 80, 78, 71]), {
+                      status: 200,
+                      headers: { "content-type": "image/png" },
+                    });
+                  },
+                }),
+              origin: () => Effect.succeed(apiOrigin),
+              fetchDocument: () =>
+                Effect.sync(() => {
+                  docFetches.push(docStatus);
+                  return HttpServerResponse.text("<html></html>", {
+                    status: docStatus,
+                    contentType: "text/html",
+                  });
+                }),
+              rewriteMeta: (response) => response,
+              rewriteUrl: (response) => response,
+              waitUntil: (effect) => effect,
+              warmTracker: makeWarmCardTracker(),
+            },
+            {
+              method,
+              url,
+              toWebRequest: () => Effect.succeed(new Request(url, { method })),
+            },
+          );
+        };
+
+        const repeatedQuery = "?ref=x&ref=y";
+        for (const legacyDir of [
+          `/apps`,
+          `/apps/`,
+          `/apps${repeatedQuery}`,
+          `/apps/${repeatedQuery}`,
+        ]) {
+          for (const method of ["GET", "HEAD"] as const) {
+            const outcome = yield* dispatch(method, legacyDir);
+            expect(outcome.kind).toBe("response");
+            if (outcome.kind !== "response") continue;
+            expect(outcome.response.status).toBe(308);
+            const expectedQuery = legacyDir.includes("?") ? repeatedQuery : "";
+            expect(outcome.response.headers.location).toBe(`${siteOrigin}/explore${expectedQuery}`);
+          }
+        }
+
+        const legacyDetailOutcome = yield* dispatch("GET", `/apps/${org}/${label}${repeatedQuery}`);
+        expect(legacyDetailOutcome.kind).toBe("response");
+        if (legacyDetailOutcome.kind === "response") {
+          expect(legacyDetailOutcome.response.status).toBe(308);
+          expect(legacyDetailOutcome.response.headers.location).toBe(
+            `${siteOrigin}/explore/${org}.${publishingDomain}/${label}${repeatedQuery}`,
+          );
+        }
+
+        expect(yield* dispatch("POST", "/apps")).toEqual({ kind: "unmatched" });
+        expect(yield* dispatch("POST", `/apps/${org}/${label}`)).toEqual({ kind: "unmatched" });
+
+        const legacyCardUrl = `${siteOrigin}/apps/${org}/${label}/og.png`;
+        const legacyCardOutcome = yield* dispatch("GET", `/apps/${org}/${label}/og.png`);
+        expect(legacyCardOutcome.kind).toBe("response");
+        if (legacyCardOutcome.kind === "response") {
+          expect(legacyCardOutcome.response.status).toBe(200);
+          expect(legacyCardOutcome.response.headers["content-type"]).toBe("image/png");
+        }
+        expect(cardFetches).toContain(legacyCardUrl);
+
+        docFetches.length = 0;
+        const missingAssetOutcome = yield* dispatch(
+          "GET",
+          `/explore/${org}.${publishingDomain}/${label}`,
+          404,
+        );
+        expect(missingAssetOutcome).toEqual({ kind: "api" });
+        expect(docFetches).toEqual([404]);
       }),
     { runs: 40 },
   ),

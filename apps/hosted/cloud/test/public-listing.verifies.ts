@@ -6,7 +6,7 @@ export default {
   tests: {
     "routes-resolve-and-canonicalize": {
       title:
-        "short, @-prefixed, mixed-case and custom-domain listing URLs resolve to the published app, redirect non-canonical page URLs, and never advertise /apps/detail",
+        "short, @-prefixed, mixed-case, legacy /apps, and custom-domain listing URLs resolve to the published app, redirect non-canonical page URLs, and never advertise /explore/detail",
       invariant: "cloud-public-listing-routes-resolve-and-canonicalize",
     },
   },

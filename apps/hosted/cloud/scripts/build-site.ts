@@ -173,7 +173,7 @@ const siteBuild = Effect.gen(function* () {
   for (const asset of marketingAssets) {
     if (!asset.relative.endsWith(".html") || asset.relative === "404.html") continue;
     const route = pageRoute(asset.relative.replaceAll(path.sep, "/"));
-    if (route === "/apps/detail" || v1SitePages.some((legacy) => legacy === route)) continue;
+    if (route === "/explore/detail" || v1SitePages.some((legacy) => legacy === route)) continue;
     const html = yield* fs.readFileString(asset.source);
     if (/<meta name="robots" content="noindex\b/iu.test(html)) continue;
     marketingPages.add(route);

@@ -199,7 +199,7 @@ export interface Registry {
 
 /** A public listing has one stable URL even when its selected commit changes. */
 export const registryPublicationPath = (name: string): string =>
-  `/apps/${name.slice(1).split("/").map(encodeURIComponent).join("/")}`;
+  `/explore/${name.slice(1).split("/").map(encodeURIComponent).join("/")}`;
 
 const decodeListingSegment = (segment: string) =>
   Option.liftThrowable(decodeURIComponent)(segment).pipe(

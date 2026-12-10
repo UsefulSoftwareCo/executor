@@ -29,12 +29,22 @@ export class ListingUnavailable extends Schema.TaggedError<ListingUnavailable>()
   { status: Schema.optional(Schema.Int) },
 ) {}
 
-const listingPage = /^\/apps\/([^/]+)\/([^/]+)\/?$/u;
-const listingCard = /^\/apps\/([^/]+)\/([^/]+)\/og\.png$/u;
-const detailAssetPath = "/apps/detail/index.html";
+const listingPage = /^\/(?:explore|apps)\/([^/]+)\/([^/]+)\/?$/u;
+const listingCard = /^\/(?:explore|apps)\/([^/]+)\/([^/]+)\/og\.png$/u;
+const detailAssetPath = "/explore/detail/index.html";
 
 export const isListingPagePath = (pathname: string) =>
   pathname !== detailAssetPath && listingPage.test(pathname);
+
+export const listingLegacyRedirect = (page: URL) => {
+  if (page.pathname === "/apps" || page.pathname === "/apps/")
+    return Option.some(new URL(`/explore${page.search}`, page.origin).href);
+  if (page.pathname.startsWith("/apps/"))
+    return Option.some(
+      new URL(`/explore${page.pathname.slice("/apps".length)}${page.search}`, page.origin).href,
+    );
+  return Option.none<string>();
+};
 
 export const listingRoute = (pathname: string) => {
   if (pathname === detailAssetPath) return Option.none();
@@ -220,8 +230,11 @@ export const planListingPage = (
       }).pipe(Effect.as(Option.none<Publication>())),
     ),
     Effect.map((found): ListingPagePlan => {
-      if (Option.isNone(found))
+      if (Option.isNone(found)) {
+        const legacy = listingLegacyRedirect(input.url);
+        if (Option.isSome(legacy)) return { kind: "redirect", location: legacy.value };
         return { kind: "rewrite-url", canonical: listingFallbackUrl(input.url) };
+      }
       const publication = found.value;
       const warmKey = `${publication.name}@${publication.commit}`;
       const token = input.method === "GET" ? warmTracker.claim(warmKey, now) : Option.none();
@@ -246,3 +259,113 @@ export const planListingPage = (
       };
     }),
   );
+
+const isHtmlResponse = (response: HttpServerResponse.HttpServerResponse) =>
+  (response.headers["content-type"] ?? "").toLowerCase().includes("text/html");
+
+export type MarketingListingOutcome =
+  | { readonly kind: "response"; readonly response: HttpServerResponse.HttpServerResponse }
+  | { readonly kind: "api" }
+  | { readonly kind: "unmatched" };
+
+export const dispatchMarketingListing = <RC, RO, RF, RW>(
+  deps: {
+    readonly api: ServiceBinding;
+    readonly cards: () => Effect.Effect<ServiceBinding, never, RC>;
+    readonly origin: () => Effect.Effect<string, never, RO>;
+    readonly fetchDocument: () => Effect.Effect<HttpServerResponse.HttpServerResponse, never, RF>;
+    readonly rewriteMeta: (
+      response: Response,
+      meta: ReturnType<typeof listingPageMeta>,
+    ) => Response;
+    readonly rewriteUrl: (response: Response, canonical: string) => Response;
+    readonly waitUntil: (effect: Effect.Effect<void>) => Effect.Effect<void, never, RW>;
+    readonly warmTracker: WarmCardTracker;
+  },
+  input: {
+    readonly method: string;
+    readonly url: URL;
+    readonly toWebRequest: () => Effect.Effect<Request>;
+  },
+): Effect.Effect<MarketingListingOutcome, never, RC | RO | RF | RW> =>
+  Effect.gen(function* () {
+    const read = input.method === "GET" || input.method === "HEAD";
+    if (!read) return { kind: "unmatched" } as const;
+    const path = input.url.pathname;
+    if (path === "/apps" || path === "/apps/")
+      return {
+        kind: "response",
+        response: listingRedirectResponse(
+          new URL(`/explore${input.url.search}`, input.url.origin).href,
+        ),
+      } as const;
+    const listing = listingRoute(path);
+    if (Option.isSome(listing) && listing.value.card) {
+      const cards = yield* deps.cards();
+      const web = yield* input.toWebRequest();
+      return {
+        kind: "response",
+        response: HttpServerResponse.fromWeb(yield* Effect.promise(() => cards.fetch(web))),
+      } as const;
+    }
+    if (Option.isSome(listing)) {
+      const origin = yield* deps.origin();
+      const plan = yield* planListingPage(
+        { api: deps.api, origin },
+        { method: input.method, url: input.url, name: listing.value.name },
+        deps.warmTracker,
+      );
+      if ("warm" in plan && plan.warm !== undefined) {
+        const warm = plan.warm;
+        const cards = yield* deps.cards();
+        yield* deps.waitUntil(
+          Effect.tryPromise(() =>
+            cards.fetch(new Request(warm.url, { method: "GET" })).then(async (response) => {
+              await response.body?.cancel();
+              if (!response.ok) deps.warmTracker.release(warm.key, warm.token);
+            }),
+          ).pipe(
+            Effect.catch(() =>
+              Effect.sync(() => {
+                deps.warmTracker.release(warm.key, warm.token);
+              }),
+            ),
+          ),
+        );
+      }
+      if (plan.kind === "redirect")
+        return { kind: "response", response: listingRedirectResponse(plan.location) } as const;
+      const page = yield* deps.fetchDocument();
+      if (page.status !== 404) {
+        if (page.status !== 200 || !isHtmlResponse(page))
+          return { kind: "response", response: page } as const;
+        return {
+          kind: "response",
+          response: HttpServerResponse.fromWeb(
+            plan.kind === "rewrite-meta"
+              ? deps.rewriteMeta(HttpServerResponse.toWeb(page), plan.meta)
+              : deps.rewriteUrl(HttpServerResponse.toWeb(page), plan.canonical),
+          ),
+        } as const;
+      }
+      return { kind: "api" } as const;
+    }
+    if (isListingPagePath(path)) {
+      const legacy = listingLegacyRedirect(input.url);
+      if (Option.isSome(legacy))
+        return { kind: "response", response: listingRedirectResponse(legacy.value) } as const;
+      const page = yield* deps.fetchDocument();
+      if (page.status !== 404) {
+        if (page.status !== 200 || !isHtmlResponse(page))
+          return { kind: "response", response: page } as const;
+        return {
+          kind: "response",
+          response: HttpServerResponse.fromWeb(
+            deps.rewriteUrl(HttpServerResponse.toWeb(page), listingFallbackUrl(input.url)),
+          ),
+        } as const;
+      }
+      return { kind: "api" } as const;
+    }
+    return { kind: "unmatched" } as const;
+  });

@@ -10,6 +10,6 @@
     - paragraph: Your app is published
     - paragraph: People can find it in Add app and make their own copy.
   - link "View public listing":
-    - /url: /apps/<team-slug>.executor.community/greeter
+    - /url: /explore/<team-slug>.executor.community/greeter
   - button "Done"
   - button "Close"
