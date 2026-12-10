@@ -210,6 +210,12 @@ export const migrateSetupSkipAssignments = Effect.gen(function* () {
   )`;
 }).pipe(Effect.mapError(migrationFailed("product")));
 
+export const migrateDropLegacyPublicListings = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`drop table if exists executor_public_listings`;
+  yield* sql`drop table if exists private_executor_public_apps_settings`;
+}).pipe(Effect.mapError(migrationFailed("product")));
+
 export const cloudMigrations = Effect.gen(function* () {
   yield* migrateProductSteps("private_cloud_migrations", {
     "1_baseline": migrateOnboarding.pipe(Effect.andThen(migrateWelcomeEmails)),
@@ -234,6 +240,7 @@ export const cloudMigrations = Effect.gen(function* () {
     "18_package_blob_mime_type": migratePackageBlobMimeType.pipe(
       Effect.mapError(migrationFailed("product")),
     ),
+    "19_drop_legacy_public_listings": migrateDropLegacyPublicListings,
   });
 });
 
