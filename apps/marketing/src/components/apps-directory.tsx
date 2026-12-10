@@ -3,6 +3,8 @@ import { RegistryProvider, useAtomValue } from "@effect/atom-react";
 import { Cause, Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import {
+  type PackageName,
+  registryListingLookupNames,
   registryPublicationPath,
   type Publication,
   type PublicationSnapshot,
@@ -272,15 +274,17 @@ function Directory() {
     </DirectoryFrame>
   );
 }
-function AppPage({ name }: { readonly name: string }) {
-  usePageTitle(name);
+function AppPage({ name }: { readonly name: PackageName }) {
+  const candidates = registryListingLookupNames(name);
+  const displayName = candidates[0] ?? name;
+  usePageTitle(displayName);
   const result = useAtomValue(publicApp(name));
   return (
     <>
       <BackToApps />
-      <RegistryQuery result={result} pending={<PublicationLoading name={name} />}>
+      <RegistryQuery result={result} pending={<PublicationLoading name={displayName} />}>
         {(publications) => {
-          const publication = publications.find((item) => item.name === name);
+          const publication = publications.find((item) => candidates.includes(item.name));
           return publication === undefined ? (
             <>
               <h1 className="text-2xl font-semibold">This app is not published</h1>

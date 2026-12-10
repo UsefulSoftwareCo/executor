@@ -2,13 +2,16 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useAtomRefresh, useAtomValue } from "@effect/atom-react";
 import { Option } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import type {
-  ApprovalMode,
-  GrantAccessChoice,
-  GrantSettings,
-  RequestedTarget,
-  LegacyMcpPath,
+import {
+  defaultToolMode,
+  type ApprovalMode,
+  type GrantAccessChoice,
+  type GrantSettings,
+  type RequestedTarget,
+  type LegacyMcpPath,
+  type ToolMode,
 } from "@executor-js/mcp-auth/grants";
+import type { ConnectionId } from "@executor-js/mcp-auth/connections";
 import type { OrganizationId } from "@executor-js/hosted-server/organization";
 import {
   McpConsentAccess,
@@ -18,6 +21,7 @@ import {
   McpConsentRowPending,
   McpConsentSelect,
   McpConsentTargetRows,
+  McpConsentTools,
   preselectedApprovalMode,
   type ConsentConnectionList,
 } from "@executor-js/ui/dashboard/mcp-consent";
@@ -59,17 +63,22 @@ export function useGrantChoices({
   const [mode, setMode] = useState<ApprovalMode | undefined>(
     target.kind === "mcp" ? preselectedApprovalMode(target.mode) : undefined,
   );
+  const [toolMode, setToolMode] = useState<ToolMode>();
   const [pending, setPending] = useState<PendingConnection>();
   const lookup = named !== undefined && organizations.length > 1 && chosen === undefined;
   const organization = lookup ? undefined : (chosen ?? organizations[0]?.id);
   const chooseOrganization = (next: OrganizationId) => {
     setChosen(next);
     setPending(undefined);
-    if (next !== organization) setAccess({ kind: "all" });
+    if (next !== organization) {
+      setAccess({ kind: "all" });
+      setToolMode(undefined);
+    }
   };
   const choose = (next: GrantAccessChoice) => {
     setPending(undefined);
     setAccess(next);
+    setToolMode(undefined);
   };
   const openEditor = (known: ReadonlySet<string>) => {
     const slug = organizations.find((item) => item.id === organization)?.slug;
@@ -78,6 +87,10 @@ export function useGrantChoices({
     setPending({ organization, known });
   };
   const fixedOrganization = legacy?.selector !== undefined;
+  const chosenConnection =
+    legacy?.toolkit === undefined && !fixedOrganization && access.kind === "connection"
+      ? access.id
+      : undefined;
   const organizationRow = fixedOrganization ? (
     <McpConsentRow label="Organization">The one this Executor v1 URL names</McpConsentRow>
   ) : lookup ? (
@@ -116,11 +129,26 @@ export function useGrantChoices({
       <>
         {organizationRow}
         {legacy?.toolkit !== undefined ? (
-          <McpConsentRow label="Access">Your copy of the toolkit {legacy.toolkit}</McpConsentRow>
+          <McpConsentRow
+            label="Access"
+            description="Limited to the apps in your copy of this toolkit."
+          >
+            Your copy of the toolkit {legacy.toolkit}
+          </McpConsentRow>
         ) : fixedOrganization ? (
-          <McpConsentRow label="Access">All apps</McpConsentRow>
+          <McpConsentRow
+            label="Access"
+            description="Every app you can use, including later ones, and deploying apps."
+          >
+            All apps
+          </McpConsentRow>
         ) : organization === undefined ? (
-          <McpConsentRow label="Access">One of your connections</McpConsentRow>
+          <McpConsentRow
+            label="Access"
+            description="Limited to the apps allowed by this connection."
+          >
+            One of your connections
+          </McpConsentRow>
         ) : (
           <ConnectionChoice
             organization={organization}
@@ -134,8 +162,25 @@ export function useGrantChoices({
         {mode !== undefined && (
           <McpConsentApprovals mode={mode} onMode={setMode} disabled={disabled} />
         )}
+        {toolMode !== undefined ? (
+          <McpConsentTools mode={toolMode} onMode={setToolMode} disabled={disabled} />
+        ) : legacy?.toolkit !== undefined ? (
+          <McpConsentTools mode={undefined} onMode={setToolMode} disabled={disabled} />
+        ) : chosenConnection === undefined ? (
+          <McpConsentTools mode={defaultToolMode} onMode={setToolMode} disabled={disabled} />
+        ) : organization === undefined ? (
+          <McpConsentTools mode={undefined} onMode={setToolMode} disabled={disabled} busy />
+        ) : (
+          <ConnectionTools
+            organization={organization}
+            connection={chosenConnection}
+            onMode={setToolMode}
+            disabled={disabled}
+          />
+        )}
       </>
     );
+  const tools = toolMode === undefined ? {} : { toolMode };
   return {
     rows,
     decision: {
@@ -144,13 +189,43 @@ export function useGrantChoices({
         target.kind !== "mcp" || mode === undefined
           ? undefined
           : legacy?.toolkit !== undefined
-            ? { mode }
+            ? { mode, ...tools }
             : fixedOrganization
-              ? { access: { kind: "all" }, mode }
-              : { access, mode },
+              ? { access: { kind: "all" }, mode, ...tools }
+              : { access, mode, ...tools },
     },
     ready: fixedOrganization || organization !== undefined || named !== undefined,
   };
+}
+
+function ConnectionTools({
+  organization,
+  connection,
+  onMode,
+  disabled,
+}: {
+  readonly organization: OrganizationId;
+  readonly connection: ConnectionId;
+  readonly onMode: (mode: ToolMode) => void;
+  readonly disabled: boolean;
+}) {
+  const atom = consentConnectionsAtom(organization);
+  const result = useAtomValue(atom);
+  const retry = useAtomRefresh(atom);
+  const connections = Option.getOrUndefined(AsyncResult.value(result));
+  if (connections === undefined)
+    return AsyncResult.isFailure(result) && !result.waiting ? (
+      <McpConsentRowFailure
+        label="Tools"
+        message={listFailure}
+        retry={retry}
+        retrying={result.waiting}
+      />
+    ) : (
+      <McpConsentTools mode={undefined} onMode={onMode} disabled={disabled} busy />
+    );
+  const saved = connections.find((item) => item.id === connection)?.toolMode;
+  return <McpConsentTools mode={saved ?? defaultToolMode} onMode={onMode} disabled={disabled} />;
 }
 
 function ConnectionOwner({

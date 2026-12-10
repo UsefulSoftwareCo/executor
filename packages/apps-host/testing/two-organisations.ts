@@ -269,7 +269,11 @@ const program = Effect.gen(function* () {
     owners: yield* call(a.app, "accounts/owners", { name: "ledger" }),
     settings: yield* call(a.app, "settings/read", {}),
     start: yield* call(a.app, "events/start", { id: b.event }),
-    result: yield* call(a.app, "events/result", { id: b.event, result: { ok: true } }),
+    result: yield* call(a.app, "events/result", {
+      id: b.event,
+      claim: "2000-01-01 00:00:00+00",
+      result: { ok: true },
+    }),
     due: yield* call(a.app, "events/due", {}),
     traversal: yield* call(`${a.app}/../${b.app}`, "accounts/token", {
       account: { name: "ledger", owner: { kind: "user", userId: b.member } },
@@ -423,11 +427,13 @@ const program = Effect.gen(function* () {
     where id in (${a.event}, ${b.event})`;
   const failOnce = (events: ReturnType<typeof makeAccountEvents>, id: string) =>
     Effect.gen(function* () {
-      yield* events.start(a.app, id);
-      yield* events.result(a.app, id, {
-        ok: false,
-        error: { reason: "Failed", message: "on purpose" },
-      });
+      const started = yield* events.start(a.app, id);
+      yield* events.result(
+        a.app,
+        id,
+        { ok: false, error: { reason: "Failed", message: "on purpose" } },
+        started.deliver ? started.claim : "",
+      );
       const rows = yield* sql`select state, next_at <= now() + interval '1 second' as soon
         from apps_host_account_events where id = ${id}`;
       return `${String(rows[0]?.["state"])}${rows[0]?.["soon"] === true ? " now" : " later"}`;

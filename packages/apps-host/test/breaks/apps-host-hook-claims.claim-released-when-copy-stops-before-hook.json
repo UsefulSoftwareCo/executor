@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host ran the hook after the app's restart began, the hook would run on a copy that is being stopped while its claim is held, instead of the claim being released for the next copy."
+}

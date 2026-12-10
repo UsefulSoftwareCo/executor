@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without sorting files by path, the same files in another order pack to different bytes and a different CID."
+}

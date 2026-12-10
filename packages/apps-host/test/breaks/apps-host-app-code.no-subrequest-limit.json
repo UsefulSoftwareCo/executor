@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With the app's code given a subrequest limit again, Cloudflare counts it against the app copy's whole life rather than each call, so a long-running app on Executor Cloud runs out after about an hour and every later fetch and tool call fails until it is redeployed."
+}

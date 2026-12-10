@@ -1316,6 +1316,30 @@ export const invariants = {
       "lab starts Cloud only as local development on loopback; production and deployed stages cannot be started by a test, so their limit cannot be reached through an endpoint.",
     imports: ["../src/infrastructure/stage.ts", "alchemy/Stage"],
   },
+  "hosted-tool-call-log-writes-calls-together": {
+    file: "apps/hosted/server/test/tool-call-log-batch.test.ts",
+    rule: "The tool calls a request logs while one of its log writes is under way wait and go together in the next write, at most the insert's row limit per write; every call is written exactly once and in order, gets the ID the write returned for it or none, and a call logged after the writes finish starts a new one.",
+    whyNoSurface:
+      "Which calls share a write depends on when each finishes relative to a write in flight; the Activity list shows the same rows whether they were written one by one or together, so only the writer can show how they were grouped.",
+    imports: [
+      "../src/implementation/tool-call-log.ts",
+      "../src/contracts/organization.ts",
+      "@executor-js/sdk/core",
+      "@executor-js/sdk/tool-call-log",
+    ],
+  },
+  "hosted-tool-call-log-reports-dropped-writes": {
+    file: "apps/hosted/server/test/tool-call-log-batch.test.ts",
+    rule: "A tool call log write that fails or outlasts its time limit ends its span as an error, logs an error naming why and how many rows it dropped, and counts those rows as dropped, without failing the tool call that logged them.",
+    whyNoSurface:
+      "A dropped write leaves only a missing Activity row, which looks the same as a call that never happened; the span status, log and count are telemetry no surface returns, and a write cannot be made to time out from outside.",
+    imports: [
+      "../src/implementation/tool-call-log.ts",
+      "../src/contracts/organization.ts",
+      "@executor-js/sdk/core",
+      "@executor-js/sdk/tool-call-log",
+    ],
+  },
   "index-only-storage-versions-change-no-tables": {
     file: "packages/sdk/test/storage-versions.test.ts",
     rule: "A storage version built as index-only has exactly the tables of the version before it, or it is refused; only the index-only versions after the last table change are left for later.",
@@ -1909,6 +1933,62 @@ export const invariants = {
       "Referential identity when no media is present and own `__proto__` descriptor preservation are internal allocation and safety invariants of the MCP result formatter not observable through HTTP JSON responses.",
     imports: ["../src/contracts/media.ts"],
   },
+  "mcp-tool-mode-outside-oauth-address": {
+    file: "packages/mcp-auth/test/tool-mode.test.ts",
+    rule: "For every approval mode, connection and parameter order, an MCP URL's single valid tool_mode is named by namedToolMode and leaves the URL's OAuth address, its RFC 8707 resource and its resource metadata URL exactly as without it; a resource that carries tool_mode is no grant target; and a repeated or unknown tool_mode makes the URL no MCP address at all.",
+    whyNoSurface:
+      "An MCP client reads its OAuth resource from the resource metadata and never sends the URL it was given to the authorization server, so a tool mode that leaked into the address shows only as seeded OAuth resources, audiences and refused sign-ins across the whole product of approval modes, connections and tool modes, which no handful of requests samples.",
+    imports: ["../src/index.ts", "@executor-js/mcp/tool-mode"],
+  },
+  "mcp-grant-tool-mode-resolution": {
+    file: "packages/mcp-auth/test/tool-mode.test.ts",
+    rule: "A grant's tool mode is the one its record holds, else its connection's, else optimized; an API, desktop or retired app-server grant that records a tool mode is refused; and a sign-in through a connection that picks the connection's own tool mode, or none, records none and follows the connection's later changes, while any other pick is kept.",
+    whyNoSurface:
+      "Whether a grant follows its connection or keeps its own pick differs only after the connection's tool mode later changes, and across every pairing of recorded, connection and chosen modes; a surface run would sign in through the browser consent page once per pairing.",
+    imports: ["../src/index.ts"],
+  },
+  "mcp-client-family-of-name": {
+    file: "packages/mcp-auth/test/tool-mode.test.ts",
+    rule: "clientFamilyOfName maps each known MCP client's name, in any letter case, to its family (Antigravity and agy to antigravity), and any other name to other.",
+    whyNoSurface:
+      "Client families feed analytics attributes and the consent page's defaults, neither of which a product response states for an arbitrary client name.",
+    imports: ["@executor-js/mcp/tool-mode"],
+  },
+  "mcp-tool-surface-legacy-unchanged": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Legacy mode, an executor-cli client under optimized, and a grant with no apps of its own receive exactly the generic tools, their original descriptions, and the host's own instructions unchanged.",
+    whyNoSurface:
+      "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-follows-mode-and-client": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Per-app and optimized modes list one router tool per authorized app (except executor-cli under optimized, which stays legacy); all-tools lists every <slug>_<tool> direct tool exactly once across tools/list cursor pages of at most 2,500 tools, with the generic tools only on the first page and an unknown cursor refused as invalid params, and every listed direct tool is callable. Tool names are unique, safe, and never collide with built-ins, and search/call descriptions name connected apps.",
+    whyNoSurface:
+      "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-instructions-first-line": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Dynamic MCP instructions place connected app slugs on line 1 with no markdown heading, at most 245 characters including an accurate '+ N more' suffix when truncated, and keep total instruction text within 3,500 characters.",
+    whyNoSurface:
+      "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-calls-through-call": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Calling a per-app router tool without an operation searches its own app; explicit router operations (including a real list operation) and all-tools direct tools execute through the shared call pipeline with approval pause and resume; tools hidden from the active surface are refused as not found.",
+    whyNoSurface:
+      "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-follows-grant": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Two grants sharing one MCP server each see only their own authorized apps in tools/list, InitializeResult.instructions, and tools/call.",
+    whyNoSurface:
+      "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
   "apps-host-lists-through-host-fetch": {
     file: "packages/apps-host/test/host-fetch.test.ts",
     rule: "Every listing the control plane reads from an app (its MCP handshake and tools/list) goes through the app host's fetch for that app, never through a fetch or fetch client the surrounding runtime provides, whatever the app's MCP path.",
@@ -1923,6 +2003,83 @@ export const invariants = {
       "A different fetch reaches the call only in a runtime that already provides one for something else (Cloud's telemetry, billing and analytics); the hosted surface's server provides none, so its tool calls pass either way.",
     imports: ["../src/node/control-plane.ts", "../src/node/host-client.ts", "effect/ai"],
   },
+  "apps-host-app-code-no-subrequest-limit": {
+    file: "packages/apps-host/test/app-code.test.ts",
+    rule: "The code the app host hands Worker Loader for an app sets no subrequest limit, whatever CPU limit, usage measurement and vendor set the app has, because Cloudflare counts a loaded app copy's subrequests over its whole life rather than per call.",
+    whyNoSurface:
+      "Local workerd ignores a Worker Loader subrequest limit, so a surface sees every request succeed either way; only Executor Cloud enforces it, and only after an app copy has run long enough to spend it.",
+    imports: ["../src/worker/app-code.ts"],
+  },
+  "apps-host-app-code-cpu-limit": {
+    file: "packages/apps-host/test/app-code.test.ts",
+    rule: "The code the app host hands Worker Loader for an app carries exactly the configured CPU limit as its only limit, and no limits when none is configured, alongside the host's outbound fetch and, when usage is measured, its tail.",
+    whyNoSurface:
+      "The local and self-hosted hosts configure no CPU limit and local workerd does not enforce Worker Loader limits, so only Executor Cloud would stop a call that spends too much CPU.",
+    imports: ["../src/worker/app-code.ts"],
+  },
+  "apps-idle-copy-let-go-across-host-restarts": {
+    file: "packages/apps-host/test/idle-let-go.test.ts",
+    rule: "An app copy with nothing in flight and nothing due within the idle gap is let go once its idle hold after the last use ends, even when the platform restarts the app host object during the hold and the object that ends the hold never held the copy: the host records one Idle let-go row and starts no copy just to look at the app, at the hold's end or at any later alarm, until something uses the app again; the next copy then starts with the AfterIdle reason.",
+    whyNoSurface:
+      "Whether an idle copy stays loaded shows only in the app host's own records and its memory use; no product surface shows the copy itself. The test runs the real app host in workerd, which restarts a quiet app host object after about ten seconds as Cloudflare does, with an idle hold longer than that.",
+    imports: ["../testing/idle-host.ts"],
+  },
+  "apps-idle-let-go-keeps-wakes": {
+    file: "packages/apps-host/test/idle-let-go.test.ts",
+    rule: "Letting an idle copy go keeps the wake it asked for: at that wake the app host starts a copy with the AfterIdle reason and wakes it through its alarm, even though the app host object that let the copy go was restarted by the platform in between.",
+    whyNoSurface:
+      "Whether an idle copy stays loaded shows only in the app host's own records and its memory use; no product surface shows the copy itself. The test runs the real app host in workerd, which restarts a quiet app host object after about ten seconds as Cloudflare does, with an idle hold longer than that.",
+    imports: ["../testing/idle-host.ts"],
+  },
+  "apps-account-event-stale-result-changes-nothing": {
+    file: "packages/apps-host/test/account-event-claims.test.ts",
+    rule: "A hook result changes an account event only when it carries the claim the event still holds: the claim is checked in the update that records the result, so a delivery taken over since cannot record its outcome, a retry wait, a profile or an unlink's link removal.",
+    whyNoSurface:
+      "Which delivery's result counts is decided inside the event store between two deliveries of one event, as when an app host restarts mid-hook; a surface sees the event's final state either way, and only interleaving the store's own calls shows a late result overwriting a newer claim.",
+    imports: ["../testing/account-event-claims.ts"],
+  },
+  "apps-account-event-unlink-finalized-with-its-link": {
+    file: "packages/apps-host/test/account-event-claims.test.ts",
+    rule: "An unlink event is finished and its link removed in one transaction: if the link cannot be removed, the event stays pending under the same claim with no attempt counted.",
+    whyNoSurface:
+      "A link removal that fails after its event is finished leaves no trace a person or agent sees until the reaper removes the link later; only a refused removal in the store shows the event finished without it.",
+    imports: ["../testing/account-event-claims.ts"],
+  },
+  "apps-account-event-start-claims-only-what-it-may-run": {
+    file: "packages/apps-host/test/account-event-claims.test.ts",
+    rule: "Starting an account event claims it only when it is due, and an unlink only while what is left of its claim, counted from its first start, can run the shortest hook and record its result; every start's claim differs from every earlier one, and an unlink's start reports how much of its claim is left.",
+    whyNoSurface:
+      "Due-time gating, unique per-delivery claims, and remaining unlink time are decided inside the event store's start call; a surface sees only whether the event eventually finished, not whether a near-expired unlink was claimed or a takeover reused an earlier claim.",
+    imports: ["../testing/account-event-claims.ts"],
+  },
+  "apps-account-event-release-only-own-claim": {
+    file: "packages/apps-host/test/account-event-claims.test.ts",
+    rule: "Releasing an account event's claim clears it only when the event still holds that claim, so a late release never clears the claim of a delivery that took the event over; a released event is due again at once with no attempt counted.",
+    whyNoSurface:
+      "Claim release is an internal handshake between the app host and the event store when a delivery stops before running a hook; a surface sees the event retry either way and cannot tell whether a stale release cleared a newer delivery's claim.",
+    imports: ["../testing/account-event-claims.ts"],
+  },
+  "apps-host-hook-deadline-within-claim": {
+    file: "packages/apps-host/test/hook-claims.test.ts",
+    rule: "The app host gives an account hook at most what the event store said was left of the event's claim, less the time it keeps back to record the result, and records the result with that claim.",
+    whyNoSurface:
+      "How much of a claim is left and whether a hook was reached are between the app host and the event store; a surface sees an unlink finished or not, and only the store's own calls show the hook given more time than its claim, or a claim left held by a hook that never ran.",
+    imports: ["../testing/hook-claims.ts"],
+  },
+  "apps-host-short-claim-released": {
+    file: "packages/apps-host/test/hook-claims.test.ts",
+    rule: "The app host runs no account hook when too little of the event's claim is left to run it and record the result; it releases the claim instead.",
+    whyNoSurface:
+      "How much of a claim is left and whether a hook was reached are between the app host and the event store; a surface sees an unlink finished or not, and only the store's own calls show the hook given more time than its claim, or a claim left held by a hook that never ran.",
+    imports: ["../testing/hook-claims.ts"],
+  },
+  "apps-host-unreached-claim-released": {
+    file: "packages/apps-host/test/hook-claims.test.ts",
+    rule: "A delivery that stops after claiming its event and before running the hook, as when the app is restarted, deployed or removed, runs no hook and records no result; the app host releases the claim, trying again for a bounded time when the event store does not answer.",
+    whyNoSurface:
+      "How much of a claim is left and whether a hook was reached are between the app host and the event store; a surface sees an unlink finished or not, and only the store's own calls show the hook given more time than its claim, or a claim left held by a hook that never ran.",
+    imports: ["../testing/hook-claims.ts"],
+  },
   "openapi-json-text-ascii-and-same-value": {
     file: "packages/apps/test/document-text.test.ts",
     rule: "A document collected from its decoded chunks, however its bytes were split, is JSON exactly when its own text starts with `{` after whitespace; a JSON document whose non-ASCII characters are few enough that escaping them shrinks its text below two bytes per character is collected as ASCII text that parses to exactly the value its own text parses to, and any other document is collected unchanged.",
@@ -1936,6 +2093,264 @@ export const invariants = {
     whyNoSurface:
       "A surface sees an invalid document fail to load either way; only the collected text shows whether escaping turned it into JSON that parses to something the document does not say.",
     imports: ["../src/implementation/document-text.ts"],
+  },
+  "api-key-hash-matches-better-auth": {
+    file: "apps/hosted/server/test/api-key-hash.test.ts",
+    rule: "Executor hashes any API key, empty, non-ASCII or thousands of characters long, to exactly the string Better Auth's api-key plugin stores for it: the unpadded base64url SHA-256 of the key's UTF-8 bytes.",
+    whyNoSurface:
+      "Bearer checks and Executor's own minted keys look up rows that Better Auth's plugin wrote by this hash. A key made in the dashboard and used once proves one hash agrees; a key whose hash differs is refused as unknown, which a surface cannot tell from a revoked key, and no test can enumerate the keys people paste.",
+    imports: ["../src/implementation/api-key-tokens.ts", "@better-auth/api-key"],
+  },
+  "activity-list-names-only-set-filters": {
+    file: "apps/hosted/server/test/tool-call-log-matching.test.ts",
+    rule: "An Activity list read's SQL names only the filters, search, cursor and own-calls restriction its request sets, each compared with a bound value: an unset one adds no predicate, no `is null` guard and no value, and the SQL text depends only on which are set, never on the values.",
+    whyNoSurface:
+      "The list returns the same rows whichever SQL selects them; what differs is the plan Postgres caches for a statement shared by every filter combination, which shows only as timeouts on an organization with millions of calls, a size no test can build.",
+    imports: ["../src/implementation/tool-call-log-matching.ts"],
+  },
+  "package-bundles-content-addressed": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "A package bundle packed from the same files in any order has the same bytes, CID and sha256 integrity, and changing any single byte of a bundle makes it fail verification against its CID and integrity.",
+    whyNoSurface:
+      "Packing and hashing are pure functions of the files; the registry's HTTP answers show one bundle's hash, not that every ordering of every file set gives the same one or that every possible byte flip is caught.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "package-identity-pinned-by-did": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "A package's publisher is its DID, not its handle: renaming the organization keeps the DID, a resolve pinned to a DID fails with identity-changed naming both DIDs when the handle now points elsewhere, and a resolve pinned to a DID and integrity still returns that exact release from that DID.",
+    whyNoSurface:
+      "Moving a handle to another organization needs an organization's slug to be taken over by another organization, which no product surface allows on purpose; the rule is about what the resolver does when that happens.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "package-versions-immutable": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "Once published, a package version keeps its bytes: publishing the same version with different files is refused with version-exists, the same files return the same record, a package's visibility cannot change by publishing, a package is published only from the app it was first published from, and a handle the publisher does not hold is refused.",
+    whyNoSurface:
+      "Every outcome is a refusal or the same record, which a surface shows only for the inputs a test happens to send; the rule must hold for every version and body.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "package-labels-signal-not-delete": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "Labels never delete: a yanked version is never chosen for a range or latest and an exact request for it pinned by DID alone or integrity alone is refused as yanked, a request pinned by both DID and integrity still returns it with its labels, a negated label stops applying, and the newest label of each kind wins.",
+    whyNoSurface:
+      "Label order is decided by record keys written within one clock instant in tests; the rule is over the resolver's choice for every sequence of labels, not one HTTP exchange.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "federated-packages-verified-end-to-end": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "A package on another registry or ATProto PDS resolves only when its handle names the DID and the DID document names the handle back, every record's CID and Ed25519 signature verify with the DID document's keys, and the bundle's bytes hash to the CID and integrity the version names, and the resolved bundle URL is the publisher's own PDS getBlob, which serves those bytes; a tampered blob, record or alias is refused, and a package view lists a version only once its record verifies.",
+    whyNoSurface:
+      "A hostile external PDS cannot be stood up behind a deployed Cloud from a test, and Cloud fetches only public HTTPS origins; the federated reader is exercised against in-process PDS stand-ins injected as its HTTP client.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "hosted-packages-federate-over-xrpc": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "One Executor registry resolves another Executor registry's hosted packages using only that registry's public HTTP routes: the host's /.well-known/atproto-did for the handle, /publishers/:id/did.json for the DID document, and com.atproto.repo.getRecord, listRecords and com.atproto.sync.getBlob for records and the bundle, with the same CID and integrity the publishing registry returned, and a bundle URL on the publishing registry that serves the bundle's bytes. Every version a registry publishes, up to the longest SemVer, resolves through /api/registry/resolve, also behind a >= range.",
+    whyNoSurface:
+      "Two separate Clouds are not started for one test; the rule is that the routes one registry serves are enough for another to verify its packages, shown by serving one registry's routes as the other's HTTP client.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "private-packages-never-public": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "A private package's records, versions, bundle and repository collections are never returned to an anonymous reader or another organization by resolve, package views, bundle reads, owned listings or XRPC reads, and are returned to the organization that published it, with a bundle URL on the organization's authenticated bundle route.",
+    whyNoSurface:
+      "Proving absence across every read path at once needs the reads the public routes do not expose (owned listings and organization views) alongside them in one store.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "custom-domain-handles-verified-live": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "A custom domain names an organization's packages only while the domain serves the organization's DID at /.well-known/atproto-did: claiming it lists it first in the DID document's alsoKnownAs, publishing under it re-checks the domain live, and once the domain stops serving the DID its names stop resolving and publishing under it is refused with handle-mismatch, while a resolve pinned to the DID and integrity still returns the release. Removing the domain drops it from alsoKnownAs and from publishing; its names then fail with handle-mismatch even while the domain still serves the DID, and a resolve pinned to the DID and integrity still returns the release.",
+    whyNoSurface:
+      "A test cannot serve HTTPS on a public domain that a deployed Cloud fetches, and Cloud fetches only public HTTPS origins; the registry is exercised against a stand-in for each domain's /.well-known/atproto-did injected as its HTTP client.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "custom-domain-claim-requires-served-did": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "An organization claims a custom domain only when the domain serves that organization's DID at /.well-known/atproto-did: a missing file, an HTML page or another DID, such as a Bluesky did:plc, is refused with handle-mismatch naming the expected DID and any DID the domain serves; Executor's own handles, private or reserved names, domains too long to scope a package name and non-domains are refused with invalid-handle; and a domain never claimed cannot be published under even while it serves the DID.",
+    whyNoSurface:
+      "Each refusal depends on what a public domain serves, which a test cannot control behind a deployed Cloud; the registry is exercised against a stand-in for each domain's /.well-known/atproto-did injected as its HTTP client.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "custom-domain-moves-with-served-did": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "When a domain one organization claimed starts serving another organization's DID, names under it fail with handle-mismatch until the new organization claims it; the claim moves the domain, removing it from the first organization's DID document and publishing, and the first organization's releases stay under its own DID, refused with identity-changed for a DID pin and returned for a DID and integrity pin.",
+    whyNoSurface:
+      "Moving a domain needs a public domain to change the DID it serves between two organizations' claims, which a test cannot arrange behind a deployed Cloud; the registry is exercised against a stand-in for the domain's /.well-known/atproto-did injected as its HTTP client.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "removed-organization-packages-unreachable": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "Once an organization is removed, which takes its Executor handle, none of its packages resolve by its Executor handle, its custom domain or a DID and integrity pin, its handles resolve to nothing, its DID document, XRPC records, repository description and bundles are not found, and purging the organization deletes its publisher identity, so the same owner later gets a new DID.",
+    whyNoSurface:
+      "Removing an organization on Cloud hides it at once but purges its stored data in a durable background workflow whose finishing no request observes; the rule covers both the hidden reads and what the purge leaves, which only the registry's store shows.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "package-fetches-check-every-redirect": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "The registry follows a redirect from a domain proof, DID document or PDS read only when the target passes the same egress policy as the first URL, so a redirect to plain HTTP, a private or loopback address, or a .local or .internal name is refused with network without being fetched; permitted redirects, relative or to another public host, are followed for at most five hops.",
+    whyNoSurface:
+      "Cloud fetches only public HTTPS origins, and a test cannot make a public domain answer with a redirect to a private address behind a deployed Cloud; the registry is exercised against a stand-in HTTP client that answers with those redirects.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "apps-runtime-reports-only-work-writes": {
+    file: "packages/apps-host/test/runtime-host-requests.test.ts",
+    rule: "A statement that writes Effect Cluster's messages or replies (INSERT, UPDATE, DELETE or REPLACE, alone or after WITH, in any case or quoting) counts as background work; one that writes only sharding's runners or locks, either store's migration history, the migrator's table or the run records counts as neither work nor page data; one that writes any other table, an author's table named cluster_ something included, counts as page data; a statement that does not write counts as nothing.",
+    whyNoSurface:
+      "Sharding rewrites its runner and lock rows on its own schedule inside the app's Durable Object; a surface sees the app answer the same either way, and only the count of setWake and page-change requests the app makes to its host, which no surface reports, tells them apart.",
+    imports: ["../../apps-next/src/internal/sql-writes.ts"],
+  },
+  "apps-runtime-host-wakes-by-next-work": {
+    file: "packages/apps-host/test/runtime-host-requests.test.ts",
+    rule: "However the app's next wake moves, its setWake sends overlap, fail or land after the host's clock has passed them, and the host keeps or ignores the next wake it reads in settle(), wake() and cleanup() answers, once the app has reported since its next wake last moved and every send has been answered, the host will call into the app no later than that next wake (or now, when it is already due); and while the bound the app holds is the wake it last told the host alone, the app sends no setWake for a wake at or after it unless busy work has just settled.",
+    whyNoSurface:
+      "Which host paths keep an answer's next wake and when sends and answers interleave are decided inside the app host's Durable Object; a journey sees a missed wake only as background work starting late, once, on a timing it cannot arrange.",
+    imports: ["../../apps-next/src/internal/host-wake.ts"],
+  },
+  "apps-runtime-telemetry-waits-for-answers": {
+    file: "packages/apps-host/test/runtime-host-requests.test.ts",
+    rule: "The app runtime sends its buffered telemetry to the host itself only once a buffer is half full or something has been dropped, then sends everything buffered in one export and keeps nothing; below that it sends nothing and everything recorded stays buffered, whole and in order, for the next settle(), wake() or cleanup() answer.",
+    whyNoSurface:
+      "Whether a batch reached the host in an answer or in its own export looks the same in the telemetry a surface shows; only the count of requests the app makes to its host, which no surface reports, tells them apart.",
+    imports: ["../../apps-next/src/internal/telemetry.ts"],
+  },
+  "cloud-public-listing-routes-resolve-and-canonicalize": {
+    file: "apps/hosted/cloud/test/public-listing.test.ts",
+    rule: "Public listing page URLs (canonical, trailing-slash, short bare-scope, @-prefixed, percent-encoded, mixed-case or custom-domain) and card URLs (canonical, short, @-prefixed, percent-encoded, mixed-case or custom-domain, without trailing slash) resolve through shared revision-1 lookup candidates (expanding bare scopes under executor.community first and falling back to bare, without altering dotted custom domains), reject double-@, embedded-slash and /apps/detail/index.html paths, plan 308 redirects on GET and HEAD for every non-canonical page path preserving query parameters while never redirecting the canonical path, point missing or unavailable fallback URLs at the requested path rather than /apps/detail, and deduplicate GET card prewarms with bounded TTL expiry while never prewarming on HEAD.",
+    whyNoSurface:
+      "The Marketing and AppCards Workers rewrite link-preview metadata and redirects at Cloudflare's edge outside the hosted server; exercising every URL shape, request plan and registry lookup directly proves routing, canonicalization and warm deduplication without standing up Cloudflare's Workers runtime.",
+    imports: ["../src/implementation/public-listing.ts", "@executor-js/sdk/core"],
   },
 } as const satisfies Readonly<Record<string, Invariant>>;
 

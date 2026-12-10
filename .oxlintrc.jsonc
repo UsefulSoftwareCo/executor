@@ -282,6 +282,7 @@
         "packages/apps-next/**",
         "packages/app-cache/src/contracts/cache.ts",
         "packages/utils/src/legacy-keys.ts",
+        "packages/app-atproto/src/contracts/**",
       ],
       "rules": { "executor/no-comments": ["error", { "allowJsdoc": true }] },
     },

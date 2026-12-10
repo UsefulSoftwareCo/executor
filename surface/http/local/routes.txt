@@ -1,5 +1,5 @@
-# Every HTTP route the local server serves to requests for its product host: 240 routes,
-# 202 of them typed endpoints described in the API group file of the same name.
+# Every HTTP route the local server serves to requests for its product host: 248 routes,
+# 210 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
 # and each GET, HEAD or any-method route also got one request as each of these callers: API key, dashboard session.
@@ -24,6 +24,9 @@
 * /mcp  dashboard session: rejected 401
 * /mcp  raw router handler
 * /mcp  router middleware layers 0
+DELETE /api/app-packages/publisher/domain  anonymous: rejected 401 DashboardUnauthorized
+DELETE /api/app-packages/publisher/domain  endpoint appManagement.removePublisherDomain
+DELETE /api/app-packages/publisher/domain  router middleware layers 4
 DELETE /auth/session  anonymous: admitted 200
 DELETE /auth/session  endpoint auth.logout
 DELETE /auth/session  router middleware layers 1
@@ -128,6 +131,26 @@ GET /activity  anonymous: admitted 200
 GET /activity  dashboard session: admitted 200
 GET /activity  raw router handler
 GET /activity  router middleware layers 0
+GET /api/app-packages  API key: admitted 400 PackageRegistryError
+GET /api/app-packages  anonymous: rejected 401 DashboardUnauthorized
+GET /api/app-packages  dashboard session: admitted 400 PackageRegistryError
+GET /api/app-packages  endpoint appManagement.packages
+GET /api/app-packages  router middleware layers 4
+GET /api/app-packages/bundle  API key: admitted 400 RequestInvalid
+GET /api/app-packages/bundle  anonymous: rejected 401 DashboardUnauthorized
+GET /api/app-packages/bundle  dashboard session: admitted 400 RequestInvalid
+GET /api/app-packages/bundle  endpoint appManagement.packageBundle
+GET /api/app-packages/bundle  router middleware layers 4
+GET /api/app-packages/publisher  API key: admitted 400 PackageRegistryError
+GET /api/app-packages/publisher  anonymous: rejected 401 DashboardUnauthorized
+GET /api/app-packages/publisher  dashboard session: admitted 400 PackageRegistryError
+GET /api/app-packages/publisher  endpoint appManagement.publisher
+GET /api/app-packages/publisher  router middleware layers 4
+GET /api/app-packages/resolve  API key: admitted 400 RequestInvalid
+GET /api/app-packages/resolve  anonymous: rejected 401 DashboardUnauthorized
+GET /api/app-packages/resolve  dashboard session: admitted 400 RequestInvalid
+GET /api/app-packages/resolve  endpoint appManagement.resolvePackage
+GET /api/app-packages/resolve  router middleware layers 4
 GET /api/app-publications  API key: admitted 200
 GET /api/app-publications  anonymous: rejected 401 DashboardUnauthorized
 GET /api/app-publications  dashboard session: admitted 200
@@ -770,6 +793,12 @@ POST /account-connect/api/requests  router middleware layers 1
 POST /account-connect/api/submit  anonymous: admitted 400 RequestInvalid
 POST /account-connect/api/submit  endpoint accountConnect.submit
 POST /account-connect/api/submit  router middleware layers 1
+POST /api/app-packages/labels  anonymous: rejected 401 DashboardUnauthorized
+POST /api/app-packages/labels  endpoint appManagement.labelPackageVersion
+POST /api/app-packages/labels  router middleware layers 4
+POST /api/app-packages/publisher/domain  anonymous: rejected 401 DashboardUnauthorized
+POST /api/app-packages/publisher/domain  endpoint appManagement.claimPublisherDomain
+POST /api/app-packages/publisher/domain  router middleware layers 4
 POST /api/app-publications/unpublish  anonymous: rejected 401 DashboardUnauthorized
 POST /api/app-publications/unpublish  endpoint appManagement.unpublish
 POST /api/app-publications/unpublish  router middleware layers 4
@@ -782,6 +811,9 @@ POST /api/apps/:app/commits  router middleware layers 4
 POST /api/apps/:app/deploy  anonymous: rejected 401 DashboardUnauthorized
 POST /api/apps/:app/deploy  endpoint appManagement.deploy
 POST /api/apps/:app/deploy  router middleware layers 4
+POST /api/apps/:app/package-versions  anonymous: rejected 401 DashboardUnauthorized
+POST /api/apps/:app/package-versions  endpoint appManagement.publishVersion
+POST /api/apps/:app/package-versions  router middleware layers 4
 POST /api/apps/:app/publication  anonymous: rejected 401 DashboardUnauthorized
 POST /api/apps/:app/publication  endpoint appManagement.publish
 POST /api/apps/:app/publication  router middleware layers 4

@@ -1,4 +1,4 @@
-# HTTP routes Executor Cloud's API Worker mounts for the dashboard origin, which also answers any host no role claims: 219 routes.
+# HTTP routes Executor Cloud's API Worker mounts for the dashboard origin, which also answers any host no role claims: 238 routes.
 # Read from the source of apps/hosted/cloud/src/main.ts with the TypeScript checker, following each route layer
 # into the modules that define it; lists of pages computed at load time are read by importing their module.
 # Typed endpoints of ExecutorCloudApi are described in the API group files of http/cloud. The Worker cannot be
@@ -14,6 +14,7 @@
 * /org/:organization/mcp  raw router handler
 DELETE /api/organizations/:organization  endpoint organizationRemoval.remove (ExecutorCloudApi)
 DELETE /api/organizations/:organization/accounts/:account  endpoint accounts.disconnect (ExecutorCloudApi)
+DELETE /api/organizations/:organization/app-packages/publisher/domain  endpoint appManagement.removePublisherDomain (ExecutorCloudApi)
 DELETE /api/organizations/:organization/apps/:app  endpoint apps.remove (ExecutorCloudApi)
 DELETE /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  endpoint appAccounts.appUnlink (ExecutorCloudApi)
 DELETE /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  endpoint appAccounts.userUnlink (ExecutorCloudApi)
@@ -25,6 +26,8 @@ DELETE /api/organizations/:organization/webhook-setup/:app/:subscription  endpoi
 DELETE /api/user  endpoint userRemoval.remove (ExecutorCloudApi)
 GET /  raw router handler
 GET /.well-known/agent-skills/*  raw router handler
+GET /.well-known/atproto-did  raw router handler
+GET /.well-known/did.json  raw router handler
 GET /.well-known/executor  raw router handler
 GET /.well-known/oauth-authorization-server  raw router handler
 GET /.well-known/oauth-authorization-server/api/auth  raw router handler
@@ -50,6 +53,10 @@ GET /api/oauth/callback  raw router handler
 GET /api/onboarding/icons/:owner/:key  endpoint onboarding.icon (ExecutorCloudApi)
 GET /api/organizations/:organization/access  endpoint organization.access (ExecutorCloudApi)
 GET /api/organizations/:organization/accounts/:account  endpoint accounts.get (ExecutorCloudApi)
+GET /api/organizations/:organization/app-packages  endpoint appManagement.packages (ExecutorCloudApi)
+GET /api/organizations/:organization/app-packages/bundle  endpoint appManagement.packageBundle (ExecutorCloudApi)
+GET /api/organizations/:organization/app-packages/publisher  endpoint appManagement.publisher (ExecutorCloudApi)
+GET /api/organizations/:organization/app-packages/resolve  endpoint appManagement.resolvePackage (ExecutorCloudApi)
 GET /api/organizations/:organization/app-publications  endpoint appManagement.catalog (ExecutorCloudApi)
 GET /api/organizations/:organization/app-publications/published  endpoint appManagement.published (ExecutorCloudApi)
 GET /api/organizations/:organization/apps  endpoint appManagement.list (ExecutorCloudApi)
@@ -117,6 +124,8 @@ GET /api/organizations/:organization/webhook-setup/:app/:subscription  endpoint 
 GET /api/registry/apps  endpoint registry.list
 GET /api/registry/file  endpoint registry.file
 GET /api/registry/icon  endpoint registry.icon
+GET /api/registry/package  endpoint packageRegistry.package
+GET /api/registry/resolve  endpoint packageRegistry.resolve
 GET /api/registry/source  endpoint registry.snapshot
 GET /api/user/removal  endpoint userRemoval.preview (ExecutorCloudApi)
 GET /api/v1-handoff  raw router handler
@@ -153,9 +162,16 @@ GET /org/:organizationSlug  raw router handler
 GET /pricing  raw router handler
 GET /pricing.md  raw router handler
 GET /privacy  raw router handler
+GET /publishers/:id/did.json  raw router handler
 GET /setup-prompt.md  raw router handler
 GET /terms  raw router handler
+GET /xrpc/com.atproto.identity.resolveHandle  raw router handler
+GET /xrpc/com.atproto.repo.describeRepo  raw router handler
+GET /xrpc/com.atproto.repo.getRecord  raw router handler
+GET /xrpc/com.atproto.repo.listRecords  raw router handler
+GET /xrpc/com.atproto.sync.getBlob  raw router handler
 OPTIONS /api/registry/*  raw router handler
+OPTIONS /xrpc/*  raw router handler
 PATCH /api/organizations/:organization/accounts/:account  endpoint accounts.update (ExecutorCloudApi)
 PATCH /api/organizations/:organization/apps/:app/access  endpoint resourceAccess.shareApp (ExecutorCloudApi)
 PATCH /api/organizations/:organization/apps/:app/name  endpoint apps.rename (ExecutorCloudApi)
@@ -174,6 +190,8 @@ POST /api/oauth/callback/resolve  endpoint oauthCallback.resolve (ExecutorCloudA
 POST /api/onboarding/create  endpoint onboarding.create (ExecutorCloudApi)
 POST /api/onboarding/prepare  endpoint onboarding.prepare (ExecutorCloudApi)
 POST /api/organizations/:organization/accounts/:account/health  endpoint accounts.check (ExecutorCloudApi)
+POST /api/organizations/:organization/app-packages/labels  endpoint appManagement.labelPackageVersion (ExecutorCloudApi)
+POST /api/organizations/:organization/app-packages/publisher/domain  endpoint appManagement.claimPublisherDomain (ExecutorCloudApi)
 POST /api/organizations/:organization/app-publications/unpublish  endpoint appManagement.unpublish (ExecutorCloudApi)
 POST /api/organizations/:organization/apps  endpoint appManagement.create (ExecutorCloudApi)
 POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  endpoint appAccounts.appConnect (ExecutorCloudApi)
@@ -185,6 +203,7 @@ POST /api/organizations/:organization/apps/:app/data/mutate  endpoint appData.mu
 POST /api/organizations/:organization/apps/:app/data/query  endpoint appData.query (ExecutorCloudApi)
 POST /api/organizations/:organization/apps/:app/data/subscribe  endpoint appData.subscribe (ExecutorCloudApi)
 POST /api/organizations/:organization/apps/:app/deploy  endpoint appManagement.deploy (ExecutorCloudApi)
+POST /api/organizations/:organization/apps/:app/package-versions  endpoint appManagement.publishVersion (ExecutorCloudApi)
 POST /api/organizations/:organization/apps/:app/publication  endpoint appManagement.publish (ExecutorCloudApi)
 POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  endpoint schedules.runCopy (ExecutorCloudApi)
 POST /api/organizations/:organization/apps/:app/schedules/:name/run  endpoint schedules.runNow (ExecutorCloudApi)

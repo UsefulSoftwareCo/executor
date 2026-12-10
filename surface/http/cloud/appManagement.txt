@@ -1,6 +1,172 @@
-# The 15 typed endpoints of the appManagement API group declared by Executor Cloud.
+# The 23 typed endpoints of the appManagement API group declared by Executor Cloud.
 # Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
 # endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+DELETE /api/organizations/:organization/app-packages/publisher/domain  200 Success
+DELETE /api/organizations/:organization/app-packages/publisher/domain  200 application/json.customHandle: string (pattern "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$") | null
+DELETE /api/organizations/:organization/app-packages/publisher/domain  200 application/json.defaultHandle: string (pattern "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+DELETE /api/organizations/:organization/app-packages/publisher/domain  200 application/json.did: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$")
+DELETE /api/organizations/:organization/app-packages/publisher/domain  200 application/json.didDocumentUrl: string
+DELETE /api/organizations/:organization/app-packages/publisher/domain  200 application/json.handles: Array<string (pattern "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$")>
+DELETE /api/organizations/:organization/app-packages/publisher/domain  200 application/json.verificationPath: "/.well-known/atproto-did"
+DELETE /api/organizations/:organization/app-packages/publisher/domain  200 application/json: closed object
+DELETE /api/organizations/:organization/app-packages/publisher/domain  api middleware executor/RequestRejection
+DELETE /api/organizations/:organization/app-packages/publisher/domain  api middleware hosted/AppAccess
+DELETE /api/organizations/:organization/app-packages/publisher/domain  description: Remove this organization's custom domain. Its DID document stops naming the domain and nothing new can be published under it; versions already published stay under the organization's DID and keep resolving when pinned by DID and integrity. Organization admins only.
+DELETE /api/organizations/:organization/app-packages/publisher/domain  endpoint appManagement.removePublisherDomain
+DELETE /api/organizations/:organization/app-packages/publisher/domain  error 400: PackageRegistryError | RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+DELETE /api/organizations/:organization/app-packages/publisher/domain  error 401: Unauthorized
+DELETE /api/organizations/:organization/app-packages/publisher/domain  error 403: AppAccessDenied | Forbidden | OrganizationForbidden | SourceProtected
+DELETE /api/organizations/:organization/app-packages/publisher/domain  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+DELETE /api/organizations/:organization/app-packages/publisher/domain  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+DELETE /api/organizations/:organization/app-packages/publisher/domain  error 413: SourceLimit
+DELETE /api/organizations/:organization/app-packages/publisher/domain  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+DELETE /api/organizations/:organization/app-packages/publisher/domain  error 429: DeployLimitReached
+DELETE /api/organizations/:organization/app-packages/publisher/domain  error 500: StorageError
+DELETE /api/organizations/:organization/app-packages/publisher/domain  error 503: AppHostUnavailable | AuthenticationUnavailable | MarkdownUnavailable | SourceUnavailable
+DELETE /api/organizations/:organization/app-packages/publisher/domain  path organization: string (minLength 1)
+GET /api/organizations/:organization/app-packages  200 Success
+GET /api/organizations/:organization/app-packages  200 application/json: Array<closed object>
+GET /api/organizations/:organization/app-packages  200 application/json[].description?: string | null
+GET /api/organizations/:organization/app-packages  200 application/json[].did: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$")
+GET /api/organizations/:organization/app-packages  200 application/json[].handle: string (pattern "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+GET /api/organizations/:organization/app-packages  200 application/json[].name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+GET /api/organizations/:organization/app-packages  200 application/json[].uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
+GET /api/organizations/:organization/app-packages  200 application/json[].versions: Array<closed object>
+GET /api/organizations/:organization/app-packages  200 application/json[].versions[].cid: string (pattern "^b[a-z2-7]{58,}$")
+GET /api/organizations/:organization/app-packages  200 application/json[].versions[].integrity: string (pattern "^sha256-[A-Za-z0-9+/]{43}=$")
+GET /api/organizations/:organization/app-packages  200 application/json[].versions[].labels: Array<"yanked" | "deprecated" | "advisory">
+GET /api/organizations/:organization/app-packages  200 application/json[].versions[].publishedAt: string
+GET /api/organizations/:organization/app-packages  200 application/json[].versions[].uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
+GET /api/organizations/:organization/app-packages  200 application/json[].versions[].version: string (pattern "^(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})(?:-[0-9A-Za-z-]{1,40}(?:\\.[0-9A-Za-z-]{1,40}){0,8})?$")
+GET /api/organizations/:organization/app-packages  200 application/json[].versions[]: closed object
+GET /api/organizations/:organization/app-packages  200 application/json[].visibility: "public" | "private"
+GET /api/organizations/:organization/app-packages  200 application/json[]: closed object
+GET /api/organizations/:organization/app-packages  api middleware executor/RequestRejection
+GET /api/organizations/:organization/app-packages  api middleware hosted/AppAccess
+GET /api/organizations/:organization/app-packages  description: List this organization's signed packages, private ones included, with every version and its labels.
+GET /api/organizations/:organization/app-packages  endpoint appManagement.packages
+GET /api/organizations/:organization/app-packages  error 400: PackageRegistryError | RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+GET /api/organizations/:organization/app-packages  error 401: Unauthorized
+GET /api/organizations/:organization/app-packages  error 403: AppAccessDenied | Forbidden | OrganizationForbidden | SourceProtected
+GET /api/organizations/:organization/app-packages  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+GET /api/organizations/:organization/app-packages  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+GET /api/organizations/:organization/app-packages  error 413: SourceLimit
+GET /api/organizations/:organization/app-packages  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+GET /api/organizations/:organization/app-packages  error 429: DeployLimitReached
+GET /api/organizations/:organization/app-packages  error 500: StorageError
+GET /api/organizations/:organization/app-packages  error 503: AppHostUnavailable | AuthenticationUnavailable | MarkdownUnavailable | SourceUnavailable
+GET /api/organizations/:organization/app-packages  path organization: string (minLength 1)
+GET /api/organizations/:organization/app-packages/bundle  200 Success
+GET /api/organizations/:organization/app-packages/bundle  200 application/octet-stream: string (format "binary")
+GET /api/organizations/:organization/app-packages/bundle  api middleware executor/RequestRejection
+GET /api/organizations/:organization/app-packages/bundle  api middleware hosted/AppAccess
+GET /api/organizations/:organization/app-packages/bundle  description: Download a package version's content-addressed bundle by its DID and CID, private packages of this organization included.
+GET /api/organizations/:organization/app-packages/bundle  endpoint appManagement.packageBundle
+GET /api/organizations/:organization/app-packages/bundle  error 400: PackageRegistryError | RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+GET /api/organizations/:organization/app-packages/bundle  error 401: Unauthorized
+GET /api/organizations/:organization/app-packages/bundle  error 403: AppAccessDenied | Forbidden | OrganizationForbidden | SourceProtected
+GET /api/organizations/:organization/app-packages/bundle  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+GET /api/organizations/:organization/app-packages/bundle  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+GET /api/organizations/:organization/app-packages/bundle  error 413: SourceLimit
+GET /api/organizations/:organization/app-packages/bundle  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+GET /api/organizations/:organization/app-packages/bundle  error 429: DeployLimitReached
+GET /api/organizations/:organization/app-packages/bundle  error 500: StorageError
+GET /api/organizations/:organization/app-packages/bundle  error 503: AppHostUnavailable | AuthenticationUnavailable | MarkdownUnavailable | SourceUnavailable
+GET /api/organizations/:organization/app-packages/bundle  path organization: string (minLength 1)
+GET /api/organizations/:organization/app-packages/bundle  query cid: string (pattern "^b[a-z2-7]{58,}$")
+GET /api/organizations/:organization/app-packages/bundle  query did: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$")
+GET /api/organizations/:organization/app-packages/publisher  200 Success
+GET /api/organizations/:organization/app-packages/publisher  200 application/json.customHandle: string (pattern "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$") | null
+GET /api/organizations/:organization/app-packages/publisher  200 application/json.defaultHandle: string (pattern "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+GET /api/organizations/:organization/app-packages/publisher  200 application/json.did: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$")
+GET /api/organizations/:organization/app-packages/publisher  200 application/json.didDocumentUrl: string
+GET /api/organizations/:organization/app-packages/publisher  200 application/json.handles: Array<string (pattern "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$")>
+GET /api/organizations/:organization/app-packages/publisher  200 application/json.verificationPath: "/.well-known/atproto-did"
+GET /api/organizations/:organization/app-packages/publisher  200 application/json: closed object
+GET /api/organizations/:organization/app-packages/publisher  api middleware executor/RequestRejection
+GET /api/organizations/:organization/app-packages/publisher  api middleware hosted/AppAccess
+GET /api/organizations/:organization/app-packages/publisher  description: Read this organization's permanent publisher DID and the handles its packages are published under: its executor.community handle and, once verified, its custom domain. didDocumentUrl is the DID document; a custom domain proves control by serving did as text/plain at https://<domain>/.well-known/atproto-did.
+GET /api/organizations/:organization/app-packages/publisher  endpoint appManagement.publisher
+GET /api/organizations/:organization/app-packages/publisher  error 400: PackageRegistryError | RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+GET /api/organizations/:organization/app-packages/publisher  error 401: Unauthorized
+GET /api/organizations/:organization/app-packages/publisher  error 403: AppAccessDenied | Forbidden | OrganizationForbidden | SourceProtected
+GET /api/organizations/:organization/app-packages/publisher  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+GET /api/organizations/:organization/app-packages/publisher  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+GET /api/organizations/:organization/app-packages/publisher  error 413: SourceLimit
+GET /api/organizations/:organization/app-packages/publisher  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+GET /api/organizations/:organization/app-packages/publisher  error 429: DeployLimitReached
+GET /api/organizations/:organization/app-packages/publisher  error 500: StorageError
+GET /api/organizations/:organization/app-packages/publisher  error 503: AppHostUnavailable | AuthenticationUnavailable | MarkdownUnavailable | SourceUnavailable
+GET /api/organizations/:organization/app-packages/publisher  path organization: string (minLength 1)
+GET /api/organizations/:organization/app-packages/resolve  200 Success
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.attestation: closed object | null
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.attestation|1.cid: string (pattern "^b[a-z2-7]{58,}$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.attestation|1.issuer: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.attestation|1.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.attestation|1: closed object
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.bundle.cid: string (pattern "^b[a-z2-7]{58,}$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.bundle.mimeType: string
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.bundle.size: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.bundle.url: string
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.bundle: closed object
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.cid: string (pattern "^b[a-z2-7]{58,}$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.did: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.handle: string (pattern "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.identity.handleDid: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$") | null
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.identity.matches: boolean
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.identity: closed object
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.integrity: string (pattern "^sha256-[A-Za-z0-9+/]{43}=$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.labels: Array<closed object>
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.labels[].createdAt: string
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.labels[].issuer: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.labels[].reason?: string | null
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.labels[].severity?: "low" | "moderate" | "high" | "critical" | null
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.labels[].url?: string | null
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.labels[].val: "yanked" | "deprecated" | "advisory"
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.labels[]: closed object
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.manifest.dependencies?: Record<string, string> | null
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.manifest.description?: string (maxLength 2000) | null
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.manifest.executor?: closed object | null
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.manifest.executor?|1.title?: string (maxLength 120) | null
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.manifest.executor?|1: closed object
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.manifest.license?: string (maxLength 200) | null
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.manifest.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.manifest.version: string (pattern "^(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})(?:-[0-9A-Za-z-]{1,40}(?:\\.[0-9A-Za-z-]{1,40}){0,8})?$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.manifest: closed object
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.package.cid: string (pattern "^b[a-z2-7]{58,}$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.package.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.package: closed object
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.publishedAt: string
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.source?: closed object | null
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.source?|1.commit: string (pattern "^[a-f0-9]{40}$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.source?|1: closed object
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.verified.integrity: true
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.verified.signature: true
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.verified: closed object
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.version: string (pattern "^(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})(?:-[0-9A-Za-z-]{1,40}(?:\\.[0-9A-Za-z-]{1,40}){0,8})?$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.visibility: "public" | "private"
+GET /api/organizations/:organization/app-packages/resolve  200 application/json: closed object
+GET /api/organizations/:organization/app-packages/resolve  api middleware executor/RequestRejection
+GET /api/organizations/:organization/app-packages/resolve  api middleware hosted/AppAccess
+GET /api/organizations/:organization/app-packages/resolve  description: Resolve and verify a package version as this organization, which also sees its own private packages. version takes an exact version or a ^, ~ or >= range; yanked versions are skipped unless pinned by did and integrity.
+GET /api/organizations/:organization/app-packages/resolve  endpoint appManagement.resolvePackage
+GET /api/organizations/:organization/app-packages/resolve  error 400: PackageRegistryError | RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+GET /api/organizations/:organization/app-packages/resolve  error 401: Unauthorized
+GET /api/organizations/:organization/app-packages/resolve  error 403: AppAccessDenied | Forbidden | OrganizationForbidden | SourceProtected
+GET /api/organizations/:organization/app-packages/resolve  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+GET /api/organizations/:organization/app-packages/resolve  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+GET /api/organizations/:organization/app-packages/resolve  error 413: SourceLimit
+GET /api/organizations/:organization/app-packages/resolve  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+GET /api/organizations/:organization/app-packages/resolve  error 429: DeployLimitReached
+GET /api/organizations/:organization/app-packages/resolve  error 500: StorageError
+GET /api/organizations/:organization/app-packages/resolve  error 503: AppHostUnavailable | AuthenticationUnavailable | MarkdownUnavailable | SourceUnavailable
+GET /api/organizations/:organization/app-packages/resolve  path organization: string (minLength 1)
+GET /api/organizations/:organization/app-packages/resolve  query did?: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$")
+GET /api/organizations/:organization/app-packages/resolve  query integrity?: string (pattern "^sha256-[A-Za-z0-9+/]{43}=$")
+GET /api/organizations/:organization/app-packages/resolve  query name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+GET /api/organizations/:organization/app-packages/resolve  query version?: string (maxLength 400)
 GET /api/organizations/:organization/app-publications  200 Success
 GET /api/organizations/:organization/app-publications  200 application/json: Array<closed object>
 GET /api/organizations/:organization/app-publications  200 application/json[].commit: string (pattern "^[a-f0-9]{40}$")
@@ -545,6 +711,104 @@ GET /api/organizations/:organization/apps/:app/workspace/display  error 503: App
 GET /api/organizations/:organization/apps/:app/workspace/display  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 GET /api/organizations/:organization/apps/:app/workspace/display  path app: string (pattern "^app_[\\s\\S]+$")
 GET /api/organizations/:organization/apps/:app/workspace/display  path organization: string (minLength 1)
+POST /api/organizations/:organization/app-packages/labels  200 Success
+POST /api/organizations/:organization/app-packages/labels  200 application/json.attestation: closed object | null
+POST /api/organizations/:organization/app-packages/labels  200 application/json.attestation|1.cid: string (pattern "^b[a-z2-7]{58,}$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.attestation|1.issuer: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.attestation|1.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.attestation|1: closed object
+POST /api/organizations/:organization/app-packages/labels  200 application/json.bundle.cid: string (pattern "^b[a-z2-7]{58,}$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.bundle.mimeType: string
+POST /api/organizations/:organization/app-packages/labels  200 application/json.bundle.size: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /api/organizations/:organization/app-packages/labels  200 application/json.bundle.url: string
+POST /api/organizations/:organization/app-packages/labels  200 application/json.bundle: closed object
+POST /api/organizations/:organization/app-packages/labels  200 application/json.cid: string (pattern "^b[a-z2-7]{58,}$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.did: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.handle: string (pattern "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.identity.handleDid: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$") | null
+POST /api/organizations/:organization/app-packages/labels  200 application/json.identity.matches: boolean
+POST /api/organizations/:organization/app-packages/labels  200 application/json.identity: closed object
+POST /api/organizations/:organization/app-packages/labels  200 application/json.integrity: string (pattern "^sha256-[A-Za-z0-9+/]{43}=$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.labels: Array<closed object>
+POST /api/organizations/:organization/app-packages/labels  200 application/json.labels[].createdAt: string
+POST /api/organizations/:organization/app-packages/labels  200 application/json.labels[].issuer: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.labels[].reason?: string | null
+POST /api/organizations/:organization/app-packages/labels  200 application/json.labels[].severity?: "low" | "moderate" | "high" | "critical" | null
+POST /api/organizations/:organization/app-packages/labels  200 application/json.labels[].url?: string | null
+POST /api/organizations/:organization/app-packages/labels  200 application/json.labels[].val: "yanked" | "deprecated" | "advisory"
+POST /api/organizations/:organization/app-packages/labels  200 application/json.labels[]: closed object
+POST /api/organizations/:organization/app-packages/labels  200 application/json.manifest.dependencies?: Record<string, string> | null
+POST /api/organizations/:organization/app-packages/labels  200 application/json.manifest.description?: string (maxLength 2000) | null
+POST /api/organizations/:organization/app-packages/labels  200 application/json.manifest.executor?: closed object | null
+POST /api/organizations/:organization/app-packages/labels  200 application/json.manifest.executor?|1.title?: string (maxLength 120) | null
+POST /api/organizations/:organization/app-packages/labels  200 application/json.manifest.executor?|1: closed object
+POST /api/organizations/:organization/app-packages/labels  200 application/json.manifest.license?: string (maxLength 200) | null
+POST /api/organizations/:organization/app-packages/labels  200 application/json.manifest.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.manifest.version: string (pattern "^(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})(?:-[0-9A-Za-z-]{1,40}(?:\\.[0-9A-Za-z-]{1,40}){0,8})?$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.manifest: closed object
+POST /api/organizations/:organization/app-packages/labels  200 application/json.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.package.cid: string (pattern "^b[a-z2-7]{58,}$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.package.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.package: closed object
+POST /api/organizations/:organization/app-packages/labels  200 application/json.publishedAt: string
+POST /api/organizations/:organization/app-packages/labels  200 application/json.source?: closed object | null
+POST /api/organizations/:organization/app-packages/labels  200 application/json.source?|1.commit: string (pattern "^[a-f0-9]{40}$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.source?|1: closed object
+POST /api/organizations/:organization/app-packages/labels  200 application/json.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.verified.integrity: true
+POST /api/organizations/:organization/app-packages/labels  200 application/json.verified.signature: true
+POST /api/organizations/:organization/app-packages/labels  200 application/json.verified: closed object
+POST /api/organizations/:organization/app-packages/labels  200 application/json.version: string (pattern "^(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})(?:-[0-9A-Za-z-]{1,40}(?:\\.[0-9A-Za-z-]{1,40}){0,8})?$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.visibility: "public" | "private"
+POST /api/organizations/:organization/app-packages/labels  200 application/json: closed object
+POST /api/organizations/:organization/app-packages/labels  api middleware executor/RequestRejection
+POST /api/organizations/:organization/app-packages/labels  api middleware hosted/AppAccess
+POST /api/organizations/:organization/app-packages/labels  body application/json.label: "yanked" | "deprecated" | "advisory"
+POST /api/organizations/:organization/app-packages/labels  body application/json.negate?: boolean | null
+POST /api/organizations/:organization/app-packages/labels  body application/json.package: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+POST /api/organizations/:organization/app-packages/labels  body application/json.reason?: string (maxLength 1000) | null
+POST /api/organizations/:organization/app-packages/labels  body application/json.severity?: "low" | "moderate" | "high" | "critical" | null
+POST /api/organizations/:organization/app-packages/labels  body application/json.url?: string (maxLength 2000) | null
+POST /api/organizations/:organization/app-packages/labels  body application/json.version: string (pattern "^(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})(?:-[0-9A-Za-z-]{1,40}(?:\\.[0-9A-Za-z-]{1,40}){0,8})?$")
+POST /api/organizations/:organization/app-packages/labels  body application/json: closed object
+POST /api/organizations/:organization/app-packages/labels  description: Add a signed label to one of this organization's package versions: yanked (never chosen for new installs, still fetchable when pinned by DID and integrity), deprecated, or advisory. negate: true withdraws a label. Labels are added, never deleted.
+POST /api/organizations/:organization/app-packages/labels  endpoint appManagement.labelPackageVersion
+POST /api/organizations/:organization/app-packages/labels  error 400: PackageRegistryError | RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+POST /api/organizations/:organization/app-packages/labels  error 401: Unauthorized
+POST /api/organizations/:organization/app-packages/labels  error 403: AppAccessDenied | Forbidden | OrganizationForbidden | SourceProtected
+POST /api/organizations/:organization/app-packages/labels  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+POST /api/organizations/:organization/app-packages/labels  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+POST /api/organizations/:organization/app-packages/labels  error 413: SourceLimit
+POST /api/organizations/:organization/app-packages/labels  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+POST /api/organizations/:organization/app-packages/labels  error 429: DeployLimitReached
+POST /api/organizations/:organization/app-packages/labels  error 500: StorageError
+POST /api/organizations/:organization/app-packages/labels  error 503: AppHostUnavailable | AuthenticationUnavailable | MarkdownUnavailable | SourceUnavailable
+POST /api/organizations/:organization/app-packages/labels  path organization: string (minLength 1)
+POST /api/organizations/:organization/app-packages/publisher/domain  200 Success
+POST /api/organizations/:organization/app-packages/publisher/domain  200 application/json.customHandle: string (pattern "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$") | null
+POST /api/organizations/:organization/app-packages/publisher/domain  200 application/json.defaultHandle: string (pattern "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+POST /api/organizations/:organization/app-packages/publisher/domain  200 application/json.did: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$")
+POST /api/organizations/:organization/app-packages/publisher/domain  200 application/json.didDocumentUrl: string
+POST /api/organizations/:organization/app-packages/publisher/domain  200 application/json.handles: Array<string (pattern "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$")>
+POST /api/organizations/:organization/app-packages/publisher/domain  200 application/json.verificationPath: "/.well-known/atproto-did"
+POST /api/organizations/:organization/app-packages/publisher/domain  200 application/json: closed object
+POST /api/organizations/:organization/app-packages/publisher/domain  api middleware executor/RequestRejection
+POST /api/organizations/:organization/app-packages/publisher/domain  api middleware hosted/AppAccess
+POST /api/organizations/:organization/app-packages/publisher/domain  body application/json.domain: string (maxLength 253)
+POST /api/organizations/:organization/app-packages/publisher/domain  body application/json: closed object
+POST /api/organizations/:organization/app-packages/publisher/domain  description: Claim a domain, such as rhys.dev or apps.rhys.dev, as this organization's custom handle, so packages can be published as @<domain>/<name>. Executor fetches https://<domain>/.well-known/atproto-did now and claims the domain only if it serves this organization's DID; otherwise it refuses with handle-mismatch, naming the expected DID and any other DID the domain serves (such as a Bluesky account's, in which case use a subdomain). Names under the domain keep resolving only while the domain serves the DID. Organization admins only.
+POST /api/organizations/:organization/app-packages/publisher/domain  endpoint appManagement.claimPublisherDomain
+POST /api/organizations/:organization/app-packages/publisher/domain  error 400: PackageRegistryError | RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+POST /api/organizations/:organization/app-packages/publisher/domain  error 401: Unauthorized
+POST /api/organizations/:organization/app-packages/publisher/domain  error 403: AppAccessDenied | Forbidden | OrganizationForbidden | SourceProtected
+POST /api/organizations/:organization/app-packages/publisher/domain  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+POST /api/organizations/:organization/app-packages/publisher/domain  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+POST /api/organizations/:organization/app-packages/publisher/domain  error 413: SourceLimit
+POST /api/organizations/:organization/app-packages/publisher/domain  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+POST /api/organizations/:organization/app-packages/publisher/domain  error 429: DeployLimitReached
+POST /api/organizations/:organization/app-packages/publisher/domain  error 500: StorageError
+POST /api/organizations/:organization/app-packages/publisher/domain  error 503: AppHostUnavailable | AuthenticationUnavailable | MarkdownUnavailable | SourceUnavailable
+POST /api/organizations/:organization/app-packages/publisher/domain  path organization: string (minLength 1)
 POST /api/organizations/:organization/app-publications/unpublish  200 Success
 POST /api/organizations/:organization/app-publications/unpublish  200 application/json.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
 POST /api/organizations/:organization/app-publications/unpublish  200 application/json: closed object
@@ -1317,6 +1581,76 @@ POST /api/organizations/:organization/apps/:app/deploy  error 503: AppHostUnavai
 POST /api/organizations/:organization/apps/:app/deploy  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 POST /api/organizations/:organization/apps/:app/deploy  path app: string (pattern "^app_[\\s\\S]+$")
 POST /api/organizations/:organization/apps/:app/deploy  path organization: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/package-versions  200 Success
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.attestation: closed object | null
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.attestation|1.cid: string (pattern "^b[a-z2-7]{58,}$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.attestation|1.issuer: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.attestation|1.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.attestation|1: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.bundle.cid: string (pattern "^b[a-z2-7]{58,}$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.bundle.mimeType: string
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.bundle.size: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.bundle.url: string
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.bundle: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.cid: string (pattern "^b[a-z2-7]{58,}$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.did: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.handle: string (pattern "^(?=.{1,253}$)(?:[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\\.)+[a-z](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.identity.handleDid: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$") | null
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.identity.matches: boolean
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.identity: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.integrity: string (pattern "^sha256-[A-Za-z0-9+/]{43}=$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.labels: Array<closed object>
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.labels[].createdAt: string
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.labels[].issuer: string (pattern "^did:(?:web|plc|key):[A-Za-z0-9._:%-]{1,2000}$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.labels[].reason?: string | null
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.labels[].severity?: "low" | "moderate" | "high" | "critical" | null
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.labels[].url?: string | null
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.labels[].val: "yanked" | "deprecated" | "advisory"
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.labels[]: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.manifest.dependencies?: Record<string, string> | null
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.manifest.description?: string (maxLength 2000) | null
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.manifest.executor?: closed object | null
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.manifest.executor?|1.title?: string (maxLength 120) | null
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.manifest.executor?|1: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.manifest.license?: string (maxLength 200) | null
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.manifest.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.manifest.version: string (pattern "^(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})(?:-[0-9A-Za-z-]{1,40}(?:\\.[0-9A-Za-z-]{1,40}){0,8})?$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.manifest: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.package.cid: string (pattern "^b[a-z2-7]{58,}$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.package.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.package: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.publishedAt: string
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.source?: closed object | null
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.source?|1.commit: string (pattern "^[a-f0-9]{40}$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.source?|1: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.verified.integrity: true
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.verified.signature: true
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.verified: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.version: string (pattern "^(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})\\.(?:0|[1-9]\\d{0,8})(?:-[0-9A-Za-z-]{1,40}(?:\\.[0-9A-Za-z-]{1,40}){0,8})?$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.visibility: "public" | "private"
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  api middleware executor/RequestRejection
+POST /api/organizations/:organization/apps/:app/package-versions  api middleware hosted/AppAccess
+POST /api/organizations/:organization/apps/:app/package-versions  body application/json.commit: string (pattern "^[a-f0-9]{40}$")
+POST /api/organizations/:organization/apps/:app/package-versions  body application/json.visibility?: "public" | "private" | null
+POST /api/organizations/:organization/apps/:app/package-versions  body application/json: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  description: Publish this Git commit as an immutable, signed package version. package.json supplies the name under one of the organization's handles, such as @acme.executor.community/notes or, after claiming a custom domain, @rhys.dev/notes, and a semantic version. The source is packed into a content-addressed bundle and signed with the organization's DID key; publishing the same version with different contents is refused. Private packages are only visible to this organization.
+POST /api/organizations/:organization/apps/:app/package-versions  endpoint appManagement.publishVersion
+POST /api/organizations/:organization/apps/:app/package-versions  error 400: PackageRegistryError | RegistryError | RequestInvalid | SourceInvalid | SourcePathConflict | SourcePathNotUnicode
+POST /api/organizations/:organization/apps/:app/package-versions  error 401: Unauthorized
+POST /api/organizations/:organization/apps/:app/package-versions  error 403: AppAccessDenied | Forbidden | OrganizationForbidden | SourceProtected
+POST /api/organizations/:organization/apps/:app/package-versions  error 404: AccountNotFound | AppNotFound | SourceMissing | VersionNotFound
+POST /api/organizations/:organization/apps/:app/package-versions  error 409: AppNameTaken | AppNotDeployed | AppSlugTaken | AppVersionChanged | SourceConflict
+POST /api/organizations/:organization/apps/:app/package-versions  error 413: SourceLimit
+POST /api/organizations/:organization/apps/:app/package-versions  error 422: AccountSelectionInvalid | BuildMemoryExceeded | VersionBuildFailed
+POST /api/organizations/:organization/apps/:app/package-versions  error 429: DeployLimitReached
+POST /api/organizations/:organization/apps/:app/package-versions  error 500: StorageError
+POST /api/organizations/:organization/apps/:app/package-versions  error 503: AppHostUnavailable | AuthenticationUnavailable | MarkdownUnavailable | SourceUnavailable
+POST /api/organizations/:organization/apps/:app/package-versions  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/organizations/:organization/apps/:app/package-versions  path app: string (pattern "^app_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/package-versions  path organization: string (minLength 1)
 POST /api/organizations/:organization/apps/:app/publication  200 Success
 POST /api/organizations/:organization/apps/:app/publication  200 application/json.commit: string (pattern "^[a-f0-9]{40}$")
 POST /api/organizations/:organization/apps/:app/publication  200 application/json.description: string

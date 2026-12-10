@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Following a redirect without checking its target lets a public domain send the registry's DID and record fetches to a private, loopback or plain-HTTP address."
+}

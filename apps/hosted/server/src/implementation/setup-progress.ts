@@ -3,7 +3,7 @@ import { Effect } from "effect";
 import { CurrentUserId } from "../contracts/auth.ts";
 import { executorCatalogPackage } from "../contracts/catalog.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
-import { McpAuthentication } from "../contracts/mcp.ts";
+import { McpOAuthServer } from "../contracts/mcp.ts";
 import { CurrentOrganization, OrganizationForbidden } from "../contracts/organization.ts";
 import { callerLinkedAccounts } from "./app-accounts.ts";
 
@@ -17,12 +17,12 @@ export const memberSetupProgress = Effect.gen(function* () {
   const userId = yield* CurrentUserId;
   if (userId === undefined) return yield* new OrganizationForbidden();
   const executor = yield* Effect.flatten(HostedExecutor);
-  const auth = yield* McpAuthentication;
+  const { connections } = yield* McpOAuthServer;
   const apps = (yield* executor.apps.list({ owner: organization.owner }))
     .filter((app) => app.copiedFrom?.name !== executorCatalogPackage)
     .map((app) => app.id);
   const linked = apps.length === 0 ? [] : yield* callerLinkedAccounts(apps);
-  const agents = yield* auth.connections.agents({
+  const agents = yield* connections.agents({
     userId,
     resource: organization.organization,
   });

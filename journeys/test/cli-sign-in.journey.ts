@@ -21,10 +21,11 @@ import {
   installCloud,
   publishCloud,
   publishRefusedCloud,
+  signedPackageCloud,
 } from "../src/journeys/cli-sign-in-publish.ts";
 import { openRequest, printedLink } from "./support/device.ts";
 import { openAppTab, openSignedIn } from "./support/hosted.ts";
-import { createNotebook, createSource, greeter } from "./support/hosted-apps.ts";
+import { createNotebook, createSource, greeter, publisherDid } from "./support/hosted-apps.ts";
 import { answer, Linked } from "./support/approvals.ts";
 
 journey(appsNoSignInHost, ({ cli, local }) =>
@@ -290,6 +291,49 @@ journey(publishRefusedCloud, ({ cli, web, hosted }) =>
     expect(otherScope.exitCode).toBe(1);
     const listed = yield* cli.run(["apps", "published"]);
     expect(listed.rawStdout).not.toContain("greeter");
+  }),
+);
+
+const Publisher = Schema.Struct({
+  did: Schema.String,
+  defaultHandle: Schema.String,
+  customHandle: Schema.Null,
+  handles: Schema.Array(Schema.String),
+  verificationPath: Schema.String,
+});
+const Refusal = Schema.Struct({
+  error: Schema.Struct({
+    code: Schema.String,
+    details: Schema.Struct({ reason: Schema.String, domain: Schema.String }),
+  }),
+});
+
+journey(signedPackageCloud, ({ cli, web, hosted }) =>
+  Effect.gen(function* () {
+    const handle = `${hosted.organization?.slug ?? ""}.executor.community`;
+    const did = yield* publisherDid(hosted);
+    yield* signCliIn(cli, web, hosted);
+    const shown = yield* cli.run(["apps", "publisher"]);
+    expect(shown.exitCode).toBe(0);
+    const publisher = Schema.decodeUnknownSync(Schema.fromJsonString(Publisher))(shown.rawStdout);
+    expect(publisher).toEqual({
+      did,
+      defaultHandle: handle,
+      customHandle: null,
+      handles: [handle],
+      verificationPath: "/.well-known/atproto-did",
+    });
+    expect(did).toMatch(/^did:web:.+:publishers:[a-z2-7]+$/u);
+    const refused = yield* cli.run(["apps", "publisher", "claim", "--domain", handle]);
+    expect(refused.exitCode).toBe(1);
+    expect(Schema.decodeUnknownSync(Schema.fromJsonString(Refusal))(refused.rawStdout)).toEqual({
+      error: { code: "DomainClaimRefused", details: { reason: "invalid-handle", domain: handle } },
+    });
+    expect(refused.stderr).toContain("Next step: Run executor apps publisher claim --domain");
+    const after = yield* cli.run(["apps", "publisher"]);
+    expect(Schema.decodeUnknownSync(Schema.fromJsonString(Publisher))(after.rawStdout)).toEqual(
+      publisher,
+    );
   }),
 );
 

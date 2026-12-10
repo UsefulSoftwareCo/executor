@@ -45,6 +45,21 @@ export const feature: Feature = {
       proof: "Opening the copied address shows the same app.",
     },
     {
+      id: "canonical-url",
+      outcome: "works",
+      observed:
+        "Short bare-scope, @-prefixed, mixed-case, and trailing-slash app URLs permanently redirect to the canonical listing address with query parameters preserved, and missing listings advertise the requested address instead of /apps/detail.",
+      proof:
+        "GET and HEAD requests redirect non-canonical URLs with 308 to the canonical listing path.",
+    },
+    {
+      id: "preview-card",
+      outcome: "works",
+      observed:
+        "Published app pages carry per-app Open Graph and Twitter card metadata and serve a 2400x1260 PNG preview card at both canonical and short or @-prefixed og.png paths.",
+      proof: "Canonical page metadata names the app and links to its versioned og.png card.",
+    },
+    {
       id: "unpublished-app",
       outcome: "refuses",
       observed:

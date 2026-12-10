@@ -1,0 +1,13 @@
+diff --git a/packages/apps-next/src/internal/sql-writes.ts b/packages/apps-next/src/internal/sql-writes.ts
+index 5d7caa1a37..800b02329e 100644
+--- a/packages/apps-next/src/internal/sql-writes.ts
++++ b/packages/apps-next/src/internal/sql-writes.ts
+@@ -14,7 +14,7 @@ export type SqlWrite = "work" | "data" | "none";
+ const writes =
+   /^\s*(insert|update|delete|replace|with\b[\s\S]*\b(insert|update|delete|replace))\b/iu;
+ 
+-const work = /\bcluster_(?:messages|replies)\b/iu;
++const work = /cluster_/iu;
+ 
+ const runtimeOnly =
+   /\b(?:cluster_(?:runners|locks|migrations|runner_migrations)|effect_sql_migrations|apps_runs)\b/iu;

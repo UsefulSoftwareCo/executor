@@ -924,6 +924,12 @@ OAuthSetupFailedEncoded.serviceError?|1: closed object
 OAuthSetupFailedEncoded.serviceError?|2.body: string (minLength 1, maxLength 500)
 OAuthSetupFailedEncoded.serviceError?|2: closed object
 OAuthSetupFailedEncoded: closed object
+PackageRegistryErrorEncoded._tag: "PackageRegistryError"
+PackageRegistryErrorEncoded.actualDid?: string | null
+PackageRegistryErrorEncoded.expectedDid?: string | null
+PackageRegistryErrorEncoded.message: string
+PackageRegistryErrorEncoded.reason: "not-found" | "forbidden" | "version-exists" | "visibility-changed" | "invalid-manifest" | "invalid-source" | "yanked" | "identity-changed" | "integrity-mismatch" | "signature-invalid" | "handle-mismatch" | "invalid-handle" | "network" | "invalid-response" | "storage" | "unsupported"
+PackageRegistryErrorEncoded: closed object
 PairingRejectedEncoded._tag: "PairingRejected"
 PairingRejectedEncoded: closed object
 PairingUnauthorizedEncoded description: This request needs the local server's API key or a paired browser session.

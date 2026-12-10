@@ -1,4 +1,5 @@
 import { Effect, Option, Schema } from "effect";
+import { HttpServerResponse } from "effect/http";
 import {
   PackageName,
   Publication,
@@ -6,7 +7,9 @@ import {
   RegistryError,
   packageLabel,
   packageScope,
+  parseRegistryListingSegments,
   publishingDomain,
+  registryListingLookupNames,
   registryPublicationPath,
   wireRevision,
   wireRevisionHeader,
@@ -28,22 +31,24 @@ export class ListingUnavailable extends Schema.TaggedError<ListingUnavailable>()
 
 const listingPage = /^\/apps\/([^/]+)\/([^/]+)\/?$/u;
 const listingCard = /^\/apps\/([^/]+)\/([^/]+)\/og\.png$/u;
+const detailAssetPath = "/apps/detail/index.html";
 
-const packageNameOf = (scope: string, label: string) =>
-  Option.liftThrowable(decodeURIComponent)(`@${scope}/${label}`).pipe(
-    Option.filter(Schema.is(PackageName)),
-  );
+export const isListingPagePath = (pathname: string) =>
+  pathname !== detailAssetPath && listingPage.test(pathname);
 
 export const listingRoute = (pathname: string) => {
+  if (pathname === detailAssetPath) return Option.none();
   const card = listingCard.exec(pathname);
   const page = card === null ? listingPage.exec(pathname) : null;
   const match = card ?? page;
   if (match === null) return Option.none();
-  return Option.map(packageNameOf(match[1] ?? "", match[2] ?? ""), (name) => ({
+  return Option.map(parseRegistryListingSegments(match[1] ?? "", match[2] ?? ""), (name) => ({
     name,
     card: card !== null,
   }));
 };
+
+export const listingLookupNames = registryListingLookupNames;
 
 export const listingCardPath = (publication: Publication) =>
   `${registryPublicationPath(publication.name)}/og.png?v=${encodeURIComponent(publication.commit)}`;
@@ -89,13 +94,21 @@ const isNotFound = (response: Response) =>
 
 export const readListing = (reader: RegistryReader, name: PackageName) =>
   Effect.gen(function* () {
-    const response = yield* get(reader, `/api/registry/apps?name=${encodeURIComponent(name)}`);
-    if (response.status !== 200) return yield* new ListingUnavailable({ status: response.status });
-    const listings = yield* json(response).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Publication))),
-      Effect.mapError(() => new ListingUnavailable({ status: response.status })),
-    );
-    return Option.fromNullishOr(listings.find((listing) => listing.name === name));
+    for (const candidate of listingLookupNames(name)) {
+      const response = yield* get(
+        reader,
+        `/api/registry/apps?name=${encodeURIComponent(candidate)}`,
+      );
+      if (response.status !== 200)
+        return yield* new ListingUnavailable({ status: response.status });
+      const listings = yield* json(response).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Publication))),
+        Effect.mapError(() => new ListingUnavailable({ status: response.status })),
+      );
+      const found = listings.find((listing) => listing.name === candidate);
+      if (found !== undefined) return Option.some(found);
+    }
+    return Option.none<Publication>();
   }).pipe(Effect.withSpan("site.listing.read"));
 
 export const readListingIcon = (reader: RegistryReader, publication: Publication) =>
@@ -115,6 +128,15 @@ export const readListingIcon = (reader: RegistryReader, publication: Publication
     return yield* new ListingUnavailable({ status: response.status });
   }).pipe(Effect.withSpan("site.listing.icon"));
 
+export const listingCanonicalRedirect = (publication: Publication, page: URL) => {
+  const canonicalPath = registryPublicationPath(publication.name);
+  return page.pathname === canonicalPath
+    ? Option.none<string>()
+    : Option.some(new URL(`${canonicalPath}${page.search}`, page.origin).href);
+};
+
+export const listingFallbackUrl = (page: URL) => new URL(page.pathname, page.origin).href;
+
 export const listingPageMeta = (publication: Publication, page: URL) => {
   const { title, publisher } = listingDisplay(publication);
   const heading = `${title} by ${publisher} — Executor`;
@@ -125,3 +147,102 @@ export const listingPageMeta = (publication: Publication, page: URL) => {
     image: new URL(listingCardPath(publication), page.origin).href,
   };
 };
+
+export interface WarmCardTracker {
+  readonly claim: (key: string, now?: number) => Option.Option<number>;
+  readonly release: (key: string, token: number) => void;
+}
+
+export const makeWarmCardTracker = (
+  options: {
+    readonly maxEntries?: number;
+    readonly ttlMs?: number;
+  } = {},
+): WarmCardTracker => {
+  const maxEntries = options.maxEntries ?? 500;
+  const ttlMs = options.ttlMs ?? 5 * 60_000;
+  const entries = new Map<string, { readonly expiresAt: number; readonly token: number }>();
+  let nextToken = 1;
+  return {
+    claim: (key, now = Date.now()) => {
+      const existing = entries.get(key);
+      if (existing !== undefined && existing.expiresAt > now) return Option.none();
+      entries.delete(key);
+      if (entries.size >= maxEntries) {
+        const oldest = entries.keys().next().value;
+        if (oldest !== undefined) entries.delete(oldest);
+      }
+      const token = nextToken++;
+      entries.set(key, { expiresAt: now + ttlMs, token });
+      return Option.some(token);
+    },
+    release: (key, token) => {
+      const existing = entries.get(key);
+      if (existing?.token === token) entries.delete(key);
+    },
+  };
+};
+
+export interface WarmCardTask {
+  readonly key: string;
+  readonly token: number;
+  readonly url: string;
+}
+
+export const listingRedirectResponse = (location: string) =>
+  HttpServerResponse.empty({
+    status: 308,
+    headers: {
+      location,
+      "cache-control": "public, max-age=300",
+    },
+  });
+
+export type ListingPagePlan =
+  | { readonly kind: "redirect"; readonly location: string; readonly warm?: WarmCardTask }
+  | {
+      readonly kind: "rewrite-meta";
+      readonly meta: ReturnType<typeof listingPageMeta>;
+      readonly warm?: WarmCardTask;
+    }
+  | { readonly kind: "rewrite-url"; readonly canonical: string };
+
+export const planListingPage = (
+  reader: RegistryReader,
+  input: { readonly method: string; readonly url: URL; readonly name: PackageName },
+  warmTracker: WarmCardTracker,
+  now?: number,
+) =>
+  readListing(reader, input.name).pipe(
+    Effect.catchTag("ListingUnavailable", (error) =>
+      Effect.logWarning("Listing page served without its listing's head", {
+        status: error.status,
+      }).pipe(Effect.as(Option.none<Publication>())),
+    ),
+    Effect.map((found): ListingPagePlan => {
+      if (Option.isNone(found))
+        return { kind: "rewrite-url", canonical: listingFallbackUrl(input.url) };
+      const publication = found.value;
+      const warmKey = `${publication.name}@${publication.commit}`;
+      const token = input.method === "GET" ? warmTracker.claim(warmKey, now) : Option.none();
+      const warm = Option.isSome(token)
+        ? {
+            key: warmKey,
+            token: token.value,
+            url: new URL(listingCardPath(publication), input.url.origin).href,
+          }
+        : undefined;
+      const redirect = listingCanonicalRedirect(publication, input.url);
+      if (Option.isSome(redirect))
+        return {
+          kind: "redirect",
+          location: redirect.value,
+          ...(warm === undefined ? {} : { warm }),
+        };
+      return {
+        kind: "rewrite-meta",
+        meta: listingPageMeta(publication, input.url),
+        ...(warm === undefined ? {} : { warm }),
+      };
+    }),
+  );

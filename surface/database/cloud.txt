@@ -472,6 +472,57 @@ cloud public.executor_oauth_grants  constraint executor_oauth_grants_status_not_
 cloud public.executor_oauth_grants  constraint executor_oauth_grants_updated_at_not_null: NOT NULL updated_at
 cloud public.executor_oauth_grants  index executor_oauth_grants_pkey: CREATE UNIQUE INDEX executor_oauth_grants_pkey ON public.executor_oauth_grants USING btree (id)
 cloud public.executor_oauth_grants  table
+cloud public.executor_package_blobs  column bytes: bytea not null
+cloud public.executor_package_blobs  column cid: text not null
+cloud public.executor_package_blobs  column created_at: timestamp with time zone not null default now()
+cloud public.executor_package_blobs  column did: text not null
+cloud public.executor_package_blobs  column owner: text
+cloud public.executor_package_blobs  column visibility: text not null
+cloud public.executor_package_blobs  constraint executor_package_blobs_bytes_not_null: NOT NULL bytes
+cloud public.executor_package_blobs  constraint executor_package_blobs_cid_not_null: NOT NULL cid
+cloud public.executor_package_blobs  constraint executor_package_blobs_created_at_not_null: NOT NULL created_at
+cloud public.executor_package_blobs  constraint executor_package_blobs_did_not_null: NOT NULL did
+cloud public.executor_package_blobs  constraint executor_package_blobs_pkey: PRIMARY KEY (did, cid)
+cloud public.executor_package_blobs  constraint executor_package_blobs_visibility_check: CHECK ((visibility = ANY (ARRAY['public'::text, 'private'::text])))
+cloud public.executor_package_blobs  constraint executor_package_blobs_visibility_not_null: NOT NULL visibility
+cloud public.executor_package_blobs  index executor_package_blobs_pkey: CREATE UNIQUE INDEX executor_package_blobs_pkey ON public.executor_package_blobs USING btree (did, cid)
+cloud public.executor_package_blobs  table
+cloud public.executor_package_publishers  column created_at: timestamp with time zone not null default now()
+cloud public.executor_package_publishers  column custom_handle: text
+cloud public.executor_package_publishers  column did: text not null
+cloud public.executor_package_publishers  column keys: jsonb not null
+cloud public.executor_package_publishers  column owner: text not null
+cloud public.executor_package_publishers  constraint executor_package_publishers_created_at_not_null: NOT NULL created_at
+cloud public.executor_package_publishers  constraint executor_package_publishers_custom_handle_key: UNIQUE (custom_handle)
+cloud public.executor_package_publishers  constraint executor_package_publishers_did_key: UNIQUE (did)
+cloud public.executor_package_publishers  constraint executor_package_publishers_did_not_null: NOT NULL did
+cloud public.executor_package_publishers  constraint executor_package_publishers_keys_not_null: NOT NULL keys
+cloud public.executor_package_publishers  constraint executor_package_publishers_owner_not_null: NOT NULL owner
+cloud public.executor_package_publishers  constraint executor_package_publishers_pkey: PRIMARY KEY (owner)
+cloud public.executor_package_publishers  index executor_package_publishers_custom_handle_key: CREATE UNIQUE INDEX executor_package_publishers_custom_handle_key ON public.executor_package_publishers USING btree (custom_handle)
+cloud public.executor_package_publishers  index executor_package_publishers_did_key: CREATE UNIQUE INDEX executor_package_publishers_did_key ON public.executor_package_publishers USING btree (did)
+cloud public.executor_package_publishers  index executor_package_publishers_pkey: CREATE UNIQUE INDEX executor_package_publishers_pkey ON public.executor_package_publishers USING btree (owner)
+cloud public.executor_package_publishers  table
+cloud public.executor_package_records  column app_id: text
+cloud public.executor_package_records  column cid: text not null
+cloud public.executor_package_records  column collection: text not null
+cloud public.executor_package_records  column created_at: timestamp with time zone not null default now()
+cloud public.executor_package_records  column did: text not null
+cloud public.executor_package_records  column owner: text
+cloud public.executor_package_records  column record: bytea not null
+cloud public.executor_package_records  column rkey: text not null
+cloud public.executor_package_records  column visibility: text not null
+cloud public.executor_package_records  constraint executor_package_records_cid_not_null: NOT NULL cid
+cloud public.executor_package_records  constraint executor_package_records_collection_not_null: NOT NULL collection
+cloud public.executor_package_records  constraint executor_package_records_created_at_not_null: NOT NULL created_at
+cloud public.executor_package_records  constraint executor_package_records_did_not_null: NOT NULL did
+cloud public.executor_package_records  constraint executor_package_records_pkey: PRIMARY KEY (did, collection, rkey)
+cloud public.executor_package_records  constraint executor_package_records_record_not_null: NOT NULL record
+cloud public.executor_package_records  constraint executor_package_records_rkey_not_null: NOT NULL rkey
+cloud public.executor_package_records  constraint executor_package_records_visibility_check: CHECK ((visibility = ANY (ARRAY['public'::text, 'private'::text])))
+cloud public.executor_package_records  constraint executor_package_records_visibility_not_null: NOT NULL visibility
+cloud public.executor_package_records  index executor_package_records_pkey: CREATE UNIQUE INDEX executor_package_records_pkey ON public.executor_package_records USING btree (did, collection, rkey)
+cloud public.executor_package_records  table
 cloud public.executor_profile_app_copies  column accounts: json not null
 cloud public.executor_profile_app_copies  column app: character varying(255) not null
 cloud public.executor_profile_app_copies  column created_at: timestamp without time zone not null
@@ -1123,6 +1174,7 @@ cloud public.mcpConnection  column name: text not null
 cloud public.mcpConnection  column policy: text not null
 cloud public.mcpConnection  column resource: text not null
 cloud public.mcpConnection  column revoked: boolean not null
+cloud public.mcpConnection  column toolMode: text
 cloud public.mcpConnection  column updatedAt: timestamp with time zone not null
 cloud public.mcpConnection  column userId: text not null
 cloud public.mcpConnection  constraint mcpConnection_createdAt_not_null: NOT NULL "createdAt"
@@ -1144,6 +1196,7 @@ cloud public.mcpGrant  column mode: text
 cloud public.mcpGrant  column policy: text not null
 cloud public.mcpGrant  column resource: text not null
 cloud public.mcpGrant  column revoked: boolean not null
+cloud public.mcpGrant  column toolMode: text
 cloud public.mcpGrant  column userId: text not null
 cloud public.mcpGrant  constraint mcpGrant_clientId_not_null: NOT NULL "clientId"
 cloud public.mcpGrant  constraint mcpGrant_id_not_null: NOT NULL id

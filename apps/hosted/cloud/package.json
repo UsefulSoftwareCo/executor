@@ -30,6 +30,7 @@
     "@distilled.cloud/posthog": "1.0.0-rc.13",
     "@distilled.cloud/sentry": "1.0.0-rc.13",
     "@effect/sql-pg": "4.1.4",
+    "@executor-js/app-atproto": "workspace:*",
     "@executor-js/app-cache": "workspace:*",
     "@executor-js/app-data": "workspace:*",
     "@executor-js/app-management": "workspace:*",

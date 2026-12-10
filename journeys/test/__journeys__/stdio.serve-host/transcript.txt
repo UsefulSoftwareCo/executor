@@ -75,7 +75,7 @@ $ executor mcp
 ← {"name":"Executor","version":"0.1.0"}
 
 → tools/list
-← skills, search, describe, call, execute, resume
+← notebook, skills, search, describe, call, execute, resume
 
 → tools/call call
   {

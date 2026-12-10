@@ -6,12 +6,15 @@ import {
   grantRefusal,
   restrictMcpBackend,
   requestedMcpAddress,
+  namedToolMode,
+  grantToolMode,
   targetedLinks,
   unrecordedRefusal,
   untargetedLinkRefusal,
   type ApprovalMode,
   type Grant,
   type McpAddress,
+  type ToolMode,
 } from "@executor-js/mcp-auth";
 import { Connection } from "@executor-js/mcp-auth/connections";
 import { localBearer, localRequest } from "./auth.ts";
@@ -254,6 +257,14 @@ export const localMcp = (
         ? Effect.die("MCP request has no authenticated approval mode")
         : Effect.succeed(mode),
     );
+    const RequestToolMode = Context.Reference<ToolMode | undefined>("local/McpToolMode", {
+      defaultValue: () => undefined,
+    });
+    const toolMode = Effect.flatMap(RequestToolMode, (mode) =>
+      mode === undefined
+        ? Effect.die("MCP request has no authenticated tool mode")
+        : Effect.succeed(mode),
+    );
     const host = yield* makeMcp({
       browser: {
         url: (address) =>
@@ -362,11 +373,17 @@ export const localMcp = (
       },
       caller,
       mode,
+      toolMode,
       instructions: executorIntro,
       limits,
       annotateSkillRead,
     });
-    const authorized = (authorization: string | undefined, headers: Headers, address: McpAddress) =>
+    const authorized = (
+      authorization: string | undefined,
+      headers: Headers,
+      address: McpAddress,
+      named: ToolMode | undefined,
+    ) =>
       Effect.gen(function* () {
         if (localBearer(config, authorization)) {
           const refusal = unrecordedRefusal(address);
@@ -374,7 +391,11 @@ export const localMcp = (
           return {
             id: GrantId.make("local-administrator"),
             policy: { kind: "all" as const },
-            target: { kind: "mcp" as const, mode: address.mode },
+            target: {
+              kind: "mcp" as const,
+              mode: address.mode,
+              ...(named === undefined ? {} : { toolMode: named }),
+            },
           } satisfies Grant;
         }
         const grant = (yield* oauth.authenticate(headers)).grant;
@@ -390,12 +411,14 @@ export const localMcp = (
     } as const;
     const http = Effect.gen(function* () {
       const request = yield* localRequest(config.port, config.browserOrigin);
-      const address = requestedMcpAddress(new URL(request.url, oauth.origin));
+      const url = new URL(request.url, oauth.origin);
+      const address = requestedMcpAddress(url);
       if (address === undefined) return oauth.invalidAddress;
       const current = authorized(
         request.headers.authorization,
         new Headers(request.headers),
         address,
+        namedToolMode(url),
       );
       const grant = yield* current;
       const backend = localMcpBackend(
@@ -411,16 +434,22 @@ export const localMcp = (
         Effect.provideService(RequestBackend, backend),
         Effect.provideService(Caller, grant.id),
         Effect.provideService(Mode, grant.target.kind === "mcp" ? grant.target.mode : undefined),
+        Effect.provideService(
+          RequestToolMode,
+          grant.target.kind === "mcp" ? grantToolMode(grant.target) : undefined,
+        ),
       );
     }).pipe(Effect.catchTags(refusals));
     const whoami = Effect.gen(function* () {
       const request = yield* localRequest(config.port, config.browserOrigin);
-      const address = requestedMcpAddress(new URL(request.url, oauth.origin));
+      const url = new URL(request.url, oauth.origin);
+      const address = requestedMcpAddress(url);
       if (address === undefined) return oauth.invalidAddress;
       const grant = yield* authorized(
         request.headers.authorization,
         new Headers(request.headers),
         address,
+        namedToolMode(url),
       );
       if (grant.target.kind !== "mcp") return yield* new LocalMcpUnauthorized();
       const target = grant.target;
@@ -444,6 +473,7 @@ export const localMcp = (
                 ? { kind: "tools", apps }
                 : { kind: "all" },
           mode: target.mode,
+          toolMode: grantToolMode(target),
         }),
         { headers: { "cache-control": "no-store" } },
       );

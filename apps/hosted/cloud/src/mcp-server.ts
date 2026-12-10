@@ -3,7 +3,7 @@ import * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, Layer, Schema } from "effect";
 import { Api } from "./infrastructure/api-worker.ts";
 import { appDataSupervisors } from "./infrastructure/app-data.ts";
-import { cloudAuthDatabase } from "./infrastructure/auth-database.ts";
+import { cloudInvocationDatabase } from "./infrastructure/invocation-database.ts";
 import { McpSession, SessionNamespace } from "./infrastructure/mcp.ts";
 import { cloudMcpIdentity } from "./infrastructure/mcp-auth.ts";
 import { McpServer } from "./infrastructure/mcp-server-worker.ts";
@@ -82,7 +82,7 @@ export default McpServer.make(
   Effect.succeed({}).pipe(
     Effect.provide(
       Layer.mergeAll(McpSession.make(mcpSession), cloudTelemetry).pipe(
-        Layer.provide(cloudAuthDatabase),
+        Layer.provide(cloudInvocationDatabase),
         Layer.provide(namedOrganizationsLive),
       ),
     ),

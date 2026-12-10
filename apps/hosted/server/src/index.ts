@@ -110,14 +110,13 @@ export * from "./contracts/mcp.ts";
 export {
   mcpBrowserGrantError,
   mcpConnectionStore,
-  patGrantId,
-  patGrantOf,
   provisionHostedConnectionResources,
   provisionHostedOAuthResources,
   type HostedOAuthOrigins,
   type GrantObservers,
   type RefreshRejection,
 } from "./implementation/mcp-oauth.ts";
+export { patGrantId, patGrantOf } from "./implementation/pat-grants.ts";
 export { authEndpointTemplates, grantExpiry, type GrantExpiry } from "@executor-js/mcp-auth/oauth";
 export type { OriginList, ResourceOrigins } from "@executor-js/mcp-auth";
 export {

@@ -27,6 +27,10 @@ const sharedCatalog =
 const updateNotice =
   "needs the self-host container started with a release EXECUTOR_BUILD_VERSION (the lab image is built as lab, which turns the check off), the npm registry stand-in serving /-/package/executor/dist-tags with a newer release, and a signal for when the background check has answered (the dashboard reads a value that check fills in later)";
 
+const handleTakeover =
+  "needs one organization's publishing handle to pass to another organization; Cloud gives a slug to only one organization at a time and no surface hands a removed organization's slug to another, so the resolver's refusal is proven by the package registry's identity invariant instead";
+const customDomainEgress =
+  "needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client";
 const runNowStale =
   "product defect: after Run now, the hosted Schedules tab reads as settled and still says Enabled; only a reload shows Run active (seen on both products in the recording run and in a probe), so the run, and the approval it waits for, cannot be followed from the page";
 const unknownPackage =
@@ -121,6 +125,14 @@ export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
   ...both(runNowStale, ["automation.schedules/run-now", "automation.schedules/approval-mode"]),
   ...on("cli", unknownPackage, ["publishing.install-published/unknown-package"]),
   ...on("cli", sharedCatalog, ["publishing.install-published/list-published"]),
+  ...on("cloud-api", handleTakeover, ["publishing.signed-packages/identity-changed"]),
+  ...(["cloud-api", "cloud-web", "cli"] as const).flatMap((surface) =>
+    on(surface, customDomainEgress, [
+      "publishing.signed-packages/claim-custom-domain",
+      "publishing.signed-packages/domain-mismatch",
+      "publishing.signed-packages/remove-custom-domain",
+    ]),
+  ),
   ...on("self-host-web", updateNotice, [
     "install.self-host-update/notice-when-newer",
     "install.self-host-update/update-steps",

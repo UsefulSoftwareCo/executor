@@ -281,7 +281,6 @@ export const AppsHost = atRuntime(
           IDLE_GAP_MS: cloudHostLimits.idleGapMs,
           IDLE_HOLD_MS: cloudHostLimits.idleHoldMs,
           APP_CPU_MS: defaultCallLimits.cpuMs,
-          APP_SUBREQUESTS: defaultCallLimits.subRequests,
           APP_FILE_WRITE_BYTES: defaultFileLimits.writeBytes,
           APP_FILE_APP_BYTES: defaultFileLimits.appBytes,
           ...(yield* Effect.orDie(deployPauseForTest)),

@@ -27,13 +27,6 @@ import {
   Unauthorized,
 } from "../contracts/auth.ts";
 
-export const accountOAuthRedirectUri = (
-  auth: Pick<typeof SessionAuthentication.Service, "origin" | "oauthRedirectUri">,
-) =>
-  HttpUrl.make(
-    new URL(auth.oauthRedirectUri ?? new URL("/api/oauth/callback", auth.origin).href).href,
-  );
-
 export const authSettings = Config.all({
   url: Config.String("BETTER_AUTH_URL"),
   secret: Config.Redacted("BETTER_AUTH_SECRET"),

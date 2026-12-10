@@ -767,6 +767,7 @@ mcp-auth public.mcpConnection  column name: text not null
 mcp-auth public.mcpConnection  column policy: text not null
 mcp-auth public.mcpConnection  column resource: text not null
 mcp-auth public.mcpConnection  column revoked: boolean not null
+mcp-auth public.mcpConnection  column toolMode: text
 mcp-auth public.mcpConnection  column updatedAt: timestamp with time zone not null
 mcp-auth public.mcpConnection  column userId: text not null
 mcp-auth public.mcpConnection  constraint mcpConnection_createdAt_not_null: NOT NULL "createdAt"
@@ -788,6 +789,7 @@ mcp-auth public.mcpGrant  column mode: text
 mcp-auth public.mcpGrant  column policy: text not null
 mcp-auth public.mcpGrant  column resource: text not null
 mcp-auth public.mcpGrant  column revoked: boolean not null
+mcp-auth public.mcpGrant  column toolMode: text
 mcp-auth public.mcpGrant  column userId: text not null
 mcp-auth public.mcpGrant  constraint mcpGrant_clientId_not_null: NOT NULL "clientId"
 mcp-auth public.mcpGrant  constraint mcpGrant_id_not_null: NOT NULL id

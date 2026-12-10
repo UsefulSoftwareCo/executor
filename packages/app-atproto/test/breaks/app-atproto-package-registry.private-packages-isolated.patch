@@ -1,0 +1,13 @@
+diff --git a/packages/app-atproto/src/implementation/registry.ts b/packages/app-atproto/src/implementation/registry.ts
+index d1379fda46..38b2cc84a3 100644
+--- a/packages/app-atproto/src/implementation/registry.ts
++++ b/packages/app-atproto/src/implementation/registry.ts
+@@ -128,7 +128,7 @@ const RemoteList = Schema.Struct({
+ 
+ const ensureVisible =
+   (viewer: OwnerId | null) => (row: { visibility: PackageVisibility; owner: OwnerId | null }) =>
+-    row.visibility === "public" || (viewer !== null && row.owner === viewer);
++    row.visibility === "public" || viewer === null || row.owner === viewer;
+ 
+ export const effectiveLabels = (
+   labels: ReadonlyArray<{

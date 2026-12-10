@@ -22,6 +22,12 @@ const signedIn = (person: HostedPerson) =>
     return { api, organization, version: release.version };
   });
 
+export const publisherDid = (person: HostedPerson) =>
+  Effect.gen(function* () {
+    const { api, organization } = yield* signedIn(person);
+    return (yield* api.appManagement.publisher({ params: { organization } })).did;
+  });
+
 const asFiles = (files: Readonly<Record<string, string>>) => {
   const [first, ...rest] = Object.entries(files).map(([path, content]) => ({ path, content }));
   if (first === undefined) throw new Error("an app's source needs at least one file");

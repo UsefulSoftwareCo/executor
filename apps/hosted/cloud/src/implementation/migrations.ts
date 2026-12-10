@@ -1,4 +1,5 @@
 import { makeRegistryStorage } from "@executor-js/app-registry";
+import { migratePackageRepository } from "@executor-js/app-atproto/sql";
 import {
   appsHostTablesAllowed,
   refuseAppsPlatformOffWithApps,
@@ -231,6 +232,9 @@ export const cloudMigrations = Effect.gen(function* () {
     "14_v1_import_into_integrations": migrateV1ImportIntoIntegrations,
     "15_v1_legacy_urls": migrateV1LegacyUrls,
     "16_v1_captured_api_keys": migrateV1CapturedApiKeys,
+    "17_package_registry": migratePackageRepository.pipe(
+      Effect.mapError(migrationFailed("product")),
+    ),
   });
 });
 

@@ -51,6 +51,12 @@ executor_oauth_clients.encrypted  bytes: decoded as OAuthRegistration
 executor_oauth_clients.encrypted  bytes: decoded as SavedClientSource
 executor_oauth_grants.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
 executor_oauth_grants.encrypted  bytes: decoded as OAuthGrant
+executor_package_blobs.bytes  bytea in cloud:cloud
+executor_package_blobs.bytes  no shape derived: no read through the Executor ORM decodes it
+executor_package_publishers.keys  jsonb in cloud:cloud
+executor_package_publishers.keys  no shape derived: no read through the Executor ORM decodes it
+executor_package_records.record  bytea in cloud:cloud
+executor_package_records.record  no shape derived: no read through the Executor ORM decodes it
 executor_profile_app_copies.accounts  json in cloud:cloud, local:executor, self-host:hosted
 executor_profile_app_copies.accounts  json: no decoding schema found on its read path
 executor_profile_app_copies.enable  json in cloud:cloud, local:executor, self-host:hosted

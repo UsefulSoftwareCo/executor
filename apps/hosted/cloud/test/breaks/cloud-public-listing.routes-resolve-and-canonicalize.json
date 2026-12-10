@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Looking up only the raw URL package name under revision 1 leaves bare-scope URLs like /apps/<org>/<app> unresolved, so Marketing falls back to the generic detail.astro head and AppCards returns 404, reproducing the broken social preview."
+}

@@ -4,6 +4,7 @@ import {
   type ApprovalMode,
   type McpWhoami,
   type ResourceOrigins,
+  type ToolMode,
 } from "@executor-js/mcp-auth";
 import type {
   Connection,
@@ -120,9 +121,20 @@ export class McpApprovalForbidden extends Schema.TaggedError<McpApprovalForbidde
   {},
 ) {}
 
+export interface McpUrlSettings {
+  readonly mode?: ApprovalMode | undefined;
+  readonly toolMode?: ToolMode | undefined;
+}
+
 export interface ConnectionOwner {
   readonly userId: string;
   readonly resource: string;
+}
+export interface ConnectionWrite {
+  readonly id: ConnectionId;
+  readonly name: string;
+  readonly policy: ConnectionPolicy;
+  readonly toolMode?: ToolMode;
 }
 export interface McpConnectionStore {
   readonly list: (
@@ -130,11 +142,11 @@ export interface McpConnectionStore {
   ) => Effect.Effect<readonly Connection[], AuthenticationUnavailable>;
   readonly create: (
     owner: ConnectionOwner,
-    input: { readonly id: ConnectionId; readonly name: string; readonly policy: ConnectionPolicy },
+    input: ConnectionWrite,
   ) => Effect.Effect<Connection, ConnectionIdTaken | AuthenticationUnavailable>;
   readonly update: (
     owner: ConnectionOwner,
-    input: { readonly id: ConnectionId; readonly name: string; readonly policy: ConnectionPolicy },
+    input: ConnectionWrite,
   ) => Effect.Effect<Connection, ConnectionNotFound | AuthenticationUnavailable>;
   readonly revoke: (
     owner: ConnectionOwner,
@@ -157,7 +169,7 @@ export class McpAuthentication extends Context.Service<
     readonly issuer: string;
     readonly authenticate: (
       headers: Headers,
-      mode?: ApprovalMode,
+      named?: McpUrlSettings,
       organization?: OrganizationReference,
     ) => Effect.Effect<McpAccess, McpUnauthorized | McpForbidden | AuthenticationUnavailable>;
     readonly browserGrant: (
@@ -170,10 +182,16 @@ export class McpAuthentication extends Context.Service<
     readonly describe: (
       access: McpAccess,
     ) => Effect.Effect<McpWhoami, McpUnauthorized | AuthenticationUnavailable>;
+  }
+>()("hosted/McpAuthentication") {}
+
+export class McpOAuthServer extends Context.Service<
+  McpOAuthServer,
+  {
     readonly metadata: Effect.Effect<unknown, AuthenticationUnavailable>;
     readonly connections: McpConnectionStore;
   }
->()("hosted/McpAuthentication") {}
+>()("hosted/McpOAuthServer") {}
 
 export interface HostedMcpCaller {
   readonly user: {

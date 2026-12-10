@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a router operation drops the input it was given, every routed call runs the app's tool with empty arguments."
+}

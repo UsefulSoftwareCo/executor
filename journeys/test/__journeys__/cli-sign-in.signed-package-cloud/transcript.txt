@@ -1,0 +1,64 @@
+$ executor login
+stdout:
+  Connected to http://<loopback> as @<team-slug>: every app, approvals in automatic mode.
+stderr:
+  
+  To sign in, open http://<loopback>/device?user_code=<user-code>
+  and check that it shows the code <user-code>
+  
+  Waiting for approval...
+  No system credential store is available, so the session is saved in <journey>/home/.local/state/executor/auth/<id:1>.json, readable only by you.
+exit 0
+
+$ executor apps publisher
+stdout:
+  {
+    "did": "did:web:<loopback>:publishers:<id:2>",
+    "defaultHandle": "<team-slug>.executor.community",
+    "customHandle": null,
+    "handles": [
+      "<team-slug>.executor.community"
+    ],
+    "didDocumentUrl": "http://<loopback>/publishers/<id:2>/did.json",
+    "verificationPath": "/.well-known/atproto-did"
+  }
+exit 0
+
+$ executor apps publisher claim --domain <team-slug>.executor.community
+stdout:
+  {
+    "error": {
+      "code": "DomainClaimRefused",
+      "status": 400,
+      "message": "<team-slug>.executor.community cannot be claimed: Use a public domain name you control, such as apps.example.com. Executor's own handles cannot be claimed as a custom domain.",
+      "recovery": {
+        "action": "Run executor apps publisher claim --domain <domain> with a public domain you control, such as apps.example.com.",
+        "instructions": "Packages already publish under the organization's executor.community handle without claiming it. A custom domain must be a public DNS name served over HTTPS, not an executor.community name, an IP address, localhost or a private name such as .local or .internal."
+      },
+      "details": {
+        "reason": "invalid-handle",
+        "domain": "<team-slug>.executor.community"
+      }
+    }
+  }
+stderr:
+  Error: <team-slug>.executor.community cannot be claimed: Use a public domain name you control, such as apps.example.com. Executor's own handles cannot be claimed as a custom domain.
+  Code: DomainClaimRefused (HTTP 400)
+  Next step: Run executor apps publisher claim --domain <domain> with a public domain you control, such as apps.example.com.
+  For agents: Packages already publish under the organization's executor.community handle without claiming it. A custom domain must be a public DNS name served over HTTPS, not an executor.community name, an IP address, localhost or a private name such as .local or .internal.
+exit 1
+
+$ executor apps publisher
+stdout:
+  {
+    "did": "did:web:<loopback>:publishers:<id:2>",
+    "defaultHandle": "<team-slug>.executor.community",
+    "customHandle": null,
+    "handles": [
+      "<team-slug>.executor.community"
+    ],
+    "didDocumentUrl": "http://<loopback>/publishers/<id:2>/did.json",
+    "verificationPath": "/.well-known/atproto-did"
+  }
+exit 0
+

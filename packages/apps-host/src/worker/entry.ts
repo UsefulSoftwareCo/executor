@@ -19,7 +19,6 @@ import type {
   FixedLengthStream as FixedLengthStreamType,
   WebSocketPair as WebSocketPairType,
   WorkerLoader,
-  WorkerLoaderModule,
   WorkerStub,
 } from "@cloudflare/workers-types";
 import {
@@ -56,6 +55,7 @@ import {
   type TelemetryBatch,
 } from "../../../apps-next/src/contract.ts";
 import { CapabilityPaths } from "../contracts/capability-paths.ts";
+import { appCode } from "./app-code.ts";
 import { checkIcon, dataBytes, ICON_BYTES } from "./icon-check.ts";
 import {
   BODY_FRAMES_HEADER,
@@ -101,7 +101,11 @@ import {
 } from "@executor-js/sdk/named-organizations";
 import { Effect, Schedule, Semaphore } from "effect";
 import { memoryPublicRateLimit, type Admission } from "../node/rate-limit.ts";
-import { cloudPublicRateLimits, suspendedHostRecheck } from "../contracts/limits.ts";
+import {
+  accountHookLimits,
+  cloudPublicRateLimits,
+  suspendedHostRecheck,
+} from "../contracts/limits.ts";
 import { buildApp, type ShippedVendorSet } from "./build.ts";
 import { requireMachineBindings } from "./machine-bindings.ts";
 import {
@@ -135,7 +139,6 @@ export interface Environment {
   readonly STARTS_AT_ONCE: number;
   readonly ON_CLOUDFLARE?: boolean;
   readonly APP_CPU_MS?: number;
-  readonly APP_SUBREQUESTS?: number;
   readonly APP_FILE_WRITE_BYTES?: number;
   readonly APP_FILE_APP_BYTES?: number;
   readonly FIRST_RESPONSE_MS: number;
@@ -907,15 +910,21 @@ const isoDay = (at: number | null) =>
 const APP_WAKE = "app-wake";
 const OWNER = "owner";
 const RECHECK = "recheck";
+// external: Cloudflare and workerd restart an app host object after a few quiet seconds, well inside the idle hold, and the new object holds no copy, so whether the copy was last seen idle is kept in storage.
+const IDLE_COPY = "idle-copy";
+type IdleCopy = "held" | "gone" | "evicted";
 const LAST_ISOLATE = "last-isolate:";
 const EVENTS_RETRY = "events-retry";
 const EVENTS_FAILURES = "events-handoff-failures";
 const EVENTS_RETRY_CEILING_MS = 10 * 60_000;
 const EVENTS_DUE = "account-events-due";
-const HOOK_MS = 30_000;
-const HOOK_DEADLINE = `accountEvent() did not answer within ${HOOK_MS} ms`;
+const HOOK_MS = accountHookLimits.hookMs;
+const RESULT_RESERVE_MS = accountHookLimits.resultReserveMs;
+const SHORTEST_HOOK_MS = accountHookLimits.shortestHookMs;
+const RELEASE_MS = 5_000;
+const RELEASE_RETRY_MS = 250;
+const hookDeadline = (ms: number) => `accountEvent() did not answer within ${ms} ms`;
 const NOT_A_RESULT = "The app's hook answered with something that is not a result.";
-const hostWritten = (message: string) => message === HOOK_DEADLINE || message === NOT_A_RESULT;
 const DELIVERY_SLACK_MS = 5_000;
 
 const within = <A>(ms: number, what: string, promise: Promise<A>): Promise<A> =>
@@ -963,6 +972,7 @@ export class AppHost extends DurableObject<Environment> {
   #rings = 0;
   #hooksPaused = 0;
   #removed = false;
+  #copyStops = 0;
   #deliveryDeadline: number | undefined;
   #hookCall: Promise<unknown> | undefined;
   #deliveringEvent: AccountEvent | undefined;
@@ -1711,30 +1721,17 @@ export class AppHost extends DurableObject<Environment> {
       EXECUTOR_APP_URL: stored.url,
       EXECUTOR_CONTRACT_VERSION: CONTRACT_VERSION,
     };
-    return {
-      compatibilityDate: "2026-07-30",
-      compatibilityFlags: ["nodejs_compat", "enable_request_signal"],
-      mainModule: stored.mainModule,
-      modules: {
-        ...Object.fromEntries(Object.entries(shared).map(([name, js]) => [name, { js }])),
-        ...stored.modules,
-      } as Record<string, WorkerLoaderModule | string>,
+    return appCode({
+      stored,
+      shared,
       env,
       globalOutbound: this.#exports().AppOutbound({ props: {} }),
-      ...(this.env.MEASURES_USAGE === true
-        ? { tails: [this.#exports().FacetTail({ props: { app } })] }
-        : {}),
-      ...(this.env.APP_CPU_MS === undefined && this.env.APP_SUBREQUESTS === undefined
-        ? {}
-        : {
-            limits: {
-              ...(this.env.APP_CPU_MS === undefined ? {} : { cpuMs: this.env.APP_CPU_MS }),
-              ...(this.env.APP_SUBREQUESTS === undefined
-                ? {}
-                : { subRequests: this.env.APP_SUBREQUESTS }),
-            },
-          }),
-    };
+      tail:
+        this.env.MEASURES_USAGE === true
+          ? this.#exports().FacetTail({ props: { app } })
+          : undefined,
+      cpuMs: this.env.APP_CPU_MS,
+    });
   }
 
   async #worker(app: string, build: string) {
@@ -1859,6 +1856,11 @@ export class AppHost extends DurableObject<Environment> {
 
   #stop(reason: string, cause: CopyStopCause) {
     if (this.#loaded === undefined && this.#facetBuild === undefined) return;
+    if (cause === "AfterIdle") this.ctx.storage.kv.put<IdleCopy>(IDLE_COPY, "gone");
+    else if (cause === "AfterLoadedAppsLimit")
+      this.ctx.storage.kv.put<IdleCopy>(IDLE_COPY, "evicted");
+    else this.#notIdle();
+    this.#copyStops += 1;
     this.#stoppedFor = cause;
     this.#stoppedBecause = reason;
     for (const call of this.#calls) call.cutOff = true;
@@ -2150,20 +2152,25 @@ export class AppHost extends DurableObject<Environment> {
     if (this.#loaded !== build) this.#stop("The app was deployed again", "AfterDeploy");
     const fresh = this.#loaded !== build;
     this.#loaded = build;
-    if (fresh || purpose === "work") this.#lastActive = Date.now();
     if (fresh) {
       const loadedIn = this.ctx.storage.kv.get<string>(LOADED_IN);
+      const idle = this.ctx.storage.kv.get<IdleCopy>(IDLE_COPY);
       this.#copyReason =
         this.#stoppedFor ??
-        (this.ctx.storage.kv.get<boolean>(COPY_PROCESS_ENDED) === true
-          ? "AfterRestart"
-          : loadedIn === processId()
-            ? "ReasonUnknown"
-            : "FirstStart");
+        (idle === "gone"
+          ? "AfterIdle"
+          : idle === "evicted"
+            ? "AfterLoadedAppsLimit"
+            : this.ctx.storage.kv.get<boolean>(COPY_PROCESS_ENDED) === true
+              ? "AfterRestart"
+              : loadedIn === processId()
+                ? "ReasonUnknown"
+                : "FirstStart");
       this.#stoppedFor = undefined;
       this.ctx.storage.kv.delete(COPY_PROCESS_ENDED);
       this.ctx.storage.kv.put(LOADED_IN, processId());
     }
+    if (fresh || purpose === "work") this.#used();
     this.#residency(app, fresh);
     return this.#facet(app, build);
   }
@@ -2458,7 +2465,7 @@ export class AppHost extends DurableObject<Environment> {
     this.#opened();
     this.#deliveryDeadline = Date.now() + HOOK_MS + DELIVERY_SLACK_MS;
     this.#rearmInBackground();
-    this.#deliverAccountEvents(app, build, object)
+    this.#deliverAccountEvents(app, build, object, this.#copyStops)
       .then(() => {
         if (this.#rings !== rings && !this.#removed)
           this.ctx.storage.kv.put(EVENTS_DUE, Date.now());
@@ -2482,18 +2489,60 @@ export class AppHost extends DurableObject<Environment> {
     };
   }
 
+  #mayDeliver(copy: number) {
+    return this.#hooksPaused === 0 && !this.#removed && this.#copyStops === copy;
+  }
+
+  async #release(app: string, id: string, claim: string) {
+    const until = Date.now() + RELEASE_MS;
+    let last = "";
+    for (;;) {
+      const answer = await within(
+        Math.max(1, until - Date.now()),
+        "The event store's release",
+        controlCall<{
+          readonly released?: unknown;
+          readonly error?: { readonly message?: unknown };
+        }>(this.env, CapabilityPaths.events(app, "release"), { id, claim }),
+      ).catch((error: unknown) => ({
+        released: undefined,
+        error: { message: describeError(error) },
+      }));
+      if (typeof answer.released === "boolean") return;
+      last = String(answer.error?.message ?? JSON.stringify(answer));
+      if (Date.now() + RELEASE_RETRY_MS >= until) break;
+      await new Promise<void>((resolve) => setTimeout(resolve, RELEASE_RETRY_MS));
+    }
+    console.log(
+      `[apps-host events] ${app}: the claim on ${id} was not released within ${RELEASE_MS} ms (${last.slice(0, 200)}); it is left for the event store's own bound.`,
+    );
+  }
+
   async #deliverOne(
     app: string,
     build: string,
     object: AppObject,
+    copy: number,
     event: AccountEvent,
-  ): Promise<number | null | undefined> {
-    const started = await controlCall<{ deliver: boolean }>(
-      this.env,
-      CapabilityPaths.events(app, "start"),
-      { id: event.id },
-    );
-    if (!started.deliver) return undefined;
+  ): Promise<{ readonly next: number | null | undefined } | "released"> {
+    const sentAt = Date.now();
+    const started = await controlCall<{
+      readonly deliver?: unknown;
+      readonly claim?: unknown;
+      readonly remainingMs?: unknown;
+    }>(this.env, CapabilityPaths.events(app, "start"), { id: event.id });
+    if (started.deliver !== true) return { next: undefined };
+    const claim = typeof started.claim === "string" ? started.claim : undefined;
+    const hookMs =
+      claim !== undefined && typeof started.remainingMs === "number"
+        ? Math.min(HOOK_MS, sentAt + started.remainingMs - RESULT_RESERVE_MS - Date.now())
+        : HOOK_MS;
+    if (!this.#mayDeliver(copy) || (claim !== undefined && hookMs < SHORTEST_HOOK_MS)) {
+      if (claim !== undefined) await this.#release(app, event.id, claim);
+      return "released";
+    }
+    const deadline = hookDeadline(hookMs);
+    const hostWritten = (message: string) => message === deadline || message === NOT_A_RESULT;
     const startedAt = Date.now();
     const hex = (bytes: number) =>
       [...crypto.getRandomValues(new Uint8Array(bytes))]
@@ -2505,14 +2554,14 @@ export class AppHost extends DurableObject<Environment> {
     this.#deliveringEvent = event;
     this.#hostCalls.set(id, `hook:${event.kind}:${event.account.name}`);
     const answered = await within(
-      HOOK_MS,
+      hookMs,
       "accountEvent()",
       object.accountEvent({ ...event, trace, invocation: id }),
     )
       .then(hookResult, (error: unknown) => {
         crashed = error;
-        return describeError(error) === HOOK_DEADLINE
-          ? failure("HookFailed", HOOK_DEADLINE)
+        return describeError(error) === deadline
+          ? failure("HookFailed", deadline)
           : failure(hookTag(error instanceof Error ? error.name : undefined), "");
       })
       .finally(() => {
@@ -2557,12 +2606,12 @@ export class AppHost extends DurableObject<Environment> {
     const recorded = await controlCall<{ next: number | null }>(
       this.env,
       CapabilityPaths.events(app, "result"),
-      { id: event.id, result },
+      claim === undefined ? { id: event.id, result } : { id: event.id, claim, result },
     );
-    return recorded.next;
+    return { next: recorded.next };
   }
 
-  async #deliverAccountEvents(app: string, build: string, object: AppObject) {
+  async #deliverAccountEvents(app: string, build: string, object: AppObject, copy: number) {
     const pending = await controlCall<{ events: ReadonlyArray<AccountEvent>; next: number | null }>(
       this.env,
       CapabilityPaths.events(app, "due"),
@@ -2570,16 +2619,20 @@ export class AppHost extends DurableObject<Environment> {
     );
     let next = pending.next;
     for (const event of pending.events) {
-      if (this.#hooksPaused > 0) {
+      if (this.#hooksPaused > 0 || !this.#mayDeliver(copy)) {
         next = Date.now();
         break;
       }
-      const call = this.#deliverOne(app, build, object, event);
+      const call = this.#deliverOne(app, build, object, copy, event);
       this.#hookCall = call;
       const answered = await call.finally(() => {
         this.#hookCall = undefined;
       });
-      if (answered !== undefined) next = answered;
+      if (answered === "released") {
+        next = Date.now();
+        break;
+      }
+      if (answered.next !== undefined) next = answered.next;
     }
     if (!this.#removed) this.ctx.storage.kv.put(EVENTS_DUE, next);
   }
@@ -2623,14 +2676,48 @@ export class AppHost extends DurableObject<Environment> {
     this.#rearmInBackground();
   }
 
+  #used() {
+    this.#lastActive = Date.now();
+    if (this.#loaded !== undefined) this.#notIdle();
+  }
+
+  #notIdle() {
+    if (this.ctx.storage.kv.get(IDLE_COPY) !== undefined) this.ctx.storage.kv.delete(IDLE_COPY);
+  }
+
+  #idleCopyGone(app: string, build: string) {
+    this.ctx.storage.kv.put<IdleCopy>(IDLE_COPY, "gone");
+    this.ctx.storage.kv.delete(LOADED_IN);
+    loadedApps.delete(app);
+    this.#invocation({
+      id: crypto.randomUUID(),
+      kind: "internal",
+      name: "let go",
+      via: "host",
+      callerUser: null,
+      callerOrg: null,
+      reference: null,
+      traceId: null,
+      version: build,
+      startedAt: Date.now(),
+      durationMs: 0,
+      outcome: "ok",
+      statusCode: null,
+      errorTag: "Idle",
+      errorMessage:
+        "Gone while idle: the platform restarted this app host object, and the idle copy it held went with it. It starts again on its next call or at its next wake.",
+      bytesOut: null,
+    });
+  }
+
   #opened() {
     this.#open += 1;
-    this.#lastActive = Date.now();
+    this.#used();
   }
 
   #closed() {
     this.#open -= 1;
-    this.#lastActive = Date.now();
+    this.#used();
     if (this.#open > 0) return;
     this.#drained?.();
     this.#recheckSoon();
@@ -3435,14 +3522,19 @@ export class AppHost extends DurableObject<Environment> {
     const wakeDue = wakeAt !== null && wakeAt <= Date.now() + 5;
     const outboxAt = this.ctx.storage.kv.get<number>(EVENTS_RETRY);
     const outboxDue = outboxAt !== undefined && outboxAt <= Date.now() + 5;
+    const idle = this.ctx.storage.kv.get<IdleCopy>(IDLE_COPY);
     if (
       fresh &&
-      this.#stoppedFor === "AfterIdle" &&
+      idle !== undefined &&
+      this.#open === 0 &&
       !wakeDue &&
       !eventsDue &&
       !outboxDue &&
       this.ctx.storage.kv.get(EVENTS_HELD) === undefined
     ) {
+      if (idle === "held") this.#idleCopyGone(active.app, active.build);
+      this.ctx.storage.kv.delete(STATUS_FAILURES);
+      this.ctx.storage.kv.delete(STATUS_RETRY_AT);
       await this.#rearm();
       return;
     }
@@ -3475,6 +3567,7 @@ export class AppHost extends DurableObject<Environment> {
       let settled: Settled = await this.#held(admitted, active.build, () =>
         this.#settleKeeping(app, active.build),
       );
+      this.#notIdle();
       const started = startOf(admitted.fresh, this.#lastStartMs);
       this.ctx.storage.kv.delete(STATUS_FAILURES);
       this.ctx.storage.kv.delete(STATUS_RETRY_AT);
@@ -3548,6 +3641,7 @@ export class AppHost extends DurableObject<Environment> {
           this.#lastActive + (this.env.IDLE_HOLD_MS ?? defaultHostLimits.idleHoldMs);
         if (quietUntil > Date.now()) {
           this.ctx.storage.kv.put(RECHECK, quietUntil);
+          this.ctx.storage.kv.put<IdleCopy>(IDLE_COPY, "held");
           await this.#rearm();
           return;
         }
@@ -3902,7 +3996,7 @@ export class AppHost extends DurableObject<Environment> {
         via === "alarm" && (this.env.WAKE_LATE_FOR_TEST ?? 0) > 0,
       );
       if (via === "deploy" && this.#loaded === build) this.#started = build;
-      this.#lastActive = Date.now();
+      this.#used();
       const ahead = this.#databaseAhead();
       this.#invocation({
         ...row,

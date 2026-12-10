@@ -2,7 +2,7 @@ import type { AuthContext } from "@better-auth/core";
 import { CurrentToolCallCaller } from "../contracts/tool-call-log.ts";
 import type { Principal } from "../contracts/auth.ts";
 import { requestAuthentication, requestTombstones } from "./batch-authentication.ts";
-import { accountOAuthRedirectUri } from "./auth.ts";
+import { accountOAuthRedirectUri } from "./account-oauth-redirect.ts";
 import {
   CurrentUsage,
   isReadMethod,

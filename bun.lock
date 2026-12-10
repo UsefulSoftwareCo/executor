@@ -40,7 +40,7 @@
     },
     "apps/cli": {
       "name": "executor",
-      "version": "2.0.0-beta.84",
+      "version": "2.0.0-beta.85",
     },
     "apps/docs": {
       "name": "@executor-js/docs",
@@ -70,6 +70,7 @@
         "@distilled.cloud/posthog": "1.0.0-rc.13",
         "@distilled.cloud/sentry": "1.0.0-rc.13",
         "@effect/sql-pg": "4.1.4",
+        "@executor-js/app-atproto": "workspace:*",
         "@executor-js/app-cache": "workspace:*",
         "@executor-js/app-data": "workspace:*",
         "@executor-js/app-management": "workspace:*",
@@ -122,6 +123,7 @@
         "@better-auth/passkey": "1.7.20",
         "@better-auth/sso": "1.7.20",
         "@effect/atom-react": "4.1.4",
+        "@executor-js/app-atproto": "workspace:*",
         "@executor-js/dashboard-start": "workspace:*",
         "@executor-js/devtools": "workspace:*",
         "@executor-js/hosted-server": "workspace:*",
@@ -447,6 +449,18 @@
         "@embedded-postgres/linux-x64": "17.12.0-beta.19",
       },
     },
+    "packages/app-atproto": {
+      "name": "@executor-js/app-atproto",
+      "dependencies": {
+        "@executor-js/sdk": "workspace:*",
+        "@executor-js/utils": "workspace:*",
+        "effect": "4.1.4",
+      },
+      "devDependencies": {
+        "@executor-js/lab": "workspace:*",
+        "@executor-js/test-policy": "workspace:*",
+      },
+    },
     "packages/app-cache": {
       "name": "@executor-js/app-cache",
       "dependencies": {
@@ -467,6 +481,7 @@
     "packages/app-management": {
       "name": "@executor-js/app-management",
       "dependencies": {
+        "@executor-js/app-atproto": "workspace:*",
         "@executor-js/app-source": "workspace:*",
         "@executor-js/app-templates": "workspace:*",
         "@executor-js/mcp-auth": "workspace:*",
@@ -1400,6 +1415,8 @@
     "@esbuild/win32-ia32": ["@esbuild/win32-ia32@0.28.2", "", { "os": "win32", "cpu": "ia32" }, "sha512-YmJbfTlvU7Sdn9BB+4PRES4oB6pxgS37MAONj+hBr/cpXS1aBPKXxNnDbu+QCWPj0o9dgyxeq79g6c5P8KeuYA=="],
 
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.28.2", "", { "os": "win32", "cpu": "x64" }, "sha512-5ebpxr3nWMzrL/rnUI755Jkuee0bHL/Gq0WTF9lvcpv73wAp5eu8MfBUgWK9bhWvZjj7yX8etf/8tI8Ney695g=="],
+
+    "@executor-js/app-atproto": ["@executor-js/app-atproto@workspace:packages/app-atproto"],
 
     "@executor-js/app-axiom": ["@executor-js/app-axiom@workspace:playground/demo-apps/axiom"],
 

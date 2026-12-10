@@ -79,14 +79,16 @@ export const cloudWorkers = Layer.mergeAll(
   AppCardsLive,
 );
 
-const withAppsControl = Layer.merge(cloudWorkers, AppsControlLive);
-
-export const withTwins = Layer.mergeAll(
-  withAppsControl,
+export const deployableWorkers = Layer.mergeAll(
+  cloudWorkers,
   ApiAppsLive,
   McpServerAppsLive,
   AppPagesAppsLive,
 );
+
+const withAppsControl = Layer.merge(cloudWorkers, AppsControlLive);
+
+export const withTwins = Layer.merge(deployableWorkers, AppsControlLive);
 
 export default Alchemy.Stack(
   "executor-next-hosted",

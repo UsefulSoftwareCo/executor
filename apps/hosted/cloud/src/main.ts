@@ -42,6 +42,7 @@ import { billingBindings } from "./infrastructure/billing-settings.ts";
 import { coloBindings } from "./infrastructure/colo.ts";
 import { doLocationHintBinding } from "./infrastructure/location-hint.ts";
 import { frameworkDocumentation, registryRoutes, gitRoutes } from "@executor-js/app-management";
+import { packageRegistryRoutes } from "@executor-js/app-atproto/http";
 import { hostedAppGitAccess } from "@executor-js/hosted-server/app-management";
 import { publishedSkillRoutes } from "@executor-js/app-templates/executor";
 import { hideRemovedOrganizations } from "./implementation/organization-removal.ts";
@@ -93,6 +94,7 @@ import {
 import { handledJob, jobCompleted, jobFailed } from "./contracts/job-outcome.ts";
 import { cloudEgress } from "./infrastructure/executor.ts";
 import { servedRequest } from "./infrastructure/served-request.ts";
+import { mcpBrowserGrantRpc } from "./infrastructure/mcp-browser-grant.ts";
 import { cloudProduct } from "./infrastructure/product.ts";
 import { cloudAuthDatabase } from "./infrastructure/auth-database.ts";
 import { EventCleanup, sqlCancellation } from "./infrastructure/event-cleanup.ts";
@@ -146,7 +148,7 @@ import {
 } from "./infrastructure/stage.ts";
 import { roleHostRoutes } from "./infrastructure/role-hosts.ts";
 import { redirectTo, withRoleHosts } from "./implementation/host-roles.ts";
-import { hasSessionCookie } from "./contracts/browser.ts";
+import { hasSessionCookie } from "./implementation/session-cookie.ts";
 import {
   clientMetadataBinding,
   cloudClientMetadata,
@@ -537,7 +539,9 @@ export const apiRuntime = Effect.suspend(() =>
         Layer.provide(auth.identity),
         Layer.provide(auth.apiIdentity),
       );
-    const authoringRoutes = withGitAccess(Layer.mergeAll(registryRoutes, gitRoutes));
+    const authoringRoutes = withGitAccess(
+      Layer.mergeAll(registryRoutes, gitRoutes, packageRegistryRoutes),
+    );
     const sitePage = Effect.gen(function* () {
       const response = yield* staticDocument();
       if (response.status !== 404) return response;
@@ -685,6 +689,7 @@ export const apiRuntime = Effect.suspend(() =>
       appWebhookRoutes,
       publishedSkillRoutes(authoring),
       withGitAccess(registryRoutes),
+      withGitAccess(packageRegistryRoutes),
     ).pipe(
       Layer.provide(HttpServer.layerServices),
       toRequestHttpEffect,
@@ -751,6 +756,7 @@ export const apiRuntime = Effect.suspend(() =>
     );
     const namedRequests = yield* namedOrganizationRequests;
     return {
+      ...mcpBrowserGrantRpc(auth.mcpBrowserGrant),
       fetch: handle.pipe(
         roleHosts,
         withNotFoundDocument,
