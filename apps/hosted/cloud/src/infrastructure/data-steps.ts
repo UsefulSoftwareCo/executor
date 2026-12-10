@@ -2,6 +2,7 @@ import { PackageRegistryHost } from "@executor-js/app-atproto";
 import { AppManagementHost } from "@executor-js/app-management";
 import {
   catalogCopyRebuildScope,
+  catalogCopyRebuildStepName,
   hostDataSteps,
   runDataSteps,
   type AgentGrantExpiry,
@@ -73,6 +74,12 @@ export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
         ),
       );
       const deadline = (yield* Clock.currentTimeMillis) + tickBudgetMs;
+      const catalogRebuildActive =
+        mode === "report" ||
+        applyThrough === catalogCopyRebuildStepName ||
+        scope.all ||
+        scope.owners.size > 0 ||
+        scope.apps.size > 0;
       const steps = hostDataSteps({
         executor,
         blobs,
@@ -80,12 +87,16 @@ export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
         ...(packageRegistry === undefined ? {} : { packageRegistry }),
         executorAppRedeployed: executorDefaultRedeployed(wake),
         appCopies: hostedAppCopies(executor),
-        catalogCopyRebuild: {
-          rebuilt: () => wake,
-          scope,
-          pace,
-          passes: catalogCopyRebuildPasses,
-        },
+        ...(catalogRebuildActive
+          ? {
+              catalogCopyRebuild: {
+                rebuilt: () => wake,
+                scope,
+                pace,
+                passes: catalogCopyRebuildPasses,
+              },
+            }
+          : {}),
       });
       const run = (selected: typeof steps, selectedMode: typeof mode) =>
         runDataSteps(selected, {
