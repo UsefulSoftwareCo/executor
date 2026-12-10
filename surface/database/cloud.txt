@@ -2,15 +2,12 @@
 # Read from the Postgres catalog of the PGlite databases the migrations created.
 # Cloud runs on Postgres behind Hyperdrive; here its own migration steps (cloudMigrations and the hosted
 # auth and SDK schemas) ran on PGlite, without the advisory-lock transaction migrateHostedDatabase adds.
-cloud  function public.cloud_mark_organization_edit() returns trigger
 cloud  function public.cloud_queue_welcome_email() returns trigger
 cloud  function public.hosted_queue_member() returns trigger
 cloud  function public.hosted_queue_team() returns trigger
 cloud  function public.hosted_queue_user() returns trigger
 cloud  function public.hosted_require_api_key_membership() returns trigger
 cloud  function public.hosted_revoke_member_api_keys() returns trigger
-cloud  trigger CREATE TRIGGER cloud_organization_logo_edit AFTER UPDATE OF logo ON public.organization FOR EACH ROW EXECUTE FUNCTION cloud_mark_organization_edit('logo')
-cloud  trigger CREATE TRIGGER cloud_organization_name_edit AFTER UPDATE OF name ON public.organization FOR EACH ROW EXECUTE FUNCTION cloud_mark_organization_edit('name')
 cloud  trigger CREATE TRIGGER cloud_welcome_email_created AFTER INSERT ON public."user" FOR EACH ROW EXECUTE FUNCTION cloud_queue_welcome_email()
 cloud  trigger CREATE TRIGGER hosted_api_key_membership BEFORE INSERT OR UPDATE OF metadata, "referenceId" ON public.apikey FOR EACH ROW EXECUTE FUNCTION hosted_require_api_key_membership()
 cloud  trigger CREATE TRIGGER hosted_member_api_key_revocation AFTER DELETE ON public.member FOR EACH ROW EXECUTE FUNCTION hosted_revoke_member_api_keys()
@@ -132,14 +129,10 @@ cloud public.cloud_organization_removal_start  index cloud_organization_removal_
 cloud public.cloud_organization_removal_start  table
 cloud public.cloud_organization_setup  column applied: boolean not null default false
 cloud public.cloud_organization_setup  column domain: text
-cloud public.cloud_organization_setup  column logo_edited: boolean not null default false
-cloud public.cloud_organization_setup  column name_edited: boolean not null default false
 cloud public.cloud_organization_setup  column organization_id: text not null
 cloud public.cloud_organization_setup  column user_id: text not null
 cloud public.cloud_organization_setup  constraint cloud_organization_setup_applied_not_null: NOT NULL applied
 cloud public.cloud_organization_setup  constraint cloud_organization_setup_domain_fkey: FOREIGN KEY (domain) REFERENCES cloud_company_profile(domain)
-cloud public.cloud_organization_setup  constraint cloud_organization_setup_logo_edited_not_null: NOT NULL logo_edited
-cloud public.cloud_organization_setup  constraint cloud_organization_setup_name_edited_not_null: NOT NULL name_edited
 cloud public.cloud_organization_setup  constraint cloud_organization_setup_organization_id_fkey: FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE CASCADE
 cloud public.cloud_organization_setup  constraint cloud_organization_setup_organization_id_key: UNIQUE (organization_id)
 cloud public.cloud_organization_setup  constraint cloud_organization_setup_organization_id_not_null: NOT NULL organization_id
