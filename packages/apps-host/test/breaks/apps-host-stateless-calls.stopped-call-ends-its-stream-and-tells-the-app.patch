@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -3126,7 +3126,7 @@ export class AppHost extends DurableObject<Environment> {
+     const body = new ReadableStream<Uint8Array>({
+       start: (controller) => {
+         call.cutBody = (reason) => {
+-          if (done || ended) return;
++          if (done || ended || reason.length > 0) return;
+           const cut = new Error(`${stoppedWhile(reason)}.`);
+           finish(cut, true);
+           void reader.cancel(cut).catch(() => undefined);

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host ran a hook whose delivery reached it while the app's restart paused its hooks, the hook would run in the middle of the restart with its claim held, instead of the claim being released for the delivery after it."
+}

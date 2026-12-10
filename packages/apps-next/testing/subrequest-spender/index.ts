@@ -5,7 +5,6 @@ import { ClusterSchema, DeliverAt, Entity } from "effect/cluster";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { Rpc } from "effect/rpc";
 import { SqlClient } from "effect/sql";
-import { env } from "cloudflare:workers";
 
 const Mode = Schema.Literals(["fetch", "files"]);
 type Mode = typeof Mode.Type;
@@ -189,23 +188,6 @@ const appFor = (copy: string) =>
           Effect.orElseSucceed(() => false),
         );
         return HttpServerResponse.jsonUnsafe({ sent, copy });
-      }),
-    ),
-    HttpRouter.add(
-      "POST",
-      "/wake",
-      Effect.gen(function* () {
-        const request = yield* HttpServerRequest.HttpServerRequest;
-        const query = new URL(request.url, "http://app.invalid").searchParams;
-        const at = Number(query.get("at"));
-        const clock = (
-          env as { readonly EXECUTOR: { readonly clock: { setWake(at: number): Promise<void> } } }
-        ).EXECUTOR.clock;
-        yield* Effect.sync(() => {
-          clock.setWake(at).catch(() => undefined);
-        });
-        yield* Effect.sleep(`${Number(query.get("holdMs") ?? "0")} millis`);
-        return HttpServerResponse.jsonUnsafe({ copy });
       }),
     ),
     HttpRouter.add(

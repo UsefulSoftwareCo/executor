@@ -40,6 +40,15 @@ import {
   type CatalogCopyRebuildHost,
 } from "./catalog-copy-rebuild.ts";
 import { catalogCopyRebuildStepName } from "../contracts/catalog-copy-rebuild.ts";
+import {
+  appsHostContractRebuildStep,
+  type AppsHostContractRebuildHost,
+} from "./apps-host-contract-rebuild.ts";
+import {
+  appsHostContractRebuildStepName,
+  type AppsHostContractPlane,
+  type AppsHostContractRebuildSettings,
+} from "../contracts/apps-host-contract-rebuild.ts";
 import type { SqlClient } from "effect/sql";
 import type { DataStep } from "../contracts/data-steps.ts";
 
@@ -51,13 +60,16 @@ export type DataStepHost = FrameworkPinHost &
   OAuthClientsByIssuerHost &
   ProfileAppCopiesHost &
   UnremovableWebhooksHostServices &
-  CatalogCopyRebuildHost;
+  CatalogCopyRebuildHost &
+  AppsHostContractRebuildHost;
+
+type ListingHost = Pick<DataStepHost, "catalogCopyRebuild" | "appsHostContractRebuild">;
 
 type ListedStep =
   | {
       readonly name: string;
       readonly step: (host: DataStepHost, name: string) => DataStep<SqlClient.SqlClient>;
-      readonly listed?: (host: Pick<DataStepHost, "catalogCopyRebuild">) => boolean;
+      readonly listed?: (host: ListingHost) => boolean;
     }
   | {
       readonly name: string;
@@ -90,6 +102,11 @@ const listedSteps: ReadonlyArray<ListedStep> = [
     step: catalogCopyRebuildStep,
     listed: (host) => host.catalogCopyRebuild !== undefined,
   },
+  {
+    name: appsHostContractRebuildStepName,
+    step: appsHostContractRebuildStep,
+    listed: (host) => host.appsHostContractRebuild !== undefined,
+  },
 ];
 
 export const hostDataSteps = (host: DataStepHost): ReadonlyArray<DataStep<SqlClient.SqlClient>> =>
@@ -103,7 +120,7 @@ export const hostDataSteps = (host: DataStepHost): ReadonlyArray<DataStep<SqlCli
         : [listed.local(host, host.localOwners)],
   );
 
-export const hostDataStepNames = (host: Pick<DataStepHost, "localOwners" | "catalogCopyRebuild">) =>
+export const hostDataStepNames = (host: ListingHost & Pick<DataStepHost, "localOwners">) =>
   listedSteps.flatMap((listed) =>
     "step" in listed
       ? listed.listed === undefined || listed.listed(host)
@@ -128,9 +145,21 @@ export const startupCatalogCopyRebuild = Effect.gen(function* () {
   };
 });
 
+export const startupAppsHostContractRebuild = (
+  plane: AppsHostContractPlane | undefined,
+): Effect.Effect<AppsHostContractRebuildSettings | undefined> =>
+  plane === undefined
+    ? Effect.succeed(undefined)
+    : catalogCopyRebuildScope("all").pipe(
+        Effect.orDie,
+        Effect.map((scope) => ({ plane, scope, passes: 3 })),
+      );
+
 export const startupDataStepMode = Config.Literals(["report", "apply"], "EXECUTOR_DATA_STEPS").pipe(
   Config.withDefault("apply" as const),
 );
+
+const backgroundStepNames: ReadonlySet<string> = new Set([appsHostContractRebuildStepName]);
 
 export const runStartupDataSteps = <Journal extends DataStepJournal>(
   host: DataStepHost & (Journal extends "private_local" ? Required<LocalOwnersHost> : unknown),
@@ -138,12 +167,30 @@ export const runStartupDataSteps = <Journal extends DataStepJournal>(
 ) =>
   Effect.gen(function* () {
     const mode = yield* startupDataStepMode;
-    const { status } = yield* runDataSteps(hostDataSteps(host), {
-      journal,
-      mode,
-      report: `startup-${yield* Clock.currentTimeMillis}`,
-      exclusive: true,
-    });
-    if (mode === "apply" && status === "pending")
-      yield* Effect.logWarning("Data steps left items to retry; the next start retries them");
+    const report = `startup-${yield* Clock.currentTimeMillis}`;
+    const steps = hostDataSteps(host);
+    const run = (some: ReadonlyArray<DataStep<SqlClient.SqlClient>>) =>
+      runDataSteps(some, { journal, mode, report, exclusive: true }).pipe(
+        Effect.tap(({ status }) =>
+          mode === "apply" && status === "pending"
+            ? Effect.logWarning("Data steps left items to retry; the next start retries them", {
+                steps: some.map((step) => step.name),
+              })
+            : Effect.void,
+        ),
+      );
+    yield* run(steps.filter((step) => !backgroundStepNames.has(step.name)));
+    const background = steps.filter((step) => backgroundStepNames.has(step.name));
+    if (background.length > 0)
+      yield* Effect.forkScoped(
+        run(background).pipe(
+          Effect.catchCause((cause) =>
+            Effect.logWarning("Background data steps failed; the next start retries them", {
+              steps: background.map((step) => step.name),
+              cause,
+            }),
+          ),
+          Effect.withSpan("data_steps.background"),
+        ),
+      );
   });

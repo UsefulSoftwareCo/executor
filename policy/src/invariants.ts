@@ -2012,9 +2012,9 @@ export const invariants = {
   },
   "apps-host-app-code-no-subrequest-limit": {
     file: "packages/apps-host/test/app-code.test.ts",
-    rule: "The code the app host hands Worker Loader for an app sets no subrequest limit, whatever CPU limit, usage measurement and vendor set the app has, because Cloudflare counts a loaded app copy's subrequests over its whole life rather than per call.",
+    rule: "The code the app host hands Worker Loader for an app sets no subrequest limit, whatever CPU limit, usage measurement and vendor set the app has, so a call or a wake() that fans out to many requests is never cut short by one.",
     whyNoSurface:
-      "Local workerd ignores a Worker Loader subrequest limit, so a surface sees every request succeed either way; only Executor Cloud enforces it, and only after an app copy has run long enough to spend it.",
+      "Local workerd ignores a Worker Loader subrequest limit, so a surface sees every request succeed either way; only Executor Cloud enforces it.",
     imports: ["../src/worker/app-code.ts"],
   },
   "apps-host-app-code-cpu-limit": {
@@ -2024,19 +2024,103 @@ export const invariants = {
       "The local and self-hosted hosts configure no CPU limit and local workerd does not enforce Worker Loader limits, so only Executor Cloud would stop a call that spends too much CPU.",
     imports: ["../src/worker/app-code.ts"],
   },
-  "apps-idle-copy-let-go-across-host-restarts": {
-    file: "packages/apps-host/test/idle-let-go.test.ts",
-    rule: "An app copy with nothing in flight and nothing due within the idle gap is let go once its idle hold after the last use ends, even when the platform restarts the app host object during the hold and the object that ends the hold never held the copy: the host records one Idle let-go row and starts no copy just to look at the app, at the hold's end or at any later alarm, until something uses the app again; the next copy then starts with the AfterIdle reason.",
+  "apps-host-invocation-outlives-streamed-headers": {
+    file: "packages/apps-host/test/stateless-calls.test.ts",
+    rule: "A request's invocation, and with it the app's database, stays open until the app has reported after its body ended: a body that streams after its headers runs a transaction with a savepoint rolled back and writes and reads the database, the reply carries what it read, the writes it kept are in the database afterwards, and the call's record ends ok.",
     whyNoSurface:
-      "Whether an idle copy stays loaded shows only in the app host's own records and its memory use; no product surface shows the copy itself. The test runs the real app host in workerd, which restarts a quiet app host object after about ten seconds as Cloudflare does, with an idle hold longer than that.",
-    imports: ["../testing/idle-host.ts"],
+      "Every app the hosts ship answers its requests before its body streams nothing that touches the database, so a surface sees the same reply either way. The test runs the real app host in workerd with a hand-written stateless app.",
+    imports: ["../testing/stateless-host.ts"],
   },
-  "apps-idle-let-go-keeps-wakes": {
-    file: "packages/apps-host/test/idle-let-go.test.ts",
-    rule: "Letting an idle copy go keeps the wake it asked for: at that wake the app host starts a copy with the AfterIdle reason and wakes it through its alarm, even though the app host object that let the copy go was restarted by the platform in between.",
+  "apps-host-failed-call-rolls-back-its-transaction": {
+    file: "packages/apps-host/test/stateless-calls.test.ts",
+    rule: "A call whose app code fails with an interactive transaction open has that transaction rolled back at once by the app host, not when the host's idle limit or its wait for the call's report runs out: the transaction's write is gone and the next call reads the app's database without waiting on it.",
     whyNoSurface:
-      "Whether an idle copy stays loaded shows only in the app host's own records and its memory use; no product surface shows the copy itself. The test runs the real app host in workerd, which restarts a quiet app host object after about ten seconds as Cloudflare does, with an idle hold longer than that.",
-    imports: ["../testing/idle-host.ts"],
+      "An app built with apps ends its transactions itself, so only app code that fails mid-transaction leaves one open; the test runs the real app host in workerd with a hand-written app that does.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-app-sql-isolated-from-host": {
+    file: "packages/apps-host/test/stateless-calls.test.ts",
+    rule: "The SQL an app runs reaches only its own database, the host's AppDatabase in the app host object's facet: the app lists only its own tables and gets no such table for the app host's records and admissions, which it can neither read, change nor drop.",
+    whyNoSurface:
+      "No product surface lets a person run SQL as the app; the read-only database query runs on the same AppDatabase, but only app code could try to write the host's tables. The test runs the real app host in workerd with a hand-written app that runs the SQL it is sent.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-wake-at-reported-time": {
+    file: "packages/apps-host/test/stateless-wakes.test.ts",
+    rule: "Work a call stores for later is run by exactly one wake() from the app host's own alarm, at or after the time the call's report gave, and once that wake() reports nothing left the app is not woken again: there is no wake loop and no idle check.",
+    whyNoSurface:
+      "When an app's wake() runs, and how often, shows only in the app host's records; a surface sees only that a scheduled job or workflow ran eventually. The test runs the real app host in workerd with a hand-written app that stores work for later.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-wake-reported-during-wake-kept": {
+    file: "packages/apps-host/test/stateless-wakes.test.ts",
+    rule: "The next wake a call reports while a wake() runs is kept, even when that wake()'s own report, read before the call stored its work, says nothing is due: the app host wakes the app again for it and the work runs.",
+    whyNoSurface:
+      "The race needs a call to store work in the moment between a wake() reading its next wake and reporting it; a surface cannot time it. The test's app reads its next wake first and then holds its wake() open.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-one-wake-at-a-time": {
+    file: "packages/apps-host/test/stateless-wakes.test.ts",
+    rule: "The app host runs at most one wake() of an app at a time: a deploy that lands while a wake() runs stops it, tells it so through stopped(), and starts the new build's wake() only once the running one has ended or 5 s have passed since it was told; a stopped wake() has no database.",
+    whyNoSurface:
+      "Two wake()s at once show only as the app's due work running twice at the same moment, which no surface times. The test's app tells a local observer when each wake() starts and ends.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-no-lifetime-subrequest-budget": {
+    file: "packages/apps-host/test/subrequest-freedom.test.ts",
+    rule: "An app's calls make more than ten thousand outbound requests between them on one app host object and one database, and every request and every call succeeds: the app host counts none of them, lets no app go for them and never starts the app again.",
+    whyNoSurface:
+      "Cloudflare counted a facet's outbound requests over its whole life and refused those past ten thousand only on Executor Cloud; local and self-hosted workerd count none, so no surface reaches it. The test runs the real app host in workerd and has the app fetch a local server ten thousand times.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-app-database-keeps-facet-data": {
+    file: "packages/apps-host/test/app-database.test.ts",
+    rule: "The host's AppDatabase runs in the facet an app's own code ran in before apps were stateless, so the data that code wrote is read and written by the AppDatabase after workerd restarts, with no migration of the data.",
+    whyNoSurface:
+      "Only an app deployed before apps were stateless has data its own code wrote in the facet; no surface deploys one. The test writes the data with a facet class of the old shape in a real workerd, restarts it, and reads it through AppDatabase.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-app-sql-results-bounded": {
+    file: "packages/apps-host/test/app-database.test.ts",
+    rule: "What one statement or batch of an app's SQL returns is bounded by the host while the cursor is read: past 100,000 rows or 16 MB, or a batch of more than 2,000 statements, the call fails with SqlResultRefused instead of being read into the app host's memory; a read-only query's own row, byte and cell limits only narrow the host's; and the database answers the next statement.",
+    whyNoSurface:
+      "Only an app's own code sends SQL that returns this much, and the failure shows to the app as its statement's error; no surface sends such a statement. The test runs the host's AppDatabase in a real workerd and sends it recursive queries that return too many rows and too many bytes.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-savepoint-outcome-its-own": {
+    file: "packages/apps-host/test/app-database.test.ts",
+    rule: "In an app's transaction the outcome the app is given for a savepoint is the savepoint's own, even when the statement before it failed, so the app's nesting and the database's stay the same and the savepoint's writes commit; a 33rd savepoint open at once is refused and the transaction goes on.",
+    whyNoSurface:
+      "The order of a transaction's commands and their outcomes is between the app's SQL client and the host's database; a surface sees only whether the app's writes landed. The test drives the host's AppDatabase in a real workerd with a scripted feeder.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-transaction-lifetime-bounded": {
+    file: "packages/apps-host/test/app-database.test.ts",
+    rule: "An app's transaction is rolled back once it has been open for the host's longest (20 s, below the 30 s after which Cloudflare resets the object), even while the app sends a command more often than the idle limit, and none of its writes are kept.",
+    whyNoSurface:
+      "A transaction held open by app code shows to a surface only as the app's own error; the reset it prevents would show as every call of the app failing. The test drives the host's AppDatabase in a real workerd with a feeder that sends a command every 400 ms and a lifetime of 1.5 s.",
+    imports: ["../testing/prepare-records.ts"],
+  },
+  "apps-host-stopped-call-stops-the-app": {
+    file: "packages/apps-host/test/stateless-calls.test.ts",
+    rule: "When the app host stops a call whose body is streaming (a deploy, a removal or a stop of the call), the body it sends ends at once with the stop's reason, the app's side of the body is cancelled, the app's invocation answers stopped() with true, and the call's record ends cut off; a stream does not run on with no database behind it.",
+    whyNoSurface:
+      "A surface sees a stream end; whether the app's own code was told and its side of the stream cancelled shows only inside the app. The test runs the real app host in workerd with a hand-written app that streams until its body is cancelled and tells a local observer what it was told.",
+    imports: ["../testing/stateless-host.ts"],
+  },
+  "apps-host-report-kept-when-well-formed": {
+    file: "packages/apps-host/test/report-check.test.ts",
+    rule: "A report an app sends at the end of an invocation whose every field has the contract's type and is within its bounds is kept field for field, without any field the contract does not have.",
+    whyNoSurface:
+      "Every app built with apps reports in the contract's shape, and no surface shows what the host kept of a report beyond its effects.",
+    imports: ["../src/worker/report.ts"],
+  },
+  "apps-host-report-refused-when-malformed": {
+    file: "packages/apps-host/test/report-check.test.ts",
+    rule: "A report an app sends with any field of the wrong type, out of range or past its bound is refused whole: the app host keeps nothing an app's code sent that is not of the contract's shape.",
+    whyNoSurface:
+      "Every app built with apps reports in the contract's shape; only app code that sends its own report could send another, and no surface shows what the host refused.",
+    imports: ["../src/worker/report.ts"],
   },
   "apps-account-event-stale-result-changes-nothing": {
     file: "packages/apps-host/test/account-event-claims.test.ts",
@@ -2087,140 +2171,6 @@ export const invariants = {
       "How much of a claim is left and whether a hook was reached are between the app host and the event store; a surface sees an unlink finished or not, and only the store's own calls show the hook given more time than its claim, or a claim left held by a hook that never ran.",
     imports: ["../testing/hook-claims.ts"],
   },
-  "apps-copy-let-go-before-subrequests-run-out": {
-    file: "packages/apps-host/test/copy-subrequests.test.ts",
-    rule: "An app copy whose stored long-running request is always in flight and keeps fetching is let go by the app host, with no call into the app, once the host has counted the copy's hard allowance of outbound requests: the host records a SubrequestBudget let-go row that says no call was open, that stored work was in flight and runs again, and that a new copy starts now; it starts the new copy with the AfterSubrequests reason through a wake counted against the app's wake budget, and the request runs again from its start on the new copy, so a write the request made before its reply was stored is made again (at-least-once, as after a deploy or a restart).",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-copy-let-go-at-a-quiet-moment": {
-    file: "packages/apps-host/test/copy-subrequests.test.ts",
-    rule: "Calls an app copy makes to the app host, such as file checks, count toward the copy's allowance of outbound requests as its fetches do, and a copy that has made its quiet allowance is let go at a moment with no call open, no hook running and no stored work in flight, before its hard allowance: the let-go row says nothing was in flight, and the next call starts a new copy with the AfterSubrequests reason.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-copy-let-go-with-calls-open-is-bounded": {
-    file: "packages/apps-host/test/copy-subrequests.test.ts",
-    rule: "A call open in a copy keeps the host from letting the copy go at its quiet allowance of outbound requests; once the copy reaches its hard allowance, the host lets the copy go within its drain time rather than when the call ends: the call is answered 503 and recorded as cut off with the reason that the copy had made most of the outbound requests the platform allows one copy, and the let-go row says one call was still open and cut off.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-copy-hook-cut-off-runs-again": {
-    file: "packages/apps-host/test/copy-hooks.test.ts",
-    rule: "A hook running on a copy that reaches its hard allowance of outbound requests is waited for only within the host's drain time: the host lets the copy go with the hook still running, says in the let-go row that a hook was cut off, and reports the hook's result with the retryable SubrequestBudget reason, saying it was cut off; the hook then runs again on a new copy started with the AfterSubrequests reason and ends ok, and only that run's work is recorded by the app.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests. A hook cut off and one run in full look the same to a person until an unlink's cleanup is missing; only the event store's calls and the app's own record of the hook's run tell them apart.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-copy-hook-own-failure-not-run-again": {
-    file: "packages/apps-host/test/copy-hooks.test.ts",
-    rule: "A hook that fails for a reason of its own, after it has made its external calls, is reported with a reason other than SubrequestBudget, so the event store does not deliver it again: the host challenges the copy right after the failure, records that the challenge arrived, and neither lets the copy go nor runs the hook again; the app's next call runs on the same copy.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests. Only the event store's calls show whether a failed unlink would be run again.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-copy-replaced-after-platform-refusal": {
-    file: "packages/apps-host/test/copy-probe.test.ts",
-    rule: "A copy the platform no longer lets send is let go once the host has challenged it to send the host a new request and the challenge did not arrive though the copy answered, whatever the host had counted and whether or not the app reports the failures: while its stored request keeps fetching and ignoring the errors, the host notices the copy's silence, records an outbound-refused row tagged SubrequestLimitReached saying it had counted fewer requests than the quiet allowance, lets the copy go saying a challenge it had the copy send never arrived, and starts a new copy with the AfterSubrequests reason on which the stored request runs again.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests. Local workerd charges no subrequest, so the test stands in for the platform inside the copy: past a few dozen requests of one copy, its fetches and its calls to the app host throw the platform's refusal in the copy before they are sent, so the receiving entrypoint never runs, as on Cloudflare. TLS sockets and the Cache API, which Cloudflare charges but the host never sees, are not reproduced; the test's refusal comes from requests sent past the stand-in's allowance.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-copy-kept-when-only-its-text-says-refused": {
-    file: "packages/apps-host/test/copy-probe.test.ts",
-    rule: "An app that throws the platform's Too many subrequests text itself does not get its copy replaced: the host challenges the copy to send it a new request, records that the challenge arrived, records no outbound-refused or let-go row, and the app's next call runs on the same copy.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-copy-let-go-leaves-events-for-the-next-copy": {
-    file: "packages/apps-host/test/copy-subrequests.test.ts",
-    rule: "Letting a copy go for its outbound requests does not wait on the event store: the host hands over none of the copy's outbox while it lets the copy go within its drain time, says in the let-go row how many events stay in the app's outbox, and the next copy hands them over after it starts, so none is lost and none is handed over by the copy being let go.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests. Which copy handed an event to the event store shows only in when the store received it.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-unlink-out-of-requests-is-delivered-again": {
-    file: "packages/apps-host/test/unlink-out-of-requests.test.ts",
-    rule: "An unlink event whose hook result carries the SubrequestBudget reason is not a terminal failure: the event stays pending with its attempt counted and no delivery in progress, the link stays unlinking, the event comes due again through the event store's due list only after the first production retry wait, and a later ok result with its own claim delivers it and removes the link. An unlink whose member's credential was withheld keeps that note through such a retry and still ends failed with it.",
-    whyNoSurface:
-      "Only the app host gives the SubrequestBudget reason, on Executor Cloud, after a copy has made thousands of outbound requests; the test drives the event store's start and result answers directly against a real database.",
-    imports: ["../testing/unlink-out-of-requests.ts"],
-  },
-  "apps-copy-inconclusive-probe-keeps-copy": {
-    file: "packages/apps-host/test/copy-probe-answers.test.ts",
-    rule: "A challenge the copy does not answer within the probe time, and that does not arrive, is recorded as an inconclusive outbound-probe row, even when the copy can no longer send; the copy is neither replaced nor marked refused, and the app's next call runs on it.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-copy-short-calls-swallowing-refusals-replaced": {
-    file: "packages/apps-host/test/copy-probe-streams.test.ts",
-    rule: "A copy the platform refuses, whose short calls swallow the refused fetches and whose stored work is idle, is challenged once a call ends with no request of the copy having reached the host for the probe interval, found refused because the challenge cannot leave it, and replaced; the next call runs on a new copy that can send.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests. Local workerd charges no subrequest, so the test stands in for the platform inside the copy: past a few dozen requests of one copy, its fetches and its calls to the app host throw the platform's refusal in the copy before they are sent, so the receiving entrypoint never runs, as on Cloudflare. TLS sockets and the Cache API, which Cloudflare charges but the host never sees, are not reproduced; the test's refusal comes from requests sent past the stand-in's allowance.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-copy-late-wake-dropped": {
-    file: "packages/apps-host/test/copy-wakes.test.ts",
-    rule: "A wake a copy asked for that the app host is still handling when the copy is replaced for its outbound requests is dropped, so it does not set the app's alarm and no copy starts at that time.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests. The test pauses the host's handling of the wake so that the replacement happens inside it; the alarm shows only as a wake row in the host's records.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-copy-budget-cut-off-is-retryable-stop": {
-    file: "packages/apps-host/test/copy-probe-streams.test.ts",
-    rule: "A call cut off because its copy was replaced for its outbound requests ends with the SubrequestBudget platform stop, marked retryable, both when the app had not sent its headers (a 503) and when its body was streaming (the stop in the body's cut frame), and the call's row says the copy had made most of the outbound requests the platform allows one copy.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-gateway-budget-stop-not-resent": {
-    file: "packages/apps-host/test/budget-stop-not-resent.test.ts",
-    rule: "A read-only tool call whose app copy is let go for its outbound requests after the app sent its headers is sent into the app once: the body's cut carries the SubrequestBudget stop, the gateway reports that retryable stop rather than treating the answer the cut never finished as lost, and so does not send the call again.",
-    whyNoSurface:
-      "Only the app host on Executor Cloud cuts a call for its copy's outbound requests, after thousands of them; the test runs the real gateway and control plane over an app's real MCP server, with the app host's fetch cutting the body after the headers as the host does when it lets the copy go.",
-    imports: [
-      "../src/contracts/host-api.ts",
-      "../src/node/control-plane.ts",
-      "../src/node/executor.ts",
-      "../src/node/gateway.ts",
-      "../src/node/host-client.ts",
-      "../src/node/storage.ts",
-      "effect/ai",
-    ],
-  },
-  "apps-copy-probe-needs-an-arrived-request": {
-    file: "packages/apps-host/test/copy-probe-answers.test.ts",
-    rule: "Only a new request of the copy carrying the host's challenge counts as the copy being able to send: a copy whose code answers the challenge without sending it, after the platform stopped letting it send, is recorded refused and replaced, and records no successful probe.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests. The test makes the copy's probe answer without sending, through a host test switch, as app code that replaced what the probe calls could.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-copy-unlink-in-refused-copy-runs-again": {
-    file: "packages/apps-host/test/copy-hooks.test.ts",
-    rule: "An unlink hook that fails because the platform refuses its copy's requests, before the host's count says so, is reported with the retryable SubrequestBudget reason once the challenge the host has the copy send right after the failure does not arrive; the host records the copy refused, lets it go, and the hook runs again in full on the new copy.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests. Local workerd charges no subrequest, so the test stands in for the platform inside the copy: past a few dozen requests of one copy, its fetches and its calls to the app host throw the platform's refusal in the copy before they are sent. Only the event store's calls show whether a failed unlink would be run again.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-copy-late-wake-from-any-stop-dropped": {
-    file: "packages/apps-host/test/copy-wakes.test.ts",
-    rule: "A wake a copy asked for that the app host is still handling when the copy is stopped for any reason, here let go for being idle with the same build and the same Worker Loader id, is dropped, so no copy is started at that time.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests. The test pauses the host's handling of the wake so that the idle stop happens inside it, with test-only idle times of a second; the alarm shows only as a copy starting in the host's records.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-unlink-out-of-requests-bounded": {
-    file: "packages/apps-host/test/unlink-out-of-requests.test.ts",
-    rule: "An unlink whose hook keeps coming back SubrequestBudget is retried on the production schedule only while another try, with its 30 s bound, still fits in the time an unlink may live: each retry comes due through the event store's due list only once its wait has passed, and the delivery after the last that fits ends the unlink failed, saying how many times it ran and that it gave up, and removes the link, before the reaper would expire it.",
-    whyNoSurface:
-      "Only the app host gives the SubrequestBudget reason, on Executor Cloud, after a copy has made thousands of outbound requests; the test drives the event store's start and result answers directly against a real database.",
-    imports: ["../testing/unlink-out-of-requests.ts"],
-  },
   "publishing-listing-icon-from-a-build-of-its-code": {
     file: "packages/app-management/test/listing-icon.test.ts",
     rule: "A listing keeps the icon its app's build of the published commit declared; when that commit was never deployed, it keeps the icon of a recent build whose code is the same apart from the listing's own words (the root README.md and package.json's name, description and executor.title), as after the Publish dialog's Rename and continue. Publishing builds nothing and evaluates no published source, and a commit whose code differs from every build serves no icon rather than another build's.",
@@ -2228,54 +2178,19 @@ export const invariants = {
       "A listing's icon shows only as the image /api/registry/icon serves and the preview card draws from it; a journey would need a Cloud app whose real build declares an inline icon, an undeployed package.json commit and a byte comparison of that image. The test runs the SDK's real icon resolution that ATProto publishing calls, over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names and counts its builds.",
     imports: ["../testing/listing-icon.ts"],
   },
-  "apps-copy-hard-deadline-from-crossing": {
-    file: "packages/apps-host/test/copy-hooks.test.ts",
-    rule: "A copy that passes its hard allowance, or that the platform is confirmed to refuse, is let go within its drain time of that moment even while a deploy, a settings restart or a removal holds the app and waits on a hook or open calls: its hook and calls are cut off with the retryable SubrequestBudget reason, the let-go row says the app was held, and the hook runs again on the new copy.",
+  "apps-host-contract-rebuild-report-only": {
+    file: "packages/app-management/test/apps-host-contract-rebuild.test.ts",
+    rule: "Data step 16_rebuild_apps_host_on_contract_v2 reports each app whose active apps-host build speaks a contract before 2, or names none, as rebuild when Executor keeps that version's source and source-missing when it does not, and an app already on contract 2 as current; it deploys nothing.",
     whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests. Only the host's records and the event store's calls show when the copy went and why.",
-    imports: ["../testing/copy-host.ts"],
+      "Data steps run only from Cloud's background job and host startup, and Cloud applies a step only after it is reviewed into the applied range; no surface starts one or shows its report. The test runs the step through the real data step runner and journal over a real database, against deployments recorded with the real apps-host storage; only the redeploy is a stand-in, since a real one needs the app host's worker build.",
+    imports: ["../testing/apps-host-contract-rebuild.ts"],
   },
-  "apps-copy-inconclusive-unlink-not-run-again": {
-    file: "packages/apps-host/test/copy-hooks-inconclusive.test.ts",
-    rule: "An unlink hook that fails is run again for its copy's outbound requests only when its copy was cut off by the host's allowance or the platform's refusal of the copy is confirmed; a probe that cannot tell, as when the copy does not answer it, leaves the failure the hook's own, reported HookFailed and saying the refusal could not be confirmed, so a hook that may have reached its provider is not run again.",
+  "apps-host-contract-rebuild-applied-once": {
+    file: "packages/app-management/test/apps-host-contract-rebuild.test.ts",
+    rule: "Applied, data step 16_rebuild_apps_host_on_contract_v2 redeploys only in-scope apps whose active apps-host build speaks a contract before 2, each from its active version's kept source, and checks the old version is still active before deploying. It leaves an app already on contract 2 on its deployment, and a later run in a new scope rebuilds nothing.",
     whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests. The test makes the copy leave the probe unanswered through a host test switch; only the event store's calls show whether a failed unlink would be run again.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-copy-hook-probe-respects-cooldown": {
-    file: "packages/apps-host/test/copy-hooks-inconclusive.test.ts",
-    rule: "A failed hook probes its copy only through the host's one probe path, at most one probe at a time and one per probe interval: within the interval of the copy's last probe, a failed unlink does not probe again and, its copy not confirmed refused, is reported HookFailed and not run again.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests. The probe shows only as rows in the host's records.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-copy-late-wake-after-replacement-keeps-wake": {
-    file: "packages/apps-host/test/copy-wakes-kept.test.ts",
-    rule: "A wake a copy asks for carries no mark of the copy, so one a replaced copy of the same build sent may reach the host after the copy that replaced it told its own; a wake that moves the app's wake later or clears it leaves a recheck at the wake it replaced, where the host reads the running copy's own next wake, so the running copy's deferred work still runs at its time.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests. The test makes the replaced copy's far wake reach the host late through a host test switch, as a call between processes can; only the copy's deferred work reaching a receiver at its time shows the wake was kept.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-copy-wake-told-during-alarm-kept": {
-    file: "packages/apps-host/test/copy-wakes-kept.test.ts",
-    rule: "The host's alarm writes the app's next wake from the copy's status only when no wake the copy told the host arrived after the alarm asked for that status, so a newer wake is never overwritten by an older answer.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests. The test pauses the alarm after it reads the copy and makes the copy's wake arrive during the pause, through host test switches; the alarm shows only as a copy starting in the host's records.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-copy-silent-open-call-probed": {
-    file: "packages/apps-host/test/copy-probe-streams.test.ts",
-    rule: "While a call is held open with nothing due, the host's alarm still looks at the copy: once no request of the copy has reached the host for the probe interval, it challenges the copy, and a copy the platform refuses is found refused and replaced, cutting the call off with the retryable SubrequestBudget stop.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests. Local workerd charges no subrequest, so the test stands in for the platform inside the copy: past a few dozen requests of one copy, its fetches and its calls to the app host throw the platform's refusal in the copy before they are sent.",
-    imports: ["../testing/copy-host.ts"],
-  },
-  "apps-copy-silent-open-call-probes-bounded": {
-    file: "packages/apps-host/test/copy-probe-streams.test.ts",
-    rule: "A copy that stays silent while a call is held open is probed without disturbing the call, and each probe that finds it still sending doubles the silence the host waits for before the next, so a long quiet stream costs a bounded number of the copy's requests.",
-    whyNoSurface:
-      "Cloudflare refuses a copy's outbound requests only on Executor Cloud, after thousands of them over the copy's life; local and self-hosted workerd count nothing, so no surface reaches the limit. The test runs the real app host with test-only allowances of a few dozen requests.",
-    imports: ["../testing/copy-host.ts"],
+      "Data steps run only from Cloud's background job and host startup; no surface starts one or shows its outcomes. The test runs the step through the real data step runner and journal over a real database, against deployments recorded with the real apps-host storage; only the redeploy is a stand-in, since a real one needs the app host's worker build.",
+    imports: ["../testing/apps-host-contract-rebuild.ts"],
   },
   "openapi-json-text-ascii-and-same-value": {
     file: "packages/apps/test/document-text.test.ts",
@@ -2521,23 +2436,9 @@ export const invariants = {
       "effect/http",
     ],
   },
-  "apps-runtime-reports-only-work-writes": {
-    file: "packages/apps-host/test/runtime-host-requests.test.ts",
-    rule: "A statement that writes Effect Cluster's messages or replies (INSERT, UPDATE, DELETE or REPLACE, alone or after WITH, in any case or quoting) counts as background work; one that writes only sharding's runners or locks, either store's migration history, the migrator's table or the run records counts as neither work nor page data; one that writes any other table, an author's table named cluster_ something included, counts as page data; a statement that does not write counts as nothing.",
-    whyNoSurface:
-      "Sharding rewrites its runner and lock rows on its own schedule inside the app's Durable Object; a surface sees the app answer the same either way, and only the count of setWake and page-change requests the app makes to its host, which no surface reports, tells them apart.",
-    imports: ["../../apps-next/src/internal/sql-writes.ts"],
-  },
-  "apps-runtime-host-wakes-by-next-work": {
-    file: "packages/apps-host/test/runtime-host-requests.test.ts",
-    rule: "However the app's next wake moves, its setWake sends overlap, fail or land after the host's clock has passed them, and the host keeps or ignores the next wake it reads in settle(), wake() and cleanup() answers, once the app has reported since its next wake last moved and every send has been answered, the host will call into the app no later than that next wake (or now, when it is already due); and while the bound the app holds is the wake it last told the host alone, the app sends no setWake for a wake at or after it unless busy work has just settled.",
-    whyNoSurface:
-      "Which host paths keep an answer's next wake and when sends and answers interleave are decided inside the app host's Durable Object; a journey sees a missed wake only as background work starting late, once, on a timing it cannot arrange.",
-    imports: ["../../apps-next/src/internal/host-wake.ts"],
-  },
   "apps-runtime-telemetry-waits-for-answers": {
     file: "packages/apps-host/test/runtime-host-requests.test.ts",
-    rule: "The app runtime sends its buffered telemetry to the host itself only once a buffer is half full or something has been dropped, then sends everything buffered in one export and keeps nothing; below that it sends nothing and everything recorded stays buffered, whole and in order, for the next settle(), wake() or cleanup() answer.",
+    rule: "The app runtime sends its buffered telemetry to the host itself only once a buffer is half full or something has been dropped, then sends everything buffered in one export and keeps nothing; below that it sends nothing and everything recorded stays buffered, whole and in order, for the report that ends the invocation.",
     whyNoSurface:
       "Whether a batch reached the host in an answer or in its own export looks the same in the telemetry a surface shows; only the count of requests the app makes to its host, which no surface reports, tells them apart.",
     imports: ["../../apps-next/src/internal/telemetry.ts"],

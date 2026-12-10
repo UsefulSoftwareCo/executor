@@ -28,6 +28,7 @@ export default defineConfig({
       "template/**/*.test.ts",
       "skills/**/samples/**/*.test.ts",
       "test-apps/**/*.test.ts",
+      "testing/*.test.ts",
     ],
     testTimeout: 30_000,
   },

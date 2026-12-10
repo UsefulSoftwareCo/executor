@@ -326,7 +326,6 @@ export const stoppedCall = (
   return {
     reason,
     stopped: { ...stop, tag: stop.tag },
-    ...(stop.tag === "SubrequestBudget" && !readOnly ? { mayHaveWritten: true as const } : {}),
   };
 };
 

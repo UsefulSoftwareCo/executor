@@ -1,17 +1,64 @@
-import { DurableObject } from "cloudflare:workers";
-import type { DurableObjectNamespace, WorkerLoader } from "@cloudflare/workers-types";
+import { DurableObject, RpcTarget } from "cloudflare:workers";
+import type {
+  DurableObjectClass,
+  DurableObjectNamespace,
+  WorkerLoader,
+} from "@cloudflare/workers-types";
 import { Records } from "../src/worker/records.ts";
+import { APP_DATABASE_FACET, AppDatabase, openInvocation } from "../src/worker/app-database.ts";
 import { readOnlyQuery } from "../../apps-next/src/internal/query.ts";
-import type { QueryRequest } from "../../apps-next/src/contract.ts";
+import type {
+  AppSql,
+  QueryRequest,
+  SqlTxnCommand,
+  SqlTxnFeeder,
+  SqlTxnOutcome,
+} from "../../apps-next/src/contract.ts";
+
+export { AppDatabase };
+
+const LEGACY_FACET = "app";
+
+const failureText = (cause: unknown) =>
+  cause instanceof Error ? `${cause.name}: ${cause.message}` : String(cause);
+
+class Scripted extends RpcTarget implements SqlTxnFeeder {
+  readonly outcomes: Array<SqlTxnOutcome | null> = [];
+  #at = 0;
+  constructor(readonly steps: ReadonlyArray<SqlTxnCommand & { readonly pauseMs?: number }>) {
+    super();
+  }
+  async next(previous: SqlTxnOutcome | null): Promise<SqlTxnCommand> {
+    this.outcomes.push(previous);
+    const step = this.steps[this.#at++];
+    if (step === undefined) return new Promise<SqlTxnCommand>(() => {});
+    if (step.pauseMs !== undefined)
+      await new Promise((resolve) => setTimeout(resolve, step.pauseMs));
+    return step;
+  }
+}
+
+const settled = <A>(promise: Promise<A>) =>
+  promise.then(
+    (value) => ({ ok: true as const, value }),
+    (cause: unknown) => ({ ok: false as const, error: failureText(cause) }),
+  );
 
 interface Env {
   readonly HARNESS: DurableObjectNamespace;
   readonly LOADER: WorkerLoader;
-  readonly FACET_CODE: string;
+  readonly LEGACY_CODE: string;
 }
 
 export class Harness extends DurableObject<Env> {
   #maxBytes: number | undefined;
+
+  #database(): AppSql {
+    return this.ctx.facets.get(APP_DATABASE_FACET, () => ({
+      class: (this.ctx as unknown as { exports: { AppDatabase: DurableObjectClass } }).exports
+        .AppDatabase,
+    })) as unknown as AppSql;
+  }
   #measuresUsage = false;
 
   #records(now: number | undefined) {
@@ -55,19 +102,87 @@ export class Harness extends DurableObject<Env> {
           value: readOnlyQuery(this.ctx.storage, body.query as QueryRequest),
         });
       }
-      if (url.pathname === "/facet") {
-        const worker = this.env.LOADER.get("records-facet", async () => ({
+      if (url.pathname === "/legacy") {
+        const worker = this.env.LOADER.get("records-legacy-facet", async () => ({
           compatibilityDate: "2026-07-30",
           mainModule: "facet.js",
-          modules: { "facet.js": this.env.FACET_CODE },
+          modules: { "facet.js": this.env.LEGACY_CODE },
         }));
-        const facet = this.ctx.facets.get("app", () => ({
+        const facet = this.ctx.facets.get(LEGACY_FACET, () => ({
           class: worker.getDurableObjectClass("Facet"),
         })) as unknown as {
           run(setup: ReadonlyArray<string>, query: QueryRequest): Promise<unknown>;
         };
+        const value = await facet.run(body.setup ?? [], body.query as QueryRequest);
+        this.ctx.facets.abort(LEGACY_FACET, new Error("The legacy facet is replaced"));
+        return Response.json({ value });
+      }
+      if (url.pathname === "/results") {
+        const database = this.#database();
+        const statements = (body as { readonly statements?: ReadonlyArray<string> }).statements;
+        const batch = (body as { readonly batch?: ReadonlyArray<string> }).batch ?? [];
+        const run = async (sql: string) => {
+          const result = await settled(database.exec({ sql }));
+          return result.ok
+            ? { ok: true, rows: result.value.rows.length }
+            : { ok: false, error: result.error };
+        };
+        const execs = [];
+        for (const sql of statements ?? []) execs.push(await run(sql));
+        const batched = await settled(database.batch(batch.map((sql) => ({ sql }))));
+        const read = await database.readOnly(body.query as QueryRequest);
         return Response.json({
-          value: await facet.run(body.setup ?? [], body.query as QueryRequest),
+          value: {
+            execs,
+            batch: batched.ok ? { ok: true, results: batched.value.length } : batched,
+            read: read.ok
+              ? { ok: true, rows: read.value.rows.length, truncated: read.value.truncated }
+              : read,
+            after: await run("SELECT 1"),
+          },
+        });
+      }
+      if (url.pathname === "/transaction") {
+        const asked = body as unknown as {
+          readonly steps: ReadonlyArray<SqlTxnCommand & { readonly pauseMs?: number }>;
+          readonly idleTimeoutMs?: number;
+          readonly transactionLifetimeMs?: number;
+          readonly setup?: ReadonlyArray<string>;
+          readonly read: string;
+        };
+        const database = this.#database();
+        for (const statement of asked.setup ?? []) await database.exec({ sql: statement });
+        const invocation = openInvocation(database, {
+          idleTimeoutMs: asked.idleTimeoutMs,
+          transactionLifetimeMs: asked.transactionLifetimeMs,
+        });
+        const feeder = new Scripted(asked.steps);
+        const started = Date.now();
+        const ended = await settled(invocation.bridge.transact(feeder));
+        const ms = Date.now() - started;
+        invocation.end("done");
+        return Response.json({
+          value: {
+            ended,
+            ms,
+            outcomes: feeder.outcomes,
+            rows: (await database.exec({ sql: asked.read })).rows,
+          },
+        });
+      }
+      if (url.pathname === "/database") {
+        const database = this.#database();
+        const failed: Array<string> = [];
+        for (const statement of body.setup ?? [])
+          await database.exec({ sql: statement }).catch((cause: unknown) => {
+            failed.push(cause instanceof Error ? cause.message : String(cause));
+          });
+        return Response.json({
+          value: {
+            failed,
+            read: await database.readOnly(body.query as QueryRequest),
+            bytes: await database.databaseSize(),
+          },
         });
       }
       return new Response("not found", { status: 404 });

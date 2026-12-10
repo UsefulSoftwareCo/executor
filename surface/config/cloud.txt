@@ -25,6 +25,8 @@ CHATGPT_REDIRECT_URI  Config.String in apps/hosted/cloud/src/implementation/chat
 CLOUDFLARE_ACCOUNT_ID  Config.String in apps/hosted/cloud/src/infrastructure/source.ts
 CLOUDFLARE_ACCOUNT_ID  Config.String in apps/hosted/cloud/src/main.ts
 CLOUDFLARE_ZONE_ID  Config.String in apps/hosted/cloud/src/infrastructure/email.ts
+CLOUD_APPS_HOST_CONTRACT_REBUILD_PACE  Config.String in apps/hosted/cloud/src/infrastructure/data-steps.ts
+CLOUD_APPS_HOST_CONTRACT_REBUILD_SCOPE  Config.String in apps/hosted/cloud/src/infrastructure/data-steps.ts
 CLOUD_CATALOG_COPY_REBUILD_PACE  Config.String in apps/hosted/cloud/src/infrastructure/data-steps.ts
 CLOUD_CATALOG_COPY_REBUILD_SCOPE  Config.String in apps/hosted/cloud/src/infrastructure/data-steps.ts
 CLOUD_DATABASE_CONNECTION_LIMIT  Config.Number in apps/hosted/cloud/src/infrastructure/database.ts

@@ -1,5 +1,7 @@
 import { AppManagementHost } from "@executor-js/app-management";
+import { appsHostPlane } from "@executor-js/apps-host/portable";
 import {
+  appsHostContractRebuildStepName,
   catalogCopyRebuildScope,
   catalogCopyRebuildStepName,
   hostDataSteps,
@@ -24,6 +26,10 @@ const catalogCopyRebuildPace = 2;
 
 const catalogCopyRebuildPasses = 24;
 
+const appsHostContractRebuildPace = 2;
+
+const appsHostContractRebuildPasses = 24;
+
 const reviewedThrough = "2_app_framework_pin_catch_up";
 
 const removedAfterProductionApplied = new Set([
@@ -45,6 +51,24 @@ const tickOutcome = (...runs: ReadonlyArray<DataStepRun>) =>
     "DataStepItemFailed",
   );
 
+const scopeFrom = (config: Config.Config<string>, name: string) =>
+  Effect.gen(function* () {
+    const text = yield* config.pipe(Config.withDefault(""));
+    return yield* catalogCopyRebuildScope(text).pipe(
+      Effect.catchTag("CatalogCopyRebuildScopeInvalid", (error) =>
+        Effect.logError(`${name} cannot be read`, error.token).pipe(
+          Effect.andThen(catalogCopyRebuildScope("")),
+        ),
+      ),
+    );
+  });
+
+const paceFrom = (config: Config.Config<string>, fallback: number) =>
+  config.pipe(
+    Config.withDefault(""),
+    Config.map((text) => (/^\d+$/u.test(text) ? Number(text) : fallback)),
+  );
+
 export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
   Effect.gen(function* () {
     const mode = yield* Config.Literals(["report", "apply"], "CLOUD_DATA_STEPS").pipe(
@@ -57,20 +81,22 @@ export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
       Config.withDefault(""),
     );
     const applyThrough = named === "" ? reviewedThrough : named;
-    const scopeText = yield* Config.String("CLOUD_CATALOG_COPY_REBUILD_SCOPE").pipe(
-      Config.withDefault(""),
+    const scope = yield* scopeFrom(
+      Config.String("CLOUD_CATALOG_COPY_REBUILD_SCOPE"),
+      "CLOUD_CATALOG_COPY_REBUILD_SCOPE",
     );
-    const scope = yield* catalogCopyRebuildScope(scopeText).pipe(
-      Effect.catchTag("CatalogCopyRebuildScopeInvalid", (error) =>
-        Effect.logError("CLOUD_CATALOG_COPY_REBUILD_SCOPE cannot be read", error.token).pipe(
-          Effect.andThen(catalogCopyRebuildScope("")),
-        ),
-      ),
+    const pace = yield* paceFrom(
+      Config.String("CLOUD_CATALOG_COPY_REBUILD_PACE"),
+      catalogCopyRebuildPace,
     );
-    const paceText = yield* Config.String("CLOUD_CATALOG_COPY_REBUILD_PACE").pipe(
-      Config.withDefault(""),
+    const contractScope = yield* scopeFrom(
+      Config.String("CLOUD_APPS_HOST_CONTRACT_REBUILD_SCOPE"),
+      "CLOUD_APPS_HOST_CONTRACT_REBUILD_SCOPE",
     );
-    const pace = /^\d+$/u.test(paceText) ? Number(paceText) : catalogCopyRebuildPace;
+    const contractPace = yield* paceFrom(
+      Config.String("CLOUD_APPS_HOST_CONTRACT_REBUILD_PACE"),
+      appsHostContractRebuildPace,
+    );
     const blobs = yield* cloudBlobs;
     return Effect.gen(function* () {
       const wake = yield* ScheduleWakeup;
@@ -83,6 +109,13 @@ export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
         scope.all ||
         scope.owners.size > 0 ||
         scope.apps.size > 0;
+      const contractRebuildActive =
+        mode === "report" ||
+        applyThrough === appsHostContractRebuildStepName ||
+        contractScope.all ||
+        contractScope.owners.size > 0 ||
+        contractScope.apps.size > 0;
+      const plane = contractRebuildActive ? appsHostPlane(executor) : undefined;
       const steps = hostDataSteps({
         executor,
         blobs,
@@ -99,6 +132,16 @@ export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
               },
             }
           : {}),
+        ...(plane === undefined
+          ? {}
+          : {
+              appsHostContractRebuild: {
+                plane,
+                scope: contractScope,
+                pace: contractPace,
+                passes: appsHostContractRebuildPasses,
+              },
+            }),
       });
       const run = (selected: typeof steps, selectedMode: typeof mode) =>
         runDataSteps(selected, {
@@ -125,6 +168,8 @@ export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
           "data_step.apply_through": applyThrough,
           "data_step.catalog_rebuild_run": scope.run,
           "data_step.catalog_rebuild_pace": pace,
+          "data_step.contract_rebuild_run": contractScope.run,
+          "data_step.contract_rebuild_pace": contractPace,
         },
       }),
     );

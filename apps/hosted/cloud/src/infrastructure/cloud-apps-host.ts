@@ -4,7 +4,7 @@ import {
   PageStore,
   PublicRateLimit,
   VersionStore,
-  cloudHostLimits,
+  defaultHostLimits,
   makeAppsHost,
   noPageBuilder,
   withAppsHost,
@@ -122,7 +122,7 @@ export const withCloudAppsHost = (
         organization: { id: organizationOf(owner) },
       }),
       pages: { ...pages, rateLimit: publicRateLimit },
-      hostLimits: cloudHostLimits,
+      hostLimits: defaultHostLimits,
       startup: "request",
       addressStatus: (app) =>
         teamOf(app).pipe(

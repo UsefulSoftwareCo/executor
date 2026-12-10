@@ -4,11 +4,16 @@ import { AppGitOrigins, AppManagementHost } from "@executor-js/app-management";
 import {
   expireIdleAgentGrants,
   runStartupDataSteps,
+  startupAppsHostContractRebuild,
   startupCatalogCopyRebuild,
 } from "@executor-js/app-management/data-steps";
 import { SelfHostAuth, selfHostAuth } from "../auth.ts";
 import { SelfHostMemberDeparted, type MemberDeparted } from "./member-departure.ts";
-import { endLinksAfterDeparture, newFormatDeclared } from "@executor-js/apps-host/portable";
+import {
+  appsHostPlane,
+  endLinksAfterDeparture,
+  newFormatDeclared,
+} from "@executor-js/apps-host/portable";
 import type { HostEgress } from "@executor-js/utils/url-policy";
 import {
   createExecutor,
@@ -203,6 +208,9 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
             ),
           );
       const catalogCopyRebuild = yield* startupCatalogCopyRebuild;
+      const appsHostContractRebuild = yield* startupAppsHostContractRebuild(
+        appsHostPlane(executor),
+      );
       yield* runStartupDataSteps(
         {
           executor,
@@ -211,6 +219,7 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
           executorAppRedeployed: executorDefaultRedeployed(Effect.void),
           appCopies: hostedAppCopies(executor),
           ...(catalogCopyRebuild === undefined ? {} : { catalogCopyRebuild }),
+          ...(appsHostContractRebuild === undefined ? {} : { appsHostContractRebuild }),
         },
         "private_hosted",
       );

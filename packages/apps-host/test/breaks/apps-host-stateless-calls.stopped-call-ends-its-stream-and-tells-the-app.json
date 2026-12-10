@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If stopping a call only cut its database, a streaming response (an SSE or MCP stream) would run on with no database behind it until its caller went away."
+}

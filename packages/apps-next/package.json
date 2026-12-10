@@ -29,7 +29,6 @@
   },
   "dependencies": {
     "@cfworker/json-schema": "4.1.1",
-    "@effect/sql-sqlite-do": "4.1.6",
     "@scalar/helpers": "0.14.0",
     "@scalar/openapi-upgrader": "0.3.1",
     "graphql": "16.11.0",

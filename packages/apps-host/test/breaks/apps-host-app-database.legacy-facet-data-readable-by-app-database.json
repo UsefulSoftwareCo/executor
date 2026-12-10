@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host's AppDatabase ran in a facet of another name, every app would start on an empty database and lose the data its code had written before apps were stateless."
+}

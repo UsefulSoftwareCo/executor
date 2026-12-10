@@ -40,7 +40,7 @@ tests(declarations, {
       }),
     { runs: 1 },
   ),
-  "claim-released-when-copy-stops-before-hook": property(
+  "claim-released-when-restarted-before-the-hook": property(
     {},
     () =>
       Effect.gen(function* () {

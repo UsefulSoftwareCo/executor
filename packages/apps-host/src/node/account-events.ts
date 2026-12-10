@@ -1,7 +1,7 @@
 import { Data, Duration, Effect, Schedule } from "effect";
-import { SqlClient, type Statement } from "effect/sql";
+import { SqlClient } from "effect/sql";
 import { StorageError } from "@executor-js/sdk/core";
-import { accountHookLimits, subrequestBudgetReason } from "../contracts/limits.ts";
+import { accountHookLimits } from "../contracts/limits.ts";
 import type {
   AccountCredential,
   AccountEvent,
@@ -401,17 +401,6 @@ export const makeAccountEvents = (options: {
 
   const waits = `{${(options.retryAfterMs ?? retryAfterMs).join(",")}}`;
 
-  const budgetRetry = (outcome: AccountEventResult, wait: Statement.Fragment) => {
-    const budget = !outcome.ok && outcome.error.reason === subrequestBudgetReason;
-    const retried = sql`(kind = 'unlinking' and ${budget}::boolean and ${wait} is not null
-      and now() + (${wait} + ${unlinkBoundMs}) * interval '1 millisecond'
-        < created_at + ${`${unreachedUnlinkMs} milliseconds`}::interval)`;
-    return {
-      retried,
-      gaveUp: sql`(kind = 'unlinking' and ${budget}::boolean and not ${retried})`,
-    };
-  };
-
   const result = (app: string, id: string, outcome: AccountEventResult, claim: string) =>
     Effect.gen(function* () {
       const ok = outcome.ok;
@@ -422,14 +411,11 @@ export const makeAccountEvents = (options: {
           : `${departedCredentialWithheld} The hook also failed: ${error}`;
       const wait = sql`(${waits}::bigint[])[attempts + 1]`;
       const retried = sql`(kind <> 'unlinking' and not ${ok}::boolean and ${wait} is not null)`;
-      const budget = budgetRetry(outcome, wait);
-      const again = sql`(${retried} or ${budget.retried})`;
       const matched = yield* sql
         .withTransaction(
           Effect.gen(function* () {
             const rows = yield* sql`update apps_host_account_events set
                 state = case
-                  when ${budget.retried} then 'pending'
                   when kind = 'unlinking' then case
                     when ${ok}::boolean and last_error is distinct from ${departedCredentialWithheld}::text
                     then 'delivered' else 'failed' end
@@ -437,18 +423,13 @@ export const makeAccountEvents = (options: {
                   when ${retried} then 'pending'
                   else 'failed' end,
                 last_error = case
-                  when ${budget.retried} and last_error = ${departedCredentialWithheld}::text
-                  then last_error
                   when kind = 'unlinking' and last_error = ${departedCredentialWithheld}::text
                   then ${withheld}::text
-                  when ${budget.gaveUp}
-                  then ${error}::text || ' Executor ran it ' || (attempts + 1)::text
-                    || ${` times and gives up: another try could not finish within the ${unlinkMinutes} minutes an unlink may take.`}::text
                   when kind = 'unlinking' or not ${ok}::boolean then ${error}::text
                   else last_error end,
-                next_at = case when ${again}
+                next_at = case when ${retried}
                   then now() + ${wait} * interval '1 millisecond' else next_at end,
-                delivering_since = case when ${again} then null else delivering_since end,
+                delivering_since = case when ${retried} then null else delivering_since end,
                 attempts = attempts + 1, last_attempt_at = now()
               where id = ${id} and app = ${app} and state = 'pending'
               and delivering_since = ${claim}::timestamptz

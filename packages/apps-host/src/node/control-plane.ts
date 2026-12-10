@@ -794,8 +794,6 @@ export const makeControlPlane = (options: {
         work.pipe(
           Effect.mapError((error) => {
             const { lost, stop } = watching.seen;
-            if (stop instanceof PlatformStopped && stop.stop.tag === "SubrequestBudget")
-              return stop;
             return lost ?? stop ?? error;
           }),
           Effect.ensuring(
