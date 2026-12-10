@@ -699,7 +699,6 @@ export const makeApps = (
             );
           }
           yield* query(() => tx.deleteMany("events", { where: (b) => b("app", "=", app.id) }));
-          yield* query(() => tx.deleteMany("appRecords", { where: (b) => b("app", "=", app.id) }));
           yield* query(() =>
             tx.deleteMany("scheduledRuns", { where: (b) => b("app", "=", app.id) }),
           );

@@ -79,8 +79,8 @@ export const OnboardingEntry = Schema.Union([
 ]);
 
 export const SetupSequence = Schema.Struct({
-  order: Schema.Literals(["accounts_first", "assistant_first"]),
-  enrolled: Schema.Boolean,
+  order: Schema.optionalKey(Schema.Literals(["accounts_first", "assistant_first"])),
+  enrolled: Schema.optionalKey(Schema.Boolean),
 });
 export type SetupSequence = typeof SetupSequence.Type;
 

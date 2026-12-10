@@ -216,6 +216,13 @@ export const migrateDropLegacyPublicListings = Effect.gen(function* () {
   yield* sql`drop table if exists private_executor_public_apps_settings`;
 }).pipe(Effect.mapError(migrationFailed("product")));
 
+export const migrateDropDeadV1ImportAndSetupTables = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`drop table if exists private_v1_import_org`;
+  yield* sql`drop table if exists private_v1_import_allowed`;
+  yield* sql`drop table if exists cloud_setup_assignment`;
+}).pipe(Effect.mapError(migrationFailed("product")));
+
 export const cloudMigrations = Effect.gen(function* () {
   yield* migrateProductSteps("private_cloud_migrations", {
     "1_baseline": migrateOnboarding.pipe(Effect.andThen(migrateWelcomeEmails)),
@@ -241,6 +248,7 @@ export const cloudMigrations = Effect.gen(function* () {
       Effect.mapError(migrationFailed("product")),
     ),
     "19_drop_legacy_public_listings": migrateDropLegacyPublicListings,
+    "20_drop_dead_v1_import_and_setup_tables": migrateDropDeadV1ImportAndSetupTables,
   });
 });
 

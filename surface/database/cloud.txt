@@ -149,19 +149,6 @@ cloud public.cloud_organization_setup  constraint cloud_organization_setup_user_
 cloud public.cloud_organization_setup  index cloud_organization_setup_organization_id_key: CREATE UNIQUE INDEX cloud_organization_setup_organization_id_key ON public.cloud_organization_setup USING btree (organization_id)
 cloud public.cloud_organization_setup  index cloud_organization_setup_pkey: CREATE UNIQUE INDEX cloud_organization_setup_pkey ON public.cloud_organization_setup USING btree (user_id)
 cloud public.cloud_organization_setup  table
-cloud public.cloud_setup_assignment  column assigned_at: timestamp with time zone not null default now()
-cloud public.cloud_setup_assignment  column exposed_at: timestamp with time zone
-cloud public.cloud_setup_assignment  column organization_id: text not null
-cloud public.cloud_setup_assignment  column user_id: text not null
-cloud public.cloud_setup_assignment  column variant: text not null
-cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_assigned_at_not_null: NOT NULL assigned_at
-cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_organization_id_not_null: NOT NULL organization_id
-cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_pkey: PRIMARY KEY (user_id)
-cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_user_id_not_null: NOT NULL user_id
-cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_variant_check: CHECK ((variant = ANY (ARRAY['accounts_first'::text, 'assistant_first'::text])))
-cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_variant_not_null: NOT NULL variant
-cloud public.cloud_setup_assignment  index cloud_setup_assignment_pkey: CREATE UNIQUE INDEX cloud_setup_assignment_pkey ON public.cloud_setup_assignment USING btree (user_id)
-cloud public.cloud_setup_assignment  table
 cloud public.cloud_setup_skip_assignment  column assigned_at: timestamp with time zone not null default now()
 cloud public.cloud_setup_skip_assignment  column completed_at: timestamp with time zone
 cloud public.cloud_setup_skip_assignment  column exposed_at: timestamp with time zone
@@ -870,17 +857,6 @@ cloud public.hosted_account_access  constraint hosted_account_access_revision_no
 cloud public.hosted_account_access  index hosted_account_access_organization_id_account_id_key: CREATE UNIQUE INDEX hosted_account_access_organization_id_account_id_key ON public.hosted_account_access USING btree (organization_id, account_id)
 cloud public.hosted_account_access  index hosted_account_access_pkey: CREATE UNIQUE INDEX hosted_account_access_pkey ON public.hosted_account_access USING btree (account_id)
 cloud public.hosted_account_access  table
-cloud public.hosted_account_groups  column account_id: text not null
-cloud public.hosted_account_groups  column group_id: text not null
-cloud public.hosted_account_groups  column organization_id: text not null
-cloud public.hosted_account_groups  constraint hosted_account_groups_account_id_not_null: NOT NULL account_id
-cloud public.hosted_account_groups  constraint hosted_account_groups_group_id_not_null: NOT NULL group_id
-cloud public.hosted_account_groups  constraint hosted_account_groups_organization_id_account_id_fkey: FOREIGN KEY (organization_id, account_id) REFERENCES hosted_account_access(organization_id, account_id) ON DELETE CASCADE
-cloud public.hosted_account_groups  constraint hosted_account_groups_organization_id_group_id_fkey: FOREIGN KEY (organization_id, group_id) REFERENCES hosted_groups(organization_id, id) ON DELETE CASCADE
-cloud public.hosted_account_groups  constraint hosted_account_groups_organization_id_not_null: NOT NULL organization_id
-cloud public.hosted_account_groups  constraint hosted_account_groups_pkey: PRIMARY KEY (account_id, group_id)
-cloud public.hosted_account_groups  index hosted_account_groups_pkey: CREATE UNIQUE INDEX hosted_account_groups_pkey ON public.hosted_account_groups USING btree (account_id, group_id)
-cloud public.hosted_account_groups  table
 cloud public.hosted_app_access  column audience: text not null
 cloud public.hosted_app_access  column creator_id: text
 cloud public.hosted_app_access  column id: text not null
@@ -1513,18 +1489,6 @@ cloud public.private_v1_captured_api_key  constraint private_v1_captured_api_key
 cloud public.private_v1_captured_api_key  constraint private_v1_captured_api_key_workos_key_id_not_null: NOT NULL workos_key_id
 cloud public.private_v1_captured_api_key  index private_v1_captured_api_key_pkey: CREATE UNIQUE INDEX private_v1_captured_api_key_pkey ON public.private_v1_captured_api_key USING btree (workos_key_id)
 cloud public.private_v1_captured_api_key  table
-cloud public.private_v1_import_allowed  column added_at: timestamp with time zone not null default now()
-cloud public.private_v1_import_allowed  column displace_v2_org_id: text
-cloud public.private_v1_import_allowed  column into_integrations: text[]
-cloud public.private_v1_import_allowed  column into_mode: text
-cloud public.private_v1_import_allowed  column into_v2_org_id: text
-cloud public.private_v1_import_allowed  column note: text
-cloud public.private_v1_import_allowed  column v1_org_id: text not null
-cloud public.private_v1_import_allowed  constraint private_v1_import_allowed_added_at_not_null: NOT NULL added_at
-cloud public.private_v1_import_allowed  constraint private_v1_import_allowed_pkey: PRIMARY KEY (v1_org_id)
-cloud public.private_v1_import_allowed  constraint private_v1_import_allowed_v1_org_id_not_null: NOT NULL v1_org_id
-cloud public.private_v1_import_allowed  index private_v1_import_allowed_pkey: CREATE UNIQUE INDEX private_v1_import_allowed_pkey ON public.private_v1_import_allowed USING btree (v1_org_id)
-cloud public.private_v1_import_allowed  table
 cloud public.private_v1_import_billing  column organization_id: text not null
 cloud public.private_v1_import_billing  column state: text not null
 cloud public.private_v1_import_billing  column stripe_subscription_id: text
@@ -1564,21 +1528,6 @@ cloud public.private_v1_import_map  constraint private_v1_import_map_v1_org_id_n
 cloud public.private_v1_import_map  index private_v1_import_map_org: CREATE INDEX private_v1_import_map_org ON public.private_v1_import_map USING btree (v1_org_id)
 cloud public.private_v1_import_map  index private_v1_import_map_v1_kind_v1_id_key: CREATE UNIQUE INDEX private_v1_import_map_v1_kind_v1_id_key ON public.private_v1_import_map USING btree (v1_kind, v1_id)
 cloud public.private_v1_import_map  table
-cloud public.private_v1_import_org  column report: jsonb not null
-cloud public.private_v1_import_org  column run_id: text not null
-cloud public.private_v1_import_org  column state: text not null
-cloud public.private_v1_import_org  column updated_at: timestamp with time zone not null default now()
-cloud public.private_v1_import_org  column v1_org_id: text not null
-cloud public.private_v1_import_org  column v2_org_id: text
-cloud public.private_v1_import_org  constraint private_v1_import_org_pkey: PRIMARY KEY (v1_org_id)
-cloud public.private_v1_import_org  constraint private_v1_import_org_report_not_null: NOT NULL report
-cloud public.private_v1_import_org  constraint private_v1_import_org_run_id_not_null: NOT NULL run_id
-cloud public.private_v1_import_org  constraint private_v1_import_org_state_check: CHECK ((state = ANY (ARRAY['planned'::text, 'frozen'::text, 'importing'::text, 'imported'::text, 'cutover'::text, 'failed'::text, 'rolled_back'::text])))
-cloud public.private_v1_import_org  constraint private_v1_import_org_state_not_null: NOT NULL state
-cloud public.private_v1_import_org  constraint private_v1_import_org_updated_at_not_null: NOT NULL updated_at
-cloud public.private_v1_import_org  constraint private_v1_import_org_v1_org_id_not_null: NOT NULL v1_org_id
-cloud public.private_v1_import_org  index private_v1_import_org_pkey: CREATE UNIQUE INDEX private_v1_import_org_pkey ON public.private_v1_import_org USING btree (v1_org_id)
-cloud public.private_v1_import_org  table
 cloud public.private_v1_legacy_org  column recorded_at: timestamp with time zone not null default now()
 cloud public.private_v1_legacy_org  column v1_org_id: text not null
 cloud public.private_v1_legacy_org  column v1_slug: text not null

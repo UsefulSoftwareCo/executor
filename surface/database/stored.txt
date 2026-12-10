@@ -152,8 +152,6 @@ oauthResource.metadata  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
 oauthResource.metadata  no shape derived: no read through the Executor ORM decodes it
 private_v1_import_billing.subscription  jsonb in cloud:cloud
 private_v1_import_billing.subscription  no shape derived: no read through the Executor ORM decodes it
-private_v1_import_org.report  jsonb in cloud:cloud
-private_v1_import_org.report  no shape derived: no read through the Executor ORM decodes it
 record  Account  const, type
 record  Account  type: (typeof Account)["Type"]
 record  Account  value: Struct<{1}>

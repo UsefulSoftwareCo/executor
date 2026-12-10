@@ -2,8 +2,8 @@
 # Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
 # endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
 GET /api/organizations/:organization/setup  200 Success
-GET /api/organizations/:organization/setup  200 application/json.enrolled: boolean
-GET /api/organizations/:organization/setup  200 application/json.order: "accounts_first" | "assistant_first"
+GET /api/organizations/:organization/setup  200 application/json.enrolled?: boolean
+GET /api/organizations/:organization/setup  200 application/json.order?: "accounts_first" | "assistant_first"
 GET /api/organizations/:organization/setup  200 application/json: closed object
 GET /api/organizations/:organization/setup  api middleware executor/RequestRejection
 GET /api/organizations/:organization/setup  api middleware hosted/RequireBrowserSession
