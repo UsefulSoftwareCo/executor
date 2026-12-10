@@ -1,4 +1,4 @@
-import { Effect, Path, Redacted, Schema } from "effect";
+import { Config, Effect, Path, Redacted, Schema } from "effect";
 import { DeployFailed, type AlchemyResult } from "../contracts/deploy.ts";
 import { appsPlatformLoader, repositoryRoot } from "./bundles.ts";
 import { output, run } from "./run.ts";
@@ -46,7 +46,7 @@ export const parseAlchemy = (lines: ReadonlyArray<string>): AlchemyResult => {
 export const alchemyDeploy = (
   stage: string,
   env: Readonly<Record<string, string>>,
-  options: { readonly dryRun?: boolean } = {},
+  options: { readonly dryRun?: boolean; readonly stack?: string } = {},
 ) =>
   Effect.gen(function* () {
     const lines = yield* run(
@@ -54,6 +54,7 @@ export const alchemyDeploy = (
       yield* alchemyBin,
       [
         "deploy",
+        ...(options.stack === undefined ? [] : [options.stack]),
         "--stage",
         stage,
         "--yes",
@@ -71,6 +72,18 @@ export const alchemyDeploy = (
       },
     );
     return parseAlchemy(lines);
+  });
+
+export const analyticsDeploy = (stage: string) =>
+  Effect.gen(function* () {
+    const enabled = yield* Config.Boolean("POSTHOG_ENABLED").pipe(
+      Config.withDefault(false),
+      Effect.mapError(
+        () => new DeployFailed({ phase: "deploy", message: "POSTHOG_ENABLED is not a boolean" }),
+      ),
+    );
+    if (!enabled) return null;
+    return yield* alchemyDeploy(stage, {}, { stack: "alchemy.posthog.ts" });
   });
 
 const WorkerState = Schema.Struct({
