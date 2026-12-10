@@ -118,6 +118,12 @@ const hostedProductMigrations = migrateProductSteps("private_hosted_migrations",
     yield* sql`alter table hosted_account_access alter column kind set default 'personal'`;
     yield* sql`alter table hosted_connection_access alter column destination drop not null`;
   }),
+  "16_drop_dead_account_and_connection_cols": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`alter table hosted_account_access drop column if exists kind,
+      drop column if exists audience, drop column if exists revision`;
+    yield* sql`alter table hosted_connection_access drop column if exists destination`;
+  }),
 });
 
 const migrationLock = 641028113;

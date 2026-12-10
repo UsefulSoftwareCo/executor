@@ -97,8 +97,6 @@ executor_workflow_runs.accounts  json in cloud:cloud, local:executor, self-host:
 executor_workflow_runs.accounts  json: decoded as StoredRun (the whole row)
 executor_workflow_runs.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
 executor_workflow_runs.encrypted  bytes: decoded as Payload
-hosted_connection_access.destination  jsonb in cloud:cloud, self-host:hosted
-hosted_connection_access.destination  no shape derived: no read through the Executor ORM decodes it
 hosted_connection_access.target  jsonb in cloud:cloud, self-host:hosted
 hosted_connection_access.target  no shape derived: no read through the Executor ORM decodes it
 oauthAccessToken.confirmation  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted

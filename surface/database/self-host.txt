@@ -658,24 +658,16 @@ hosted public.executor_workflow_runs  index executor_workflow_runs_pkey: CREATE 
 hosted public.executor_workflow_runs  index executor_workflow_runs_scope_key: CREATE UNIQUE INDEX executor_workflow_runs_scope_key ON public.executor_workflow_runs USING btree (app, COALESCE(actor, ''::character varying), COALESCE(installation, ''::character varying), scope, start_key)
 hosted public.executor_workflow_runs  table
 hosted public.hosted_account_access  column account_id: text not null
-hosted public.hosted_account_access  column audience: text
 hosted public.hosted_account_access  column creator_id: text
-hosted public.hosted_account_access  column kind: text not null default 'personal'::text
 hosted public.hosted_account_access  column organization_id: text not null
 hosted public.hosted_account_access  column personal_user_id: text
-hosted public.hosted_account_access  column revision: text not null default (gen_random_uuid())::text
 hosted public.hosted_account_access  constraint hosted_account_access_account_id_fkey: FOREIGN KEY (account_id) REFERENCES executor_accounts(id) ON DELETE CASCADE
 hosted public.hosted_account_access  constraint hosted_account_access_account_id_not_null: NOT NULL account_id
-hosted public.hosted_account_access  constraint hosted_account_access_audience_check: CHECK ((audience = ANY (ARRAY['groups'::text, 'everyone'::text])))
-hosted public.hosted_account_access  constraint hosted_account_access_check: CHECK ((((kind = 'personal'::text) AND (personal_user_id IS NOT NULL) AND (audience IS NULL)) OR ((kind = 'shared'::text) AND (personal_user_id IS NULL) AND (audience IS NOT NULL))))
 hosted public.hosted_account_access  constraint hosted_account_access_creator_id_fkey: FOREIGN KEY (creator_id) REFERENCES "user"(id) ON DELETE SET NULL
-hosted public.hosted_account_access  constraint hosted_account_access_kind_check: CHECK ((kind = ANY (ARRAY['personal'::text, 'shared'::text])))
-hosted public.hosted_account_access  constraint hosted_account_access_kind_not_null: NOT NULL kind
 hosted public.hosted_account_access  constraint hosted_account_access_organization_id_account_id_key: UNIQUE (organization_id, account_id)
 hosted public.hosted_account_access  constraint hosted_account_access_organization_id_fkey: FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE CASCADE
 hosted public.hosted_account_access  constraint hosted_account_access_organization_id_not_null: NOT NULL organization_id
 hosted public.hosted_account_access  constraint hosted_account_access_pkey: PRIMARY KEY (account_id)
-hosted public.hosted_account_access  constraint hosted_account_access_revision_not_null: NOT NULL revision
 hosted public.hosted_account_access  index hosted_account_access_organization_id_account_id_key: CREATE UNIQUE INDEX hosted_account_access_organization_id_account_id_key ON public.hosted_account_access USING btree (organization_id, account_id)
 hosted public.hosted_account_access  index hosted_account_access_pkey: CREATE UNIQUE INDEX hosted_account_access_pkey ON public.hosted_account_access USING btree (account_id)
 hosted public.hosted_account_access  table
@@ -728,7 +720,6 @@ hosted public.hosted_app_groups  index hosted_app_groups_pkey: CREATE UNIQUE IND
 hosted public.hosted_app_groups  table
 hosted public.hosted_connection_access  column connection_id: text not null
 hosted public.hosted_connection_access  column creator_id: text not null
-hosted public.hosted_connection_access  column destination: jsonb
 hosted public.hosted_connection_access  column organization_id: text not null
 hosted public.hosted_connection_access  column target: jsonb not null
 hosted public.hosted_connection_access  constraint hosted_connection_access_connection_id_fkey: FOREIGN KEY (connection_id) REFERENCES executor_account_connections(id) ON DELETE CASCADE
