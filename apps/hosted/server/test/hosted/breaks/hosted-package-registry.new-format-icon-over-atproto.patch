@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/listing-icon.ts b/packages/sdk/src/implementation/listing-icon.ts
+index e28c55beab..c2c16a0e4a 100644
+--- a/packages/sdk/src/implementation/listing-icon.ts
++++ b/packages/sdk/src/implementation/listing-icon.ts
+@@ -86,7 +86,6 @@ export const listingIcon = (
+   files: SourceFiles,
+ ): Effect.Effect<PublicationIcon | undefined, StorageError> =>
+   Effect.gen(function* () {
+-    if (isNewFormatMajor(appsMajorOfSource(files))) return newFormatIcon(files);
+     const decode = Schema.decodeUnknownEffect(DeployedIcons);
+     const exact = yield* query(() =>
+       db.findFirst("deployments", {

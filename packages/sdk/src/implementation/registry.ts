@@ -23,7 +23,9 @@ import { JsonObject } from "../contracts/shared.ts";
 import type { AppCopySnapshot } from "../contracts/apps.ts";
 import {
   SourceFiles,
-  isPublicSourcePath,
+  appsMajorOfSource,
+  isNewFormatMajor,
+  isServedAsIsPath,
   sourceFileBytes,
   sourceText,
   type AppSourceStorage,
@@ -42,10 +44,12 @@ const publicationSource = <M extends PackageManifest>(
   manifest: Schema.Codec<M, unknown>,
 ) =>
   Effect.gen(function* () {
-    const code = files.filter((file) => !isPublicSourcePath(file.path));
+    const newFormat = isNewFormatMajor(appsMajorOfSource(files));
+    const code = files.filter((file) => !isServedAsIsPath(newFormat, file.path));
     if (
       code.length > 512 ||
-      code.reduce((size, file) => size + sourceFileBytes(file), 0) > 4 * 1024 * 1024
+      code.reduce((size, file) => size + sourceFileBytes(file), 0) > 4 * 1024 * 1024 ||
+      files.reduce((size, file) => size + sourceFileBytes(file), 0) > 16 * 1024 * 1024
     )
       return yield* invalid("limit");
     if (

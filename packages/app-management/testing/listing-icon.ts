@@ -77,6 +77,30 @@ export const appFiles = (input: {
   ...(input.readme === undefined ? [] : [{ path: "README.md", content: input.readme }]),
 ];
 
+export const newFormatAppFiles = (input: {
+  readonly name: string;
+  readonly icon?: string;
+  readonly built?: number;
+}): SourceFiles => [
+  {
+    path: "package.json",
+    content: `${JSON.stringify(
+      { name: input.name, type: "module", dependencies: { apps: "2.0.0-next.4" } },
+      null,
+      2,
+    )}\n`,
+  },
+  {
+    path: "index.ts",
+    content: 'import { McpServer } from "apps";\n\nexport default McpServer.make({});\n',
+  },
+  ...(input.icon === undefined ? [] : [{ path: "ui/icon.svg", content: input.icon }]),
+  ...Array.from({ length: input.built ?? 0 }, (_, index) => ({
+    path: `ui/dist/assets/chunk-${index}.js`,
+    content: `export const chunk = ${index};\n`,
+  })),
+];
+
 const emptyCatalog: RegistryStorage = {
   get: () => Effect.fail(new RegistryError({ reason: "not-found" })),
   list: () => Effect.succeed([]),
@@ -102,6 +126,11 @@ export interface ListingIconHost {
     commit: string,
     files: SourceFiles,
   ) => Effect.Effect<string, unknown>;
+  readonly created: (
+    name: string,
+    files: SourceFiles,
+  ) => Effect.Effect<{ readonly app: string; readonly commit: string }, unknown>;
+  readonly readiness: (app: string, files: SourceFiles) => Effect.Effect<string, unknown>;
 }
 
 export const withListingIconHost = <A, E>(
@@ -140,6 +169,20 @@ export const withListingIconHost = <A, E>(
         executor[PublicListingIconsHost]
           .resolveForApp({ owner, app, commit, files } as never)
           .pipe(Effect.map((icon) => icon?.src ?? "none")),
+      created: (name, files) =>
+        Effect.gen(function* () {
+          const app = yield* executor.apps.create({ owner, name, files } as never);
+          const workspace = yield* executor.apps.workspace({ app: app.id, owner } as never);
+          return { app: app.id, commit: workspace.revision.commit as string };
+        }),
+      readiness: (app, files) =>
+        executor.publications
+          .preview({ owner, namespace: "acme.executor.community", app, files } as never)
+          .pipe(
+            Effect.map((readiness) =>
+              readiness.status === "ready" ? "ready" : readiness.issue.reason,
+            ),
+          ),
     };
     return yield* use(host);
   }).pipe(

@@ -1719,6 +1719,20 @@ export const invariants = {
       "A listing's icon shows only as the image /api/registry/icon serves and the preview card draws from it; a journey would need a Cloud app whose real build declares an inline icon, an undeployed package.json commit and a byte comparison of that image. The test runs the SDK's real icon resolution that ATProto publishing calls, over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names and counts its builds.",
     imports: ["../testing/listing-icon.ts"],
   },
+  "publishing-new-format-listing-icon-from-its-ui-icon": {
+    file: "packages/app-management/test/listing-icon.test.ts",
+    rule: "A new-format app's listing keeps the ui/icon.svg of the published commit as its icon, read as text and checked as a build checks an icon (one svg element, no script, foreignObject, event handler, outside link, DOCTYPE or processing instruction, at most 64 KiB); publishing builds nothing and runs no published source, and a missing or refused ui/icon.svg leaves the listing without an icon rather than another build's.",
+    whyNoSurface:
+      "Whether the icon is checked shows only in which bytes the registry serves for an icon that holds a script; hosted-package-registry proves the served blob for a valid one. The test runs the SDK's real icon resolution that ATProto publishing calls, over real app storage in a real database, with a stand-in build that counts its builds.",
+    imports: ["../testing/listing-icon.ts"],
+  },
+  "publishing-new-format-built-page-served-as-is": {
+    file: "packages/app-management/test/listing-icon.test.ts",
+    rule: "Publishing counts a new-format app's built page under ui/dist/ as files served as they are, like ui/public/, not as code against a listing's 512 code files and 4 MiB of code.",
+    whyNoSurface:
+      "Reaching the code limit through the API needs an app with hundreds of committed files; the test runs the SDK's real publication readiness over real app storage in a real database.",
+    imports: ["../testing/listing-icon.ts"],
+  },
   "apps-host-contract-rebuild-report-only": {
     file: "packages/app-management/test/apps-host-contract-rebuild.test.ts",
     rule: "Data step 16_rebuild_apps_host_on_contract_v2 reports each app whose active apps-host build speaks a contract before 2, or names none, as rebuild when Executor keeps that version's source and source-missing when it does not, and an app already on contract 2 as current; it deploys nothing.",

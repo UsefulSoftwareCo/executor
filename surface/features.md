@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 378
+- behaviors: 379
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -2389,6 +2389,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `atproto-reads` works: An ATProto client reads a published package's records, its bundle blob and the publisher's DID document through XRPC and did:web.
 - behavior `atproto-reads` proof: The record CIDs and the blob's hash match what the registry resolved, and the DID document names the organization's handle.
 - behavior `atproto-reads` only on: `cloud-api`
+- behavior `new-format-icon` works: Publishing a version of a new-format app (apps 2 or later) packs its ui/icon.svg as the package's icon, without deploying it first, and Explore lists the package with that icon.
+- behavior `new-format-icon` proof: /api/registry/explore names an image/svg+xml icon blob for the package, and an ATProto client reads exactly the committed ui/icon.svg's bytes from it.
+- behavior `new-format-icon` only on: `cloud-api`
 - behavior `no-package-registry` refuses: Publishing or resolving a signed package on an Executor without a package registry says this Executor does not host a package registry.
 - behavior `no-package-registry` proof: No package version is created.
 - behavior `no-package-registry` only on: `local-api`, `self-host-api`

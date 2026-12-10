@@ -319,6 +319,7 @@ http local * /mcp  connections.authorize-client
 http local DELETE /api/app-packages/publisher/domain  publishing.signed-packages
 http local DELETE /auth/session  local.open-dashboard
 http local DELETE /dashboard/api/accounts/:account  accounts.manage-account
+http local DELETE /dashboard/api/apps-host/apps/:app/accounts/:name/link  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local DELETE /dashboard/api/apps/:app  apps.delete-app
 http local DELETE /dashboard/api/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
 http local DELETE /dashboard/api/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
@@ -360,6 +361,10 @@ http local GET /api/apps/:app/authoring  apps.source
 http local GET /api/apps/:app/commits/:commit/display/file  apps.source
 http local GET /api/apps/:app/git  apps.source
 http local GET /api/apps/:app/history  apps.source
+http local GET /api/apps/:app/records/calls  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local GET /api/apps/:app/records/traces/:trace  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local GET /api/apps/:app/runs  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local GET /api/apps/:app/runs/:run  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local GET /api/apps/:app/workspace  apps.source
 http local GET /api/apps/:app/workspace/display  apps.source
 http local GET /api/desktop/oauth-returns  accounts.connect-oauth
@@ -381,6 +386,10 @@ http local GET /connections  not a feature, document: The server renders the das
 http local GET /connections/:connection  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http local GET /dashboard/*  not a feature, internal: An app's own host refuses Executor's paths so an app page cannot reach the product's API.
 http local GET /dashboard/api/accounts/:account  accounts.browse-accounts
+http local GET /dashboard/api/apps-host/accounts/:account/uses  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local GET /dashboard/api/apps-host/apps/:app/accounts  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local GET /dashboard/api/apps-host/apps/:app/settings  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local GET /dashboard/api/apps-host/icons/:hash  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local GET /dashboard/api/apps/:app  apps.app-page, apps.deploy
 http local GET /dashboard/api/apps/:app/accounts/app  accounts.app-accounts
 http local GET /dashboard/api/apps/:app/accounts/app/:requirement  accounts.app-accounts
@@ -502,9 +511,14 @@ http local POST /api/app-packages/publisher/domain  publishing.signed-packages
 http local POST /api/app-publications/unpublish  publishing.publish
 http local POST /api/apps  apps.create-app
 http local POST /api/apps/:app/commits  skills.edit-skills
+http local POST /api/apps/:app/database/query  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local POST /api/apps/:app/deploy  apps.deploy, skills.edit-skills
+http local POST /api/apps/:app/jobs/:job/run  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local POST /api/apps/:app/package-versions  publishing.signed-packages
 http local POST /api/apps/:app/publication  publishing.publish
+http local POST /api/apps/:app/records/query  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local POST /api/apps/:app/runs/:run/cancel  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local POST /api/apps/:app/runs/:run/rerun  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local POST /api/apps/copies  apps.copy-app
 http local POST /api/desktop/oauth-returns  accounts.connect-oauth
 http local POST /api/events/relay/:subscriptionId  automation.webhooks
@@ -513,6 +527,12 @@ http local POST /auth/pair  local.open-dashboard
 http local POST /dashboard/api/accounts/:account/health  accounts.manage-account
 http local POST /dashboard/api/accounts/oauth/complete  accounts.connect-oauth
 http local POST /dashboard/api/accounts/oauth/setup  accounts.connect-oauth
+http local POST /dashboard/api/apps-host/apps/:app/accounts/:name/check  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local POST /dashboard/api/apps-host/apps/:app/accounts/:name/connections  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local POST /dashboard/api/apps-host/apps/:app/accounts/hooks/:event/retry  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local POST /dashboard/api/apps-host/apps/:app/settings/:name/check  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local POST /dashboard/api/apps-host/connections/:connection/return  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local POST /dashboard/api/apps-host/members/:member/end-links  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  accounts.connect-account
 http local POST /dashboard/api/apps/:app/accounts/app/:requirement/connections/oauth  accounts.connect-oauth
 http local POST /dashboard/api/apps/:app/accounts/user/:requirement/connections  accounts.connect-account
@@ -570,6 +590,8 @@ http local POST /v1/tools/call  tools.find-and-call
 http local POST /v1/tools/resume  approvals.agent-approvals
 http local POST /webhook-setup/api/:app/:subscription  automation.webhook-setup
 http local POST /webhook-setup/api/:app/:subscription/confirm-removal  automation.webhook-setup
+http local PUT /dashboard/api/apps-host/apps/:app/accounts/:name/link  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
+http local PUT /dashboard/api/apps-host/apps/:app/settings/:name  not a feature, internal: Apps V2's routes for a new-format app's accounts, settings, runs, records, database and jobs, which Local serves because new-format apps are on unless EXECUTOR_APPS_PLATFORM is false; Cloud reaches the same routes through the forward to the new-format twin below, likewise unclaimed.
 http local PUT /dashboard/api/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
 http local PUT /dashboard/api/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
 http local PUT /dashboard/api/apps/:app/webhook-sources/:account/config  automation.webhooks

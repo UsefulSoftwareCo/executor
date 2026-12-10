@@ -90,9 +90,11 @@ export const Publication = Schema.Struct({
 });
 export type Publication = typeof Publication.Type;
 /**
- * The image a listing shows for itself: an icon the app declared on `defineApp`, recorded from
- * its build of the published commit, or from a build of the same code when that commit only
- * changed the listing's words. Kept out of `Publication` so listing every app stays small.
+ * The image a listing shows for itself. A new-format app's is the `ui/icon.svg` of the published
+ * commit, read as text and checked like a build checks it, never run. Today's format's is an icon
+ * the app declared on `defineApp`, recorded from its build of the published commit, or from a
+ * build of the same code when that commit only changed the listing's words. Kept out of
+ * `Publication` so listing every app stays small.
  */
 export const PublicationIcon = Schema.Struct({
   src: AppIcon.fields.src.check(Schema.isPattern(/^data:image\//u)),

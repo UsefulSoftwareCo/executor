@@ -8,7 +8,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `cloud-web`     | 221       | 128            | 88      | 5       |
 | `self-host-web` | 194       | 115            | 74      | 5       |
 | `local-api`     | 27        | 19             | 7       | 1       |
-| `cloud-api`     | 38        | 19             | 9       | 10      |
+| `cloud-api`     | 39        | 19             | 9       | 11      |
 | `self-host-api` | 25        | 17             | 7       | 1       |
 | `desktop`       | 36        | 0              | 1       | 35      |
 | `cli`           | 77        | 61             | 13      | 3       |
@@ -633,6 +633,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `publishing.signed-packages/domain-mismatch` (refuses): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
 - `publishing.signed-packages/identity-changed` (refuses): blocked: needs one organization's publishing handle to pass to another organization; Cloud gives a slug to only one organization at a time and no surface hands a removed organization's slug to another, so the resolver's refusal is proven by the package registry's identity invariant instead
 - `publishing.signed-packages/invalid-domain` (refuses): none
+- `publishing.signed-packages/new-format-icon` (works): none
 - `publishing.signed-packages/package-bound-to-app` (refuses): none
 - `publishing.signed-packages/private-package` (works): none
 - `publishing.signed-packages/publish-signed-version` (works): none
