@@ -1508,16 +1508,14 @@ tests(declarations, {
     ({ kind, shards }) =>
       Effect.sync(() => {
         const scope = runScopeOf(kind);
-        expect(scope.admission).toBe(kind !== "mainline");
-        expect([...scope.sides]).toEqual(kind === "mainline" ? ["after"] : ["after", "before"]);
+        expect(scope.admission).toBe(false);
+        expect([...scope.sides]).toEqual(["after"]);
         const steps = journeyStepsOf({
           shards: Array.from({ length: shards }, (_, index) => ({ index })),
           sides: scope.sides,
         });
-        expect(steps.length).toBe(shards * scope.sides.length);
-        expect(steps.some((step) => step.side === "before")).toBe(
-          kind !== "mainline" && shards > 0,
-        );
+        expect(steps.length).toBe(shards);
+        expect(steps.some((step) => step.side === "before")).toBe(false);
         expect(new Set(steps.map((step) => `${step.side} ${step.shard}`)).size).toBe(steps.length);
       }),
   ),

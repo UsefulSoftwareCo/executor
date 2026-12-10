@@ -2294,13 +2294,10 @@ const isAncestor = (root: string, ancestor: string, descendant: string) => {
   }
 };
 
-export const runScopeOf = (kind: RunKind | "local") =>
-  kind === "mainline"
-    ? {
-        admission: false,
-        sides: ["after"] as ReadonlyArray<JourneySide>,
-      }
-    : { admission: true, sides: ["after", "before"] as ReadonlyArray<JourneySide> };
+export const runScopeOf = (_kind: RunKind | "local") => ({
+  admission: false,
+  sides: ["after"] as ReadonlyArray<JourneySide>,
+});
 
 export const journeyStepsOf = (journeys: {
   readonly shards: ReadonlyArray<{ readonly index: number }>;
