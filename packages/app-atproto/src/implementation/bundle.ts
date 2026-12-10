@@ -1,7 +1,7 @@
 import { Effect, Schema } from "effect";
 import type { SourceFile } from "@executor-js/sdk/core";
 import { compareBytes, fromBase64, utf8 } from "./bytes.ts";
-import { decodeCbor, encodeCbor } from "./cbor.ts";
+import { decodeCbor, encodeCbor, extractBundleFileFromCbor } from "./cbor.ts";
 import { Cid, cidFor } from "./cid.ts";
 
 export const bundleFormat = "executor.bundle/1";
@@ -62,6 +62,16 @@ export const unpackBundle = (bytes: Uint8Array, format: string = bundleFormat) =
       files.push({ path: file.path, bytes: file.bytes });
     }
     return files;
+  });
+
+export const readBundleFile = (
+  bytes: Uint8Array,
+  path: string,
+  format: string = bundleFormat,
+): Effect.Effect<Uint8Array | undefined, BundleError> =>
+  Effect.try({
+    try: () => extractBundleFileFromCbor(bytes, format, path),
+    catch: () => new BundleError({ reason: "invalid-format" }),
   });
 
 export const verifyBundle = (bytes: Uint8Array, cid: Cid, integrity: string) =>

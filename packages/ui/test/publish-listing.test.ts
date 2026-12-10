@@ -104,6 +104,39 @@ tests(declarations, {
         );
         expect(prompt).not.toContain("Missing or worth improving");
         expect(prompt).toContain("Don't publish");
+
+        const skillsOnly = {
+          format: "v2" as const,
+          title: "Release Skills",
+          version: "1.0.0",
+          icon,
+          readme: true,
+          screenshots: [],
+          skills: ["deploy-checks", "incident-triage"],
+          page: false,
+          preview: false,
+        };
+        expect(
+          listingItems(description, skillsOnly).map((item) => [item.part, item.state]),
+        ).toEqual([
+          ["icon", "present"],
+          ["description", "present"],
+          ["readme", "present"],
+          ["skills", "present"],
+        ]);
+        const skillsPrompt = listingPrompt({ app, name, description, listing: skillsOnly });
+        expect(skillsPrompt).toContain("2 skills");
+        expect(skillsPrompt).toContain("Review the title, description, README and skills");
+        expect(skillsPrompt).not.toContain("screenshots");
+
+        const mixed = {
+          ...listing,
+          skills: ["deploy-checks"],
+        };
+        const mixedPrompt = listingPrompt({ app, name, description, listing: mixed });
+        expect(mixedPrompt).toContain(
+          "Review the title, description, README, screenshots, skills and preview",
+        );
       }),
     { runs: 1 },
   ),

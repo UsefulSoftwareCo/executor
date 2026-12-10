@@ -30,6 +30,7 @@ import {
   type ExploreScreenshot,
   formatLabelTitle,
   formatPublicationTitle,
+  isSkillsOnlyListing,
   publicApps,
   publicApp,
   publicAppReadme,
@@ -40,12 +41,14 @@ import {
   publisherSearchThreshold,
   rankExplorePublications,
   rankPublisherListings,
+  type ExploreSkill,
 } from "../contracts/public-apps.ts";
 import {
   PreviewStage,
   PreviewStageLoader,
   previewStageSlotClassName,
 } from "./app-preview-stage.tsx";
+import { SkillsStage, SkillsStageLoading } from "./app-skills-stage.tsx";
 
 const communityDomain = ".executor.community";
 function packageParts(name: string) {
@@ -57,10 +60,12 @@ function packageParts(name: string) {
 function HandleLabel({
   handle,
   at = false,
+  breakable = true,
   suffixClassName = "opacity-50",
 }: {
   readonly handle: string;
   readonly at?: boolean;
+  readonly breakable?: boolean;
   readonly suffixClassName?: string;
 }) {
   const prefix = at ? "@" : "";
@@ -70,7 +75,7 @@ function HandleLabel({
       <>
         {prefix}
         {short}
-        <wbr />
+        {breakable && <wbr />}
         <span className={suffixClassName}>{communityDomain}</span>
       </>
     );
@@ -597,10 +602,12 @@ function AppIconBadge({
 function ColorWashSurface({
   tint,
   className,
+  badge,
   children,
 }: {
   readonly tint: string | null;
   readonly className: string;
+  readonly badge?: ReactNode;
   readonly children: ReactNode;
 }) {
   const wash =
@@ -620,7 +627,8 @@ function ColorWashSurface({
         aria-hidden
         className="pointer-events-none absolute inset-0 opacity-55 [background-image:linear-gradient(var(--color-rule)_1px,transparent_1px),linear-gradient(90deg,var(--color-rule)_1px,transparent_1px)] [background-size:16px_16px]"
       />
-      <div className="relative z-10">{children}</div>
+      <div className="relative z-10 flex w-full items-center justify-center">{children}</div>
+      {badge !== undefined && <div className="absolute right-2.5 bottom-2.5 z-10">{badge}</div>}
     </div>
   );
 }
@@ -795,6 +803,32 @@ function ScreenshotShowcase({
   );
 }
 
+function SkillsCardPreview({ skills }: { readonly skills: ReadonlyArray<ExploreSkill> }) {
+  const shown = skills.slice(0, 3);
+  const extra = skills.length - shown.length;
+  return (
+    <div className="flex w-[78%] max-w-[240px] flex-col gap-1.5 rounded-xl border border-rule bg-surface/95 p-2.5 shadow-[0_6px_18px_rgba(0,0,0,0.06)]">
+      {shown.map((skill) => (
+        <div
+          key={skill.name}
+          className="flex items-center gap-2 rounded-md bg-surface-2/80 px-2.5 py-1.5"
+        >
+          <span aria-hidden className="size-1.5 shrink-0 rounded-full bg-ink/45" />
+          <span className="truncate font-mono text-[11.5px] font-medium text-ink">
+            {skill.name}
+          </span>
+        </div>
+      ))}
+      <div className="flex items-center justify-between gap-2 px-1 pt-0.5 text-[11px] font-medium text-ink-3">
+        <span>{extra > 0 ? `+${extra} more` : "Static skills"}</span>
+        <span className="tabular-nums text-ink-2">
+          {skills.length} {skills.length === 1 ? "skill" : "skills"}
+        </span>
+      </div>
+    </div>
+  );
+}
+
 function ExploreCard({
   listing,
   onNavigate,
@@ -808,6 +842,9 @@ function ExploreCard({
   const title = formatPublicationTitle(listing);
   const { publisher } = packageParts(listing.name);
   const href = registryPublicationPath(listing.name);
+  const skills = listing.skills ?? [];
+  const skillsOnly = isSkillsOnlyListing(listing);
+  const useSkillPreviewCard = skillsOnly && listing.icon === undefined;
 
   return (
     <a
@@ -823,9 +860,20 @@ function ExploreCard({
       <ColorWashSurface
         tint={tint}
         className="aspect-[16/10] rounded-xl transition-colors duration-150 group-hover:border-rule-strong"
+        badge={
+          skillsOnly && !useSkillPreviewCard ? (
+            <span className="rounded-full border border-rule bg-surface/90 px-2 py-0.5 text-[11px] font-medium text-ink-2 shadow-[0_1px_2px_rgba(0,0,0,0.04)] backdrop-blur-xs">
+              {skills.length} {skills.length === 1 ? "skill" : "skills"}
+            </span>
+          ) : undefined
+        }
       >
-        <div className="transition-transform duration-150 group-hover:scale-[1.04]">
-          <AppIconBadge src={listing.icon?.url} title={title} size="md" lazy onTint={setTint} />
+        <div className="flex w-full items-center justify-center transition-transform duration-150 group-hover:scale-[1.03]">
+          {useSkillPreviewCard ? (
+            <SkillsCardPreview skills={skills} />
+          ) : (
+            <AppIconBadge src={listing.icon?.url} title={title} size="md" lazy onTint={setTint} />
+          )}
         </div>
       </ColorWashSurface>
       <div className="mt-2.5 px-0.5">
@@ -1448,12 +1496,15 @@ function PublicationLoading({ name }: { readonly name?: string }) {
           ))}
         </div>
       </div>
+      <div aria-hidden className={`${stageGap} hidden group-data-[stage=skills]/skeleton:block`}>
+        <SkillsStageLoading />
+      </div>
       <div
         aria-hidden
-        className="mt-6 border-t border-rule group-data-[readme=none]/skeleton:hidden group-data-[stage=preview]/skeleton:hidden group-data-[stage=screenshots]/skeleton:hidden"
+        className="mt-6 border-t border-rule group-data-[readme=none]/skeleton:hidden group-data-[stage=preview]/skeleton:hidden group-data-[stage=screenshots]/skeleton:hidden group-data-[stage=skills]/skeleton:hidden"
       />
       <section
-        className="mt-6 group-data-[readme=none]/skeleton:hidden group-data-[stage=preview]/skeleton:mt-[26px] group-data-[stage=screenshots]/skeleton:mt-[26px]"
+        className="mt-6 group-data-[readme=none]/skeleton:hidden group-data-[stage=preview]/skeleton:mt-[26px] group-data-[stage=screenshots]/skeleton:mt-[26px] group-data-[stage=skills]/skeleton:mt-[26px]"
         aria-label="About this app"
       >
         <PublishedReadmeLoading />
@@ -1509,7 +1560,7 @@ function PublicationMeta({
         }}
         className="text-ink-2 underline-offset-2 transition-colors hover:text-ink hover:underline focus-visible:outline-ink"
       >
-        <HandleLabel handle={publisher} at />
+        <HandleLabel handle={publisher} at breakable={false} />
       </a>
       {details.map((part) => ` · ${part}`).join("")}
     </p>
@@ -1557,8 +1608,12 @@ function AppPublication({
   readonly onNavigate: (href: string, listing?: ExploreListing) => void;
 }) {
   const title = formatPublicationTitle(listing);
+  const { label } = packageParts(listing.name);
   const previewUrl = explorePreviewUrl(listing, import.meta.env.PUBLIC_EXECUTOR_API_ORIGIN);
   const screenshots = listing.screenshots ?? [];
+  const skills = listing.skills ?? [];
+  const hasPrimaryMedia = previewUrl !== undefined || screenshots.length > 0;
+  const skillsAsHero = !hasPrimaryMedia && skills.length > 0;
 
   usePageTitle(title, pathname);
 
@@ -1581,14 +1636,26 @@ function AppPublication({
         <div className={stageGap}>
           <ScreenshotShowcase screenshots={screenshots} title={title} />
         </div>
+      ) : skillsAsHero ? (
+        <section className={stageGap} aria-label={`${title} skills`}>
+          <SkillsStage key={listing.cid} skills={skills} appSlug={label} title={title} />
+        </section>
       ) : (
         listing.readme !== undefined && <div aria-hidden className="mt-6 border-t border-rule" />
       )}
       {listing.readme !== undefined && (
         <LoadedReadme
           url={listing.readme.url}
-          className={previewUrl !== undefined || screenshots.length > 0 ? readmeGap : "mt-6"}
+          className={hasPrimaryMedia || skillsAsHero ? readmeGap : "mt-6"}
         />
+      )}
+      {hasPrimaryMedia && skills.length > 0 && (
+        <section className="mt-9" aria-label={`${title} skills`}>
+          <h2 className="mb-3 text-base font-semibold tracking-tight text-ink">
+            Included skills ({skills.length})
+          </h2>
+          <SkillsStage key={listing.cid} skills={skills} appSlug={label} title={title} />
+        </section>
       )}
     </div>
   );

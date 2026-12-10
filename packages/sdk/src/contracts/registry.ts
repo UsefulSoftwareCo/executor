@@ -125,6 +125,242 @@ export const publicationIcon = (
 export const listingScreenshotLimits = { count: 5, bytes: 2 * 1024 * 1024 } as const;
 /** The bytes a listing's README may take. */
 export const listingReadmeMaxBytes = 512 * 1024;
+/** Limits on static skills a listing advertises from `skills/<name>/SKILL.md`. */
+export const listingSkillLimits = {
+  count: 16,
+  files: 12,
+  bytes: 64 * 1024,
+  descriptionChars: 240,
+  filePathChars: 120,
+  metadataBytes: 3072,
+} as const;
+const listingSkillNamePattern = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
+export const isListingSkillName = (name: string) =>
+  name.length > 0 &&
+  name === name.toLowerCase() &&
+  listingSkillNamePattern.test(name) &&
+  [...name].length <= 64;
+export interface ListingSkillSummary {
+  readonly name: string;
+  readonly description: string;
+  readonly files: ReadonlyArray<SourceFilePath>;
+}
+const stripInlineYamlComment = (raw: string): string => {
+  const trimmed = raw.trim();
+  const match = /(?:^|[ \t])#.*$/u.exec(trimmed);
+  return (match === null ? trimmed : trimmed.slice(0, match.index)).trim();
+};
+const yamlNonStringLiteral = /^(?:null|~|true|false)$/iu;
+const parseYamlScalar = (raw: string): string | undefined => {
+  const trimmed = raw.trim();
+  if (trimmed === "" || trimmed.startsWith("#")) return "";
+  if (trimmed.startsWith("'")) {
+    let out = "";
+    for (let index = 1; index < trimmed.length; index++) {
+      if (trimmed[index] === "'") {
+        if (trimmed[index + 1] === "'") {
+          out += "'";
+          index++;
+          continue;
+        }
+        const trailing = trimmed.slice(index + 1).trim();
+        return trailing === "" || trailing.startsWith("#") ? out : undefined;
+      }
+      out += trimmed[index];
+    }
+    return undefined;
+  }
+  if (trimmed.startsWith('"')) {
+    let out = "";
+    for (let index = 1; index < trimmed.length; index++) {
+      const ch = trimmed[index]!;
+      if (ch === "\\") {
+        const next = trimmed[index + 1];
+        if (next === undefined) return undefined;
+        out += next === "n" ? "\n" : next === "r" ? "\r" : next === "t" ? "\t" : next;
+        index++;
+        continue;
+      }
+      if (ch === '"') {
+        const trailing = trimmed.slice(index + 1).trim();
+        return trailing === "" || trailing.startsWith("#") ? out : undefined;
+      }
+      out += ch;
+    }
+    return undefined;
+  }
+  const plain = stripInlineYamlComment(trimmed);
+  return yamlNonStringLiteral.test(plain) ? undefined : plain;
+};
+const parseYamlMappingLine = (
+  line: string,
+): { readonly key: string; readonly rest: string } | null => {
+  if (line.startsWith('"') || line.startsWith("'")) {
+    const quote = line[0]!;
+    let key = "";
+    let end = -1;
+    for (let index = 1; index < line.length; index++) {
+      const ch = line[index]!;
+      if (quote === "'" && ch === "'" && line[index + 1] === "'") {
+        key += "'";
+        index++;
+        continue;
+      }
+      if (quote === '"' && ch === "\\") {
+        const next = line[index + 1];
+        if (next === undefined) return null;
+        key += next === "n" ? "\n" : next === "r" ? "\r" : next === "t" ? "\t" : next;
+        index++;
+        continue;
+      }
+      if (ch === quote) {
+        end = index;
+        break;
+      }
+      key += ch;
+    }
+    if (end === -1) return null;
+    const after = /^[ \t]*:[ \t]*(.*)$/u.exec(line.slice(end + 1));
+    return after === null ? null : { key, rest: after[1]! };
+  }
+  const field = /^([^:#\s][^:]*?)[ \t]*:[ \t]*(.*)$/u.exec(line);
+  return field === null ? null : { key: field[1]!.trim(), rest: field[2]! };
+};
+const truncateUtf16 = (value: string, maxUnits: number): string => {
+  if (value.length <= maxUnits) return value;
+  let end = maxUnits;
+  const last = value.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) end--;
+  return value.slice(0, end);
+};
+const parseFrontmatterFields = (
+  content: string,
+): {
+  readonly valid: boolean;
+  readonly name?: string;
+  readonly description?: string;
+  readonly body: string;
+} => {
+  const match = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---(?:[ \t]*\r?\n|[ \t]*$)/u.exec(content);
+  if (match?.[1] === undefined) return { valid: false, body: content };
+  const body = content.slice(match[0].length);
+  const lines = match[1].split(/\r?\n/u);
+  const seenKeys = new Set<string>();
+  let name: string | undefined;
+  let description: string | undefined;
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]!;
+    if (line.trim() === "" || /^[ \t]*#/u.test(line)) continue;
+    if (/^[ \t]/u.test(line)) continue;
+    const field = parseYamlMappingLine(line);
+    if (field === null) return { valid: false, body };
+    const { key } = field;
+    if (seenKeys.has(key)) return { valid: false, body };
+    seenKeys.add(key);
+    const rest = field.rest.trim();
+    if (/^[|>][+-]?\d*(?:[ \t]+#.*)?$/u.test(rest)) {
+      const folded = rest.startsWith(">");
+      const block: Array<string> = [];
+      let indent: number | undefined;
+      while (index + 1 < lines.length) {
+        const next = lines[index + 1]!;
+        if (next.trim() === "") {
+          block.push("");
+          index++;
+          continue;
+        }
+        const spaces = /^[ ]+/u.exec(next)?.[0].length ?? 0;
+        if (spaces === 0) break;
+        indent ??= spaces;
+        block.push(next.slice(Math.min(spaces, indent)));
+        index++;
+      }
+      const value = (folded ? block.join(" ") : block.join("\n")).replace(/\s+/gu, " ").trim();
+      if (key === "name") name = value;
+      else if (key === "description") description = value;
+    } else if (key === "name" || key === "description") {
+      const parsed = parseYamlScalar(rest);
+      if (parsed === undefined) return { valid: false, body };
+      if (key === "name") name = parsed;
+      else description = parsed;
+    }
+  }
+  return {
+    valid: true,
+    ...(name === undefined ? {} : { name }),
+    ...(description === undefined ? {} : { description }),
+    body,
+  };
+};
+/** Remove leading YAML frontmatter from a `SKILL.md` document for display. */
+export const stripSkillFrontmatter = (content: string): string =>
+  parseFrontmatterFields(content).body.replace(/^\s*\r?\n/u, "");
+const skillMetadataEncoder = new TextEncoder();
+/**
+ * Extract static skills from `skills/<name>/SKILL.md` and companion text files under each skill
+ * directory, in skill name order with `SKILL.md` first per skill.
+ */
+export const listingSkills = (
+  files: ReadonlyArray<{
+    readonly path: string;
+    readonly content?: string;
+    readonly bytes?: number;
+  }>,
+): ReadonlyArray<ListingSkillSummary> => {
+  const byDir = new Map<
+    string,
+    Array<{ readonly rel: SourceFilePath; readonly content: string; readonly bytes: number }>
+  >();
+  for (const file of files) {
+    if (!file.path.startsWith("skills/") || file.content === undefined) continue;
+    const parts = file.path.slice("skills/".length).split("/");
+    const dir = parts[0];
+    const rel = parts.slice(1).join("/");
+    if (
+      dir === undefined ||
+      rel === "" ||
+      rel.length > listingSkillLimits.filePathChars ||
+      !isListingSkillName(dir) ||
+      !Schema.is(SourceFilePath)(rel)
+    )
+      continue;
+    const bytes = file.bytes ?? skillMetadataEncoder.encode(file.content).length;
+    if (bytes <= 0 || bytes > listingSkillLimits.bytes) continue;
+    const list = byDir.get(dir);
+    if (list === undefined) byDir.set(dir, [{ rel, content: file.content, bytes }]);
+    else list.push({ rel, content: file.content, bytes });
+  }
+  const out: Array<ListingSkillSummary> = [];
+  for (const [dir, entries] of [...byDir.entries()].toSorted(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  )) {
+    const main = entries.find((entry) => entry.rel === "SKILL.md");
+    if (main === undefined) continue;
+    const parsed = parseFrontmatterFields(main.content);
+    if (!parsed.valid) continue;
+    const name = parsed.name?.trim();
+    const rawDescription = parsed.description?.trim() ?? "";
+    if (name !== dir || rawDescription === "" || [...rawDescription].length > 1024) continue;
+    const description = truncateUtf16(rawDescription, listingSkillLimits.descriptionChars).trim();
+    if (description === "") continue;
+    const orderedFiles = [
+      "SKILL.md" as SourceFilePath,
+      ...entries
+        .map((entry) => entry.rel)
+        .filter((rel) => rel !== "SKILL.md")
+        .toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+    ].slice(0, listingSkillLimits.files);
+    const candidate: ListingSkillSummary = { name, description, files: orderedFiles };
+    if (
+      skillMetadataEncoder.encode(JSON.stringify([...out, candidate])).length >
+      listingSkillLimits.metadataBytes
+    )
+      break;
+    out.push(candidate);
+    if (out.length >= listingSkillLimits.count) break;
+  }
+  return out;
+};
 /**
  * What an app's listing shows on Explore, read from the commit being published: its `apps`
  * format, `executor.title`, `version`, icon, whether it has a README, the screenshots it packs,
@@ -138,6 +374,7 @@ export const PublicationListing = Schema.Struct({
   icon: Schema.optional(PublicationIcon),
   readme: Schema.Boolean,
   screenshots: Schema.Array(SourceFilePath),
+  skills: Schema.optional(Schema.Array(Schema.String)),
   page: Schema.Boolean,
   preview: Schema.Boolean,
 });
@@ -255,6 +492,13 @@ export const publicationListing = (
     packedScreenshot(files.find((file) => file.path === path)),
   );
   const readme = files.find((file) => /^readme\.md$/iu.test(file.path));
+  const skills = listingSkills(
+    files.flatMap((file) =>
+      isTextFile(file)
+        ? [{ path: file.path, content: file.content, bytes: sourceFileBytes(file) }]
+        : [],
+    ),
+  ).map((skill) => skill.name);
   const format = isNewFormatMajor(appsMajorOfSource(files)) ? "v2" : "v1";
   const page = format === "v2" && files.some((file) => file.path === appUiDocuments.main.source);
   const previewFile = files.find((file) => file.path === "preview.ts");
@@ -269,6 +513,7 @@ export const publicationListing = (
       readme.content.trim() !== "" &&
       sourceFileBytes(readme) <= listingReadmeMaxBytes,
     screenshots,
+    ...(skills.length === 0 ? {} : { skills }),
     page,
     preview:
       page &&

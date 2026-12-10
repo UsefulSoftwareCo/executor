@@ -30,7 +30,7 @@ export const listingPublisherParts = (
 
 export const shortDescription = 40;
 
-export type ListingPart = "icon" | "description" | "readme" | "screenshots" | "preview";
+export type ListingPart = "icon" | "description" | "readme" | "screenshots" | "skills" | "preview";
 export type ListingState = "present" | "short" | "missing";
 
 export const listingLabels: Record<ListingPart, string> = {
@@ -38,6 +38,7 @@ export const listingLabels: Record<ListingPart, string> = {
   description: "Description",
   readme: "README",
   screenshots: "Screenshots",
+  skills: "Skills",
   preview: "Interactive preview",
 };
 
@@ -46,11 +47,16 @@ export interface ListingItem {
   readonly state: ListingState;
 }
 
+export const isSkillsOnlyListing = (listing: PublicationListing) =>
+  (listing.skills?.length ?? 0) > 0 && !listing.page && listing.screenshots.length === 0;
+
 export const listingItems = (
   description: string | undefined,
   listing: PublicationListing,
 ): ReadonlyArray<ListingItem> => {
   const words = description?.trim() ?? "";
+  const hasSkills = (listing.skills?.length ?? 0) > 0;
+  const skillsOnly = isSkillsOnlyListing(listing);
   return [
     { part: "icon", state: listing.icon === undefined ? "missing" : "present" },
     {
@@ -58,7 +64,15 @@ export const listingItems = (
       state: words === "" ? "missing" : words.length < shortDescription ? "short" : "present",
     },
     { part: "readme", state: listing.readme ? "present" : "missing" },
-    { part: "screenshots", state: listing.screenshots.length === 0 ? "missing" : "present" },
+    ...(hasSkills ? [{ part: "skills" as const, state: "present" as const }] : []),
+    ...(!skillsOnly
+      ? [
+          {
+            part: "screenshots" as const,
+            state: listing.screenshots.length === 0 ? ("missing" as const) : ("present" as const),
+          },
+        ]
+      : []),
     ...(listing.page
       ? [{ part: "preview" as const, state: listing.preview ? "present" : "missing" } as const]
       : []),
@@ -75,6 +89,8 @@ const fixes = (listing: PublicationListing): Record<ListingPart, string> => ({
   readme:
     "README: add a README.md written for people browsing Explore: what the app does, its main tools and a short example of it in action.",
   screenshots: `Screenshots: add up to ${listingScreenshotLimits.count} PNG, WebP or JPEG images (at most 2 MB each) under ui/public/screenshots/, named in display order, captured with clean demo data.`,
+  skills:
+    "Skills: add skills/<name>/SKILL.md files with YAML frontmatter (name and description) so Explore shows them in its interactive skill reader.",
   preview:
     'Interactive preview: add a root preview.ts (import * as Preview from "apps/preview") that seeds demo data, so Explore can run the page offline in the browser.',
 });
@@ -102,11 +118,13 @@ export const listingPrompt = (input: {
         ]
       : []),
   ];
+  const skillCount = listing.skills?.length ?? 0;
   const had: Record<ListingPart, string> = {
     icon: "an icon",
     description: "a description",
     readme: "a README",
     screenshots: `${listing.screenshots.length} ${listing.screenshots.length === 1 ? "screenshot" : "screenshots"}`,
+    skills: `${skillCount} ${skillCount === 1 ? "skill" : "skills"}`,
     preview: "an interactive preview",
   };
   const present = items.filter((item) => item.state === "present").map((item) => had[item.part]);
@@ -117,9 +135,20 @@ export const listingPrompt = (input: {
     (listing.format === "v2"
       ? ", privacy checks and preview.ts conventions."
       : " and privacy checks.");
+  const reviewParts = [
+    "the title",
+    "description",
+    "README",
+    ...(isSkillsOnlyListing(listing) ? [] : ["screenshots"]),
+    ...(skillCount > 0 ? ["skills"] : []),
+    ...(listing.page ? ["preview"] : []),
+  ];
+  const reviewSummary = [reviewParts.slice(0, -1).join(", "), reviewParts.at(-1)]
+    .filter(Boolean)
+    .join(" and ");
   const task =
     todo.length === 0
-      ? `Its listing already has ${[present.slice(0, -1).join(", "), present.at(-1)].filter(Boolean).join(" and ")}. Review the title, description, README, screenshots${listing.page ? " and preview" : ""} so they are accurate, current and free of personal or customer data, and improve anything that is stale or unclear.`
+      ? `Its listing already has ${[present.slice(0, -1).join(", "), present.at(-1)].filter(Boolean).join(" and ")}. Review ${reviewSummary} so they are accurate, current and free of personal or customer data, and improve anything that is stale or unclear.`
       : `Missing or worth improving:\n${todo.map((line) => `- ${line}`).join("\n")}`;
   return `${intro}
 

@@ -4627,6 +4627,10 @@
 @executor-js/sdk  ListingPreviewFile  interface
 @executor-js/sdk  ListingPreviewFile.bytes: Uint8Array<ArrayBufferLike>
 @executor-js/sdk  ListingPreviewFile.path: string
+@executor-js/sdk  ListingSkillSummary  interface
+@executor-js/sdk  ListingSkillSummary.description: string
+@executor-js/sdk  ListingSkillSummary.files: ReadonlyArray<string>
+@executor-js/sdk  ListingSkillSummary.name: string
 @executor-js/sdk  MainSelectResult  declared in packages/fumadb-effect/src/contracts/query.ts, not exported
 @executor-js/sdk  MainSelectResult  type: MainSelectResult<S, T>
 @executor-js/sdk  MainSelectResult type parameters: <S extends SelectClause<T>, T extends AnyTable>
@@ -5776,6 +5780,7 @@
 @executor-js/sdk  PublicationListing  value{1}.preview: Boolean
 @executor-js/sdk  PublicationListing  value{1}.readme: Boolean
 @executor-js/sdk  PublicationListing  value{1}.screenshots: $Array<String>
+@executor-js/sdk  PublicationListing  value{1}.skills: optional<$Array<String>>
 @executor-js/sdk  PublicationListing  value{1}.title: optional<String>
 @executor-js/sdk  PublicationListing  value{1}.version: optional<String>
 @executor-js/sdk  PublicationReadiness  const, type
@@ -8693,6 +8698,8 @@
 @executor-js/sdk  isFirstPartyAttempt  signature: (attempt: OAuthAttempt | OAuthFirstPartyAttempt) => attempt is OAuthFirstPartyAttempt
 @executor-js/sdk  isFirstPartyGrant  const
 @executor-js/sdk  isFirstPartyGrant  signature: (grant: OAuthGrant) => grant is OAuthFirstPartyGrant
+@executor-js/sdk  isListingSkillName  const
+@executor-js/sdk  isListingSkillName  signature: (name: string) => boolean
 @executor-js/sdk  isNamedOrganization  const
 @executor-js/sdk  isNamedOrganization  signature: (named: NamedOrganizations, organization: string) => boolean
 @executor-js/sdk  isNamedOwner  const
@@ -8721,6 +8728,19 @@
 @executor-js/sdk  listingScreenshotLimits  value.bytes: number
 @executor-js/sdk  listingScreenshotLimits  value.count: 5
 @executor-js/sdk  listingScreenshotLimits  value: object
+@executor-js/sdk  listingSkillLimits  const
+@executor-js/sdk  listingSkillLimits  value.bytes: number
+@executor-js/sdk  listingSkillLimits  value.count: 16
+@executor-js/sdk  listingSkillLimits  value.descriptionChars: 240
+@executor-js/sdk  listingSkillLimits  value.filePathChars: 120
+@executor-js/sdk  listingSkillLimits  value.files: 12
+@executor-js/sdk  listingSkillLimits  value.metadataBytes: 3072
+@executor-js/sdk  listingSkillLimits  value: object
+@executor-js/sdk  listingSkills  const
+@executor-js/sdk  listingSkills  signature: (files: ReadonlyArray<{1}>) => ReadonlyArray<ListingSkillSummary>
+@executor-js/sdk  listingSkills{1}.bytes?: number | undefined
+@executor-js/sdk  listingSkills{1}.content?: string | undefined
+@executor-js/sdk  listingSkills{1}.path: string
 @executor-js/sdk  makeExecutorStorage  const
 @executor-js/sdk  makeExecutorStorage  signature: (options: {1}) => Effect<ExecutorDatabase, never, SqlClient>
 @executor-js/sdk  makeExecutorStorage{1}.provider: "cockroachdb" | "mssql" | "mysql" | "postgresql" | "sqlite"
@@ -9266,6 +9286,8 @@
 @executor-js/sdk  storedOAuthClientsByIssuer  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
 @executor-js/sdk  storedOAuthClientsByIssuer  value{1}.provider: Column<NullOr<brand<String, "prv">>, true>
 @executor-js/sdk  storedOAuthClientsByIssuer  value{1}.source: Column<Literals<readonly ["registered", "metadata", "manual"]>, false>
+@executor-js/sdk  stripSkillFrontmatter  const
+@executor-js/sdk  stripSkillFrontmatter  signature: (content: string) => string
 @executor-js/sdk  subscription  declared in packages/sdk/src/contracts/webhooks.ts, not exported
 @executor-js/sdk  subscription  value.app: brand<String, "app">
 @executor-js/sdk  subscription  value.subscription: brand<String, "whk">

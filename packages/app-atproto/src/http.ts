@@ -17,6 +17,7 @@ import {
   previewPathPrefix,
   ResolvedVersion,
   ResolveQuery,
+  skillPathPrefix,
 } from "./contracts/registry.ts";
 import { PREVIEW_CSP_HEADER } from "../../apps-next/src/preview/entry.ts";
 import {
@@ -232,6 +233,72 @@ const previewRoute = HttpRouter.add(
   ),
 );
 
+const skillRoute = HttpRouter.add(
+  "GET",
+  `${skillPathPrefix}*`,
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const parts = new URL(request.url, "http://executor.invalid").pathname
+      .slice(skillPathPrefix.length)
+      .split("/");
+    const [rawDid, rawVersionRkey, rawSkill, ...rest] = parts;
+    const headers = {
+      "cache-control": "public, max-age=0, must-revalidate",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer",
+      "content-security-policy": "default-src 'none'; sandbox",
+    };
+    let decodedDid: string | undefined;
+    let decodedVersionRkey: string | undefined;
+    let decodedSkill: string | undefined;
+    let decodedFile: string | undefined;
+    try {
+      decodedDid = rawDid === undefined ? undefined : decodeURIComponent(rawDid);
+      decodedVersionRkey =
+        rawVersionRkey === undefined ? undefined : decodeURIComponent(rawVersionRkey);
+      decodedSkill = rawSkill === undefined ? undefined : decodeURIComponent(rawSkill);
+      decodedFile = rest.map((segment) => decodeURIComponent(segment)).join("/");
+    } catch {
+      return HttpServerResponse.empty({ status: 404, headers });
+    }
+    const did = Schema.decodeUnknownOption(Did)(decodedDid);
+    if (
+      did._tag === "None" ||
+      decodedVersionRkey === undefined ||
+      decodedVersionRkey === "" ||
+      decodedSkill === undefined ||
+      decodedFile === ""
+    )
+      return HttpServerResponse.empty({ status: 404, headers });
+    const ifNoneMatch = request.headers["if-none-match"];
+    const result = yield* (yield* registry).skillFile(
+      did.value,
+      decodedVersionRkey,
+      decodedSkill,
+      decodedFile,
+      ifNoneMatch === undefined ? undefined : { ifNoneMatch },
+    );
+    if (result._tag === "not-modified")
+      return HttpServerResponse.empty({ status: 304, headers: { ...headers, etag: result.etag } });
+    const contentType = /\.(?:md|mdx)$/iu.test(decodedFile)
+      ? "text/markdown; charset=utf-8"
+      : "text/plain; charset=utf-8";
+    return HttpServerResponse.uint8Array(result.bytes, {
+      contentType,
+      headers: { ...headers, etag: result.etag },
+    });
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.succeed(
+        HttpServerResponse.empty({
+          status: Schema.is(PackageRegistryError)(error) && error.reason !== "storage" ? 404 : 503,
+          headers: { "cache-control": "no-store" },
+        }),
+      ),
+    ),
+  ),
+);
+
 const xrpcRoutes = Layer.mergeAll(
   xrpc("com.atproto.repo.getRecord", (params, registry) =>
     Effect.gen(function* () {
@@ -395,6 +462,7 @@ export const packageRegistryRoutes = Layer.mergeAll(
   ),
   HttpRouter.add("GET", catalogReadmePath, catalogReadme),
   previewRoute,
+  skillRoute,
   xrpcRoutes,
   documentRoutes,
   HttpRouter.add("OPTIONS", "/xrpc/*", HttpServerResponse.empty({ status: 204 })),

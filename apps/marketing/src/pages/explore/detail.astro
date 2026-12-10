@@ -55,6 +55,8 @@ const apiOrigin = import.meta.env.PUBLIC_EXECUTOR_API_ORIGIN ?? "";
           if (ratio && ratio.width > 0 && ratio.height > 0)
             skeleton.style.setProperty("--shot-ratio", `${ratio.width} / ${ratio.height}`);
           if (shots.length > 1) skeleton.dataset.thumbs = "";
+        } else if (Array.isArray(listing.skills) && listing.skills.length > 0) {
+          skeleton.dataset.stage = "skills";
         }
       })();
     </script>

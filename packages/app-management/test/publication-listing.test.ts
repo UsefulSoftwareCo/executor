@@ -112,11 +112,30 @@ tests(declarations, {
           });
           expect(emptyListing?.version).toBeUndefined();
 
-          const headless = newFormatAppFiles({ name: listingName("board"), extra: [preview] });
+          const headless = newFormatAppFiles({
+            name: listingName("board"),
+            extra: [
+              preview,
+              {
+                path: "skills/triage/SKILL.md",
+                content:
+                  "---\nname: triage\ndescription: >\n  Triage bugs\n  quickly.\n---\n\n# Triage\n",
+              },
+              {
+                path: "skills/triage/checklist.md",
+                content: "# Checklist\n",
+              },
+              {
+                path: "skills/mismatch/SKILL.md",
+                content: "---\nname: other\ndescription: Ignored.\n---\n",
+              },
+            ],
+          });
           expect(yield* host.listing(created.app, undefined, headless)).toMatchObject({
             format: "v2",
             page: false,
             preview: false,
+            skills: ["triage"],
           });
           expect(host.builds.count).toBe(0);
         }),

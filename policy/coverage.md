@@ -31,7 +31,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | Scope            | Entrypoints | both | journey only | test only | neither |
 | ---------------- | ----------- | ---- | ------------ | --------- | ------- |
 | `cli`            | 43          | 2    | 40           | 0         | 1       |
-| `http cloud`     | 261         | 141  | 36           | 6         | 78      |
+| `http cloud`     | 262         | 141  | 36           | 6         | 79      |
 | `http local`     | 284         | 102  | 119          | 1         | 62      |
 | `http self-host` | 177         | 131  | 19           | 2         | 25      |
 | `ipc`            | 10          | 0    | 0            | 0         | 10      |
@@ -985,6 +985,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `http cloud GET /api/registry/package`: feature journey `cli-sign-in.signed-package-cloud`; test `hosted-package-registry.publish-verify-and-read-over-atproto`, `hosted-package-registry.removed-organization-packages-not-found`
 - `http cloud GET /api/registry/preview/*`: neither
 - `http cloud GET /api/registry/resolve`: feature journey `cli-sign-in.signed-package-cloud`; test `hosted-package-registry.publish-verify-and-read-over-atproto`, `hosted-package-registry.removed-organization-packages-not-found`
+- `http cloud GET /api/registry/skill/*`: neither
 - `http cloud GET /api/registry/source`: test `hosted-registry-cors.public-reads-allow-other-origins`
 - `http cloud GET /api/user/removal`: feature journey `delete-account.preview-cloud`, `delete-account.sole-owner-cloud`
 - `http cloud GET /api/viewer`: feature journey `profile.organizations-cloud`, `profile.rename-cloud`, `profile.rename-self-host`, `switch-organization.no-access-cloud`, `switch-organization.no-access-self-host`, `switch-organization.no-org-self-host`, `switch-organization.switch-cloud`; test `hosted-api-conformance.declared-responses-only`

@@ -68,3 +68,5 @@ export const publicPublisher = Atom.family((handle: PublisherHandle) =>
 const readmes = Atom.family((url: string) => runtime.atom(Effect.suspend(() => fetchReadme(url))));
 
 export const publicAppReadme = (url: string) => readmes(url);
+
+export const publicAppSkillFile = (url: string) => readmes(url);

@@ -95,6 +95,15 @@ clean demo data: invented names, `example.com` addresses, no real accounts,
 tokens, customers or internal URLs. Crop browser chrome and personal
 bookmarks. Larger files and other formats are skipped.
 
+## Skills (static skill packs and app skills)
+
+Any directory at `skills/<name>/SKILL.md` (with YAML frontmatter declaring a
+matching `name` and a short `description`, plus optional companion `.md` files
+in the same folder) is automatically extracted when you publish. Explore renders
+an interactive **Skill Reader** so visitors can browse every skill and its
+companion docs directly on the listing page before installing. A skills-only
+app with no UI does not need screenshots or `preview.ts`.
+
 ## Interactive preview (Apps v2 with a page)
 
 An Apps v2 app with `ui/index.html` may add a root `preview.ts`. Explore then

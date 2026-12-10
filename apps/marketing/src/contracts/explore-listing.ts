@@ -40,6 +40,14 @@ export const ExploreCatalogTemplate = Schema.Struct({
 });
 export type ExploreCatalogTemplate = typeof ExploreCatalogTemplate.Type;
 
+export const ExploreSkill = Schema.Struct({
+  name: Schema.String,
+  description: Schema.String,
+  files: Schema.Array(Schema.String),
+  url: Schema.String,
+});
+export type ExploreSkill = typeof ExploreSkill.Type;
+
 export const ExploreListing = Schema.Struct({
   name: PackageName,
   handle: Schema.String,
@@ -54,24 +62,59 @@ export const ExploreListing = Schema.Struct({
   icon: Schema.optional(ExploreAsset),
   readme: Schema.optional(ExploreAsset),
   screenshots: Schema.optional(Schema.Array(ExploreScreenshot)),
+  skills: Schema.optional(Schema.Array(ExploreSkill)),
   catalog: Schema.optional(ExploreCatalogTemplate),
   previewUrl: Schema.optional(Schema.NullOr(Schema.String)),
 });
 export type ExploreListing = typeof ExploreListing.Type;
+
+const isAllowedAssetUrl = (raw: string, allowedOrigin?: string): URL | undefined => {
+  if (!URL.canParse(raw)) return undefined;
+  const url = new URL(raw);
+  if (allowedOrigin !== undefined && URL.canParse(allowedOrigin)) {
+    const allowed = new URL(allowedOrigin);
+    if (url.origin !== allowed.origin) return undefined;
+    return url.protocol === "https:" || url.protocol === "http:" ? url : undefined;
+  }
+  return url.protocol === "https:" ? url : undefined;
+};
 
 export function explorePreviewUrl(
   listing: ExploreListing,
   allowedOrigin?: string,
 ): string | undefined {
   const raw = listing.previewUrl;
-  if (raw === undefined || raw === null || !URL.canParse(raw)) return undefined;
-  const url = new URL(raw);
-  if (allowedOrigin !== undefined && URL.canParse(allowedOrigin)) {
-    const allowed = new URL(allowedOrigin);
-    if (url.origin !== allowed.origin) return undefined;
-    return url.protocol === "https:" || url.protocol === "http:" ? url.href : undefined;
-  }
-  return url.protocol === "https:" ? url.href : undefined;
+  if (raw === undefined || raw === null) return undefined;
+  return isAllowedAssetUrl(raw, allowedOrigin)?.href;
+}
+
+const isSafeRelativeSkillPath = (file: string): boolean => {
+  if (file === "" || file.startsWith("/") || file.includes("\\") || file.includes("\0"))
+    return false;
+  return file.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
+};
+
+export function exploreSkillFileUrl(
+  skill: ExploreSkill,
+  file: string,
+  allowedOrigin?: string,
+): string | undefined {
+  if (!skill.files.includes(file) || !isSafeRelativeSkillPath(file)) return undefined;
+  const base = isAllowedAssetUrl(skill.url, allowedOrigin);
+  if (base === undefined || !base.pathname.startsWith("/api/registry/skill/")) return undefined;
+  const encoded = file.split("/").map(encodeURIComponent).join("/");
+  const prefix = base.pathname.endsWith("/") ? base.pathname : `${base.pathname}/`;
+  const resolved = new URL(`${prefix}${encoded}`, base.origin);
+  if (resolved.origin !== base.origin || !resolved.pathname.startsWith(prefix)) return undefined;
+  return isAllowedAssetUrl(resolved.href, allowedOrigin)?.href;
+}
+
+export function isSkillsOnlyListing(listing: ExploreListing): boolean {
+  return (
+    (listing.skills?.length ?? 0) > 0 &&
+    (listing.previewUrl === undefined || listing.previewUrl === null) &&
+    (listing.screenshots?.length ?? 0) === 0
+  );
 }
 
 export function formatLabelTitle(label: string): string {
@@ -132,8 +175,9 @@ const isFeaturedListing = (listing: ExploreListing) => {
   return listing.description.trim() !== "" && packageLabel(listing.name) !== "executor";
 };
 
-const hasScreenshots = (listing: ExploreListing) =>
-  listing.screenshots !== undefined && listing.screenshots.length > 0;
+const hasShowcaseMedia = (listing: ExploreListing) =>
+  (listing.screenshots !== undefined && listing.screenshots.length > 0) ||
+  (listing.skills !== undefined && listing.skills.length > 0);
 
 export const exploreTiers = {
   flagshipWithScreenshots: 0,
@@ -150,7 +194,7 @@ export function exploreTier(listing: ExploreListing): number {
       ? exploreTiers.popularTemplate
       : exploreTiers.template;
   if (isOfficialListing(listing))
-    return hasScreenshots(listing) ? exploreTiers.flagshipWithScreenshots : exploreTiers.flagship;
+    return hasShowcaseMedia(listing) ? exploreTiers.flagshipWithScreenshots : exploreTiers.flagship;
   return isFeaturedListing(listing) ? exploreTiers.community : exploreTiers.unfeaturedCommunity;
 }
 
@@ -175,7 +219,11 @@ const searchMatch = (listing: ExploreListing, title: string, needle: string) => 
   const label = packageLabel(listing.name).toLowerCase();
   if (lowerTitle === needle || label === needle) return 0;
   if (lowerTitle.startsWith(needle) || label.startsWith(needle)) return 1;
-  return `${lowerTitle} ${listing.name.toLowerCase()} ${listing.description.toLowerCase()}`.includes(
+  const skillText = (listing.skills ?? [])
+    .map((skill) => `${skill.name} ${skill.description}`)
+    .join(" ")
+    .toLowerCase();
+  return `${lowerTitle} ${listing.name.toLowerCase()} ${listing.description.toLowerCase()} ${skillText}`.includes(
     needle,
   )
     ? 2

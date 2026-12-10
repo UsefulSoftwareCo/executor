@@ -229,6 +229,10 @@ const itemDetail = (item: ListingItem, listing: PublicationListing) => {
       return listing.screenshots.length === 0
         ? "None yet"
         : `${listing.screenshots.length} ${listing.screenshots.length === 1 ? "image" : "images"}`;
+    case "skills": {
+      const count = listing.skills?.length ?? 0;
+      return `${count} ${count === 1 ? "skill" : "skills"}`;
+    }
     case "preview":
       return item.state === "present" ? "preview.ts" : "Add preview.ts";
   }

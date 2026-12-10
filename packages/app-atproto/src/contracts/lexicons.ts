@@ -1,5 +1,11 @@
 import { Schema } from "effect";
-import { PackageName, SourceCommit } from "@executor-js/sdk/core";
+import {
+  isListingSkillName,
+  listingSkillLimits,
+  PackageName,
+  SourceCommit,
+  SourceFilePath,
+} from "@executor-js/sdk/core";
 
 /** https://atproto.com/specs/did : the methods this registry resolves. */
 export const Did = Schema.String.check(
@@ -119,6 +125,20 @@ export const VersionScreenshot = Schema.Struct({
 });
 export type VersionScreenshot = typeof VersionScreenshot.Type;
 
+const skillBytesEncoder = new TextEncoder();
+
+export const VersionSkill = Schema.Struct({
+  name: Schema.String.check(Schema.makeFilter(isListingSkillName)),
+  description: Schema.String.check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(listingSkillLimits.descriptionChars),
+  ),
+  files: Schema.Array(
+    SourceFilePath.check(Schema.isMaxLength(listingSkillLimits.filePathChars)),
+  ).check(Schema.isMinLength(1), Schema.isMaxLength(listingSkillLimits.files)),
+});
+export type VersionSkill = typeof VersionSkill.Type;
+
 /** The label after the scope, such as `notes` in `@acme.executor.community/notes`. */
 export const PackageLabel = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,62}$/u));
 
@@ -161,6 +181,16 @@ export const VersionRecord = Schema.Struct({
   readme: Schema.optional(BlobRef),
   screenshots: Schema.optional(
     Schema.Array(VersionScreenshot).check(Schema.isMaxLength(maxScreenshots)),
+  ),
+  skills: Schema.optional(
+    Schema.Array(VersionSkill).check(
+      Schema.isMaxLength(listingSkillLimits.count),
+      Schema.makeFilter(
+        (skills) =>
+          skillBytesEncoder.encode(JSON.stringify(skills)).length <=
+          listingSkillLimits.metadataBytes,
+      ),
+    ),
   ),
   preview: Schema.optional(BlobRef),
   integrity: Integrity,

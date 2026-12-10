@@ -1,13 +1,12 @@
 diff --git a/packages/ui/src/contracts/publish-listing.ts b/packages/ui/src/contracts/publish-listing.ts
-index c29fec59ac..b224d29b3c 100644
 --- a/packages/ui/src/contracts/publish-listing.ts
 +++ b/packages/ui/src/contracts/publish-listing.ts
-@@ -111,7 +111,7 @@ export const listingPrompt = (input: {
-       ? ", privacy checks and preview.ts conventions."
-       : " and privacy checks.");
+@@ -146,7 +146,7 @@ export const listingPrompt = (input: {
+     .filter(Boolean)
+     .join(" and ");
    const task =
 -    todo.length === 0
 +    todo.length < 0
-       ? `Its listing already has ${[present.slice(0, -1).join(", "), present.at(-1)].filter(Boolean).join(" and ")}. Review the title, description, README, screenshots${listing.page ? " and preview" : ""} so they are accurate, current and free of personal or customer data, and improve anything that is stale or unclear.`
+       ? `Its listing already has ${[present.slice(0, -1).join(", "), present.at(-1)].filter(Boolean).join(" and ")}. Review ${reviewSummary} so they are accurate, current and free of personal or customer data, and improve anything that is stale or unclear.`
        : `Missing or worth improving:\n${todo.map((line) => `- ${line}`).join("\n")}`;
    return `${intro}

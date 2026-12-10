@@ -196,6 +196,7 @@ http cloud GET /api/registry/icon  not a feature, asset: A listing's icon as an 
 http cloud GET /api/registry/package  publishing.signed-packages
 http cloud GET /api/registry/preview/*  not a feature, asset: A published version's offline preview, its page and files served sandboxed under the preview's CID for a listing to embed; publishing.signed-packages is the feature.
 http cloud GET /api/registry/resolve  publishing.signed-packages
+http cloud GET /api/registry/skill/*  not a feature, asset: A published version's static skill Markdown files served under the bundle's CID for a listing's skill reader; publishing.signed-packages is the feature.
 http cloud GET /api/registry/source  publishing.app-directory
 http cloud GET /api/user/removal  profile.delete-account
 http cloud GET /api/viewer  organizations.switch-organization, profile.profile

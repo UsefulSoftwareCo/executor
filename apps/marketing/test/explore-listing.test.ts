@@ -4,15 +4,18 @@ import { Effect, Option, Schema } from "effect";
 import {
   buildInstallPrompt,
   ExploreListing,
+  exploreSkillFileUrl,
   exploreTier,
   exploreTiers,
   formatPublicationTitle,
+  isSkillsOnlyListing,
   publicAppsLocation,
   publisherCountLabel,
   publisherDisplay,
   publisherRouteSegment,
   rankExplorePublications,
   rankPublisherListings,
+  type ExploreSkill,
 } from "../src/contracts/explore-listing.ts";
 import declarations from "./explore-listing.verifies.ts";
 
@@ -26,6 +29,7 @@ const published = (input: {
   readonly description?: string;
   readonly publishedAt: string;
   readonly screenshots?: boolean;
+  readonly skills?: ReadonlyArray<ExploreSkill>;
 }) =>
   Schema.decodeUnknownSync(ExploreListing)({
     name: input.name,
@@ -44,6 +48,7 @@ const published = (input: {
           ],
         }
       : {}),
+    ...(input.skills === undefined ? {} : { skills: input.skills }),
   });
 
 const template = (entry: string, title: string, description = `${title} through its API.`) =>
@@ -263,6 +268,62 @@ tests(declarations, {
         expect(publisherCountLabel("executor.executor.community", 1845)).toBe(
           "1,845 catalog templates",
         );
+
+        const skillPack = published({
+          name: "@acme.executor.community/ops-skills",
+          title: "Ops Skills",
+          description: "Runbooks for on-call teams.",
+          publishedAt: "2026-06-01T00:00:00.000Z",
+          skills: [
+            {
+              name: "postmortem-writer",
+              description: "Draft blameless incident postmortems.",
+              files: ["SKILL.md", "templates/blameless.md"],
+              url: "https://api.executor.sh/api/registry/skill/did%3Aweb%3Atest/bafkreitest/postmortem-writer/",
+            },
+          ],
+        });
+        expect(isSkillsOnlyListing(skillPack)).toBe(true);
+        expect(
+          exploreSkillFileUrl(
+            skillPack.skills![0]!,
+            "templates/blameless.md",
+            "https://api.executor.sh",
+          ),
+        ).toBe(
+          "https://api.executor.sh/api/registry/skill/did%3Aweb%3Atest/bafkreitest/postmortem-writer/templates/blameless.md",
+        );
+        expect(
+          exploreSkillFileUrl(skillPack.skills![0]!, "index.ts", "https://api.executor.sh"),
+        ).toBeUndefined();
+        expect(
+          exploreSkillFileUrl(skillPack.skills![0]!, "SKILL.md", "https://other.example"),
+        ).toBeUndefined();
+        expect(
+          exploreSkillFileUrl(
+            {
+              ...skillPack.skills![0]!,
+              url: "https://api.executor.sh//evil.example/postmortem-writer/",
+            },
+            "SKILL.md",
+            "https://api.executor.sh",
+          ),
+        ).toBeUndefined();
+        expect(
+          exploreSkillFileUrl(
+            {
+              ...skillPack.skills![0]!,
+              url: "https://api.executor.sh/other/path/",
+            },
+            "SKILL.md",
+            "https://api.executor.sh",
+          ),
+        ).toBeUndefined();
+        expect(
+          rankExplorePublications([skillPack, ...listings], "postmortem").featured.map(
+            (item) => item.name,
+          ),
+        ).toEqual(["@acme.executor.community/ops-skills"]);
       }),
   ),
 });

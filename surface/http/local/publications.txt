@@ -33,6 +33,7 @@ POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.page: 
 POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.preview: boolean
 POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.readme: boolean
 POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.screenshots: Array<string>
+POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.skills?: Array<string> | null
 POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.title?: string (minLength 1, maxLength 120) | null
 POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.version?: string | null
 POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1: closed object

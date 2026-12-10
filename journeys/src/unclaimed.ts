@@ -265,6 +265,12 @@ export const unclaimedEntrypoints: ReadonlyArray<Unclaimed> = [
     ["GET /api/registry/preview/*"],
   ),
   ...unclaimed(
+    "http cloud",
+    "asset",
+    "A published version's static skill Markdown files served under the bundle's CID for a listing's skill reader; publishing.signed-packages is the feature.",
+    ["GET /api/registry/skill/*"],
+  ),
+  ...unclaimed(
     "http local",
     "asset",
     "A listing's icon as an image, which its public page's preview card draws; publishing.app-directory is the feature.",

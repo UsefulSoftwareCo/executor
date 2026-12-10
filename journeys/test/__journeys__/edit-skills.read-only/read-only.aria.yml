@@ -73,7 +73,7 @@
           - button "workflows.md"
         - group "app-publishing":
           - button "app-publishing Read-only" [expanded]
-          - text: 184 lines · ~2.2K tokens
+          - text: 193 lines · ~2.3K tokens
           - button "Instructions"
         - group "code-mode":
           - button "code-mode Read-only" [expanded]

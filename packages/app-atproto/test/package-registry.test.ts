@@ -18,7 +18,7 @@ import {
   SemVer,
   type VersionManifest,
 } from "../src/contracts/lexicons.ts";
-import { PackageRegistryError, previewPageUrl } from "../src/contracts/registry.ts";
+import { PackageRegistryError, previewPageUrl, skillBaseUrl } from "../src/contracts/registry.ts";
 import { packBundle, previewFormat, verifyBundle } from "../src/implementation/bundle.ts";
 import { makeMemoryRepository } from "../src/implementation/memory-repository.ts";
 import {
@@ -557,6 +557,9 @@ tests(declarations, {
           { path: "index.html", bytes: text(page) },
           { path: "preview.js", bytes: text(script) },
         ];
+        const skillDoc = `---\nname: deploy-checks # inline comment\ndescription: > # folded comment\n  Verify deploys\n  before shipping.\n---\n\n# Deploy checks\n\nRun smoke tests.\n`;
+        const unicodeSkillDoc = `---\nname: café-guide\ndescription: "Brew notes" # quoted comment\n---\n\n# Café guide\n`;
+        const checklistDoc = `# Checklist\n\n- Check health\n`;
         const published = yield* publishAs(home, {
           holder: owner("acme"),
           handle: "acme.home.example",
@@ -564,6 +567,23 @@ tests(declarations, {
           version: `4.${minor}.0`,
           body: "with a preview",
           preview,
+          extraFiles: [
+            { path: "skills/deploy-checks/SKILL.md", bytes: text(skillDoc) },
+            { path: "skills/deploy-checks/checklist.md", bytes: text(checklistDoc) },
+            { path: "skills/café-guide/SKILL.md", bytes: text(unicodeSkillDoc) },
+            {
+              path: "skills/mismatched/SKILL.md",
+              bytes: text("---\nname: other\ndescription: Ignored.\n---\n"),
+            },
+            {
+              path: "skills/empty-desc/SKILL.md",
+              bytes: text("---\nname: empty-desc\ndescription:   \n---\n"),
+            },
+            {
+              path: "skills/dup-key/SKILL.md",
+              bytes: text("---\nname: dup-key\nname: dup-key\ndescription: Bad.\n---\n"),
+            },
+          ],
         });
         const packed = yield* packBundle(preview, previewFormat);
         expect(published.preview).toMatchObject({
@@ -576,8 +596,37 @@ tests(declarations, {
           published.did,
           packed.cid.toString(),
         );
+        const versionRkey = `${label}:4.${minor}.0`;
+        const expectedSkillUrl = skillBaseUrl(
+          "https://home.example",
+          published.did,
+          versionRkey,
+          "deploy-checks",
+        );
+        const expectedUnicodeSkillUrl = skillBaseUrl(
+          "https://home.example",
+          published.did,
+          versionRkey,
+          "café-guide",
+        );
         expect(published.previewUrl).toBe(pageUrl);
-        expect((yield* home.explore()).map((listing) => listing.previewUrl)).toEqual([pageUrl]);
+        expect(published.skills).toEqual([
+          {
+            name: "café-guide",
+            description: "Brew notes",
+            files: ["SKILL.md"],
+            url: expectedUnicodeSkillUrl,
+          },
+          {
+            name: "deploy-checks",
+            description: "Verify deploys before shipping.",
+            files: ["SKILL.md", "checklist.md"],
+            url: expectedSkillUrl,
+          },
+        ]);
+        const explored = yield* home.explore();
+        expect(explored.map((listing) => listing.previewUrl)).toEqual([pageUrl]);
+        expect(explored[0]?.skills).toEqual(published.skills);
         const { handler, dispose } = HttpRouter.toWebHandler(
           packageRegistryRoutes.pipe(
             HttpRouter.provideRequest(Layer.succeed(PackageRegistryHost, Effect.succeed(home))),
@@ -636,6 +685,25 @@ tests(declarations, {
         expect(
           (yield* fetched(pageUrl.replace(packed.cid.toString(), published.bundle.cid))).status,
         ).toBe(404);
+        const servedSkill = yield* fetched(`${expectedSkillUrl}SKILL.md`);
+        expect(servedSkill).toMatchObject({
+          status: 200,
+          type: "text/markdown; charset=utf-8",
+          csp: "default-src 'none'; sandbox",
+          nosniff: "nosniff",
+          cache: "public, max-age=0, must-revalidate",
+          etag: `W/"${published.cid}"`,
+          body: skillDoc,
+        });
+        expect((yield* fetched(`${expectedSkillUrl}checklist.md`)).body).toBe(checklistDoc);
+        expect((yield* fetched(`${expectedUnicodeSkillUrl}SKILL.md`)).body).toBe(unicodeSkillDoc);
+        expect(
+          (yield* fetched(`${expectedSkillUrl}SKILL.md`, {
+            "if-none-match": `W/"${published.cid}"`,
+          })).status,
+        ).toBe(304);
+        expect((yield* fetched(`${expectedSkillUrl}../index.ts`)).status).toBe(404);
+        expect((yield* fetched(`${expectedSkillUrl}missing.md`)).status).toBe(404);
 
         const away = yield* registryFor({
           origin: "https://away.example",
@@ -667,6 +735,13 @@ tests(declarations, {
           ),
         );
         expect(pinnedYanked.previewUrl).toBeUndefined();
+        expect(pinnedYanked.skills).toBeUndefined();
+        expect((yield* fetched(`${expectedSkillUrl}SKILL.md`)).status).toBe(404);
+        expect(
+          (yield* fetched(`${expectedSkillUrl}SKILL.md`, {
+            "if-none-match": `W/"${published.cid}"`,
+          })).status,
+        ).toBe(404);
 
         const privatePreview = [{ path: "index.html", bytes: text(`${page}<!-- private -->`) }];
         const hidden = yield* publishAs(home, {
@@ -676,13 +751,20 @@ tests(declarations, {
           version: "1.0.0",
           body: "private with a preview",
           preview: privatePreview,
+          extraFiles: [{ path: "skills/deploy-checks/SKILL.md", bytes: text(skillDoc) }],
           visibility: "private",
         });
         expect(hidden.previewUrl).toBeUndefined();
+        expect(hidden.skills).toBeUndefined();
         const privateCid = (yield* packBundle(privatePreview, previewFormat)).cid.toString();
         expect(hidden.preview?.cid).toBe(privateCid);
         expect(
           (yield* fetched(previewPageUrl("https://home.example", hidden.did, privateCid))).status,
+        ).toBe(404);
+        expect(
+          (yield* fetched(
+            `${skillBaseUrl("https://home.example", hidden.did, `${label}-private:1.0.0`, "deploy-checks")}SKILL.md`,
+          )).status,
         ).toBe(404);
       }).pipe(Effect.scoped),
     { runs: 3 },
