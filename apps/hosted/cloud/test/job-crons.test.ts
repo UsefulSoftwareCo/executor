@@ -10,7 +10,6 @@ const jobs = Object.keys(jobCrons) as [Job, ...Array<Job>];
 const wholeDatabase: ReadonlyArray<Job> = [
   "organization-removal",
   "provisioning",
-  "data-steps",
   "site-assets",
   "welcome-emails",
   "workflow-reconcile",

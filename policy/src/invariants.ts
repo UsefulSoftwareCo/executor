@@ -959,10 +959,17 @@ export const invariants = {
   },
   "cloud-background-jobs-run-once": {
     file: "apps/hosted/cloud/test/job-crons.test.ts",
-    rule: "Api's crons schedule every Cloud background job, each on exactly one cron. When the Apps V2 twin (ApiApps) is deployed beside Api against the same database, the twin's crons schedule only the jobs whose work is its own (waking its own schedule coordinator, and repository recovery with its sweep of overdue account events); every job that works on the whole database (organization removal, provisioning, data steps, site assets, welcome emails, workflow reconciliation, app domain heartbeat, tool call log pruning, billing reconciliation, agent grant expiry) is scheduled by Api alone, so it runs once per tick.",
+    rule: "Api's crons schedule every Cloud background job, each on exactly one cron. When the Apps V2 twin (ApiApps) is deployed beside Api against the same database, the twin's crons schedule only the jobs whose work is its own (waking its own schedule coordinator, repository recovery with its sweep of overdue account events, and data steps, since only the twin holds the apps host plane the apps host contract rebuild needs, while the shared data step journal leases each step to one worker at a time); every other job that works on the whole database (organization removal, provisioning, site assets, welcome emails, workflow reconciliation, app domain heartbeat, tool call log pruning, billing reconciliation, agent grant expiry) is scheduled by Api alone, so it runs once per tick.",
     whyNoSurface:
       "Crons fire only on a deployed Cloud with the twin, which lab never starts: lab runs one Api with no twin and triggers jobs by hand, so no journey can see a job run twice.",
     imports: ["../src/contracts/job-crons.ts"],
+  },
+  "cloud-data-steps-apply-through-on-each-worker": {
+    file: "apps/hosted/cloud/test/data-steps-through.test.ts",
+    rule: "When CLOUD_DATA_STEPS_APPLY_THROUGH names a data step, Api and the Apps V2 twin each apply every data step they list numbered up to it and report the rest; a named step that production applied and then removed, or the apps host contract rebuild on Api, which has no apps host plane and so does not list it, stands for the listed steps numbered before it, so neither worker falls back to reporting every step. A name that matches no data step applies none.",
+    whyNoSurface:
+      "Data steps run only from the deployed Cloud's per-minute cron against its production journal, with CLOUD_DATA_STEPS set to apply; lab runs one Api with no twin and no apply-through setting, so no journey can see which steps a worker applies.",
+    imports: ["../src/contracts/data-steps-through.ts"],
   },
   "desktop-sign-in-endpoints-on-the-auth-origin": {
     file: "apps/local/desktop/test/sign-in-endpoints.test.ts",

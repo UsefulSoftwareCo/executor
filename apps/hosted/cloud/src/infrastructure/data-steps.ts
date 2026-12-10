@@ -18,6 +18,7 @@ import {
 import { Clock, Config, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { cloudBlobs } from "./blobs.ts";
+import { appliedThrough } from "../contracts/data-steps-through.ts";
 import { jobUnitCounts } from "../contracts/job-outcome.ts";
 
 const tickBudgetMs = 20_000;
@@ -31,18 +32,6 @@ const appsHostContractRebuildPace = 2;
 const appsHostContractRebuildPasses = 24;
 
 const reviewedThrough = "2_app_framework_pin_catch_up";
-
-const removedAfterProductionApplied = new Set([
-  "14_public_listing_icons",
-  "15_migrate_public_listings_to_atproto",
-]);
-
-const stepNumber = (name: string) => Number.parseInt(name, 10);
-
-const appliedThrough = (steps: ReadonlyArray<{ readonly name: string }>, named: string) =>
-  removedAfterProductionApplied.has(named)
-    ? steps.findLastIndex((step) => stepNumber(step.name) < stepNumber(named))
-    : steps.findIndex((step) => step.name === named);
 
 const tickOutcome = (...runs: ReadonlyArray<DataStepRun>) =>
   jobUnitCounts(
@@ -152,7 +141,7 @@ export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
           deadline,
         }).pipe(Effect.provideService(SqlClient.SqlClient, sql));
       if (mode === "report") return tickOutcome(yield* run(steps, "report"));
-      const through = appliedThrough(steps, applyThrough);
+      const through = appliedThrough(steps, applyThrough, plane !== undefined);
       if (through < 0) {
         yield* Effect.logError("CLOUD_DATA_STEPS_APPLY_THROUGH names no data step", applyThrough);
         return tickOutcome(yield* run(steps, "report"));
