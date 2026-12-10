@@ -3,7 +3,6 @@ import type { DataStepJournal } from "../contracts/data-steps.ts";
 import { runDataSteps } from "./data-steps.ts";
 import { frameworkPinCatchUpRelease, frameworkPinRelease } from "../contracts/framework-pin.ts";
 import { frameworkPinStep, type FrameworkPinHost } from "./framework-pin.ts";
-import { buildFrameworkOnceStep, type BuildFrameworkHost } from "./build-framework-once.ts";
 import {
   idleAgentGrantsStep,
   idleAgentGrantsStepName,
@@ -55,7 +54,6 @@ import type { SqlClient } from "effect/sql";
 import type { DataStep } from "../contracts/data-steps.ts";
 
 export type DataStepHost = FrameworkPinHost &
-  BuildFrameworkHost &
   AgentGrantHost &
   ExecutorAppRedeployHost &
   StoredOAuthClientsHost &
@@ -92,7 +90,6 @@ const listedSteps: ReadonlyArray<ListedStep> = [
     name: "2_app_framework_pin_catch_up",
     step: (host, name) => frameworkPinStep(host, name, frameworkPinCatchUpRelease),
   },
-  { name: "3_build_framework_once", step: buildFrameworkOnceStep },
   { name: idleAgentGrantsStepName, step: idleAgentGrantsStep },
   { name: executorAppRedeployStepName, step: executorAppRedeployStep },
   { name: storedOAuthClientsStepName, step: storedOAuthClientsStep },
