@@ -906,6 +906,9 @@ const isoDay = (at: number | null) =>
 const APP_WAKE = "app-wake";
 const OWNER = "owner";
 const RECHECK = "recheck";
+// external: Cloudflare and workerd restart an app host object after a few quiet seconds, well inside the idle hold, and the new object holds no copy, so whether the copy was last seen idle is kept in storage.
+const IDLE_COPY = "idle-copy";
+type IdleCopy = "held" | "gone" | "evicted";
 const LAST_ISOLATE = "last-isolate:";
 const EVENTS_RETRY = "events-retry";
 const EVENTS_FAILURES = "events-handoff-failures";
@@ -1845,6 +1848,10 @@ export class AppHost extends DurableObject<Environment> {
 
   #stop(reason: string, cause: CopyStopCause) {
     if (this.#loaded === undefined && this.#facetBuild === undefined) return;
+    if (cause === "AfterIdle") this.ctx.storage.kv.put<IdleCopy>(IDLE_COPY, "gone");
+    else if (cause === "AfterLoadedAppsLimit")
+      this.ctx.storage.kv.put<IdleCopy>(IDLE_COPY, "evicted");
+    else this.#notIdle();
     this.#stoppedFor = cause;
     this.#stoppedBecause = reason;
     for (const call of this.#calls) call.cutOff = true;
@@ -2136,20 +2143,25 @@ export class AppHost extends DurableObject<Environment> {
     if (this.#loaded !== build) this.#stop("The app was deployed again", "AfterDeploy");
     const fresh = this.#loaded !== build;
     this.#loaded = build;
-    if (fresh || purpose === "work") this.#lastActive = Date.now();
     if (fresh) {
       const loadedIn = this.ctx.storage.kv.get<string>(LOADED_IN);
+      const idle = this.ctx.storage.kv.get<IdleCopy>(IDLE_COPY);
       this.#copyReason =
         this.#stoppedFor ??
-        (this.ctx.storage.kv.get<boolean>(COPY_PROCESS_ENDED) === true
-          ? "AfterRestart"
-          : loadedIn === processId()
-            ? "ReasonUnknown"
-            : "FirstStart");
+        (idle === "gone"
+          ? "AfterIdle"
+          : idle === "evicted"
+            ? "AfterLoadedAppsLimit"
+            : this.ctx.storage.kv.get<boolean>(COPY_PROCESS_ENDED) === true
+              ? "AfterRestart"
+              : loadedIn === processId()
+                ? "ReasonUnknown"
+                : "FirstStart");
       this.#stoppedFor = undefined;
       this.ctx.storage.kv.delete(COPY_PROCESS_ENDED);
       this.ctx.storage.kv.put(LOADED_IN, processId());
     }
+    if (fresh || purpose === "work") this.#used();
     this.#residency(app, fresh);
     return this.#facet(app, build);
   }
@@ -2609,14 +2621,48 @@ export class AppHost extends DurableObject<Environment> {
     this.#rearmInBackground();
   }
 
+  #used() {
+    this.#lastActive = Date.now();
+    if (this.#loaded !== undefined) this.#notIdle();
+  }
+
+  #notIdle() {
+    if (this.ctx.storage.kv.get(IDLE_COPY) !== undefined) this.ctx.storage.kv.delete(IDLE_COPY);
+  }
+
+  #idleCopyGone(app: string, build: string) {
+    this.ctx.storage.kv.put<IdleCopy>(IDLE_COPY, "gone");
+    this.ctx.storage.kv.delete(LOADED_IN);
+    loadedApps.delete(app);
+    this.#invocation({
+      id: crypto.randomUUID(),
+      kind: "internal",
+      name: "let go",
+      via: "host",
+      callerUser: null,
+      callerOrg: null,
+      reference: null,
+      traceId: null,
+      version: build,
+      startedAt: Date.now(),
+      durationMs: 0,
+      outcome: "ok",
+      statusCode: null,
+      errorTag: "Idle",
+      errorMessage:
+        "Gone while idle: the platform restarted this app host object, and the idle copy it held went with it. It starts again on its next call or at its next wake.",
+      bytesOut: null,
+    });
+  }
+
   #opened() {
     this.#open += 1;
-    this.#lastActive = Date.now();
+    this.#used();
   }
 
   #closed() {
     this.#open -= 1;
-    this.#lastActive = Date.now();
+    this.#used();
     if (this.#open > 0) return;
     this.#drained?.();
     this.#recheckSoon();
@@ -3421,14 +3467,19 @@ export class AppHost extends DurableObject<Environment> {
     const wakeDue = wakeAt !== null && wakeAt <= Date.now() + 5;
     const outboxAt = this.ctx.storage.kv.get<number>(EVENTS_RETRY);
     const outboxDue = outboxAt !== undefined && outboxAt <= Date.now() + 5;
+    const idle = this.ctx.storage.kv.get<IdleCopy>(IDLE_COPY);
     if (
       fresh &&
-      this.#stoppedFor === "AfterIdle" &&
+      idle !== undefined &&
+      this.#open === 0 &&
       !wakeDue &&
       !eventsDue &&
       !outboxDue &&
       this.ctx.storage.kv.get(EVENTS_HELD) === undefined
     ) {
+      if (idle === "held") this.#idleCopyGone(active.app, active.build);
+      this.ctx.storage.kv.delete(STATUS_FAILURES);
+      this.ctx.storage.kv.delete(STATUS_RETRY_AT);
       await this.#rearm();
       return;
     }
@@ -3461,6 +3512,7 @@ export class AppHost extends DurableObject<Environment> {
       let settled: Settled = await this.#held(admitted, active.build, () =>
         this.#settleKeeping(app, active.build),
       );
+      this.#notIdle();
       const started = startOf(admitted.fresh, this.#lastStartMs);
       this.ctx.storage.kv.delete(STATUS_FAILURES);
       this.ctx.storage.kv.delete(STATUS_RETRY_AT);
@@ -3534,6 +3586,7 @@ export class AppHost extends DurableObject<Environment> {
           this.#lastActive + (this.env.IDLE_HOLD_MS ?? defaultHostLimits.idleHoldMs);
         if (quietUntil > Date.now()) {
           this.ctx.storage.kv.put(RECHECK, quietUntil);
+          this.ctx.storage.kv.put<IdleCopy>(IDLE_COPY, "held");
           await this.#rearm();
           return;
         }
@@ -3888,7 +3941,7 @@ export class AppHost extends DurableObject<Environment> {
         via === "alarm" && (this.env.WAKE_LATE_FOR_TEST ?? 0) > 0,
       );
       if (via === "deploy" && this.#loaded === build) this.#started = build;
-      this.#lastActive = Date.now();
+      this.#used();
       const ahead = this.#databaseAhead();
       this.#invocation({
         ...row,

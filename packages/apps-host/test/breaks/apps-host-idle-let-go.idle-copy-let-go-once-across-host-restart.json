@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If only the object's memory said the copy was idle, the object the platform restarts during the hold would start a copy at the hold's end just to look at it and hold that one too, so an idle app would start again every hold and never be let go."
+}

@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+index 11af658d92..278a6a97c2 100644
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -3495,7 +3495,6 @@ export class AppHost extends DurableObject<Environment> {
+       fresh &&
+       idle !== undefined &&
+       this.#open === 0 &&
+-      !wakeDue &&
+       !eventsDue &&
+       !outboxDue &&
+       this.ctx.storage.kv.get(EVENTS_HELD) === undefined
