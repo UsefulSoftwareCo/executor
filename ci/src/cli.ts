@@ -34,9 +34,6 @@ export const tools = {
   "scoreboard-file": {
     summary: "File this run's own record with the scoreboard's store. Needs no installed package.",
   },
-  "scoreboard-import": {
-    summary: "One-off: import runs measured before the scoreboard existed.",
-  },
 } as const satisfies Readonly<Record<string, Tool>>;
 
 export type ToolName = keyof typeof tools;
