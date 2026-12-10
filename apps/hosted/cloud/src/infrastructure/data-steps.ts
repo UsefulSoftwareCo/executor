@@ -1,6 +1,9 @@
 import { AppManagementHost } from "@executor-js/app-management";
+import { appsHostPlane } from "@executor-js/apps-host/portable";
 import {
+  appsHostContractRebuildStepName,
   catalogCopyRebuildScope,
+  catalogCopyRebuildStepName,
   hostDataSteps,
   runDataSteps,
   type AgentGrantExpiry,
@@ -23,13 +26,47 @@ const catalogCopyRebuildPace = 2;
 
 const catalogCopyRebuildPasses = 24;
 
+const appsHostContractRebuildPace = 2;
+
+const appsHostContractRebuildPasses = 24;
+
 const reviewedThrough = "2_app_framework_pin_catch_up";
+
+const removedAfterProductionApplied = new Set([
+  "14_public_listing_icons",
+  "15_migrate_public_listings_to_atproto",
+]);
+
+const stepNumber = (name: string) => Number.parseInt(name, 10);
+
+const appliedThrough = (steps: ReadonlyArray<{ readonly name: string }>, named: string) =>
+  removedAfterProductionApplied.has(named)
+    ? steps.findLastIndex((step) => stepNumber(step.name) < stepNumber(named))
+    : steps.findIndex((step) => step.name === named);
 
 const tickOutcome = (...runs: ReadonlyArray<DataStepRun>) =>
   jobUnitCounts(
     runs.reduce((total, run) => total + run.attempted, 0),
     runs.reduce((total, run) => total + run.failed, 0),
     "DataStepItemFailed",
+  );
+
+const scopeFrom = (config: Config.Config<string>, name: string) =>
+  Effect.gen(function* () {
+    const text = yield* config.pipe(Config.withDefault(""));
+    return yield* catalogCopyRebuildScope(text).pipe(
+      Effect.catchTag("CatalogCopyRebuildScopeInvalid", (error) =>
+        Effect.logError(`${name} cannot be read`, error.token).pipe(
+          Effect.andThen(catalogCopyRebuildScope("")),
+        ),
+      ),
+    );
+  });
+
+const paceFrom = (config: Config.Config<string>, fallback: number) =>
+  config.pipe(
+    Config.withDefault(""),
+    Config.map((text) => (/^\d+$/u.test(text) ? Number(text) : fallback)),
   );
 
 export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
@@ -44,38 +81,67 @@ export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
       Config.withDefault(""),
     );
     const applyThrough = named === "" ? reviewedThrough : named;
-    const scopeText = yield* Config.String("CLOUD_CATALOG_COPY_REBUILD_SCOPE").pipe(
-      Config.withDefault(""),
+    const scope = yield* scopeFrom(
+      Config.String("CLOUD_CATALOG_COPY_REBUILD_SCOPE"),
+      "CLOUD_CATALOG_COPY_REBUILD_SCOPE",
     );
-    const scope = yield* catalogCopyRebuildScope(scopeText).pipe(
-      Effect.catchTag("CatalogCopyRebuildScopeInvalid", (error) =>
-        Effect.logError("CLOUD_CATALOG_COPY_REBUILD_SCOPE cannot be read", error.token).pipe(
-          Effect.andThen(catalogCopyRebuildScope("")),
-        ),
-      ),
+    const pace = yield* paceFrom(
+      Config.String("CLOUD_CATALOG_COPY_REBUILD_PACE"),
+      catalogCopyRebuildPace,
     );
-    const paceText = yield* Config.String("CLOUD_CATALOG_COPY_REBUILD_PACE").pipe(
-      Config.withDefault(""),
+    const contractScope = yield* scopeFrom(
+      Config.String("CLOUD_APPS_HOST_CONTRACT_REBUILD_SCOPE"),
+      "CLOUD_APPS_HOST_CONTRACT_REBUILD_SCOPE",
     );
-    const pace = /^\d+$/u.test(paceText) ? Number(paceText) : catalogCopyRebuildPace;
+    const contractPace = yield* paceFrom(
+      Config.String("CLOUD_APPS_HOST_CONTRACT_REBUILD_PACE"),
+      appsHostContractRebuildPace,
+    );
     const blobs = yield* cloudBlobs;
     return Effect.gen(function* () {
       const wake = yield* ScheduleWakeup;
       const { executor } = yield* Effect.flatten(AppManagementHost);
       const sql = yield* Effect.flatten(GroupDatabase);
       const deadline = (yield* Clock.currentTimeMillis) + tickBudgetMs;
+      const catalogRebuildActive =
+        mode === "report" ||
+        applyThrough === catalogCopyRebuildStepName ||
+        scope.all ||
+        scope.owners.size > 0 ||
+        scope.apps.size > 0;
+      const contractRebuildActive =
+        mode === "report" ||
+        applyThrough === appsHostContractRebuildStepName ||
+        contractScope.all ||
+        contractScope.owners.size > 0 ||
+        contractScope.apps.size > 0;
+      const plane = contractRebuildActive ? appsHostPlane(executor) : undefined;
       const steps = hostDataSteps({
         executor,
         blobs,
         agentGrants,
         executorAppRedeployed: executorDefaultRedeployed(wake),
         appCopies: hostedAppCopies(executor),
-        catalogCopyRebuild: {
-          rebuilt: () => wake,
-          scope,
-          pace,
-          passes: catalogCopyRebuildPasses,
-        },
+        ...(catalogRebuildActive
+          ? {
+              catalogCopyRebuild: {
+                rebuilt: () => wake,
+                scope,
+                pace,
+                passes: catalogCopyRebuildPasses,
+              },
+            }
+          : {}),
+        ...(plane === undefined
+          ? {}
+          : {
+              appsHostContractRebuild: {
+                plane,
+                scope: contractScope,
+                pace: contractPace,
+                passes: appsHostContractRebuildPasses,
+              },
+            }),
       });
       const run = (selected: typeof steps, selectedMode: typeof mode) =>
         runDataSteps(selected, {
@@ -86,7 +152,7 @@ export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
           deadline,
         }).pipe(Effect.provideService(SqlClient.SqlClient, sql));
       if (mode === "report") return tickOutcome(yield* run(steps, "report"));
-      const through = steps.findIndex((step) => step.name === applyThrough);
+      const through = appliedThrough(steps, applyThrough);
       if (through < 0) {
         yield* Effect.logError("CLOUD_DATA_STEPS_APPLY_THROUGH names no data step", applyThrough);
         return tickOutcome(yield* run(steps, "report"));
@@ -102,6 +168,8 @@ export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
           "data_step.apply_through": applyThrough,
           "data_step.catalog_rebuild_run": scope.run,
           "data_step.catalog_rebuild_pace": pace,
+          "data_step.contract_rebuild_run": contractScope.run,
+          "data_step.contract_rebuild_pace": contractPace,
         },
       }),
     );

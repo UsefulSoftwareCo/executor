@@ -2,11 +2,7 @@ import { useAtomRefresh, useAtomSet, useAtomValue, useAtomMount } from "@effect/
 import { sessionAtom } from "@executor-js/hosted-web/contracts/auth";
 import { OrganizationEntry } from "@executor-js/hosted-web/organization";
 import { SetupActions, SetupLede, SetupPage, SetupTitle } from "@executor-js/hosted-web/setup-page";
-import {
-  SetupRedirect,
-  SetupSequenceProvider,
-  useSetupSequence,
-} from "@executor-js/hosted-web/setup-sequence";
+import { SetupRedirect, useSetupSequence } from "@executor-js/hosted-web/setup-sequence";
 import { useOrganizationRoute } from "@executor-js/hosted-web/organization";
 import { organizationsAtom } from "@executor-js/hosted-web/contracts/organization";
 import { HostedEntry, HostedEntryLoading } from "@executor-js/hosted-web/entry";
@@ -313,7 +309,7 @@ export function CloudSetupSequence({ children }: { readonly children: ReactNode 
         </div>
       </SetupPage>
     ))
-    .onSuccess((value) => <SetupSequenceProvider value={value}>{children}</SetupSequenceProvider>)
+    .onSuccess(() => children)
     .exhaustive();
 }
 

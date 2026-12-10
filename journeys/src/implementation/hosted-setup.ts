@@ -7,8 +7,8 @@ import * as NodeServices from "@effect/platform-node/NodeServices";
 import {
   buildSelfHostImage,
   cloudTemplateName,
-  holdStarvation,
   createCloudTemplate,
+  evidenceSubdirectory,
   packForRegistry,
   startCloud,
   type PackedForRegistry,
@@ -85,11 +85,7 @@ const mailControl = (next: (to: string, after: number) => Promise<unknown>) =>
 export default async function setup(project: TestProject) {
   const needs = wanted();
   const product = process.env.JOURNEY_PRODUCT ?? process.cwd();
-  const logs = join(
-    process.env.JOURNEY_EVIDENCE_DIR ?? product,
-    process.env.JOURNEY_SIDE ?? "after",
-    "hosted",
-  );
+  const logs = join(process.env.JOURNEY_EVIDENCE_DIR ?? product, evidenceSubdirectory, "hosted");
   rmSync(join(logs, "cli-sign-in-cloud.txt"), { force: true });
   const deathsFile = join(logs, workerDeathsFile);
   rmSync(deathsFile, { force: true });
@@ -201,7 +197,6 @@ export default async function setup(project: TestProject) {
     process.stdout.write(
       `journeys: hosted products ready in ${Math.round((Date.now() - started) / 1000)} s.\n`,
     );
-    await run(holdStarvation, scope);
   }
   project.provide("journeyHosted", provided);
   return async () => {

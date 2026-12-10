@@ -155,6 +155,22 @@ tests(declarations, {
         { name },
       );
       expect(view.body.versions.map((entry) => entry.version)).toEqual(["1.0.0"]);
+      const explored = yield* getJson(
+        host,
+        Schema.Array(
+          Schema.Struct({
+            name: Schema.String,
+            version: Schema.String,
+            did: Schema.String,
+          }),
+        ),
+        "/api/registry/explore",
+        { name },
+      );
+      expect(explored.status).toBe(200);
+      expect(explored.body).toEqual([
+        expect.objectContaining({ name, version: "1.0.0", did: published.did }),
+      ]);
 
       const handle = name.slice(1, name.indexOf("/"));
       const label = name.slice(name.indexOf("/") + 1);

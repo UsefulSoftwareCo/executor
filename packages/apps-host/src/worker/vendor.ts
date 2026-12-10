@@ -2,7 +2,7 @@ import * as esbuild from "esbuild-wasm/lib/browser.js";
 import esbuildWasm from "esbuild-wasm/esbuild.wasm";
 import type { InMemoryFileSystem } from "@cloudflare/worker-bundler";
 
-export const VENDORED = ["effect", "@effect/sql-sqlite-do"] as const;
+export const VENDORED = ["effect"] as const;
 
 export const vendoredPackage = (
   specifier: string,

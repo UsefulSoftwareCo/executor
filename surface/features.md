@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 75
-- behaviors: 379
+- behaviors: 380
 - features on `local-web`: 36
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -1468,7 +1468,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cloud-web` 2 http: `GET /.well-known/oauth-protected-resource/:selector/mcp/toolkits/:toolkit`
 - reach `cloud-web` 2 http: `GET /api/oauth/client-id-metadata.json`
 - reach `cloud-web` 2 http: `GET /api/oauth/client-id-metadata/*`
-- reach `cloud-web` 2 http: `GET /api/v1-handoff`
 - reach `cloud-web` 2 http: `GET /sign-up`
 - reach `cloud-web` 2 http: `GET /signup`
 - behavior `v1-url-connects` works: Signing in from a v1 URL connects the client to the organization that URL names.
@@ -2027,7 +2026,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cloud-web` 1: After creating a team › Setup
 - reach `cloud-web` 1 web-route: `/org/$organizationSlug/setup`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/setup`
-- reach `cloud-web` 1 http: `GET /api/organizations/:organization/setup/gate`
 - reach `cloud-web` 2: Setup › Connect your assistant › Add the MCP server › Send your first prompt
 - reach `cloud-web` 2 web-route: `/org/$organizationSlug/setup/assistant`
 - reach `cloud-web` 2 http: `GET /api/organizations/:organization/mcp-connections`
@@ -2199,25 +2197,26 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## publishing.app-directory
 
 - title: App directory
-- summary: Browse and search published apps on the public website, and read each one's published source.
+- summary: Browse and search published apps on the public website and view each app's overview.
 - surfaces: `marketing`
-- reach `marketing` 1: Website › Apps › Search apps… › A published app at /apps/scope/name › Published source
-- reach `marketing` 1 web-route: `/apps`
-- reach `marketing` 1 web-route: `/apps/detail`
+- reach `marketing` 1: Website › Explore › Search apps… › A published app at /explore/scope/name › About this app
+- reach `marketing` 1 web-route: `/explore`
+- reach `marketing` 1 web-route: `/explore/detail`
 - reach `marketing` 1 http: `GET /api/registry/apps`
+- reach `marketing` 1 http: `GET /api/registry/catalog-readme`
 - reach `marketing` 1 http: `GET /api/registry/file`
 - reach `marketing` 1 http: `GET /api/registry/source`
 - behavior `browse` works: The directory lists published apps, and Search apps narrows them.
 - behavior `browse` proof: A newly published app appears in the list.
-- behavior `read-source` works: A published app's page lists its source files and shows a chosen file.
-- behavior `read-source` proof: The files match the published commit.
-- behavior `copy-link` works: Copy link copies the address of a published app's page.
-- behavior `copy-link` proof: Opening the copied address shows the same app.
-- behavior `canonical-url` works: Short bare-scope, @-prefixed, mixed-case, and trailing-slash app URLs permanently redirect to the canonical listing address with query parameters preserved, and missing listings advertise the requested address instead of /apps/detail.
+- behavior `catalog-templates` works: Explore also lists every template in Executor's app catalog under @executor, after Executor's own and community apps unless a search names it, each with its catalog icon, its README and an install prompt naming its catalog entry; a template published as a real app is listed once, as that app.
+- behavior `catalog-templates` proof: A catalog template's page shows the README from its catalog source, and its install prompt names apps.install with its entry.
+- behavior `read-source` works: A published app's page shows its overview and README without showing source code.
+- behavior `read-source` proof: The overview matches the published commit.
+- behavior `canonical-url` works: Short bare-scope, @-prefixed, mixed-case, trailing-slash, and legacy /apps URLs permanently redirect to the canonical /explore listing address with query parameters preserved, and missing listings advertise the requested address instead of /explore/detail.
 - behavior `canonical-url` proof: GET and HEAD requests redirect non-canonical URLs with 308 to the canonical listing path.
 - behavior `preview-card` works: Published app pages carry per-app Open Graph and Twitter card metadata and serve a 2400x1260 PNG preview card at both canonical and short or @-prefixed og.png paths.
 - behavior `preview-card` proof: Canonical page metadata names the app and links to its versioned og.png card.
-- behavior `unpublished-app` refuses: The page of an unpublished or unknown app says App not found and links back to Apps.
+- behavior `unpublished-app` refuses: The page of an unpublished or unknown app says App not found and links back to Explore.
 - behavior `unpublished-app` proof: No source files are shown.
 
 ## publishing.install-published
@@ -2296,6 +2295,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `only-admins-publish` refuses: Members who are not owners or admins are told that only organization owners and admins can publish apps.
 - behavior `only-admins-publish` proof: The Publish button is disabled for them.
 - behavior `only-admins-publish` only on: `cloud-web`, `self-host-web`
+- behavior `listing-icon` works: A listing shows the icon its app's code declares, also when the published commit only renamed, described or titled the app and was never deployed, as after Rename and continue.
+- behavior `listing-icon` proof: The registry serves that icon for the published commit, and its preview card draws it.
+- behavior `listing-icon` only on: `cloud-web`
 - behavior `unpublish` works: executor apps unpublish removes a listing; installed copies keep working.
 - behavior `unpublish` proof: The listing is gone from the directory, and an app installed from it still runs.
 - behavior `unpublish` only on: `cli`
@@ -2334,6 +2336,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cloud-api` 2: Read the public registry, or point an ATProto client at it
 - reach `cloud-api` 2 http: `GET /.well-known/atproto-did`
 - reach `cloud-api` 2 http: `GET /.well-known/did.json`
+- reach `cloud-api` 2 http: `GET /api/registry/explore`
 - reach `cloud-api` 2 http: `GET /api/registry/package`
 - reach `cloud-api` 2 http: `GET /api/registry/resolve`
 - reach `cloud-api` 2 http: `GET /publishers/:id/did.json`

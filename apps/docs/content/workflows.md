@@ -151,5 +151,5 @@ In **Workflows**, select **processItem**, enter `{"item":"sample"}`, and click *
 
 - [Schedules](/docs/schedules)
 - [Webhooks](/docs/webhooks)
-- [Author an app](/docs/author-an-app)
+- [Build an app](/docs/build)
 - [Apps and versions](/docs/concepts/apps-and-versions)

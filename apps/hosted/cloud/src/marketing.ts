@@ -5,14 +5,7 @@ import { requestTiming } from "@executor-js/telemetry/http";
 import { siteFiles, sitePages, matchesSitePattern } from "./contracts/site-paths.ts";
 import { staticDocument } from "./implementation/homepage.ts";
 import { withListingMeta, withListingUrl } from "./implementation/listing-page.ts";
-import {
-  isListingPagePath,
-  listingFallbackUrl,
-  listingRedirectResponse,
-  listingRoute,
-  makeWarmCardTracker,
-  planListingPage,
-} from "./implementation/public-listing.ts";
+import { dispatchMarketingListing, makeWarmCardTracker } from "./implementation/public-listing.ts";
 import { Api } from "./infrastructure/api-worker.ts";
 import { AppCards } from "./infrastructure/app-cards-worker.ts";
 import { Marketing } from "./infrastructure/marketing-worker.ts";
@@ -33,9 +26,6 @@ const Binding = Schema.declare(
     "fetch" in value &&
     typeof value.fetch === "function",
 );
-
-const isHtmlResponse = (response: HttpServerResponse.HttpServerResponse) =>
-  (response.headers["content-type"] ?? "").toLowerCase().includes("text/html");
 
 export default Marketing.make(
   Effect.gen(function* () {
@@ -78,63 +68,37 @@ export default Marketing.make(
         const path = url.pathname;
         const read = request.method === "GET" || request.method === "HEAD";
         if (read && path === "/") return yield* staticDocument("/index.html").pipe(requestTiming);
-        const listing = read ? listingRoute(path) : Option.none();
-        if (Option.isSome(listing) && listing.value.card) {
-          const cards = yield* Schema.decodeUnknownEffect(Binding)(
-            environment[AppCards.LogicalId],
-          ).pipe(Effect.orDie);
-          const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie);
-          return HttpServerResponse.fromWeb(yield* Effect.promise(() => cards.fetch(web)));
-        }
-        if (Option.isSome(listing)) {
-          const { EXECUTOR_API_ORIGIN: origin } = yield* Schema.decodeUnknownEffect(Environment)(
-            environment,
-          ).pipe(Effect.orDie);
-          const plan = yield* planListingPage(
-            { api, origin },
-            { method: request.method, url, name: listing.value.name },
-            warmTracker,
-          );
-          if ("warm" in plan && plan.warm !== undefined) {
-            const warm = plan.warm;
-            const cards = yield* Schema.decodeUnknownEffect(Binding)(
-              environment[AppCards.LogicalId],
-            ).pipe(Effect.orDie);
-            const execution = yield* Cloudflare.WorkerExecutionContext;
-            yield* execution.waitUntil(
-              Effect.tryPromise(() =>
-                cards.fetch(new Request(warm.url, { method: "GET" })).then(async (response) => {
-                  await response.body?.cancel();
-                  if (!response.ok) warmTracker.release(warm.key, warm.token);
-                }),
-              ).pipe(
-                Effect.catch(() =>
-                  Effect.sync(() => {
-                    warmTracker.release(warm.key, warm.token);
-                  }),
-                ),
+        const listingOutcome = yield* dispatchMarketingListing(
+          {
+            api,
+            cards: () =>
+              Schema.decodeUnknownEffect(Binding)(environment[AppCards.LogicalId]).pipe(
+                Effect.orDie,
               ),
-            );
-          }
-          if (plan.kind === "redirect") return listingRedirectResponse(plan.location);
-          const page = yield* staticDocument(undefined, { revalidated: false }).pipe(requestTiming);
-          if (page.status !== 404) {
-            if (page.status !== 200 || !isHtmlResponse(page)) return page;
-            return HttpServerResponse.fromWeb(
-              plan.kind === "rewrite-meta"
-                ? withListingMeta(HttpServerResponse.toWeb(page), plan.meta)
-                : withListingUrl(HttpServerResponse.toWeb(page), plan.canonical),
-            );
-          }
-        } else if (read && isListingPagePath(path)) {
-          const page = yield* staticDocument(undefined, { revalidated: false }).pipe(requestTiming);
-          if (page.status !== 404) {
-            if (page.status !== 200 || !isHtmlResponse(page)) return page;
-            return HttpServerResponse.fromWeb(
-              withListingUrl(HttpServerResponse.toWeb(page), listingFallbackUrl(url)),
-            );
-          }
-        } else if (
+            origin: () =>
+              Schema.decodeUnknownEffect(Environment)(environment).pipe(
+                Effect.map(({ EXECUTOR_API_ORIGIN }) => EXECUTOR_API_ORIGIN),
+                Effect.orDie,
+              ),
+            fetchDocument: () =>
+              staticDocument(undefined, { revalidated: false }).pipe(requestTiming),
+            rewriteMeta: withListingMeta,
+            rewriteUrl: withListingUrl,
+            waitUntil: (effect) =>
+              Effect.flatMap(Cloudflare.WorkerExecutionContext, (execution) =>
+                execution.waitUntil(effect),
+              ),
+            warmTracker,
+          },
+          {
+            method: request.method,
+            url,
+            toWebRequest: () => HttpServerRequest.toWeb(request).pipe(Effect.orDie),
+          },
+        );
+        if (listingOutcome.kind === "response") return listingOutcome.response;
+        if (
+          listingOutcome.kind === "unmatched" &&
           read &&
           [...sitePages, ...siteFiles].some((pattern) => matchesSitePattern(pattern, path))
         ) {

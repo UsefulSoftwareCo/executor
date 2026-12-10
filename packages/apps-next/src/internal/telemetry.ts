@@ -1,8 +1,8 @@
 /**
  * `Tracer` and `Logger` that batch to the host's `telemetry` capability.
  * Spans are recorded by Effect's own native tracer and copied out when they end.
- * The host takes what is buffered with each `settle()`, `wake()` and `cleanup()` answer; the
- * runtime sends it to the host itself only once a buffer is half full or has dropped some.
+ * What is buffered goes to the host in the invocation's report; a long invocation (`wake()`) also
+ * sends it to the host itself once a buffer is half full or has dropped some.
  */
 import { Cause, Context, Exit, Fiber, Layer, Logger, Option, Tracer } from "effect";
 import { markToolError } from "./defects.ts";
@@ -63,7 +63,7 @@ export interface TelemetryBuffer {
   readonly note: (message: string, annotations?: Record<string, unknown>) => void;
   /**
    * Send what is buffered to the host once a buffer is half full or anything has been dropped;
-   * until then it waits for the host's next `settle()`, `wake()` or `cleanup()` answer.
+   * until then it waits for the invocation's report.
    */
   readonly relieve: (sink: HostTelemetry | undefined) => Promise<void>;
 }

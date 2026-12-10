@@ -3,6 +3,7 @@ import { ApiError } from "@executor-js/utils/api-error";
 import { PackageName, SourceCommit } from "@executor-js/sdk/core";
 import {
   AdvisorySeverity,
+  AspectRatio,
   AtUri,
   CidString,
   Did,
@@ -34,6 +35,17 @@ export const BundleView = Schema.Struct({
   mimeType: Schema.String,
   url: Schema.String,
 });
+export type BundleView = typeof BundleView.Type;
+
+export const ScreenshotView = Schema.Struct({
+  cid: CidString,
+  size: Schema.Int,
+  mimeType: Schema.String,
+  url: Schema.String,
+  alt: Schema.optional(Schema.String),
+  aspectRatio: Schema.optional(AspectRatio),
+});
+export type ScreenshotView = typeof ScreenshotView.Type;
 
 /**
  * A version the registry resolved and verified: the publisher's DID document key signed the
@@ -49,6 +61,9 @@ export const ResolvedVersion = Schema.Struct({
   cid: CidString,
   integrity: Integrity,
   bundle: BundleView,
+  icon: Schema.optional(BundleView),
+  readme: Schema.optional(BundleView),
+  screenshots: Schema.optional(Schema.Array(ScreenshotView)),
   manifest: VersionManifest,
   visibility: PackageVisibility,
   publishedAt: Schema.String,
@@ -87,6 +102,36 @@ export const PackageView = Schema.Struct({
   versions: Schema.Array(VersionSummary),
 });
 export type PackageView = typeof PackageView.Type;
+
+/** A listing drawn from Executor's app catalog: `entry` is the id `apps.install` takes, `source` its published source. */
+export const ExploreCatalogTemplate = Schema.Struct({
+  entry: Schema.NonEmptyString,
+  source: Schema.String,
+});
+export type ExploreCatalogTemplate = typeof ExploreCatalogTemplate.Type;
+
+export const ExploreListing = Schema.Struct({
+  name: PackageName,
+  handle: Handle,
+  did: Did,
+  version: SemVer,
+  cid: CidString,
+  integrity: Integrity,
+  title: Schema.optional(Schema.String),
+  description: Schema.String,
+  publishedAt: Schema.String,
+  commit: Schema.optional(SourceCommit),
+  icon: Schema.optional(BundleView),
+  readme: Schema.optional(BundleView),
+  screenshots: Schema.optional(Schema.Array(ScreenshotView)),
+  catalog: Schema.optional(ExploreCatalogTemplate),
+});
+export type ExploreListing = typeof ExploreListing.Type;
+
+export const ExploreQuery = Schema.Struct({
+  name: Schema.optional(Schema.String.check(Schema.isMaxLength(256))),
+});
+export type ExploreQuery = typeof ExploreQuery.Type;
 
 /**
  * Pins a lockfile records. A `did` alone refuses a name whose handle now points at another DID;

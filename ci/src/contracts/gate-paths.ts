@@ -1,18 +1,10 @@
 import { matchesGlob } from "node:path";
-export {
-  admissionRunsPerFile,
-  admissionUnitsLater,
-  admissionUnitsNow,
-  harnessCheckRuns,
-  reearnUnitsDefault,
-} from "./admission-schedule.ts";
 export const proofCodePaths = [
   ".github/",
   "ci/",
   "lab/",
   "journeys/",
   "scripts/test.ts",
-  "scripts/test-admission.ts",
   "scripts/journeys.ts",
   "scripts/check.ts",
   "scripts/typecheck.ts",
@@ -51,7 +43,6 @@ export const journeyHarnessPaths = [
   "lab/",
   "journeys/src/implementation/",
   "journeys/src/contracts/",
-  "journeys/scripts/base.ts",
   "journeys/package.json",
   "scripts/journeys.ts",
   "vitest.journeys.config.ts",
@@ -66,29 +57,17 @@ export const journeyHarnessPaths = [
   "ci/src/implementation/gate/journey-evidence.ts",
 ] as const;
 
-export const harnessPackages = {
-  tests: ["vitest", "@effect/vitest", "@effect/platform-node", "@executor-js/emulate"],
-  hosted: [
-    "vitest",
-    "@effect/vitest",
-    "@effect/platform-node",
-    "@executor-js/emulate",
-    "@embedded-postgres/darwin-arm64",
-    "@embedded-postgres/linux-arm64",
-    "@embedded-postgres/linux-x64",
-  ],
-  journeys: [
-    "vitest",
-    "@effect/vitest",
-    "@effect/platform-node",
-    "@executor-js/emulate",
-    "@embedded-postgres/darwin-arm64",
-    "@embedded-postgres/linux-arm64",
-    "@embedded-postgres/linux-x64",
-    "playwright",
-    "playwright-core",
-  ],
-} as const;
+export const journeyHarnessPackages = [
+  "vitest",
+  "@effect/vitest",
+  "@effect/platform-node",
+  "@executor-js/emulate",
+  "@embedded-postgres/darwin-arm64",
+  "@embedded-postgres/linux-arm64",
+  "@embedded-postgres/linux-x64",
+  "playwright",
+  "playwright-core",
+] as const;
 
 export const harnessExcludedPeers: ReadonlySet<string> = new Set(["effect"]);
 
@@ -130,30 +109,6 @@ export const journeyDeclarationOf = (journeyId: string) =>
 export const journeyRecordingsOf = (journeyId: string) =>
   `journeys/test/__journeys__/${journeyId}/`;
 
-export const journeyBaseOverlays = [
-  {
-    commit: "3bfadd78b0044a20c7520d16414d0294404812d2",
-    landedIn: "ecd657b1154ab529fdfc0a10c4349ef88ee89125",
-  },
-  {
-    commit: "ff48064afe3f841a9461ebbbc9e84cf4ee34d5d2",
-    landedIn: "ecd657b1154ab529fdfc0a10c4349ef88ee89125",
-  },
-] as const;
-
-export type BaseOverlay = { readonly commit: string; readonly landedIn: string };
-
-export const baseOverlaysFor = (input: {
-  readonly overlays: ReadonlyArray<BaseOverlay>;
-  readonly journeysPlanned: boolean;
-  readonly baseHas: (commit: string) => boolean;
-}): ReadonlyArray<string> =>
-  input.journeysPlanned
-    ? input.overlays
-        .filter((overlay) => !input.baseHas(overlay.landedIn))
-        .map((overlay) => overlay.commit)
-    : [];
-
 export const journeyPools = {
   local: { setupMs: 15_000, perJourneyMs: 0, workers: 4, runMs: 60_000 },
   cloud: { setupMs: 135_000, perJourneyMs: 0, workers: 2, runMs: 65_000 },
@@ -177,36 +132,10 @@ export const journeyShardTargetMs = 60_000;
 export const journeyMaxShards = 16;
 export const journeyEstimateMs = 25_000;
 
-export const hostedSessionEstimateMs = 70_000;
 export const hostedTestPattern = /(^|\/)test\/hosted\/.*\.test\.ts$/u;
-export const admissionMachineCpus = 16;
-export const admissionMachineMemoryMb = 64 * 1024;
-export const admissionMemoryReserveMb = 8 * 1024;
 export const verdictTargetMs = 300_000;
 export const verdictPlannedMs = 240_000;
 export const gateTailMs = 35_000;
 export const workEndsByMs = verdictPlannedMs - gateTailMs;
-export const awaitedUnitsEndByMs = workEndsByMs;
-export const awaitedUnitsStartAtMs = 50_000;
-export const admissionUnitSetupMs = { tests: 26_000, hosted: 110_000, journeys: 50_000 } as const;
-const unitBudget = (kind: keyof typeof admissionUnitSetupMs) =>
-  Math.floor((awaitedUnitsEndByMs - awaitedUnitsStartAtMs - admissionUnitSetupMs[kind]) / 10_000) *
-  10_000;
-export const backlogUnitBudgetMs = 240_000;
-export const hostedJourneyPrepareMs = 90_000;
-export const unmeasuredStartMs = { cloud: 120_000, "self-host": 60_000 } as const;
-export const productStartRuns = 5;
-export const cloudRunsAtOnce = 2;
-export const awaitableKinds: ReadonlySet<string> = new Set(["tests", "journeys"]);
-export const admissionUnitBudgetMs = {
-  tests: unitBudget("tests"),
-  hosted: backlogUnitBudgetMs,
-  journeys: unitBudget("journeys"),
-} as const;
-export const admissionBudgetVariable = "GATE_ADMISSION_UNITS";
-export const reearnBudgetVariable = "GATE_REEARN_UNITS";
-export const admissionFileSeparator = ",";
-export const admissionDefaultFileMs = { tests: 5_000, hosted: 20_000, journeys: 40_000 } as const;
-export const admissionTestFileSetupMs = 2_900;
 
 export const evidenceBudgetBytes = 150 * 1024 * 1024;

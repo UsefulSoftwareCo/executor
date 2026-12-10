@@ -9,6 +9,7 @@ import type { Plugin } from "esbuild";
 import satisfies from "semver/functions/satisfies.js";
 import maxSatisfying from "semver/ranges/max-satisfying.js";
 import validRange from "semver/ranges/valid.js";
+import { CONTRACT_VERSION } from "../../../apps-next/src/contract.ts";
 import { entrySource } from "../../../apps-next/src/entry.ts";
 import { servedSourceFile } from "../../../apps-next/src/internal/source-rule.ts";
 import { VENDORED, buildVendor, externalsFor, vendorKeyFor, vendoredPackage } from "./vendor.ts";
@@ -1075,6 +1076,7 @@ export const buildApp = async (
         mainModule: built.mainModule,
         modules,
         vendor: key,
+        contractVersion: CONTRACT_VERSION,
         installMs,
         bundleMs: bundledMs,
         vendorMs,

@@ -676,12 +676,15 @@ const isMany = (slot: Slot): slot is Many => "many" in slot;
 
 const declareSlot = (name: string, owner: "user" | "app", slot: Slot) => {
   const provider = isMany(slot) ? slot.many : slot;
-  declarations.push({
+  const declaration: AccountDeclaration = {
     name,
     owner,
     provider: provider.description,
     ...(isMany(slot) ? { many: true as const } : {}),
-  });
+  };
+  const at = declarations.findIndex((each) => each.name === name);
+  if (at === -1) declarations.push(declaration);
+  else declarations[at] = declaration;
   if (provider.check !== undefined) checks.set(name, provider.check);
 };
 

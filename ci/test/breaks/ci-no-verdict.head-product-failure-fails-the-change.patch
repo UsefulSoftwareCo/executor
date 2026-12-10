@@ -1,16 +1,16 @@
 diff --git a/ci/src/implementation/gate/commands.ts b/ci/src/implementation/gate/commands.ts
 --- a/ci/src/implementation/gate/commands.ts
 +++ b/ci/src/implementation/gate/commands.ts
-@@ -1044,7 +1044,12 @@
+@@ -536,7 +536,12 @@
+     ...(journeys.length === 0 ? {} : { journeys }),
      verdict: missing.length > 0 ? "fail" : verdictOf(partial),
-     counts: countsOf(admissions),
    };
 -  const silent = new Set(silentMachines.map((machine) => machine.id));
 +  const silent = new Set([
 +    ...silentMachines.map((machine) => machine.id),
 +    ...journeys
 +      .filter((run) => run.productFailed !== undefined)
-+      .map((run) => journeyStepId(run.side, run.shard)),
++      .map((run) => journeyStepId(run.shard)),
 +  ]);
    const failedElsewhere =
      steps.some((step) => !silent.has(step.id) && blocks(step) && !stepPassed(step)) ||

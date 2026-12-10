@@ -66,9 +66,7 @@ export const branchOutcomeMessage = (branch: string, outcome: BranchOutcome) => 
 const Branch = Schema.Struct({ name: Schema.String, production: Schema.Boolean });
 
 const callTimeout = "20 seconds";
-const pollInterval = Config.Duration("TEST_STAGE_BRANCH_POLL").pipe(
-  Config.withDefault(Duration.seconds(5)),
-);
+const poll = Duration.seconds(5);
 const settlePolls = 6;
 const confirmPolls = 24;
 
@@ -82,10 +80,8 @@ export const removeStageBranch = (slug: string) =>
     const organization = yield* Config.NonEmptyString("PLANETSCALE_ORGANIZATION");
     const id = yield* Config.Redacted("PLANETSCALE_API_TOKEN_ID");
     const token = yield* Config.Redacted("PLANETSCALE_API_TOKEN");
-    const poll = yield* pollInterval;
-    const api = yield* planetScaleApi;
     const http = yield* HttpClient.HttpClient;
-    const url = `${api}/v1/organizations/${encodeURIComponent(organization)}/databases/${encodeURIComponent(database.value)}/branches/${encodeURIComponent(derived.branch)}`;
+    const url = `${planetScaleApi}/v1/organizations/${encodeURIComponent(organization)}/databases/${encodeURIComponent(database.value)}/branches/${encodeURIComponent(derived.branch)}`;
     const call = (request: HttpClientRequest.HttpClientRequest) =>
       http
         .execute(

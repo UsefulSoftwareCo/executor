@@ -1,19 +1,23 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
+import { Did, ExploreListing } from "@executor-js/app-atproto/contracts";
 import {
   PackageName,
+  packageScope,
   publishingDomain,
   registryPublicationPath,
   wireRevision,
   wireRevisionHeader,
-  type Publication,
 } from "@executor-js/sdk/core";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Layer, Option, Schema } from "effect";
+import { HttpClient, HttpClientResponse, HttpServerResponse } from "effect/http";
 import {
+  dispatchMarketingListing,
   isListingPagePath,
   listingCanonicalRedirect,
   listingCardPath,
   listingFallbackUrl,
+  listingLegacyRedirect,
   listingLookupNames,
   listingPageMeta,
   listingRedirectResponse,
@@ -21,6 +25,8 @@ import {
   makeWarmCardTracker,
   planListingPage,
   readListing,
+  readListingIcon,
+  serializeListingBootstrap,
   type RegistryReader,
 } from "../src/implementation/public-listing.ts";
 import declarations from "./public-listing.verifies.ts";
@@ -39,6 +45,8 @@ const PageVariant = Schema.Literals([
   "at-full",
   "uppercase-short",
   "uppercase-full",
+  "legacy-full",
+  "legacy-short",
 ]);
 const CardVariant = Schema.Literals([
   "canonical",
@@ -48,22 +56,38 @@ const CardVariant = Schema.Literals([
   "at-full",
   "uppercase-short",
   "uppercase-full",
+  "legacy-full",
+  "legacy-short",
 ]);
 const Query = Schema.Literals(["", "?x=1", "?utm_source=x&v=2"]);
 
 const commit = "cf5a7f7841efd4aa0c36d965943d3657087e5129";
+const sampleCid = "bafyreiep3mdkruhjttnwpjgg5bchu3ve2rgfnwu63rflio7ramwlioxg7a";
+const sampleIntegrity = "sha256-lYazu5O+SijIEcUJTyRii4CXDRVfGqKMGbRhw5Gq6qY=";
+const sampleDid = Schema.decodeUnknownSync(Did)(
+  "did:web:api.executor.sh:publishers:zgs2ito5w3uqrtnt52nh5otl",
+);
 const siteOrigin = "https://executor.sh";
 const apiOrigin = "https://api.executor.sh";
 
-const makePublication = (name: PackageName, title: string): Publication => ({
-  name,
-  commit,
-  description: `Description for ${title}`,
-  publishedAt: "2026-12-09T00:00:00.000Z",
-  title,
-});
+const makeListing = (name: PackageName, title: string): ExploreListing => {
+  const scope = packageScope(name);
+  const handle = scope.includes(".") ? scope : `${scope}.${publishingDomain}`;
+  return {
+    name,
+    handle,
+    did: sampleDid,
+    version: "1.0.0",
+    cid: sampleCid,
+    integrity: sampleIntegrity,
+    commit,
+    description: `Description for ${title}`,
+    publishedAt: "2026-12-09T00:00:00.000Z",
+    title,
+  };
+};
 
-const readerFor = (published: ReadonlyArray<Publication>, status = 200) => {
+const readerFor = (published: ReadonlyArray<ExploreListing>, status = 200) => {
   const seenNames: Array<string> = [];
   const reader: RegistryReader = {
     origin: apiOrigin,
@@ -71,7 +95,7 @@ const readerFor = (published: ReadonlyArray<Publication>, status = 200) => {
       fetch: async (request) => {
         expect(request.headers.get(wireRevisionHeader)).toBe(String(wireRevision));
         const url = new URL(request.url);
-        expect(url.pathname).toBe("/api/registry/apps");
+        expect(url.pathname).toBe("/api/registry/explore");
         const requested = url.searchParams.get("name");
         if (requested !== null) seenNames.push(requested);
         if (status !== 200) return new Response("error", { status });
@@ -90,21 +114,25 @@ const pagePathFor = (scope: string, label: string, variant: typeof PageVariant.T
   const full = `${scope}.${publishingDomain}`;
   switch (variant) {
     case "canonical":
-      return `/apps/${full}/${label}`;
+      return `/explore/${full}/${label}`;
     case "trailing-slash":
-      return `/apps/${full}/${label}/`;
+      return `/explore/${full}/${label}/`;
     case "short":
-      return `/apps/${scope}/${label}`;
+      return `/explore/${scope}/${label}`;
     case "at-short":
-      return `/apps/@${scope}/${label}`;
+      return `/explore/@${scope}/${label}`;
     case "encoded-at-short":
-      return `/apps/%40${scope}/${label}`;
+      return `/explore/%40${scope}/${label}`;
     case "at-full":
-      return `/apps/@${full}/${label}`;
+      return `/explore/@${full}/${label}`;
     case "uppercase-short":
-      return `/apps/${scope.toUpperCase()}/${label.toUpperCase()}`;
+      return `/explore/${scope.toUpperCase()}/${label.toUpperCase()}`;
     case "uppercase-full":
-      return `/apps/${full.toUpperCase()}/${label.toUpperCase()}`;
+      return `/explore/${full.toUpperCase()}/${label.toUpperCase()}`;
+    case "legacy-full":
+      return `/apps/${full}/${label}`;
+    case "legacy-short":
+      return `/apps/${scope}/${label}`;
   }
 };
 
@@ -112,19 +140,23 @@ const cardPathFor = (scope: string, label: string, variant: typeof CardVariant.T
   const full = `${scope}.${publishingDomain}`;
   switch (variant) {
     case "canonical":
-      return `/apps/${full}/${label}/og.png`;
+      return `/explore/${full}/${label}/og.png`;
     case "short":
-      return `/apps/${scope}/${label}/og.png`;
+      return `/explore/${scope}/${label}/og.png`;
     case "at-short":
-      return `/apps/@${scope}/${label}/og.png`;
+      return `/explore/@${scope}/${label}/og.png`;
     case "encoded-at-short":
-      return `/apps/%40${scope}/${label}/og.png`;
+      return `/explore/%40${scope}/${label}/og.png`;
     case "at-full":
-      return `/apps/@${full}/${label}/og.png`;
+      return `/explore/@${full}/${label}/og.png`;
     case "uppercase-short":
-      return `/apps/${scope.toUpperCase()}/${label.toUpperCase()}/og.png`;
+      return `/explore/${scope.toUpperCase()}/${label.toUpperCase()}/og.png`;
     case "uppercase-full":
-      return `/apps/${full.toUpperCase()}/${label.toUpperCase()}/og.png`;
+      return `/explore/${full.toUpperCase()}/${label.toUpperCase()}/og.png`;
+    case "legacy-full":
+      return `/apps/${full}/${label}/og.png`;
+    case "legacy-short":
+      return `/apps/${scope}/${label}/og.png`;
   }
 };
 
@@ -146,9 +178,9 @@ tests(declarations, {
         const bareName = Schema.decodeUnknownSync(PackageName)(`@${org}/${label}`);
         const customScope = `${domain.label}.${domain.tld}`;
         const customName = Schema.decodeUnknownSync(PackageName)(`@${customScope}/${label}`);
-        const communityPub = makePublication(communityName, "Community App");
-        const barePub = makePublication(bareName, "Bare App");
-        const customPub = makePublication(customName, "Custom App");
+        const communityPub = makeListing(communityName, "Community App");
+        const barePub = makeListing(bareName, "Bare App");
+        const customPub = makeListing(customName, "Custom App");
 
         const pagePath = pagePathFor(org, label, pageVariant);
         const parsedPage = listingRoute(pagePath);
@@ -159,6 +191,7 @@ tests(declarations, {
 
         const url = new URL(`${pagePath}${query}`, siteOrigin);
         const canonicalPath = registryPublicationPath(communityName);
+        expect(canonicalPath).toBe(`/explore/${org}.${publishingDomain}/${label}`);
         const expectedCardUrl = `${siteOrigin}${listingCardPath(communityPub)}`;
         const expectedMeta = listingPageMeta(communityPub, url);
 
@@ -172,7 +205,11 @@ tests(declarations, {
         );
         expect(headSeen).toEqual([communityName]);
         if (pageVariant === "canonical") {
-          expect(headPlan).toEqual({ kind: "rewrite-meta", meta: expectedMeta });
+          expect(headPlan).toEqual({
+            kind: "rewrite-meta",
+            meta: expectedMeta,
+            listing: communityPub,
+          });
         } else {
           expect(headPlan).toEqual({
             kind: "redirect",
@@ -200,14 +237,24 @@ tests(declarations, {
           getTracker,
           1_100,
         );
-        const firstWarm = { key: `${communityName}@${commit}`, token: 1, url: expectedCardUrl };
-        const secondWarm = { key: `${communityName}@${commit}`, token: 2, url: expectedCardUrl };
+        const firstWarm = { key: `${communityName}@${sampleCid}`, token: 1, url: expectedCardUrl };
+        const secondWarm = { key: `${communityName}@${sampleCid}`, token: 2, url: expectedCardUrl };
         if (pageVariant === "canonical") {
-          expect(firstGet).toEqual({ kind: "rewrite-meta", meta: expectedMeta, warm: firstWarm });
-          expect(secondGet).toEqual({ kind: "rewrite-meta", meta: expectedMeta });
+          expect(firstGet).toEqual({
+            kind: "rewrite-meta",
+            meta: expectedMeta,
+            listing: communityPub,
+            warm: firstWarm,
+          });
+          expect(secondGet).toEqual({
+            kind: "rewrite-meta",
+            meta: expectedMeta,
+            listing: communityPub,
+          });
           expect(expiredGet).toEqual({
             kind: "rewrite-meta",
             meta: expectedMeta,
+            listing: communityPub,
             warm: secondWarm,
           });
         } else {
@@ -238,30 +285,55 @@ tests(declarations, {
           1_150,
         );
         expect("warm" in afterMatchingRelease ? afterMatchingRelease.warm : undefined).toEqual({
-          key: `${communityName}@${commit}`,
+          key: `${communityName}@${sampleCid}`,
           token: 3,
           url: expectedCardUrl,
         });
 
         const missingReader = readerFor([]);
-        expect(
-          yield* planListingPage(
-            missingReader.reader,
-            { method: "GET", url, name: parsedPage.value.name },
-            getTracker,
-            1_200,
-          ),
-        ).toEqual({ kind: "rewrite-url", canonical: `${siteOrigin}${pagePath}` });
+        const missingPlan = yield* planListingPage(
+          missingReader.reader,
+          { method: "GET", url, name: parsedPage.value.name },
+          getTracker,
+          1_200,
+        );
+        if (pagePath.startsWith("/apps/")) {
+          expect(missingPlan).toEqual({
+            kind: "redirect",
+            location: `${siteOrigin}/explore${pagePath.slice("/apps".length)}${query}`,
+          });
+        } else {
+          expect(missingPlan).toEqual({
+            kind: "rewrite-url",
+            canonical: `${siteOrigin}${pagePath}`,
+          });
+        }
 
         const unavailableReader = readerFor([], 503);
-        expect(
-          yield* planListingPage(
-            unavailableReader.reader,
-            { method: "GET", url, name: parsedPage.value.name },
-            getTracker,
-            1_200,
-          ),
-        ).toEqual({ kind: "rewrite-url", canonical: listingFallbackUrl(url) });
+        const unavailablePlan = yield* planListingPage(
+          unavailableReader.reader,
+          { method: "GET", url, name: parsedPage.value.name },
+          getTracker,
+          1_200,
+        );
+        if (pagePath.startsWith("/apps/")) {
+          expect(unavailablePlan).toEqual({
+            kind: "redirect",
+            location: `${siteOrigin}/explore${pagePath.slice("/apps".length)}${query}`,
+          });
+        } else {
+          expect(unavailablePlan).toEqual({
+            kind: "rewrite-url",
+            canonical: listingFallbackUrl(url),
+          });
+        }
+
+        expect(listingLegacyRedirect(new URL(`/apps${query}`, siteOrigin))).toEqual(
+          Option.some(`${siteOrigin}/explore${query}`),
+        );
+        expect(listingLegacyRedirect(new URL(`/explore${query}`, siteOrigin))).toEqual(
+          Option.none(),
+        );
 
         const cardPath = cardPathFor(org, label, cardVariant);
         const parsedCard = listingRoute(cardPath);
@@ -279,10 +351,11 @@ tests(declarations, {
         expect(bareReader.seenNames).toEqual([communityName, bareName]);
 
         const customPaths = [
+          `/explore/${customScope}/${label}`,
+          `/explore/@${customScope}/${label}`,
+          `/explore/${customScope.toUpperCase()}/${label.toUpperCase()}`,
+          `/explore/${customScope}/${label}/`,
           `/apps/${customScope}/${label}`,
-          `/apps/@${customScope}/${label}`,
-          `/apps/${customScope.toUpperCase()}/${label.toUpperCase()}`,
-          `/apps/${customScope}/${label}/`,
         ] as const;
         for (const customPath of customPaths) {
           const customRoute = listingRoute(customPath);
@@ -295,27 +368,226 @@ tests(declarations, {
           );
           const customUrl = new URL(`${customPath}${query}`, siteOrigin);
           const expectedRedirect =
-            customPath === `/apps/${customScope}/${label}`
+            customPath === `/explore/${customScope}/${label}`
               ? Option.none()
-              : Option.some(`${siteOrigin}/apps/${customScope}/${label}${query}`);
+              : Option.some(`${siteOrigin}/explore/${customScope}/${label}${query}`);
           expect(listingCanonicalRedirect(customPub, customUrl)).toEqual(expectedRedirect);
         }
 
         const invalidPaths = [
-          `/apps/@@${org}/${label}`,
-          `/apps/${org}%2Fother/${label}`,
-          `/apps/${org}/${label}%2Fother`,
-          `/apps/%E0%A4%A/${label}`,
-          "/apps/detail",
-          "/apps/detail/index.html",
-          `/apps/${org}/${label}/extra`,
+          `/explore/@@${org}/${label}`,
+          `/explore/${org}%2Fother/${label}`,
+          `/explore/${org}/${label}%2Fother`,
+          `/explore/%E0%A4%A/${label}`,
+          "/explore/detail",
+          "/explore/detail/index.html",
+          `/explore/${org}/${label}/extra`,
+          `/explore/${org}/${label}/og.png/`,
           `/apps/${org}/${label}/og.png/`,
         ];
         for (const invalid of invalidPaths) {
           expect(listingRoute(invalid)).toEqual(Option.none());
         }
-        expect(isListingPagePath("/apps/detail/index.html")).toBe(false);
+        expect(isListingPagePath("/explore/detail/index.html")).toBe(false);
+
+        const cardFetches: Array<string> = [];
+        const docFetches: Array<number> = [];
+        const rewrittenPublications: Array<ExploreListing> = [];
+        const dispatch = (method: string, pathWithQuery: string, docStatus = 200) => {
+          const url = new URL(pathWithQuery, siteOrigin);
+          const apiReader = readerFor([communityPub]);
+          return dispatchMarketingListing(
+            {
+              api: apiReader.reader.api,
+              cards: () =>
+                Effect.succeed({
+                  fetch: async (request: Request) => {
+                    cardFetches.push(request.url);
+                    return new Response(new Uint8Array([137, 80, 78, 71]), {
+                      status: 200,
+                      headers: { "content-type": "image/png" },
+                    });
+                  },
+                }),
+              origin: () => Effect.succeed(apiOrigin),
+              fetchDocument: () =>
+                Effect.sync(() => {
+                  docFetches.push(docStatus);
+                  return HttpServerResponse.text("<html></html>", {
+                    status: docStatus,
+                    contentType: "text/html",
+                  });
+                }),
+              rewriteMeta: (response, _meta, publication) => {
+                rewrittenPublications.push(publication);
+                return response;
+              },
+              rewriteUrl: (response) => response,
+              waitUntil: (effect) => effect,
+              warmTracker: makeWarmCardTracker(),
+            },
+            {
+              method,
+              url,
+              toWebRequest: () => Effect.succeed(new Request(url, { method })),
+            },
+          );
+        };
+
+        const repeatedQuery = "?ref=x&ref=y";
+        for (const legacyDir of [
+          `/apps`,
+          `/apps/`,
+          `/apps${repeatedQuery}`,
+          `/apps/${repeatedQuery}`,
+        ]) {
+          for (const method of ["GET", "HEAD"] as const) {
+            const outcome = yield* dispatch(method, legacyDir);
+            expect(outcome.kind).toBe("response");
+            if (outcome.kind !== "response") continue;
+            expect(outcome.response.status).toBe(308);
+            const expectedQuery = legacyDir.includes("?") ? repeatedQuery : "";
+            expect(outcome.response.headers.location).toBe(`${siteOrigin}/explore${expectedQuery}`);
+          }
+        }
+
+        const legacyDetailOutcome = yield* dispatch("GET", `/apps/${org}/${label}${repeatedQuery}`);
+        expect(legacyDetailOutcome.kind).toBe("response");
+        if (legacyDetailOutcome.kind === "response") {
+          expect(legacyDetailOutcome.response.status).toBe(308);
+          expect(legacyDetailOutcome.response.headers.location).toBe(
+            `${siteOrigin}/explore/${org}.${publishingDomain}/${label}${repeatedQuery}`,
+          );
+        }
+
+        expect(yield* dispatch("POST", "/apps")).toEqual({ kind: "unmatched" });
+        expect(yield* dispatch("POST", `/apps/${org}/${label}`)).toEqual({ kind: "unmatched" });
+
+        const legacyCardUrl = `${siteOrigin}/apps/${org}/${label}/og.png`;
+        const legacyCardOutcome = yield* dispatch("GET", `/apps/${org}/${label}/og.png`);
+        expect(legacyCardOutcome.kind).toBe("response");
+        if (legacyCardOutcome.kind === "response") {
+          expect(legacyCardOutcome.response.status).toBe(200);
+          expect(legacyCardOutcome.response.headers["content-type"]).toBe("image/png");
+        }
+        expect(cardFetches).toContain(legacyCardUrl);
+
+        rewrittenPublications.length = 0;
+        const canonicalPageOutcome = yield* dispatch(
+          "GET",
+          `/explore/${org}.${publishingDomain}/${label}`,
+        );
+        expect(canonicalPageOutcome.kind).toBe("response");
+        expect(rewrittenPublications).toEqual([communityPub]);
+
+        const trickyPub: ExploreListing = {
+          ...communityPub,
+          title: `App </script>&\u2028\u2029`,
+          description: `<!-- unsafe --> <img src=x> & \u2028`,
+        };
+        const serialized = serializeListingBootstrap(trickyPub);
+        expect(serialized).not.toMatch(/[<>&\u2028\u2029]/u);
+        expect(JSON.parse(serialized)).toEqual(trickyPub);
+
+        docFetches.length = 0;
+        const missingAssetOutcome = yield* dispatch(
+          "GET",
+          `/explore/${org}.${publishingDomain}/${label}`,
+          404,
+        );
+        expect(missingAssetOutcome).toEqual({ kind: "api" });
+        expect(docFetches).toEqual([404]);
       }),
     { runs: 40 },
+  ),
+  "catalog-templates-render": property(
+    {
+      label: Slug,
+      pageVariant: Schema.Literals(["canonical", "short", "at-short", "trailing-slash"]),
+      iconOrigin: Schema.Literals([
+        "https://catalog.executor.sh",
+        "https://elsewhere.example",
+        "http://catalog.executor.sh",
+      ]),
+    },
+    ({ label, pageVariant, iconOrigin }) =>
+      Effect.gen(function* () {
+        const name = Schema.decodeUnknownSync(PackageName)(
+          `@executor.${publishingDomain}/${label}`,
+        );
+        const template = Schema.decodeUnknownSync(ExploreListing)({
+          ...makeListing(name, "Catalog Template"),
+          commit: undefined,
+          did: "did:web:catalog.executor.sh",
+          version: "0.0.0",
+          icon: {
+            cid: sampleCid,
+            size: 0,
+            mimeType: "image/svg+xml",
+            url: `${iconOrigin}/icons/${label}.svg`,
+          },
+          readme: {
+            cid: sampleCid,
+            size: 0,
+            mimeType: "text/markdown",
+            url: `${apiOrigin}/api/registry/catalog-readme?entry=${label}`,
+          },
+          catalog: { entry: label, source: `https://catalog.executor.sh/apps/${label}.json` },
+        });
+        const { reader, seenNames } = readerFor([template]);
+        const url = new URL(pagePathFor("executor", label, pageVariant), siteOrigin);
+        const parsed = listingRoute(url.pathname);
+        expect(Option.isSome(parsed)).toBe(true);
+        if (Option.isNone(parsed)) return;
+        const plan = yield* planListingPage(
+          reader,
+          { method: "HEAD", url, name: parsed.value.name },
+          makeWarmCardTracker(),
+          100,
+        );
+        expect(seenNames).toEqual([name]);
+        const canonical = `/explore/executor.${publishingDomain}/${label}`;
+        if (pageVariant === "canonical")
+          expect(plan).toEqual({
+            kind: "rewrite-meta",
+            meta: {
+              heading: "Catalog Template by executor — Executor",
+              description: "Description for Catalog Template",
+              canonical: `${siteOrigin}${canonical}`,
+              image: `${siteOrigin}${canonical}/og.png?v=${sampleCid}`,
+            },
+            listing: template,
+          });
+        else expect(plan).toEqual({ kind: "redirect", location: `${siteOrigin}${canonical}` });
+        expect(
+          Schema.decodeUnknownSync(Schema.fromJsonString(ExploreListing))(
+            serializeListingBootstrap(template),
+          ),
+        ).toEqual(template);
+        const iconReads: Array<string> = [];
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>';
+        const icons = Layer.succeed(
+          HttpClient.HttpClient,
+          HttpClient.make((request, requested) =>
+            Effect.sync(() => {
+              iconReads.push(requested.href);
+              return HttpClientResponse.fromWeb(
+                request,
+                new Response(svg, { headers: { "content-type": "image/svg+xml" } }),
+              );
+            }),
+          ),
+        );
+        const drawn = yield* readListingIcon(reader, template).pipe(Effect.provide(icons));
+        if (iconOrigin === "https://catalog.executor.sh") {
+          expect(drawn).toEqual(
+            Option.some(`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`),
+          );
+          expect(iconReads).toEqual([`${iconOrigin}/icons/${label}.svg`]);
+        } else {
+          expect(drawn).toEqual(Option.none());
+          expect(iconReads).toEqual([]);
+        }
+      }),
   ),
 });

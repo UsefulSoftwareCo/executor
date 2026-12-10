@@ -28,7 +28,6 @@ import AppCardsLive from "./src/app-cards.ts";
 import { Marketing } from "./src/infrastructure/marketing-worker.ts";
 import { Edge } from "./src/infrastructure/edge-worker.ts";
 import { McpServer } from "./src/infrastructure/mcp-server-worker.ts";
-import { mcpSessionRetirementGate } from "./src/infrastructure/mcp-session-release.ts";
 import AppDomainControllerLive from "./src/app-domains.ts";
 import { AppDomainController } from "./src/infrastructure/app-domain-controller-worker.ts";
 import InvocationTelemetryLive from "./src/invocation-telemetry.ts";
@@ -118,7 +117,6 @@ export default Alchemy.Stack(
     yield* Effect.sync(() => {
       if (deployedStage._tag === "Some") process.env.ALCHEMY_STAGE = deployedStage.value;
     });
-    yield* mcpSessionRetirementGate.pipe(Effect.orDie);
     yield* databaseInfrastructure;
     if (yield* appsPlatformEnabled.pipe(Effect.orDie)) yield* AppsControl;
     yield* authEmailInfrastructure.pipe(Effect.orDie);

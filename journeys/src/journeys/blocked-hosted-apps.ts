@@ -6,6 +6,8 @@ const failedBuild =
   "product defect: when Deploy latest fails to build on Cloud or self-host, the Source tab says only Unable to complete this request. The app could not be built. Check its source or try a different catalog entry., naming no stage, file or line (the build fails on index.ts:3); the previous version does stay live";
 const catalog =
   "needs hosted support for the catalog stand-in: the lab's catalog feed serves Local's catalog journeys (add-from-catalog.*), but the harness hands its address (EXECUTOR_CATALOG_URL) only to a Local instance and the journeys check accepts a catalog only on Local, so neither Cloud's runtime nor self-host's container is pointed at the feed";
+const exploreCatalog =
+  "needs hosted support for the catalog stand-in: the harness hands the lab's catalog feed (EXECUTOR_CATALOG_URL) only to a Local instance, so the journeys' Cloud API reads no catalog and its Explore lists no templates; listing, deduplicating, looking up and reading a template's README from a stand-in feed are proven by the explore catalog invariants instead";
 const mcpServerEgress =
   "product gap: on self-host an MCP server app's tools are listed by the app's own request to the server, and an app on self-host may reach only public addresses: creating an app from the MCP server stand-in's address makes its Tools tab say Tools could not be loaded, with The app threw NetworkRefused (private_address): Executor refused a request to the stand-in: apps on this instance can reach only public addresses, and it is a private, loopback or internal address. The request was not sent. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does";
 const copyPrompt =
@@ -26,6 +28,9 @@ const sharedCatalog =
   "needs a Cloud of its own: executor apps catalog lists every publication on the Cloud instance, and the journeys share one Cloud per run, so the listing changes with whatever other journeys published";
 const updateNotice =
   "needs the self-host container started with a release EXECUTOR_BUILD_VERSION (the lab image is built as lab, which turns the check off), the npm registry stand-in serving /-/package/executor/dist-tags with a newer release, and a signal for when the background check has answered (the dashboard reads a value that check fills in later)";
+
+const listingIcon =
+  "needs a Cloud app whose real build declares an inline icon, then a published commit of only package.json, and the icon shows only as the image /api/registry/icon serves and the preview card draws, which no checkpoint compares; proven by the publishing listing-icon invariants instead";
 
 const handleTakeover =
   "needs one organization's publishing handle to pass to another organization; Cloud gives a slug to only one organization at a time and no surface hands a removed organization's slug to another, so the resolver's refusal is proven by the package registry's identity invariant instead";
@@ -86,6 +91,7 @@ export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
     "apps.add-from-catalog/add-catalog-app",
     "apps.add-from-catalog/name-taken",
   ]),
+  ...on("marketing", exploreCatalog, ["publishing.app-directory/catalog-templates"]),
   ...on("self-host-web", mcpServerEgress, [
     "apps.add-from-mcp-server/create-from-url",
     "apps.add-from-mcp-server/server-sign-in",
@@ -126,6 +132,7 @@ export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
   ...on("cli", unknownPackage, ["publishing.install-published/unknown-package"]),
   ...on("cli", sharedCatalog, ["publishing.install-published/list-published"]),
   ...on("cloud-api", handleTakeover, ["publishing.signed-packages/identity-changed"]),
+  ...on("cloud-web", listingIcon, ["publishing.publish/listing-icon"]),
   ...(["cloud-api", "cloud-web", "cli"] as const).flatMap((surface) =>
     on(surface, customDomainEgress, [
       "publishing.signed-packages/claim-custom-domain",

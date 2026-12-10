@@ -107,7 +107,7 @@ executor apps deploy --app "$APP_ID" --commit "$(git rev-parse HEAD)"
 - [Add an app](/docs/apps/add)
 - [Publish and install published apps](/docs/apps/publish)
 - [Apps and versions](/docs/concepts/apps-and-versions)
-- [Author an app](/docs/author-an-app)
+- [Build an app](/docs/build)
 - [Command line](/docs/run/cli)
 
 Using Executor CLI 2.0.0-beta.79? For app management and Git, run `executor apps login`. For tool commands and MCP, run `executor login`. For Self-host, add `--host <your origin>` to the sign-in command.

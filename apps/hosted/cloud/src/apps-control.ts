@@ -30,7 +30,6 @@ import { cloudAddressStatus } from "./infrastructure/app-domain-status-apps.ts";
 import {
   cloudAccountsPerExecution,
   cloudSettingsKey,
-  recheckAfterForTest,
 } from "./infrastructure/cloud-apps-accounts.ts";
 import { CloudExecutorAccounts } from "./infrastructure/cloud-executor-accounts.ts";
 import { withCloudAppsHost, type CloudAppsHostBindings } from "./infrastructure/cloud-apps-host.ts";
@@ -147,7 +146,6 @@ export default AppsControl.make(
       ? cloudAccountsPerExecution({
           dashboardOrigin: addresses.dashboardOrigin,
           settingsKey: yield* cloudSettingsKey(environment.APPS_SETTINGS_KEY),
-          recheckAfterForTestMs: recheckAfterForTest(environment.RECHECK_AFTER_FOR_TEST_MS),
           owners: namedOwners(yield* NamedOrganizationsList),
         })
       : undefined;

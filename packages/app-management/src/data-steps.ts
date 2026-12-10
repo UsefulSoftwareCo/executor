@@ -3,12 +3,11 @@ export * from "./contracts/framework-pin.ts";
 export * from "./contracts/executor-app-redeploy.ts";
 export * from "./contracts/local-owners.ts";
 export * from "./contracts/catalog-copy-rebuild.ts";
+export * from "./contracts/apps-host-contract-rebuild.ts";
 export { createDataStepJournal, runDataSteps } from "./implementation/data-steps.ts";
 export type { DataStepRunOptions } from "./implementation/data-steps.ts";
 export { frameworkPinStep, pinnedOnly } from "./implementation/framework-pin.ts";
 export type { FrameworkPinHost } from "./implementation/framework-pin.ts";
-export { buildFrameworkOnceStep } from "./implementation/build-framework-once.ts";
-export type { BuildFrameworkHost } from "./implementation/build-framework-once.ts";
 export type { DataStepHost } from "./implementation/host-data-steps.ts";
 export {
   profileAppCopiesStep,
@@ -32,6 +31,7 @@ export type { AgentGrantExpiry, AgentGrantHost } from "./implementation/idle-age
 export {
   hostDataSteps,
   runStartupDataSteps,
+  startupAppsHostContractRebuild,
   startupCatalogCopyRebuild,
   startupDataStepMode,
 } from "./implementation/host-data-steps.ts";
@@ -40,3 +40,8 @@ export {
   catalogCopyRebuildStep,
 } from "./implementation/catalog-copy-rebuild.ts";
 export type { CatalogCopyRebuildHost } from "./implementation/catalog-copy-rebuild.ts";
+export {
+  appsHostContractRebuildStep,
+  contractVersionOf,
+} from "./implementation/apps-host-contract-rebuild.ts";
+export type { AppsHostContractRebuildHost } from "./implementation/apps-host-contract-rebuild.ts";

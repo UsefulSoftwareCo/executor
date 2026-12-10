@@ -21,11 +21,8 @@ POST /api/onboarding/create  200 application/json|1.organizations[].logo: string
 POST /api/onboarding/create  200 application/json|1.organizations[].name: string
 POST /api/onboarding/create  200 application/json|1.organizations[].slug: string (minLength 1)
 POST /api/onboarding/create  200 application/json|1.organizations[]: closed object
-POST /api/onboarding/create  200 application/json|1.setup?.enrolled: boolean
-POST /api/onboarding/create  200 application/json|1.setup?.order: "accounts_first" | "assistant_first"
-POST /api/onboarding/create  200 application/json|1.setup?.skip.enrolled: boolean
-POST /api/onboarding/create  200 application/json|1.setup?.skip.variant: "skippable" | "required"
-POST /api/onboarding/create  200 application/json|1.setup?.skip: closed object
+POST /api/onboarding/create  200 application/json|1.setup?.enrolled?: boolean
+POST /api/onboarding/create  200 application/json|1.setup?.order?: "accounts_first" | "assistant_first"
 POST /api/onboarding/create  200 application/json|1.setup?: closed object
 POST /api/onboarding/create  200 application/json|1.status: "ready"
 POST /api/onboarding/create  200 application/json|1: closed object

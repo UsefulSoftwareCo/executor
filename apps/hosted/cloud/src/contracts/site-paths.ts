@@ -18,6 +18,8 @@ export const sitePages: ReadonlyArray<SitePattern> = [
   "/blog/*",
   "/docs",
   "/docs/*",
+  "/explore",
+  "/explore/*",
   "/apps",
   "/apps/*",
   "/experiments/*",

@@ -14,9 +14,9 @@ export default {
         "when too little of an unlink's claim is left to run its hook and record the result, the app host does not run the hook, records no result, and releases the claim it was given",
       invariant: "apps-host-short-claim-released",
     },
-    "claim-released-when-copy-stops-before-hook": {
+    "claim-released-when-restarted-before-the-hook": {
       title:
-        "a delivery whose app is restarted after its event was claimed and before its hook ran does not run the hook or record a result: the app host releases its claim, trying again when the event store cannot answer at first",
+        "a delivery whose app is restarted for new settings after its event was claimed and before its hook ran does not run the hook or record a result: the app host releases its claim, trying again when the event store cannot answer at first",
       invariant: "apps-host-unreached-claim-released",
     },
   },

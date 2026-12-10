@@ -179,7 +179,7 @@ To test delivery on Local:
 
 - [Workflows](/docs/workflows)
 - [Schedules](/docs/schedules)
-- [Author an app](/docs/author-an-app)
+- [Build an app](/docs/build)
 - [Self-host Executor](/docs/run/self-host)
 
 Using Executor CLI 2.0.0-beta.79? For app management and Git, run `executor apps login --host <your origin>`. For tool commands and MCP, run `executor login --host <your origin>`.

@@ -80,6 +80,15 @@ export const feature: Feature = {
       surfaces: ["cloud-web", "self-host-web"],
     },
     {
+      id: "listing-icon",
+      outcome: "works",
+      observed:
+        "A listing shows the icon its app's code declares, also when the published commit only renamed, described or titled the app and was never deployed, as after Rename and continue.",
+      proof:
+        "The registry serves that icon for the published commit, and its preview card draws it.",
+      surfaces: ["cloud-web"],
+    },
+    {
       id: "unpublish",
       outcome: "works",
       observed: "executor apps unpublish removes a listing; installed copies keep working.",

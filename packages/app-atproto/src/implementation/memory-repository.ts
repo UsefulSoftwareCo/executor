@@ -64,13 +64,40 @@ export const makeMemoryRepository = Effect.sync((): PackageRepository => {
           )
           .sort((left, right) => (left.rkey < right.rkey ? -1 : left.rkey > right.rkey ? 1 : 0)),
       ),
+    listPublicRecords: (collection) =>
+      Effect.sync(() =>
+        [...records.values()]
+          .filter((record) => record.collection === collection && record.visibility === "public")
+          .sort((left, right) =>
+            left.did !== right.did
+              ? left.did < right.did
+                ? -1
+                : 1
+              : left.rkey < right.rkey
+                ? -1
+                : left.rkey > right.rkey
+                  ? 1
+                  : 0,
+          ),
+      ),
+    listPublishers: () => Effect.sync(() => [...publishers.values()]),
     putBlob: (blob) =>
       Effect.sync(() => {
         const key = `${blob.did}\u0000${blob.cid}`;
         const existing = blobs.get(key);
         if (existing === undefined) blobs.set(key, blob);
-        else if (blob.visibility === "public")
-          blobs.set(key, { ...existing, visibility: "public" });
+        else {
+          const mimeType = existing.mimeType ?? blob.mimeType;
+          const visibility =
+            blob.visibility === "public" || existing.visibility === "public"
+              ? "public"
+              : existing.visibility;
+          blobs.set(key, {
+            ...existing,
+            visibility,
+            ...(mimeType === undefined ? {} : { mimeType }),
+          });
+        }
       }),
     getBlob: (did, cid) => Effect.sync(() => blobs.get(`${did}\u0000${cid}`) ?? null),
     removeOwner: (owner) =>

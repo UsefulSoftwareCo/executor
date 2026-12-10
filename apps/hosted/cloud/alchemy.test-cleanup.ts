@@ -8,7 +8,6 @@ import { Effect, Layer, Schema } from "effect";
 import { Stage } from "alchemy/Stage";
 import { TestStageSlug } from "./src/contracts/test-stage-lifetime.ts";
 import { ExecutorShHostnameProvider } from "./src/infrastructure/executor-sh.ts";
-import { PreviousTestDatabaseCleanup } from "./src/infrastructure/previous-test-database-cleanup.ts";
 import {
   TestStageBuildCleanup,
   TestStageBucketCleanup,
@@ -36,7 +35,6 @@ export default Alchemy.Stack(
       Planetscale.providers(),
       Neon.providers(),
       TestStageDomainCleanup().pipe(Layer.provide(cleanupState)),
-      PreviousTestDatabaseCleanup(),
       ExecutorShHostnameProvider(),
     ),
     state: cleanupState,

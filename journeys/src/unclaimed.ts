@@ -315,6 +315,7 @@ export const unclaimedEntrypoints: ReadonlyArray<Unclaimed> = [
       "GET /blog/*",
       "GET /docs/*",
       "GET /experiments/*",
+      "GET /explore/*",
       "GET /google-oauth",
       "GET /google-workspace",
       "GET /pricing",

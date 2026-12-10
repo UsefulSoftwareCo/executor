@@ -665,3 +665,7 @@ export const version4017Tables = {
 export const eventSelectionIndexes = [
   "CREATE INDEX IF NOT EXISTS executor_event_subscriptions_owner_selection ON executor_event_subscriptions (owner, status) WHERE app IS NULL",
 ] as const;
+
+const { appRecords: _appRecords, ...withoutAppRecords } = version4017Tables;
+
+export const version4018Tables = withoutAppRecords;

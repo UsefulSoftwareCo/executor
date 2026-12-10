@@ -33,7 +33,7 @@ otherwise.
   - Registry validation, limits & snapshot resolution: `packages/sdk/src/contracts/registry.ts`, `packages/sdk/src/implementation/registry.ts`, `packages/sdk/src/contracts/source.ts`
   - Hosted publish permissions & UI: `apps/hosted/server/src/app-management.ts`, `packages/app-management/src/http.ts`, `apps/hosted/web/src/implementation/pages/app-detail.tsx`, `apps/local/web/src/implementation/pages/app-detail.tsx`, `packages/ui/src/implementation/dashboard/publish-app.tsx`
   - CLI publish, catalog, install & host selection: `packages/app-management/src/cli.ts`, `packages/app-management/src/implementation/hosts.ts`, `packages/app-management/src/implementation/node-auth.ts`, `apps/local/server/src/implementation/server.ts`, `apps/hosted/self-host/src/implementation/executor-services.ts`
-  - End-to-end publish/install sequence: `e2e/tests/package-scopes.spec.ts`, `e2e/tests/add-app-registry.spec.ts`
+  - End-to-end publish/install sequence (current `main`): `journeys/test/hosted-publish.journey.ts`, `journeys/test/cli-sign-in.journey.ts`
 
 - `/docs/apps/source-and-git` (`apps/docs/content/apps/source-and-git.md`)
   - Dashboard Source tab & History: `packages/ui/src/implementation/dashboard/app-workspace.tsx`, `packages/app-management/src/implementation/source-display.ts`, `packages/app-source/src/implementation/git-repositories.ts`, `packages/app-source/src/implementation/protected-git.ts`

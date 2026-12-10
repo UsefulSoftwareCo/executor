@@ -756,7 +756,6 @@ export const writeMemberList = (row: {
   readonly bytes: number;
   readonly listedAt: Date;
   readonly links: string;
-  readonly betweenForTest?: Effect.Effect<void> | undefined;
 }) =>
   underDeploymentMemberListLock(row.deployment, (sql) =>
     Effect.gen(function* () {
@@ -772,7 +771,6 @@ export const writeMemberList = (row: {
       else
         yield* sql`update apps_host_list_contents set used_at = now()
         where deployment = ${row.deployment} and digest = ${row.digest}`;
-      if (row.betweenForTest !== undefined) yield* row.betweenForTest;
       yield* sql`insert into apps_host_member_lists
         (deployment, member, digest, ttl_ms, listed_at, refreshed_at, links)
       values (${row.deployment}, ${row.member}, ${row.digest}, ${row.ttlMs}, ${row.listedAt}, null,

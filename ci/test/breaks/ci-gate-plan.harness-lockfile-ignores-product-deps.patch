@@ -1,7 +1,7 @@
 diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/plan.ts
 --- a/ci/src/implementation/gate/plan.ts
 +++ b/ci/src/implementation/gate/plan.ts
-@@ -869,7 +869,7 @@ export const harnessLockfileDigest = (input: {
+@@ -760,7 +760,7 @@ export const harnessLockfileDigest = (input: {
        return [selector, normalized, input.patchHashes.get(normalized) ?? null] as const;
      });
    const trusted = trustedDependencies.filter((name) => reachedNames.has(name)).toSorted();
@@ -9,4 +9,4 @@ diff --git a/ci/src/implementation/gate/plan.ts b/ci/src/implementation/gate/pla
 +  return sha256(input.lockfile);
  };
  
- export const rootManifestDigest = (manifest: string, kind: AdmissionKind) => {
+ export const rootManifestDigest = (manifest: string) => {

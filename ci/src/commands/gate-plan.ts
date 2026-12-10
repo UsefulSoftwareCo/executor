@@ -8,22 +8,8 @@ import {
   writeGithubOutputs,
 } from "../implementation/gate/forge-github-env.ts";
 import { attemptClock, clockWords } from "../implementation/gate/attempt-clock.ts";
-import {
-  admissionBudgetOf,
-  admissionSampleOf,
-  admissionSampleVariable,
-  admissionMatrixOf,
-  gitText,
-  makePlan,
-  readFinishedUnits,
-  resolvePlanCommits,
-} from "../implementation/gate/plan.ts";
+import { gitText, makePlan, resolvePlanCommits } from "../implementation/gate/plan.ts";
 import { renderPlan } from "../implementation/gate/plan-render.ts";
-import {
-  admissionBudgetVariable,
-  reearnBudgetVariable,
-  reearnUnitsDefault,
-} from "../contracts/gate-paths.ts";
 
 const { values } = parseArgs({
   options: {
@@ -40,11 +26,11 @@ if (values.help) {
     [
       "bun run ci gate-plan [--known DIR] [--out FILE] [--base-ref REF] [--head REF]",
       "",
-      "Plan what the gate runs for the commits between the base and the head: which checks, test files,",
-      "journeys and admission units the change reaches. Loads with no installed package, so it runs before",
-      "bun install. Writes the plan as JSON to --out (default .gate/plan.json) and prints it.",
+      "Plan what the gate runs for the commits between the base and the head: whether the hosted tests run,",
+      "and which journeys the change reaches and on how many machines. Loads with no installed package, so",
+      "it runs before bun install. Writes the plan as JSON to --out (default .gate/plan.json) and prints it.",
       "",
-      "  --known DIR      results of earlier runs, whose finished units are not planned again",
+      "  --known DIR      results of earlier runs, whose journey timings and machine costs size the shards",
       "  --base-ref REF   the branch the change merges into (default origin/main)",
       "  --head REF       the commit to plan (default HEAD)",
       "",
@@ -71,22 +57,7 @@ const plan = makePlan({
   ...(clock === undefined ? {} : { plannedAtMs: Date.now() - Date.parse(clock.startedAt) }),
   kind: environment?.kind ?? "local",
   known: values.known === undefined ? undefined : resolve(values.known),
-  finished: readFinishedUnits(
-    values.known === undefined ? undefined : resolve(values.known),
-    commits.tested,
-  ),
   platform: { os: process.platform, arch: process.arch, node: process.versions.node },
-  budget:
-    environment?.kind === "scheduled"
-      ? admissionBudgetOf(
-          process.env[reearnBudgetVariable],
-          reearnBudgetVariable,
-          reearnUnitsDefault,
-        )
-      : {
-          ...admissionBudgetOf(process.env[admissionBudgetVariable]),
-          ...(admissionSampleOf(process.env[admissionSampleVariable]) ? { sample: true } : {}),
-        },
 });
 
 const out = resolve(values.out);
@@ -101,13 +72,8 @@ const shards = plan.journeys.shards.map((shard) => ({
 }));
 writeGithubOutputs({
   "journey-shards": JSON.stringify(shards),
-  "journey-sides": JSON.stringify(plan.journeys.sides),
   "has-journeys": shards.length > 0 ? "true" : "false",
   "has-hosted": plan.hosted.planned ? "true" : "false",
-  "admission-now": admissionMatrixOf(plan.admissionUnits.now),
-  "has-admission-now": plan.admissionUnits.now.length > 0 ? "true" : "false",
-  "admission-later": admissionMatrixOf(plan.admissionUnits.later),
-  "has-admission-later": plan.admissionUnits.later.length > 0 ? "true" : "false",
   clock: clock === undefined ? "" : JSON.stringify(clock),
 });
 if (github) appendGithubSummary(`### Plan\n\n\`\`\`\n${text}\n\`\`\``);

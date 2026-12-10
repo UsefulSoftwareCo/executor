@@ -61,6 +61,24 @@ const prove = (root: string, test: { readonly id: string; readonly path: string 
           path.join(root, "packages/apps/dist"),
           path.join(copy.directory, "packages/apps/dist"),
         ]);
+      const testSource = yield* fs.readFileString(path.join(root, testFile));
+      const imported = yield* Effect.forEach(
+        [...testSource.matchAll(/from "(\.{1,2}\/[^"]+)"/gu)].map((match) =>
+          path.join(path.dirname(path.join(root, testFile)), match[1] ?? ""),
+        ),
+        (file) => fs.readFileString(file).pipe(Effect.orElseSucceed(() => "")),
+      );
+      const buildsAppsNext = [testSource, ...imported].some((source) =>
+        source.includes("apps-next/"),
+      );
+      if (buildsAppsNext || touched.some((file) => file.startsWith("packages/apps-next/")))
+        yield* inCopy(copy.directory, "apps 2 install", "bun", [
+          "install",
+          "--cwd",
+          "packages/apps-next",
+          "--frozen-lockfile",
+          "--ignore-scripts",
+        ]);
       const built = yield* Clock.currentTimeMillis;
       const hosted = testFile.includes("/test/hosted/");
       const report = path.join(copy.directory, ".lab/break-report.json");

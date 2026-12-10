@@ -1,7 +1,7 @@
 import { AlchemyContext } from "alchemy/AlchemyContext";
 import * as Output from "alchemy/Output";
 import { Stage } from "alchemy/Stage";
-import { Config, Effect, Redacted, Schema, Option } from "effect";
+import { Config, Effect, Redacted } from "effect";
 import type { PostHogOutput } from "./posthog-output.ts";
 import { productionSiteTelemetry } from "../contracts/edge-paths.ts";
 import { pinnedInProduction } from "./site-telemetry.ts";
@@ -9,33 +9,6 @@ import { workerRelease } from "./release.ts";
 
 export const postHogSettings = Effect.gen(function* () {
   const dev = (yield* AlchemyContext).dev;
-  const localPort = dev
-    ? yield* Config.Number("POSTHOG_LOCAL_TEST_PORT").pipe(Config.option)
-    : Option.none();
-  if (Option.isSome(localPort)) {
-    const port = yield* Schema.decodeUnknownEffect(
-      Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 65535 })),
-    )(localPort.value).pipe(Effect.orDie);
-    const host = `http://127.0.0.1:${port}`;
-    return {
-      env: (_release: Effect.Effect<string>) =>
-        Effect.succeed({
-          EXECUTOR_POSTHOG: Output.asOutput(
-            Redacted.make(
-              JSON.stringify({
-                token: "synthetic-ingestion-key",
-                host,
-                path: "/api/0123456789abcdef",
-                environment: "test-local",
-                release: "fixture",
-              }),
-            ),
-          ),
-        }),
-      build: {},
-      analyticsProxy: Output.asOutput<string | null>("/api/0123456789abcdef"),
-    };
-  }
   const enabled =
     !dev && (yield* Config.Boolean("POSTHOG_ENABLED").pipe(Config.withDefault(false)));
   if (!enabled)

@@ -1,10 +1,4 @@
-import {
-  GateReportJson,
-  type AdmissionResult,
-  type GateReport,
-  type JourneySideRun,
-  type StepResult,
-} from "./gate.ts";
+import { GateReportJson, type GateReport, type JourneySideRun, type StepResult } from "./gate.ts";
 import { ownerReviewReasons, type ProofManifest } from "./proof-manifest.ts";
 import { BundleToken, proofStoreOrigin } from "./proof-store.ts";
 import { pullRequestVerdictDuration } from "./requirements.ts";
@@ -13,7 +7,6 @@ import { Result, Schema } from "effect";
 export const verdictExitCodes = {
   pass: 0,
   fail: 1,
-  "admission-pending": 2,
   inconclusive: 3,
   "no-verdict": 4,
   "not-started": 5,
@@ -26,8 +19,6 @@ export type VerdictOutcome = keyof typeof verdictExitCodes;
 export const verdictMeanings: { readonly [Outcome in VerdictOutcome]: string } = {
   pass: "the gate passed this commit",
   fail: "the gate failed this commit; each cause is printed with its reproduce command",
-  "admission-pending":
-    "the gate failed only because new or changed tests or journeys still await admission; the code is not at fault",
   inconclusive:
     "the gate passed, but the change touches the code that produces proof, so the proof needs its owner's review",
   "no-verdict":
@@ -305,15 +296,6 @@ export type VerdictTimeline = {
   readonly late: boolean;
 };
 
-export type PendingAdmission = {
-  readonly total: number;
-  readonly harness: number;
-  readonly tests: number;
-  readonly hosted: number;
-  readonly journeys: number;
-  readonly examples: ReadonlyArray<string>;
-};
-
 export type Verdict = {
   readonly outcome: VerdictOutcome;
   readonly exitCode: number;
@@ -326,7 +308,6 @@ export type Verdict = {
   readonly proof: string | undefined;
   readonly timeline: VerdictTimeline | undefined;
   readonly causes: ReadonlyArray<Cause>;
-  readonly pendingAdmission: PendingAdmission | undefined;
   readonly notes: ReadonlyArray<string>;
   readonly next: string;
 };
@@ -380,12 +361,6 @@ const stepPassed = (step: StepResult) =>
 
 const stepBlocks = (step: StepResult) => step.blocking !== false;
 
-const admissionOpen = (admission: AdmissionResult) =>
-  admission.state !== "reused" && admission.state !== "admitted";
-
-const journeyRunsOnHead = (report: GateReport) =>
-  (report.journeys ?? []).filter((run) => run.side === "after");
-
 const headJourneyStepId = (run: JourneySideRun) => `journeys-after-${run.shard}`;
 
 export const replayOne = (replay: string, journey: string, file: string) =>
@@ -414,12 +389,10 @@ const evidenceOf = (source: ReportSource, journey: string, checkpoint: string | 
   return `proof page ${viewer} · bundle path ${file.slice(0, file.lastIndexOf("/") + 1)}`;
 };
 
-export const causesOf = (
-  source: ReportSource,
-): { readonly causes: ReadonlyArray<Cause>; readonly pending: PendingAdmission | undefined } => {
+export const causesOf = (source: ReportSource): ReadonlyArray<Cause> => {
   const { report, runUrl } = source;
   const causes: Array<Cause> = [];
-  const failedJourneys = journeyRunsOnHead(report).flatMap((run) =>
+  const failedJourneys = (report.journeys ?? []).flatMap((run) =>
     run.outcomes
       .filter((outcome) => outcome.status !== "passed")
       .map((outcome) => ({ run, outcome })),
@@ -470,7 +443,7 @@ export const causesOf = (
       reproduce: replayOne(run.replay, outcome.journey, outcome.file),
       evidence: evidenceOf(source, outcome.journey, outcome.failedAt),
     });
-  for (const run of journeyRunsOnHead(report)) {
+  for (const run of report.journeys ?? []) {
     const unrun = run.outcomes.filter((outcome) => outcome.status === "not-run");
     const first = unrun[0];
     if (first === undefined) continue;
@@ -489,41 +462,7 @@ export const causesOf = (
       evidence: `run ${runUrl}`,
     });
   }
-  const admissions = report.admissions ?? [];
-  for (const admission of admissions.filter(
-    (candidate) => admissionOpen(candidate) && candidate.state !== "pending",
-  ))
-    causes.push({
-      what: `admission of ${admission.kind} ${admission.journey === undefined ? admission.file : `journey ${admission.journey}`} ${admission.state === "unfinishable" ? "cannot finish" : "failed"}`,
-      error: clip(firstLine(admission.detail) || admission.state),
-      reproduce: admission.reproduce,
-      evidence: `run ${runUrl}`,
-    });
-  const pending = admissions.filter((admission) => admission.state === "pending");
-  const harness = pending.filter((admission) => admission.file.startsWith("harness:"));
-  const pendingAdmission =
-    pending.length === 0
-      ? undefined
-      : {
-          total: pending.length,
-          harness: harness.length,
-          tests: pending.filter(
-            (admission) => admission.kind === "tests" && !harness.includes(admission),
-          ).length,
-          hosted: pending.filter(
-            (admission) => admission.kind === "hosted" && !harness.includes(admission),
-          ).length,
-          journeys: pending.filter(
-            (admission) => admission.kind === "journeys" && !harness.includes(admission),
-          ).length,
-          examples: pending
-            .filter((admission) => !harness.includes(admission))
-            .slice(0, 3)
-            .map((admission) =>
-              admission.journey === undefined ? admission.file : `journey ${admission.journey}`,
-            ),
-        };
-  return { causes, pending: pendingAdmission };
+  return causes;
 };
 
 const gateAnnotationTitle = /^(gate: |test )/u;
@@ -651,7 +590,6 @@ const make = (
     readonly headline: string;
     readonly next: string;
     readonly causes?: ReadonlyArray<Cause>;
-    readonly pendingAdmission?: PendingAdmission | undefined;
     readonly notes?: ReadonlyArray<string>;
   },
 ): VerdictStep => ({
@@ -662,7 +600,6 @@ const make = (
     ...base,
     headline: fields.headline,
     causes: fields.causes ?? [],
-    pendingAdmission: fields.pendingAdmission,
     notes: fields.notes ?? [],
     next: fields.next,
   },
@@ -935,22 +872,14 @@ export const decide = (
       next: `nothing here says the code is at fault; open the run (${runPage}) and tell the owner`,
     });
   if (source !== undefined) {
-    const { causes, pending } = causesOf(source);
-    if (causes.length === 0 && pending === undefined)
+    const causes = causesOf(source);
+    if (causes.length === 0)
       return unreadable(
         `NO READABLE VERDICT for ${short(asked)}: the gate job failed, but its report names nothing that failed`,
       );
-    if (causes.length === 0 && pending !== undefined)
-      return make("admission-pending", withTimeline, {
-        headline: `FAIL, ADMISSION ONLY: every check, test and journey passed ${short(asked)}; the gate fails only because ${pending.total} admission${pending.total === 1 ? " is" : "s are"} still pending`,
-        pendingAdmission: pending,
-        notes,
-        next: 'the code is not at fault; do not change it for this. Admission continues on the next push, or when the owner chooses "re-run all jobs"',
-      });
     return make("fail", withTimeline, {
-      headline: `FAIL: the gate failed ${short(asked)}: ${causes.length} cause${causes.length === 1 ? "" : "s"}${pending === undefined ? "" : `, and ${pending.total} admission${pending.total === 1 ? "" : "s"} pending`}`,
+      headline: `FAIL: the gate failed ${short(asked)}: ${causes.length} cause${causes.length === 1 ? "" : "s"}`,
       causes,
-      pendingAdmission: pending,
       notes,
       next: "reproduce each cause with its command, fix it, push, and run this again for the new commit",
     });
@@ -1001,32 +930,13 @@ export const renderVerdict = (verdict: Verdict) => {
     lines.push(
       `… and ${verdict.causes.length - causesShown} more causes, listed with --json and on the proof page`,
     );
-  const pending = verdict.pendingAdmission;
-  if (pending !== undefined) {
-    const parts = [
-      [pending.harness, "harness check"],
-      [pending.tests, "test file"],
-      [pending.hosted, "hosted test file"],
-      [pending.journeys, "journey"],
-    ] as const;
-    lines.push(
-      `… awaiting admission: ${parts
-        .filter(([count]) => count > 0)
-        .map(([count, what]) => `${count} ${what}${count === 1 ? "" : "s"}`)
-        .join(
-          ", ",
-        )}${pending.examples.length === 0 ? "" : ` (e.g. ${pending.examples.join(", ")})`}; this is not a failure of the code`,
-    );
-  }
   for (const note of verdict.notes) lines.push(`note: ${note}`);
   lines.push(`next: ${verdict.next}`);
   return lines.join("\n");
 };
 
 const headOutcomes = (report: GateReport) =>
-  (report.journeys ?? [])
-    .filter((run) => run.side === "after")
-    .flatMap((run) => run.outcomes.map((outcome) => ({ run, outcome })));
+  (report.journeys ?? []).flatMap((run) => run.outcomes.map((outcome) => ({ run, outcome })));
 
 export const otherRunNotes = (input: {
   readonly causes: ReadonlyArray<Cause>;

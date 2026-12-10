@@ -1,12 +1,10 @@
 import { type BuildId, RuntimeBuildUnavailable } from "@executor-js/sdk/core";
 import {
   type FrameworkIdentity,
-  InlinedWorkerBuild,
   linkWorkerBuild,
   type LoadedWorkerBuild,
   RetainedFramework,
   RetainedWorkerBuild,
-  type StoredWorkerBuild,
 } from "@executor-js/sdk/workerd";
 import { Clock, Effect, FiberSet, Schema, Struct } from "effect";
 import {
@@ -21,14 +19,9 @@ const cached = <A>(read: () => Promise<A>) =>
   Effect.tryPromise({ try: read, catch: () => new BuildCacheFailed() });
 type Cache = Awaited<ReturnType<typeof caches.open>>;
 
-const ExecutableWorkerBuild = Schema.Union([
-  RetainedWorkerBuild.mapFields(
-    Struct.pick(["format", "mainModule", "modules", "framework", "database", "protocol"]),
-  ),
-  InlinedWorkerBuild.mapFields(
-    Struct.pick(["format", "mainModule", "modules", "database", "protocol"]),
-  ),
-]);
+const ExecutableWorkerBuild = RetainedWorkerBuild.mapFields(
+  Struct.pick(["format", "mainModule", "modules", "framework", "database", "protocol"]),
+);
 type ExecutableWorkerBuild = typeof ExecutableWorkerBuild.Type;
 
 type Entry =
@@ -43,7 +36,7 @@ const frameworkKey = (identity: FrameworkIdentity) => `framework:${identity.sha2
 
 const textBytes = (...texts: ReadonlyArray<string>) =>
   texts.reduce((total, text) => total + 2 * text.length, 0);
-const modulesBytes = (modules: StoredWorkerBuild["modules"]) =>
+const modulesBytes = (modules: RetainedWorkerBuild["modules"]) =>
   Object.entries(modules).reduce(
     (total, [name, module]) =>
       total +
@@ -57,31 +50,21 @@ const modulesBytes = (modules: StoredWorkerBuild["modules"]) =>
     isolateBuildEntryOverhead,
   );
 
-const executable = (record: StoredWorkerBuild): ExecutableWorkerBuild =>
-  record.format === 1
-    ? {
-        format: 1,
-        mainModule: record.mainModule,
-        modules: record.modules,
-        database: record.database,
-        protocol: record.protocol,
-      }
-    : {
-        format: 2,
-        mainModule: record.mainModule,
-        modules: record.modules,
-        framework: record.framework,
-        database: record.database,
-        protocol: record.protocol,
-      };
+const executable = (record: RetainedWorkerBuild): ExecutableWorkerBuild => ({
+  format: record.format,
+  mainModule: record.mainModule,
+  modules: record.modules,
+  framework: record.framework,
+  database: record.database,
+  protocol: record.protocol,
+});
 const recordEntry = {
   value: (entry: Entry) => ("record" in entry ? entry.record : undefined),
   entry: (record: ExecutableWorkerBuild): Entry => ({
     record,
     bytes:
       modulesBytes(record.modules) +
-      textBytes(record.mainModule) +
-      (record.format === 2 ? textBytes(record.framework.version, record.framework.sha256) : 0),
+      textBytes(record.mainModule, record.framework.version, record.framework.sha256),
   }),
 };
 const frameworkEntry = {
@@ -256,7 +239,7 @@ export const cachedRuntimeBuilds = <R>(
   load: {
     readonly record: (
       build: BuildId,
-    ) => Effect.Effect<StoredWorkerBuild, RuntimeBuildUnavailable, R>;
+    ) => Effect.Effect<RetainedWorkerBuild, RuntimeBuildUnavailable, R>;
     readonly framework: (
       identity: FrameworkIdentity,
     ) => Effect.Effect<RetainedFramework, RuntimeBuildUnavailable, R>;

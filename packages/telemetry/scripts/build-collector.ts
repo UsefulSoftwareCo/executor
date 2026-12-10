@@ -809,19 +809,10 @@ const afterBuild = (what: string, work: () => void) => {
 const unwritableNote = (target: Target) =>
   path.join(cacheRoot(), "locks", target.name, "store-unwritable");
 
-const prepareNote = (line: string) => {
-  const file = process.env.EXECUTOR_PREPARE_NOTES;
-  if (file === undefined || file === "") return;
-  try {
-    fs.appendFileSync(file, `${line}\n`);
-  } catch {}
-};
-
 const storeBroken = (target: Target, reason: string) => {
   const store = path.join(cacheRoot(), "store", target.name);
   const line = `The shared collector store ${store} cannot be written (${reason}). This build stands, but it is not stored: every workspace compiles its own until the store can be written again.`;
   console.error(`\n*** ${line}\n`);
-  prepareNote(line);
   const note = unwritableNote(target);
   try {
     fs.mkdirSync(path.dirname(note), { recursive: true });

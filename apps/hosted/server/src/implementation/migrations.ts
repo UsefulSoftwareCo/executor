@@ -108,6 +108,10 @@ const hostedProductMigrations = migrateProductSteps("private_hosted_migrations",
   "11_tool_call_log": migrateToolCallLog,
   "12_personal_accounts": migratePersonalAccounts,
   "13_oauth_token_indexes": migrateOAuthTokenIndexes,
+  "14_drop_account_groups": Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    yield* sql`drop table if exists hosted_account_groups`;
+  }),
 });
 
 const migrationLock = 641028113;

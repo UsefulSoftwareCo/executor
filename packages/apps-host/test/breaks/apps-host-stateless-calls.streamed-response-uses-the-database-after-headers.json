@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host ended a request's invocation when the app's reply began, a body that streams after its headers would lose its database mid-stream, so a transaction or write after the headers would fail and the response break off."
+}

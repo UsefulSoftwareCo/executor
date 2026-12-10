@@ -1,5 +1,3 @@
-import { Schema } from "effect";
-
 const MiB = 1024 * 1024;
 
 export interface FileLimits {
@@ -15,33 +13,21 @@ export const defaultFileLimits: FileLimits = {
 export interface HostLimits {
   readonly wakesPerHour: number;
   readonly wakeSpacingMs: number;
-  readonly loadedApps: number;
   readonly startsAtOnce: number;
   readonly firstResponseMs: number;
   readonly firstResponseCeilingMs: number;
   readonly databaseBytes: number;
   readonly recordsBytes: number;
-  readonly idleGapMs: number;
-  readonly idleHoldMs: number;
 }
 
 export const defaultHostLimits: HostLimits = {
   wakesPerHour: 600,
   wakeSpacingMs: 60_000,
-  loadedApps: 200,
   startsAtOnce: 8,
   firstResponseMs: 60_000,
   firstResponseCeilingMs: 10 * 60_000,
   databaseBytes: 8 * 1024 ** 3,
   recordsBytes: 500 * MiB,
-  idleGapMs: 5 * 60_000,
-  idleHoldMs: 5 * 60_000,
-};
-
-export const cloudHostLimits: HostLimits = {
-  ...defaultHostLimits,
-  idleGapMs: 2_000,
-  idleHoldMs: 30_000,
 };
 
 export interface MemberListLimits {
@@ -51,16 +37,6 @@ export interface MemberListLimits {
   readonly bytesPerDeployment: number;
   readonly membersPerDeployment: number;
 }
-
-export const MemberListLimitsJson = Schema.fromJsonString(
-  Schema.Struct({
-    toolsPerList: Schema.Int,
-    bytesPerList: Schema.Int,
-    listsPerDeployment: Schema.Int,
-    bytesPerDeployment: Schema.Int,
-    membersPerDeployment: Schema.Int,
-  }),
-);
 
 export const defaultMemberListLimits: MemberListLimits = {
   toolsPerList: 10_000,

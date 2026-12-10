@@ -42,7 +42,7 @@ A public package has one current published revision. Republishing replaces that 
 - **From the catalog:** On **Local**, **Self-host**, or **Cloud**, open **Add app → Browse app catalog** and click **Add** beside a catalog app to install an independent copy and deploy it, then connect any required accounts. If an app with that name already exists, Executor prompts **Choose another name** so you can enter a different **App name**. The feed defaults to `EXECUTOR_CATALOG_URL` (`https://catalog.executor.sh/index.json`; set `EXECUTOR_CATALOG_URL=off` on Local or Self-host to disable it). On **Cloud** and **Self-host**, agents can search with `organization.catalog` and install an entry with `apps.install`.
 - **From an MCP server:** Choose **Add app → From an MCP server** to import a remote MCP server by URL.
 - **From a public listing:** Install using the listing's package name and exact current commit. Through hosted app management, authorize write access with an all-apps policy. Link the required accounts on your copy.
-- **From source:** Write TypeScript and deploy it. See [Author an app](/docs/author-an-app).
+- **From source:** Write TypeScript and deploy it. See [Build an app](/docs/build).
 
 After deploying or changing account links, discover tools again in a new `execute` call.
 
@@ -52,7 +52,7 @@ After deploying or changing account links, discover tools again in a new `execut
 
 ## Related
 
-- [Author an app](/docs/author-an-app)
+- [Build an app](/docs/build)
 - [Tools and approvals](/docs/concepts/tools-and-approvals)
 - [Providers and accounts](/docs/concepts/providers-and-accounts)
 - [Organizations and access](/docs/concepts/organizations-and-access)

@@ -116,9 +116,10 @@ does.
 2. **A tool handler requires nothing it does not declare**: list services it
    uses in `Tool.make(…, { dependencies: [...] })`; declare the failures an
    agent should see with `failure`.
-3. **Nothing in memory survives going idle.** Executor stops the app between
-   requests and between background runs. A forked fiber, a timer, a cache in a
-   variable: all gone. Keep state in SQL, the key-value store or files.
+3. **Nothing in memory survives a request.** Executor starts the app afresh
+   for every request and every background run, and stops it when that ends. A
+   forked fiber, a timer, a cache in a variable: all gone. Keep state in SQL,
+   the key-value store or files.
 4. **Workflows replay.** The body runs again from the top on every wake. Put
    anything with a side effect, and any read of the clock or randomness, in an
    `Activity`. See [background.md](background.md).
@@ -147,7 +148,7 @@ does.
    measured yet.
 
 9. **Do not compute for long in one call.** On Executor Cloud about 30 seconds
-   of computing without yielding stops the call and replaces the app's copy;
+   of computing without yielding stops the call;
    on a self-hosted Executor nothing stops it and it holds every app. Work in
    steps of a few seconds: see "A long computation" in
    [background.md](background.md).

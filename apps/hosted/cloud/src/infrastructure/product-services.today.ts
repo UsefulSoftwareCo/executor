@@ -15,7 +15,7 @@ import { SqlClient } from "effect/sql";
 import { cloudBuildAsset } from "../implementation/build-storage.ts";
 import { cachedBuildAssets } from "../implementation/asset-cache.ts";
 import { cloudBlobs } from "./blobs.ts";
-import { cloudExecutor } from "./executor.ts";
+import { cloudExecutor, type CloudRegistryFactory } from "./executor.ts";
 import { cloudCachePrefetcher } from "./runtime.ts";
 import type { AppSources } from "./source.ts";
 import { cloudOrigin } from "./stage.ts";
@@ -27,10 +27,16 @@ export const cloudProductServices = Effect.fn(function* (
   databases: Cloudflare.DurableObject<AppDataSupervisor>,
   sources: AppSources,
   markdown: MarkdownReader,
+  registry?: CloudRegistryFactory,
 ) {
   const origin = yield* cloudOrigin.pipe(Effect.orDie);
   const blobs = yield* cloudBlobs;
-  const { executor, database, background } = yield* cloudExecutor(databases, sources, markdown);
+  const { executor, database, background } = yield* cloudExecutor(
+    databases,
+    sources,
+    markdown,
+    registry,
+  );
   const prefetcher = yield* cloudCachePrefetcher(databases);
   const assets = yield* makeExecutionMemo(
     cachedBuildAssets(

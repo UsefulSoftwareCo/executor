@@ -91,12 +91,20 @@ export const Publication = Schema.Struct({
 export type Publication = typeof Publication.Type;
 /**
  * The image a listing shows for itself: an icon the app declared on `defineApp`, recorded from
- * its build of the published commit. Kept out of `Publication` so listing every app stays small.
+ * its build of the published commit, or from a build of the same code when that commit only
+ * changed the listing's words. Kept out of `Publication` so listing every app stays small.
  */
 export const PublicationIcon = Schema.Struct({
   src: AppIcon.fields.src.check(Schema.isPattern(/^data:image\//u)),
 });
 export type PublicationIcon = typeof PublicationIcon.Type;
+/**
+ * How many of an app's newest builds publishing compares with a published commit that was never
+ * built. A build's code matches when it differs only in the listing's own words: the root
+ * README.md and package.json's `name`, `description` and `executor.title`. Each comparison reads
+ * one build's retained source.
+ */
+export const listingIconBuilds = 10;
 /**
  * The icon a listing keeps from its app's declared icons: one drawn for a light background, else
  * one for any background, as an inline image. Icons given only by URL are not kept.
@@ -199,7 +207,7 @@ export interface Registry {
 
 /** A public listing has one stable URL even when its selected commit changes. */
 export const registryPublicationPath = (name: string): string =>
-  `/apps/${name.slice(1).split("/").map(encodeURIComponent).join("/")}`;
+  `/explore/${name.slice(1).split("/").map(encodeURIComponent).join("/")}`;
 
 const decodeListingSegment = (segment: string) =>
   Option.liftThrowable(decodeURIComponent)(segment).pipe(
@@ -250,6 +258,39 @@ export interface RegistryStorage {
   readonly owned: (owner: OwnerId) => Effect.Effect<ReadonlyArray<Publication>, RegistryError>;
   readonly publish: (input: StoredPublication) => Effect.Effect<Publication, RegistryError>;
   readonly unpublish: (owner: OwnerId, name: string) => Effect.Effect<void, RegistryError>;
+  /** Optional direct snapshot/file/icon/scope overrides when storage is backed by ATProto. */
+  readonly snapshot?: (
+    name: string,
+    commit: string,
+  ) => Effect.Effect<PublicationSnapshot, RegistryError>;
+  readonly file?: (
+    name: string,
+    commit: string,
+    path: string,
+  ) => Effect.Effect<Uint8Array, RegistryError>;
+  readonly icon?: (name: string, commit: string) => Effect.Effect<PublicationIcon, RegistryError>;
+  readonly allowsScope?: (owner: OwnerId, scope: string) => Effect.Effect<boolean, RegistryError>;
+}
+/**
+ * Host-only: reads ATProto publishing needs from an app's own revisions, the icon a build of the
+ * published code declared and the files packed into its bundle.
+ */
+export const PublicListingIconsHost = Symbol.for("executor/PublicListingIconsHost");
+export interface PublicListingIcons {
+  /** Resolve an app commit's inline built icon for publishing into the ATProto registry. */
+  readonly resolveForApp: (input: {
+    readonly owner: OwnerId;
+    readonly app: AppId;
+    readonly commit: typeof SourceCommit.Type;
+    readonly files: SourceFiles;
+  }) => Effect.Effect<PublicationIcon | undefined, RegistryError>;
+  /** Read a binary or stored file from an app revision for packing into an ATProto bundle. */
+  readonly readRevisionFile: (input: {
+    readonly owner: OwnerId;
+    readonly app: AppId;
+    readonly commit: typeof SourceCommit.Type;
+    readonly path: string;
+  }) => Effect.Effect<Uint8Array, RegistryError>;
 }
 /**
  * Where this executor's public catalog lives. A remote registry only reads another host's

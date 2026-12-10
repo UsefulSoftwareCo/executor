@@ -15,12 +15,18 @@ export interface StoredBuild {
   >;
   readonly url: string;
   readonly vendor: string | null;
+  /**
+   * The version of the app contract the build was made for (`CONTRACT_VERSION` of `apps`).
+   * Absent from a build made before it was stamped, which is contract version 1.
+   */
+  readonly contractVersion?: number | undefined;
 }
 
 export interface BuiltApp {
   readonly mainModule: string;
   readonly modules: StoredBuild["modules"];
   readonly vendor: string | null;
+  readonly contractVersion: number;
   readonly installMs: number;
   readonly bundleMs: number;
   readonly vendorMs: number;
@@ -254,6 +260,8 @@ export type PlatformStopTag =
   | "NotStarted"
   | "BegunElsewhere"
   | "AppStopped"
+  /** No host gives it now: kept so records and answers stored before stateless apps still read. */
+  | "SubrequestBudget"
   | "OrganizationNotNamed";
 
 export interface PlatformStopReport {

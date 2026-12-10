@@ -8,7 +8,7 @@ type Tool = {
 };
 
 export const tools = {
-  gate: { summary: "Run the pull request gate's groups, journeys, admission and verdict." },
+  gate: { summary: "Run the pull request gate's groups, journeys and verdict." },
   "gate-plan": {
     summary: "Plan what the gate runs for a change. Needs no installed package.",
   },
@@ -33,9 +33,6 @@ export const tools = {
   },
   "scoreboard-file": {
     summary: "File this run's own record with the scoreboard's store. Needs no installed package.",
-  },
-  "scoreboard-import": {
-    summary: "One-off: import runs measured before the scoreboard existed.",
   },
 } as const satisfies Readonly<Record<string, Tool>>;
 

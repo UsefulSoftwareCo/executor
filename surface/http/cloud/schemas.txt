@@ -1350,7 +1350,7 @@ ToolCallFailedEncoded.stopped?: closed object | null
 ToolCallFailedEncoded.stopped?|1.action: string
 ToolCallFailedEncoded.stopped?|1.message: string
 ToolCallFailedEncoded.stopped?|1.retryable: boolean
-ToolCallFailedEncoded.stopped?|1.tag: "CpuLimitExceeded" | "AppHostRestarted" | "FirstResponseTimeout" | "StoppedByPlatform" | "NotStarted" | "BegunElsewhere"
+ToolCallFailedEncoded.stopped?|1.tag: "CpuLimitExceeded" | "AppHostRestarted" | "FirstResponseTimeout" | "StoppedByPlatform" | "NotStarted" | "BegunElsewhere" | "SubrequestBudget"
 ToolCallFailedEncoded.stopped?|1: closed object
 ToolCallFailedEncoded.tool: string (minLength 1)
 ToolCallFailedEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
@@ -1396,7 +1396,7 @@ ToolCallFailedWithReference.stopped?: closed object | null
 ToolCallFailedWithReference.stopped?|1.action: string
 ToolCallFailedWithReference.stopped?|1.message: string
 ToolCallFailedWithReference.stopped?|1.retryable: boolean
-ToolCallFailedWithReference.stopped?|1.tag: "CpuLimitExceeded" | "AppHostRestarted" | "FirstResponseTimeout" | "StoppedByPlatform" | "NotStarted" | "BegunElsewhere"
+ToolCallFailedWithReference.stopped?|1.tag: "CpuLimitExceeded" | "AppHostRestarted" | "FirstResponseTimeout" | "StoppedByPlatform" | "NotStarted" | "BegunElsewhere" | "SubrequestBudget"
 ToolCallFailedWithReference.stopped?|1: closed object
 ToolCallFailedWithReference.tool: string (minLength 1)
 ToolCallFailedWithReference.version: string (pattern "^dpl_[\\s\\S]+$")

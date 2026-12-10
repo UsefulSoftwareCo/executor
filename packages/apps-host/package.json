@@ -15,7 +15,6 @@
     "./contracts/limits": "./src/contracts/limits.ts",
     "./stores/control": "./src/stores/control.ts",
     "./stores/r2": "./src/stores/r2.ts",
-    "./storage": "./src/node/storage.ts",
     "./storage-migrations": "./src/node/storage-migrations.ts",
     "./worker/entry": "./src/worker/entry.ts",
     "./contracts/host-api": "./src/contracts/host-api.ts",
@@ -25,9 +24,7 @@
     "./contracts/return-path": "./src/contracts/return-path.ts",
     "./stores/files-unavailable": "./src/stores/files-unavailable.ts",
     "./stores/r2-files": "./src/stores/r2-files.ts",
-    "./stores/file-paths": "./src/stores/file-paths.ts",
     "./format-memo": "./src/node/format-memo.ts",
-    "./worker/vendor": "./src/worker/vendor.ts",
     "./stores/assets": "./src/stores/assets.ts",
     "./vendor-sets": "./src/node/vendor-sets.ts"
   },

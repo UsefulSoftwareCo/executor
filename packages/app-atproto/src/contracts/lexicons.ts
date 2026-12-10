@@ -87,6 +87,35 @@ export type Collection = (typeof collections)[keyof typeof collections];
 export const Collection = Schema.Literals(Object.values(collections));
 
 export const bundleMimeType = "application/vnd.executor.bundle+cbor";
+export const readmeMimeType = "text/markdown";
+export const iconMimeTypes = [
+  "image/png",
+  "image/svg+xml",
+  "image/webp",
+  "image/jpeg",
+  "image/gif",
+  "image/x-icon",
+] as const;
+export type IconMimeType = (typeof iconMimeTypes)[number];
+export const maxIconBytes = 1024 * 1024;
+export const maxReadmeBytes = 512 * 1024;
+export const screenshotMimeTypes = ["image/png", "image/webp", "image/jpeg"] as const;
+export type ScreenshotMimeType = (typeof screenshotMimeTypes)[number];
+export const maxScreenshots = 5;
+export const maxScreenshotBytes = 2 * 1024 * 1024;
+
+export const AspectRatio = Schema.Struct({
+  width: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+  height: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
+});
+export type AspectRatio = typeof AspectRatio.Type;
+
+export const VersionScreenshot = Schema.Struct({
+  image: BlobRef,
+  alt: Schema.optional(Schema.String.check(Schema.isMaxLength(500))),
+  aspectRatio: Schema.optional(AspectRatio),
+});
+export type VersionScreenshot = typeof VersionScreenshot.Type;
 
 /** The label after the scope, such as `notes` in `@acme.executor.community/notes`. */
 export const PackageLabel = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,62}$/u));
@@ -126,6 +155,11 @@ export const VersionRecord = Schema.Struct({
   version: SemVer,
   manifest: VersionManifest,
   bundle: BlobRef,
+  icon: Schema.optional(BlobRef),
+  readme: Schema.optional(BlobRef),
+  screenshots: Schema.optional(
+    Schema.Array(VersionScreenshot).check(Schema.isMaxLength(maxScreenshots)),
+  ),
   integrity: Integrity,
   source: Schema.optional(Schema.Struct({ commit: SourceCommit })),
   createdAt: Schema.String,

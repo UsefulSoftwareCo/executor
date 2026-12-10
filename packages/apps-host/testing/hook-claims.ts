@@ -10,33 +10,33 @@ import type { Invocation } from "../src/worker/records.ts";
 
 export { accountHookLimits };
 
-const copyModule = `
-import { DurableObject, WorkerEntrypoint } from "cloudflare:workers";
+const appModule = `
+import { WorkerEntrypoint } from "cloudflare:workers";
 const description = {
-  contractVersion: 1, appsVersion: "2.0.0", effectVersion: "4.1.6", mcp: null, accounts: [],
+  contractVersion: 2, appsVersion: "2.0.0", effectVersion: "4.1.6", mcp: null, accounts: [],
   settings: [], scheduledJobs: [], unknownReason: null, startFailure: null, publicPaths: [],
   http: { firstResponseMs: null },
 };
-const status = (env) => ({
-  inFlight: false, openCalls: 0, reasons: [], next: null, askAgainAt: null, failure: null,
-  parked: [], databaseBytes: 10, isolate: "hook-claims", build: env.EXECUTOR_APP_BUILD,
-});
+const report = (env, db) =>
+  db.report({
+    nextWakeAt: null,
+    pagesChanged: false,
+    status: { failure: null, parked: [], build: env.EXECUTOR_APP_BUILD ?? null },
+    batch: null,
+  });
 export default class extends WorkerEntrypoint {
   async describe() { return description; }
-}
-export class App extends DurableObject {
-  async build() { return this.env.EXECUTOR_APP_BUILD; }
-  async status() { return status(this.env); }
-  async migrate() { return { applied: [], unknown: [] }; }
-  async wake() { return { status: status(this.env), batch: null, events: [] }; }
-  async settle() { return { status: status(this.env), batch: null, events: [] }; }
-  async cleanup() { return { status: status(this.env), batch: null, events: [] }; }
-  async eventsTaken() {}
-  async accountEvent() {
+  async build() { return this.env.EXECUTOR_APP_BUILD ?? null; }
+  async migrate(db) { await report(this.env, db); return { applied: [], unknown: [] }; }
+  async wake(db) { await report(this.env, db); }
+  async cleanup(db) { await report(this.env, db); }
+  async eventsTaken(_through, db) { await report(this.env, db); }
+  async accountEvent(_event, db) {
     await new Promise((resolve) => setTimeout(resolve, 120000));
+    await report(this.env, db);
     return { ok: true };
   }
-  async fetch() { return new Response("hook-claims"); }
+  async serve(_request, db) { await report(this.env, db); return new Response("hook-claims"); }
 }
 `;
 
@@ -149,10 +149,11 @@ const served = (options: HookClaimsOptions) =>
       egress: { allowPrivateAppFetch: true },
     }).pipe(Effect.provide(NodeServices.layer));
     yield* host.storeBuild("bld_hook_claims", {
-      mainModule: "copy.js",
-      modules: { "copy.js": copyModule },
+      mainModule: "app.js",
+      modules: { "app.js": appModule },
       url: `https://${app}.hook-claims.invalid`,
       vendor: null,
+      contractVersion: 2,
     });
     yield* host.deploy(app, "bld_hook_claims", owner);
     yield* host.deployed(app, "bld_hook_claims");

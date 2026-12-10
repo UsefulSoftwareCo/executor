@@ -539,7 +539,6 @@ const capabilities = (
       read: async () => ok({ values: { ...options.settings }, version: "test", url: null }),
     },
     files: memoryFiles(),
-    clock: { setWake: async () => {} },
     telemetry: { export: async () => {} },
   };
 };

@@ -15,6 +15,7 @@ import {
   AnswerLost,
   AppHostFailed,
   PlatformStopped,
+  type PlatformStopReport,
   platformStops,
   type CallPins,
 } from "../contracts/host-api.ts";
@@ -307,6 +308,26 @@ export class AppAskFailed extends Data.TaggedError("AppAskFailed")<{
   readonly code?: number;
   readonly message: string;
 }> {}
+
+export const stoppedCall = (
+  stop: PlatformStopReport,
+  readOnly: boolean,
+  firstSend: boolean,
+):
+  | "resend"
+  | Pick<
+      ConstructorParameters<typeof ToolCallFailed>[0],
+      "reason" | "mayHaveWritten" | "stopped"
+    > => {
+  if (stop.tag === "StoppedByPlatform" && readOnly && firstSend) return "resend";
+  const reason = stop.message;
+  if (stop.tag === "AppStopped") return readOnly ? { reason } : { reason, mayHaveWritten: true };
+  if (stop.tag === "OrganizationNotNamed") return { reason };
+  return {
+    reason,
+    stopped: { ...stop, tag: stop.tag },
+  };
+};
 
 export const askFirst = (tool: McpTool) => !tool.readOnly;
 
@@ -1360,8 +1381,6 @@ export const appsHostBackend = <E extends Error>(
             if (lost !== undefined) {
               const ran = yield* undelivered(input.app, lost);
               if (tool.readOnly && sentVia === via) {
-                if (plane.resendPauseForTestMs !== undefined)
-                  yield* Effect.sleep(Duration.millis(plane.resendPauseForTestMs));
                 sentVia = `resent:${via}`;
                 callKey = crypto.randomUUID();
                 round -= 1;
@@ -1385,27 +1404,17 @@ export const appsHostBackend = <E extends Error>(
               round -= 1;
               continue;
             }
-            if (stop?.tag === "StoppedByPlatform" && tool.readOnly && sentVia === via) {
+            const ended =
+              stop === undefined ? undefined : stoppedCall(stop, tool.readOnly, sentVia === via);
+            if (ended === "resend") {
               sentVia = `resent:${via}`;
               callKey = crypto.randomUUID();
               round -= 1;
               continue;
             }
-            if (stop !== undefined)
+            if (ended !== undefined)
               return yield* newFormatFailure(
-                new ToolCallFailed({
-                  app: input.app,
-                  version,
-                  tool: input.tool,
-                  reason: stop.message,
-                  ...(stop.tag === "AppStopped"
-                    ? tool.readOnly
-                      ? {}
-                      : { mayHaveWritten: true as const }
-                    : stop.tag === "OrganizationNotNamed"
-                      ? {}
-                      : { stopped: { ...stop, tag: stop.tag } }),
-                }),
+                new ToolCallFailed({ app: input.app, version, tool: input.tool, ...ended }),
               );
             const hostFailure = hostFailureIn(reply.failure);
             return yield* failed(

@@ -29,6 +29,7 @@ export const overdueAfterMs = 30_000;
 export const overdueEveryMs = 60_000;
 const overdueBatch = 200;
 export const unreachedUnlinkMs = retryAfterMs.reduce((total, wait) => total + wait, 0);
+const unlinkMinutes = Math.round(unreachedUnlinkMs / 60_000);
 
 const ownerKey = (owner: AccountRef["owner"]) => (owner.kind === "user" ? owner.userId : null);
 
@@ -109,31 +110,6 @@ export interface Doorbell {
   ) => Effect.Effect<void>;
   readonly check?: CredentialCheck;
 }
-
-export const losingUnlinkRingsForTest = (
-  doorbell: Doorbell,
-  sql: SqlClient.SqlClient,
-  count: number,
-): Doorbell => {
-  let lost = 0;
-  return {
-    ...doorbell,
-    ring: (app, events) =>
-      Effect.gen(function* () {
-        if (lost < count) {
-          const pending = yield* sql`select 1 from apps_host_account_events
-            where app = ${app} and kind = 'unlinking' and state = 'pending' limit 1`.pipe(
-            Effect.orElseSucceed(() => []),
-          );
-          if (pending.length > 0) {
-            lost += 1;
-            return;
-          }
-        }
-        yield* doorbell.ring(app, events);
-      }),
-  };
-};
 
 const ownedBy = (sql: SqlClient.SqlClient, owners: ReadonlyArray<string> | undefined) =>
   owners === undefined
@@ -311,7 +287,9 @@ export const makeAccountEvents = (options: {
         sql`update apps_host_account_events set state = 'failed',
             last_error = case when delivering_since is not null
               then 'The unlink hook started but did not finish within 30 seconds; the account was unlinked anyway.'
-              else ${`The unlink hook never reached the app in ${Math.round(unreachedUnlinkMs / 60_000)} minutes of ringing it again; the account was unlinked without it.`}
+              when attempts > 0
+              then ${`The unlink hook was cut off and did not run again within the ${unlinkMinutes} minutes an unlink may take; the account was unlinked without it.`}
+              else ${`The unlink hook never reached the app in ${unlinkMinutes} minutes of ringing it again; the account was unlinked without it.`}
             end
           where app = ${app} and kind = 'unlinking' and state = 'pending'
           and (delivering_since < now() - ${`${unlinkBoundMs} milliseconds`}::interval
@@ -455,10 +433,10 @@ export const makeAccountEvents = (options: {
                 attempts = attempts + 1, last_attempt_at = now()
               where id = ${id} and app = ${app} and state = 'pending'
               and delivering_since = ${claim}::timestamptz
-              returning app, kind, name, user_id, account`;
+              returning app, kind, name, user_id, account, state`;
             const row = rows[0];
             if (row === undefined) return undefined;
-            if (row["kind"] === "unlinking") yield* removeLink(row);
+            if (row["kind"] === "unlinking" && row["state"] !== "pending") yield* removeLink(row);
             return row;
           }),
         )

@@ -16,16 +16,7 @@ const result = await build({
   conditions: ["workerd", "worker", "browser"],
   loader: { ".md": "text", ".sql": "text" },
   alias: { apps: `${src}index.ts`, "apps/graphql": `${src}graphql/index.ts` },
-  external: [
-    "effect",
-    "effect/*",
-    "@effect/sql-sqlite-do",
-    "@effect/sql-sqlite-do/*",
-    "node:*",
-    "cloudflare:*",
-    "buffer",
-    "events",
-  ],
+  external: ["effect", "effect/*", "node:*", "cloudflare:*", "buffer", "events"],
   logLevel: "error",
 });
 const output = Object.values(result.metafile.outputs)[0];

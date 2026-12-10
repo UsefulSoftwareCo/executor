@@ -1,4 +1,4 @@
-import { newFormatDeclared } from "@executor-js/apps-host/portable";
+import { appsHostPlane, newFormatDeclared } from "@executor-js/apps-host/portable";
 import { localSourceFormatter } from "@executor-js/app-management/source-format";
 import { mcpWhoamiPath } from "@executor-js/mcp-auth";
 import {
@@ -32,6 +32,7 @@ import { localAppManagement } from "./app-management.ts";
 import {
   expireIdleAgentGrants,
   runStartupDataSteps,
+  startupAppsHostContractRebuild,
   type LocalOwnerMigration,
 } from "@executor-js/app-management/data-steps";
 import { SqlClient } from "effect/sql";
@@ -339,12 +340,16 @@ export const localApi = (
       const observed = (source: "mcp" | "api" | "dashboard" | "app_ui") =>
         observeLocalExecutor(executor, analytics, source);
       const ownerMigration = yield* Ref.make<LocalOwnerMigration | null>(null);
+      const appsHostContractRebuild = yield* startupAppsHostContractRebuild(
+        appsHostPlane(executor),
+      );
       yield* runStartupDataSteps(
         {
           executor,
           blobs,
           agentGrants: oauth.agentGrants,
           appCopies: localAppCopies(sql, executor),
+          ...(appsHostContractRebuild === undefined ? {} : { appsHostContractRebuild }),
           localOwners: {
             owner: localOwner,
             kept: localOwners,

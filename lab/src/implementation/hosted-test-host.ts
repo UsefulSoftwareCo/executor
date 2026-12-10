@@ -1,4 +1,3 @@
-import { holdStarvation } from "./starvation.ts";
 import { randomBytes } from "node:crypto";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
@@ -106,7 +105,6 @@ export const hostedTestHost = Effect.gen(function* () {
             Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Delivered))),
           ),
     });
-    yield* holdStarvation;
     return {
       ...hostedHost({ product: "cloud", baseUrl: target.url, session }),
       member: memberOf({
@@ -147,7 +145,6 @@ export const hostedTestHost = Effect.gen(function* () {
     password: Redacted.make(unique()),
     organization: "Lab",
   });
-  yield* holdStarvation;
   return {
     ...hostedHost({ product: "self-host", baseUrl: instance.url, session }),
     member: memberOf({

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host started a wake() without waiting for the one running, a deploy during a wake() would run two wake()s of the app at once, each running the app's due work."
+}

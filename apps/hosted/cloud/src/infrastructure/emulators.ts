@@ -21,6 +21,4 @@ export const cloudEmulators = Effect.gen(function* () {
   return Option.some(Redacted.make(services));
 });
 
-export const testStageEmulatorHost = Config.String("TEST_STAGE_EMULATOR_HOST").pipe(
-  Config.withDefault("https://emulators.dev"),
-);
+export const testStageEmulatorHost = "https://emulators.dev";

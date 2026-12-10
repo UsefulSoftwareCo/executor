@@ -26,12 +26,10 @@ export const makeKnownStore = (directory: string) =>
       directory,
       exact: (step: string, key: string) => read("exact", step, key),
       fine: (step: string, key: string) => read("fine", step, key),
-      admission: (key: string) => read("admission", "admission", key),
       record: (result: KnownResult, fineKey: string) =>
         Effect.all([write("exact", result), write("fine", { ...result, key: fineKey })], {
           discard: true,
         }),
-      recordAdmission: (result: KnownResult) => write("admission", result),
     };
   });
 

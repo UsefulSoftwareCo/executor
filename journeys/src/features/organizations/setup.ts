@@ -10,7 +10,7 @@ export const feature: Feature = {
     reach(
       "cloud-web",
       ["After creating a team", "Setup"],
-      [orgRoute("/setup"), orgApi("GET", "/setup"), orgApi("GET", "/setup/gate")],
+      [orgRoute("/setup"), orgApi("GET", "/setup")],
     ),
     ...hosted(
       ["Setup", "Connect your assistant", "Add the MCP server", "Send your first prompt"],

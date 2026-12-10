@@ -186,18 +186,18 @@ http cloud GET /api/organizations/:organization/resources  apps.app-access
 http cloud GET /api/organizations/:organization/scheduled-runs  approvals.scheduled-run-approvals
 http cloud GET /api/organizations/:organization/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
 http cloud GET /api/organizations/:organization/setup  organizations.setup
-http cloud GET /api/organizations/:organization/setup/gate  organizations.setup
 http cloud GET /api/organizations/:organization/tool-calls  activity.tool-calls
 http cloud GET /api/organizations/:organization/tool-calls/filters  activity.tool-calls
 http cloud GET /api/organizations/:organization/webhook-setup/:app/:subscription  automation.webhook-setup
 http cloud GET /api/registry/apps  publishing.app-directory
+http cloud GET /api/registry/catalog-readme  publishing.app-directory
+http cloud GET /api/registry/explore  publishing.signed-packages
 http cloud GET /api/registry/file  publishing.app-directory
 http cloud GET /api/registry/icon  not a feature, asset: A listing's icon as an image, which its public page's preview card draws; publishing.app-directory is the feature.
 http cloud GET /api/registry/package  publishing.signed-packages
 http cloud GET /api/registry/resolve  publishing.signed-packages
 http cloud GET /api/registry/source  publishing.app-directory
 http cloud GET /api/user/removal  profile.delete-account
-http cloud GET /api/v1-handoff  connections.legacy-urls
 http cloud GET /api/viewer  organizations.switch-organization, profile.profile
 http cloud GET /app-auth  apps.app-ui
 http cloud GET /apps/*  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
@@ -209,6 +209,7 @@ http cloud GET /docs/*  not a feature, content: Pages of the marketing site and 
 http cloud GET /docs/_astro/*  not a feature, asset: Static files of the website, docs and dashboard.
 http cloud GET /email/unsubscribe  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http cloud GET /experiments/*  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud GET /explore/*  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
 http cloud GET /git/:owner/:repo/info/refs  apps.source
 http cloud GET /google-oauth  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
 http cloud GET /google-workspace  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
@@ -932,13 +933,13 @@ web local /webhooks/$appId/$subscriptionId  automation.webhook-setup
 web marketing /  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /404  not a feature, content: The page shown for an address that matches nothing.
 web marketing /about-executor  not a feature, content: Marketing pages that present Executor with no product behavior.
-web marketing /apps  publishing.app-directory
-web marketing /apps/detail  publishing.app-directory
 web marketing /blog  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /blog/$  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /experiments/demo/posthog  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
 web marketing /experiments/demo/workflows  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
 web marketing /experiments/demo/workflows-round-one  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
+web marketing /explore  publishing.app-directory
+web marketing /explore/detail  publishing.app-directory
 web marketing /google-oauth  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /google-workspace  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /index.md  install.agent-readable-site

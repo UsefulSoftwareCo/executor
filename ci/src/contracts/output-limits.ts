@@ -51,7 +51,7 @@ export const outputLimits = {
     enforcedBy: "GitHub Actions, which drops a larger step summary",
   },
   jobOutputBytes: {
-    output: "the plan job's outputs (the journey and admission matrices)",
+    output: "the plan job's outputs (the journey matrix)",
     limit: 1024 * 1024,
     unit: "bytes",
     enforcedBy: "GitHub Actions, which fails a job whose outputs are larger",

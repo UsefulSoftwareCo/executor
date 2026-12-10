@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Pin the digests of a published locked-down Bun runtime release, for fetch.sh. Run it once after
-# bun-runtime.yml publishes a release for a changed lockdown patch, and commit SHA256SUMS:
+# a release is published for a changed lockdown patch, and commit SHA256SUMS:
 #
 #   bash scripts/releases/bun-runtime/pin.sh bun-runtime-<version>-<patch hash>
 #
@@ -14,11 +14,10 @@ release="$1"
 here="$(dirname "$0")"
 pins="$here/SHA256SUMS"
 repository="${GITHUB_REPOSITORY:-UsefulSoftwareCo/executor-next}"
-# The files that decide the runtime's bytes: the patch, the toolchain and the build's settings.
+# The files that decide the runtime's bytes: the patch and the toolchain.
 inputs=(
   scripts/releases/bun-runtime/lockdown.patch
   scripts/releases/bun-runtime/setup-linux.sh
-  .github/workflows/bun-runtime.yml
 )
 
 metadata="$(gh api "repos/$repository/releases/tags/$release")"

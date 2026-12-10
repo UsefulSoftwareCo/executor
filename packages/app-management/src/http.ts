@@ -27,6 +27,7 @@ import {
 import { AppGitProtocol } from "./contracts/git.ts";
 import {
   BundleError,
+  decodeDataUriIcon,
   PackageRegistryError,
   PackageRegistryHost,
   SemVer,
@@ -38,6 +39,7 @@ import {
   AppSlug,
   AppSlugTaken,
   AppNotFound,
+  PublicListingIconsHost,
   RepositoryHost,
   SourceCommit,
   SourceError,
@@ -56,6 +58,7 @@ import {
   registryForRevision,
   requestWireRevision,
   scopedNameFor,
+  wireRevisionHeader,
   JsonObject,
   type SourceFiles,
   type App,
@@ -261,11 +264,12 @@ const versionManifest = (files: SourceFiles) =>
         : new PackageRegistryError({ reason: "invalid-manifest" }),
     ),
   );
-const bundleFiles = (files: SourceFiles) =>
+const bundleFiles = (
+  files: SourceFiles,
+  readFile: (path: string) => Effect.Effect<Uint8Array, BundleError>,
+) =>
   Effect.forEach(files, (file) =>
-    sourceFileBytes(file, () => Effect.fail(new BundleError({ reason: "invalid-format" }))).pipe(
-      Effect.map((bytes) => ({ path: file.path, bytes })),
-    ),
+    sourceFileBytes(file, readFile).pipe(Effect.map((bytes) => ({ path: file.path, bytes }))),
   ).pipe(Effect.mapError(() => new PackageRegistryError({ reason: "invalid-source" })));
 const publishingIdentity = AppIdentity.pipe(
   Effect.flatMap((identity) =>
@@ -426,7 +430,9 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
         Effect.gen(function* () {
           const identity = yield* editIdentity(params.app);
           const host = yield* Effect.flatten(AppManagementHost);
-          yield* ownedSource(host, identity, params.app, true);
+          const { app } = yield* ownedSource(host, identity, params.app, true);
+          if (app.copiedFrom?.name === "@executor.sh/executor")
+            return yield* new RegistryError({ reason: "forbidden" });
           if (identity.namespace === null)
             return yield* new AppAccessDenied({ reason: "forbidden" });
           const revision = yield* clientRevision;
@@ -456,6 +462,8 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
           const identity = yield* publishingIdentity;
           const host = yield* Effect.flatten(AppManagementHost);
           const { app } = yield* ownedSource(host, identity, params.app, true);
+          if (app.copiedFrom?.name === "@executor.sh/executor")
+            return yield* new PackageRegistryError({ reason: "forbidden" });
           const files = yield* host.executor.apps.revision({
             owner: app.owner,
             app: app.id,
@@ -480,6 +488,15 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
                     ? "invalid-source"
                     : "invalid-manifest",
             });
+          const resolvedIcon = yield* host.executor[PublicListingIconsHost]
+            .resolveForApp({
+              owner: app.owner,
+              app: app.id,
+              commit: payload.commit,
+              files,
+            })
+            .pipe(Effect.catch(() => Effect.succeed(undefined)));
+          const icon = resolvedIcon === undefined ? undefined : decodeDataUriIcon(resolvedIcon.src);
           return yield* registry.publish({
             owner: identity.owner,
             app: app.id,
@@ -487,7 +504,17 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
             handle,
             name: manifest.name,
             manifest,
-            files: yield* bundleFiles(files),
+            files: yield* bundleFiles(files, (path) =>
+              host.executor[PublicListingIconsHost]
+                .readRevisionFile({
+                  owner: app.owner,
+                  app: app.id,
+                  commit: payload.commit,
+                  path,
+                })
+                .pipe(Effect.mapError(() => new BundleError({ reason: "invalid-format" }))),
+            ),
+            ...(icon === undefined ? {} : { icon }),
             commit: payload.commit,
             visibility: payload.visibility ?? "public",
           });
@@ -633,7 +660,60 @@ export const registryRoutes = (() => {
       ),
     ),
   );
-  const anyOrigin = HttpRouter.middleware(HttpMiddleware.cors({ allowedMethods: ["GET"] })).layer;
+  const anyOrigin = HttpRouter.middleware(
+    HttpMiddleware.cors({ allowedMethods: ["GET"], maxAge: 86400 }),
+  ).layer;
+  const cacheControl = HttpRouter.middleware((httpApp) =>
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const response = yield* httpApp;
+      if (request.method !== "GET" || response.status !== 200) return response;
+      const parsed = new URL(request.url, "http://executor.invalid");
+      const pathname = parsed.pathname;
+      const existingVary = response.headers.vary;
+      const vary =
+        existingVary === undefined || existingVary === ""
+          ? wireRevisionHeader
+          : existingVary
+                .split(",")
+                .some((token) => token.trim().toLowerCase() === wireRevisionHeader)
+            ? existingVary
+            : `${existingVary}, ${wireRevisionHeader}`;
+      if (pathname === "/api/registry/apps") {
+        return HttpServerResponse.setHeaders(response, {
+          "cache-control": "public, max-age=0, must-revalidate",
+          vary,
+        });
+      }
+      if (
+        pathname === "/api/registry/source" ||
+        pathname === "/api/registry/file" ||
+        pathname === "/api/registry/icon"
+      ) {
+        const commit = parsed.searchParams.get("commit");
+        const revision = requestWireRevision(request.headers);
+        const etag =
+          commit !== null && Schema.is(SourceCommit)(commit)
+            ? `W/"${commit}-r${revision}"`
+            : undefined;
+        const headers: Record<string, string> = {
+          "cache-control": "public, max-age=0, must-revalidate",
+          vary,
+          ...(etag === undefined ? {} : { etag }),
+        };
+        const ifNoneMatch = request.headers["if-none-match"];
+        if (
+          etag !== undefined &&
+          ifNoneMatch !== undefined &&
+          ifNoneMatch.split(",").some((token) => token.trim() === etag || token.trim() === "*")
+        ) {
+          return HttpServerResponse.empty({ status: 304, headers });
+        }
+        return HttpServerResponse.setHeaders(response, headers);
+      }
+      return response;
+    }),
+  ).layer;
   return Layer.mergeAll(
     HttpApiBuilder.layer(api).pipe(
       Layer.provide(
@@ -655,7 +735,7 @@ export const registryRoutes = (() => {
       ),
     ),
     HttpRouter.add("OPTIONS", "/api/registry/*", HttpServerResponse.empty({ status: 204 })),
-  ).pipe(Layer.provide(anyOrigin));
+  ).pipe(Layer.provide(cacheControl), Layer.provide(anyOrigin));
 })();
 
 export const gitRoutes = (() => {

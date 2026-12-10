@@ -1,7 +1,7 @@
 diff --git a/packages/apps-host/src/node/account-events.ts b/packages/apps-host/src/node/account-events.ts
 --- a/packages/apps-host/src/node/account-events.ts
 +++ b/packages/apps-host/src/node/account-events.ts
-@@ -433,8 +433,7 @@
+@@ -436,8 +436,7 @@
            : `${departedCredentialWithheld} The hook also failed: ${error}`;
        const wait = sql`(${waits}::bigint[])[attempts + 1]`;
        const retried = sql`(kind <> 'unlinking' and not ${ok}::boolean and ${wait} is not null)`;

@@ -30,12 +30,8 @@ export interface CloudAppsAccountsInput {
   readonly dashboardOrigin: string;
   readonly settingsKey: Redacted.Redacted<string>;
   readonly background: (work: Effect.Effect<void>) => void;
-  readonly recheckAfterForTestMs?: number | undefined;
   readonly owners: ReadonlyArray<string> | undefined;
 }
-
-export const recheckAfterForTest = (value: unknown) =>
-  typeof value === "string" && /^[1-9][0-9]*$/u.test(value) ? Number(value) : undefined;
 
 export const cloudAppsAccounts = (input: CloudAppsAccountsInput) =>
   Effect.gen(function* () {
@@ -57,9 +53,6 @@ export const cloudAppsAccounts = (input: CloudAppsAccountsInput) =>
       accountsPages: rules.appPages(input.dashboardOrigin),
       doorbell,
       hostPolicy: { allowLoopbackHttp: false },
-      ...(input.recheckAfterForTestMs === undefined
-        ? {}
-        : { recheckAfterForTestMs: input.recheckAfterForTestMs }),
       startConnection: (start) =>
         rules
           .startConnection(
@@ -165,7 +158,6 @@ export type CloudAppsAccounts = Effect.Success<ReturnType<typeof cloudAppsAccoun
 export const cloudAccountsPerExecution = (input: {
   readonly dashboardOrigin: string;
   readonly settingsKey: Redacted.Redacted<string>;
-  readonly recheckAfterForTestMs?: number | undefined;
   readonly owners: ReadonlyArray<string> | undefined;
 }) => {
   const accountsOf = new WeakMap<SqlClient.SqlClient, CloudAppsAccounts>();
@@ -175,7 +167,6 @@ export const cloudAccountsPerExecution = (input: {
       dashboardOrigin: input.dashboardOrigin,
       settingsKey: input.settingsKey,
       background,
-      recheckAfterForTestMs: input.recheckAfterForTestMs,
       owners: input.owners,
     }).pipe(
       Effect.tap((made) => Effect.sync(() => accountsOf.set(sql, made))),

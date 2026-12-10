@@ -1,6 +1,6 @@
 {
  "version": "2.0.0-next.4",
- "digest": "7d6de093d4682594ed9ec953d87f2a77a8bb93155f4ada4f9e24e74a63e806fd",
+ "digest": "2883f64659b85c5b6a1452c67b212a8f01739417a453cb5dd0fa287500fc9a19",
  "entries": [
   {
    "symbol": "apps.Access.AccessDeclaration",
@@ -3115,9 +3115,9 @@
   {
    "symbol": "apps/entry.EntryOptions",
    "kind": "type",
-   "summary": "The source of a new-format app's bundle entry: the one module the build\nstep bundles. The platform's build and `testing/build.ts` both call this, so\nthe entry cannot drift from the runtime. No runtime imports: callable from\nNode and from inside workerd.\n\nThe app's module is read for its `app` export alone (`appFrom`). The entry\nexports what the contract names: `App` (the Durable Object class) and a\ndefault `WorkerEntrypoint` (`describe()`).",
+   "summary": "The source of a new-format app's bundle entry: the one module the build\nstep bundles. The platform's build and `testing/build.ts` both call this, so\nthe entry cannot drift from the runtime. No runtime imports: callable from\nNode and from inside workerd.\n\nThe app's module is read for its `app` export alone (`appFrom`). The entry\nexports what the contract names: a default, stateless `WorkerEntrypoint`\n(`AppEntrypoint`).",
    "signatures": [],
-   "definition": "export interface EntryOptions {\n  /** File names in the app's `migrations/` folder (`0001_name.sql` or `.ts`); others are ignored. */\n  readonly migrations: ReadonlyArray<string>;\n  /** The version of `apps` the app is built with. */\n  readonly appsVersion: string;\n  /** The version of `effect` bundled with the app. */\n  readonly effectVersion: string;\n  /** The app's server module, relative to the app's root. Default `./index.ts`. */\n  readonly appModule?: string | undefined;\n  /** Where `apps/runtime` resolves from. Default `apps/runtime`. */\n  readonly runtimeModule?: string | undefined;\n  /** Runtime options passed to `makeApp`, as JSON. */\n  readonly runtimeOptions?: Readonly<Record<string, unknown>> | undefined;\n}",
+   "definition": "export interface EntryOptions {\n  /** File names in the app's `migrations/` folder (`0001_name.sql` or `.ts`); others are ignored. */\n  readonly migrations: ReadonlyArray<string>;\n  /** The version of `apps` the app is built with. */\n  readonly appsVersion: string;\n  /** The version of `effect` bundled with the app. */\n  readonly effectVersion: string;\n  /** The app's server module, relative to the app's root. Default `./index.ts`. */\n  readonly appModule?: string | undefined;\n  /** Where `apps/runtime` resolves from. Default `apps/runtime`. */\n  readonly runtimeModule?: string | undefined;\n  /** Runtime options passed to `makeEntrypoint`, as JSON. */\n  readonly runtimeOptions?: Readonly<Record<string, unknown>> | undefined;\n}",
    "tags": [],
    "docs": "deploy.md",
    "source": "packages/apps-next/src/entry.ts",

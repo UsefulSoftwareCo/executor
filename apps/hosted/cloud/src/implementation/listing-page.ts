@@ -1,8 +1,10 @@
-import type { listingPageMeta } from "./public-listing.ts";
+import type { ExploreListing } from "@executor-js/app-atproto/contracts";
+import { serializeListingBootstrap, type listingPageMeta } from "./public-listing.ts";
 
 interface PageElement {
   readonly setAttribute: (name: string, value: string) => unknown;
   readonly setInnerContent: (content: string) => unknown;
+  readonly append: (content: string, options?: { readonly html?: boolean }) => unknown;
 }
 declare class HTMLRewriter {
   on(selector: string, handlers: { readonly element: (element: PageElement) => void }): this;
@@ -35,9 +37,21 @@ export const withListingUrl = (page: Response, canonical: string): Response =>
       .transform(page),
   );
 
-export const withListingMeta = (page: Response, meta: ListingPageMeta): Response =>
+export const withListingMeta = (
+  page: Response,
+  meta: ListingPageMeta,
+  listing: ExploreListing,
+): Response =>
   withoutValidators(
     new HTMLRewriter()
+      .on("head", {
+        element: (element) => {
+          element.append(
+            `<script id="__executor_listing__" type="application/json">${serializeListingBootstrap(listing)}</script>`,
+            { html: true },
+          );
+        },
+      })
       .on("title", {
         element: (element) => {
           element.setInnerContent(meta.heading);
