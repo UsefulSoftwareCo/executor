@@ -53,7 +53,7 @@ import {
 } from "../contracts/mcp.ts";
 import type { ToolCallCaller } from "../contracts/tool-call-log.ts";
 import { loggedToolCall, loggedToolResume, recordCallDetails } from "./tool-call-log.ts";
-import { patGrantOf } from "./mcp-oauth.ts";
+import { patGrantOf } from "./pat-grants.ts";
 import { listTools, searchableTools, searchTools } from "./tools.ts";
 import { bundleAppSkills, listAppSkills, readAppSkill } from "./skills.ts";
 

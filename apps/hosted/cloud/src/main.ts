@@ -148,7 +148,7 @@ import {
 } from "./infrastructure/stage.ts";
 import { roleHostRoutes } from "./infrastructure/role-hosts.ts";
 import { redirectTo, withRoleHosts } from "./implementation/host-roles.ts";
-import { hasSessionCookie } from "./contracts/browser.ts";
+import { hasSessionCookie } from "./implementation/session-cookie.ts";
 import {
   clientMetadataBinding,
   cloudClientMetadata,

@@ -10,7 +10,7 @@ import { Clock, Effect, Option, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { GroupDatabase } from "../contracts/groups.ts";
 import { OrganizationId, organizationOwner } from "../contracts/organization.ts";
-import { patGrantOf } from "./mcp-oauth.ts";
+import { patGrantOf } from "./pat-grants.ts";
 import { ownedAccountIds, resourceAuthorityForApp } from "./resource-policy.ts";
 
 const GrantRow = Schema.Struct({

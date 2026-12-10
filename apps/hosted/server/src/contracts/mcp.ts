@@ -182,10 +182,16 @@ export class McpAuthentication extends Context.Service<
     readonly describe: (
       access: McpAccess,
     ) => Effect.Effect<McpWhoami, McpUnauthorized | AuthenticationUnavailable>;
+  }
+>()("hosted/McpAuthentication") {}
+
+export class McpOAuthServer extends Context.Service<
+  McpOAuthServer,
+  {
     readonly metadata: Effect.Effect<unknown, AuthenticationUnavailable>;
     readonly connections: McpConnectionStore;
   }
->()("hosted/McpAuthentication") {}
+>()("hosted/McpOAuthServer") {}
 
 export interface HostedMcpCaller {
   readonly user: {

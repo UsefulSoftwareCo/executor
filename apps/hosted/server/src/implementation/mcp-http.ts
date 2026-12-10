@@ -62,6 +62,7 @@ import {
   McpAuthentication,
   McpBackendExtension,
   McpAccess,
+  McpOAuthServer,
   McpUnauthorized,
 } from "../contracts/mcp.ts";
 import { CurrentOrganization, OrganizationReference } from "../contracts/organization.ts";
@@ -80,7 +81,7 @@ import { callerAccounts } from "./app-accounts.ts";
 import { resourceAuthorityForLinks } from "./resource-policy.ts";
 import { BearerHashes } from "./bearer-access.ts";
 import { hostedMcpBackend } from "./mcp.ts";
-import { patGrantOf } from "./mcp-oauth.ts";
+import { patGrantOf } from "./pat-grants.ts";
 import { CurrentToolCallLogBatch, makeToolCallLogBatch } from "./tool-call-log.ts";
 
 type HostedBackend = Effect.Success<typeof hostedMcpBackend>;
@@ -857,8 +858,8 @@ export const mcpProtectedResource = Effect.gen(function* () {
 });
 /** RFC 8414 authorization-server metadata from Better Auth. */
 export const mcpAuthorizationServer = Effect.flatMap(
-  McpAuthentication,
-  (auth) => auth.metadata,
+  McpOAuthServer,
+  (server) => server.metadata,
 ).pipe(
   Effect.map(HttpServerResponse.jsonUnsafe),
   Effect.catchTag("AuthenticationUnavailable", () =>

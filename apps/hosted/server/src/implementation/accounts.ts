@@ -1,4 +1,4 @@
-import { accountOAuthRedirectUri } from "./auth.ts";
+import { accountOAuthRedirectUri } from "./account-oauth-redirect.ts";
 import { audited } from "./security-audit.ts";
 import { ScheduleWakeup } from "../contracts/schedules.ts";
 import { CurrentPolicy } from "../contracts/authorization.ts";

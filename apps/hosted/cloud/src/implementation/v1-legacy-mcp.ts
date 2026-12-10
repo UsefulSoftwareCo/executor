@@ -28,17 +28,14 @@ import {
   legacyMcpPath,
   legacyMcpResource,
   legacyMcpResourceMetadataUrl,
-  legacyMcpTarget,
   namedApprovalMode,
   namedToolMode,
   requestedMcpAddress,
   withConnectionToolMode,
   type LegacyMcpPath,
-  type ResourceOrigins,
 } from "@executor-js/mcp-auth";
 import { ConnectionPolicy, connectionGrantPolicy } from "@executor-js/mcp-auth/connections";
 import { ApprovalMode } from "@executor-js/mcp-auth/grants";
-import { APIError } from "better-auth/api";
 import { Clock, Effect, Option, Schema } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
@@ -101,7 +98,7 @@ const toolkitExists = (v1Organization: string | null, toolkit: string) =>
     return rows.length > 0;
   });
 
-const resolvePath = (path: LegacyMcpPath) =>
+export const resolvePath = (path: LegacyMcpPath) =>
   Effect.gen(function* () {
     const organization =
       path.selector === undefined ? Option.none() : yield* legacyOrganization(path.selector);
@@ -320,50 +317,5 @@ export const legacyToolkitAccess = (headers: Headers, access: McpAccess) =>
     Effect.catchTags({
       SqlError: () => Effect.fail(new AuthenticationUnavailable()),
       SchemaError: () => Effect.fail(new AuthenticationUnavailable()),
-    }),
-  );
-
-export const resolveLegacyResource = (
-  origins: ResourceOrigins,
-  input: {
-    readonly userId: string;
-    readonly resource: string;
-    readonly organization: string | undefined;
-  },
-) =>
-  Effect.gen(function* () {
-    const legacy = legacyMcpTarget(origins, input.resource);
-    if (legacy === undefined) return yield* Effect.fail(new APIError("BAD_REQUEST"));
-    const resolved = yield* resolvePath(legacy.path);
-    if (Option.isNone(resolved))
-      return yield* Effect.fail(
-        new APIError("NOT_FOUND", {
-          message: "This Executor v1 URL names nothing that moved to Executor.",
-        }),
-      );
-    const selected = resolved.value.organization;
-    const organization = Option.isSome(selected) ? selected.value.v2 : input.organization;
-    if (organization === undefined)
-      return yield* Effect.fail(
-        new APIError("BAD_REQUEST", { message: "Choose an organization." }),
-      );
-    if (legacy.path.toolkit === undefined) return { organization };
-    const copy = yield* legacyToolkitCopy({
-      v1Organization: Option.getOrNull(Option.map(selected, (found) => found.v1)),
-      v2Organization: organization,
-      toolkit: legacy.path.toolkit,
-      user: input.userId,
-    });
-    if (Option.isNone(copy))
-      return yield* Effect.fail(
-        new APIError("FORBIDDEN", {
-          message: "You have no copy of this toolkit in that organization.",
-        }),
-      );
-    return { organization, connection: copy.value };
-  }).pipe(
-    Effect.catchTags({
-      SqlError: () => Effect.fail(new APIError("SERVICE_UNAVAILABLE")),
-      SchemaError: () => Effect.fail(new APIError("SERVICE_UNAVAILABLE")),
     }),
   );

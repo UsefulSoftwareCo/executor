@@ -24,7 +24,9 @@ export const remoteMcpBrowserGrant = Effect.gen(function* () {
   const environment = yield* Cloudflare.WorkerEnvironment;
   const grant: McpBrowserGrant = (headers, id) =>
     traceHeaders.pipe(
-      Effect.flatMap((trace) => api.mcpBrowserGrant(Array.from(headers), id, trace)),
+      Effect.flatMap((trace) =>
+        api.mcpBrowserGrant(Array.from(headers), id, Object.fromEntries(Object.entries(trace))),
+      ),
       Effect.provideService(Cloudflare.WorkerEnvironment, environment),
       Effect.flatMap(Schema.decodeUnknownEffect(McpBrowserGrantOutcome)),
       Effect.catchTags({

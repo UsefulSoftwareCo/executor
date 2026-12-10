@@ -8,7 +8,7 @@ import {
   clientMetadataLogoPath,
   hostedOAuthClientName,
 } from "../contracts/oauth-client-metadata.ts";
-import { accountOAuthRedirectUri } from "./auth.ts";
+import { accountOAuthRedirectUri } from "./account-oauth-redirect.ts";
 
 export interface ClientMetadataSetting {
   readonly url: string;

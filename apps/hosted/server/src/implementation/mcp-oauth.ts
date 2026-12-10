@@ -1,4 +1,3 @@
-import { ApiKeyId } from "../contracts/api-keys.ts";
 import { browserPersonalTokenAccess, apiKeyAccess, requirePinnedOrganization } from "./api-keys.ts";
 import {
   ApprovalMode,
@@ -7,13 +6,13 @@ import {
   ToolMode,
   desktopResource,
   mcpOAuthResources,
-  type Grant,
 } from "@executor-js/mcp-auth";
 
 import type { BetterAuthPlugin, GenericEndpointContext } from "@better-auth/core";
 import { APIError, createAuthEndpoint, isAPIError } from "better-auth/api";
 import { desktopSessions } from "./desktop-sessions.ts";
-import { Effect, Option, Schema } from "effect";
+import { PatGrant, patGrant, patGrantPrefix } from "./pat-grants.ts";
+import { Effect, Schema } from "effect";
 import {
   grantOAuthPlugins,
   authCall,
@@ -131,46 +130,6 @@ const hostedGrantOAuth = ({
       ),
   });
 
-export const PatGrant = Schema.Struct({
-  token: ApiKeyId,
-  organization: OrganizationId,
-  mode: ApprovalMode,
-  connection: Schema.optionalKey(ConnectionId),
-  toolMode: Schema.optionalKey(ToolMode),
-});
-const patGrantPrefix = "pat:";
-export const patGrantOf = (id: string) =>
-  id.startsWith(patGrantPrefix)
-    ? Schema.decodeUnknownOption(Schema.fromJsonString(PatGrant))(
-        (() => {
-          try {
-            return decodeURIComponent(id.slice(patGrantPrefix.length));
-          } catch {
-            return "";
-          }
-        })(),
-      )
-    : Option.none();
-export const patGrantId = (value: typeof PatGrant.Type) =>
-  GrantId.make(patGrantPrefix + encodeURIComponent(JSON.stringify(value)));
-export const patGrant = (input: {
-  readonly token: typeof ApiKeyId.Type;
-  readonly organization: OrganizationId;
-  readonly mode: ApprovalMode;
-  readonly toolMode?: ToolMode | undefined;
-}): Grant => {
-  const tools = input.toolMode === undefined ? {} : { toolMode: input.toolMode };
-  return {
-    id: patGrantId({
-      token: input.token,
-      organization: input.organization,
-      mode: input.mode,
-      ...tools,
-    }),
-    policy: { kind: "all" },
-    target: { kind: "mcp", mode: input.mode, ...tools },
-  };
-};
 const parsePatGrant = (id: GrantId) =>
   Effect.try({
     try: () => decodeURIComponent(id.slice(patGrantPrefix.length)),

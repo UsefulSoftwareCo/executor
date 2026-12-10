@@ -60,13 +60,13 @@
     "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
   },
   "mcp-server": {
-    "bytes": 3553135,
-    "staticBytes": 3420077,
-    "why": "Cumulative growth from MCP Tools connection mode and batched tool-call-log writes on main"
+    "bytes": 2472441,
+    "staticBytes": 2352421,
+    "why": "Removed in-worker Better Auth, Kysely, @better-auth/api-key, and better-auth/api from mcp-server by delegating browser-grant checks to Api RPC"
   },
   "mcp-server-apps": {
-    "bytes": 3759031,
-    "staticBytes": 3614182,
-    "why": "Apps V2 twin of the MCP server, holding MCP sessions for the organisations named for new-format apps"
+    "bytes": 2730896,
+    "staticBytes": 2592287,
+    "why": "Removed in-worker Better Auth, Kysely, @better-auth/api-key, and better-auth/api from mcp-server-apps by delegating browser-grant checks to Api RPC"
   }
 }

@@ -2094,6 +2094,13 @@ export const invariants = {
       "A surface sees an invalid document fail to load either way; only the collected text shows whether escaping turned it into JSON that parses to something the document does not say.",
     imports: ["../src/implementation/document-text.ts"],
   },
+  "api-key-hash-matches-better-auth": {
+    file: "apps/hosted/server/test/api-key-hash.test.ts",
+    rule: "Executor hashes any API key, empty, non-ASCII or thousands of characters long, to exactly the string Better Auth's api-key plugin stores for it: the unpadded base64url SHA-256 of the key's UTF-8 bytes.",
+    whyNoSurface:
+      "Bearer checks and Executor's own minted keys look up rows that Better Auth's plugin wrote by this hash. A key made in the dashboard and used once proves one hash agrees; a key whose hash differs is refused as unknown, which a surface cannot tell from a revoked key, and no test can enumerate the keys people paste.",
+    imports: ["../src/implementation/api-key-tokens.ts", "@better-auth/api-key"],
+  },
   "activity-list-names-only-set-filters": {
     file: "apps/hosted/server/test/tool-call-log-matching.test.ts",
     rule: "An Activity list read's SQL names only the filters, search, cursor and own-calls restriction its request sets, each compared with a bound value: an unset one adds no predicate, no `is null` guard and no value, and the SQL text depends only on which are set, never on the values.",

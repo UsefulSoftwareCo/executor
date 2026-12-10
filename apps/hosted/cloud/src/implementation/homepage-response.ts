@@ -1,6 +1,6 @@
 import { Effect } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
-import { hasSessionCookie } from "../contracts/browser.ts";
+import { hasSessionCookie } from "./session-cookie.ts";
 
 export const homepageResponse = <E, R, E2, R2>(
   cookiePrefix: string,

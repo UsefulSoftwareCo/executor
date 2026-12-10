@@ -1,4 +1,3 @@
-import { defaultKeyHasher } from "@better-auth/api-key";
 import {
   fullAuthority,
   selectedAuthority,
@@ -42,8 +41,9 @@ import { HostedBackground } from "../contracts/executor.ts";
 import { AuthFailureReason, AuthenticationUnavailable, Unauthorized } from "../contracts/auth.ts";
 import { recordAuthFailure, recordCaller, recordCredential } from "./auth-telemetry.ts";
 import { OrganizationForbidden } from "../contracts/organization.ts";
-import { isApiKey } from "./api-keys.ts";
-import { patGrant, type HostedOAuthOrigins } from "./mcp-oauth.ts";
+import { hashApiKey, isApiKey } from "./api-key-tokens.ts";
+import type { HostedOAuthOrigins } from "./mcp-oauth.ts";
+import { patGrant } from "./pat-grants.ts";
 
 class BearerRejected extends Schema.TaggedError<BearerRejected>()("BearerRejected", {
   reason: Schema.Union([Schema.Literals(["unauthorized", "unavailable"]), McpForbiddenReason]),
@@ -92,7 +92,7 @@ const storedHash = (token: string) =>
     const known = hashes?.get(token);
     if (known !== undefined) return known;
     const hash = yield* Effect.tryPromise({
-      try: () => defaultKeyHasher(token),
+      try: () => hashApiKey(token),
       catch: () => unavailable,
     });
     hashes?.set(token, hash);
