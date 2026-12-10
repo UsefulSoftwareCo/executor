@@ -15,7 +15,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `profile`       | 21        | 0    | 14           | 0         | 7       |
 | `billing`       | 5         | 0    | 2            | 0         | 3       |
 | `apps`          | 56        | 5    | 44           | 0         | 7       |
-| `publishing`    | 33        | 2    | 8            | 9         | 14      |
+| `publishing`    | 34        | 2    | 8            | 9         | 15      |
 | `accounts`      | 39        | 0    | 29           | 0         | 10      |
 | `tools`         | 27        | 1    | 25           | 0         | 1       |
 | `skills`        | 11        | 1    | 9            | 0         | 1       |
@@ -24,14 +24,14 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `connections`   | 21        | 0    | 16           | 0         | 5       |
 | `activity`      | 8         | 0    | 7            | 0         | 1       |
 | `desktop`       | 33        | 0    | 0            | 0         | 33      |
-| all             | 379       | 10   | 240          | 12        | 117     |
+| all             | 380       | 10   | 240          | 12        | 118     |
 
 ## Entrypoints
 
 | Scope            | Entrypoints | both | journey only | test only | neither |
 | ---------------- | ----------- | ---- | ------------ | --------- | ------- |
 | `cli`            | 43          | 2    | 40           | 0         | 1       |
-| `http cloud`     | 261         | 140  | 37           | 6         | 78      |
+| `http cloud`     | 262         | 140  | 37           | 6         | 79      |
 | `http local`     | 263         | 102  | 119          | 1         | 41      |
 | `http self-host` | 177         | 131  | 19           | 2         | 25      |
 | `ipc`            | 10          | 0    | 0            | 0         | 10      |
@@ -41,7 +41,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `web local`      | 19          | 0    | 18           | 0         | 1       |
 | `web marketing`  | 19          | 0    | 0            | 0         | 19      |
 | `web self-host`  | 32          | 0    | 29           | 0         | 3       |
-| all              | 971         | 377  | 299          | 9         | 286     |
+| all              | 972         | 377  | 299          | 9         | 287     |
 
 ## Invariants
 
@@ -303,6 +303,12 @@ The only tests that reach code without a public surface. Each states a rule over
 - `apps-runtime-host-wakes-by-next-work` in `packages/apps-host/test/runtime-host-requests.test.ts`: However the app's next wake moves, its setWake sends overlap, fail or land after the host's clock has passed them, and the host keeps or ignores the next wake it reads in settle(), wake() and cleanup() answers, once the app has reported since its next wake last moved and every send has been answered, the host will call into the app no later than that next wake (or now, when it is already due); and while the bound the app holds is the wake it last told the host alone, the app sends no setWake for a wake at or after it unless busy work has just settled. No surface shows it: Which host paths keep an answer's next wake and when sends and answers interleave are decided inside the app host's Durable Object; a journey sees a missed wake only as background work starting late, once, on a timing it cannot arrange.
 - `apps-runtime-telemetry-waits-for-answers` in `packages/apps-host/test/runtime-host-requests.test.ts`: The app runtime sends its buffered telemetry to the host itself only once a buffer is half full or something has been dropped, then sends everything buffered in one export and keeps nothing; below that it sends nothing and everything recorded stays buffered, whole and in order, for the next settle(), wake() or cleanup() answer. No surface shows it: Whether a batch reached the host in an answer or in its own export looks the same in the telemetry a surface shows; only the count of requests the app makes to its host, which no surface reports, tells them apart.
 - `cloud-public-listing-routes-resolve-and-canonicalize` in `apps/hosted/cloud/test/public-listing.test.ts`: Public listing page URLs under /explore or legacy /apps (canonical, trailing-slash, short bare-scope, @-prefixed, percent-encoded, mixed-case or custom-domain) and card URLs (without trailing slash) resolve through shared revision-1 lookup candidates (expanding bare scopes under executor.community first and falling back to bare, without altering dotted custom domains), reject double-@, embedded-slash and /explore/detail/index.html paths, plan 308 redirects on GET and HEAD for every non-canonical or legacy /apps page path to canonical /explore preserving query parameters while never redirecting the canonical /explore path, point missing or unavailable /explore fallback URLs at the requested path rather than /explore/detail, and deduplicate GET card prewarms with bounded TTL expiry while never prewarming on HEAD. No surface shows it: The Marketing and AppCards Workers rewrite link-preview metadata and redirects at Cloudflare's edge outside the hosted server; exercising every URL shape, request plan and registry lookup directly proves routing, canonicalization and warm deduplication without standing up Cloudflare's Workers runtime.
+- `explore-catalog-templates-listed-once` in `packages/app-atproto/test/explore-catalog.test.ts`: When a catalog feed is configured, the registry's explore answer lists every distinct catalog entry once, as @executor.executor.community/<id> with the feed's title, description, light icon at the feed's origin, README route and source, after every published app; a published app named as the template or as the package the catalog declares for it replaces the template both in the list and in a lookup by the template's name, and an unreachable feed is read once and lists only the published apps. No surface shows it: Cloud reads the catalog feed only from its deployed catalog origin, and the journeys hand the lab's catalog stand-in only to a Local instance, so no hosted surface under test lists templates; serving the registry's routes over a stand-in feed proves the merge, the replacement and the offline answer directly.
+- `explore-catalog-readme-from-source` in `packages/app-atproto/test/explore-catalog.test.ts`: The catalog README route answers a listed entry with the top-level README.md (in any letter case) from the entry's published source as cacheable text/markdown, an empty body when the source has none, 404 without reading anything for an entry the catalog does not list or no entry, and an uncached 502 when the source cannot be read. No surface shows it: Cloud reads catalog sources only from its deployed catalog origin, which the journeys' Cloud is not pointed at; serving the route over a stand-in feed proves which file it extracts and how it answers each case.
+- `explore-ranking-flagship-community-then-templates` in `apps/marketing/test/explore-listing.test.ts`: Without a search, Explore orders listings by tier whatever order they arrive in: Executor's own apps with screenshots, then its other apps (each newest first), then featured community apps, then popular catalog templates in their curated order, then unfeatured community apps, then the remaining catalog templates by title; the first four tiers are the featured part. No surface shows it: Explore's order is computed in the visitor's browser from the registry's list; the journeys' Cloud lists no catalog templates and only a few published apps, so no surface shows the order across every tier.
+- `explore-search-boosts-exact-names` in `apps/marketing/test/explore-listing.test.ts`: A search, trimmed and case-insensitive, keeps listings whose title, name or description contain it and orders exact title or package-label matches first, then title or label prefix matches, then the rest, each by tier. No surface shows it: The search runs in the visitor's browser over the registry's list; the journeys' Cloud lists no catalog templates, so no surface has an exact match competing with prefix and description matches across tiers.
+- `explore-install-prompt-names-the-source` in `apps/marketing/test/explore-listing.test.ts`: The install prompt for a catalog template names its title, apps.install with its catalog entry and its catalog source, and no registry version; for a published app it names the package, version and canonical Explore page. No surface shows it: The prompt is copied to the visitor's clipboard, which the browser driver does not read, and the journeys' Cloud lists no catalog templates.
+- `cloud-public-listing-catalog-templates-render` in `apps/hosted/cloud/test/public-listing.test.ts`: A catalog template listed under @executor.executor.community resolves from its canonical, short, @-prefixed and trailing-slash page URLs, redirects the non-canonical ones to its canonical /explore page, plans head metadata naming its title, executor as publisher, its canonical page and its og.png card versioned by its CID, round-trips through the page's listing bootstrap, and its card draws its icon inline from an HTTPS URL on its catalog source's origin while reading no icon from the registry's blob route or any other URL. No surface shows it: The Marketing and AppCards Workers plan listing pages and cards at Cloudflare's edge outside the hosted server, and the journeys' Cloud lists no catalog templates; planning pages and cards over a stand-in registry reader proves templates render like published apps.
 
 ## Checks
 
@@ -584,6 +590,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 ### `publishing`
 
 - `publishing.app-directory/browse` (works; marketing): neither
+- `publishing.app-directory/catalog-templates` (works; marketing): neither
 - `publishing.app-directory/read-source` (works; marketing): neither
 - `publishing.app-directory/canonical-url` (works; marketing): neither
 - `publishing.app-directory/preview-card` (works; marketing): neither
@@ -1005,6 +1012,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `http cloud GET /api/organizations/:organization/tool-calls/filters`: feature journey `api-runtime.activity-cloud`, `api-runtime.activity-self-host`, `hosted-activity.empty-cloud`, `hosted-activity.empty-self-host`, `hosted-activity.filter-cloud`, `hosted-activity.filter-self-host`, `hosted-activity.load-more-cloud`, `hosted-activity.load-more-self-host`, `hosted-activity.statuses-cloud`, `hosted-activity.statuses-self-host`, `local-activity.empty`, `local-activity.filter`, `local-activity.load-more`, `local-activity.statuses`; test `hosted-api-conformance.declared-responses-only`
 - `http cloud GET /api/organizations/:organization/webhook-setup/:app/:subscription`: feature journey `hosted-webhook-setup.cancel-cloud`, `hosted-webhook-setup.cancel-self-host`, `hosted-webhook-setup.finish-cloud`, `hosted-webhook-setup.finish-self-host`, `hosted-webhook-setup.invalid-cloud`, `hosted-webhook-setup.invalid-self-host`, `webhook-setup.cancel`, `webhook-setup.finish`, `webhook-setup.invalid`; test `hosted-api-conformance.declared-responses-only`
 - `http cloud GET /api/registry/apps`: test `hosted-registry-cors.public-reads-allow-other-origins`
+- `http cloud GET /api/registry/catalog-readme`: neither
 - `http cloud GET /api/registry/explore`: feature journey `cli-sign-in.signed-package-cloud`
 - `http cloud GET /api/registry/file`: test `hosted-registry-cors.public-reads-allow-other-origins`
 - `http cloud GET /api/registry/icon`: neither

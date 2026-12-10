@@ -190,6 +190,7 @@ http cloud GET /api/organizations/:organization/tool-calls  activity.tool-calls
 http cloud GET /api/organizations/:organization/tool-calls/filters  activity.tool-calls
 http cloud GET /api/organizations/:organization/webhook-setup/:app/:subscription  automation.webhook-setup
 http cloud GET /api/registry/apps  publishing.app-directory
+http cloud GET /api/registry/catalog-readme  publishing.app-directory
 http cloud GET /api/registry/explore  publishing.signed-packages
 http cloud GET /api/registry/file  publishing.app-directory
 http cloud GET /api/registry/icon  not a feature, asset: A listing's icon as an image, which its public page's preview card draws; publishing.app-directory is the feature.

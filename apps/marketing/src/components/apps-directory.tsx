@@ -9,6 +9,7 @@ import {
 } from "@executor-js/sdk/core";
 import { ReadmeMarkdown } from "@executor-js/ui/components/readme-markdown";
 import {
+  buildInstallPrompt,
   ExploreListing,
   type ExploreReadError,
   type ExploreScreenshot,
@@ -987,10 +988,7 @@ function AppPublication({
     [],
   );
 
-  const buildAgentPrompt = () => {
-    const url = new URL(registryPublicationPath(listing.name), window.location.origin).href;
-    return `Install the Executor app ${title} (${listing.name}@${listing.version}) from ${url}. Review it first before installing or connecting any accounts.`;
-  };
+  const buildAgentPrompt = () => buildInstallPrompt(listing, window.location.origin);
 
   return (
     <>
@@ -1034,9 +1032,11 @@ function AppPublication({
       )}
       <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-y border-rule py-3 text-xs text-ink-3">
         <span>
-          v{listing.version} · Published {publishedDate.format(new Date(listing.publishedAt))}
+          {listing.catalog === undefined
+            ? `v${listing.version} · Published ${publishedDate.format(new Date(listing.publishedAt))}`
+            : `Executor catalog template · Updated ${publishedDate.format(new Date(listing.publishedAt))}`}
         </span>
-        {community && (
+        {community && listing.catalog === undefined && (
           <span
             role="note"
             className="inline-flex items-center gap-1.5 rounded-full border border-[#f59e0b]/35 bg-[#f59e0b]/10 px-2.5 py-0.5 text-[11px] font-medium text-ink-2"

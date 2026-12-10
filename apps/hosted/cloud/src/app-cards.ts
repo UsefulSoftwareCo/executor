@@ -1,6 +1,6 @@
 import * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, Option, Schema } from "effect";
-import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import { FetchHttpClient, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { requestTiming } from "@executor-js/telemetry/http";
 import { iconProblem } from "./implementation/app-card-icon.ts";
 import {
@@ -92,7 +92,9 @@ export default AppCards.make(
         const found = yield* readListing(reader, route.value.name);
         if (Option.isNone(found)) return unavailable(404, "No app is published under this name.");
         const listing = found.value;
-        const icon = yield* readListingIcon(reader, listing);
+        const icon = yield* readListingIcon(reader, listing).pipe(
+          Effect.provide(FetchHttpClient.layer),
+        );
         const card = {
           ...listingDisplay(listing),
           description: listing.description,

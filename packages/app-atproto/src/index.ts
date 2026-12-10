@@ -20,4 +20,11 @@ export {
   BundleError,
 } from "./implementation/bundle.ts";
 export { hostedPublisherDid, registryDid } from "./implementation/did.ts";
-export { PackageRegistryHost } from "./http.ts";
+export { ExploreCatalog, PackageRegistryHost } from "./http.ts";
+export {
+  catalogHandle,
+  catalogReadmePath,
+  makeExploreCatalog,
+  type CatalogExploreListing,
+  type ExploreCatalogService,
+} from "./implementation/explore-catalog.ts";

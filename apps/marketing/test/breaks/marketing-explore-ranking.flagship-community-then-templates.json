@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without a tier for Executor's apps with screenshots, the newer Flighty is listed before Company Brain, which has screenshots."
+}

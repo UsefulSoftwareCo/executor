@@ -1,4 +1,4 @@
-import { Context, Effect, Layer, Schema } from "effect";
+import { Context, Effect, Layer, Option, Schema } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import { PackageName } from "@executor-js/sdk/core";
@@ -17,12 +17,22 @@ import {
   ResolvedVersion,
   ResolveQuery,
 } from "./contracts/registry.ts";
+import {
+  catalogListingNamed,
+  catalogReadmePath,
+  withCatalogListings,
+  type ExploreCatalogService,
+} from "./implementation/explore-catalog.ts";
 import type { PackageRegistry } from "./implementation/registry.ts";
 
 export class PackageRegistryHost extends Context.Service<
   PackageRegistryHost,
   Effect.Effect<PackageRegistry, PackageRegistryError>
 >()("apps/PackageRegistryHost") {}
+
+export class ExploreCatalog extends Context.Service<ExploreCatalog, ExploreCatalogService>()(
+  "apps/ExploreCatalog",
+) {}
 
 export const packageRegistryApi = HttpApi.make("package-registry").add(
   HttpApiGroup.make("packageRegistry").add(
@@ -46,13 +56,68 @@ export const packageRegistryApi = HttpApi.make("package-registry").add(
 
 const registry = Effect.flatten(PackageRegistryHost);
 
-const xrpcError = (status: number, error: string, message: string) =>
-  HttpServerResponse.jsonUnsafe({ error, message }, { status });
+const explore = (name: string | undefined) =>
+  Effect.gen(function* () {
+    const service = yield* registry;
+    const catalog = yield* Effect.serviceOption(ExploreCatalog);
+    if (Option.isNone(catalog)) return yield* service.explore(name);
+    if (name === undefined) {
+      const [published, templates] = yield* Effect.all(
+        [service.explore(), catalog.value.listings],
+        { concurrency: 2 },
+      );
+      return withCatalogListings(published, templates);
+    }
+    const published = yield* service.explore(name);
+    if (published.length > 0) return published;
+    const template = catalogListingNamed(yield* catalog.value.listings, name);
+    if (template === undefined) return published;
+    const declared =
+      template.declared === template.listing.name ? [] : yield* service.explore(template.declared);
+    return declared.length > 0 ? declared : [template.listing];
+  });
 
 const searchParams = Effect.map(
   HttpServerRequest.HttpServerRequest,
   (request) => new URL(request.url, "http://executor.invalid").searchParams,
 );
+
+const catalogReadme = Effect.gen(function* () {
+  const catalog = yield* Effect.serviceOption(ExploreCatalog);
+  const entry = (yield* searchParams).get("entry");
+  const readme =
+    Option.isNone(catalog) || entry === null || entry === "" || entry.length > 128
+      ? Option.none<string>()
+      : yield* catalog.value.readme(entry);
+  return Option.match(readme, {
+    onNone: () =>
+      HttpServerResponse.text("No catalog template has this entry.", {
+        status: 404,
+        headers: { "cache-control": "public, max-age=60" },
+      }),
+    onSome: (content) =>
+      HttpServerResponse.text(content, {
+        contentType: "text/markdown; charset=utf-8",
+        headers: {
+          "cache-control": "public, max-age=300, stale-while-revalidate=3600",
+          "content-security-policy": "default-src 'none'; sandbox",
+          "x-content-type-options": "nosniff",
+        },
+      }),
+  });
+}).pipe(
+  Effect.catchTag("ExploreCatalogUnavailable", () =>
+    Effect.succeed(
+      HttpServerResponse.text("The app catalog is unavailable. Try again shortly.", {
+        status: 502,
+        headers: { "cache-control": "no-store" },
+      }),
+    ),
+  ),
+);
+
+const xrpcError = (status: number, error: string, message: string) =>
+  HttpServerResponse.jsonUnsafe({ error, message }, { status });
 
 const xrpc = <E, R>(
   method: string,
@@ -219,7 +284,14 @@ const revalidateMiddleware = HttpRouter.middleware((httpApp) =>
     const request = yield* HttpServerRequest.HttpServerRequest;
     const response = yield* httpApp;
     if (request.method !== "GET" || response.status !== 200) return response;
-    const pathname = new URL(request.url, "http://executor.invalid").pathname;
+    const url = new URL(request.url, "http://executor.invalid");
+    const pathname = url.pathname;
+    if (pathname === "/api/registry/explore" && !url.searchParams.has("name"))
+      return HttpServerResponse.setHeader(
+        response,
+        "cache-control",
+        "public, max-age=60, stale-while-revalidate=300",
+      );
     if (
       pathname === "/api/registry/explore" ||
       pathname === "/api/registry/resolve" ||
@@ -245,12 +317,11 @@ export const packageRegistryRoutes = Layer.mergeAll(
           .handle("package", ({ query }) =>
             Effect.flatMap(registry, (service) => service.packageView(query.name, null)),
           )
-          .handle("explore", ({ query }) =>
-            Effect.flatMap(registry, (service) => service.explore(query.name)),
-          ),
+          .handle("explore", ({ query }) => explore(query.name)),
       ),
     ),
   ),
+  HttpRouter.add("GET", catalogReadmePath, catalogReadme),
   xrpcRoutes,
   documentRoutes,
   HttpRouter.add("OPTIONS", "/xrpc/*", HttpServerResponse.empty({ status: 204 })),

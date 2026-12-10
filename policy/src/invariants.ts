@@ -2549,6 +2549,66 @@ export const invariants = {
       "The Marketing and AppCards Workers rewrite link-preview metadata and redirects at Cloudflare's edge outside the hosted server; exercising every URL shape, request plan and registry lookup directly proves routing, canonicalization and warm deduplication without standing up Cloudflare's Workers runtime.",
     imports: ["../src/implementation/public-listing.ts", "@executor-js/sdk/core"],
   },
+  "explore-catalog-templates-listed-once": {
+    file: "packages/app-atproto/test/explore-catalog.test.ts",
+    rule: "When a catalog feed is configured, the registry's explore answer lists every distinct catalog entry once, as @executor.executor.community/<id> with the feed's title, description, light icon at the feed's origin, README route and source, after every published app; a published app named as the template or as the package the catalog declares for it replaces the template both in the list and in a lookup by the template's name, and an unreachable feed is read once and lists only the published apps.",
+    whyNoSurface:
+      "Cloud reads the catalog feed only from its deployed catalog origin, and the journeys hand the lab's catalog stand-in only to a Local instance, so no hosted surface under test lists templates; serving the registry's routes over a stand-in feed proves the merge, the replacement and the offline answer directly.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/explore-catalog.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "explore-catalog-readme-from-source": {
+    file: "packages/app-atproto/test/explore-catalog.test.ts",
+    rule: "The catalog README route answers a listed entry with the top-level README.md (in any letter case) from the entry's published source as cacheable text/markdown, an empty body when the source has none, 404 without reading anything for an entry the catalog does not list or no entry, and an uncached 502 when the source cannot be read.",
+    whyNoSurface:
+      "Cloud reads catalog sources only from its deployed catalog origin, which the journeys' Cloud is not pointed at; serving the route over a stand-in feed proves which file it extracts and how it answers each case.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/explore-catalog.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "explore-ranking-flagship-community-then-templates": {
+    file: "apps/marketing/test/explore-listing.test.ts",
+    rule: "Without a search, Explore orders listings by tier whatever order they arrive in: Executor's own apps with screenshots, then its other apps (each newest first), then featured community apps, then popular catalog templates in their curated order, then unfeatured community apps, then the remaining catalog templates by title; the first four tiers are the featured part.",
+    whyNoSurface:
+      "Explore's order is computed in the visitor's browser from the registry's list; the journeys' Cloud lists no catalog templates and only a few published apps, so no surface shows the order across every tier.",
+    imports: ["../src/contracts/explore-listing.ts"],
+  },
+  "explore-search-boosts-exact-names": {
+    file: "apps/marketing/test/explore-listing.test.ts",
+    rule: "A search, trimmed and case-insensitive, keeps listings whose title, name or description contain it and orders exact title or package-label matches first, then title or label prefix matches, then the rest, each by tier.",
+    whyNoSurface:
+      "The search runs in the visitor's browser over the registry's list; the journeys' Cloud lists no catalog templates, so no surface has an exact match competing with prefix and description matches across tiers.",
+    imports: ["../src/contracts/explore-listing.ts"],
+  },
+  "explore-install-prompt-names-the-source": {
+    file: "apps/marketing/test/explore-listing.test.ts",
+    rule: "The install prompt for a catalog template names its title, apps.install with its catalog entry and its catalog source, and no registry version; for a published app it names the package, version and canonical Explore page.",
+    whyNoSurface:
+      "The prompt is copied to the visitor's clipboard, which the browser driver does not read, and the journeys' Cloud lists no catalog templates.",
+    imports: ["../src/contracts/explore-listing.ts"],
+  },
+  "cloud-public-listing-catalog-templates-render": {
+    file: "apps/hosted/cloud/test/public-listing.test.ts",
+    rule: "A catalog template listed under @executor.executor.community resolves from its canonical, short, @-prefixed and trailing-slash page URLs, redirects the non-canonical ones to its canonical /explore page, plans head metadata naming its title, executor as publisher, its canonical page and its og.png card versioned by its CID, round-trips through the page's listing bootstrap, and its card draws its icon inline from an HTTPS URL on its catalog source's origin while reading no icon from the registry's blob route or any other URL.",
+    whyNoSurface:
+      "The Marketing and AppCards Workers plan listing pages and cards at Cloudflare's edge outside the hosted server, and the journeys' Cloud lists no catalog templates; planning pages and cards over a stand-in registry reader proves templates render like published apps.",
+    imports: ["../src/implementation/public-listing.ts", "@executor-js/sdk/core", "effect/http"],
+  },
 } as const satisfies Readonly<Record<string, Invariant>>;
 
 export type InvariantId = keyof typeof invariants;

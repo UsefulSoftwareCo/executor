@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 75
-- behaviors: 379
+- behaviors: 380
 - features on `local-web`: 36
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -37,7 +37,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - claimed docs routes: 2
 - claimed marketing routes: 6
 - claimed local HTTP endpoints: 222
-- claimed Cloud HTTP endpoints: 200
+- claimed Cloud HTTP endpoints: 201
 - claimed self-host HTTP endpoints: 151
 - claimed CLI commands: 42
 - claimed MCP tools: 6
@@ -2204,10 +2204,13 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `marketing` 1 web-route: `/explore`
 - reach `marketing` 1 web-route: `/explore/detail`
 - reach `marketing` 1 http: `GET /api/registry/apps`
+- reach `marketing` 1 http: `GET /api/registry/catalog-readme`
 - reach `marketing` 1 http: `GET /api/registry/file`
 - reach `marketing` 1 http: `GET /api/registry/source`
 - behavior `browse` works: The directory lists published apps, and Search apps narrows them.
 - behavior `browse` proof: A newly published app appears in the list.
+- behavior `catalog-templates` works: Explore also lists every template in Executor's app catalog under @executor, after Executor's own and community apps unless a search names it, each with its catalog icon, its README and an install prompt naming its catalog entry; a template published as a real app is listed once, as that app.
+- behavior `catalog-templates` proof: A catalog template's page shows the README from its catalog source, and its install prompt names apps.install with its entry.
 - behavior `read-source` works: A published app's page shows its overview and README without showing source code.
 - behavior `read-source` proof: The overview matches the published commit.
 - behavior `canonical-url` works: Short bare-scope, @-prefixed, mixed-case, trailing-slash, and legacy /apps URLs permanently redirect to the canonical /explore listing address with query parameters preserved, and missing listings advertise the requested address instead of /explore/detail.

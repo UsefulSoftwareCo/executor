@@ -21,6 +21,7 @@ export const feature: Feature = {
         http("GET", "/api/registry/apps"),
         http("GET", "/api/registry/source"),
         http("GET", "/api/registry/file"),
+        http("GET", "/api/registry/catalog-readme"),
       ],
     ),
   ],
@@ -30,6 +31,14 @@ export const feature: Feature = {
       outcome: "works",
       observed: "The directory lists published apps, and Search apps narrows them.",
       proof: "A newly published app appears in the list.",
+    },
+    {
+      id: "catalog-templates",
+      outcome: "works",
+      observed:
+        "Explore also lists every template in Executor's app catalog under @executor, after Executor's own and community apps unless a search names it, each with its catalog icon, its README and an install prompt naming its catalog entry; a template published as a real app is listed once, as that app.",
+      proof:
+        "A catalog template's page shows the README from its catalog source, and its install prompt names apps.install with its entry.",
     },
     {
       id: "read-source",

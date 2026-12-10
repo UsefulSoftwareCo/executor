@@ -45,7 +45,8 @@ import {
   registryRoutes,
   gitRoutes,
 } from "@executor-js/app-management";
-import { packageRegistryRoutes } from "@executor-js/app-atproto/http";
+import { ExploreCatalog, packageRegistryRoutes } from "@executor-js/app-atproto/http";
+import { makeExploreCatalog } from "@executor-js/app-atproto";
 import { hostedAppGitAccess } from "@executor-js/hosted-server/app-management";
 import { publishedSkillRoutes } from "@executor-js/app-templates/executor";
 import { hideRemovedOrganizations } from "./implementation/organization-removal.ts";
@@ -395,6 +396,21 @@ export const apiRuntime = Effect.suspend(() =>
       yield* Config.String("EXECUTOR_CATALOG_URL").pipe(Config.option),
     );
     const apiOrigin = auth.resourceOrigins.api[0];
+    const catalogClient =
+      catalogFeedUrl === undefined
+        ? undefined
+        : yield* cachedFeedClient(apiOrigin, catalogFeedUrl, egress.client);
+    const registryPackageRoutes =
+      catalogFeedUrl === undefined || catalogClient === undefined
+        ? packageRegistryRoutes
+        : packageRegistryRoutes.pipe(
+            HttpRouter.provideRequest(
+              Layer.succeed(
+                ExploreCatalog,
+                makeExploreCatalog({ client: catalogClient, feedUrl: catalogFeedUrl, apiOrigin }),
+              ),
+            ),
+          );
     const serverId = yield* serverIdentity("cloud", auth.origin);
     const document = lazyHostedApiDocument(() => executorCloudApiDocument(apiOrigin));
     const authoring = yield* cloudAuthoringReference;
@@ -418,12 +434,7 @@ export const apiRuntime = Effect.suspend(() =>
       HttpRouter.provideRequest(
         catalogLive(
           document.document,
-          catalogFeedUrl === undefined
-            ? egress
-            : {
-                ...egress,
-                client: yield* cachedFeedClient(apiOrigin, catalogFeedUrl, egress.client),
-              },
+          catalogClient === undefined ? egress : { ...egress, client: catalogClient },
           clientMetadata,
           apiOrigin,
           catalogFeedUrl,
@@ -548,7 +559,7 @@ export const apiRuntime = Effect.suspend(() =>
         Layer.provide(auth.apiIdentity),
       );
     const authoringRoutes = withGitAccess(
-      Layer.mergeAll(registryRoutes, gitRoutes, packageRegistryRoutes),
+      Layer.mergeAll(registryRoutes, gitRoutes, registryPackageRoutes),
     );
     const sitePage = Effect.gen(function* () {
       const response = yield* staticDocument();
@@ -701,7 +712,7 @@ export const apiRuntime = Effect.suspend(() =>
       appWebhookRoutes,
       publishedSkillRoutes(authoring),
       withGitAccess(registryRoutes),
-      withGitAccess(packageRegistryRoutes),
+      withGitAccess(registryPackageRoutes),
     ).pipe(
       Layer.provide(HttpServer.layerServices),
       toRequestHttpEffect,

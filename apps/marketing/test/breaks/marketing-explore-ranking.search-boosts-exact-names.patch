@@ -1,0 +1,12 @@
+diff --git a/apps/marketing/src/contracts/explore-listing.ts b/apps/marketing/src/contracts/explore-listing.ts
+index ab4952e2ac..eb666dfda5 100644
+--- a/apps/marketing/src/contracts/explore-listing.ts
++++ b/apps/marketing/src/contracts/explore-listing.ts
+@@ -153,7 +153,6 @@ const withinTier = (left: RankedListing, right: RankedListing) => {
+ const searchMatch = (listing: ExploreListing, title: string, needle: string) => {
+   const lowerTitle = title.toLowerCase();
+   const label = packageLabel(listing.name).toLowerCase();
+-  if (lowerTitle === needle || label === needle) return 0;
+   if (lowerTitle.startsWith(needle) || label.startsWith(needle)) return 1;
+   return `${lowerTitle} ${listing.name.toLowerCase()} ${listing.description.toLowerCase()}`.includes(
+     needle,

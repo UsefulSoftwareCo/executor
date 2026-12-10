@@ -14,7 +14,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `cli`           | 77        | 61             | 13      | 3       |
 | `mcp`           | 25        | 23             | 2       | 0       |
 | `docs`          | 4         | 0              | 0       | 4       |
-| `marketing`     | 8         | 0              | 0       | 8       |
+| `marketing`     | 9         | 0              | 1       | 8       |
 
 ## `local-web`: Local web dashboard
 
@@ -838,6 +838,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `install.agent-readable-site/setup-prompt` (works): none
 - `publishing.app-directory/browse` (works): none
 - `publishing.app-directory/canonical-url` (works): none
+- `publishing.app-directory/catalog-templates` (works): blocked: needs hosted support for the catalog stand-in: the harness hands the lab's catalog feed (EXECUTOR_CATALOG_URL) only to a Local instance, so the journeys' Cloud API reads no catalog and its Explore lists no templates; listing, deduplicating, looking up and reading a template's README from a stand-in feed are proven by the explore catalog invariants instead
 - `publishing.app-directory/preview-card` (works): none
 - `publishing.app-directory/read-source` (works): none
 - `publishing.app-directory/unpublished-app` (refuses): none

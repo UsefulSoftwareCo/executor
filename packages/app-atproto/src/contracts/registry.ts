@@ -103,6 +103,13 @@ export const PackageView = Schema.Struct({
 });
 export type PackageView = typeof PackageView.Type;
 
+/** A listing drawn from Executor's app catalog: `entry` is the id `apps.install` takes, `source` its published source. */
+export const ExploreCatalogTemplate = Schema.Struct({
+  entry: Schema.NonEmptyString,
+  source: Schema.String,
+});
+export type ExploreCatalogTemplate = typeof ExploreCatalogTemplate.Type;
+
 export const ExploreListing = Schema.Struct({
   name: PackageName,
   handle: Handle,
@@ -117,6 +124,7 @@ export const ExploreListing = Schema.Struct({
   icon: Schema.optional(BundleView),
   readme: Schema.optional(BundleView),
   screenshots: Schema.optional(Schema.Array(ScreenshotView)),
+  catalog: Schema.optional(ExploreCatalogTemplate),
 });
 export type ExploreListing = typeof ExploreListing.Type;
 

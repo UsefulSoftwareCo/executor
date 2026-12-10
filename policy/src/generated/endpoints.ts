@@ -179,6 +179,7 @@ export const endpointIds = [
   "http cloud GET /api/organizations/:organization/tool-calls/filters",
   "http cloud GET /api/organizations/:organization/webhook-setup/:app/:subscription",
   "http cloud GET /api/registry/apps",
+  "http cloud GET /api/registry/catalog-readme",
   "http cloud GET /api/registry/explore",
   "http cloud GET /api/registry/file",
   "http cloud GET /api/registry/icon",

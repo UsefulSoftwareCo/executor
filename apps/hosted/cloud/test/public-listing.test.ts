@@ -1,6 +1,6 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
-import { Did, type ExploreListing } from "@executor-js/app-atproto/contracts";
+import { Did, ExploreListing } from "@executor-js/app-atproto/contracts";
 import {
   PackageName,
   packageScope,
@@ -9,8 +9,8 @@ import {
   wireRevision,
   wireRevisionHeader,
 } from "@executor-js/sdk/core";
-import { Effect, Option, Schema } from "effect";
-import { HttpServerResponse } from "effect/http";
+import { Effect, Layer, Option, Schema } from "effect";
+import { HttpClient, HttpClientResponse, HttpServerResponse } from "effect/http";
 import {
   dispatchMarketingListing,
   isListingPagePath,
@@ -25,6 +25,7 @@ import {
   makeWarmCardTracker,
   planListingPage,
   readListing,
+  readListingIcon,
   serializeListingBootstrap,
   type RegistryReader,
 } from "../src/implementation/public-listing.ts";
@@ -498,5 +499,95 @@ tests(declarations, {
         expect(docFetches).toEqual([404]);
       }),
     { runs: 40 },
+  ),
+  "catalog-templates-render": property(
+    {
+      label: Slug,
+      pageVariant: Schema.Literals(["canonical", "short", "at-short", "trailing-slash"]),
+      iconOrigin: Schema.Literals([
+        "https://catalog.executor.sh",
+        "https://elsewhere.example",
+        "http://catalog.executor.sh",
+      ]),
+    },
+    ({ label, pageVariant, iconOrigin }) =>
+      Effect.gen(function* () {
+        const name = Schema.decodeUnknownSync(PackageName)(
+          `@executor.${publishingDomain}/${label}`,
+        );
+        const template = Schema.decodeUnknownSync(ExploreListing)({
+          ...makeListing(name, "Catalog Template"),
+          commit: undefined,
+          did: "did:web:catalog.executor.sh",
+          version: "0.0.0",
+          icon: {
+            cid: sampleCid,
+            size: 0,
+            mimeType: "image/svg+xml",
+            url: `${iconOrigin}/icons/${label}.svg`,
+          },
+          readme: {
+            cid: sampleCid,
+            size: 0,
+            mimeType: "text/markdown",
+            url: `${apiOrigin}/api/registry/catalog-readme?entry=${label}`,
+          },
+          catalog: { entry: label, source: `https://catalog.executor.sh/apps/${label}.json` },
+        });
+        const { reader, seenNames } = readerFor([template]);
+        const url = new URL(pagePathFor("executor", label, pageVariant), siteOrigin);
+        const parsed = listingRoute(url.pathname);
+        expect(Option.isSome(parsed)).toBe(true);
+        if (Option.isNone(parsed)) return;
+        const plan = yield* planListingPage(
+          reader,
+          { method: "HEAD", url, name: parsed.value.name },
+          makeWarmCardTracker(),
+          100,
+        );
+        expect(seenNames).toEqual([name]);
+        const canonical = `/explore/executor.${publishingDomain}/${label}`;
+        if (pageVariant === "canonical")
+          expect(plan).toEqual({
+            kind: "rewrite-meta",
+            meta: {
+              heading: "Catalog Template by executor — Executor",
+              description: "Description for Catalog Template",
+              canonical: `${siteOrigin}${canonical}`,
+              image: `${siteOrigin}${canonical}/og.png?v=${sampleCid}`,
+            },
+            listing: template,
+          });
+        else expect(plan).toEqual({ kind: "redirect", location: `${siteOrigin}${canonical}` });
+        expect(
+          Schema.decodeUnknownSync(Schema.fromJsonString(ExploreListing))(
+            serializeListingBootstrap(template),
+          ),
+        ).toEqual(template);
+        const iconReads: Array<string> = [];
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>';
+        const icons = Layer.succeed(
+          HttpClient.HttpClient,
+          HttpClient.make((request, requested) =>
+            Effect.sync(() => {
+              iconReads.push(requested.href);
+              return HttpClientResponse.fromWeb(
+                request,
+                new Response(svg, { headers: { "content-type": "image/svg+xml" } }),
+              );
+            }),
+          ),
+        );
+        const drawn = yield* readListingIcon(reader, template).pipe(Effect.provide(icons));
+        if (iconOrigin === "https://catalog.executor.sh") {
+          expect(drawn).toEqual(
+            Option.some(`data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`),
+          );
+          expect(iconReads).toEqual([`${iconOrigin}/icons/${label}.svg`]);
+        } else {
+          expect(drawn).toEqual(Option.none());
+          expect(iconReads).toEqual([]);
+        }
+      }),
   ),
 });

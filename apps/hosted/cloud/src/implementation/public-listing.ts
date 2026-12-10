@@ -1,5 +1,5 @@
 import { Effect, Option, Schema } from "effect";
-import { HttpServerResponse } from "effect/http";
+import { FetchHttpClient, HttpClient, HttpServerResponse } from "effect/http";
 import { ExploreListing } from "@executor-js/app-atproto/contracts";
 import {
   PackageName,
@@ -115,9 +115,41 @@ export const readListing = (reader: RegistryReader, name: PackageName) =>
     return Option.none<ExploreListing>();
   }).pipe(Effect.withSpan("site.listing.read"));
 
+const catalogIconUrl = (listing: ExploreListing) => {
+  const icon = listing.icon?.url;
+  const source = listing.catalog?.source;
+  if (icon === undefined || source === undefined) return undefined;
+  if (!URL.canParse(icon) || !URL.canParse(source)) return undefined;
+  const url = new URL(icon);
+  return url.protocol === "https:" && url.origin === new URL(source).origin ? url.href : undefined;
+};
+
+const readCatalogIcon = (url: string, mimeType: string) =>
+  Effect.gen(function* () {
+    const client = yield* HttpClient.HttpClient;
+    const response = yield* client.get(url);
+    if (response.status !== 200) return Option.none<string>();
+    const bytes = new Uint8Array(yield* response.arrayBuffer);
+    return Option.some(`data:${mimeType};base64,${bytesToBase64(bytes)}`);
+  }).pipe(
+    Effect.provideService(FetchHttpClient.RequestInit, { redirect: "manual" }),
+    Effect.timeout("10 seconds"),
+    Effect.catch(() =>
+      Effect.logWarning("App card draws its initial: the catalog icon could not be read").pipe(
+        Effect.as(Option.none<string>()),
+      ),
+    ),
+  );
+
 export const readListingIcon = (reader: RegistryReader, listing: ExploreListing) =>
   Effect.gen(function* () {
     if (listing.icon === undefined) return Option.none<string>();
+    if (listing.catalog !== undefined) {
+      const url = catalogIconUrl(listing);
+      return url === undefined
+        ? Option.none<string>()
+        : yield* readCatalogIcon(url, listing.icon.mimeType);
+    }
     const response = yield* get(
       reader,
       `/xrpc/com.atproto.sync.getBlob?${new URLSearchParams({ did: listing.did, cid: listing.icon.cid }).toString()}`,

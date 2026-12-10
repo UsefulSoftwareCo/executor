@@ -286,6 +286,7 @@ export const behaviorIds = [
   "profile.tokens/revoke-token",
   "publishing.app-directory/browse",
   "publishing.app-directory/canonical-url",
+  "publishing.app-directory/catalog-templates",
   "publishing.app-directory/preview-card",
   "publishing.app-directory/read-source",
   "publishing.app-directory/unpublished-app",
