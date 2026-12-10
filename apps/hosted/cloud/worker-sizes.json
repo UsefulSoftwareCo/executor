@@ -50,8 +50,8 @@
     "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
   },
   "mcp-server": {
-    "bytes": 3497076,
-    "staticBytes": 3364017,
-    "why": "Serves relayed events of proxied remote MCP servers and typed events of every app on events/list (+3.4 KB); the rest is growth since the last record"
+    "bytes": 3547774,
+    "staticBytes": 3414716,
+    "why": "Batches tool-call-log writes per MCP request and reports dropped writes (+2.6 KB); the rest is cumulative growth since the last record"
   }
 }

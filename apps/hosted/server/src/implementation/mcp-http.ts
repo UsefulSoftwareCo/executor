@@ -81,6 +81,7 @@ import { resourceAuthorityForLinks } from "./resource-policy.ts";
 import { BearerHashes } from "./bearer-access.ts";
 import { hostedMcpBackend } from "./mcp.ts";
 import { patGrantOf } from "./mcp-oauth.ts";
+import { CurrentToolCallLogBatch, makeToolCallLogBatch } from "./tool-call-log.ts";
 
 type HostedBackend = Effect.Success<typeof hostedMcpBackend>;
 type RequestError =
@@ -613,6 +614,7 @@ export const dispatchHostedMcp = <E, R>(
     return yield* handler.pipe(
       appsHost ? withRequestLookups : (effect) => effect,
       Effect.provideService(RequestBackend, authorized),
+      Effect.provideService(CurrentToolCallLogBatch, makeToolCallLogBatch()),
       Effect.provideService(RequestGate, gate),
       Effect.provideService(RequestApprovalUrl, (address) => {
         const url = new URL(`/mcp/approve/${address.requestId}`, authentication.origin);

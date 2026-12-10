@@ -1316,6 +1316,30 @@ export const invariants = {
       "lab starts Cloud only as local development on loopback; production and deployed stages cannot be started by a test, so their limit cannot be reached through an endpoint.",
     imports: ["../src/infrastructure/stage.ts", "alchemy/Stage"],
   },
+  "hosted-tool-call-log-writes-calls-together": {
+    file: "apps/hosted/server/test/tool-call-log-batch.test.ts",
+    rule: "The tool calls a request logs while one of its log writes is under way wait and go together in the next write, at most the insert's row limit per write; every call is written exactly once and in order, gets the ID the write returned for it or none, and a call logged after the writes finish starts a new one.",
+    whyNoSurface:
+      "Which calls share a write depends on when each finishes relative to a write in flight; the Activity list shows the same rows whether they were written one by one or together, so only the writer can show how they were grouped.",
+    imports: [
+      "../src/implementation/tool-call-log.ts",
+      "../src/contracts/organization.ts",
+      "@executor-js/sdk/core",
+      "@executor-js/sdk/tool-call-log",
+    ],
+  },
+  "hosted-tool-call-log-reports-dropped-writes": {
+    file: "apps/hosted/server/test/tool-call-log-batch.test.ts",
+    rule: "A tool call log write that fails or outlasts its time limit ends its span as an error, logs an error naming why and how many rows it dropped, and counts those rows as dropped, without failing the tool call that logged them.",
+    whyNoSurface:
+      "A dropped write leaves only a missing Activity row, which looks the same as a call that never happened; the span status, log and count are telemetry no surface returns, and a write cannot be made to time out from outside.",
+    imports: [
+      "../src/implementation/tool-call-log.ts",
+      "../src/contracts/organization.ts",
+      "@executor-js/sdk/core",
+      "@executor-js/sdk/tool-call-log",
+    ],
+  },
   "index-only-storage-versions-change-no-tables": {
     file: "packages/sdk/test/storage-versions.test.ts",
     rule: "A storage version built as index-only has exactly the tables of the version before it, or it is refused; only the index-only versions after the last table change are left for later.",

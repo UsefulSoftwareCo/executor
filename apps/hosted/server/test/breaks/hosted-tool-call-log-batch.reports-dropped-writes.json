@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the span ends after the loss is caught, a dropped write's span succeeds and monitoring counts no write errors."
+}
