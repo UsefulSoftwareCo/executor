@@ -21,11 +21,14 @@ import {
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { browserOnlySettings } from "../web/browser-only-settings.ts";
 import { cloudWorkers } from "../alchemy.run.ts";
+import ApiAppsLive, { ApiApps } from "../src/api-apps.ts";
+import AppPagesAppsLive, { AppPagesApps } from "../src/app-pages-apps.ts";
 import { AppData } from "../src/infrastructure/app-data-worker.ts";
 import AppPages from "../src/app-ui.ts";
 import { Api } from "../src/main.ts";
 import { previewSlug } from "../src/contracts/pr-preview-selection.ts";
 import { McpServer } from "../src/infrastructure/mcp-server-worker.ts";
+import McpServerAppsLive, { McpServerApps } from "../src/mcp-server-apps.ts";
 import { Marketing } from "../src/infrastructure/marketing-worker.ts";
 import { productionStage, testStagePrefix } from "../src/infrastructure/stage.ts";
 import { interactionFaultMarkers } from "../src/infrastructure/mcp-interaction-faults-local.ts";
@@ -179,7 +182,12 @@ const budgetedWorkers = Alchemy.Stack(
     yield* AppPages;
     yield* McpServer;
     yield* Marketing;
-  }).pipe(Effect.provide(cloudWorkers)),
+    yield* ApiApps;
+    yield* McpServerApps;
+    yield* AppPagesApps;
+  }).pipe(
+    Effect.provide(Layer.mergeAll(cloudWorkers, ApiAppsLive, McpServerAppsLive, AppPagesAppsLive)),
+  ),
 );
 
 const hasUploadBudget = (props: WorkerProps) =>

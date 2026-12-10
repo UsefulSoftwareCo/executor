@@ -62,6 +62,7 @@
       "dependencies": {
         "@alchemy.run/better-auth": "2.0.0-beta.80",
         "@better-auth/core": "1.7.20",
+        "@better-auth/kysely-adapter": "1.7.20",
         "@better-auth/passkey": "1.7.20",
         "@better-auth/sso": "1.7.20",
         "@cf-wasm/satori": "0.4.2",

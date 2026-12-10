@@ -10,9 +10,10 @@ import {
   mcpBearerAccess,
   mcpConnectionStore,
 } from "@executor-js/hosted-server";
-import { BetterAuthApiError, isAPIErrorLike } from "@alchemy.run/better-auth";
+import { BetterAuthApiError, isAPIErrorLike } from "@alchemy.run/better-auth/Errors";
 import { RuntimeContext } from "alchemy";
-import { betterAuth } from "better-auth";
+import { kyselyAdapter } from "@better-auth/kysely-adapter";
+import { betterAuth } from "better-auth/minimal";
 import { Effect, Layer, Option, Redacted } from "effect";
 import type { SqlClient } from "effect/sql";
 import { cloudSessionCookiePrefix } from "../contracts/browser.ts";
@@ -24,7 +25,7 @@ import {
   v1ForwardBrowserAccess,
 } from "../implementation/v1-mcp-forward.ts";
 import { legacyToolkitAccess } from "../implementation/v1-legacy-mcp.ts";
-import { organizationTables } from "./app-sessions.ts";
+import { organizationTables } from "./organization-tables.ts";
 import { AuthDatabase, type AuthDatabaseService } from "./auth-database.ts";
 import { invocationSql } from "./invocation-database.ts";
 import { cloudSecrets, v1McpForwardSecret } from "./secrets.ts";
@@ -42,7 +43,10 @@ const mcpGrantAuth = (
   return betterAuth({
     ...base,
     plugins: [...base.plugins, organizationTables],
-    database: database.options,
+    database: kyselyAdapter(database.options.db, {
+      type: database.options.type,
+      transaction: database.options.transaction,
+    }),
     secret,
     advanced: {
       ...base.advanced,

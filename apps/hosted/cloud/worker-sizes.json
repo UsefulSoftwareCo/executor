@@ -4,6 +4,11 @@
     "staticBytes": 3934049,
     "why": "Signed packages: redirect-checked DID fetches, organization liveness and purge, owner-serialized package writes, app-bound publishing and private bundle URLs"
   },
+  "api-apps": {
+    "bytes": 5815893,
+    "staticBytes": 4273655,
+    "why": "Apps V2 twin of the API Worker, serving the organisations named for new-format apps"
+  },
   "app-cards": {
     "bytes": 713080,
     "staticBytes": 290403,
@@ -18,6 +23,11 @@
     "bytes": 2540669,
     "staticBytes": 2181029,
     "why": "Cumulative growth from MCP Tools connection mode on main plus signed package support"
+  },
+  "app-pages-apps": {
+    "bytes": 2542760,
+    "staticBytes": 2182919,
+    "why": "Apps V2 twin of app-pages, serving app pages for the organisations named for new-format apps"
   },
   "authoring": {
     "bytes": 688863,
@@ -53,5 +63,10 @@
     "bytes": 3553135,
     "staticBytes": 3420077,
     "why": "Cumulative growth from MCP Tools connection mode and batched tool-call-log writes on main"
+  },
+  "mcp-server-apps": {
+    "bytes": 3759031,
+    "staticBytes": 3614182,
+    "why": "Apps V2 twin of the MCP server, holding MCP sessions for the organisations named for new-format apps"
   }
 }
