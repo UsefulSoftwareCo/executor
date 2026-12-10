@@ -1481,33 +1481,6 @@ export const recordBacklogUnits = (
     return found.units.length;
   });
 
-const recordUnits = Command.make(
-  "record-units",
-  {
-    reports: Flag.Directory("reports", { mustExist: true }),
-    known: Flag.String("known"),
-    harnessKey: Flag.String("harness-key").pipe(Flag.withDefault("")),
-    commit: Flag.String("commit").pipe(Flag.withDefault("")),
-  },
-  (flags) =>
-    Effect.gen(function* () {
-      const path = yield* Path.Path;
-      const recorded = yield* recordBacklogUnits(
-        flags.reports,
-        path.resolve(flags.known),
-        flags.harnessKey === "" ? undefined : flags.harnessKey,
-        flags.commit === "" ? undefined : flags.commit,
-      );
-      yield* Console.log(
-        `gate: recorded ${recorded} admission unit${recorded === 1 ? "" : "s"} from the backlog into the known store, so the next plan finds them`,
-      );
-    }),
-).pipe(
-  Command.withDescription(
-    "Record the backlog's admission units into the known store after the verdict, so the next plan does not schedule them again.",
-  ),
-);
-
 const finish = Command.make(
   "finish",
   {
@@ -1875,5 +1848,5 @@ const finish = Command.make(
 
 export const gateCommand = Command.make("gate").pipe(
   Command.withDescription("The one result a pull request must pass."),
-  Command.withSubcommands([run, watch, journeysCommand, admission, finish, recordUnits]),
+  Command.withSubcommands([run, watch, journeysCommand, admission, finish]),
 );

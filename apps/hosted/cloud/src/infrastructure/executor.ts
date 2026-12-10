@@ -39,7 +39,7 @@ import { durableDeclarations } from "./durable-declarations.ts";
 import { InvocationDatabase } from "./invocation-database.ts";
 import { backgroundWait, CurrentRequest, ownTelemetryScope } from "./served-request.ts";
 import { TelemetryDrainScope, TelemetryWaitReport } from "@executor-js/telemetry";
-import { cloudSecrets } from "./secrets.ts";
+import { cloudEncryptionKey } from "./secrets.ts";
 import {
   cloudOrigin,
   cloudOwnerRevocationBudget,
@@ -85,7 +85,7 @@ export const cloudExecutor = Effect.fn(function* (
   markdown: MarkdownReader,
   registryFactory?: CloudRegistryFactory,
 ) {
-  const secrets = yield* cloudSecrets.pipe(Effect.orDie);
+  const encryptionKey = yield* cloudEncryptionKey.pipe(Effect.orDie);
   const origin = yield* cloudOrigin.pipe(Effect.orDie);
   const resourceOrigins = yield* cloudResourceOrigins.pipe(Effect.orDie);
   const webhookOrigin = resourceOrigins.api[0];
@@ -151,7 +151,7 @@ export const cloudExecutor = Effect.fn(function* (
   const eventOwners = yield* namedEventOwners;
   const executor = yield* makeExecutionMemo(
     Effect.gen(function* () {
-      const key = yield* secrets.encryptionKey;
+      const key = yield* encryptionKey;
       const services = yield* database;
       const storage = yield* makeExecutorStorage({ provider: "postgresql" }).pipe(
         Effect.provideContext(services),

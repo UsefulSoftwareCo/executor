@@ -84,8 +84,8 @@ const edits = [
     `import { isolateDeclarations } from "./isolate-memory.ts";\nimport { CloudExecutorAccounts } from "./cloud-executor-accounts.ts";\n`,
   ],
   [
-    `  const secrets = yield* cloudSecrets.pipe(Effect.orDie);\n`,
-    `  const secrets = yield* cloudSecrets.pipe(Effect.orDie);\n  const newFormatAccountsFor = yield* CloudExecutorAccounts;\n`,
+    `  const encryptionKey = yield* cloudEncryptionKey.pipe(Effect.orDie);\n`,
+    `  const encryptionKey = yield* cloudEncryptionKey.pipe(Effect.orDie);\n  const newFormatAccountsFor = yield* CloudExecutorAccounts;\n`,
   ],
   [
     `        hooks: lifecycle.hooks,\n`,

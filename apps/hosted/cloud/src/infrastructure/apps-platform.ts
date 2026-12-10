@@ -270,8 +270,6 @@ export const AppsHost = atRuntime(
           ON_CLOUDFLARE: true,
           CONTROL: Cloudflare.WorkerEntrypoint(yield* AppsCapabilities, "AppsHostControl"),
           PUBLIC_FETCH: yield* AppsOutbound,
-          NPM_REGISTRY: yield* npmRegistry,
-          APPS_PACKAGE: {},
           WAKE_LIMIT_PER_HOUR: defaultHostLimits.wakesPerHour,
           WAKE_SPACING_MS: defaultHostLimits.wakeSpacingMs,
           MEASURES_USAGE: true,

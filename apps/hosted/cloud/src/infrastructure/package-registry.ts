@@ -6,7 +6,7 @@ import { Effect, type Redacted } from "effect";
 import type { SqlClient } from "effect/sql";
 import { organizationPublishers } from "../implementation/publishers.ts";
 import { cloudEgress } from "./executor.ts";
-import { cloudSecrets } from "./secrets.ts";
+import { cloudEncryptionKey } from "./secrets.ts";
 import { cloudApiOrigin } from "./stage.ts";
 
 const storage = () => new PackageRegistryError({ reason: "storage" });
@@ -42,11 +42,11 @@ export const cloudPackageRegistry = Effect.fn(function* (
     work: Effect.Effect<A, E, SqlClient.SqlClient>,
   ) => Effect.Effect<A, E | PackageRegistryError>,
 ) {
-  const secrets = yield* cloudSecrets.pipe(Effect.orDie);
+  const encryptionKey = yield* cloudEncryptionKey.pipe(Effect.orDie);
   const origin = yield* cloudApiOrigin.pipe(Effect.orDie);
   const egress = yield* cloudEgress;
   return withDatabase(
-    Effect.flatMap(secrets.encryptionKey, (secret) =>
+    Effect.flatMap(encryptionKey, (secret) =>
       buildCloudPackageRegistry({ origin, secret, egress }),
     ),
   );

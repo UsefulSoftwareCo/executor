@@ -133,8 +133,6 @@ export interface Environment {
   readonly LOADER: WorkerLoader;
   readonly LOADER_NAMED: boolean;
   readonly CONTROL: Fetcher;
-  readonly NPM_REGISTRY: string;
-  readonly APPS_PACKAGE: Readonly<Record<string, string>>;
   readonly PAGE_VENDOR?: PageVendorSet | null | undefined;
   readonly PAGE_MODE?: "files" | "surface" | "surface-then-files" | undefined;
   readonly SHIPPED_VENDOR?: ReadonlyArray<ShippedVendorSet>;
@@ -5452,7 +5450,12 @@ const drainedResponse = (
   );
 };
 
-export type BuildRoute = (request: Request, env: Environment) => Promise<Response>;
+export interface BuildEnvironment extends Environment {
+  readonly NPM_REGISTRY: string;
+  readonly APPS_PACKAGE: Readonly<Record<string, string>>;
+}
+
+export type BuildRoute = (request: Request, env: BuildEnvironment) => Promise<Response>;
 
 export interface PreparedVendorSets {
   readonly supported: ReadonlyArray<ShippedVendorSet>;
@@ -5608,10 +5611,10 @@ export const buildRouteWith =
 
 export const buildRoute: BuildRoute = buildRouteWith(undefined);
 
-const routeRequest = async (
+const routeRequest = async <E extends Environment>(
   request: Request,
-  env: Environment,
-  build: BuildRoute | undefined,
+  env: E,
+  build: ((request: Request, env: E) => Promise<Response>) | undefined,
 ): Promise<Response> => {
   {
     if (request.headers.get("authorization") !== `Bearer ${env.AUTH}`)
@@ -5798,8 +5801,10 @@ const routeRequest = async (
   }
 };
 
-export const hostFetch = (build: BuildRoute | undefined) => ({
-  async fetch(incoming: Request, env: Environment): Promise<Response> {
+export const hostFetch = <E extends Environment>(
+  build: ((request: Request, env: E) => Promise<Response>) | undefined,
+) => ({
+  async fetch(incoming: Request, env: E): Promise<Response> {
     requireMachineBindings(env);
     const { request, drain } = drainedRequest(incoming);
     const response = await routeRequest(request, env, build).catch((error: unknown) =>
