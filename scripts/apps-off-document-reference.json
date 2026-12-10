@@ -125,7 +125,9 @@
         "put /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
         "put /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}",
         "put /api/organizations/{organization}/mcp-connections/{connection}",
-        "delete /api/organizations/{organization}/apps/{app}"
+        "delete /api/organizations/{organization}/apps/{app}",
+        "get /api/organizations/{organization}/mcp-connections",
+        "get /api/organizations/{organization}/mcp-agents"
       ],
       "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
       "fields": [
@@ -150,7 +152,8 @@
         }
       ],
       "deleteWhileOff": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
-      "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; the schema stays for the MCP connection refusal"
+      "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; the schema stays for the MCP connection refusal",
+      "mcpToolModes": "the MCP connection and connected agent operations name the optional toolMode field on a connection, its input and update, and a connected agent: a connection's agents use it, else optimized. It is unrelated to the new format and present with it on or off"
     },
     "cloud": {
       "schemas": {
@@ -205,7 +208,9 @@
         "post /api/organizations/{organization}/mcp-connections",
         "put /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
         "put /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}",
-        "put /api/organizations/{organization}/mcp-connections/{connection}"
+        "put /api/organizations/{organization}/mcp-connections/{connection}",
+        "get /api/organizations/{organization}/mcp-connections",
+        "get /api/organizations/{organization}/mcp-agents"
       ],
       "operationsWhy": "each names one of the schemas above in its responses, or the optional hostDeployment field (part 1); no description differs from the base",
       "fields": [
@@ -229,7 +234,8 @@
           "why": "on a listed link filled only by makeAgentAccounts(...).links in packages/apps-host/src/node/agent-accounts.ts from apps_host_account_checks; on a link answer only by checkSaved in packages/apps-host/src/node/check-saved.ts; both run only for a new-format app, so a today's app's link never carries it"
         }
       ],
-      "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; the schema stays for the MCP connection refusal"
+      "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; the schema stays for the MCP connection refusal",
+      "mcpToolModes": "the MCP connection and connected agent operations name the optional toolMode field on a connection, its input and update, and a connected agent: a connection's agents use it, else optimized. It is unrelated to the new format and present with it on or off"
     }
   },
   "base": {
@@ -1188,11 +1194,11 @@
         "post /api/organizations/{organization}/apps/{app}/data/query": "c426a6787973b4320dc6c05d72e0f8e0ceb3dd97ab6730ce811f37b75750c5b2",
         "post /api/organizations/{organization}/apps/{app}/data/mutate": "69714ebb75a29e26869ab2a9c3f5734fb8c98d64f53e02e9f694e891b485d6ac",
         "post /api/organizations/{organization}/apps/{app}/data/subscribe": "5bd409f77e0522f704961f7d54f70d3db74f7b886023de788db70804be77b628",
-        "get /api/organizations/{organization}/mcp-connections": "8f14b9a7441495923fb92280fbef35a35ed5d58ec4325a6eece472d2f3357ad1",
-        "post /api/organizations/{organization}/mcp-connections": "31bd412749fb9c8e09d91a8e5951d82bf1e0df536c45e463d9d42b8b675bb611",
-        "put /api/organizations/{organization}/mcp-connections/{connection}": "a137cb6011d3d0e64d40f878fba9d9de4c1c160b5ddafb1674326decbe2991b6",
+        "get /api/organizations/{organization}/mcp-connections": "aa4b913e64563a52662154107614a276d56f74d61e645c2ebe0399d03077be9d",
+        "post /api/organizations/{organization}/mcp-connections": "07c68a05a661284e1aff6e8569c8137ce4ce54e68f5a199ce9c830364e155c99",
+        "put /api/organizations/{organization}/mcp-connections/{connection}": "5a20a785018880e483d5bd4ed74fa2bfc62aa08dec920b90838e9474b38840e2",
         "post /api/organizations/{organization}/mcp-connections/{connection}/revoke": "3240a04955950ed707731cc81854c588fc1eac8d3781b128edd5629526d8de23",
-        "get /api/organizations/{organization}/mcp-agents": "4596ac2a2337b1f36675d5811761227a3633eeef05c15813207f2da9b6fa9da0",
+        "get /api/organizations/{organization}/mcp-agents": "b95806c6cd3ca0ed5221a0ce82415342b187ae665fe8722e144634d15b4876bd",
         "post /api/organizations/{organization}/mcp-agents/{agent}/revoke": "0f47ee2fa4686bc60096f0ee578183c1b99a3115b113f648dea8e0955d230a9b",
         "post /api/organizations/{organization}/feedback": "13e57759dddfdc50dde6b16c54a8c104a8d6e75d9fe03f59b7def72e054f53c7",
         "get /api/organizations/{organization}/tool-calls": "de7d7074f31f90966d8b3a9a0000acfae5e1e70af5af0652ea6cbfa4b7b91e06",
@@ -1451,11 +1457,11 @@
         "post /api/organizations/{organization}/apps/{app}/data/query": "c426a6787973b4320dc6c05d72e0f8e0ceb3dd97ab6730ce811f37b75750c5b2",
         "post /api/organizations/{organization}/apps/{app}/data/mutate": "69714ebb75a29e26869ab2a9c3f5734fb8c98d64f53e02e9f694e891b485d6ac",
         "post /api/organizations/{organization}/apps/{app}/data/subscribe": "5bd409f77e0522f704961f7d54f70d3db74f7b886023de788db70804be77b628",
-        "get /api/organizations/{organization}/mcp-connections": "8f14b9a7441495923fb92280fbef35a35ed5d58ec4325a6eece472d2f3357ad1",
-        "post /api/organizations/{organization}/mcp-connections": "31bd412749fb9c8e09d91a8e5951d82bf1e0df536c45e463d9d42b8b675bb611",
-        "put /api/organizations/{organization}/mcp-connections/{connection}": "a137cb6011d3d0e64d40f878fba9d9de4c1c160b5ddafb1674326decbe2991b6",
+        "get /api/organizations/{organization}/mcp-connections": "aa4b913e64563a52662154107614a276d56f74d61e645c2ebe0399d03077be9d",
+        "post /api/organizations/{organization}/mcp-connections": "07c68a05a661284e1aff6e8569c8137ce4ce54e68f5a199ce9c830364e155c99",
+        "put /api/organizations/{organization}/mcp-connections/{connection}": "5a20a785018880e483d5bd4ed74fa2bfc62aa08dec920b90838e9474b38840e2",
         "post /api/organizations/{organization}/mcp-connections/{connection}/revoke": "3240a04955950ed707731cc81854c588fc1eac8d3781b128edd5629526d8de23",
-        "get /api/organizations/{organization}/mcp-agents": "4596ac2a2337b1f36675d5811761227a3633eeef05c15813207f2da9b6fa9da0",
+        "get /api/organizations/{organization}/mcp-agents": "b95806c6cd3ca0ed5221a0ce82415342b187ae665fe8722e144634d15b4876bd",
         "post /api/organizations/{organization}/mcp-agents/{agent}/revoke": "0f47ee2fa4686bc60096f0ee578183c1b99a3115b113f648dea8e0955d230a9b",
         "post /api/organizations/{organization}/feedback": "13e57759dddfdc50dde6b16c54a8c104a8d6e75d9fe03f59b7def72e054f53c7",
         "get /api/organizations/{organization}/tool-calls": "de7d7074f31f90966d8b3a9a0000acfae5e1e70af5af0652ea6cbfa4b7b91e06",

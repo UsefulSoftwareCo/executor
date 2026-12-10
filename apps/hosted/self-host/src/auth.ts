@@ -100,8 +100,8 @@ export const selfHostAuth = Effect.gen(function* () {
   });
   const mcpIdentity = Layer.succeed(McpAuthentication, {
     ...origins,
-    authenticate: (headers, mode, organization) =>
-      mcpBearerAccess(origins, { headers, mode, organization }).pipe(
+    authenticate: (headers, named, organization) =>
+      mcpBearerAccess(origins, { headers, ...named, organization }).pipe(
         Effect.provideService(SqlClient.SqlClient, sql),
         Effect.tap(({ access, userId }) =>
           Effect.annotateCurrentSpan(callerSpanAttributes(access.organization, userId)),

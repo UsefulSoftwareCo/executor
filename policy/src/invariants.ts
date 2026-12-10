@@ -1909,6 +1909,62 @@ export const invariants = {
       "Referential identity when no media is present and own `__proto__` descriptor preservation are internal allocation and safety invariants of the MCP result formatter not observable through HTTP JSON responses.",
     imports: ["../src/contracts/media.ts"],
   },
+  "mcp-tool-mode-outside-oauth-address": {
+    file: "packages/mcp-auth/test/tool-mode.test.ts",
+    rule: "For every approval mode, connection and parameter order, an MCP URL's single valid tool_mode is named by namedToolMode and leaves the URL's OAuth address, its RFC 8707 resource and its resource metadata URL exactly as without it; a resource that carries tool_mode is no grant target; and a repeated or unknown tool_mode makes the URL no MCP address at all.",
+    whyNoSurface:
+      "An MCP client reads its OAuth resource from the resource metadata and never sends the URL it was given to the authorization server, so a tool mode that leaked into the address shows only as seeded OAuth resources, audiences and refused sign-ins across the whole product of approval modes, connections and tool modes, which no handful of requests samples.",
+    imports: ["../src/index.ts", "@executor-js/mcp/tool-mode"],
+  },
+  "mcp-grant-tool-mode-resolution": {
+    file: "packages/mcp-auth/test/tool-mode.test.ts",
+    rule: "A grant's tool mode is the one its record holds, else its connection's, else optimized; an API, desktop or retired app-server grant that records a tool mode is refused; and a sign-in through a connection that picks the connection's own tool mode, or none, records none and follows the connection's later changes, while any other pick is kept.",
+    whyNoSurface:
+      "Whether a grant follows its connection or keeps its own pick differs only after the connection's tool mode later changes, and across every pairing of recorded, connection and chosen modes; a surface run would sign in through the browser consent page once per pairing.",
+    imports: ["../src/index.ts"],
+  },
+  "mcp-client-family-of-name": {
+    file: "packages/mcp-auth/test/tool-mode.test.ts",
+    rule: "clientFamilyOfName maps each known MCP client's name, in any letter case, to its family (Antigravity and agy to antigravity), and any other name to other.",
+    whyNoSurface:
+      "Client families feed analytics attributes and the consent page's defaults, neither of which a product response states for an arbitrary client name.",
+    imports: ["@executor-js/mcp/tool-mode"],
+  },
+  "mcp-tool-surface-legacy-unchanged": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Legacy mode, an executor-cli client under optimized, and a grant with no apps of its own receive exactly the generic tools, their original descriptions, and the host's own instructions unchanged.",
+    whyNoSurface:
+      "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-follows-mode-and-client": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Per-app and optimized modes list one router tool per authorized app (except executor-cli under optimized, which stays legacy); all-tools lists every <slug>_<tool> direct tool exactly once across tools/list cursor pages of at most 2,500 tools, with the generic tools only on the first page and an unknown cursor refused as invalid params, and every listed direct tool is callable. Tool names are unique, safe, and never collide with built-ins, and search/call descriptions name connected apps.",
+    whyNoSurface:
+      "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-instructions-first-line": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Dynamic MCP instructions place connected app slugs on line 1 with no markdown heading, at most 245 characters including an accurate '+ N more' suffix when truncated, and keep total instruction text within 3,500 characters.",
+    whyNoSurface:
+      "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-calls-through-call": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Calling a per-app router tool without an operation searches its own app; explicit router operations (including a real list operation) and all-tools direct tools execute through the shared call pipeline with approval pause and resume; tools hidden from the active surface are refused as not found.",
+    whyNoSurface:
+      "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-follows-grant": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Two grants sharing one MCP server each see only their own authorized apps in tools/list, InitializeResult.instructions, and tools/call.",
+    whyNoSurface:
+      "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
   "apps-host-lists-through-host-fetch": {
     file: "packages/apps-host/test/host-fetch.test.ts",
     rule: "Every listing the control plane reads from an app (its MCP handshake and tools/list) goes through the app host's fetch for that app, never through a fetch or fetch client the surrounding runtime provides, whatever the app's MCP path.",

@@ -1,0 +1,11 @@
+diff --git a/packages/mcp/src/contracts/tool-mode.ts b/packages/mcp/src/contracts/tool-mode.ts
+--- a/packages/mcp/src/contracts/tool-mode.ts
++++ b/packages/mcp/src/contracts/tool-mode.ts
+@@ -40,7 +40,6 @@
+   ["claude-ai", /\bclaude(?:\.?ai)?\b/iu],
+   ["codex", /\bcodex\b/iu],
+   ["chatgpt", /\bchatgpt\b/iu],
+-  ["antigravity", /\b(?:antigravity|agy)\b/iu],
+   ["cursor", /\bcursor\b/iu],
+   ["vscode", /\b(?:visual studio code|vs ?code)\b/iu],
+   ["windsurf", /\b(?:windsurf|codeium)\b/iu],

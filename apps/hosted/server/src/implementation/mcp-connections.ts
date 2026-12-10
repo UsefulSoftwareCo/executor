@@ -191,6 +191,7 @@ export const hostedMcpConnectionHandlers = HttpApiBuilder.group(
                 id: payload.id,
                 name: payload.name,
                 policy,
+                ...(payload.toolMode === undefined ? {} : { toolMode: payload.toolMode }),
               }),
             );
           }),
@@ -206,6 +207,7 @@ export const hostedMcpConnectionHandlers = HttpApiBuilder.group(
                 id: params.connection,
                 name: payload.name,
                 policy,
+                ...(payload.toolMode === undefined ? {} : { toolMode: payload.toolMode }),
               }),
             );
           }),

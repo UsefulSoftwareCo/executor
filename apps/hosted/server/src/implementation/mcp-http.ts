@@ -18,11 +18,14 @@ import {
   McpWhoami,
   requestedMcpAddress,
   namedApprovalMode,
+  namedToolMode,
+  grantToolMode,
   mcpResource,
   mcpResourceMetadataUrl,
   requestResourceOrigin,
   type ApprovalMode,
   type McpAddress,
+  type ToolMode,
 } from "@executor-js/mcp-auth";
 import { permitsApp, permittedTargets, requiresToolMetadata } from "@executor-js/authorization";
 import {
@@ -144,6 +147,18 @@ const gated = <A, E>(use: (backend: McpBackend<RequestError>) => Effect.Effect<A
 const RequestMode = Context.Reference<ApprovalMode | undefined>("hosted/McpRequestMode", {
   defaultValue: () => undefined,
 });
+const RequestToolMode = Context.Reference<ToolMode | undefined>("hosted/McpRequestToolMode", {
+  defaultValue: () => undefined,
+});
+const requestToolMode = Effect.flatMap(RequestToolMode, (mode) =>
+  mode === undefined
+    ? Effect.die("MCP request has no authenticated tool mode")
+    : Effect.succeed(mode),
+);
+const namedSettings = (url: URL) => ({
+  mode: namedApprovalMode(url),
+  toolMode: namedToolMode(url),
+});
 const RequestPartition = Context.Reference<string | undefined>("hosted/McpRequestPartition", {
   defaultValue: () => undefined,
 });
@@ -247,6 +262,7 @@ export const makeHostedMcp = (
     ...(maxSessions === undefined ? {} : { maxSessions }),
     caller: requestCaller,
     mode: requestMode,
+    toolMode: requestToolMode,
     ...(appsHost ? { partition: requestPartition } : {}),
     instructions: executorIntro,
     limits,
@@ -314,7 +330,7 @@ export const dispatchHostedMcp = <E, R>(
     headers.delete("x-executor-organization");
     const caller = callerSpanAttributes(access.access.organization, access.userId);
     yield* Effect.annotateCurrentSpan(caller);
-    const named = namedApprovalMode(new URL(request.url, authentication.origin));
+    const named = namedSettings(new URL(request.url, authentication.origin));
     const authenticate = Effect.annotateCurrentSpan(caller).pipe(
       Effect.andThen(
         (
@@ -610,6 +626,10 @@ export const dispatchHostedMcp = <E, R>(
         RequestMode,
         access.grant.target.kind === "mcp" ? access.grant.target.mode : undefined,
       ),
+      Effect.provideService(
+        RequestToolMode,
+        access.grant.target.kind === "mcp" ? grantToolMode(access.grant.target) : undefined,
+      ),
       Effect.provideService(McpRequestAttributes, caller),
       Effect.provideService(CurrentUsage, { source: "mcp", client_id: access.clientId }),
     );
@@ -629,7 +649,7 @@ export const mcpChallenge = Effect.gen(function* () {
 });
 
 const invalidAddress = HttpServerResponse.jsonUnsafe(
-  { error: "Unsupported elicitation_mode or connection." },
+  { error: "Unsupported elicitation_mode, connection or tool_mode." },
   { status: 400 },
 );
 
@@ -654,7 +674,7 @@ export const authenticatedMcp = <E, R>(
     const access = yield* Effect.result(
       auth.authenticate(
         new Headers(request.headers),
-        namedApprovalMode(url),
+        namedSettings(url),
         requestedMcpOrganization(url),
       ),
     ).pipe(Effect.provideService(BearerHashes, hashes));
@@ -721,11 +741,7 @@ export const rememberedMcp = <E, R, E2, R2>(
       if (checked.outcome === undefined) checked.outcome = next;
     };
     const authenticateFresh = auth
-      .authenticate(
-        new Headers(request.headers),
-        namedApprovalMode(url),
-        requestedMcpOrganization(url),
-      )
+      .authenticate(new Headers(request.headers), namedSettings(url), requestedMcpOrganization(url))
       .pipe(Effect.provideService(BearerHashes, hashes));
     const live = Effect.suspend(() => {
       if (checked.outcome?._tag === "changed") return Effect.fail(new AuthenticationUnavailable());

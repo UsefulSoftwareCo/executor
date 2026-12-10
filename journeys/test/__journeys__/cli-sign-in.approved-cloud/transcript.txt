@@ -23,7 +23,8 @@ stdout:
     "access": {
       "kind": "all"
     },
-    "mode": "model"
+    "mode": "model",
+    "toolMode": "optimized"
   }
 exit 0
 

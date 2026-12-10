@@ -82,11 +82,11 @@ export const mcpAuthentication = (
     Effect.gen(function* () {
       return McpAuthentication.of({
         ...origins,
-        authenticate: (headers, mode, organization) =>
+        authenticate: (headers, named, organization) =>
           withSql(
             (isV1Forward(headers)
-              ? v1ForwardAccess(v1Forward, { headers, mode, organization })
-              : mcpBearerAccess(origins, { headers, mode, organization }, unknownKeys)
+              ? v1ForwardAccess(v1Forward, { headers, mode: named?.mode, organization })
+              : mcpBearerAccess(origins, { headers, ...named, organization }, unknownKeys)
             ).pipe(Effect.flatMap((access) => legacyToolkitAccess(headers, access))),
           ).pipe(
             Effect.tap(({ access, userId }) => recordCaller(access.organization, userId)),

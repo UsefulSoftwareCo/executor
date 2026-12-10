@@ -1385,27 +1385,27 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - title: Connect to Executor
 - summary: When an MCP client signs in, choose what it can reach and how its approvals are answered, and allow it.
 - surfaces: `local-web`, `cloud-web`, `self-host-web`
-- reach `local-web` 1: Add Executor in an MCP client › Connect to Executor › Access, Approvals › Connect
+- reach `local-web` 1: Add Executor in an MCP client › Connect to Executor › Access, Approvals, Tools › Connect
 - reach `local-web` 1 web-route: `/mcp/authorize`
 - reach `local-web` 1 http: `* /api/auth/*`
 - reach `local-web` 1 http: `* /mcp`
 - reach `local-web` 1 http: `GET /.well-known/oauth-authorization-server`
 - reach `local-web` 1 http: `GET /.well-known/oauth-protected-resource/mcp`
-- reach `cloud-web` 1: Add Executor in an MCP client that signs in only on the issuer's own origin › Connect to Executor › Organization, Access, Approvals › Connect
+- reach `cloud-web` 1: Add Executor in an MCP client that signs in only on the issuer's own origin › Connect to Executor › Organization, Access, Approvals, Tools › Connect
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/authorize`
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/device-authorization`
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/introspect`
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/register`
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/revoke`
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/token`
-- reach `cloud-web` 2: Add Executor in an MCP client › Connect to Executor › Organization, Access, Approvals › Connect
+- reach `cloud-web` 2: Add Executor in an MCP client › Connect to Executor › Organization, Access, Approvals, Tools › Connect
 - reach `cloud-web` 2 web-route: `/mcp/authorize`
 - reach `cloud-web` 2 http: `* /api/auth/*`
 - reach `cloud-web` 2 http: `* /mcp`
 - reach `cloud-web` 2 http: `* /org/:organization/mcp`
 - reach `cloud-web` 2 http: `GET /.well-known/oauth-authorization-server`
 - reach `cloud-web` 2 http: `GET /.well-known/oauth-protected-resource/mcp`
-- reach `self-host-web` 1: Add Executor in an MCP client › Connect to Executor › Organization, Access, Approvals › Connect
+- reach `self-host-web` 1: Add Executor in an MCP client › Connect to Executor › Organization, Access, Approvals, Tools › Connect
 - reach `self-host-web` 1 web-route: `/mcp/authorize`
 - reach `self-host-web` 1 http: `* /api/auth/*`
 - reach `self-host-web` 1 http: `* /mcp`

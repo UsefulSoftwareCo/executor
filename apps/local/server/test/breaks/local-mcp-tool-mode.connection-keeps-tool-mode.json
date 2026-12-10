@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an update that names no tool mode clears the stored one, renaming a connection or changing its apps silently resets its agents to optimized."
+}

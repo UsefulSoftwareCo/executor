@@ -4,8 +4,10 @@ import {
   ApprovalMode,
   ConnectionId,
   GrantId,
+  ToolMode,
   desktopResource,
   mcpOAuthResources,
+  type Grant,
 } from "@executor-js/mcp-auth";
 
 import type { BetterAuthPlugin, GenericEndpointContext } from "@better-auth/core";
@@ -134,6 +136,7 @@ export const PatGrant = Schema.Struct({
   organization: OrganizationId,
   mode: ApprovalMode,
   connection: Schema.optionalKey(ConnectionId),
+  toolMode: Schema.optionalKey(ToolMode),
 });
 const patGrantPrefix = "pat:";
 export const patGrantOf = (id: string) =>
@@ -150,6 +153,24 @@ export const patGrantOf = (id: string) =>
     : Option.none();
 export const patGrantId = (value: typeof PatGrant.Type) =>
   GrantId.make(patGrantPrefix + encodeURIComponent(JSON.stringify(value)));
+export const patGrant = (input: {
+  readonly token: typeof ApiKeyId.Type;
+  readonly organization: OrganizationId;
+  readonly mode: ApprovalMode;
+  readonly toolMode?: ToolMode | undefined;
+}): Grant => {
+  const tools = input.toolMode === undefined ? {} : { toolMode: input.toolMode };
+  return {
+    id: patGrantId({
+      token: input.token,
+      organization: input.organization,
+      mode: input.mode,
+      ...tools,
+    }),
+    policy: { kind: "all" },
+    target: { kind: "mcp", mode: input.mode, ...tools },
+  };
+};
 const parsePatGrant = (id: GrantId) =>
   Effect.try({
     try: () => decodeURIComponent(id.slice(patGrantPrefix.length)),
@@ -163,6 +184,7 @@ const projectPatAccess = (
   identity: Effect.Success<ReturnType<typeof apiKeyAccess>>,
   organization: OrganizationId,
   mode: ApprovalMode,
+  toolMode: ToolMode | undefined,
 ) =>
   Effect.gen(function* () {
     yield* requirePinnedOrganization(identity, organization);
@@ -170,11 +192,7 @@ const projectPatAccess = (
     return McpAccess.make({
       userId: identity.userId,
       clientId: `pat:${identity.key.id}`,
-      grant: {
-        id: patGrantId({ token: identity.key.id, organization, mode }),
-        policy: { kind: "all" },
-        target: { kind: "mcp", mode },
-      },
+      grant: patGrant({ token: identity.key.id, organization, mode, toolMode }),
       access: {
         organization,
         owner: organizationOwner(organization),
@@ -235,7 +253,13 @@ export const mcpOAuthPlugins = (options: HostedOAuthOptions) => {
                   .pipe(Effect.flatMap((grant) => projectAccess(ctx, grant)));
               const target = yield* parsePatGrant(ctx.body.id);
               const identity = yield* browserPersonalTokenAccess(ctx, options.origin, target.token);
-              return yield* projectPatAccess(ctx, identity, target.organization, target.mode);
+              return yield* projectPatAccess(
+                ctx,
+                identity,
+                target.organization,
+                target.mode,
+                target.toolMode,
+              );
             }),
           ),
       ),
@@ -262,6 +286,7 @@ type ConnectionBody = {
   id: string;
   name: string;
   policy: typeof ConnectionPolicy.Encoded;
+  toolMode?: ToolMode;
 };
 export interface McpConnectionApi {
   readonly listMcpConnections: (input: {

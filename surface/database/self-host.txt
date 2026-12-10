@@ -982,6 +982,7 @@ hosted public.mcpConnection  column name: text not null
 hosted public.mcpConnection  column policy: text not null
 hosted public.mcpConnection  column resource: text not null
 hosted public.mcpConnection  column revoked: boolean not null
+hosted public.mcpConnection  column toolMode: text
 hosted public.mcpConnection  column updatedAt: timestamp with time zone not null
 hosted public.mcpConnection  column userId: text not null
 hosted public.mcpConnection  constraint mcpConnection_createdAt_not_null: NOT NULL "createdAt"
@@ -1003,6 +1004,7 @@ hosted public.mcpGrant  column mode: text
 hosted public.mcpGrant  column policy: text not null
 hosted public.mcpGrant  column resource: text not null
 hosted public.mcpGrant  column revoked: boolean not null
+hosted public.mcpGrant  column toolMode: text
 hosted public.mcpGrant  column userId: text not null
 hosted public.mcpGrant  constraint mcpGrant_clientId_not_null: NOT NULL "clientId"
 hosted public.mcpGrant  constraint mcpGrant_id_not_null: NOT NULL id

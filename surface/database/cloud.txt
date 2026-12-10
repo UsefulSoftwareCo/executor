@@ -1123,6 +1123,7 @@ cloud public.mcpConnection  column name: text not null
 cloud public.mcpConnection  column policy: text not null
 cloud public.mcpConnection  column resource: text not null
 cloud public.mcpConnection  column revoked: boolean not null
+cloud public.mcpConnection  column toolMode: text
 cloud public.mcpConnection  column updatedAt: timestamp with time zone not null
 cloud public.mcpConnection  column userId: text not null
 cloud public.mcpConnection  constraint mcpConnection_createdAt_not_null: NOT NULL "createdAt"
@@ -1144,6 +1145,7 @@ cloud public.mcpGrant  column mode: text
 cloud public.mcpGrant  column policy: text not null
 cloud public.mcpGrant  column resource: text not null
 cloud public.mcpGrant  column revoked: boolean not null
+cloud public.mcpGrant  column toolMode: text
 cloud public.mcpGrant  column userId: text not null
 cloud public.mcpGrant  constraint mcpGrant_clientId_not_null: NOT NULL "clientId"
 cloud public.mcpGrant  constraint mcpGrant_id_not_null: NOT NULL id

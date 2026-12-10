@@ -5,6 +5,7 @@ export * from "./contracts/skills.ts";
 export * from "./contracts/tools.ts";
 export * from "./contracts/telemetry.ts";
 export * from "./contracts/mcp-apps.ts";
+export * from "./contracts/tool-mode.ts";
 export { mcp, makeMcp } from "./implementation/server.ts";
 export { skills } from "./implementation/skills.ts";
 export { eventsHandler } from "./implementation/events.ts";

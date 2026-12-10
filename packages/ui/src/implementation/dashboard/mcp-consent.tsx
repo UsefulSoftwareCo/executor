@@ -3,14 +3,23 @@ import { HugeiconsIcon, type IconSvgElement } from "@hugeicons/react";
 import {
   AiChat02Icon,
   ArrowUpRight01Icon,
+  Archive01Icon,
   BrowserIcon,
+  Building02Icon,
   FlashIcon,
+  GridViewIcon,
   LaptopIcon,
+  Layers01Icon,
+  SecurityCheckIcon,
+  SparklesIcon,
+  ToolsIcon,
+  Wrench01Icon,
 } from "@hugeicons/core-free-icons";
 import type {
   ApprovalMode,
   GrantAccessChoice,
   RequestedTarget,
+  ToolMode,
 } from "@executor-js/mcp-auth/grants";
 import { Button } from "../components/button.tsx";
 import {
@@ -112,27 +121,72 @@ export const consentDestination = (redirectUri: string | null): string | undefin
   return target.origin === "null" ? `${target.protocol}//` : target.origin;
 };
 
+const defaultRowIcons: Readonly<Record<string, IconSvgElement>> = {
+  Organization: Building02Icon,
+  Access: Layers01Icon,
+  Approvals: SecurityCheckIcon,
+  Tools: Wrench01Icon,
+};
+
+function RowIcon({
+  icon,
+  className,
+}: {
+  readonly icon: IconSvgElement;
+  readonly className?: string | undefined;
+}) {
+  return (
+    <span
+      aria-hidden
+      className={`flex size-7 shrink-0 items-center justify-center rounded-md bg-foreground/[0.05] text-muted-foreground ring-1 ring-inset ring-foreground/[0.08] ${className ?? ""}`}
+    >
+      <HugeiconsIcon icon={icon} size={15} strokeWidth={1.75} />
+    </span>
+  );
+}
+
 export function McpConsentRow({
   label,
   htmlFor,
+  icon,
+  description,
   children,
 }: {
   readonly label: string;
   readonly htmlFor?: string | undefined;
+  readonly icon?: IconSvgElement | undefined;
+  readonly description?: ReactNode;
   readonly children: ReactNode;
 }) {
+  const resolvedIcon = icon ?? defaultRowIcons[label];
   return (
-    <div className={row}>
-      <dt className="text-[14px] font-medium">
-        {htmlFor === undefined ? label : <label htmlFor={htmlFor}>{label}</label>}
-      </dt>
-      {htmlFor === undefined ? (
-        <dd className="m-0 min-w-0 truncate text-right text-[14px] text-muted-foreground">
-          {children}
-        </dd>
-      ) : (
-        <dd className="m-0 flex min-w-0 justify-end">{children}</dd>
+    <div
+      className={`flex gap-3 ${
+        description === undefined ? "min-h-12 items-center py-2" : "items-start py-3.5"
+      }`}
+    >
+      {resolvedIcon !== undefined && (
+        <RowIcon icon={resolvedIcon} className={description === undefined ? undefined : "mt-0.5"} />
       )}
+      <div className="flex min-w-0 flex-1 flex-col gap-1">
+        <div className="flex min-h-6 items-center justify-between gap-3">
+          <dt className="shrink-0 text-[14px] leading-5 font-medium text-foreground">
+            {htmlFor === undefined ? label : <label htmlFor={htmlFor}>{label}</label>}
+          </dt>
+          {htmlFor === undefined ? (
+            <dd className="m-0 min-w-0 flex-1 truncate text-right text-[14px] leading-5 text-muted-foreground">
+              {children}
+            </dd>
+          ) : (
+            <dd className="m-0 flex min-w-0 flex-1 items-center justify-end">{children}</dd>
+          )}
+        </div>
+        {description !== undefined && (
+          <dd className="m-0 text-[13px] leading-[1.45] text-pretty text-muted-foreground">
+            {description}
+          </dd>
+        )}
+      </div>
     </div>
   );
 }
@@ -162,22 +216,26 @@ export function McpConsentRowFailure({
   readonly retry: () => void;
   readonly retrying: boolean;
 }) {
+  const resolvedIcon = defaultRowIcons[label];
   return (
-    <div className={row}>
-      <dt className="text-[14px] font-medium">{label}</dt>
-      <dd role="alert" className="m-0 flex min-w-0 items-center justify-end gap-1">
-        <span className="min-w-0 truncate text-[13px] text-destructive">{message}</span>
-        <Button
-          variant="ghost"
-          size="sm"
-          className="-mr-2 h-8 shrink-0 px-2 text-[14px]"
-          loading={retrying}
-          disabled={retrying}
-          onClick={retry}
-        >
-          Retry
-        </Button>
-      </dd>
+    <div className="flex min-h-12 items-center gap-3 py-2">
+      {resolvedIcon !== undefined && <RowIcon icon={resolvedIcon} />}
+      <div className="flex min-w-0 flex-1 items-center justify-between gap-3">
+        <dt className="shrink-0 text-[14px] leading-5 font-medium text-foreground">{label}</dt>
+        <dd role="alert" className="m-0 flex min-w-0 items-center justify-end gap-1">
+          <span className="min-w-0 truncate text-[13px] text-destructive">{message}</span>
+          <Button
+            variant="ghost"
+            size="sm"
+            className="-mr-2 h-8 shrink-0 px-2 text-[14px]"
+            loading={retrying}
+            disabled={retrying}
+            onClick={retry}
+          >
+            Retry
+          </Button>
+        </dd>
+      </div>
     </div>
   );
 }
@@ -225,8 +283,9 @@ export function McpConsentSelect({
     <Select value={value} onValueChange={onChange} disabled={disabled}>
       <SelectTrigger
         id={id}
+        size="sm"
         aria-busy={busy || undefined}
-        className="-mr-2 h-8 gap-1.5 border-0 bg-transparent px-2 text-[14px] font-normal shadow-none hover:bg-muted data-[state=open]:bg-muted max-[740px]:text-[14px] dark:bg-transparent"
+        className="-my-1 -mr-2 gap-1.5 rounded-md border-0 bg-transparent px-2 py-0 text-[14px] font-normal text-foreground shadow-none hover:bg-muted data-[size=sm]:h-7 data-[state=open]:bg-muted max-[740px]:text-[14px] dark:bg-transparent"
       >
         <SelectValue>
           {shown?.icon === undefined ? (
@@ -298,14 +357,15 @@ export function McpConsentApprovals({
   readonly onMode?: ((mode: ApprovalMode) => void) | undefined;
   readonly disabled?: boolean | undefined;
 }) {
+  const shown = approvalOptions.find((option) => option.value === mode);
   if (onMode === undefined)
     return (
-      <McpConsentRow label="Approvals">
-        {approvalOptions.find((option) => option.value === mode)?.label}
+      <McpConsentRow label="Approvals" description={shown?.detail}>
+        {shown?.label}
       </McpConsentRow>
     );
   return (
-    <McpConsentRow label="Approvals" htmlFor="mcp-consent-approvals">
+    <McpConsentRow label="Approvals" htmlFor="mcp-consent-approvals" description={shown?.detail}>
       <McpConsentSelect
         id="mcp-consent-approvals"
         value={mode}
@@ -320,20 +380,115 @@ export function McpConsentApprovals({
   );
 }
 
+export const toolModeOptions: readonly (ConsentOption & { readonly value: ToolMode })[] = [
+  {
+    value: "optimized",
+    label: "Optimized",
+    detail: "Adapts tool layout to your agent for automatic discovery and low context use.",
+    icon: SparklesIcon,
+  },
+  {
+    value: "per-app",
+    label: "One tool per app",
+    detail: "Exposes one top-level tool for each connected app, plus search and execute.",
+    icon: GridViewIcon,
+  },
+  {
+    value: "all-tools",
+    label: "All tools",
+    detail: "Exposes every app tool directly. Best for small or scoped connections.",
+    icon: ToolsIcon,
+  },
+  {
+    value: "legacy",
+    label: "Legacy",
+    detail: "Hides app tools behind generic search, call, and execute tools.",
+    icon: Archive01Icon,
+  },
+];
+
+export const toolModeLabel = (mode: ToolMode): string =>
+  toolModeOptions.find((option) => option.value === mode)?.label ?? mode;
+
+export const pickToolMode = (value: string): ToolMode | undefined =>
+  toolModeOptions.find((option) => option.value === value)?.value;
+
+const inheritedToolMode = "inherit";
+const inheritedToolModeOption: ConsentOption = {
+  value: inheritedToolMode,
+  label: "Connection default",
+  detail: "Uses this connection's saved Tools setting.",
+};
+
+export function McpConsentTools({
+  mode,
+  onMode,
+  disabled,
+  busy,
+}: {
+  readonly mode: ToolMode | undefined;
+  readonly onMode?: ((mode: ToolMode) => void) | undefined;
+  readonly disabled?: boolean | undefined;
+  readonly busy?: boolean | undefined;
+}) {
+  const shown =
+    mode === undefined
+      ? inheritedToolModeOption
+      : toolModeOptions.find((option) => option.value === mode);
+  if (onMode === undefined)
+    return (
+      <McpConsentRow label="Tools" description={shown?.detail}>
+        {shown?.label ?? (mode === undefined ? inheritedToolModeOption.label : toolModeLabel(mode))}
+      </McpConsentRow>
+    );
+  const options =
+    mode === undefined ? [inheritedToolModeOption, ...toolModeOptions] : toolModeOptions;
+  return (
+    <McpConsentRow label="Tools" htmlFor="mcp-consent-tools" description={shown?.detail}>
+      <McpConsentSelect
+        id="mcp-consent-tools"
+        value={mode ?? inheritedToolMode}
+        disabled={disabled}
+        busy={busy}
+        options={options}
+        onChange={(value) => {
+          const chosen = pickToolMode(value);
+          if (chosen !== undefined) onMode(chosen);
+        }}
+      />
+    </McpConsentRow>
+  );
+}
+
+const allAppsDetail = "Every app you can use, including later ones, and deploying apps.";
+
 export function McpConsentTargetRows({
   target,
   mode,
   onMode,
+  toolMode,
+  onToolMode,
   disabled,
 }: {
   readonly target: RequestedTarget;
   readonly mode?: ApprovalMode | undefined;
   readonly onMode?: ((mode: ApprovalMode) => void) | undefined;
+  readonly toolMode?: ToolMode | undefined;
+  readonly onToolMode?: ((mode: ToolMode) => void) | undefined;
   readonly disabled?: boolean | undefined;
 }) {
   return (
     <>
-      <McpConsentRow label="Access">
+      <McpConsentRow
+        label="Access"
+        description={
+          target.kind !== "mcp"
+            ? undefined
+            : target.connection === undefined
+              ? allAppsDetail
+              : "Limited to the apps allowed by this connection."
+        }
+      >
         {target.kind === "api"
           ? "Executor API"
           : target.kind === "desktop"
@@ -343,7 +498,12 @@ export function McpConsentTargetRows({
               : "One of your connections"}
       </McpConsentRow>
       {target.kind === "mcp" && (
-        <McpConsentApprovals mode={mode ?? target.mode} onMode={onMode} disabled={disabled} />
+        <>
+          <McpConsentApprovals mode={mode ?? target.mode} onMode={onMode} disabled={disabled} />
+          {toolMode !== undefined && (
+            <McpConsentTools mode={toolMode} onMode={onToolMode} disabled={disabled} />
+          )}
+        </>
       )}
     </>
   );
@@ -419,36 +579,45 @@ export function McpConsentAccess({
     value.kind === "connection" && !connections.some((item) => item.id === value.id)
       ? value.id
       : undefined;
+  const options: readonly ConsentOption[] = [
+    {
+      value: everyApp,
+      label: "All apps",
+      detail: allAppsDetail,
+    },
+    ...connections.map((item) => ({
+      value: item.id,
+      label: item.name,
+      detail: appsLabel(item.apps),
+    })),
+    ...(chosen === undefined
+      ? []
+      : list.kind === "loaded"
+        ? [
+            {
+              value: chosen,
+              label: "Unavailable connection",
+              detail: "This connection no longer exists. Choose another.",
+            },
+          ]
+        : [
+            {
+              value: chosen,
+              label: "One of your connections",
+              detail: "Limited to the apps allowed by this connection.",
+            },
+          ]),
+  ];
+  const selectedValue = value.kind === "all" ? everyApp : value.id;
+  const selectedDetail = options.find((option) => option.value === selectedValue)?.detail;
   return (
-    <McpConsentRow label="Access" htmlFor="mcp-consent-access">
+    <McpConsentRow label="Access" htmlFor="mcp-consent-access" description={selectedDetail}>
       <McpConsentSelect
         id="mcp-consent-access"
-        value={value.kind === "all" ? everyApp : value.id}
+        value={selectedValue}
         disabled={disabled}
         busy={list.kind === "loading"}
-        options={[
-          {
-            value: everyApp,
-            label: "All apps",
-            detail: "Every app you can use, including later ones, and deploying apps.",
-          },
-          ...connections.map((item) => ({
-            value: item.id,
-            label: item.name,
-            detail: appsLabel(item.apps),
-          })),
-          ...(chosen === undefined
-            ? []
-            : list.kind === "loaded"
-              ? [
-                  {
-                    value: chosen,
-                    label: "Unavailable connection",
-                    detail: "This connection no longer exists. Choose another.",
-                  },
-                ]
-              : [{ value: chosen, label: "One of your connections" }]),
-        ]}
+        options={options}
         onChange={(next) => {
           if (next === newConnection) {
             if (list.kind === "loaded") onNewConnection(list.connections);
