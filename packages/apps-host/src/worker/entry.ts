@@ -19,7 +19,6 @@ import type {
   FixedLengthStream as FixedLengthStreamType,
   WebSocketPair as WebSocketPairType,
   WorkerLoader,
-  WorkerLoaderModule,
   WorkerStub,
 } from "@cloudflare/workers-types";
 import {
@@ -56,6 +55,7 @@ import {
   type TelemetryBatch,
 } from "../../../apps-next/src/contract.ts";
 import { CapabilityPaths } from "../contracts/capability-paths.ts";
+import { appCode } from "./app-code.ts";
 import { checkIcon, dataBytes, ICON_BYTES } from "./icon-check.ts";
 import {
   BODY_FRAMES_HEADER,
@@ -135,7 +135,6 @@ export interface Environment {
   readonly STARTS_AT_ONCE: number;
   readonly ON_CLOUDFLARE?: boolean;
   readonly APP_CPU_MS?: number;
-  readonly APP_SUBREQUESTS?: number;
   readonly APP_FILE_WRITE_BYTES?: number;
   readonly APP_FILE_APP_BYTES?: number;
   readonly FIRST_RESPONSE_MS: number;
@@ -1711,30 +1710,17 @@ export class AppHost extends DurableObject<Environment> {
       EXECUTOR_APP_URL: stored.url,
       EXECUTOR_CONTRACT_VERSION: CONTRACT_VERSION,
     };
-    return {
-      compatibilityDate: "2026-07-30",
-      compatibilityFlags: ["nodejs_compat", "enable_request_signal"],
-      mainModule: stored.mainModule,
-      modules: {
-        ...Object.fromEntries(Object.entries(shared).map(([name, js]) => [name, { js }])),
-        ...stored.modules,
-      } as Record<string, WorkerLoaderModule | string>,
+    return appCode({
+      stored,
+      shared,
       env,
       globalOutbound: this.#exports().AppOutbound({ props: {} }),
-      ...(this.env.MEASURES_USAGE === true
-        ? { tails: [this.#exports().FacetTail({ props: { app } })] }
-        : {}),
-      ...(this.env.APP_CPU_MS === undefined && this.env.APP_SUBREQUESTS === undefined
-        ? {}
-        : {
-            limits: {
-              ...(this.env.APP_CPU_MS === undefined ? {} : { cpuMs: this.env.APP_CPU_MS }),
-              ...(this.env.APP_SUBREQUESTS === undefined
-                ? {}
-                : { subRequests: this.env.APP_SUBREQUESTS }),
-            },
-          }),
-    };
+      tail:
+        this.env.MEASURES_USAGE === true
+          ? this.#exports().FacetTail({ props: { app } })
+          : undefined,
+      cpuMs: this.env.APP_CPU_MS,
+    });
   }
 
   async #worker(app: string, build: string) {

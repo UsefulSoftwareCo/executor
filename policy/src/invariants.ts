@@ -2003,6 +2003,20 @@ export const invariants = {
       "A different fetch reaches the call only in a runtime that already provides one for something else (Cloud's telemetry, billing and analytics); the hosted surface's server provides none, so its tool calls pass either way.",
     imports: ["../src/node/control-plane.ts", "../src/node/host-client.ts", "effect/ai"],
   },
+  "apps-host-app-code-no-subrequest-limit": {
+    file: "packages/apps-host/test/app-code.test.ts",
+    rule: "The code the app host hands Worker Loader for an app sets no subrequest limit, whatever CPU limit, usage measurement and vendor set the app has, because Cloudflare counts a loaded app copy's subrequests over its whole life rather than per call.",
+    whyNoSurface:
+      "Local workerd ignores a Worker Loader subrequest limit, so a surface sees every request succeed either way; only Executor Cloud enforces it, and only after an app copy has run long enough to spend it.",
+    imports: ["../src/worker/app-code.ts"],
+  },
+  "apps-host-app-code-cpu-limit": {
+    file: "packages/apps-host/test/app-code.test.ts",
+    rule: "The code the app host hands Worker Loader for an app carries exactly the configured CPU limit as its only limit, and no limits when none is configured, alongside the host's outbound fetch and, when usage is measured, its tail.",
+    whyNoSurface:
+      "The local and self-hosted hosts configure no CPU limit and local workerd does not enforce Worker Loader limits, so only Executor Cloud would stop a call that spends too much CPU.",
+    imports: ["../src/worker/app-code.ts"],
+  },
   "openapi-json-text-ascii-and-same-value": {
     file: "packages/apps/test/document-text.test.ts",
     rule: "A document collected from its decoded chunks, however its bytes were split, is JSON exactly when its own text starts with `{` after whitespace; a JSON document whose non-ASCII characters are few enough that escaping them shrinks its text below two bytes per character is collected as ASCII text that parses to exactly the value its own text parses to, and any other document is collected unchanged.",

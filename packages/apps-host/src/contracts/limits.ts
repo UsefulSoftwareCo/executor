@@ -72,12 +72,10 @@ export const defaultMemberListLimits: MemberListLimits = {
 
 export interface CallLimits {
   readonly cpuMs: number;
-  readonly subRequests: number;
 }
 
 export const defaultCallLimits: CallLimits = {
   cpuMs: 30_000,
-  subRequests: 1_000,
 };
 
 export interface DeployLimits {
