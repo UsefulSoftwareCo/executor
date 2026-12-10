@@ -278,6 +278,11 @@ export interface RegistryStorage {
  * published code declared and the files packed into its bundle.
  */
 export const PublicListingIconsHost = Symbol.for("executor/PublicListingIconsHost");
+/** One file of an app's built preview. */
+export interface ListingPreviewFile {
+  readonly path: string;
+  readonly bytes: Uint8Array;
+}
 export interface PublicListingIcons {
   /** Resolve an app commit's inline built icon for publishing into the ATProto registry. */
   readonly resolveForApp: (input: {
@@ -286,6 +291,16 @@ export interface PublicListingIcons {
     readonly commit: typeof SourceCommit.Type;
     readonly files: SourceFiles;
   }) => Effect.Effect<PublicationIcon | undefined, RegistryError>;
+  /**
+   * The preview (`preview.ts`) a recorded build of the published code made, never built here: from
+   * a deploy of `commit`, or of a commit with the same code. `undefined` when no such build made one.
+   */
+  readonly resolvePreview?: (input: {
+    readonly owner: OwnerId;
+    readonly app: AppId;
+    readonly commit: typeof SourceCommit.Type;
+    readonly files: SourceFiles;
+  }) => Effect.Effect<ReadonlyArray<ListingPreviewFile> | undefined, RegistryError>;
   /** Read a binary or stored file from an app revision for packing into an ATProto bundle. */
   readonly readRevisionFile: (input: {
     readonly owner: OwnerId;

@@ -46,6 +46,7 @@ my-app/
   migrations/         0001_name.sql or 0001_name.ts, run in order at deploy
   skills/<name>/SKILL.md   optional skills the app's MCP server serves
   ui/                 optional page (Vite), see page.md
+  preview.ts          optional demo of the page for the app's listing, see page.md
 ```
 
 Start from this skill's `samples/`: `package.json` is an app's manifest, and
@@ -175,7 +176,7 @@ files (with the differences in [data.md](data.md)).
 | Who is calling, public paths                              | [identity.md](identity.md)     |
 | SQL, migrations, files, key-value store                   | [data.md](data.md)             |
 | Workflows, activities, sleeps, scheduled jobs, going idle | [background.md](background.md) |
-| A page, refresh on change, desktop                        | [page.md](page.md)             |
+| A page, refresh on change, desktop, a listing preview     | [page.md](page.md)             |
 | Tests on your machine with `apps/testing`                 | [testing.md](testing.md)       |
 | Deploy, "needs setup", finding out why something failed   | [deploy.md](deploy.md)         |
 | Linked accounts, providers, settings and secrets          | [accounts.md](accounts.md)     |

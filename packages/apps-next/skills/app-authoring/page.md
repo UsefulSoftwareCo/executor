@@ -300,3 +300,48 @@ To match Executor's look, import `apps/theme.css`.
 logic through its tools, or give the person the address to open. Don't make the
 page public just to check it: public is for a page anyone may see
 (identity.md).
+
+## A preview on the app's listing
+
+An app with a page may add `preview.ts` at its root. When the app is
+published, its listing shows a live demo: the app's own server and page,
+running in the visitor's browser over SQLite in WASM, with no Executor and no
+network. Nothing the visitor does reaches the app's real data.
+
+<!-- sample: samples/preview.ts#preview -->
+
+```ts
+import * as Preview from "apps/preview";
+import { Clock, Effect } from "effect";
+import { SqlClient } from "effect/sql";
+
+export default Preview.define({
+  session: { id: "maya", name: "Maya Chen", email: "maya@example.com" },
+  settings: { GREETING: "Welcome" },
+  tokens: { "github:maya": "demo-token" },
+  http: Preview.respond((request) =>
+    request.url === "https://api.github.com/user" ? Response.json({ login: "maya" }) : undefined,
+  ),
+  seed: Effect.gen(function* () {
+    const sql = yield* SqlClient.SqlClient;
+    const now = yield* Clock.currentTimeMillis;
+    yield* sql`INSERT INTO items (user_id, title, created_at) VALUES (${"maya"}, ${"Plan the launch"}, ${now})`;
+  }),
+});
+```
+
+<!-- /sample -->
+
+`seed` is an Effect run once the migrations ran and before the app starts,
+with the app's `SqlClient`, `KeyValueStore`, `HttpClient` and settings as
+`Config`. `session` is who the page is signed in as; `settings` and `tokens`
+work as in `apps/testing` (testing.md). The app's outbound requests, and every
+linked account's `http`, reach only `http`: `Preview.respond` answers from a
+function, and a request it doesn't answer fails with an `HttpClientError`, as
+offline. `now` sets where the clock starts. The visitor's "Reset demo" button
+starts again from the seed.
+
+The deploy builds the preview beside the page. A preview that can't be built,
+say because the server imports a Node built-in, is a deploy warning, never a
+failed deploy. Publishing a version attaches the preview a deploy of that
+code built; nothing is run to make one.

@@ -14,11 +14,12 @@ import {
   collections,
   Did,
   maxSemVerLength,
+  previewMimeType,
   SemVer,
   type VersionManifest,
 } from "../src/contracts/lexicons.ts";
-import { PackageRegistryError } from "../src/contracts/registry.ts";
-import { packBundle, verifyBundle } from "../src/implementation/bundle.ts";
+import { PackageRegistryError, previewPageUrl } from "../src/contracts/registry.ts";
+import { packBundle, previewFormat, verifyBundle } from "../src/implementation/bundle.ts";
 import { makeMemoryRepository } from "../src/implementation/memory-repository.ts";
 import {
   decodeDataUriIcon,
@@ -126,6 +127,7 @@ const publishAs = (
     readonly readme?: string;
     readonly extraFiles?: ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }>;
     readonly icon?: PublishIconInput;
+    readonly preview?: ReadonlyArray<{ readonly path: string; readonly bytes: Uint8Array }>;
     readonly visibility?: "public" | "private";
     readonly app?: AppId;
   },
@@ -145,10 +147,18 @@ const publishAs = (
     manifest: { name, version: input.version },
     files,
     ...(input.icon === undefined ? {} : { icon: input.icon }),
+    ...(input.preview === undefined ? {} : { preview: input.preview }),
     commit: "a".repeat(40),
     visibility: input.visibility ?? "public",
   });
 };
+
+const yank = (registry: PackageRegistry, name: string, version: string) =>
+  registry.label(reader(owner("acme")), "acme.home.example", {
+    package: name as VersionManifest["name"],
+    version: version as VersionManifest["version"],
+    label: "yanked",
+  });
 
 const failure = <A, R>(effect: Effect.Effect<A, PackageRegistryError, R>) =>
   effect.pipe(
@@ -531,6 +541,151 @@ tests(declarations, {
         }
       }),
     { runs: 12 },
+  ),
+  "previews-served-while-published": property(
+    { label: Label, minor: Minor },
+    ({ label, minor }) =>
+      Effect.gen(function* () {
+        const home = yield* registryFor({
+          origin: "https://home.example",
+          domain: "home.example",
+          slugs: new Map([["acme", owner("acme")]]),
+        });
+        const page = `<!doctype html><title>${label}</title><script src="preview.js"></script>`;
+        const script = `console.log(${JSON.stringify(label)});`;
+        const preview = [
+          { path: "index.html", bytes: text(page) },
+          { path: "preview.js", bytes: text(script) },
+        ];
+        const published = yield* publishAs(home, {
+          holder: owner("acme"),
+          handle: "acme.home.example",
+          label,
+          version: `4.${minor}.0`,
+          body: "with a preview",
+          preview,
+        });
+        const packed = yield* packBundle(preview, previewFormat);
+        expect(published.preview).toMatchObject({
+          cid: packed.cid.toString(),
+          size: packed.bytes.length,
+          mimeType: previewMimeType,
+        });
+        const pageUrl = previewPageUrl(
+          "https://home.example",
+          published.did,
+          packed.cid.toString(),
+        );
+        expect(published.previewUrl).toBe(pageUrl);
+        expect((yield* home.explore()).map((listing) => listing.previewUrl)).toEqual([pageUrl]);
+        const { handler, dispose } = HttpRouter.toWebHandler(
+          packageRegistryRoutes.pipe(
+            HttpRouter.provideRequest(Layer.succeed(PackageRegistryHost, Effect.succeed(home))),
+            Layer.provide(HttpServer.layerServices),
+          ),
+          { disableLogger: true },
+        );
+        yield* Effect.addFinalizer(() => Effect.promise(dispose));
+        const serve: Route = (request) => {
+          const url = new URL(request.url);
+          return handler(
+            new Request(`https://home.example${url.pathname}${url.search}`, {
+              headers: { host: url.host, ...Object.fromEntries(request.headers) },
+            }),
+          );
+        };
+        const fetched = (url: string, headers: Record<string, string> = {}) =>
+          Effect.promise(async () => {
+            const response = await serve(new Request(url, { headers }));
+            if (response === undefined) return expect.fail(`nothing answered ${url}`);
+            return {
+              status: response.status,
+              type: response.headers.get("content-type"),
+              csp: response.headers.get("content-security-policy"),
+              nosniff: response.headers.get("x-content-type-options"),
+              cache: response.headers.get("cache-control"),
+              etag: response.headers.get("etag"),
+              body: await response.text(),
+            };
+          });
+        const served = yield* fetched(pageUrl);
+        expect(served).toMatchObject({
+          status: 200,
+          type: "text/html; charset=utf-8",
+          nosniff: "nosniff",
+          cache: "public, max-age=0, must-revalidate",
+          etag: `W/"${packed.cid.toString()}"`,
+          body: page,
+        });
+        expect(served.csp).toContain("connect-src 'none'");
+        expect(served.csp).toContain("script-src 'self' 'wasm-unsafe-eval'");
+        expect(served.csp).toContain("sandbox allow-scripts allow-forms");
+        expect(served.csp).not.toContain("allow-same-origin");
+        const asset = yield* fetched(pageUrl.replace(/index\.html$/u, "preview.js"));
+        expect(asset).toMatchObject({
+          status: 200,
+          type: "text/javascript; charset=utf-8",
+          csp: "default-src 'none'; sandbox",
+          nosniff: "nosniff",
+          body: script,
+        });
+        expect(
+          (yield* fetched(pageUrl, { "if-none-match": `W/"${packed.cid.toString()}"` })).status,
+        ).toBe(304);
+        expect((yield* fetched(pageUrl.replace(/index\.html$/u, "secret.txt"))).status).toBe(404);
+        expect(
+          (yield* fetched(pageUrl.replace(packed.cid.toString(), published.bundle.cid))).status,
+        ).toBe(404);
+
+        const away = yield* registryFor({
+          origin: "https://away.example",
+          domain: "away.example",
+          slugs: new Map(),
+          client: routedClient([
+            { origin: "https://home.example", route: serve },
+            { origin: "https://acme.home.example", route: serve },
+          ]),
+        });
+        const federated = yield* ok(away.resolve({ name: published.name }, null));
+        expect(federated.preview?.cid).toBe(packed.cid.toString());
+        expect(federated.previewUrl).toBe(pageUrl);
+
+        yield* yank(home, published.name, published.version);
+        expect((yield* fetched(pageUrl)).status).toBe(404);
+        expect(
+          (yield* fetched(pageUrl, { "if-none-match": `W/"${packed.cid.toString()}"` })).status,
+        ).toBe(404);
+        const pinnedYanked = yield* ok(
+          home.resolve(
+            {
+              name: published.name,
+              version: published.version,
+              did: published.did,
+              integrity: published.integrity,
+            },
+            null,
+          ),
+        );
+        expect(pinnedYanked.previewUrl).toBeUndefined();
+
+        const privatePreview = [{ path: "index.html", bytes: text(`${page}<!-- private -->`) }];
+        const hidden = yield* publishAs(home, {
+          holder: owner("acme"),
+          handle: "acme.home.example",
+          label: `${label}-private`,
+          version: "1.0.0",
+          body: "private with a preview",
+          preview: privatePreview,
+          visibility: "private",
+        });
+        expect(hidden.previewUrl).toBeUndefined();
+        const privateCid = (yield* packBundle(privatePreview, previewFormat)).cid.toString();
+        expect(hidden.preview?.cid).toBe(privateCid);
+        expect(
+          (yield* fetched(previewPageUrl("https://home.example", hidden.did, privateCid))).status,
+        ).toBe(404);
+      }).pipe(Effect.scoped),
+    { runs: 3 },
   ),
   "hosted-repos-federate-over-xrpc": property(
     { label: Label, minor: Minor },

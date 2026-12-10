@@ -19,6 +19,7 @@ export default defineConfig({
       { find: /^apps$/u, replacement: path.join(src, "index.ts") },
       { find: /^apps\/graphql$/u, replacement: path.join(src, "graphql", "index.ts") },
       { find: /^apps\/skills$/u, replacement: path.join(src, "skills", "index.ts") },
+      { find: /^apps\/preview$/u, replacement: path.join(src, "preview", "index.ts") },
       { find: /^apps\/(.*)$/u, replacement: path.join(src, "$1.ts") },
     ],
   },

@@ -1883,6 +1883,24 @@ export const invariants = {
       "effect/http",
     ],
   },
+  "package-previews-served-while-published": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "A version published with a preview records it as a content-addressed blob, resolves and lists it with a preview address on its publishing registry (also through another registry over XRPC), and that address serves the preview's page under the sandboxing preview policy (connect-src 'none', an opaque origin) and its other files with nosniff, revalidated on every request: once the version is yanked, or for a private package, the preview is not found.",
+    whyNoSurface:
+      "The preview route is served by the registry's own routes; proving it answers only while a version shows it needs the publish, label and federated resolve of two registries in one store.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
   "private-packages-never-public": {
     file: "packages/app-atproto/test/package-registry.test.ts",
     rule: "A private package's records, versions, bundle and repository collections are never returned to an anonymous reader or another organization by resolve, package views, bundle reads, owned listings or XRPC reads, and are returned to the organization that published it, with a bundle URL on the organization's authenticated bundle route.",

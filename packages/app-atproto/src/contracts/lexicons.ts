@@ -87,6 +87,7 @@ export type Collection = (typeof collections)[keyof typeof collections];
 export const Collection = Schema.Literals(Object.values(collections));
 
 export const bundleMimeType = "application/vnd.executor.bundle+cbor";
+export const previewMimeType = "application/vnd.executor.preview+cbor";
 export const readmeMimeType = "text/markdown";
 export const iconMimeTypes = [
   "image/png",
@@ -103,6 +104,7 @@ export const screenshotMimeTypes = ["image/png", "image/webp", "image/jpeg"] as 
 export type ScreenshotMimeType = (typeof screenshotMimeTypes)[number];
 export const maxScreenshots = 5;
 export const maxScreenshotBytes = 2 * 1024 * 1024;
+export const maxPreviewBytes = 8 * 1024 * 1024;
 
 export const AspectRatio = Schema.Struct({
   width: Schema.Int.check(Schema.isGreaterThanOrEqualTo(1)),
@@ -160,6 +162,7 @@ export const VersionRecord = Schema.Struct({
   screenshots: Schema.optional(
     Schema.Array(VersionScreenshot).check(Schema.isMaxLength(maxScreenshots)),
   ),
+  preview: Schema.optional(BlobRef),
   integrity: Integrity,
   source: Schema.optional(Schema.Struct({ commit: SourceCommit })),
   createdAt: Schema.String,

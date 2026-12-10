@@ -14,9 +14,11 @@ import {
   ExploreQuery,
   PackageRegistryError,
   PackageView,
+  previewPathPrefix,
   ResolvedVersion,
   ResolveQuery,
 } from "./contracts/registry.ts";
+import { PREVIEW_CSP_HEADER } from "../../apps-next/src/preview/entry.ts";
 import {
   catalogListingNamed,
   catalogReadmePath,
@@ -163,6 +165,60 @@ const safeBlobMimeTypes: ReadonlySet<string> = new Set([
 ]);
 const blobContentType = (mimeType: string | null) =>
   mimeType !== null && safeBlobMimeTypes.has(mimeType) ? mimeType : "application/octet-stream";
+
+const previewTypes: Readonly<Record<string, string>> = {
+  "index.html": "text/html; charset=utf-8",
+  "preview.js": "text/javascript; charset=utf-8",
+  "preview.css": "text/css; charset=utf-8",
+  "_executor/icon.svg": "image/svg+xml",
+};
+
+const previewRoute = HttpRouter.add(
+  "GET",
+  `${previewPathPrefix}*`,
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const parts = new URL(request.url, "http://executor.invalid").pathname
+      .slice(previewPathPrefix.length)
+      .split("/");
+    const [rawDid, cid, ...rest] = parts;
+    const file = rest.join("/");
+    const did = Schema.decodeUnknownOption(Did)(
+      rawDid === undefined ? undefined : decodeURIComponent(rawDid),
+    );
+    const contentType = previewTypes[file];
+    const headers = {
+      "cache-control": "public, max-age=0, must-revalidate",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer",
+      "content-security-policy":
+        file === "index.html" ? PREVIEW_CSP_HEADER : "default-src 'none'; sandbox",
+    };
+    if (did._tag === "None" || cid === undefined || contentType === undefined)
+      return HttpServerResponse.empty({ status: 404, headers });
+    const bytes = yield* (yield* registry).previewFile(did.value, cid, file);
+    const etag = `W/"${cid}"`;
+    const ifNoneMatch = request.headers["if-none-match"];
+    if (
+      ifNoneMatch !== undefined &&
+      ifNoneMatch.split(",").some((token) => token.trim() === etag || token.trim() === "*")
+    )
+      return HttpServerResponse.empty({ status: 304, headers: { ...headers, etag } });
+    return HttpServerResponse.uint8Array(bytes, {
+      contentType,
+      headers: { ...headers, etag },
+    });
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.succeed(
+        HttpServerResponse.empty({
+          status: Schema.is(PackageRegistryError)(error) && error.reason !== "storage" ? 404 : 503,
+          headers: { "cache-control": "no-store" },
+        }),
+      ),
+    ),
+  ),
+);
 
 const xrpcRoutes = Layer.mergeAll(
   xrpc("com.atproto.repo.getRecord", (params, registry) =>
@@ -322,6 +378,7 @@ export const packageRegistryRoutes = Layer.mergeAll(
     ),
   ),
   HttpRouter.add("GET", catalogReadmePath, catalogReadme),
+  previewRoute,
   xrpcRoutes,
   documentRoutes,
   HttpRouter.add("OPTIONS", "/xrpc/*", HttpServerResponse.empty({ status: 204 })),

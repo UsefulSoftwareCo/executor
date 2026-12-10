@@ -143,6 +143,13 @@ GET /api/organizations/:organization/app-packages/resolve  200 application/json.
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.package.cid: string (pattern "^b[a-z2-7]{58,}$")
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.package.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.package: closed object
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.preview?: closed object | null
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.preview?|1.cid: string (pattern "^b[a-z2-7]{58,}$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.preview?|1.mimeType: string
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.preview?|1.size: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.preview?|1.url: string
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.preview?|1: closed object
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.previewUrl?: string | null
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.publishedAt: string
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.readme?: closed object | null
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.readme?|1.cid: string (pattern "^b[a-z2-7]{58,}$")
@@ -780,6 +787,13 @@ POST /api/organizations/:organization/app-packages/labels  200 application/json.
 POST /api/organizations/:organization/app-packages/labels  200 application/json.package.cid: string (pattern "^b[a-z2-7]{58,}$")
 POST /api/organizations/:organization/app-packages/labels  200 application/json.package.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
 POST /api/organizations/:organization/app-packages/labels  200 application/json.package: closed object
+POST /api/organizations/:organization/app-packages/labels  200 application/json.preview?: closed object | null
+POST /api/organizations/:organization/app-packages/labels  200 application/json.preview?|1.cid: string (pattern "^b[a-z2-7]{58,}$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.preview?|1.mimeType: string
+POST /api/organizations/:organization/app-packages/labels  200 application/json.preview?|1.size: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /api/organizations/:organization/app-packages/labels  200 application/json.preview?|1.url: string
+POST /api/organizations/:organization/app-packages/labels  200 application/json.preview?|1: closed object
+POST /api/organizations/:organization/app-packages/labels  200 application/json.previewUrl?: string | null
 POST /api/organizations/:organization/app-packages/labels  200 application/json.publishedAt: string
 POST /api/organizations/:organization/app-packages/labels  200 application/json.readme?: closed object | null
 POST /api/organizations/:organization/app-packages/labels  200 application/json.readme?|1.cid: string (pattern "^b[a-z2-7]{58,}$")
@@ -1674,6 +1688,13 @@ POST /api/organizations/:organization/apps/:app/package-versions  200 applicatio
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.package.cid: string (pattern "^b[a-z2-7]{58,}$")
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.package.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.package: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.preview?: closed object | null
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.preview?|1.cid: string (pattern "^b[a-z2-7]{58,}$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.preview?|1.mimeType: string
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.preview?|1.size: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.preview?|1.url: string
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.preview?|1: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.previewUrl?: string | null
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.publishedAt: string
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.readme?: closed object | null
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.readme?|1.cid: string (pattern "^b[a-z2-7]{58,}$")

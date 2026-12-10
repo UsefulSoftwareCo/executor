@@ -259,6 +259,12 @@ export const unclaimedEntrypoints: ReadonlyArray<Unclaimed> = [
     ["GET /api/registry/icon"],
   ),
   ...unclaimed(
+    "http cloud",
+    "asset",
+    "A published version's offline preview, its page and files served sandboxed under the preview's CID for a listing to embed; publishing.signed-packages is the feature.",
+    ["GET /api/registry/preview/*"],
+  ),
+  ...unclaimed(
     "http local",
     "asset",
     "A listing's icon as an image, which its public page's preview card draws; publishing.app-directory is the feature.",

@@ -194,6 +194,7 @@ http cloud GET /api/registry/explore  publishing.signed-packages
 http cloud GET /api/registry/file  publishing.app-directory
 http cloud GET /api/registry/icon  not a feature, asset: A listing's icon as an image, which its public page's preview card draws; publishing.app-directory is the feature.
 http cloud GET /api/registry/package  publishing.signed-packages
+http cloud GET /api/registry/preview/*  not a feature, asset: A published version's offline preview, its page and files served sandboxed under the preview's CID for a listing to embed; publishing.signed-packages is the feature.
 http cloud GET /api/registry/resolve  publishing.signed-packages
 http cloud GET /api/registry/source  publishing.app-directory
 http cloud GET /api/user/removal  profile.delete-account

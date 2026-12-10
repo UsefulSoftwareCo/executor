@@ -64,6 +64,8 @@ export const ResolvedVersion = Schema.Struct({
   icon: Schema.optional(BundleView),
   readme: Schema.optional(BundleView),
   screenshots: Schema.optional(Schema.Array(ScreenshotView)),
+  preview: Schema.optional(BundleView),
+  previewUrl: Schema.optional(Schema.String),
   manifest: VersionManifest,
   visibility: PackageVisibility,
   publishedAt: Schema.String,
@@ -124,6 +126,7 @@ export const ExploreListing = Schema.Struct({
   icon: Schema.optional(BundleView),
   readme: Schema.optional(BundleView),
   screenshots: Schema.optional(Schema.Array(ScreenshotView)),
+  previewUrl: Schema.optional(Schema.String),
   catalog: Schema.optional(ExploreCatalogTemplate),
 });
 export type ExploreListing = typeof ExploreListing.Type;
@@ -163,6 +166,13 @@ export const LabelPayload = Schema.Struct({
 export type LabelPayload = typeof LabelPayload.Type;
 
 export const BundleQuery = Schema.Struct({ did: Did, cid: CidString });
+
+/** Where a version's preview is served: `<prefix><did>/<preview cid>/<file>`, sandboxed. */
+export const previewPathPrefix = "/api/registry/preview/";
+
+/** The address of a preview's page under `origin`. */
+export const previewPageUrl = (origin: string, did: string, cid: string) =>
+  `${origin.replace(/\/$/u, "")}${previewPathPrefix}${encodeURIComponent(did)}/${cid}/index.html`;
 
 /** The path a domain serves its ATProto DID at, as text/plain: https://atproto.com/specs/handle */
 export const handleVerificationPath = "/.well-known/atproto-did";

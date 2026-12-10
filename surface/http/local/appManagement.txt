@@ -139,6 +139,13 @@ GET /api/app-packages/resolve  200 application/json.name: string (pattern "^@[a-
 GET /api/app-packages/resolve  200 application/json.package.cid: string (pattern "^b[a-z2-7]{58,}$")
 GET /api/app-packages/resolve  200 application/json.package.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
 GET /api/app-packages/resolve  200 application/json.package: closed object
+GET /api/app-packages/resolve  200 application/json.preview?: closed object | null
+GET /api/app-packages/resolve  200 application/json.preview?|1.cid: string (pattern "^b[a-z2-7]{58,}$")
+GET /api/app-packages/resolve  200 application/json.preview?|1.mimeType: string
+GET /api/app-packages/resolve  200 application/json.preview?|1.size: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/app-packages/resolve  200 application/json.preview?|1.url: string
+GET /api/app-packages/resolve  200 application/json.preview?|1: closed object
+GET /api/app-packages/resolve  200 application/json.previewUrl?: string | null
 GET /api/app-packages/resolve  200 application/json.publishedAt: string
 GET /api/app-packages/resolve  200 application/json.readme?: closed object | null
 GET /api/app-packages/resolve  200 application/json.readme?|1.cid: string (pattern "^b[a-z2-7]{58,}$")
@@ -766,6 +773,13 @@ POST /api/app-packages/labels  200 application/json.name: string (pattern "^@[a-
 POST /api/app-packages/labels  200 application/json.package.cid: string (pattern "^b[a-z2-7]{58,}$")
 POST /api/app-packages/labels  200 application/json.package.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
 POST /api/app-packages/labels  200 application/json.package: closed object
+POST /api/app-packages/labels  200 application/json.preview?: closed object | null
+POST /api/app-packages/labels  200 application/json.preview?|1.cid: string (pattern "^b[a-z2-7]{58,}$")
+POST /api/app-packages/labels  200 application/json.preview?|1.mimeType: string
+POST /api/app-packages/labels  200 application/json.preview?|1.size: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /api/app-packages/labels  200 application/json.preview?|1.url: string
+POST /api/app-packages/labels  200 application/json.preview?|1: closed object
+POST /api/app-packages/labels  200 application/json.previewUrl?: string | null
 POST /api/app-packages/labels  200 application/json.publishedAt: string
 POST /api/app-packages/labels  200 application/json.readme?: closed object | null
 POST /api/app-packages/labels  200 application/json.readme?|1.cid: string (pattern "^b[a-z2-7]{58,}$")
@@ -1654,6 +1668,13 @@ POST /api/apps/:app/package-versions  200 application/json.name: string (pattern
 POST /api/apps/:app/package-versions  200 application/json.package.cid: string (pattern "^b[a-z2-7]{58,}$")
 POST /api/apps/:app/package-versions  200 application/json.package.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
 POST /api/apps/:app/package-versions  200 application/json.package: closed object
+POST /api/apps/:app/package-versions  200 application/json.preview?: closed object | null
+POST /api/apps/:app/package-versions  200 application/json.preview?|1.cid: string (pattern "^b[a-z2-7]{58,}$")
+POST /api/apps/:app/package-versions  200 application/json.preview?|1.mimeType: string
+POST /api/apps/:app/package-versions  200 application/json.preview?|1.size: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /api/apps/:app/package-versions  200 application/json.preview?|1.url: string
+POST /api/apps/:app/package-versions  200 application/json.preview?|1: closed object
+POST /api/apps/:app/package-versions  200 application/json.previewUrl?: string | null
 POST /api/apps/:app/package-versions  200 application/json.publishedAt: string
 POST /api/apps/:app/package-versions  200 application/json.readme?: closed object | null
 POST /api/apps/:app/package-versions  200 application/json.readme?|1.cid: string (pattern "^b[a-z2-7]{58,}$")

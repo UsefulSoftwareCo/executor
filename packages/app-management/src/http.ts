@@ -472,6 +472,16 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
             })
             .pipe(Effect.catch(() => Effect.succeed(undefined)));
           const icon = resolvedIcon === undefined ? undefined : decodeDataUriIcon(resolvedIcon.src);
+          const previewOf = host.executor[PublicListingIconsHost].resolvePreview;
+          const preview =
+            previewOf === undefined
+              ? undefined
+              : yield* previewOf({
+                  owner: app.owner,
+                  app: app.id,
+                  commit: payload.commit,
+                  files,
+                }).pipe(Effect.catch(() => Effect.succeed(undefined)));
           return yield* registry.publish({
             owner: identity.owner,
             app: app.id,
@@ -490,6 +500,7 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
                 .pipe(Effect.mapError(() => new BundleError({ reason: "invalid-format" }))),
             ),
             ...(icon === undefined ? {} : { icon }),
+            ...(preview === undefined ? {} : { preview }),
             commit: payload.commit,
             visibility: payload.visibility ?? "public",
           });

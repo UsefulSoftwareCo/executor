@@ -17,10 +17,12 @@ import {
   iconMimeTypes,
   LabelRecord,
   maxIconBytes,
+  maxPreviewBytes,
   maxReadmeBytes,
   maxScreenshotBytes,
   maxScreenshots,
   PackageRecord,
+  previewMimeType,
   readmeMimeType,
   VersionRecord,
   type AspectRatio,
@@ -36,6 +38,7 @@ import {
 import {
   handleVerificationPath,
   PackageRegistryError,
+  previewPageUrl,
   type ActiveLabel,
   type BundleView,
   type DidDocument,
@@ -55,7 +58,13 @@ import type {
   StoredRecord,
 } from "../contracts/repository.ts";
 import { fromBase64, sha256, toBase32, utf8 } from "./bytes.ts";
-import { packBundle, verifyBundle, type BundleFile } from "./bundle.ts";
+import {
+  packBundle,
+  previewFormat,
+  unpackBundle,
+  verifyBundle,
+  type BundleFile,
+} from "./bundle.ts";
 import { Cid, cidFor } from "./cid.ts";
 import {
   documentFor,
@@ -295,6 +304,7 @@ export interface PublishVersionInput {
   readonly manifest: VersionManifest;
   readonly files: ReadonlyArray<BundleFile>;
   readonly icon?: PublishIconInput;
+  readonly preview?: ReadonlyArray<BundleFile>;
   readonly commit?: string;
   readonly visibility: PackageVisibility;
 }
@@ -320,6 +330,7 @@ interface RepoView {
   ) => Effect.Effect<ReadonlyArray<Fetched>, PackageRegistryError>;
   readonly blob: (cid: Cid) => Effect.Effect<Uint8Array | null, PackageRegistryError>;
   readonly blobUrl: (cid: Cid) => string;
+  readonly previewUrl: (cid: Cid) => string;
 }
 
 const atUri = (did: string, collection: Collection, rkey: string) =>
@@ -488,6 +499,7 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
           Effect.map((blob) => blob?.bytes ?? null),
         ),
       blobUrl: (cid) => getBlobUrl(origin, identity.did, cid),
+      previewUrl: (cid) => previewPageUrl(origin, identity.did, cid.toString()),
     };
   };
 
@@ -550,6 +562,7 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
             Effect.map(Option.getOrNull),
           ),
         blobUrl: (cid) => getBlobUrl(pds, did, cid),
+        previewUrl: (cid) => previewPageUrl(pds, did, cid.toString()),
       } satisfies RepoView;
     });
 
@@ -791,6 +804,17 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
       };
       const iconView = assetView(version.icon);
       const readmeView = assetView(version.readme);
+      const previewView = assetView(version.preview);
+      const previewCid =
+        version.preview === undefined ||
+        chosen.row.visibility !== "public" ||
+        yanked(chosen.row.cid)
+          ? undefined
+          : Cid.parse(version.preview.ref.$link);
+      const previewUrl =
+        previewCid !== undefined && previewCid.codec === "raw"
+          ? repo.previewUrl(previewCid)
+          : undefined;
       const screenshotViews = (version.screenshots ?? []).flatMap(
         (item: VersionScreenshot): ReadonlyArray<ScreenshotView> => {
           const view = assetView(item.image);
@@ -821,6 +845,8 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
         ...(iconView === undefined ? {} : { icon: iconView }),
         ...(readmeView === undefined ? {} : { readme: readmeView }),
         ...(screenshotViews.length === 0 ? {} : { screenshots: screenshotViews }),
+        ...(previewView === undefined ? {} : { preview: previewView }),
+        ...(previewUrl === undefined ? {} : { previewUrl }),
         manifest: version.manifest,
         visibility: chosen.row.visibility,
         publishedAt: version.createdAt,
@@ -1066,6 +1092,13 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
         }
         return results;
       });
+      const previewAsset = yield* Effect.gen(function* () {
+        if (input.preview === undefined || input.preview.length === 0) return undefined;
+        if (!input.preview.some((file) => file.path === "index.html")) return undefined;
+        const packed = yield* packBundle(input.preview, previewFormat).pipe(Effect.option);
+        if (Option.isNone(packed) || packed.value.bytes.length > maxPreviewBytes) return undefined;
+        return packed.value;
+      });
       const identity = yield* writeWhileOwnerExists(
         input.owner,
         Effect.gen(function* () {
@@ -1140,6 +1173,16 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
                   owner: input.owner,
                 });
               }
+              if (previewAsset !== undefined) {
+                yield* repository.putBlob({
+                  did: identity.did,
+                  cid: previewAsset.cid.toString(),
+                  bytes: previewAsset.bytes,
+                  mimeType: previewMimeType,
+                  visibility: input.visibility,
+                  owner: input.owner,
+                });
+              }
               for (const shot of screenshotAssets) {
                 yield* repository.putBlob({
                   did: identity.did,
@@ -1208,6 +1251,16 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
                             ? {}
                             : { aspectRatio: shot.aspectRatio }),
                         })),
+                      }),
+                  ...(previewAsset === undefined
+                    ? {}
+                    : {
+                        preview: {
+                          $type: "blob",
+                          ref: { $link: previewAsset.cid.toString() },
+                          mimeType: previewMimeType,
+                          size: previewAsset.bytes.length,
+                        },
                       }),
                   integrity: bundle.integrity,
                   ...(input.commit === undefined ? {} : { source: { commit: input.commit } }),
@@ -1497,6 +1550,10 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
             ];
           },
         );
+        const previewCid =
+          latest.record.preview === undefined
+            ? undefined
+            : Cid.parse(latest.record.preview.ref.$link);
         const title = latest.record.manifest.executor?.title;
         items.push({
           name: fullName,
@@ -1512,6 +1569,9 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
           ...(icon === undefined ? {} : { icon }),
           ...(readme === undefined ? {} : { readme }),
           ...(screenshots.length === 0 ? {} : { screenshots }),
+          ...(previewCid === undefined || previewCid.codec !== "raw"
+            ? {}
+            : { previewUrl: previewPageUrl(origin, row.did, previewCid.toString()) }),
         });
       }
       return items.sort((left, right) =>
@@ -1528,6 +1588,47 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
       const stored = yield* repository.getBlob(did, parsed.toString());
       if (stored === null || !ensureVisible(viewer)(stored)) return yield* fail("not-found");
       return { bytes: stored.bytes, mimeType: stored.mimeType ?? null };
+    });
+
+  const previewFile = (did: Did, cid: string, path: string) =>
+    Effect.gen(function* () {
+      const parsed = Cid.parse(cid);
+      if (parsed === undefined || parsed.codec !== "raw" || !isLocalDid(did))
+        return yield* fail("not-found");
+      const live = yield* livePublisher(did);
+      if (live === null) return yield* fail("not-found");
+      const repo = localRepo(live.identity, null);
+      const versions = yield* repo.list(collections.version, "");
+      const showing = versions.flatMap((row) => {
+        const record = Schema.decodeUnknownOption(VersionRecord)(row.value);
+        return Option.isSome(record) &&
+          row.visibility === "public" &&
+          record.value.preview?.ref.$link === parsed.toString()
+          ? [row]
+          : [];
+      });
+      if (showing.length === 0) return yield* fail("not-found");
+      const labels = yield* repo.list(collections.label, "");
+      const decodedLabels = labels.flatMap((row) =>
+        Option.match(Schema.decodeUnknownOption(LabelRecord)(row.value), {
+          onNone: () => [],
+          onSome: (record) => [{ rkey: rkeyOf(row.uri), issuer: did, record }],
+        }),
+      );
+      const withdrawn = showing.every((row) =>
+        effectiveLabels(decodedLabels, row.cid).some((active) => active.val === "yanked"),
+      );
+      if (withdrawn) return yield* fail("not-found");
+      const bytes = yield* repo.blob(parsed);
+      if (bytes === null) return yield* fail("not-found");
+      const actual = yield* cidFor("raw", bytes);
+      if (!actual.equals(parsed)) return yield* fail("integrity-mismatch");
+      const files = yield* unpackBundle(bytes, previewFormat).pipe(
+        Effect.mapError(() => new PackageRegistryError({ reason: "invalid-response" })),
+      );
+      const file = files.find((entry) => entry.path === path);
+      if (file === undefined) return yield* fail("not-found");
+      return file.bytes;
     });
 
   const bundle = (did: Did, cid: string, viewer: OwnerId | null) =>
@@ -1584,6 +1685,7 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
     explore,
     owned,
     bundle,
+    previewFile,
     resolveHandle,
     publisherIdentity,
     claimHandle,

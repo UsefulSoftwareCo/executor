@@ -183,6 +183,7 @@ export const endpointIds = [
   "http cloud GET /api/registry/file",
   "http cloud GET /api/registry/icon",
   "http cloud GET /api/registry/package",
+  "http cloud GET /api/registry/preview/*",
   "http cloud GET /api/registry/resolve",
   "http cloud GET /api/registry/source",
   "http cloud GET /api/user/removal",

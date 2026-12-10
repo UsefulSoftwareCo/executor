@@ -4615,6 +4615,9 @@
 @executor-js/sdk  ListWorkflowRuns  value{1}.key: optional<NonEmptyString>
 @executor-js/sdk  ListWorkflowRuns  value{1}.limit: optional<NumberFromString>
 @executor-js/sdk  ListWorkflowRuns  value{1}.workflow: optional<NonEmptyString>
+@executor-js/sdk  ListingPreviewFile  interface
+@executor-js/sdk  ListingPreviewFile.bytes: Uint8Array<ArrayBufferLike>
+@executor-js/sdk  ListingPreviewFile.path: string
 @executor-js/sdk  MainSelectResult  declared in packages/fumadb-effect/src/contracts/query.ts, not exported
 @executor-js/sdk  MainSelectResult  type: MainSelectResult<S, T>
 @executor-js/sdk  MainSelectResult type parameters: <S extends SelectClause<T>, T extends AnyTable>
@@ -5668,6 +5671,11 @@
 @executor-js/sdk  PublicListingIcons.resolveForApp{1}.commit: string
 @executor-js/sdk  PublicListingIcons.resolveForApp{1}.files: SourceFiles
 @executor-js/sdk  PublicListingIcons.resolveForApp{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  PublicListingIcons.resolvePreview?: (input: {1}) => Effect<ReadonlyArray<ListingPreviewFile> | undefined, RegistryError, never> | undefined
+@executor-js/sdk  PublicListingIcons.resolvePreview?{1}.app: string & Brand<"app">
+@executor-js/sdk  PublicListingIcons.resolvePreview?{1}.commit: string
+@executor-js/sdk  PublicListingIcons.resolvePreview?{1}.files: SourceFiles
+@executor-js/sdk  PublicListingIcons.resolvePreview?{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  PublicListingIconsHost  const
 @executor-js/sdk  PublicListingIconsHost  value: typeof PublicListingIconsHost
 @executor-js/sdk  Publication  const, type
