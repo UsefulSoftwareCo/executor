@@ -24,6 +24,7 @@ import {
   makeWarmCardTracker,
   planListingPage,
   readListing,
+  serializeListingBootstrap,
   type RegistryReader,
 } from "../src/implementation/public-listing.ts";
 import declarations from "./public-listing.verifies.ts";
@@ -188,7 +189,11 @@ tests(declarations, {
         );
         expect(headSeen).toEqual([communityName]);
         if (pageVariant === "canonical") {
-          expect(headPlan).toEqual({ kind: "rewrite-meta", meta: expectedMeta });
+          expect(headPlan).toEqual({
+            kind: "rewrite-meta",
+            meta: expectedMeta,
+            publication: communityPub,
+          });
         } else {
           expect(headPlan).toEqual({
             kind: "redirect",
@@ -219,11 +224,21 @@ tests(declarations, {
         const firstWarm = { key: `${communityName}@${commit}`, token: 1, url: expectedCardUrl };
         const secondWarm = { key: `${communityName}@${commit}`, token: 2, url: expectedCardUrl };
         if (pageVariant === "canonical") {
-          expect(firstGet).toEqual({ kind: "rewrite-meta", meta: expectedMeta, warm: firstWarm });
-          expect(secondGet).toEqual({ kind: "rewrite-meta", meta: expectedMeta });
+          expect(firstGet).toEqual({
+            kind: "rewrite-meta",
+            meta: expectedMeta,
+            publication: communityPub,
+            warm: firstWarm,
+          });
+          expect(secondGet).toEqual({
+            kind: "rewrite-meta",
+            meta: expectedMeta,
+            publication: communityPub,
+          });
           expect(expiredGet).toEqual({
             kind: "rewrite-meta",
             meta: expectedMeta,
+            publication: communityPub,
             warm: secondWarm,
           });
         } else {
@@ -361,6 +376,7 @@ tests(declarations, {
 
         const cardFetches: Array<string> = [];
         const docFetches: Array<number> = [];
+        const rewrittenPublications: Array<Publication> = [];
         const dispatch = (method: string, pathWithQuery: string, docStatus = 200) => {
           const url = new URL(pathWithQuery, siteOrigin);
           const apiReader = readerFor([communityPub]);
@@ -386,7 +402,10 @@ tests(declarations, {
                     contentType: "text/html",
                   });
                 }),
-              rewriteMeta: (response) => response,
+              rewriteMeta: (response, _meta, publication) => {
+                rewrittenPublications.push(publication);
+                return response;
+              },
               rewriteUrl: (response) => response,
               waitUntil: (effect) => effect,
               warmTracker: makeWarmCardTracker(),
@@ -436,6 +455,23 @@ tests(declarations, {
           expect(legacyCardOutcome.response.headers["content-type"]).toBe("image/png");
         }
         expect(cardFetches).toContain(legacyCardUrl);
+
+        rewrittenPublications.length = 0;
+        const canonicalPageOutcome = yield* dispatch(
+          "GET",
+          `/explore/${org}.${publishingDomain}/${label}`,
+        );
+        expect(canonicalPageOutcome.kind).toBe("response");
+        expect(rewrittenPublications).toEqual([communityPub]);
+
+        const trickyPub: Publication = {
+          ...communityPub,
+          title: `App </script>&\u2028\u2029`,
+          description: `<!-- unsafe --> <img src=x> & \u2028`,
+        };
+        const serialized = serializeListingBootstrap(trickyPub);
+        expect(serialized).not.toMatch(/[<>&\u2028\u2029]/u);
+        expect(JSON.parse(serialized)).toEqual(trickyPub);
 
         docFetches.length = 0;
         const missingAssetOutcome = yield* dispatch(

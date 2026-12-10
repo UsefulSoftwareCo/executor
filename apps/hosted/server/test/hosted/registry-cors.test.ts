@@ -62,18 +62,62 @@ tests(declarations, {
           HttpClientRequest.setUrlParams({ name, commit, path: "index.ts" }),
         ),
       ];
+      const etags = new Map<string, string>();
       for (const read of reads) {
         const answer = yield* page.execute(read);
         expect([read.url, answer.status]).toEqual([read.url, 200]);
         expect(allowsWebsite(answer.headers)).toBe(true);
+        expect(answer.headers["cache-control"]).toBe("public, max-age=0, must-revalidate");
+        expect((answer.headers.vary ?? "").toLowerCase()).toContain("executor-wire-revision");
+        if (
+          read.url.startsWith("/api/registry/source") ||
+          read.url.startsWith("/api/registry/file")
+        ) {
+          const etag = answer.headers.etag;
+          expect(etag).toBeDefined();
+          if (etag !== undefined) etags.set(read.url, etag);
+        }
       }
+      const sourceEtag = etags.get("/api/registry/source");
+      expect(sourceEtag).toBeDefined();
+      const revalidated = yield* page.execute(
+        HttpClientRequest.get("/api/registry/source").pipe(
+          HttpClientRequest.setUrlParams({ name, commit }),
+          HttpClientRequest.setHeaders({ "if-none-match": sourceEtag! }),
+        ),
+      );
+      expect(revalidated.status).toBe(304);
+      expect(allowsWebsite(revalidated.headers)).toBe(true);
+      const missingIcon = yield* page.execute(
+        HttpClientRequest.get("/api/registry/icon").pipe(
+          HttpClientRequest.setUrlParams({ name, commit }),
+        ),
+      );
+      expect(missingIcon.status).toBe(400);
+      expect(allowsWebsite(missingIcon.headers)).toBe(true);
+      expect(missingIcon.headers["cache-control"]).toBeUndefined();
       const preflight = yield* page.execute(
         HttpClientRequest.make("OPTIONS")("/api/registry/source").pipe(
-          HttpClientRequest.setHeaders({ "access-control-request-method": "GET" }),
+          HttpClientRequest.setHeaders({
+            "access-control-request-method": "GET",
+            "access-control-request-headers": "executor-wire-revision",
+          }),
         ),
       );
       expect(preflight.status).toBeLessThan(300);
       expect(allowsWebsite(preflight.headers)).toBe(true);
       expect(preflight.headers["access-control-allow-methods"] ?? "").toContain("GET");
+      expect((preflight.headers["access-control-allow-headers"] ?? "").toLowerCase()).toContain(
+        "executor-wire-revision",
+      );
+      expect(preflight.headers["access-control-max-age"]).toBe("86400");
+      yield* api.appManagement.unpublish({ params: { organization }, payload: { package: name } });
+      const withdrawn = yield* page.execute(
+        HttpClientRequest.get("/api/registry/source").pipe(
+          HttpClientRequest.setUrlParams({ name, commit }),
+          HttpClientRequest.setHeaders({ "if-none-match": sourceEtag! }),
+        ),
+      );
+      expect(withdrawn.status).toBe(400);
     }),
 });

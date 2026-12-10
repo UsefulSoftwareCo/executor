@@ -1,12 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import { RegistryProvider, useAtomValue } from "@effect/atom-react";
-import { Cause, Option } from "effect";
+import { Cause, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import {
   type PackageName,
+  Publication,
   registryListingLookupNames,
   registryPublicationPath,
-  type Publication,
   type PublicationSnapshot,
   type RegistryError,
 } from "@executor-js/sdk/core";
@@ -122,16 +122,45 @@ const publishedDate = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
-function usePageTitle(title: string) {
+const explorePageSize = 33;
+
+function readBootstrappedPublication(
+  candidates: ReadonlyArray<PackageName>,
+): Publication | undefined {
+  if (typeof document === "undefined") return undefined;
+  const script = document.getElementById("__executor_listing__");
+  if (script === null || script.textContent === null || script.textContent === "") return undefined;
+  try {
+    const parsed: unknown = JSON.parse(script.textContent);
+    const decoded = Schema.decodeUnknownOption(Publication)(parsed);
+    if (Option.isSome(decoded) && candidates.includes(decoded.value.name)) return decoded.value;
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+function isPlainLeftClick(event: MouseEvent<HTMLAnchorElement>) {
+  return (
+    !event.defaultPrevented &&
+    event.button === 0 &&
+    !event.metaKey &&
+    !event.ctrlKey &&
+    !event.shiftKey &&
+    !event.altKey
+  );
+}
+
+function usePageTitle(title: string, pathname?: string) {
   useEffect(() => {
     document.title = `${title} — Executor`;
     const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (canonical !== null) {
       const url = new URL(canonical.href);
-      url.pathname = window.location.pathname;
+      url.pathname = pathname ?? window.location.pathname;
       canonical.href = url.href;
     }
-  }, [title]);
+  }, [title, pathname]);
 }
 
 function RegistryQuery<A>({
@@ -175,17 +204,98 @@ function ReadFailure({ cause }: { readonly cause: Cause.Cause<RegistryError> }) 
 }
 
 export default function AppsDirectory() {
-  const location = publicAppsLocation(window.location.pathname);
+  const [pathname, setPathname] = useState(() => window.location.pathname);
+  const [search, setSearch] = useState("");
+  const [visibleCount, setVisibleCount] = useState(explorePageSize);
+  const [visited, setVisited] = useState<Readonly<Record<string, Publication>>>({});
+
+  useEffect(() => {
+    const onPopState = () => {
+      setPathname(window.location.pathname);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  const handleSearch = useCallback((value: string) => {
+    setSearch(value);
+    setVisibleCount(explorePageSize);
+  }, []);
+
+  const handleLoadMore = useCallback(() => {
+    setVisibleCount((count) => count + explorePageSize);
+  }, []);
+
+  const remember = useCallback((publication: Publication) => {
+    setVisited((current) => {
+      const prev = current[publication.name];
+      if (
+        prev !== undefined &&
+        prev.commit === publication.commit &&
+        prev.title === publication.title &&
+        prev.description === publication.description &&
+        prev.publishedAt === publication.publishedAt
+      )
+        return current;
+      return { ...current, [publication.name]: publication };
+    });
+  }, []);
+
+  const forget = useCallback((candidates: ReadonlyArray<PackageName>) => {
+    setVisited((current) => {
+      if (!candidates.some((candidate) => candidate in current)) return current;
+      const next = { ...current };
+      for (const candidate of candidates) delete next[candidate];
+      return next;
+    });
+  }, []);
+
+  const navigate = useCallback((href: string, publication?: Publication) => {
+    if (publication !== undefined) {
+      setVisited((current) =>
+        current[publication.name] === publication
+          ? current
+          : { ...current, [publication.name]: publication },
+      );
+    }
+    if (window.location.pathname !== href) window.history.pushState(null, "", href);
+    setPathname(href);
+    window.scrollTo({ top: 0, behavior: "instant" });
+  }, []);
+
+  const location = publicAppsLocation(pathname);
   return (
     <RegistryProvider>
       {location.kind === "directory" ? (
-        <Directory />
+        <Directory
+          search={search}
+          visibleCount={visibleCount}
+          onSearch={handleSearch}
+          onLoadMore={handleLoadMore}
+          onNavigate={navigate}
+        />
       ) : location.kind === "app" ? (
-        <AppPage name={location.name} />
+        <AppPage
+          key={location.name}
+          name={location.name}
+          pathname={pathname}
+          visited={visited}
+          onRemember={remember}
+          onForget={forget}
+          onNavigate={navigate}
+        />
       ) : (
         <>
           <h1 className="text-2xl font-semibold">App not found</h1>
-          <a href="/explore" className="mt-4 inline-block underline underline-offset-4">
+          <a
+            href="/explore"
+            onClick={(event) => {
+              if (!isPlainLeftClick(event)) return;
+              event.preventDefault();
+              navigate("/explore");
+            }}
+            className="mt-4 inline-block underline underline-offset-4"
+          >
             Browse Explore
           </a>
         </>
@@ -275,17 +385,19 @@ function DirectoryCardsLoading() {
     <div role="status" aria-label="Loading apps">
       <span className="sr-only">Loading apps…</span>
       <div aria-hidden className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: 6 }, (_, index) => (
+        {Array.from({ length: explorePageSize }, (_, index) => (
           <div key={index}>
             <div className="flex aspect-[16/10] items-center justify-center rounded-xl border border-rule bg-surface-2">
               <Placeholder className="size-14 rounded-2xl" />
             </div>
-            <div className="mt-2.5 space-y-1.5 px-0.5">
-              <div className="flex items-center justify-between gap-2">
+            <div className="mt-2.5 px-0.5">
+              <div className="flex h-5 items-center justify-between gap-2">
                 <Placeholder className="h-3.5 w-28" />
                 <Placeholder className="h-3 w-20" />
               </div>
-              <Placeholder className="h-3 w-4/5" />
+              <div className="mt-0.5 flex h-5 items-center">
+                <Placeholder className="h-3 w-4/5" />
+              </div>
             </div>
           </div>
         ))}
@@ -395,12 +507,19 @@ function ColorWashSurface({
   );
 }
 
-function ExploreCard({ publication }: { readonly publication: Publication }) {
+function ExploreCard({
+  publication,
+  onNavigate,
+}: {
+  readonly publication: Publication;
+  readonly onNavigate: (href: string, publication?: Publication) => void;
+}) {
   const cardRef = useRef<HTMLAnchorElement>(null);
   const [visible, setVisible] = useState(() => typeof IntersectionObserver === "undefined");
   const [tint, setTint] = useState<string | null>(null);
   const title = formatPublicationTitle(publication);
   const { publisher } = packageParts(publication.name);
+  const href = registryPublicationPath(publication.name);
 
   useEffect(() => {
     const node = cardRef.current;
@@ -421,8 +540,13 @@ function ExploreCard({ publication }: { readonly publication: Publication }) {
   return (
     <a
       ref={cardRef}
-      href={registryPublicationPath(publication.name)}
+      href={href}
       title={publication.name}
+      onClick={(event) => {
+        if (!isPlainLeftClick(event)) return;
+        event.preventDefault();
+        onNavigate(href, publication);
+      }}
       className="group block focus-visible:outline-ink"
     >
       <ColorWashSurface
@@ -444,32 +568,82 @@ function ExploreCard({ publication }: { readonly publication: Publication }) {
         </div>
       </ColorWashSurface>
       <div className="mt-2.5 px-0.5">
-        <div className="flex items-baseline justify-between gap-2">
-          <h2 className="truncate text-[14px] font-medium text-ink">{title}</h2>
-          <span className="shrink-0 truncate text-[13px] text-ink-3">@{publisher}</span>
+        <div className="flex h-5 items-baseline justify-between gap-2">
+          <h2 className="truncate text-[14px] font-medium leading-5 text-ink">{title}</h2>
+          <span className="shrink-0 truncate text-[13px] leading-5 text-ink-3">@{publisher}</span>
         </div>
-        {publication.description && (
-          <p className="mt-0.5 truncate text-[13px] leading-5 text-ink-2">
-            {publication.description}
-          </p>
-        )}
+        <p className="mt-0.5 h-5 truncate text-[13px] leading-5 text-ink-2">
+          {publication.description || "\u00a0"}
+        </p>
       </div>
     </a>
   );
 }
 
-function Directory() {
-  usePageTitle("Explore");
-  const result = useAtomValue(publicApps);
-  const [search, setSearch] = useState("");
-  const [showAll, setShowAll] = useState(false);
+function InfiniteScrollSentinel({
+  loadedCount,
+  remaining,
+  onLoadMore,
+}: {
+  readonly loadedCount: number;
+  readonly remaining: number;
+  readonly onLoadMore: () => void;
+}) {
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const supportsObserver = typeof IntersectionObserver !== "undefined";
+
+  useEffect(() => {
+    const node = sentinelRef.current;
+    if (node === null || !supportsObserver) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) onLoadMore();
+      },
+      { rootMargin: "400px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [loadedCount, onLoadMore, supportsObserver]);
+
   return (
-    <DirectoryFrame search={search} onSearch={setSearch}>
+    <div ref={sentinelRef} className="mt-6 flex min-h-8 items-center justify-center">
+      {!supportsObserver && (
+        <button
+          type="button"
+          onClick={onLoadMore}
+          className="rounded-lg border border-rule px-4 py-2 text-sm text-ink-2 transition-colors hover:border-rule-strong hover:text-ink"
+        >
+          Show {Math.min(explorePageSize, remaining)} more
+        </button>
+      )}
+    </div>
+  );
+}
+
+function Directory({
+  search,
+  visibleCount,
+  onSearch,
+  onLoadMore,
+  onNavigate,
+}: {
+  readonly search: string;
+  readonly visibleCount: number;
+  readonly onSearch: (value: string) => void;
+  readonly onLoadMore: () => void;
+  readonly onNavigate: (href: string, publication?: Publication) => void;
+}) {
+  usePageTitle("Explore", "/explore");
+  const result = useAtomValue(publicApps);
+  return (
+    <DirectoryFrame search={search} onSearch={onSearch}>
       <RegistryQuery result={result} pending={<DirectoryCardsLoading />}>
         {(publications) => {
           const { featured, rest } = rankExplorePublications(publications, search);
-          const visible = showAll ? [...featured, ...rest] : featured;
-          return visible.length === 0 && rest.length === 0 ? (
+          const ordered = [...featured, ...rest];
+          const visible = ordered.slice(0, visibleCount);
+          const remaining = ordered.length - visible.length;
+          return ordered.length === 0 ? (
             <p className="flex min-h-40 items-center justify-center rounded-xl border border-rule p-8 text-center text-sm text-ink-2">
               {publications.length === 0
                 ? "No apps have been published yet."
@@ -479,19 +653,19 @@ function Directory() {
             <>
               <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
                 {visible.map((publication) => (
-                  <ExploreCard key={publication.name} publication={publication} />
+                  <ExploreCard
+                    key={publication.name}
+                    publication={publication}
+                    onNavigate={onNavigate}
+                  />
                 ))}
               </div>
-              {!showAll && rest.length > 0 && (
-                <div className="mt-8 flex justify-center">
-                  <button
-                    type="button"
-                    onClick={() => setShowAll(true)}
-                    className="rounded-lg border border-rule px-4 py-2 text-sm text-ink-2 transition-colors hover:border-rule-strong hover:text-ink"
-                  >
-                    Show {rest.length} more
-                  </button>
-                </div>
+              {remaining > 0 && (
+                <InfiniteScrollSentinel
+                  loadedCount={visible.length}
+                  remaining={remaining}
+                  onLoadMore={onLoadMore}
+                />
               )}
             </>
           );
@@ -501,37 +675,81 @@ function Directory() {
   );
 }
 
-function AppPage({ name }: { readonly name: PackageName }) {
+function AppPage({
+  name,
+  pathname,
+  visited,
+  onRemember,
+  onForget,
+  onNavigate,
+}: {
+  readonly name: PackageName;
+  readonly pathname: string;
+  readonly visited: Readonly<Record<string, Publication>>;
+  readonly onRemember: (publication: Publication) => void;
+  readonly onForget: (candidates: ReadonlyArray<PackageName>) => void;
+  readonly onNavigate: (href: string, publication?: Publication) => void;
+}) {
   const candidates = registryListingLookupNames(name);
   const displayName = candidates[0] ?? name;
-  usePageTitle(displayName);
+  const seed =
+    candidates.map((candidate) => visited[candidate]).find((item) => item !== undefined) ??
+    readBootstrappedPublication(candidates);
   const result = useAtomValue(publicApp(name));
+  const data = AsyncResult.value(result);
+  const live = Option.isSome(data)
+    ? data.value.find((item) => candidates.includes(item.name))
+    : undefined;
+
+  usePageTitle(
+    live !== undefined
+      ? formatPublicationTitle(live)
+      : seed !== undefined
+        ? formatPublicationTitle(seed)
+        : displayName,
+    pathname,
+  );
+
+  useEffect(() => {
+    if (Option.isNone(data)) return;
+    if (live !== undefined) onRemember(live);
+    else onForget(registryListingLookupNames(name));
+  }, [data, live, name, onForget, onRemember]);
+
+  const publication = Option.isSome(data) ? live : seed;
   return (
     <>
-      <BackToExplore />
-      <RegistryQuery result={result} pending={<PublicationLoading name={displayName} />}>
-        {(publications) => {
-          const publication = publications.find((item) => candidates.includes(item.name));
-          return publication === undefined ? (
-            <>
-              <h1 className="text-2xl font-semibold">This app is not published</h1>
-              <p className="mt-3 text-sm leading-6 text-ink-2">
-                The listing may have been removed. Existing copies are unchanged.
-              </p>
-            </>
-          ) : (
-            <AppPublication publication={publication} />
-          );
-        }}
-      </RegistryQuery>
+      <BackToExplore onNavigate={onNavigate} />
+      {AsyncResult.isFailure(result) && <ReadFailure cause={result.cause} />}
+      {publication !== undefined ? (
+        <AppPublication publication={publication} pathname={pathname} />
+      ) : Option.isSome(data) ? (
+        <>
+          <h1 className="text-2xl font-semibold">This app is not published</h1>
+          <p className="mt-3 text-sm leading-6 text-ink-2">
+            The listing may have been removed. Existing copies are unchanged.
+          </p>
+        </>
+      ) : (
+        !AsyncResult.isFailure(result) && <PublicationLoading name={displayName} />
+      )}
     </>
   );
 }
 
-function BackToExplore() {
+function BackToExplore({
+  onNavigate,
+}: {
+  readonly onNavigate?: (href: string, publication?: Publication) => void;
+}) {
   return (
     <a
       href="/explore"
+      onClick={(event) => {
+        if (onNavigate === undefined || !isPlainLeftClick(event)) return;
+        event.preventDefault();
+        onNavigate("/explore");
+      }}
       className="mb-7 inline-flex min-h-9 items-center text-sm text-ink-2 hover:text-ink"
     >
       ← Explore
@@ -612,7 +830,13 @@ function PublicationHeading({ name, title }: { readonly name: string; readonly t
   );
 }
 
-function AppPublication({ publication }: { readonly publication: typeof Publication.Type }) {
+function AppPublication({
+  publication,
+  pathname,
+}: {
+  readonly publication: typeof Publication.Type;
+  readonly pathname: string;
+}) {
   const source = useAtomValue(publicAppFiles(publication.name, publication.commit));
   const title = formatPublicationTitle(publication);
   const { community } = packageParts(publication.name);
@@ -620,7 +844,7 @@ function AppPublication({ publication }: { readonly publication: typeof Publicat
   const [promptLabel, setPromptLabel] = useState("Install with your agent");
   const resetTimer = useRef<number | null>(null);
 
-  usePageTitle(title);
+  usePageTitle(title, pathname);
 
   useEffect(
     () => () => {

@@ -199,6 +199,14 @@ export interface WarmCardTask {
   readonly url: string;
 }
 
+export const serializeListingBootstrap = (publication: Publication) =>
+  JSON.stringify(publication)
+    .replaceAll("<", "\\u003c")
+    .replaceAll(">", "\\u003e")
+    .replaceAll("&", "\\u0026")
+    .replaceAll("\u2028", "\\u2028")
+    .replaceAll("\u2029", "\\u2029");
+
 export const listingRedirectResponse = (location: string) =>
   HttpServerResponse.empty({
     status: 308,
@@ -213,6 +221,7 @@ export type ListingPagePlan =
   | {
       readonly kind: "rewrite-meta";
       readonly meta: ReturnType<typeof listingPageMeta>;
+      readonly publication: Publication;
       readonly warm?: WarmCardTask;
     }
   | { readonly kind: "rewrite-url"; readonly canonical: string };
@@ -255,6 +264,7 @@ export const planListingPage = (
       return {
         kind: "rewrite-meta",
         meta: listingPageMeta(publication, input.url),
+        publication,
         ...(warm === undefined ? {} : { warm }),
       };
     }),
@@ -277,6 +287,7 @@ export const dispatchMarketingListing = <RC, RO, RF, RW>(
     readonly rewriteMeta: (
       response: Response,
       meta: ReturnType<typeof listingPageMeta>,
+      publication: Publication,
     ) => Response;
     readonly rewriteUrl: (response: Response, canonical: string) => Response;
     readonly waitUntil: (effect: Effect.Effect<void>) => Effect.Effect<void, never, RW>;
@@ -343,7 +354,7 @@ export const dispatchMarketingListing = <RC, RO, RF, RW>(
           kind: "response",
           response: HttpServerResponse.fromWeb(
             plan.kind === "rewrite-meta"
-              ? deps.rewriteMeta(HttpServerResponse.toWeb(page), plan.meta)
+              ? deps.rewriteMeta(HttpServerResponse.toWeb(page), plan.meta, plan.publication)
               : deps.rewriteUrl(HttpServerResponse.toWeb(page), plan.canonical),
           ),
         } as const;

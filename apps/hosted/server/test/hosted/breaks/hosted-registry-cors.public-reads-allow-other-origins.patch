@@ -1,13 +1,20 @@
 diff --git a/packages/app-management/src/http.ts b/packages/app-management/src/http.ts
-index 4d6b0ddb1e..dbc6763378 100644
 --- a/packages/app-management/src/http.ts
 +++ b/packages/app-management/src/http.ts
-@@ -430,7 +430,7 @@ export const registryRoutes = (() => {
+@@ -634,9 +634,13 @@
        ),
      ),
    );
--  const anyOrigin = HttpRouter.middleware(HttpMiddleware.cors({ allowedMethods: ["GET"] })).layer;
-+  const anyOrigin = HttpRouter.middleware(HttpMiddleware.cors({ allowedOrigins: ["https://app.executor.sh"], allowedMethods: ["GET"] })).layer;
-   return Layer.mergeAll(
-     HttpApiBuilder.layer(api).pipe(
-       Layer.provide(
+-  const anyOrigin = HttpRouter.middleware(
+-    HttpMiddleware.cors({ allowedMethods: ["GET"], maxAge: 86400 }),
+-  ).layer;
++  const anyOrigin = HttpRouter.middleware(
++    HttpMiddleware.cors({
++      allowedOrigins: ["https://app.executor.sh"],
++      allowedMethods: ["GET"],
++      maxAge: 86400,
++    }),
++  ).layer;
+   const cacheControl = HttpRouter.middleware((httpApp) =>
+     Effect.gen(function* () {
+       const request = yield* HttpServerRequest.HttpServerRequest;
