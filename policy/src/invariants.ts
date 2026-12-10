@@ -1035,6 +1035,20 @@ export const invariants = {
       "fumadb-effect/sql",
     ],
   },
+  "storage-drops-legacy-tables-and-keeps-retired-columns": {
+    file: "packages/sdk/test/storage-versions.test.ts",
+    rule: "Storage migrated to the latest version, whether created fresh or upgraded through the real history from any shipped version, has no executor_installations, executor_profile_app_copies or executor_oauth_clients table and none of the installation, tool search profile or stored OAuth client provider indexes; an upgraded database still has the nine retired installation, profile and provider columns, a fresh one has none, and the current storage reads and writes stored OAuth clients and selects the affected tables on both.",
+    whyNoSurface:
+      "No code reads the dropped tables or indexes, and the retired columns are nullable and written by nothing, so a database that kept or lost them behaves the same on every surface; only the database's own catalog shows them, and keeping the columns matters only to servers still running the previous release during a rollout.",
+    imports: [
+      "../src/contracts/oauth.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/storage-migrations.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+      "fumadb-effect/sql",
+    ],
+  },
   "destination-never-a-private-address": {
     file: "packages/utils/test/url-policy.test.ts",
     rule: "The destination check admits no spelling of a private, loopback, link-local, shared, benchmarking, multicast or reserved address (dotted, integer, hex, octal, short, IPv4-mapped, IPv4-compatible, NAT64, 6to4 or native IPv6) when loopback is disallowed, and nothing but loopback when only loopback is allowed.",

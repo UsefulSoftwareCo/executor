@@ -3720,11 +3720,11 @@
 @executor-js/sdk  ExecutorDatabase.checkMigration: Effect<undefined, StorageMigrationFailed, never>
 @executor-js/sdk  ExecutorDatabase.migrate: Effect<void, StorageMigrationFailed, never>
 @executor-js/sdk  ExecutorDatabase.migrateTables: Effect<void, StorageMigrationFailed, never>
-@executor-js/sdk  ExecutorDatabase.orm: (_version: "4.0.18") => Orm<Schema<"4.0.18", CreateSchemaTables<typeof version4018Tables, {1}>>, never>
-@executor-js/sdk  ExecutorDatabase.orm{1}.accounts: (__0: RelationBuilder<typeof version4018Tables, "accounts">) => {1}
-@executor-js/sdk  ExecutorDatabase.orm{1}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4018Tables, "providers">
-@executor-js/sdk  ExecutorDatabase.orm{1}.apps: (__0: RelationBuilder<typeof version4018Tables, "apps">) => {1}
-@executor-js/sdk  ExecutorDatabase.orm{1}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4018Tables, "deployments">
+@executor-js/sdk  ExecutorDatabase.orm: (_version: "4.0.19") => Orm<Schema<"4.0.19", CreateSchemaTables<typeof version4019Tables, {1}>>, never>
+@executor-js/sdk  ExecutorDatabase.orm{1}.accounts: (__0: RelationBuilder<typeof version4019Tables, "accounts">) => {1}
+@executor-js/sdk  ExecutorDatabase.orm{1}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4019Tables, "providers">
+@executor-js/sdk  ExecutorDatabase.orm{1}.apps: (__0: RelationBuilder<typeof version4019Tables, "apps">) => {1}
+@executor-js/sdk  ExecutorDatabase.orm{1}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4019Tables, "deployments">
 @executor-js/sdk  ExecutorDatabase.reactivity: ReactiveStore
 @executor-js/sdk  ExecutorDatabase.toolSearch.dropListings: (listings: ReadonlyArray<string & Brand<"ToolSearchListing">>) => Effect<void, {1} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}._tag: "StorageError"
@@ -9104,7 +9104,7 @@
 @executor-js/sdk  splitSource{1}.code: Array<SourceTextFile>
 @executor-js/sdk  splitSource{1}.public: Array<SourceFile>
 @executor-js/sdk  storageSchemas  declared in packages/sdk/src/implementation/storage-migrations.ts, not exported
-@executor-js/sdk  storageSchemas  value: readonly [Schema<"4.0.0", CreateSchemaTables<typeof version4Tables, {1}>>, Schema<"4.0.1", CreateSchemaTables<typeof version4Tables, {2}>>, Schema<"4.0.2", CreateSchemaTables<typeof version402Tables, {3}>>, Schema<"4.0.3", CreateSchemaTables<typeof version403Tables, {4}>>, Schema<"4.0.4", CreateSchemaTables<typeof version404Tables, {5}>>, Schema<"4.0.5", CreateSchemaTables<typeof version405Tables, {6}>>, Schema<"4.0.6", CreateSchemaTables<typeof version406Tables, {7}>>, Schema<"4.0.7", CreateSchemaTables<typeof version407Tables, {8}>>, typeof version408Schema, typeof version409Schema, typeof version4010Schema, Schema<"4.0.11", CreateSchemaTables<CreateSchemaTables<typeof version4010Tables, {9}>, RelationsMap<CreateSchemaTables<typeof version4010Tables, {10}>>>>, typeof version4012Schema, Schema<"4.0.13", CreateSchemaTables<typeof version4013Tables, {11}>>, Schema<"4.0.14", CreateSchemaTables<typeof version4014Tables, {12}>>, typeof version4015Schema, Schema<"4.0.16", CreateSchemaTables<CreateSchemaTables<typeof version4015Tables, {13}>, RelationsMap<CreateSchemaTables<typeof version4015Tables, {14}>>>>, Schema<"4.0.17", CreateSchemaTables<typeof version4017Tables, {15}>>, Schema<"4.0.18", CreateSchemaTables<typeof version4018Tables, {16}>>]
+@executor-js/sdk  storageSchemas  value: readonly [Schema<"4.0.0", CreateSchemaTables<typeof version4Tables, {1}>>, Schema<"4.0.1", CreateSchemaTables<typeof version4Tables, {2}>>, Schema<"4.0.2", CreateSchemaTables<typeof version402Tables, {3}>>, Schema<"4.0.3", CreateSchemaTables<typeof version403Tables, {4}>>, Schema<"4.0.4", CreateSchemaTables<typeof version404Tables, {5}>>, Schema<"4.0.5", CreateSchemaTables<typeof version405Tables, {6}>>, Schema<"4.0.6", CreateSchemaTables<typeof version406Tables, {7}>>, Schema<"4.0.7", CreateSchemaTables<typeof version407Tables, {8}>>, typeof version408Schema, typeof version409Schema, typeof version4010Schema, Schema<"4.0.11", CreateSchemaTables<CreateSchemaTables<typeof version4010Tables, {9}>, RelationsMap<CreateSchemaTables<typeof version4010Tables, {10}>>>>, typeof version4012Schema, Schema<"4.0.13", CreateSchemaTables<typeof version4013Tables, {11}>>, Schema<"4.0.14", CreateSchemaTables<typeof version4014Tables, {12}>>, typeof version4015Schema, Schema<"4.0.16", CreateSchemaTables<CreateSchemaTables<typeof version4015Tables, {13}>, RelationsMap<CreateSchemaTables<typeof version4015Tables, {14}>>>>, Schema<"4.0.17", CreateSchemaTables<typeof version4017Tables, {15}>>, Schema<"4.0.18", CreateSchemaTables<typeof version4018Tables, {16}>>, Schema<"4.0.19", CreateSchemaTables<typeof version4019Tables, {17}>>]
 @executor-js/sdk  storageSchemas  value{10}.accounts: (__0: RelationBuilder<typeof version4010Tables, "accounts">) => {1}
 @executor-js/sdk  storageSchemas  value{10}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4010Tables, "providers">
 @executor-js/sdk  storageSchemas  value{10}.apps: (__0: RelationBuilder<typeof version4010Tables, "apps">) => {1}
@@ -9133,6 +9133,10 @@
 @executor-js/sdk  storageSchemas  value{16}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4018Tables, "providers">
 @executor-js/sdk  storageSchemas  value{16}.apps: (__0: RelationBuilder<typeof version4018Tables, "apps">) => {1}
 @executor-js/sdk  storageSchemas  value{16}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4018Tables, "deployments">
+@executor-js/sdk  storageSchemas  value{17}.accounts: (__0: RelationBuilder<typeof version4019Tables, "accounts">) => {1}
+@executor-js/sdk  storageSchemas  value{17}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4019Tables, "providers">
+@executor-js/sdk  storageSchemas  value{17}.apps: (__0: RelationBuilder<typeof version4019Tables, "apps">) => {1}
+@executor-js/sdk  storageSchemas  value{17}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4019Tables, "deployments">
 @executor-js/sdk  storageSchemas  value{1}.accounts: (__0: RelationBuilder<typeof version4Tables, "accounts">) => {1}
 @executor-js/sdk  storageSchemas  value{1}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4Tables, "providers">
 @executor-js/sdk  storageSchemas  value{1}.apps: (__0: RelationBuilder<typeof version4Tables, "apps">) => {1}
@@ -9497,6 +9501,127 @@
 @executor-js/sdk  version4018Tables  value.workflowAccounts: typeof version4Tables.workflowAccounts
 @executor-js/sdk  version4018Tables  value.workflowRuns: typeof scopedWorkflowRuns
 @executor-js/sdk  version4018Tables  value: object
+@executor-js/sdk  version4019Tables  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4019Tables  value.accountChecks: typeof explainedAccountChecks
+@executor-js/sdk  version4019Tables  value.accountConnections: typeof targetedConnections
+@executor-js/sdk  version4019Tables  value.accounts: typeof grantedAccounts
+@executor-js/sdk  version4019Tables  value.apps: typeof version4Tables.apps
+@executor-js/sdk  version4019Tables  value.deployments: typeof version4Tables.deployments
+@executor-js/sdk  version4019Tables  value.eventDeliveries: typeof eventDeliveries
+@executor-js/sdk  version4019Tables  value.eventSubscriptions: typeof selectingEventSubscriptions
+@executor-js/sdk  version4019Tables  value.events: typeof events
+@executor-js/sdk  version4019Tables  value.oauthAttempts: typeof version4Tables.oauthAttempts
+@executor-js/sdk  version4019Tables  value.oauthGrants: typeof version4Tables.oauthGrants
+@executor-js/sdk  version4019Tables  value.providers: typeof version4Tables.providers
+@executor-js/sdk  version4019Tables  value.scheduledRuns: typeof version4019Tables.scheduledRuns
+@executor-js/sdk  version4019Tables  value.schedules: typeof version4019Tables.schedules
+@executor-js/sdk  version4019Tables  value.storedOAuthClientCredentials: typeof version4019Tables.storedOAuthClientCredentials
+@executor-js/sdk  version4019Tables  value.storedOAuthClients: typeof version4019Tables.storedOAuthClients
+@executor-js/sdk  version4019Tables  value.toolApprovals: typeof version4Tables.toolApprovals
+@executor-js/sdk  version4019Tables  value.toolSearch: typeof toolSearch
+@executor-js/sdk  version4019Tables  value.toolSearchDefinitions: typeof toolSearchDefinitions
+@executor-js/sdk  version4019Tables  value.toolSearchListings: typeof version4019Tables.toolSearchListings
+@executor-js/sdk  version4019Tables  value.webhookAccounts: typeof version4Tables.webhookAccounts
+@executor-js/sdk  version4019Tables  value.webhookSources: typeof retriedWebhookSources
+@executor-js/sdk  version4019Tables  value.webhooks: typeof version4019Tables.webhooks
+@executor-js/sdk  version4019Tables  value.workflowAccounts: typeof version4Tables.workflowAccounts
+@executor-js/sdk  version4019Tables  value.workflowRuns: typeof version4019Tables.workflowRuns
+@executor-js/sdk  version4019Tables  value: object
+@executor-js/sdk  version4019Tables.scheduledRuns  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4019Tables.scheduledRuns  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.answer: Column<NullOr<String>, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.app: Column<brand<String, "app">, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.expiresAt: Column<NullOr<Date>, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.failure: Column<NullOr<String>, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.finishedAt: Column<NullOr<Date>, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.id: IdColumn<String, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.name: Column<String, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.requestId: Column<NullOr<brand<String, "apr">>, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.revision: Column<String, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.runner: Column<String, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.scheduleId: Column<String, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.scheduledAt: Column<Date, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.startedAt: Column<Date, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.status: Column<String, false>
+@executor-js/sdk  version4019Tables.schedules  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4019Tables.schedules  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
+@executor-js/sdk  version4019Tables.schedules  value{1}.activeRun: Column<NullOr<String>, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.actor: Column<NullOr<String>, true>
+@executor-js/sdk  version4019Tables.schedules  value{1}.app: Column<brand<String, "app">, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.approvalMode: Column<String, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.enabled: Column<Boolean, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.id: IdColumn<String, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.name: Column<String, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.nextAt: Column<NullOr<Date>, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.revision: Column<String, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.timing: Column<Codec<Json, Json, never, never>, false>
+@executor-js/sdk  version4019Tables.storedOAuthClientCredentials  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4019Tables.storedOAuthClientCredentials  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
+@executor-js/sdk  version4019Tables.storedOAuthClientCredentials  value{1}.client: Column<brand<NonEmptyString, "OAuthClientId">, false>
+@executor-js/sdk  version4019Tables.storedOAuthClientCredentials  value{1}.createdAt: Column<Date, false>
+@executor-js/sdk  version4019Tables.storedOAuthClientCredentials  value{1}.id: IdColumn<String, false>
+@executor-js/sdk  version4019Tables.storedOAuthClientCredentials  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
+@executor-js/sdk  version4019Tables.storedOAuthClientCredentials  value{1}.withdrawal: Column<NullOr<Literals<readonly ["removed", "expired", "rejected"]>>, true>
+@executor-js/sdk  version4019Tables.storedOAuthClients  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4019Tables.storedOAuthClients  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.automaticKey: Column<NullOr<String>, true>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.clientId: Column<String, false>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.confirmed: Column<Boolean, true>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.createdAt: Column<Date, false>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.encrypted: Column<Uint8Array, false>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.hasSecret: Column<Boolean, false>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.id: IdColumn<brand<NonEmptyString, "OAuthClientId">, false>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.issuer: Column<NullOr<String>, true>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.source: Column<Literals<readonly ["registered", "metadata", "manual"]>, false>
+@executor-js/sdk  version4019Tables.toolSearchListings  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4019Tables.toolSearchListings  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.app: Column<brand<String, "app">, false>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.at: Column<BigInt, false>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.deployment: Column<brand<String, "dpl">, false>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.digest: Column<String, false>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.listing: IdColumn<String, false>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.routers: Column<Codec<Json, Json, never, never>, false>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.superseded: Column<NullOr<BigInt>, true>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.target: Column<NullOr<String>, true>
+@executor-js/sdk  version4019Tables.webhooks  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4019Tables.webhooks  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.accounts: Column<Codec<Json, Json, never, never>, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.actor: Column<NullOr<String>, true>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.app: Column<brand<String, "app">, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.callbackUrl: Column<String, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.createdAt: Column<Date, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.deployment: Column<brand<String, "dpl">, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.encrypted: Column<Uint8Array, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.failure: Column<NullOr<String>, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.id: IdColumn<brand<String, "whk">, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.key: Column<String, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.leaseUntil: Column<Date, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.name: Column<String, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.registeredAccounts: Column<NullOr<Codec<Json, Json, never, never>>, true>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.registeredActor: Column<NullOr<String>, true>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.revision: Column<String, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.sourceAccount: Column<brand<String, "acc">, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.status: Column<String, false>
+@executor-js/sdk  version4019Tables.workflowRuns  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4019Tables.workflowRuns  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.accounts: Column<Codec<Json, Json, never, never>, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.actor: Column<NullOr<String>, true>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.app: Column<brand<String, "app">, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.createdAt: Column<Date, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.deployment: Column<brand<String, "dpl">, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.encrypted: Column<Uint8Array, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.failure: Column<NullOr<String>, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.id: IdColumn<brand<NonEmptyString, "wfr">, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.key: Column<String, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.name: Column<String, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.scope: Column<Literals<readonly ["app", "user"]>, true>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.status: Column<String, false>
 @executor-js/sdk  version402Tables  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
 @executor-js/sdk  version402Tables  value.accountConnections: typeof version4Tables.accountConnections
 @executor-js/sdk  version402Tables  value.accounts: typeof accounts

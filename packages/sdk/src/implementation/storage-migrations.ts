@@ -16,6 +16,8 @@ import {
   version4015Tables,
   version4017Tables,
   version4018Tables,
+  version4019Tables,
+  version4019ScopedRunKeyIndex,
   eventSelectionIndexes,
   appScheduleIndex,
   scopedRunKeyIndex,
@@ -46,13 +48,18 @@ const actorIndexes = [
   "CREATE UNIQUE INDEX IF NOT EXISTS executor_schedules_copy ON executor_schedules (app, name, actor)",
 ] as const;
 
-const [, webhooksContextKey, schedulesCopy] = actorIndexes;
+const [, , schedulesCopy] = actorIndexes;
 const [, , , schedulesDue, scheduledRunsPending, scheduledRunsOwner] = storageIndexes;
 const [toolSearchListing, toolSearchTerms, , toolSearchDefinitionsListing] = toolSearchIndexes;
+const [, storedOAuthClientsOwnerKey, storedOAuthClientCredentialsOwner] = storedOAuthClientIndexes;
+const [accountsOwnerId, , deploymentsCodeCreated] = boundedReadIndexes;
+
+const version4019WebhooksContextKey =
+  "CREATE UNIQUE INDEX IF NOT EXISTS executor_webhooks_context_key ON executor_webhooks (app, COALESCE(actor, ''), subscription_key) WHERE status <> 'stopped'";
 
 export const currentIndexes = [
-  scopedRunKeyIndex,
-  webhooksContextKey,
+  version4019ScopedRunKeyIndex,
+  version4019WebhooksContextKey,
   schedulesCopy,
   appScheduleIndex,
   schedulesDue,
@@ -63,8 +70,10 @@ export const currentIndexes = [
   toolSearchTerms,
   toolSearchDefinitionsListing,
   toolSearchTargetIndex,
-  ...storedOAuthClientIndexes,
-  ...boundedReadIndexes,
+  storedOAuthClientsOwnerKey,
+  storedOAuthClientCredentialsOwner,
+  accountsOwnerId,
+  deploymentsCodeCreated,
   ...storedOAuthClientIssuerIndexes,
   ...queueReadIndexes,
   ...eventSelectionIndexes,
@@ -345,6 +354,15 @@ const version4018Conversion = [
   "DROP TABLE IF EXISTS executor_app_records",
 ] as const;
 
+const version4019Conversion = [
+  "DROP INDEX IF EXISTS executor_installations_owner_app",
+  "DROP INDEX IF EXISTS executor_tool_search_listings_target",
+  "DROP INDEX IF EXISTS executor_stored_oauth_clients_owner_provider",
+  "DROP TABLE IF EXISTS executor_oauth_clients",
+  "DROP TABLE IF EXISTS executor_installations",
+  "DROP TABLE IF EXISTS executor_profile_app_copies",
+] as const;
+
 const version4 = <Version extends string>(version: Version, up?: CustomMigrationFn) =>
   schema({
     version,
@@ -542,6 +560,25 @@ export const storageSchemas = [
         Effect.map((operations) => [
           ...operations,
           ...version4018Conversion.map((sql) => ({ type: "custom" as const, sql })),
+        ]),
+      ),
+  }),
+  schema({
+    version: "4.0.19",
+    tables: version4019Tables,
+    relations: {
+      accounts: ({ one }) => ({
+        providerDefinition: one("providers", ["provider", "id"]).foreignKey(),
+      }),
+      apps: ({ one }) => ({
+        deployment: one("deployments", ["activeDeployment", "id"], ["code", "code"]).foreignKey(),
+      }),
+    },
+    up: ({ auto }) =>
+      auto.pipe(
+        Effect.map((operations) => [
+          ...operations,
+          ...version4019Conversion.map((sql) => ({ type: "custom" as const, sql })),
         ]),
       ),
   }),

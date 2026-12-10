@@ -13,6 +13,8 @@ import {
   trailingIndexVersions,
 } from "../src/implementation/storage-migrations.ts";
 import { makeExecutorStorage } from "../src/implementation/storage.ts";
+import { OAuthClientId } from "../src/contracts/oauth.ts";
+import { OwnerId } from "../src/contracts/shared.ts";
 import declarations from "./storage-versions.verifies.ts";
 
 const id = () => idColumn("id", Schema.String, { type: "varchar(255)" });
@@ -44,6 +46,37 @@ const profileFunctions = [
 ];
 const shippedVersions = storageSchemas.slice(0, -1).map((entry) => entry.version);
 const profileVersion = shippedVersions.indexOf("4.0.13");
+const appRecordsDropped = shippedVersions.indexOf("4.0.18");
+const legacyTableSince = {
+  executor_installations: "4.0.0",
+  executor_oauth_clients: "4.0.0",
+  executor_profile_app_copies: "4.0.13",
+};
+const unusedIndexSince = {
+  executor_installations_owner_app: "4.0.11",
+  executor_stored_oauth_clients_owner_provider: "4.0.10",
+  executor_tool_search_listings_target: "4.0.9",
+};
+const retiredColumnSince = {
+  "executor_scheduled_runs.installation": "4.0.0",
+  "executor_schedules.installation": "4.0.0",
+  "executor_stored_oauth_client_credentials.provider": "4.0.10",
+  "executor_stored_oauth_clients.provider": "4.0.10",
+  "executor_tool_search_listings.profile": "4.0.9",
+  "executor_webhooks.installation": "4.0.0",
+  "executor_webhooks.installation_revision": "4.0.0",
+  "executor_workflow_runs.installation": "4.0.0",
+  "executor_workflow_runs.installation_revision": "4.0.0",
+};
+const legacyTables = Object.keys(legacyTableSince);
+const unusedIndexes = Object.keys(unusedIndexSince);
+const retiredColumns = Object.keys(retiredColumnSince);
+const shippedIndex = (version: string) => shippedVersions.findIndex((entry) => entry === version);
+const presentAt = (start: string, since: Record<string, string>) =>
+  Object.entries(since)
+    .filter(([, version]) => shippedIndex(start) >= shippedIndex(version))
+    .map(([name]) => name)
+    .toSorted();
 
 const leftovers = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient;
@@ -60,6 +93,35 @@ const leftovers = Effect.gen(function* () {
     tables: tables.map((row) => row.tablename),
   };
 });
+
+const legacyCatalog = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const tables = yield* sql<{ readonly name: string }>`
+    SELECT tablename AS name FROM pg_tables WHERE ${sql.in("tablename", legacyTables)}`;
+  const indexes = yield* sql<{ readonly name: string }>`
+    SELECT indexname AS name FROM pg_indexes WHERE ${sql.in("indexname", unusedIndexes)}`;
+  const columns = yield* sql<{ readonly name: string }>`
+    SELECT table_name || '.' || column_name AS name FROM information_schema.columns
+      WHERE table_schema = current_schema()
+        AND ${sql.in("table_name", [...new Set(retiredColumns.map((name) => name.split(".")[0] ?? name))])}`;
+  const names = (rows: ReadonlyArray<{ readonly name: string }>) =>
+    rows.map((row) => row.name).toSorted();
+  return {
+    tables: names(tables),
+    indexes: names(indexes),
+    columns: names(columns).filter((name) => retiredColumns.includes(name)),
+  };
+});
+
+const migrateToShipped = (start: (typeof shippedVersions)[number]) =>
+  Effect.gen(function* () {
+    const migrator = yield* executorDatabase.client(sqlAdapter({ provider: "postgresql" }))
+      .createMigrator;
+    const [first, ...later] = shippedVersions.slice(0, shippedVersions.indexOf(start) + 1);
+    yield* (yield* migrator.migrateTo(first ?? start)).execute;
+    for (const _ of later) yield* (yield* migrator.up()).execute;
+    expect(Option.getOrUndefined(yield* migrator.version)).toBe(start);
+  });
 
 const step = Schema.Struct({
   kind: Schema.Literals(["table change", "index-only", "index-only over other tables"]),
@@ -124,17 +186,13 @@ tests(declarations, {
     ({ start }) =>
       Effect.gen(function* () {
         if (start !== "fresh") {
-          const migrator = yield* executorDatabase.client(sqlAdapter({ provider: "postgresql" }))
-            .createMigrator;
-          const [first, ...later] = shippedVersions.slice(0, shippedVersions.indexOf(start) + 1);
-          yield* (yield* migrator.migrateTo(first ?? start)).execute;
-          for (const _ of later) yield* (yield* migrator.up()).execute;
-          expect(Option.getOrUndefined(yield* migrator.version)).toBe(start);
-          const reachedProfiles = shippedVersions.indexOf(start) >= profileVersion;
+          yield* migrateToShipped(start);
+          const reached = shippedVersions.indexOf(start);
+          const reachedProfiles = reached >= profileVersion && reached < appRecordsDropped;
           expect(yield* leftovers).toEqual({
             triggers: reachedProfiles ? profileTriggers : [],
             functions: reachedProfiles ? profileFunctions : [],
-            tables: ["executor_app_records"],
+            tables: reached < appRecordsDropped ? ["executor_app_records"] : [],
           });
         }
         const storage = yield* makeExecutorStorage({ provider: "postgresql" });
@@ -143,5 +201,67 @@ tests(declarations, {
         expect(yield* leftovers).toEqual({ triggers: [], functions: [], tables: [] });
       }).pipe(Effect.provide(pgliteLayer())),
     { runs: 6, regressions: { production: { start: "4.0.17" }, fresh: { start: "fresh" } } },
+  ),
+  "upgrades-drop-legacy-tables-keep-retired-columns": property(
+    { start: Schema.Literals(["fresh", ...shippedVersions]) },
+    ({ start }) =>
+      Effect.gen(function* () {
+        if (start !== "fresh") {
+          yield* migrateToShipped(start);
+          expect(yield* legacyCatalog).toEqual({
+            tables: presentAt(start, legacyTableSince),
+            indexes: presentAt(start, unusedIndexSince),
+            columns: presentAt(start, retiredColumnSince),
+          });
+        }
+        const storage = yield* makeExecutorStorage({ provider: "postgresql" });
+        yield* storage.migrate;
+        expect(yield* storage.version).toBe(storageSchemas.at(-1)?.version);
+        expect(yield* legacyCatalog).toEqual({
+          tables: [],
+          indexes: [],
+          columns: start === "fresh" ? [] : retiredColumns.toSorted(),
+        });
+        const db = storage.orm("4.0.19");
+        const owner = OwnerId.make("organization:fixture");
+        const client = OAuthClientId.make("oac_fixture");
+        const createdAt = new Date(0);
+        yield* db.create("storedOAuthClients", {
+          id: client,
+          owner,
+          issuer: "https://issuer.example",
+          clientId: "fixture-client",
+          source: "manual",
+          hasSecret: false,
+          automaticKey: null,
+          confirmed: false,
+          encrypted: new Uint8Array([1]),
+          createdAt,
+        });
+        yield* db.create("storedOAuthClientCredentials", {
+          id: "fixture-digest",
+          owner,
+          client,
+          withdrawal: null,
+          createdAt,
+        });
+        expect(
+          yield* db.findFirst("storedOAuthClients", { where: (b) => b("id", "=", client) }),
+        ).toMatchObject({ owner, issuer: "https://issuer.example" });
+        expect(
+          yield* db.findFirst("storedOAuthClientCredentials", {
+            where: (b) => b("id", "=", "fixture-digest"),
+          }),
+        ).toMatchObject({ owner, client });
+        for (const name of [
+          "workflowRuns",
+          "webhooks",
+          "schedules",
+          "scheduledRuns",
+          "toolSearchListings",
+        ] as const)
+          expect(yield* db.findMany(name, {})).toEqual([]);
+      }).pipe(Effect.provide(pgliteLayer())),
+    { runs: 6, regressions: { production: { start: "4.0.18" }, fresh: { start: "fresh" } } },
   ),
 });

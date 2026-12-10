@@ -145,7 +145,6 @@ export type StoredClientSecret = typeof StoredClientSecret.Type;
 interface StoredClientRow {
   readonly id: OAuthClientId;
   readonly owner: OwnerId;
-  readonly provider: ProviderId | null;
   readonly issuer: string | null;
   readonly clientId: string;
   readonly source: OAuthClientSource;
@@ -169,9 +168,8 @@ interface SignInScope {
   readonly newFormat?: boolean | undefined;
 }
 
-const inScope = (row: Pick<StoredClientRow, "owner" | "issuer" | "provider">, scope: ClientScope) =>
-  row.owner === scope.owner &&
-  (row.issuer === null ? row.provider === scope.provider : row.issuer === scope.issuer);
+const inScope = (row: Pick<StoredClientRow, "owner" | "issuer">, scope: ClientScope) =>
+  row.owner === scope.owner && row.issuer === scope.issuer;
 
 const unusableHere = (
   found:
@@ -885,7 +883,7 @@ export const makeOAuth = (
       secret: client.client_secret,
     });
   const storedDigestOf = (
-    row: Pick<StoredClientRow, "owner" | "issuer" | "provider">,
+    row: Pick<StoredClientRow, "owner" | "issuer">,
     client: { readonly client_id: string; readonly client_secret?: string | undefined },
   ) =>
     row.issuer !== null
@@ -1083,7 +1081,6 @@ export const makeOAuth = (
       const holder = yield* claimCredentials(store, {
         digest,
         owner: row.owner,
-        provider: row.provider,
         client: row.id,
         createdAt: row.createdAt,
         reclaim: true,
@@ -1115,7 +1112,6 @@ export const makeOAuth = (
           {
             id,
             owner: input.owner,
-            provider: null,
             issuer: input.issuer,
             clientId: input.clientId,
             source: "manual",
@@ -1310,7 +1306,6 @@ export const makeOAuth = (
       const row: StoredClientRow = {
         id,
         owner: input.owner,
-        provider: null,
         issuer: resolved.issuer,
         clientId: client.client_id,
         source: "registered",
@@ -2276,7 +2271,6 @@ export const makeOAuth = (
                 row: {
                   id,
                   owner: attempt.owner,
-                  provider: null,
                   issuer: scope.issuer,
                   clientId: client.client_id,
                   source: "manual" as const,

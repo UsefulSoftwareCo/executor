@@ -37,16 +37,16 @@ executor_events.accounts  json in cloud:cloud, local:executor, self-host:hosted
 executor_events.accounts  json: decoded as executor_events.accounts inline schema
 executor_events.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
 executor_events.encrypted  bytes: decoded as EventBody
-executor_installations.accounts  json in cloud:cloud, local:executor, self-host:hosted
+executor_installations.accounts  in no host's database
 executor_installations.accounts  json: no decoding schema found on its read path
-executor_installations.request  json in cloud:cloud, local:executor, self-host:hosted
+executor_installations.request  in no host's database
 executor_installations.request  json: no decoding schema found on its read path
-executor_installations.webhook_config  json in cloud:cloud, local:executor, self-host:hosted
+executor_installations.webhook_config  in no host's database
 executor_installations.webhook_config  json: no decoding schema found on its read path
 executor_oauth_attempts.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
 executor_oauth_attempts.encrypted  bytes: decoded as executor_oauth_attempts.encrypted inline schema
-executor_oauth_clients.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
 executor_oauth_clients.encrypted  bytes: no decoding schema found on its read path
+executor_oauth_clients.encrypted  in no host's database
 executor_oauth_grants.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
 executor_oauth_grants.encrypted  bytes: decoded as OAuthGrant
 executor_package_blobs.bytes  bytea in cloud:cloud
@@ -55,13 +55,13 @@ executor_package_publishers.keys  jsonb in cloud:cloud
 executor_package_publishers.keys  no shape derived: no read through the Executor ORM decodes it
 executor_package_records.record  bytea in cloud:cloud
 executor_package_records.record  no shape derived: no read through the Executor ORM decodes it
-executor_profile_app_copies.accounts  json in cloud:cloud, local:executor, self-host:hosted
+executor_profile_app_copies.accounts  in no host's database
 executor_profile_app_copies.accounts  json: no decoding schema found on its read path
-executor_profile_app_copies.enable  json in cloud:cloud, local:executor, self-host:hosted
+executor_profile_app_copies.enable  in no host's database
 executor_profile_app_copies.enable  json: no decoding schema found on its read path
-executor_profile_app_copies.profiles  json in cloud:cloud, local:executor, self-host:hosted
+executor_profile_app_copies.profiles  in no host's database
 executor_profile_app_copies.profiles  json: no decoding schema found on its read path
-executor_profile_app_copies.webhook_config  json in cloud:cloud, local:executor, self-host:hosted
+executor_profile_app_copies.webhook_config  in no host's database
 executor_profile_app_copies.webhook_config  json: no decoding schema found on its read path
 executor_providers.definition  json in cloud:cloud, local:executor, self-host:hosted
 executor_providers.definition  json: decoded as Provider (the whole row)

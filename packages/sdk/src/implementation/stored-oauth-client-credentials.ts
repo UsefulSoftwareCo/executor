@@ -1,7 +1,7 @@
 import { Effect, Redacted, Result, Schema } from "effect";
 import { SqlError } from "effect/sql";
 import type { OAuthClientId } from "../contracts/oauth.ts";
-import { type OwnerId, type ProviderId, StorageError } from "../contracts/shared.ts";
+import { type OwnerId, StorageError } from "../contracts/shared.ts";
 import type { Credentials } from "../contracts/storage.ts";
 import { query, type Query } from "./database.ts";
 import type { CredentialsWithdrawal } from "./storage-schema.ts";
@@ -40,7 +40,6 @@ export const claimCredentials = (
   input: {
     readonly digest: string;
     readonly owner: OwnerId;
-    readonly provider?: ProviderId | null | undefined;
     readonly client: OAuthClientId;
     readonly createdAt: Date;
     readonly reclaim: boolean;
@@ -54,7 +53,6 @@ export const claimCredentials = (
           store.create("storedOAuthClientCredentials", {
             id: input.digest,
             owner: input.owner,
-            provider: input.provider ?? null,
             client: input.client,
             createdAt: input.createdAt,
           }),
