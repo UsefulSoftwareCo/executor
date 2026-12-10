@@ -24,7 +24,7 @@ stdout:
       "kind": "all"
     },
     "mode": "model",
-    "toolMode": "optimized"
+    "toolMode": "legacy"
   }
 exit 0
 

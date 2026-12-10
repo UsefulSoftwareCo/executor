@@ -16,7 +16,7 @@
   - definition: Executor does not ask. Your agent's own permission prompts decide.
   - term: Tools
   - definition:
-    - combobox "Tools": Optimized
+    - combobox "Tools": Legacy
   - definition: Adapts tool layout to your agent for automatic discovery and low context use.
   - paragraph: Access is sent to http://<loopback>. Only continue if you recognize it.
   - button "Cancel"

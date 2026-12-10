@@ -18,7 +18,7 @@
   - definition: Executor does not ask. Your agent's own permission prompts decide.
   - term: Tools
   - definition:
-    - combobox "Tools": Optimized
+    - combobox "Tools": Legacy
   - definition: Adapts tool layout to your agent for automatic discovery and low context use.
   - paragraph: Only continue if your device shows this code.
   - button "Deny"

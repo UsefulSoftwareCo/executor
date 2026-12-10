@@ -7,6 +7,7 @@ import {
   ConnectionId,
   ToolMode,
   chosenToolMode,
+  defaultToolMode,
   grantTarget,
   grantToolMode,
   mcpResource,
@@ -114,23 +115,23 @@ tests(declarations, {
         );
         expect(target).toEqual(recorded == null ? consented : { ...consented, toolMode: recorded });
         if (target === undefined) return;
-        expect(grantToolMode(target)).toBe(recorded ?? "optimized");
+        expect(grantToolMode(target)).toBe(recorded ?? defaultToolMode);
         expect(grantToolMode(withConnectionToolMode(target, ofConnection))).toBe(
-          recorded ?? (connection === undefined ? undefined : ofConnection) ?? "optimized",
+          recorded ?? (connection === undefined ? undefined : ofConnection) ?? defaultToolMode,
         );
 
         const owner = connection === undefined ? undefined : { toolMode: ofConnection };
         const kept = chosenToolMode(chosen, owner);
         const signedIn: GrantTarget =
           kept === undefined ? consented : { ...consented, toolMode: kept };
-        const atSignIn = (connection === undefined ? undefined : ofConnection) ?? "optimized";
+        const atSignIn = (connection === undefined ? undefined : ofConnection) ?? defaultToolMode;
         expect(grantToolMode(withConnectionToolMode(signedIn, ofConnection))).toBe(
           chosen ?? atSignIn,
         );
         const follows = connection !== undefined && (chosen === undefined || chosen === atSignIn);
         expect(kept === undefined).toBe(chosen === undefined || follows);
         expect(grantToolMode(withConnectionToolMode(signedIn, later))).toBe(
-          follows ? later : (chosen ?? "optimized"),
+          follows ? later : (chosen ?? defaultToolMode),
         );
       }),
   ),
