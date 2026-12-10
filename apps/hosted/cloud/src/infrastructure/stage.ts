@@ -182,10 +182,6 @@ const roleHostsAt = (deployment: string) =>
 
 export const cloudRoleHosts = Effect.flatMap(cloudOrigin, roleHostsAt);
 
-export type CanonicalResourceOrigin = "deployment" | "role";
-
-export const canonicalResourceOrigin: CanonicalResourceOrigin = "role";
-
 export interface AccountCallbacks {
   readonly current: string;
   readonly previous: readonly string[];
@@ -198,19 +194,12 @@ const accountCallbacksFor = (deployment: string, roles: Option.Option<RoleHosts>
   }));
 
 const resourceOriginsFor = (
-  canonical: CanonicalResourceOrigin,
   deployment: string,
   roles: Option.Option<RoleHosts>,
 ): ResourceOrigins => {
   if (Option.isNone(roles)) return singleResourceOrigin(deployment);
   const { mcp, api } = roles.value.origins;
-  const legacyMcp = roles.value.edge;
-  switch (canonical) {
-    case "deployment":
-      return { mcp: [deployment, mcp], api: [deployment, api], legacyMcp };
-    case "role":
-      return { mcp: [mcp, deployment], api: [api, deployment], legacyMcp };
-  }
+  return { mcp: [mcp, deployment], api: [api, deployment], legacyMcp: roles.value.edge };
 };
 
 export const BrowserOrigin = Schema.Literals(["app", "deployment"]);
@@ -247,7 +236,7 @@ export const cloudHostsAt = (deployment: string) =>
       browser,
       roles,
       site: Option.match(roles, { onNone: () => deployment, onSome: (r) => r.edge }),
-      resourceOrigins: resourceOriginsFor(canonicalResourceOrigin, deployment, roles),
+      resourceOrigins: resourceOriginsFor(deployment, roles),
       issuer: `${Option.match(roles, { onNone: () => deployment, onSome: (r) => r.edge })}/api/auth`,
       gitOrigins: Option.match(roles, {
         onNone: () => [deployment] as const,
@@ -281,18 +270,6 @@ export const cloudResourceOrigins = Effect.map(cloudHosts, (hosts) => hosts.reso
 export const authRateLimitSwitchBindings = Effect.gen(function* () {
   return { AUTH_RATE_LIMIT_SWITCH: (yield* AlchemyContext).dev };
 });
-
-export const removalRevocationBudgetBindings = Effect.gen(function* () {
-  return { REMOVAL_REVOCATION_BUDGET_SWITCH: (yield* AlchemyContext).dev };
-});
-
-export const cloudOwnerRevocationBudget = (localRuntime: boolean) =>
-  Effect.gen(function* () {
-    const configured = yield* Config.Number("TEST_STAGE_REMOVAL_REVOCATION_BUDGET_MS").pipe(
-      Config.option,
-    );
-    return localRuntime ? Option.getOrUndefined(configured) : undefined;
-  });
 
 export const cloudAuthRateLimit = (localRuntime: boolean) =>
   Effect.gen(function* () {

@@ -1,0 +1,13 @@
+diff --git a/apps/marketing/src/contracts/explore-listing.ts b/apps/marketing/src/contracts/explore-listing.ts
+index ab4952e2ac..a2951ae5ed 100644
+--- a/apps/marketing/src/contracts/explore-listing.ts
++++ b/apps/marketing/src/contracts/explore-listing.ts
+@@ -197,7 +197,7 @@ export function rankExplorePublications(
+ export function buildInstallPrompt(listing: ExploreListing, siteOrigin: string): string {
+   const title = formatPublicationTitle(listing);
+   if (listing.catalog !== undefined)
+-    return `Install the Executor app ${title} from Executor's app catalog: call the Executor app's apps.install with entry "${listing.catalog.entry}". Its source is published at ${listing.catalog.source}; inspect it before installing or connecting any accounts.`;
++    return `Install the Executor app ${title} from Executor's app catalog: call the Executor app's apps.install with entry "${listing.name}". Its source is published at ${listing.catalog.source}; inspect it before installing or connecting any accounts.`;
+   const url = new URL(registryPublicationPath(listing.name), siteOrigin).href;
+   return `Install the Executor app ${title} (${listing.name}@${listing.version}) from ${url}. Review it first before installing or connecting any accounts.`;
+ }

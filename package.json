@@ -92,7 +92,6 @@
     "tests:check": "node policy/scripts/tests.ts --check",
     "tests:break": "node policy/scripts/break.ts",
     "hosted:billing:deploy": "op run --env-file=.env.billing.op -- bun run --cwd apps/hosted/cloud alchemy deploy alchemy.billing.ts",
-    "hosted:cloud:state:migrate": "node apps/hosted/cloud/scripts/migrate-state.ts",
     "ci:plan": "op run --env-file=.env.ci.op -- bun run --cwd apps/hosted/cloud alchemy deploy alchemy.github.ts --dry-run --detect-drift --no-input",
     "ci:deploy": "op run --env-file=.env.ci.op -- bun run --cwd apps/hosted/cloud alchemy deploy alchemy.github.ts",
     "releases:plan": "op run --env-file=.env.releases.op -- bun run --cwd apps/hosted/cloud alchemy deploy alchemy.releases.ts --stage ci --dry-run --detect-drift --no-input",

@@ -24,7 +24,11 @@ cli executor apps history  apps.source
 cli executor apps install  publishing.install-published
 cli executor apps list  apps.browse-apps, sign-in.cli-sign-in
 cli executor apps publish  publishing.publish
+cli executor apps publish-version  publishing.signed-packages
 cli executor apps published  publishing.publish
+cli executor apps publisher  publishing.signed-packages
+cli executor apps publisher claim  publishing.signed-packages
+cli executor apps publisher unclaim  publishing.signed-packages
 cli executor apps source  apps.source
 cli executor apps unpublish  publishing.publish
 cli executor call  tools.find-and-call
@@ -73,6 +77,7 @@ http cloud * /mcp/toolkits/:toolkit  connections.legacy-urls
 http cloud * /org/:organization/mcp  connections.authorize-client
 http cloud DELETE /api/organizations/:organization  organizations.delete-organization
 http cloud DELETE /api/organizations/:organization/accounts/:account  accounts.manage-account
+http cloud DELETE /api/organizations/:organization/app-packages/publisher/domain  publishing.signed-packages
 http cloud DELETE /api/organizations/:organization/apps/:app  apps.delete-app
 http cloud DELETE /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
 http cloud DELETE /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
@@ -84,6 +89,8 @@ http cloud DELETE /api/organizations/:organization/webhook-setup/:app/:subscript
 http cloud DELETE /api/user  profile.delete-account
 http cloud GET /  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http cloud GET /.well-known/agent-skills/*  not a feature, discovery: The Agent Skills index an agent reads to find the Executor app's skills; skills.read-skills is the feature.
+http cloud GET /.well-known/atproto-did  publishing.signed-packages
+http cloud GET /.well-known/did.json  publishing.signed-packages
 http cloud GET /.well-known/executor  not a feature, health: Server identity and health checks.
 http cloud GET /.well-known/oauth-authorization-server  connections.authorize-client
 http cloud GET /.well-known/oauth-authorization-server/api/auth  not a feature, discovery: OAuth metadata an MCP or API client reads before signing in; connections.authorize-client is the feature.
@@ -115,6 +122,10 @@ http cloud GET /api/oauth/client-id-metadata/*  connections.legacy-urls
 http cloud GET /api/onboarding/icons/:owner/:key  organizations.create-organization
 http cloud GET /api/organizations/:organization/access  organizations.switch-organization
 http cloud GET /api/organizations/:organization/accounts/:account  accounts.browse-accounts
+http cloud GET /api/organizations/:organization/app-packages  publishing.signed-packages
+http cloud GET /api/organizations/:organization/app-packages/bundle  publishing.signed-packages
+http cloud GET /api/organizations/:organization/app-packages/publisher  publishing.signed-packages
+http cloud GET /api/organizations/:organization/app-packages/resolve  publishing.signed-packages
 http cloud GET /api/organizations/:organization/app-publications  publishing.publish
 http cloud GET /api/organizations/:organization/app-publications/published  publishing.publish
 http cloud GET /api/organizations/:organization/apps  apps.browse-apps
@@ -175,13 +186,16 @@ http cloud GET /api/organizations/:organization/resources  apps.app-access
 http cloud GET /api/organizations/:organization/scheduled-runs  approvals.scheduled-run-approvals
 http cloud GET /api/organizations/:organization/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
 http cloud GET /api/organizations/:organization/setup  organizations.setup
-http cloud GET /api/organizations/:organization/setup/gate  organizations.setup
 http cloud GET /api/organizations/:organization/tool-calls  activity.tool-calls
 http cloud GET /api/organizations/:organization/tool-calls/filters  activity.tool-calls
 http cloud GET /api/organizations/:organization/webhook-setup/:app/:subscription  automation.webhook-setup
 http cloud GET /api/registry/apps  publishing.app-directory
+http cloud GET /api/registry/catalog-readme  publishing.app-directory
+http cloud GET /api/registry/explore  publishing.signed-packages
 http cloud GET /api/registry/file  publishing.app-directory
 http cloud GET /api/registry/icon  not a feature, asset: A listing's icon as an image, which its public page's preview card draws; publishing.app-directory is the feature.
+http cloud GET /api/registry/package  publishing.signed-packages
+http cloud GET /api/registry/resolve  publishing.signed-packages
 http cloud GET /api/registry/source  publishing.app-directory
 http cloud GET /api/user/removal  profile.delete-account
 http cloud GET /api/v1-handoff  connections.legacy-urls
@@ -196,6 +210,7 @@ http cloud GET /docs/*  not a feature, content: Pages of the marketing site and 
 http cloud GET /docs/_astro/*  not a feature, asset: Static files of the website, docs and dashboard.
 http cloud GET /email/unsubscribe  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http cloud GET /experiments/*  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud GET /explore/*  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
 http cloud GET /git/:owner/:repo/info/refs  apps.source
 http cloud GET /google-oauth  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
 http cloud GET /google-workspace  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
@@ -218,11 +233,18 @@ http cloud GET /org/:organizationSlug  not a feature, document: The server rende
 http cloud GET /pricing  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
 http cloud GET /pricing.md  install.agent-readable-site
 http cloud GET /privacy  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud GET /publishers/:id/did.json  publishing.signed-packages
 http cloud GET /setup-prompt.md  install.agent-readable-site
 http cloud GET /sign-up  connections.legacy-urls
 http cloud GET /signup  connections.legacy-urls
 http cloud GET /terms  not a feature, content: Pages of the marketing site and docs that Cloud serves; web marketing and web docs list them one by one.
+http cloud GET /xrpc/com.atproto.identity.resolveHandle  publishing.signed-packages
+http cloud GET /xrpc/com.atproto.repo.describeRepo  publishing.signed-packages
+http cloud GET /xrpc/com.atproto.repo.getRecord  publishing.signed-packages
+http cloud GET /xrpc/com.atproto.repo.listRecords  publishing.signed-packages
+http cloud GET /xrpc/com.atproto.sync.getBlob  publishing.signed-packages
 http cloud OPTIONS /api/registry/*  not a feature, protocol: The browser's CORS preflight before it reads the public registry; publishing.app-directory is the feature.
+http cloud OPTIONS /xrpc/*  not a feature, protocol: The browser's CORS preflight before an ATProto client reads the registry over XRPC; publishing.signed-packages is the feature.
 http cloud PATCH /api/organizations/:organization/accounts/:account  accounts.manage-account
 http cloud PATCH /api/organizations/:organization/apps/:app/access  apps.app-access
 http cloud PATCH /api/organizations/:organization/apps/:app/name  apps.rename-app
@@ -241,6 +263,8 @@ http cloud POST /api/oauth/callback/resolve  accounts.connect-oauth
 http cloud POST /api/onboarding/create  organizations.create-organization
 http cloud POST /api/onboarding/prepare  organizations.create-organization
 http cloud POST /api/organizations/:organization/accounts/:account/health  accounts.manage-account
+http cloud POST /api/organizations/:organization/app-packages/labels  publishing.signed-packages
+http cloud POST /api/organizations/:organization/app-packages/publisher/domain  publishing.signed-packages
 http cloud POST /api/organizations/:organization/app-publications/unpublish  publishing.publish
 http cloud POST /api/organizations/:organization/apps  apps.create-app
 http cloud POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  accounts.connect-account
@@ -252,6 +276,7 @@ http cloud POST /api/organizations/:organization/apps/:app/data/mutate  apps.app
 http cloud POST /api/organizations/:organization/apps/:app/data/query  apps.app-ui
 http cloud POST /api/organizations/:organization/apps/:app/data/subscribe  apps.app-ui
 http cloud POST /api/organizations/:organization/apps/:app/deploy  apps.deploy, skills.edit-skills
+http cloud POST /api/organizations/:organization/apps/:app/package-versions  publishing.signed-packages
 http cloud POST /api/organizations/:organization/apps/:app/publication  publishing.publish
 http cloud POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  automation.schedules
 http cloud POST /api/organizations/:organization/apps/:app/schedules/:name/run  automation.schedules
@@ -293,6 +318,7 @@ http cloud PUT /api/organizations/:organization/mcp-connections/:connection  con
 http local * /api/auth/*  connections.authorize-client
 http local * /api/webhooks/:appId/:subscriptionId  automation.webhooks
 http local * /mcp  connections.authorize-client
+http local DELETE /api/app-packages/publisher/domain  publishing.signed-packages
 http local DELETE /auth/session  local.open-dashboard
 http local DELETE /dashboard/api/accounts/:account  accounts.manage-account
 http local DELETE /dashboard/api/apps/:app  apps.delete-app
@@ -325,6 +351,10 @@ http local GET /accounts  not a feature, document: The server renders the dashbo
 http local GET /accounts/:account  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http local GET /accounts/:account/disconnect  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
 http local GET /activity  not a feature, document: The server renders the dashboard page here; the feature map names the page by its web route.
+http local GET /api/app-packages  publishing.signed-packages
+http local GET /api/app-packages/bundle  publishing.signed-packages
+http local GET /api/app-packages/publisher  publishing.signed-packages
+http local GET /api/app-packages/resolve  publishing.signed-packages
 http local GET /api/app-publications  publishing.publish
 http local GET /api/app-publications/published  publishing.publish
 http local GET /api/apps  apps.browse-apps
@@ -470,10 +500,13 @@ http local POST /account-connect/api/oauth/start  accounts.connect-from-link
 http local POST /account-connect/api/read  accounts.connect-from-link
 http local POST /account-connect/api/requests  accounts.connect-from-link
 http local POST /account-connect/api/submit  accounts.connect-from-link
+http local POST /api/app-packages/labels  publishing.signed-packages
+http local POST /api/app-packages/publisher/domain  publishing.signed-packages
 http local POST /api/app-publications/unpublish  publishing.publish
 http local POST /api/apps  apps.create-app
 http local POST /api/apps/:app/commits  skills.edit-skills
 http local POST /api/apps/:app/deploy  apps.deploy, skills.edit-skills
+http local POST /api/apps/:app/package-versions  publishing.signed-packages
 http local POST /api/apps/:app/publication  publishing.publish
 http local POST /api/apps/copies  apps.copy-app
 http local POST /api/desktop/oauth-returns  accounts.connect-oauth
@@ -550,6 +583,7 @@ http self-host * /api/webhooks/:appId/:subscriptionId  automation.webhooks
 http self-host * /mcp  connections.authorize-client
 http self-host * /org/:organization/mcp  connections.authorize-client
 http self-host DELETE /api/organizations/:organization/accounts/:account  accounts.manage-account
+http self-host DELETE /api/organizations/:organization/app-packages/publisher/domain  publishing.signed-packages
 http self-host DELETE /api/organizations/:organization/apps/:app  apps.delete-app
 http self-host DELETE /api/organizations/:organization/apps/:app/accounts/app/:requirement/:account  accounts.app-accounts
 http self-host DELETE /api/organizations/:organization/apps/:app/accounts/user/:requirement/:account  accounts.app-accounts
@@ -582,6 +616,10 @@ http self-host GET /api/mcp/approvals/:requestId  approvals.agent-approvals
 http self-host GET /api/oauth/callback  accounts.connect-oauth
 http self-host GET /api/organizations/:organization/access  organizations.switch-organization
 http self-host GET /api/organizations/:organization/accounts/:account  accounts.browse-accounts
+http self-host GET /api/organizations/:organization/app-packages  publishing.signed-packages
+http self-host GET /api/organizations/:organization/app-packages/bundle  publishing.signed-packages
+http self-host GET /api/organizations/:organization/app-packages/publisher  publishing.signed-packages
+http self-host GET /api/organizations/:organization/app-packages/resolve  publishing.signed-packages
 http self-host GET /api/organizations/:organization/app-publications  publishing.publish
 http self-host GET /api/organizations/:organization/app-publications/published  publishing.publish
 http self-host GET /api/organizations/:organization/apps  apps.browse-apps
@@ -667,6 +705,8 @@ http self-host POST /api/events/relay/:subscriptionId  automation.webhooks
 http self-host POST /api/mcp/approvals/:requestId  approvals.agent-approvals
 http self-host POST /api/oauth/callback/resolve  accounts.connect-oauth
 http self-host POST /api/organizations/:organization/accounts/:account/health  accounts.manage-account
+http self-host POST /api/organizations/:organization/app-packages/labels  publishing.signed-packages
+http self-host POST /api/organizations/:organization/app-packages/publisher/domain  publishing.signed-packages
 http self-host POST /api/organizations/:organization/app-publications/unpublish  publishing.publish
 http self-host POST /api/organizations/:organization/apps  apps.create-app
 http self-host POST /api/organizations/:organization/apps/:app/accounts/app/:requirement/connections  accounts.connect-account
@@ -678,6 +718,7 @@ http self-host POST /api/organizations/:organization/apps/:app/data/mutate  apps
 http self-host POST /api/organizations/:organization/apps/:app/data/query  apps.app-ui
 http self-host POST /api/organizations/:organization/apps/:app/data/subscribe  apps.app-ui
 http self-host POST /api/organizations/:organization/apps/:app/deploy  apps.deploy, skills.edit-skills
+http self-host POST /api/organizations/:organization/apps/:app/package-versions  publishing.signed-packages
 http self-host POST /api/organizations/:organization/apps/:app/publication  publishing.publish
 http self-host POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  automation.schedules
 http self-host POST /api/organizations/:organization/apps/:app/schedules/:name/run  automation.schedules
@@ -761,7 +802,7 @@ web cloud /org/$organizationSlug/connect/$connectionId  connections.manage-conne
 web cloud /org/$organizationSlug/connections/$connectionId  accounts.connect-from-link
 web cloud /org/$organizationSlug/groups  organizations.groups
 web cloud /org/$organizationSlug/groups/$groupId  organizations.groups
-web cloud /org/$organizationSlug/organization  billing.plans, organizations.delete-organization, organizations.members, organizations.organization-settings
+web cloud /org/$organizationSlug/organization  billing.plans, organizations.delete-organization, organizations.members, organizations.organization-settings, publishing.signed-packages
 web cloud /org/$organizationSlug/setup  organizations.setup
 web cloud /org/$organizationSlug/setup/accounts  organizations.setup
 web cloud /org/$organizationSlug/setup/assistant  organizations.setup
@@ -893,13 +934,13 @@ web local /webhooks/$appId/$subscriptionId  automation.webhook-setup
 web marketing /  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /404  not a feature, content: The page shown for an address that matches nothing.
 web marketing /about-executor  not a feature, content: Marketing pages that present Executor with no product behavior.
-web marketing /apps  publishing.app-directory
-web marketing /apps/detail  publishing.app-directory
 web marketing /blog  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /blog/$  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /experiments/demo/posthog  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
 web marketing /experiments/demo/workflows  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
 web marketing /experiments/demo/workflows-round-one  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
+web marketing /explore  publishing.app-directory
+web marketing /explore/detail  publishing.app-directory
 web marketing /google-oauth  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /google-workspace  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /index.md  install.agent-readable-site

@@ -1,7 +1,7 @@
-import { Effect, Redacted } from "effect";
+import { Effect, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
 import type { JourneyStepFailed } from "@executor-js/lab";
-import type { Page } from "playwright";
+import type { CDPSession, Page } from "playwright";
 import type { HostedVisitor } from "../../src/implementation/harness.ts";
 
 interface Web {
@@ -122,26 +122,52 @@ export const signUpInBrowser = (web: Web, person: HostedVisitor) =>
     });
   });
 
+export interface PasskeyDevice {
+  readonly session: CDPSession;
+  readonly authenticatorId: string;
+}
+
 export const virtualAuthenticator = (web: Web, finishes: boolean) =>
-  web.act(
-    finishes
-      ? "give the browser a device that saves passkeys"
-      : "give the browser a device that cannot verify the person",
-    async (page) => {
-      const session = await page.context().newCDPSession(page);
-      await session.send("WebAuthn.enable");
-      await session.send("WebAuthn.addVirtualAuthenticator", {
-        options: {
-          protocol: "ctap2",
-          transport: "internal",
-          hasResidentKey: true,
-          hasUserVerification: true,
-          isUserVerified: finishes,
-          automaticPresenceSimulation: true,
-        },
+  Effect.gen(function* () {
+    let device: PasskeyDevice | undefined;
+    yield* web.act(
+      finishes
+        ? "give the browser a device that saves passkeys"
+        : "give the browser a device that cannot verify the person",
+      async (page) => {
+        const session = await page.context().newCDPSession(page);
+        await session.send("WebAuthn.enable");
+        const { authenticatorId } = await session.send("WebAuthn.addVirtualAuthenticator", {
+          options: {
+            protocol: "ctap2",
+            transport: "internal",
+            hasResidentKey: true,
+            hasUserVerification: true,
+            isUserVerified: finishes,
+            automaticPresenceSimulation: true,
+          },
+        });
+        device = { session, authenticatorId };
+      },
+    );
+    if (device === undefined) return yield* Effect.die(new Error("no virtual authenticator"));
+    return device;
+  });
+
+// external: Playwright's CDP types lack the `userName` Chromium reports for each credential.
+const SavedPasskeys = Schema.Array(Schema.Struct({ userName: Schema.String }));
+
+export const savedPasskeyUserNames = (web: Web, device: PasskeyDevice) =>
+  Effect.gen(function* () {
+    let names: ReadonlyArray<string> = [];
+    yield* web.act("read the passkeys the device saved", async () => {
+      const { credentials } = await device.session.send("WebAuthn.getCredentials", {
+        authenticatorId: device.authenticatorId,
       });
-    },
-  );
+      names = Schema.decodeUnknownSync(SavedPasskeys)(credentials).map((key) => key.userName);
+    });
+    return names;
+  });
 
 const asPerson = (person: HostedVisitor, path: string, body: unknown) =>
   Effect.gen(function* () {

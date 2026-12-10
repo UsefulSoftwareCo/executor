@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "An unlink whose hook failed only because its copy ran out of outbound requests would be marked failed and its link removed, so the hook never runs on the new copy and the app's cleanup at the provider is skipped."
+}

@@ -36,7 +36,6 @@ import {
   TestStageFailed,
   TestStageSlug,
 } from "../contracts/test-stage-lifetime.ts";
-import { ReleaseRefusal, releaseRefusalReport } from "../contracts/release-guard.ts";
 import { withStageAdmin } from "./test-stage-inventory.ts";
 import { discoverTestStages } from "./test-stage-discovery.ts";
 import { accountLimits, accountUsage, capacityCheck } from "./test-stage-capacity.ts";
@@ -110,37 +109,20 @@ const runChildReading = (command: ChildProcess.Command) =>
     );
     return { code: Number(code), lines: [...out, ...err] };
   }).pipe(Effect.scoped);
-const deployNewStage = (command: ChildProcess.Command, report: string) =>
+const deployNewStage = (command: ChildProcess.Command) =>
   Effect.gen(function* () {
-    const stopped = (code: number) =>
-      Effect.gen(function* () {
-        const refusal = yield* releaseRefusal(report);
-        return yield* Option.isSome(refusal)
-          ? refusal.value
-          : failure(`The child command exited with status ${code}.`);
-      });
+    const stopped = (code: number) => failure(`The child command exited with status ${code}.`);
     const first = yield* runChildReading(command);
     if (first.code === 0) return;
     const signature = retrySignature(first.lines);
-    if (signature === undefined || Option.isSome(yield* releaseRefusal(report)))
-      return yield* stopped(first.code);
-    const wait = yield* Config.Duration("TEST_STAGE_DEPLOY_RETRY_WAIT").pipe(
-      Config.withDefault(Duration.seconds(60)),
-    );
+    if (signature === undefined) return yield* stopped(first.code);
+    const wait = Duration.seconds(60);
     yield* Console.log(
       `Retrying the deploy once (${signature.name}): its first attempt failed only because ${signature.description}; waiting ${Duration.format(wait)} first.`,
     );
     yield* Effect.sleep(wait);
     const second = yield* runChildReading(command);
     if (second.code !== 0) return yield* stopped(second.code);
-  });
-const releaseRefusal = (report: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    if (!(yield* fs.exists(report))) return Option.none();
-    return Option.some(
-      yield* Schema.decodeUnknownEffect(ReleaseRefusal)(yield* fs.readFileString(report)),
-    );
   });
 const stageAppsFramework = Effect.gen(function* () {
   const path = yield* Path.Path;
@@ -448,10 +430,6 @@ const operation = (name: "deploy" | "plan") =>
               );
             const apps = name === "deploy" ? yield* stageAppsFramework : {};
             const path = yield* Path.Path;
-            const report = path.join(
-              yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped(),
-              "release-refusal.json",
-            );
             const alchemy = (output: "inherit" | "pipe") =>
               ChildProcess.make(
                 "alchemy",
@@ -469,7 +447,6 @@ const operation = (name: "deploy" | "plan") =>
                           NODE_OPTIONS: `--import=${path.resolve("scripts/apps-platform-loader.mjs")}`,
                         }
                       : {}),
-                    [releaseRefusalReport]: report,
                   },
                   extendEnv: true,
                   stdin: "inherit",
@@ -478,16 +455,8 @@ const operation = (name: "deploy" | "plan") =>
                 },
               );
             if (name === "deploy" && existing === undefined && process.stdout.isTTY !== true)
-              yield* deployNewStage(alchemy("pipe"), report);
-            else
-              yield* runChild(alchemy("inherit")).pipe(
-                Effect.catchTag("TestStageFailed", (failed) =>
-                  Effect.gen(function* () {
-                    const refusal = yield* releaseRefusal(report);
-                    return yield* Option.isSome(refusal) ? refusal.value : failed;
-                  }),
-                ),
-              );
+              yield* deployNewStage(alchemy("pipe"));
+            else yield* runChild(alchemy("inherit"));
           }).pipe(Effect.scoped, Effect.timeout(testStageDeployMilliseconds));
           if (name === "deploy") {
             const domain = yield* Config.String("TEST_STAGE_DOMAIN").pipe(

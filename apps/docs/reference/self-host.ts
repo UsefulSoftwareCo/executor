@@ -229,9 +229,6 @@ export function readSelfHostSettings(
     add(prefix + credentialNames[2], "string", "Unset");
     add(prefix + credentialNames[3], "secret string", "Unset");
   }
-  const testOAuth = oauth.match(/const testDefinitionsSetting = "([A-Z_]+)"/u)?.[1];
-  if (testOAuth === undefined) throw new Error("Cannot read the OAuth test setting");
-  add(testOAuth, "JSON array", "Unset");
 
   const bootstrap = read(`${host}/src/implementation/bootstrap.ts`);
   for (const [, resolver, key, file] of bootstrap.matchAll(

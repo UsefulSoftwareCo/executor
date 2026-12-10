@@ -1,4 +1,3 @@
-import { removalStallBindings } from "./infrastructure/organization-removal-stalls.ts";
 import { billingBindings } from "./infrastructure/billing-settings.ts";
 import * as Cloudflare from "alchemy/Cloudflare";
 import { cloudSite } from "./infrastructure/site.ts";
@@ -14,11 +13,7 @@ import { workerCode } from "./infrastructure/deploy-bundles.ts";
 import { identityBindings } from "./infrastructure/release.ts";
 import { coloBindings } from "./infrastructure/colo.ts";
 import { sentryBindings } from "./infrastructure/sentry.ts";
-import {
-  authRateLimitSwitchBindings,
-  cloudOrigin,
-  removalRevocationBudgetBindings,
-} from "./infrastructure/stage.ts";
+import { authRateLimitSwitchBindings, cloudOrigin } from "./infrastructure/stage.ts";
 import { clientMetadataBinding } from "./infrastructure/client-metadata.ts";
 import { cloudDevelopment } from "./contracts/development.ts";
 import { appCatalogBinding } from "./infrastructure/app-catalog.ts";
@@ -49,10 +44,8 @@ export default ApiApps.make(
         [selfBinding]: Cloudflare.Workers.Self,
         ...sentry.env,
         ...(yield* billingBindings),
-        ...(yield* removalStallBindings),
         ...(yield* coloBindings),
         ...(yield* authRateLimitSwitchBindings),
-        ...(yield* removalRevocationBudgetBindings),
         ...(origin === undefined ? {} : yield* clientMetadataBinding.pipe(Effect.orDie)),
         ...(origin === undefined ? {} : yield* appCatalogBinding),
       },

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a wake were taken whatever copy sent it, a wake the old copy asked for that arrived after the copy was let go for being idle, with the same build, would still set the app's alarm and start a copy at a time no copy asked for."
+}

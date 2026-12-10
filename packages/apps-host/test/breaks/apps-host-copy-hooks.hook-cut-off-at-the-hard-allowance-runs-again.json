@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a hook the host cut off by replacing its copy were reported as an ordinary failure, the host would at best guess at why it failed, and a link would be removed or a hook run again without the result saying the host itself cut the hook off."
+}

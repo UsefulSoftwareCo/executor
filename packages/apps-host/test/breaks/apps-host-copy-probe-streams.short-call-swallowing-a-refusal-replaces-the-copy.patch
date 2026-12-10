@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+index d42996b5e7..b1fe470408 100644
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -3365,7 +3365,6 @@ export class AppHost extends DurableObject<Environment> {
+   #opened() {
+     this.#open += 1;
+     this.#used();
+-    this.#calledSinceSession = true;
+     this.#armSilenceCheck();
+   }
+ 

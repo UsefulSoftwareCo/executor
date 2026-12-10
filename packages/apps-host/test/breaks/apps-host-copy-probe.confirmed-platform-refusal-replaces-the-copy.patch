@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -2254,8 +2254,6 @@
+       );
+       return "inconclusive";
+     }
+-    this.#copyRefused = true;
+-    this.#mustGo(copy);
+     this.#probeRow(
+       "outbound refused",
+       "error",

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a failed hook could probe its copy whenever it liked, every failing hook would spend one of the copy's outbound requests on a probe, past the interval meant to bound how many probes a copy pays for."
+}

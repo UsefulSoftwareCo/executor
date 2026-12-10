@@ -1,4 +1,4 @@
-# The `executor` command tree: 39 commands, resolved with Effect's CommandSpec from the tree bin.ts runs.
+# The `executor` command tree: 43 commands, resolved with Effect's CommandSpec from the tree bin.ts runs.
 # Global flags are listed once, on the root command. Descriptions are the help text each command prints.
 executor  command
 executor  description: Start or join the background Executor and open its dashboard
@@ -146,12 +146,44 @@ executor apps publish  flag --host  description: Executor origin, such as https:
 executor apps publish  flag --host: string, optional, Config
 executor apps publish  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
 executor apps publish  flag --organization: string, optional
+executor apps publish-version  command
+executor apps publish-version  description: Publish a commit as an immutable, signed package version under the organization's DID. package.json supplies the name, under the organization's executor.community handle or its claimed custom domain (@<domain>/<name>), and a semantic version; publish a new version for every change. Prints the resolved version: its DID, record CID and sha256 integrity, which pin it
+executor apps publish-version  flag --app  description: App ID, such as app_…; executor apps list prints each app's id
+executor apps publish-version  flag --app: string, required
+executor apps publish-version  flag --commit  description: Full 40-character Git commit to publish
+executor apps publish-version  flag --commit: string, required
+executor apps publish-version  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps publish-version  flag --host: string, optional, Config
+executor apps publish-version  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps publish-version  flag --organization: string, optional
+executor apps publish-version  flag --visibility  description: public (the default) lets anyone resolve and install the version; private keeps it visible to this organization only. A package keeps the visibility of its first version
+executor apps publish-version  flag --visibility: "public" | "private", optional
 executor apps published  command
 executor apps published  description: List apps this account has published
 executor apps published  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
 executor apps published  flag --host: string, optional, Config
 executor apps published  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
 executor apps published  flag --organization: string, optional
+executor apps publisher  command
+executor apps publisher  description: Show the organization's permanent publisher DID and the handles its signed packages publish under: its executor.community handle and, once claimed, its custom domain (customHandle). To publish as @<domain>/<name>, serve did as text/plain at https://<domain><verificationPath>, then run executor apps publisher claim --domain <domain>
+executor apps publisher  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps publisher  flag --host: string, optional, Config
+executor apps publisher  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps publisher  flag --organization: string, optional
+executor apps publisher claim  command
+executor apps publisher claim  description: Claim a domain as the organization's custom publisher handle. The host fetches https://<domain>/.well-known/atproto-did now and claims the domain only if it serves the organization's DID; a refusal names the DID to serve, and says when the domain already serves another DID, such as a Bluesky handle's, so a subdomain is needed. Organization admins only
+executor apps publisher claim  flag --domain  description: Public domain you control to publish under, such as example.com or apps.example.com. It must already serve this organization's DID, as executor apps publisher prints it, as text/plain at https://<domain>/.well-known/atproto-did
+executor apps publisher claim  flag --domain: string, required
+executor apps publisher claim  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps publisher claim  flag --host: string, optional, Config
+executor apps publisher claim  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps publisher claim  flag --organization: string, optional
+executor apps publisher unclaim  command
+executor apps publisher unclaim  description: Remove the organization's custom domain. Nothing new publishes under it, and versions already published stay under the organization's DID. Organization admins only
+executor apps publisher unclaim  flag --host  description: Executor origin, such as https://api.executor.sh. Defaults to EXECUTOR_HOST, then the host you signed in to last, then the local background Executor, which starts if needed
+executor apps publisher unclaim  flag --host: string, optional, Config
+executor apps publisher unclaim  flag --organization  description: Hosted organization. Required with EXECUTOR_ACCESS_TOKEN; after executor login it defaults to the organization that sign-in was approved for
+executor apps publisher unclaim  flag --organization: string, optional
 executor apps source  command
 executor apps source  description: Print an app's working source files and current commit. A ui/public/ file that is not text, or does not fit, is listed as {path, object, size}; pass --out to write every file
 executor apps source  flag --app  description: App ID, such as app_…; executor apps list prints each app's id

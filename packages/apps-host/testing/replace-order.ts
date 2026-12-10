@@ -152,7 +152,7 @@ const program = Effect.gen(function* () {
           user: event.account.owner.kind === "user" ? event.account.owner.userId : "app",
           label: labels.get(event.account.accountId ?? "") ?? "unknown",
         });
-        yield* events.result(app.id, event.id, { ok: true } as never);
+        yield* events.result(app.id, event.id, { ok: true } as never, started.claim);
       }
     }
   });

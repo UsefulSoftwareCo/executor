@@ -2,14 +2,11 @@ import {
   RequireBrowserSession,
   OrganizationId,
   OrganizationLogo,
-  type SetupProgress,
 } from "@executor-js/hosted-server";
 import {
   OrganizationReference,
   RequireOrganization,
 } from "@executor-js/hosted-server/organization";
-import { SetupSkip, SetupStep } from "@executor-js/hosted-server/setup";
-import { GrantId } from "@executor-js/mcp-auth/grants";
 import { ApiError } from "@executor-js/utils/api-error";
 import { Context, Effect, Schema } from "effect";
 import {
@@ -81,31 +78,11 @@ export const OnboardingEntry = Schema.Union([
   OnboardingDraft,
 ]);
 
-export const onboardingSkipExperiment = {
-  flag: "onboarding-skip-v1",
-  control: "skippable",
-  attributionDays: 7,
-} as const satisfies { readonly control: SetupSkip } & Record<string, unknown>;
-
-export const SetupSkipAssignment = Schema.Struct({ variant: SetupSkip, enrolled: Schema.Boolean });
-export type SetupSkipAssignment = typeof SetupSkipAssignment.Type;
-
 export const SetupSequence = Schema.Struct({
-  order: Schema.Literals(["accounts_first", "assistant_first"]),
-  enrolled: Schema.Boolean,
-  skip: SetupSkipAssignment,
+  order: Schema.optionalKey(Schema.Literals(["accounts_first", "assistant_first"])),
+  enrolled: Schema.optionalKey(Schema.Boolean),
 });
 export type SetupSequence = typeof SetupSequence.Type;
-
-export const SetupGate = Schema.Union([
-  Schema.Struct({ status: Schema.Literal("open") }),
-  Schema.Struct({
-    status: Schema.Literal("setup"),
-    step: SetupStep,
-    agent: Schema.optionalKey(GrantId),
-  }),
-]);
-export type SetupGate = typeof SetupGate.Type;
 
 export const OnboardingTeamCreated = Schema.Struct({
   ...OnboardingReady.fields,
@@ -144,11 +121,6 @@ export class Onboarding extends Context.Service<
       userId: string,
       organization: OrganizationId,
     ) => Effect.Effect<SetupSequence, OnboardingUnavailable>;
-    readonly gate: <E, R>(
-      userId: string,
-      organization: OrganizationId,
-      progress: Effect.Effect<SetupProgress, E, R>,
-    ) => Effect.Effect<SetupGate, OnboardingUnavailable, R>;
     readonly icon: (
       userId: string,
       owner: string,
@@ -188,13 +160,6 @@ export const setupGroup = HttpApiGroup.make("setup")
     HttpApiEndpoint.get("sequence", "/api/organizations/:organization/setup", {
       params: { organization: OrganizationReference },
       success: SetupSequence,
-      error: OnboardingUnavailable,
-    }),
-  )
-  .add(
-    HttpApiEndpoint.get("gate", "/api/organizations/:organization/setup/gate", {
-      params: { organization: OrganizationReference },
-      success: SetupGate,
       error: OnboardingUnavailable,
     }),
   )

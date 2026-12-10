@@ -88,7 +88,7 @@ section):
 
 - End every page with a `## Related` section.
 - Write every internal docs link with the `/docs/...` prefix (for example
-  `[Author an app](/docs/author-an-app)`) so links work both on the HTML site
+  `[Build an app](/docs/build)`) so links work both on the HTML site
   and in the raw `.md` files served to agents.
 - Verify that every linked destination exists, renders cleanly, and does not
   send a reader into `main`-only instructions that contradict the released

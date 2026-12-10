@@ -1,7 +1,5 @@
 import { fileURLToPath } from "node:url";
 import * as Alchemy from "alchemy";
-import * as Cloudflare from "alchemy/Cloudflare";
-import * as Command from "alchemy/Command";
 import * as Output from "alchemy/Output";
 import { AlchemyContextLive } from "alchemy/AlchemyContext";
 import { provideFreshArtifactStore } from "alchemy/Artifacts";
@@ -20,13 +18,9 @@ import {
 } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
 import { browserOnlySettings } from "../web/browser-only-settings.ts";
-import { cloudWorkers } from "../alchemy.run.ts";
-import { AppData } from "../src/infrastructure/app-data-worker.ts";
-import AppPages from "../src/app-ui.ts";
-import { Api } from "../src/main.ts";
+import { workerBundleSettings } from "../src/contracts/deploy-bundles.ts";
 import { previewSlug } from "../src/contracts/pr-preview-selection.ts";
-import { McpServer } from "../src/infrastructure/mcp-server-worker.ts";
-import { Marketing } from "../src/infrastructure/marketing-worker.ts";
+import { deployableStack } from "../src/infrastructure/deployable.ts";
 import { productionStage, testStagePrefix } from "../src/infrastructure/stage.ts";
 import { interactionFaultMarkers } from "../src/infrastructure/mcp-interaction-faults-local.ts";
 import { uploadedModulesPlugin } from "../src/infrastructure/worker-build.ts";
@@ -109,20 +103,37 @@ export interface Target {
   readonly configuration: Readonly<Record<string, string>>;
 }
 
+const productionConfiguration = {
+  ...deployConfiguration,
+  V1_WORKOS_API_KEY: "unused",
+  EXECUTOR_OAUTH_GITHUB_CLIENT_ID: "unused",
+  EXECUTOR_OAUTH_GITHUB_CLIENT_SECRET: "unused",
+  SENTRY_ENABLED: "true",
+  POSTHOG_ENABLED: "true",
+  SENTRY_URL: "https://sentry.io",
+  EXECUTOR_CLOUD_RELEASE_NOTES_FILE: fileURLToPath(
+    new URL("./no-release-notes.json", import.meta.url),
+  ),
+};
+
+const productionWorkerBundleSettings = {
+  EXECUTOR_APPS_PLATFORM: "true",
+  EXECUTOR_APPS_PLATFORM_ORGANIZATIONS: "00000000-0000-0000-0000-000000000000",
+} satisfies Record<(typeof workerBundleSettings)[number], string>;
+
+const appsOffWorkerBundleSettings = {
+  EXECUTOR_APPS_PLATFORM: "false",
+  EXECUTOR_APPS_PLATFORM_ORGANIZATIONS: "",
+} satisfies Record<(typeof workerBundleSettings)[number], string>;
+
 export const production: Target = {
   stage: productionStage,
-  configuration: {
-    ...deployConfiguration,
-    V1_WORKOS_API_KEY: "unused",
-    EXECUTOR_OAUTH_GITHUB_CLIENT_ID: "unused",
-    EXECUTOR_OAUTH_GITHUB_CLIENT_SECRET: "unused",
-    SENTRY_ENABLED: "true",
-    POSTHOG_ENABLED: "true",
-    SENTRY_URL: "https://sentry.io",
-    EXECUTOR_CLOUD_RELEASE_NOTES_FILE: fileURLToPath(
-      new URL("./no-release-notes.json", import.meta.url),
-    ),
-  },
+  configuration: { ...productionConfiguration, ...productionWorkerBundleSettings },
+};
+
+export const productionWithAppsOff: Target = {
+  stage: productionStage,
+  configuration: { ...productionConfiguration, ...appsOffWorkerBundleSettings },
 };
 
 export const preview = (number: number): Target => ({
@@ -166,21 +177,6 @@ const otherStackSettings = {
 class SiteBuildFailed extends Schema.TaggedError<SiteBuildFailed>()("SiteBuildFailed", {
   message: Schema.String,
 }) {}
-
-const budgetedWorkers = Alchemy.Stack(
-  "executor-next-hosted",
-  {
-    providers: Layer.mergeAll(Cloudflare.providers(), Command.providers()),
-    state: Alchemy.localState(),
-  },
-  Effect.gen(function* () {
-    yield* Api;
-    yield* AppData;
-    yield* AppPages;
-    yield* McpServer;
-    yield* Marketing;
-  }).pipe(Effect.provide(cloudWorkers)),
-);
 
 const hasUploadBudget = (props: WorkerProps) =>
   props.build?.output?.plugins?.some(
@@ -241,7 +237,7 @@ const buildSite = (props: SiteProps, buildVersion: string) =>
 
 export const buildWorkers = (target: Target) =>
   evalStack(
-    budgetedWorkers,
+    deployableStack,
     (stack) =>
       Effect.gen(function* () {
         const site = Object.values(stack.resources).find(
@@ -251,43 +247,49 @@ export const buildWorkers = (target: Target) =>
           return yield* new SiteBuildFailed({ message: "The stack declares no Site build" });
         yield* buildSite(site.Props as SiteProps, deployConfiguration.EXECUTOR_BUILD_VERSION);
         const bundler = yield* WorkerBundle;
-        const failures: Array<string> = [];
-        for (const resource of Object.values(stack.resources)) {
+        const budgeted = Object.values(stack.resources).flatMap((resource) => {
           const props = resource.Props as WorkerProps | undefined;
-          if (resource.Type !== "Cloudflare.Worker" || props === undefined) continue;
-          if (!hasUploadBudget(props)) continue;
-          const exit = yield* Effect.exit(
-            bundler.build({
-              id: resource.LogicalId,
-              main: props.main,
-              compatibility: getCompatibility(props),
-              entry: props.isExternal
-                ? { kind: "external" }
-                : { kind: "effect", exports: props.exports ?? {} },
-              stack: { name: stack.name, stage: stack.stage },
-              extraOptions: props.build,
+          return resource.Type === "Cloudflare.Worker" &&
+            props !== undefined &&
+            hasUploadBudget(props)
+            ? [{ id: resource.LogicalId, props }]
+            : [];
+        });
+        const failures = yield* Effect.forEach(
+          budgeted,
+          ({ id, props }) =>
+            Effect.gen(function* () {
+              const exit = yield* Effect.exit(
+                bundler.build({
+                  id,
+                  main: props.main,
+                  compatibility: getCompatibility(props),
+                  entry: props.isExternal
+                    ? { kind: "external" }
+                    : { kind: "effect", exports: props.exports ?? {} },
+                  stack: { name: stack.name, stage: stack.stage },
+                  extraOptions: props.build,
+                }),
+              );
+              if (Exit.isFailure(exit))
+                return [`${target.stage} ${id}: ${Cause.pretty(exit.cause).split("\n")[0]}`];
+              return exit.value.files.flatMap((file) => {
+                const content =
+                  typeof file.content === "string"
+                    ? file.content
+                    : new TextDecoder().decode(file.content);
+                return interactionFaultMarkers
+                  .filter((text) => content.includes(text))
+                  .map(
+                    (text) =>
+                      `${target.stage} ${id}: ${file.path} contains the local test ` +
+                      `hook text "${text}", which only an \`alchemy dev\` build may bundle`,
+                  );
+              });
             }),
-          );
-          if (Exit.isFailure(exit)) {
-            failures.push(
-              `${target.stage} ${resource.LogicalId}: ${Cause.pretty(exit.cause).split("\n")[0]}`,
-            );
-            continue;
-          }
-          for (const file of exit.value.files) {
-            const content =
-              typeof file.content === "string"
-                ? file.content
-                : new TextDecoder().decode(file.content);
-            for (const text of interactionFaultMarkers)
-              if (content.includes(text))
-                failures.push(
-                  `${target.stage} ${resource.LogicalId}: ${file.path} contains the local test ` +
-                    `hook text "${text}", which only an \`alchemy dev\` build may bundle`,
-                );
-          }
-        }
-        return failures;
+          { concurrency: 2 },
+        );
+        return failures.flat();
       }),
     { stage: target.stage },
   ).pipe(

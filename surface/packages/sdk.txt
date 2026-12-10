@@ -2589,6 +2589,7 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type: Omit<FlatExecutor, "appWorkflowRuns" | "appWorkflows" | "apps" | "publications" | "tools"> & {1}
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[OwnerMovesHost]: OwnerMoves
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PrefetchHost]: PrefetchHost
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PublicListingIconsHost]: PublicListingIcons
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[RepositoryHost]: RepositoryHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[SavedOAuthClientsHost]: SavedOAuthClients
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[StorageHost]: StorageHost
@@ -5516,7 +5517,7 @@
 @executor-js/sdk  PlatformStop  value{1}.action: String
 @executor-js/sdk  PlatformStop  value{1}.message: String
 @executor-js/sdk  PlatformStop  value{1}.retryable: Boolean
-@executor-js/sdk  PlatformStop  value{1}.tag: Literals<readonly ["CpuLimitExceeded", "AppHostRestarted", "FirstResponseTimeout", "StoppedByPlatform", "NotStarted", "BegunElsewhere"]>
+@executor-js/sdk  PlatformStop  value{1}.tag: Literals<readonly ["CpuLimitExceeded", "AppHostRestarted", "FirstResponseTimeout", "StoppedByPlatform", "NotStarted", "BegunElsewhere", "SubrequestBudget"]>
 @executor-js/sdk  PrefetchHost  const, interface
 @executor-js/sdk  PrefetchHost  value: typeof PrefetchHost
 @executor-js/sdk  PrefetchHost.invocation: (selection: {1}) => {2}
@@ -5693,6 +5694,19 @@
 @executor-js/sdk  PublicFileManifest  value{1}.files: $Array<typeof PublicFile>
 @executor-js/sdk  PublicFilePath  const
 @executor-js/sdk  PublicFilePath  value: String
+@executor-js/sdk  PublicListingIcons  interface
+@executor-js/sdk  PublicListingIcons.readRevisionFile: (input: {1}) => Effect<Uint8Array<ArrayBufferLike>, RegistryError, never>
+@executor-js/sdk  PublicListingIcons.readRevisionFile{1}.app: string & Brand<"app">
+@executor-js/sdk  PublicListingIcons.readRevisionFile{1}.commit: string
+@executor-js/sdk  PublicListingIcons.readRevisionFile{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  PublicListingIcons.readRevisionFile{1}.path: string
+@executor-js/sdk  PublicListingIcons.resolveForApp: (input: {1}) => Effect<PublicationIcon | undefined, RegistryError, never>
+@executor-js/sdk  PublicListingIcons.resolveForApp{1}.app: string & Brand<"app">
+@executor-js/sdk  PublicListingIcons.resolveForApp{1}.commit: string
+@executor-js/sdk  PublicListingIcons.resolveForApp{1}.files: SourceFiles
+@executor-js/sdk  PublicListingIcons.resolveForApp{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  PublicListingIconsHost  const
+@executor-js/sdk  PublicListingIconsHost  value: typeof PublicListingIconsHost
 @executor-js/sdk  Publication  const, type
 @executor-js/sdk  Publication  type: (typeof Publication)["Type"]
 @executor-js/sdk  Publication  value: Struct<{1}>
@@ -5924,10 +5938,14 @@
 @executor-js/sdk  RegistryOptions  type: Registry | {1}
 @executor-js/sdk  RegistryOptions  type{1}.storage: RegistryStorage
 @executor-js/sdk  RegistryStorage  interface
+@executor-js/sdk  RegistryStorage.allowsScope?: (owner: string & Brand<"OwnerId">, scope: string) => Effect<boolean, RegistryError, never> | undefined
+@executor-js/sdk  RegistryStorage.file?: (name: string, commit: string, path: string) => Effect<Uint8Array<ArrayBufferLike>, RegistryError, never> | undefined
 @executor-js/sdk  RegistryStorage.get: (name: string) => Effect<StoredPublication, RegistryError, never>
+@executor-js/sdk  RegistryStorage.icon?: (name: string, commit: string) => Effect<PublicationIcon, RegistryError, never> | undefined
 @executor-js/sdk  RegistryStorage.list: (name?: string | undefined) => Effect<ReadonlyArray<Publication>, RegistryError, never>
 @executor-js/sdk  RegistryStorage.owned: (owner: string & Brand<"OwnerId">) => Effect<ReadonlyArray<Publication>, RegistryError, never>
 @executor-js/sdk  RegistryStorage.publish: (input: StoredPublication) => Effect<Publication, RegistryError, never>
+@executor-js/sdk  RegistryStorage.snapshot?: (name: string, commit: string) => Effect<PublicationSnapshot, RegistryError, never> | undefined
 @executor-js/sdk  RegistryStorage.unpublish: (owner: string & Brand<"OwnerId">, name: string) => Effect<void, RegistryError, never>
 @executor-js/sdk  RelationBuilder  declared in packages/fumadb-effect/src/contracts/schema/relation.ts, not exported
 @executor-js/sdk  RelationBuilder type parameters: <Tables extends Record<string, AnyTable> = Record<string, AnyTable>, K extends number | string | symbol = keyof Tables>
@@ -8746,6 +8764,8 @@
 @executor-js/sdk  isUpload  signature: (file: CommitFile) => file is SourceUpload
 @executor-js/sdk  isolateStarts  const
 @executor-js/sdk  isolateStarts  value: ReadonlySet<"app" | "facet" | "facet-worker" | "runner" | "supervisor" | "supervisor-isolate">
+@executor-js/sdk  listingIconBuilds  const
+@executor-js/sdk  listingIconBuilds  value: 10
 @executor-js/sdk  makeExecutorStorage  const
 @executor-js/sdk  makeExecutorStorage  signature: (options: {1}) => Effect<ExecutorDatabase, never, SqlClient>
 @executor-js/sdk  makeExecutorStorage{1}.provider: "cockroachdb" | "mssql" | "mysql" | "postgresql" | "sqlite"
@@ -8895,6 +8915,8 @@
 @executor-js/sdk  packageScope  signature: (name: string) => string
 @executor-js/sdk  parseNamedOrganizations  const
 @executor-js/sdk  parseNamedOrganizations  signature: (raw: string) => Effect<NamedOrganizations, NamedOrganizationsRejected, never>
+@executor-js/sdk  parseRegistryListingSegments  const
+@executor-js/sdk  parseRegistryListingSegments  signature: (rawScope: string, rawLabel: string) => Option<string>
 @executor-js/sdk  processDeclarationLimits  const
 @executor-js/sdk  processDeclarationLimits  value: DeclarationLimits
 @executor-js/sdk  profileAppCopies  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
@@ -8939,6 +8961,8 @@
 @executor-js/sdk  refusedHostApi  signature: (failure: AppFailure | undefined) => boolean
 @executor-js/sdk  refusingNewFormat  const
 @executor-js/sdk  refusingNewFormat  signature: (executor: Executor@packages/sdk/src/contracts/executor.ts, held?: (app: string & Brand<"app">) => Effect<boolean, StorageError, never> | undefined) => Executor@packages/sdk/src/contracts/executor.ts
+@executor-js/sdk  registryListingLookupNames  const
+@executor-js/sdk  registryListingLookupNames  signature: (name: string) => ReadonlyArray<string>
 @executor-js/sdk  registryPublicationPath  const
 @executor-js/sdk  registryPublicationPath  signature: (name: string) => string
 @executor-js/sdk  removalLimits  const

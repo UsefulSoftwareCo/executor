@@ -52,7 +52,7 @@ export function McpAuthorizePage() {
       </McpConsentLayout>
     );
   if (!AsyncResult.isSuccess(client) || !AsyncResult.isSuccess(organizations))
-    return <McpConsentLoading />;
+    return <McpConsentLoading rows={4} />;
   return (
     <McpConsent
       query={query}

@@ -1,0 +1,12 @@
+diff --git a/packages/apps-next/src/internal/telemetry.ts b/packages/apps-next/src/internal/telemetry.ts
+index 62653eaf9c..baae688bfd 100644
+--- a/packages/apps-next/src/internal/telemetry.ts
++++ b/packages/apps-next/src/internal/telemetry.ts
+@@ -172,7 +172,6 @@ export const makeTelemetry = (options: { readonly maxBuffered?: number } = {}):
+     take,
+     relieve: async (sink) => {
+       if (sink === undefined) return;
+-      if (spans.length < max / 2 && logs.length < max / 2 && dropped === 0) return;
+       const batch = take();
+       if (batch === undefined) return;
+       try {

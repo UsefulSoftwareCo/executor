@@ -1,7 +1,4 @@
-import { apiKey, defaultKeyHasher } from "@better-auth/api-key";
-import { generateRandomString } from "better-auth/crypto";
-import { SqlClient } from "effect/sql";
-import { StorageError } from "@executor-js/sdk/core";
+import { apiKey } from "@better-auth/api-key";
 import type { GenericEndpointContext } from "@better-auth/core";
 import { fullAuthority } from "@executor-js/authorization";
 import { authCall } from "@executor-js/mcp-auth/oauth";
@@ -21,8 +18,6 @@ export const apiKeys = apiKey({
 });
 
 const KeyMetadata = Schema.NullOr(ApiKeyMetadata);
-export const pinnedKeyMetadata = (organization: OrganizationId) => ({ organization });
-
 export const apiKeyManagement = createAuthMiddleware(async (ctx) => {
   if (!ctx.path?.startsWith("/api-key/") || ctx.request === undefined) return;
   if (ctx.headers?.has("authorization")) throw new APIError("FORBIDDEN");
@@ -56,8 +51,6 @@ export const apiKeyManagement = createAuthMiddleware(async (ctx) => {
   if (!["/api-key/create", "/api-key/list", "/api-key/get", "/api-key/delete"].includes(ctx.path))
     throw new APIError("NOT_FOUND");
 });
-
-export const isApiKey = (token: string) => token.startsWith("exp_") || token.startsWith("sk_");
 
 const identity = (
   ctx: GenericEndpointContext,
@@ -133,18 +126,3 @@ export const browserPersonalTokenAccess = (
       return yield* Effect.fail(new APIError("UNAUTHORIZED"));
     return yield* identity(ctx, key);
   });
-
-export const managedAccountKey = (organization: OrganizationId, user: string) =>
-  Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const token = Redacted.make(`exp_${generateRandomString(64)}`);
-    const hash = yield* Effect.tryPromise({
-      try: () => defaultKeyHasher(Redacted.value(token)),
-      catch: () => new StorageError(),
-    });
-    yield* sql`insert into apikey (id, "configId", name, prefix, start, key, "referenceId", enabled,
-      "rateLimitEnabled", "rateLimitTimeWindow", "rateLimitMax", "requestCount", "createdAt", "updatedAt", metadata)
-      values (${crypto.randomUUID()}, 'default', ${managedKeyName}, 'exp_', ${Redacted.value(token).slice(0, 6)}, ${hash}, ${user}, true,
-        false, 86400000, 10, 0, now(), now(), ${JSON.stringify({ ...pinnedKeyMetadata(organization), executorApp: true })})`;
-    return token;
-  }).pipe(Effect.mapError(() => new StorageError()));

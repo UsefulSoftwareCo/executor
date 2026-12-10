@@ -84,8 +84,8 @@ const edits = [
     `import { isolateDeclarations } from "./isolate-memory.ts";\nimport { CloudExecutorAccounts } from "./cloud-executor-accounts.ts";\n`,
   ],
   [
-    `  const secrets = yield* cloudSecrets.pipe(Effect.orDie);\n`,
-    `  const secrets = yield* cloudSecrets.pipe(Effect.orDie);\n  const newFormatAccountsFor = yield* CloudExecutorAccounts;\n`,
+    `  const encryptionKey = yield* cloudEncryptionKey.pipe(Effect.orDie);\n`,
+    `  const encryptionKey = yield* cloudEncryptionKey.pipe(Effect.orDie);\n  const newFormatAccountsFor = yield* CloudExecutorAccounts;\n`,
   ],
   [
     `        hooks: lifecycle.hooks,\n`,
@@ -132,8 +132,8 @@ const mainEdits = [
   ],
   [`      appDomains.status,\n`, `      appDomains.status,\n      cloudAppsHostUi,\n`],
   [
-    `    return {\n      fetch: handle.pipe(\n`,
-    `    return {\n      ...appsHostAccountsRpc(executor, memoMap),\n      fetch: handle.pipe(\n`,
+    `    return {\n      ...mcpBrowserGrantRpc(auth.mcpBrowserGrant),\n`,
+    `    return {\n      ...appsHostAccountsRpc(executor, memoMap),\n      ...mcpBrowserGrantRpc(auth.mcpBrowserGrant),\n`,
   ],
   [
     `          ? HttpRouter.add(\n              "GET",\n              route,\n              forwardWhenNamed(appAuthDecision)(appUi.signIn(dashboard(null))),\n            ).pipe(\n`,

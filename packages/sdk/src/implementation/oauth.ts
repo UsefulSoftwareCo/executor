@@ -2043,7 +2043,7 @@ export const makeOAuth = (
       const raw = yield* decrypt(id, row.encrypted, JsonObject);
       const attempt = yield* decode(OAuthAttemptRecord, raw);
       yield* Effect.annotateCurrentSpan("oauth.provider.id", attempt.provider);
-      return { callback, id, attempt, legacySavedClient: Object.hasOwn(raw, "savedClient") };
+      return { callback, id, attempt };
     });
 
   const findOAuth = (input: typeof FindConnectionOAuth.Type) =>
@@ -2070,7 +2070,7 @@ export const makeOAuth = (
       const connectionState = yield* readConnection(db, input);
       if (connectionState.state.status === "completed") return connectionState.state.account;
       if (protocol === undefined) return yield* failed("oauth_unavailable");
-      const { callback, id, attempt, legacySavedClient } = yield* pendingAttempt(input.callbackUrl);
+      const { callback, id, attempt } = yield* pendingAttempt(input.callbackUrl);
       if (attempt.connection !== input.connection) return yield* failed("sign_in_replaced");
       const connection = yield* openConnection(db, input);
       if (connection.oauthAttempt !== id) return yield* failed("sign_in_replaced");
@@ -2099,7 +2099,7 @@ export const makeOAuth = (
         db.findFirst("oauthAttempts", { where: (b) => b("id", "=", id) }),
       );
       if (claimed?.status !== claim) return yield* failed("sign_in_used");
-      return yield* exchangeClaimed(protocol, input, callback, id, attempt, legacySavedClient).pipe(
+      return yield* exchangeClaimed(protocol, input, callback, id, attempt).pipe(
         Effect.tapError((error) =>
           Schema.is(OAuthCompletionFailed)(error) ||
           Schema.is(AccountConnectionRefused)(error) ||
@@ -2123,7 +2123,6 @@ export const makeOAuth = (
     callback: URL,
     id: OAuthAttemptId,
     attempt: typeof OAuthAttemptRecord.Type,
-    legacySavedClient: boolean,
   ) =>
     Effect.gen(function* () {
       if (attempt.reconnect) yield* reconnectTarget(db, attempt);
@@ -2139,7 +2138,6 @@ export const makeOAuth = (
           reason: "invalid_client",
           cause: { stage: "exchange" },
         });
-      if (legacySavedClient) return yield* failed("client_unavailable");
       const storedRef = isFirstPartyAttempt(attempt) ? undefined : attempt.storedClient;
       const scope: ClientScope | undefined = isFirstPartyAttempt(attempt)
         ? undefined

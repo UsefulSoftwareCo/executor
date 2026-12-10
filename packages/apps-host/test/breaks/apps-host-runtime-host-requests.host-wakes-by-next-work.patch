@@ -1,0 +1,13 @@
+diff --git a/packages/apps-next/src/internal/host-wake.ts b/packages/apps-next/src/internal/host-wake.ts
+index 7063d024fb..6cbbb8361b 100644
+--- a/packages/apps-next/src/internal/host-wake.ts
++++ b/packages/apps-next/src/internal/host-wake.ts
+@@ -52,7 +52,7 @@ export const makeHostWake = (): HostWake => {
+     },
+     answered: (next) => {
+       epoch += 1;
+-      bound = later(bound, next);
++      bound = next;
+     },
+   };
+ };

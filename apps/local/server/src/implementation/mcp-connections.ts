@@ -100,7 +100,12 @@ export const localMcpConnectionHandlers = (
         Effect.gen(function* () {
           const policy = yield* resolve(payload.apps);
           const saved = yield* oauth.connections
-            .create({ id: payload.id, name: payload.name, policy })
+            .create({
+              id: payload.id,
+              name: payload.name,
+              policy,
+              ...(payload.toolMode === undefined ? {} : { toolMode: payload.toolMode }),
+            })
             .pipe(
               Effect.mapError((status) =>
                 status === 409
@@ -117,7 +122,12 @@ export const localMcpConnectionHandlers = (
             return yield* new ConnectionNotFound({ connection: params.connection });
           const policy = yield* resolve(payload.apps);
           const saved = yield* oauth.connections
-            .update({ id: params.connection, name: payload.name, policy })
+            .update({
+              id: params.connection,
+              name: payload.name,
+              policy,
+              ...(payload.toolMode === undefined ? {} : { toolMode: payload.toolMode }),
+            })
             .pipe(
               Effect.mapError((status) =>
                 status === 404

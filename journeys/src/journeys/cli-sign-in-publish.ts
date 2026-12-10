@@ -37,3 +37,15 @@ export const installCloud = {
     "publishing.install-published/upstream-changes-do-not-follow",
   ],
 } as const satisfies Journey;
+
+export const signedPackageCloud = {
+  ...signedInOnCloud,
+  id: "cli-sign-in.signed-package-cloud",
+  feature: "publishing.signed-packages",
+  title:
+    "Signed in to Cloud, executor apps publisher shows the organization's DID and handle, and claiming an executor.community handle is refused",
+  proves: [
+    "publishing.signed-packages/publisher-identity",
+    "publishing.signed-packages/invalid-domain",
+  ],
+} as const satisfies Journey;

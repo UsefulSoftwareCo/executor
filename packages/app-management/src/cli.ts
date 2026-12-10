@@ -42,6 +42,7 @@ import type { LocalFile } from "./implementation/cli-source.ts";
 import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import {
   AppClientError,
+  DomainClaimRefused,
   HostRecovery,
   HostRequestFailed,
   LoginFailed,
@@ -96,6 +97,17 @@ const publication = {
   ),
   commit: commit("of the published version to install"),
 };
+const domain = Flag.String("domain").pipe(
+  Flag.withDescription(
+    "Public domain you control to publish under, such as example.com or apps.example.com. It must already serve this organization's DID, as executor apps publisher prints it, as text/plain at https://<domain>/.well-known/atproto-did",
+  ),
+);
+const visibility = Flag.Literals("visibility", ["public", "private"]).pipe(
+  Flag.withDescription(
+    "public (the default) lets anyone resolve and install the version; private keeps it visible to this organization only. A package keeps the visibility of its first version",
+  ),
+  Flag.optional,
+);
 export type { LocalServer } from "./implementation/hosts.ts";
 export class LocalServerUnavailable extends Schema.TaggedError<LocalServerUnavailable>()(
   "LocalServerUnavailable",
@@ -347,10 +359,10 @@ export type AppCommandFailure = typeof AppCommandFailure.Type;
 const updateCli =
   "Check executor --version, then install the current release: npm i -g executor@beta --include=optional";
 const operationStatus = (
-  appOperationErrors: typeof import("./contracts/api.ts").appOperationErrors,
+  errors: typeof import("./contracts/api.ts").packageOperationErrors,
   error: unknown,
 ) => {
-  for (const member of appOperationErrors)
+  for (const member of errors)
     if (Schema.is(member)(error)) return SchemaAST.resolveAt<number>("httpApiStatus")(member.ast);
   return undefined;
 };
@@ -440,8 +452,70 @@ export const describeAppFailure = (error: unknown): Effect.Effect<AppCommandFail
         ),
       );
 
+const verificationFile = (domain: string) => `https://${domain}/.well-known/atproto-did`;
+const domainClaimFailure = (error: DomainClaimRefused): AppCommandFailure => {
+  const details = {
+    details: {
+      reason: error.reason,
+      domain: error.domain,
+      ...(error.expectedDid === undefined ? {} : { expectedDid: error.expectedDid }),
+      ...(error.actualDid === undefined ? {} : { actualDid: error.actualDid }),
+    },
+  };
+  const claim = (target: string) => `executor apps publisher claim --domain ${target}`;
+  if (error.reason === "handle-mismatch" && error.expectedDid !== undefined) {
+    const serve = (target: string) =>
+      `serve ${error.expectedDid} as the whole body of ${verificationFile(target)}, with HTTP 200 and Content-Type text/plain`;
+    if (error.actualDid !== undefined)
+      return {
+        code: "DomainClaimRefused",
+        status: 400,
+        message: `${error.domain} already serves another ATProto DID, ${error.actualDid}, at ${verificationFile(error.domain)}, not this organization's ${error.expectedDid}. Nothing was claimed.`,
+        recovery: {
+          action: `Use a subdomain such as apps.${error.domain}: ${serve(`apps.${error.domain}`)}, then run ${claim(`apps.${error.domain}`)}.`,
+          instructions: `The domain is already an ATProto handle, often a Bluesky account's; replacing its /.well-known/atproto-did would break that handle. Do not overwrite it unless the user confirms that account should stop using ${error.domain}. Recommend a subdomain instead: deploy a static file at /.well-known/atproto-did on apps.${error.domain} whose body is exactly ${error.expectedDid}, check it with curl -s ${verificationFile(`apps.${error.domain}`)}, then run ${claim(`apps.${error.domain}`)}.`,
+        },
+        ...details,
+      };
+    return {
+      code: "DomainClaimRefused",
+      status: 400,
+      message: `${verificationFile(error.domain)} does not serve this organization's DID, ${error.expectedDid}. Nothing was claimed.`,
+      recovery: {
+        action: `${serve(error.domain).replace(/^s/u, "S")}, then run ${claim(error.domain)} again.`,
+        instructions: `Deploy a static file at /.well-known/atproto-did on ${error.domain} whose whole body is ${error.expectedDid}, served over HTTPS with HTTP 200 and Content-Type text/plain (not an HTML page, a single-page app fallback or a redirect to one). Check it with curl -s ${verificationFile(error.domain)}, which must print exactly that DID, then run ${claim(error.domain)}.`,
+      },
+      ...details,
+    };
+  }
+  if (error.reason === "invalid-handle")
+    return {
+      code: "DomainClaimRefused",
+      status: 400,
+      message: `${error.domain} cannot be claimed: ${error.message}`,
+      recovery: {
+        action: `Run ${claim("<domain>")} with a public domain you control, such as apps.example.com.`,
+        instructions:
+          "Packages already publish under the organization's executor.community handle without claiming it. A custom domain must be a public DNS name served over HTTPS, not an executor.community name, an IP address, localhost or a private name such as .local or .internal.",
+      },
+      ...details,
+    };
+  if (error.reason === "network")
+    return {
+      code: "DomainClaimRefused",
+      status: 400,
+      message: `Executor could not reach ${verificationFile(error.domain)}. Nothing was claimed.`,
+      recovery: {
+        action: `Check that ${error.domain} resolves publicly and serves HTTPS, then run ${claim(error.domain)} again.`,
+        instructions: `The host fetches ${verificationFile(error.domain)} over the public internet. Confirm DNS for ${error.domain} points at a deployed site with a valid TLS certificate, then retry.`,
+      },
+      ...details,
+    };
+  return { code: "DomainClaimRefused", status: 400, message: error.message, ...details };
+};
+
 const describeLoaded = (
-  { AppAccessDenied, AppOperationError, appOperationErrors }: typeof import("./contracts/api.ts"),
+  { AppAccessDenied, packageOperationErrors }: typeof import("./contracts/api.ts"),
   error: unknown,
 ): AppCommandFailure | undefined => {
   if (
@@ -491,6 +565,7 @@ const describeLoaded = (
           message: `Pushing the source with Git failed: ${error.detail}. The app's working source is unchanged.`,
           details: { reason: error.reason },
         };
+  if (Schema.is(DomainClaimRefused)(error)) return domainClaimFailure(error);
   if (Schema.is(LoginFailed)(error))
     return {
       code: "LoginFailed",
@@ -527,14 +602,16 @@ const describeLoaded = (
       message: `${error.file} is not a record this CLI wrote. Run executor logout to clear it, or remove the file.`,
     };
   if (isPlatformError(error)) return { code: "LocalFileError", message: error.message };
-  const wire = Schema.encodeUnknownOption(Schema.toCodecJson(AppOperationError))(error);
+  const wire = Schema.encodeUnknownOption(Schema.toCodecJson(Schema.Union(packageOperationErrors)))(
+    error,
+  );
   if (Option.isSome(wire)) {
     const fields = Schema.decodeUnknownOption(Schema.Record(Schema.String, Schema.Json))(
       wire.value,
     );
     const known = Schema.decodeUnknownOption(WireError)(wire.value);
     if (Option.isSome(fields) && Option.isSome(known)) {
-      const status = operationStatus(appOperationErrors, error);
+      const status = operationStatus(packageOperationErrors, error);
       return {
         code: known.value._tag,
         ...(status === undefined ? {} : { status }),
@@ -1013,6 +1090,102 @@ export const appsCommand = <E = never, R = never>(
             ),
           ),
         ),
+      ),
+      Command.make("publish-version", {
+        ...connection,
+        app,
+        commit: commit("to publish"),
+        visibility,
+      }).pipe(
+        Command.withDescription(
+          "Publish a commit as an immutable, signed package version under the organization's DID. package.json supplies the name, under the organization's executor.community handle or its claimed custom domain (@<domain>/<name>), and a semantic version; publish a new version for every change. Prints the resolved version: its DID, record CID and sha256 integrity, which pin it",
+        ),
+        Command.withHandler((args) =>
+          withHost(args.host, (host) =>
+            manage(host, args.organization, (api, tenant) =>
+              api
+                .publishVersion({
+                  params: { ...tenant, app: args.app },
+                  payload: {
+                    commit: args.commit,
+                    ...(Option.isSome(args.visibility)
+                      ? { visibility: args.visibility.value }
+                      : {}),
+                  },
+                  responseMode: "decoded-and-response",
+                })
+                .pipe(Effect.flatMap(printResponse)),
+            ),
+          ),
+        ),
+      ),
+      Command.make("publisher", connection).pipe(
+        Command.withDescription(
+          "Show the organization's permanent publisher DID and the handles its signed packages publish under: its executor.community handle and, once claimed, its custom domain (customHandle). To publish as @<domain>/<name>, serve did as text/plain at https://<domain><verificationPath>, then run executor apps publisher claim --domain <domain>",
+        ),
+        Command.withHandler((args) =>
+          withHost(args.host, (host) =>
+            manage(host, args.organization, (api, tenant) =>
+              api
+                .publisher({ params: tenant, responseMode: "decoded-and-response" })
+                .pipe(Effect.flatMap(printResponse)),
+            ),
+          ),
+        ),
+        Command.withSubcommands([
+          Command.make("claim", { ...connection, domain }).pipe(
+            Command.withDescription(
+              "Claim a domain as the organization's custom publisher handle. The host fetches https://<domain>/.well-known/atproto-did now and claims the domain only if it serves the organization's DID; a refusal names the DID to serve, and says when the domain already serves another DID, such as a Bluesky handle's, so a subdomain is needed. Organization admins only",
+            ),
+            Command.withHandler((args) =>
+              withHost(args.host, (host) =>
+                manage(host, args.organization, (api, tenant) =>
+                  api
+                    .claimPublisherDomain({
+                      params: tenant,
+                      payload: { domain: args.domain },
+                      responseMode: "decoded-and-response",
+                    })
+                    .pipe(
+                      Effect.catchTag("PackageRegistryError", (error) =>
+                        Effect.fail(
+                          new DomainClaimRefused({
+                            domain: args.domain.trim().toLowerCase(),
+                            reason: error.reason,
+                            message: error.message,
+                            ...(error.expectedDid === undefined
+                              ? {}
+                              : { expectedDid: error.expectedDid }),
+                            ...(error.actualDid === undefined
+                              ? {}
+                              : { actualDid: error.actualDid }),
+                          }),
+                        ),
+                      ),
+                      Effect.flatMap(printResponse),
+                    ),
+                ),
+              ),
+            ),
+          ),
+          Command.make("unclaim", connection).pipe(
+            Command.withDescription(
+              "Remove the organization's custom domain. Nothing new publishes under it, and versions already published stay under the organization's DID. Organization admins only",
+            ),
+            Command.withHandler((args) =>
+              withHost(args.host, (host) =>
+                manage(host, args.organization, (api, tenant) =>
+                  api
+                    .removePublisherDomain({
+                      params: tenant,
+                      responseMode: "decoded-and-response",
+                    })
+                    .pipe(Effect.flatMap(printResponse)),
+                ),
+              ),
+            ),
+          ),
+        ]),
       ),
       Command.make("credential", {
         action: Argument.Literals("action", ["get", "store", "erase"]).pipe(

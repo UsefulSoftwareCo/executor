@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -2224,7 +2224,7 @@
+     if (this.#challenge?.value === value) this.#challenge = undefined;
+     if (copy !== this.#copy) return "inconclusive";
+     const asked = `The app host had its copy send it a new request carrying a challenge, because ${why}`;
+-    if (answer === "acknowledged") {
++    if (answer === "acknowledged" || (answer !== "silent" && answer.threw === undefined)) {
+       this.#probeRow(
+         "outbound probe",
+         "ok",

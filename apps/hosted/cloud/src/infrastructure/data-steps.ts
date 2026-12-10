@@ -1,6 +1,7 @@
 import { AppManagementHost } from "@executor-js/app-management";
 import {
   catalogCopyRebuildScope,
+  catalogCopyRebuildStepName,
   hostDataSteps,
   runDataSteps,
   type AgentGrantExpiry,
@@ -24,6 +25,18 @@ const catalogCopyRebuildPace = 2;
 const catalogCopyRebuildPasses = 24;
 
 const reviewedThrough = "2_app_framework_pin_catch_up";
+
+const removedAfterProductionApplied = new Set([
+  "14_public_listing_icons",
+  "15_migrate_public_listings_to_atproto",
+]);
+
+const stepNumber = (name: string) => Number.parseInt(name, 10);
+
+const appliedThrough = (steps: ReadonlyArray<{ readonly name: string }>, named: string) =>
+  removedAfterProductionApplied.has(named)
+    ? steps.findLastIndex((step) => stepNumber(step.name) < stepNumber(named))
+    : steps.findIndex((step) => step.name === named);
 
 const tickOutcome = (...runs: ReadonlyArray<DataStepRun>) =>
   jobUnitCounts(
@@ -64,18 +77,28 @@ export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
       const { executor } = yield* Effect.flatten(AppManagementHost);
       const sql = yield* Effect.flatten(GroupDatabase);
       const deadline = (yield* Clock.currentTimeMillis) + tickBudgetMs;
+      const catalogRebuildActive =
+        mode === "report" ||
+        applyThrough === catalogCopyRebuildStepName ||
+        scope.all ||
+        scope.owners.size > 0 ||
+        scope.apps.size > 0;
       const steps = hostDataSteps({
         executor,
         blobs,
         agentGrants,
         executorAppRedeployed: executorDefaultRedeployed(wake),
         appCopies: hostedAppCopies(executor),
-        catalogCopyRebuild: {
-          rebuilt: () => wake,
-          scope,
-          pace,
-          passes: catalogCopyRebuildPasses,
-        },
+        ...(catalogRebuildActive
+          ? {
+              catalogCopyRebuild: {
+                rebuilt: () => wake,
+                scope,
+                pace,
+                passes: catalogCopyRebuildPasses,
+              },
+            }
+          : {}),
       });
       const run = (selected: typeof steps, selectedMode: typeof mode) =>
         runDataSteps(selected, {
@@ -86,7 +109,7 @@ export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
           deadline,
         }).pipe(Effect.provideService(SqlClient.SqlClient, sql));
       if (mode === "report") return tickOutcome(yield* run(steps, "report"));
-      const through = steps.findIndex((step) => step.name === applyThrough);
+      const through = appliedThrough(steps, applyThrough);
       if (through < 0) {
         yield* Effect.logError("CLOUD_DATA_STEPS_APPLY_THROUGH names no data step", applyThrough);
         return tickOutcome(yield* run(steps, "report"));

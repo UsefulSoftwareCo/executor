@@ -149,19 +149,6 @@ cloud public.cloud_organization_setup  constraint cloud_organization_setup_user_
 cloud public.cloud_organization_setup  index cloud_organization_setup_organization_id_key: CREATE UNIQUE INDEX cloud_organization_setup_organization_id_key ON public.cloud_organization_setup USING btree (organization_id)
 cloud public.cloud_organization_setup  index cloud_organization_setup_pkey: CREATE UNIQUE INDEX cloud_organization_setup_pkey ON public.cloud_organization_setup USING btree (user_id)
 cloud public.cloud_organization_setup  table
-cloud public.cloud_setup_assignment  column assigned_at: timestamp with time zone not null default now()
-cloud public.cloud_setup_assignment  column exposed_at: timestamp with time zone
-cloud public.cloud_setup_assignment  column organization_id: text not null
-cloud public.cloud_setup_assignment  column user_id: text not null
-cloud public.cloud_setup_assignment  column variant: text not null
-cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_assigned_at_not_null: NOT NULL assigned_at
-cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_organization_id_not_null: NOT NULL organization_id
-cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_pkey: PRIMARY KEY (user_id)
-cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_user_id_not_null: NOT NULL user_id
-cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_variant_check: CHECK ((variant = ANY (ARRAY['accounts_first'::text, 'assistant_first'::text])))
-cloud public.cloud_setup_assignment  constraint cloud_setup_assignment_variant_not_null: NOT NULL variant
-cloud public.cloud_setup_assignment  index cloud_setup_assignment_pkey: CREATE UNIQUE INDEX cloud_setup_assignment_pkey ON public.cloud_setup_assignment USING btree (user_id)
-cloud public.cloud_setup_assignment  table
 cloud public.cloud_setup_skip_assignment  column assigned_at: timestamp with time zone not null default now()
 cloud public.cloud_setup_skip_assignment  column completed_at: timestamp with time zone
 cloud public.cloud_setup_skip_assignment  column exposed_at: timestamp with time zone
@@ -472,6 +459,58 @@ cloud public.executor_oauth_grants  constraint executor_oauth_grants_status_not_
 cloud public.executor_oauth_grants  constraint executor_oauth_grants_updated_at_not_null: NOT NULL updated_at
 cloud public.executor_oauth_grants  index executor_oauth_grants_pkey: CREATE UNIQUE INDEX executor_oauth_grants_pkey ON public.executor_oauth_grants USING btree (id)
 cloud public.executor_oauth_grants  table
+cloud public.executor_package_blobs  column bytes: bytea not null
+cloud public.executor_package_blobs  column cid: text not null
+cloud public.executor_package_blobs  column created_at: timestamp with time zone not null default now()
+cloud public.executor_package_blobs  column did: text not null
+cloud public.executor_package_blobs  column mime_type: text
+cloud public.executor_package_blobs  column owner: text
+cloud public.executor_package_blobs  column visibility: text not null
+cloud public.executor_package_blobs  constraint executor_package_blobs_bytes_not_null: NOT NULL bytes
+cloud public.executor_package_blobs  constraint executor_package_blobs_cid_not_null: NOT NULL cid
+cloud public.executor_package_blobs  constraint executor_package_blobs_created_at_not_null: NOT NULL created_at
+cloud public.executor_package_blobs  constraint executor_package_blobs_did_not_null: NOT NULL did
+cloud public.executor_package_blobs  constraint executor_package_blobs_pkey: PRIMARY KEY (did, cid)
+cloud public.executor_package_blobs  constraint executor_package_blobs_visibility_check: CHECK ((visibility = ANY (ARRAY['public'::text, 'private'::text])))
+cloud public.executor_package_blobs  constraint executor_package_blobs_visibility_not_null: NOT NULL visibility
+cloud public.executor_package_blobs  index executor_package_blobs_pkey: CREATE UNIQUE INDEX executor_package_blobs_pkey ON public.executor_package_blobs USING btree (did, cid)
+cloud public.executor_package_blobs  table
+cloud public.executor_package_publishers  column created_at: timestamp with time zone not null default now()
+cloud public.executor_package_publishers  column custom_handle: text
+cloud public.executor_package_publishers  column did: text not null
+cloud public.executor_package_publishers  column keys: jsonb not null
+cloud public.executor_package_publishers  column owner: text not null
+cloud public.executor_package_publishers  constraint executor_package_publishers_created_at_not_null: NOT NULL created_at
+cloud public.executor_package_publishers  constraint executor_package_publishers_custom_handle_key: UNIQUE (custom_handle)
+cloud public.executor_package_publishers  constraint executor_package_publishers_did_key: UNIQUE (did)
+cloud public.executor_package_publishers  constraint executor_package_publishers_did_not_null: NOT NULL did
+cloud public.executor_package_publishers  constraint executor_package_publishers_keys_not_null: NOT NULL keys
+cloud public.executor_package_publishers  constraint executor_package_publishers_owner_not_null: NOT NULL owner
+cloud public.executor_package_publishers  constraint executor_package_publishers_pkey: PRIMARY KEY (owner)
+cloud public.executor_package_publishers  index executor_package_publishers_custom_handle_key: CREATE UNIQUE INDEX executor_package_publishers_custom_handle_key ON public.executor_package_publishers USING btree (custom_handle)
+cloud public.executor_package_publishers  index executor_package_publishers_did_key: CREATE UNIQUE INDEX executor_package_publishers_did_key ON public.executor_package_publishers USING btree (did)
+cloud public.executor_package_publishers  index executor_package_publishers_pkey: CREATE UNIQUE INDEX executor_package_publishers_pkey ON public.executor_package_publishers USING btree (owner)
+cloud public.executor_package_publishers  table
+cloud public.executor_package_records  column app_id: text
+cloud public.executor_package_records  column cid: text not null
+cloud public.executor_package_records  column collection: text not null
+cloud public.executor_package_records  column created_at: timestamp with time zone not null default now()
+cloud public.executor_package_records  column did: text not null
+cloud public.executor_package_records  column owner: text
+cloud public.executor_package_records  column record: bytea not null
+cloud public.executor_package_records  column rkey: text not null
+cloud public.executor_package_records  column visibility: text not null
+cloud public.executor_package_records  constraint executor_package_records_cid_not_null: NOT NULL cid
+cloud public.executor_package_records  constraint executor_package_records_collection_not_null: NOT NULL collection
+cloud public.executor_package_records  constraint executor_package_records_created_at_not_null: NOT NULL created_at
+cloud public.executor_package_records  constraint executor_package_records_did_not_null: NOT NULL did
+cloud public.executor_package_records  constraint executor_package_records_pkey: PRIMARY KEY (did, collection, rkey)
+cloud public.executor_package_records  constraint executor_package_records_record_not_null: NOT NULL record
+cloud public.executor_package_records  constraint executor_package_records_rkey_not_null: NOT NULL rkey
+cloud public.executor_package_records  constraint executor_package_records_visibility_check: CHECK ((visibility = ANY (ARRAY['public'::text, 'private'::text])))
+cloud public.executor_package_records  constraint executor_package_records_visibility_not_null: NOT NULL visibility
+cloud public.executor_package_records  index executor_package_records_pkey: CREATE UNIQUE INDEX executor_package_records_pkey ON public.executor_package_records USING btree (did, collection, rkey)
+cloud public.executor_package_records  table
 cloud public.executor_profile_app_copies  column accounts: json not null
 cloud public.executor_profile_app_copies  column app: character varying(255) not null
 cloud public.executor_profile_app_copies  column created_at: timestamp without time zone not null
@@ -504,23 +543,6 @@ cloud public.executor_providers  constraint executor_providers_id_not_null: NOT 
 cloud public.executor_providers  constraint executor_providers_pkey: PRIMARY KEY (id)
 cloud public.executor_providers  index executor_providers_pkey: CREATE UNIQUE INDEX executor_providers_pkey ON public.executor_providers USING btree (id)
 cloud public.executor_providers  table
-cloud public.executor_public_listings  column app: character varying(255) not null
-cloud public.executor_public_listings  column id: character varying(255) not null
-cloud public.executor_public_listings  column label: character varying(63) not null
-cloud public.executor_public_listings  column owner: character varying(255) not null
-cloud public.executor_public_listings  column release: json not null
-cloud public.executor_public_listings  column source: json not null
-cloud public.executor_public_listings  constraint executor_public_listings_app_not_null: NOT NULL app
-cloud public.executor_public_listings  constraint executor_public_listings_id_not_null: NOT NULL id
-cloud public.executor_public_listings  constraint executor_public_listings_label_not_null: NOT NULL label
-cloud public.executor_public_listings  constraint executor_public_listings_owner_label: UNIQUE (owner, label)
-cloud public.executor_public_listings  constraint executor_public_listings_owner_not_null: NOT NULL owner
-cloud public.executor_public_listings  constraint executor_public_listings_pkey: PRIMARY KEY (id)
-cloud public.executor_public_listings  constraint executor_public_listings_release_not_null: NOT NULL release
-cloud public.executor_public_listings  constraint executor_public_listings_source_not_null: NOT NULL source
-cloud public.executor_public_listings  index executor_public_listings_owner_label: CREATE UNIQUE INDEX executor_public_listings_owner_label ON public.executor_public_listings USING btree (owner, label)
-cloud public.executor_public_listings  index executor_public_listings_pkey: CREATE UNIQUE INDEX executor_public_listings_pkey ON public.executor_public_listings USING btree (id)
-cloud public.executor_public_listings  table
 cloud public.executor_scheduled_runs  column answer: character varying(32)
 cloud public.executor_scheduled_runs  column app: character varying(255) not null
 cloud public.executor_scheduled_runs  column expires_at: timestamp without time zone
@@ -835,17 +857,6 @@ cloud public.hosted_account_access  constraint hosted_account_access_revision_no
 cloud public.hosted_account_access  index hosted_account_access_organization_id_account_id_key: CREATE UNIQUE INDEX hosted_account_access_organization_id_account_id_key ON public.hosted_account_access USING btree (organization_id, account_id)
 cloud public.hosted_account_access  index hosted_account_access_pkey: CREATE UNIQUE INDEX hosted_account_access_pkey ON public.hosted_account_access USING btree (account_id)
 cloud public.hosted_account_access  table
-cloud public.hosted_account_groups  column account_id: text not null
-cloud public.hosted_account_groups  column group_id: text not null
-cloud public.hosted_account_groups  column organization_id: text not null
-cloud public.hosted_account_groups  constraint hosted_account_groups_account_id_not_null: NOT NULL account_id
-cloud public.hosted_account_groups  constraint hosted_account_groups_group_id_not_null: NOT NULL group_id
-cloud public.hosted_account_groups  constraint hosted_account_groups_organization_id_account_id_fkey: FOREIGN KEY (organization_id, account_id) REFERENCES hosted_account_access(organization_id, account_id) ON DELETE CASCADE
-cloud public.hosted_account_groups  constraint hosted_account_groups_organization_id_group_id_fkey: FOREIGN KEY (organization_id, group_id) REFERENCES hosted_groups(organization_id, id) ON DELETE CASCADE
-cloud public.hosted_account_groups  constraint hosted_account_groups_organization_id_not_null: NOT NULL organization_id
-cloud public.hosted_account_groups  constraint hosted_account_groups_pkey: PRIMARY KEY (account_id, group_id)
-cloud public.hosted_account_groups  index hosted_account_groups_pkey: CREATE UNIQUE INDEX hosted_account_groups_pkey ON public.hosted_account_groups USING btree (account_id, group_id)
-cloud public.hosted_account_groups  table
 cloud public.hosted_app_access  column audience: text not null
 cloud public.hosted_app_access  column creator_id: text
 cloud public.hosted_app_access  column id: text not null
@@ -1123,6 +1134,7 @@ cloud public.mcpConnection  column name: text not null
 cloud public.mcpConnection  column policy: text not null
 cloud public.mcpConnection  column resource: text not null
 cloud public.mcpConnection  column revoked: boolean not null
+cloud public.mcpConnection  column toolMode: text
 cloud public.mcpConnection  column updatedAt: timestamp with time zone not null
 cloud public.mcpConnection  column userId: text not null
 cloud public.mcpConnection  constraint mcpConnection_createdAt_not_null: NOT NULL "createdAt"
@@ -1144,6 +1156,7 @@ cloud public.mcpGrant  column mode: text
 cloud public.mcpGrant  column policy: text not null
 cloud public.mcpGrant  column resource: text not null
 cloud public.mcpGrant  column revoked: boolean not null
+cloud public.mcpGrant  column toolMode: text
 cloud public.mcpGrant  column userId: text not null
 cloud public.mcpGrant  constraint mcpGrant_clientId_not_null: NOT NULL "clientId"
 cloud public.mcpGrant  constraint mcpGrant_id_not_null: NOT NULL id
@@ -1410,13 +1423,6 @@ cloud public.private_cloud_migrations  constraint private_cloud_migrations_name_
 cloud public.private_cloud_migrations  constraint private_cloud_migrations_pkey: PRIMARY KEY (migration_id)
 cloud public.private_cloud_migrations  index private_cloud_migrations_pkey: CREATE UNIQUE INDEX private_cloud_migrations_pkey ON public.private_cloud_migrations USING btree (migration_id)
 cloud public.private_cloud_migrations  table
-cloud public.private_executor_public_apps_settings  column key: character varying(255) not null
-cloud public.private_executor_public_apps_settings  column value: text not null
-cloud public.private_executor_public_apps_settings  constraint private_executor_public_apps_settings_key_not_null: NOT NULL key
-cloud public.private_executor_public_apps_settings  constraint private_executor_public_apps_settings_pkey: PRIMARY KEY (key)
-cloud public.private_executor_public_apps_settings  constraint private_executor_public_apps_settings_value_not_null: NOT NULL value
-cloud public.private_executor_public_apps_settings  index private_executor_public_apps_settings_pkey: CREATE UNIQUE INDEX private_executor_public_apps_settings_pkey ON public.private_executor_public_apps_settings USING btree (key)
-cloud public.private_executor_public_apps_settings  table
 cloud public.private_executor_settings  column key: character varying(255) not null
 cloud public.private_executor_settings  column value: text not null
 cloud public.private_executor_settings  constraint private_executor_settings_key_not_null: NOT NULL key
@@ -1483,18 +1489,6 @@ cloud public.private_v1_captured_api_key  constraint private_v1_captured_api_key
 cloud public.private_v1_captured_api_key  constraint private_v1_captured_api_key_workos_key_id_not_null: NOT NULL workos_key_id
 cloud public.private_v1_captured_api_key  index private_v1_captured_api_key_pkey: CREATE UNIQUE INDEX private_v1_captured_api_key_pkey ON public.private_v1_captured_api_key USING btree (workos_key_id)
 cloud public.private_v1_captured_api_key  table
-cloud public.private_v1_import_allowed  column added_at: timestamp with time zone not null default now()
-cloud public.private_v1_import_allowed  column displace_v2_org_id: text
-cloud public.private_v1_import_allowed  column into_integrations: text[]
-cloud public.private_v1_import_allowed  column into_mode: text
-cloud public.private_v1_import_allowed  column into_v2_org_id: text
-cloud public.private_v1_import_allowed  column note: text
-cloud public.private_v1_import_allowed  column v1_org_id: text not null
-cloud public.private_v1_import_allowed  constraint private_v1_import_allowed_added_at_not_null: NOT NULL added_at
-cloud public.private_v1_import_allowed  constraint private_v1_import_allowed_pkey: PRIMARY KEY (v1_org_id)
-cloud public.private_v1_import_allowed  constraint private_v1_import_allowed_v1_org_id_not_null: NOT NULL v1_org_id
-cloud public.private_v1_import_allowed  index private_v1_import_allowed_pkey: CREATE UNIQUE INDEX private_v1_import_allowed_pkey ON public.private_v1_import_allowed USING btree (v1_org_id)
-cloud public.private_v1_import_allowed  table
 cloud public.private_v1_import_billing  column organization_id: text not null
 cloud public.private_v1_import_billing  column state: text not null
 cloud public.private_v1_import_billing  column stripe_subscription_id: text
@@ -1534,21 +1528,6 @@ cloud public.private_v1_import_map  constraint private_v1_import_map_v1_org_id_n
 cloud public.private_v1_import_map  index private_v1_import_map_org: CREATE INDEX private_v1_import_map_org ON public.private_v1_import_map USING btree (v1_org_id)
 cloud public.private_v1_import_map  index private_v1_import_map_v1_kind_v1_id_key: CREATE UNIQUE INDEX private_v1_import_map_v1_kind_v1_id_key ON public.private_v1_import_map USING btree (v1_kind, v1_id)
 cloud public.private_v1_import_map  table
-cloud public.private_v1_import_org  column report: jsonb not null
-cloud public.private_v1_import_org  column run_id: text not null
-cloud public.private_v1_import_org  column state: text not null
-cloud public.private_v1_import_org  column updated_at: timestamp with time zone not null default now()
-cloud public.private_v1_import_org  column v1_org_id: text not null
-cloud public.private_v1_import_org  column v2_org_id: text
-cloud public.private_v1_import_org  constraint private_v1_import_org_pkey: PRIMARY KEY (v1_org_id)
-cloud public.private_v1_import_org  constraint private_v1_import_org_report_not_null: NOT NULL report
-cloud public.private_v1_import_org  constraint private_v1_import_org_run_id_not_null: NOT NULL run_id
-cloud public.private_v1_import_org  constraint private_v1_import_org_state_check: CHECK ((state = ANY (ARRAY['planned'::text, 'frozen'::text, 'importing'::text, 'imported'::text, 'cutover'::text, 'failed'::text, 'rolled_back'::text])))
-cloud public.private_v1_import_org  constraint private_v1_import_org_state_not_null: NOT NULL state
-cloud public.private_v1_import_org  constraint private_v1_import_org_updated_at_not_null: NOT NULL updated_at
-cloud public.private_v1_import_org  constraint private_v1_import_org_v1_org_id_not_null: NOT NULL v1_org_id
-cloud public.private_v1_import_org  index private_v1_import_org_pkey: CREATE UNIQUE INDEX private_v1_import_org_pkey ON public.private_v1_import_org USING btree (v1_org_id)
-cloud public.private_v1_import_org  table
 cloud public.private_v1_legacy_org  column recorded_at: timestamp with time zone not null default now()
 cloud public.private_v1_legacy_org  column v1_org_id: text not null
 cloud public.private_v1_legacy_org  column v1_slug: text not null

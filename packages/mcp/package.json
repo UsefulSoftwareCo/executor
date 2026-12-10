@@ -5,7 +5,8 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./browser": "./src/contracts/browser.ts"
+    "./browser": "./src/contracts/browser.ts",
+    "./tool-mode": "./src/contracts/tool-mode.ts"
   },
   "dependencies": {
     "@executor-js/sdk": "workspace:*",

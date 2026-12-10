@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -398,7 +398,6 @@
+   // external: workerd constructs an entrypoint for each session the copy opens through its binding, and a session is what Cloudflare charges the copy for; calls on what the session returns are not charged again.
+   constructor(ctx: EntrypointContext, env: Environment) {
+     super(ctx, env);
+-    countSession(env, ctx);
+   }
+   #control<A>(pathname: string, body: unknown): Promise<Result<A>> {
+     return this.env.CONTROL.fetch(`https://control.internal${pathname}`, {

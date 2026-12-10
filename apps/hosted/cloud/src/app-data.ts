@@ -8,7 +8,7 @@ import {
   FacetInvocation,
   type FacetBundle,
 } from "@executor-js/app-data/cloudflare";
-import { AppData, runnerReadsBuilds } from "./infrastructure/app-data-worker.ts";
+import { AppData } from "./infrastructure/app-data-worker.ts";
 import { AppDataSupervisor, appDataSupervisors } from "./infrastructure/app-data.ts";
 import { AppCluster } from "./infrastructure/app-cluster.ts";
 import { RuntimeContext } from "alchemy";
@@ -283,7 +283,6 @@ export default AppData.make(
       env: {
         ...(yield* telemetryBindings("AppData")),
         ...(yield* appOutboundBindings),
-        [runnerReadsBuilds.name]: runnerReadsBuilds.value,
         ...(yield* sentryBindings("AppData")).env,
         ...(yield* identityBindings("AppData")),
         ...(yield* coloBindings),

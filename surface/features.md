@@ -18,16 +18,16 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 
 ## Counts
 
-- features: 74
-- behaviors: 361
+- features: 75
+- behaviors: 380
 - features on `local-web`: 36
-- features on `cloud-web`: 54
+- features on `cloud-web`: 55
 - features on `self-host-web`: 49
-- features on `local-api`: 26
-- features on `cloud-api`: 24
-- features on `self-host-api`: 24
+- features on `local-api`: 27
+- features on `cloud-api`: 25
+- features on `self-host-api`: 25
 - features on `desktop`: 10
-- features on `cli`: 17
+- features on `cli`: 18
 - features on `mcp`: 6
 - features on `docs`: 1
 - features on `marketing`: 2
@@ -36,10 +36,10 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - claimed self-host web routes: 32
 - claimed docs routes: 2
 - claimed marketing routes: 6
-- claimed local HTTP endpoints: 214
-- claimed Cloud HTTP endpoints: 182
-- claimed self-host HTTP endpoints: 143
-- claimed CLI commands: 38
+- claimed local HTTP endpoints: 222
+- claimed Cloud HTTP endpoints: 201
+- claimed self-host HTTP endpoints: 151
+- claimed CLI commands: 42
 - claimed MCP tools: 6
 - claimed IPC channels: 9
 
@@ -1385,27 +1385,27 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - title: Connect to Executor
 - summary: When an MCP client signs in, choose what it can reach and how its approvals are answered, and allow it.
 - surfaces: `local-web`, `cloud-web`, `self-host-web`
-- reach `local-web` 1: Add Executor in an MCP client › Connect to Executor › Access, Approvals › Connect
+- reach `local-web` 1: Add Executor in an MCP client › Connect to Executor › Access, Approvals, Tools › Connect
 - reach `local-web` 1 web-route: `/mcp/authorize`
 - reach `local-web` 1 http: `* /api/auth/*`
 - reach `local-web` 1 http: `* /mcp`
 - reach `local-web` 1 http: `GET /.well-known/oauth-authorization-server`
 - reach `local-web` 1 http: `GET /.well-known/oauth-protected-resource/mcp`
-- reach `cloud-web` 1: Add Executor in an MCP client that signs in only on the issuer's own origin › Connect to Executor › Organization, Access, Approvals › Connect
+- reach `cloud-web` 1: Add Executor in an MCP client that signs in only on the issuer's own origin › Connect to Executor › Organization, Access, Approvals, Tools › Connect
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/authorize`
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/device-authorization`
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/introspect`
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/register`
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/revoke`
 - reach `cloud-web` 1 http: `* /api/auth/oauth2/token`
-- reach `cloud-web` 2: Add Executor in an MCP client › Connect to Executor › Organization, Access, Approvals › Connect
+- reach `cloud-web` 2: Add Executor in an MCP client › Connect to Executor › Organization, Access, Approvals, Tools › Connect
 - reach `cloud-web` 2 web-route: `/mcp/authorize`
 - reach `cloud-web` 2 http: `* /api/auth/*`
 - reach `cloud-web` 2 http: `* /mcp`
 - reach `cloud-web` 2 http: `* /org/:organization/mcp`
 - reach `cloud-web` 2 http: `GET /.well-known/oauth-authorization-server`
 - reach `cloud-web` 2 http: `GET /.well-known/oauth-protected-resource/mcp`
-- reach `self-host-web` 1: Add Executor in an MCP client › Connect to Executor › Organization, Access, Approvals › Connect
+- reach `self-host-web` 1: Add Executor in an MCP client › Connect to Executor › Organization, Access, Approvals, Tools › Connect
 - reach `self-host-web` 1 web-route: `/mcp/authorize`
 - reach `self-host-web` 1 http: `* /api/auth/*`
 - reach `self-host-web` 1 http: `* /mcp`
@@ -2027,7 +2027,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cloud-web` 1: After creating a team › Setup
 - reach `cloud-web` 1 web-route: `/org/$organizationSlug/setup`
 - reach `cloud-web` 1 http: `GET /api/organizations/:organization/setup`
-- reach `cloud-web` 1 http: `GET /api/organizations/:organization/setup/gate`
 - reach `cloud-web` 2: Setup › Connect your assistant › Add the MCP server › Send your first prompt
 - reach `cloud-web` 2 web-route: `/org/$organizationSlug/setup/assistant`
 - reach `cloud-web` 2 http: `GET /api/organizations/:organization/mcp-connections`
@@ -2120,7 +2119,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cloud-web` 2: After signing in › Create a passkey
 - reach `cloud-web` 2 http: `* /api/auth/*`
 - behavior `add-passkey` works: Add passkey saves a passkey from the device.
-- behavior `add-passkey` proof: The passkey is listed, and Sign in with a passkey works on the next sign-in.
+- behavior `add-passkey` proof: The passkey is listed, the device saves it under the person's email, and Sign in with a passkey works on the next sign-in.
 - behavior `enrollment-prompt` works: After signing in, Executor offers Create a passkey, which can be skipped with Not now.
 - behavior `enrollment-prompt` proof: Not now continues to the dashboard without adding a passkey.
 - behavior `enrollment-fails` fails: When the device does not finish, the prompt says the passkey was not added and to try again or choose Not now.
@@ -2199,21 +2198,26 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## publishing.app-directory
 
 - title: App directory
-- summary: Browse and search published apps on the public website, and read each one's published source.
+- summary: Browse and search published apps on the public website and view each app's overview.
 - surfaces: `marketing`
-- reach `marketing` 1: Website › Apps › Search apps… › A published app at /apps/scope/name › Published source
-- reach `marketing` 1 web-route: `/apps`
-- reach `marketing` 1 web-route: `/apps/detail`
+- reach `marketing` 1: Website › Explore › Search apps… › A published app at /explore/scope/name › About this app
+- reach `marketing` 1 web-route: `/explore`
+- reach `marketing` 1 web-route: `/explore/detail`
 - reach `marketing` 1 http: `GET /api/registry/apps`
+- reach `marketing` 1 http: `GET /api/registry/catalog-readme`
 - reach `marketing` 1 http: `GET /api/registry/file`
 - reach `marketing` 1 http: `GET /api/registry/source`
 - behavior `browse` works: The directory lists published apps, and Search apps narrows them.
 - behavior `browse` proof: A newly published app appears in the list.
-- behavior `read-source` works: A published app's page lists its source files and shows a chosen file.
-- behavior `read-source` proof: The files match the published commit.
-- behavior `copy-link` works: Copy link copies the address of a published app's page.
-- behavior `copy-link` proof: Opening the copied address shows the same app.
-- behavior `unpublished-app` refuses: The page of an unpublished or unknown app says App not found and links back to Apps.
+- behavior `catalog-templates` works: Explore also lists every template in Executor's app catalog under @executor, after Executor's own and community apps unless a search names it, each with its catalog icon, its README and an install prompt naming its catalog entry; a template published as a real app is listed once, as that app.
+- behavior `catalog-templates` proof: A catalog template's page shows the README from its catalog source, and its install prompt names apps.install with its entry.
+- behavior `read-source` works: A published app's page shows its overview and README without showing source code.
+- behavior `read-source` proof: The overview matches the published commit.
+- behavior `canonical-url` works: Short bare-scope, @-prefixed, mixed-case, trailing-slash, and legacy /apps URLs permanently redirect to the canonical /explore listing address with query parameters preserved, and missing listings advertise the requested address instead of /explore/detail.
+- behavior `canonical-url` proof: GET and HEAD requests redirect non-canonical URLs with 308 to the canonical listing path.
+- behavior `preview-card` works: Published app pages carry per-app Open Graph and Twitter card metadata and serve a 2400x1260 PNG preview card at both canonical and short or @-prefixed og.png paths.
+- behavior `preview-card` proof: Canonical page metadata names the app and links to its versioned og.png card.
+- behavior `unpublished-app` refuses: The page of an unpublished or unknown app says App not found and links back to Explore.
 - behavior `unpublished-app` proof: No source files are shown.
 
 ## publishing.install-published
@@ -2292,12 +2296,118 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `only-admins-publish` refuses: Members who are not owners or admins are told that only organization owners and admins can publish apps.
 - behavior `only-admins-publish` proof: The Publish button is disabled for them.
 - behavior `only-admins-publish` only on: `cloud-web`, `self-host-web`
+- behavior `listing-icon` works: A listing shows the icon its app's code declares, also when the published commit only renamed, described or titled the app and was never deployed, as after Rename and continue.
+- behavior `listing-icon` proof: The registry serves that icon for the published commit, and its preview card draws it.
+- behavior `listing-icon` only on: `cloud-web`
 - behavior `unpublish` works: executor apps unpublish removes a listing; installed copies keep working.
 - behavior `unpublish` proof: The listing is gone from the directory, and an app installed from it still runs.
 - behavior `unpublish` only on: `cli`
 - behavior `api-publish` works: The API previews and publishes a commit, lists your listings, and removes one.
 - behavior `api-publish` proof: A published commit appears in the app directory.
 - behavior `api-publish` only on: `local-api`, `cloud-api`, `self-host-api`
+
+## publishing.signed-packages
+
+- title: Signed package versions
+- summary: Publish immutable, signed package versions under the organization's DID and its executor.community handle or a custom domain it verified, label them, and resolve and verify them from Executor's registry, ATProto clients or another registry.
+- surfaces: `cloud-web`, `local-api`, `cloud-api`, `self-host-api`, `cli`
+- reach `cloud-web` 1: Sidebar › Settings › Publishing identity
+- reach `cloud-web` 1 web-route: `/org/$organizationSlug/organization`
+- reach `cloud-web` 1 http: `DELETE /api/organizations/:organization/app-packages/publisher/domain`
+- reach `cloud-web` 1 http: `GET /api/organizations/:organization/app-packages/publisher`
+- reach `cloud-web` 1 http: `POST /api/organizations/:organization/app-packages/publisher/domain`
+- reach `local-api` 1: Call the local HTTP API with the server's API key
+- reach `local-api` 1 http: `DELETE /api/app-packages/publisher/domain`
+- reach `local-api` 1 http: `GET /api/app-packages`
+- reach `local-api` 1 http: `GET /api/app-packages/bundle`
+- reach `local-api` 1 http: `GET /api/app-packages/publisher`
+- reach `local-api` 1 http: `GET /api/app-packages/resolve`
+- reach `local-api` 1 http: `POST /api/app-packages/labels`
+- reach `local-api` 1 http: `POST /api/app-packages/publisher/domain`
+- reach `local-api` 1 http: `POST /api/apps/:app/package-versions`
+- reach `cloud-api` 1: Call the organization's HTTP API with a token
+- reach `cloud-api` 1 http: `DELETE /api/organizations/:organization/app-packages/publisher/domain`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/app-packages`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/app-packages/bundle`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/app-packages/publisher`
+- reach `cloud-api` 1 http: `GET /api/organizations/:organization/app-packages/resolve`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/app-packages/labels`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/app-packages/publisher/domain`
+- reach `cloud-api` 1 http: `POST /api/organizations/:organization/apps/:app/package-versions`
+- reach `cloud-api` 2: Read the public registry, or point an ATProto client at it
+- reach `cloud-api` 2 http: `GET /.well-known/atproto-did`
+- reach `cloud-api` 2 http: `GET /.well-known/did.json`
+- reach `cloud-api` 2 http: `GET /api/registry/explore`
+- reach `cloud-api` 2 http: `GET /api/registry/package`
+- reach `cloud-api` 2 http: `GET /api/registry/resolve`
+- reach `cloud-api` 2 http: `GET /publishers/:id/did.json`
+- reach `cloud-api` 2 http: `GET /xrpc/com.atproto.identity.resolveHandle`
+- reach `cloud-api` 2 http: `GET /xrpc/com.atproto.repo.describeRepo`
+- reach `cloud-api` 2 http: `GET /xrpc/com.atproto.repo.getRecord`
+- reach `cloud-api` 2 http: `GET /xrpc/com.atproto.repo.listRecords`
+- reach `cloud-api` 2 http: `GET /xrpc/com.atproto.sync.getBlob`
+- reach `self-host-api` 1: Call the organization's HTTP API with a token
+- reach `self-host-api` 1 http: `DELETE /api/organizations/:organization/app-packages/publisher/domain`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/app-packages`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/app-packages/bundle`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/app-packages/publisher`
+- reach `self-host-api` 1 http: `GET /api/organizations/:organization/app-packages/resolve`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/app-packages/labels`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/app-packages/publisher/domain`
+- reach `self-host-api` 1 http: `POST /api/organizations/:organization/apps/:app/package-versions`
+- reach `cli` 1: Run executor apps publisher, executor apps publisher claim --domain, executor apps publisher unclaim or executor apps publish-version --app with --commit
+- reach `cli` 1 cli: `executor apps publish-version`
+- reach `cli` 1 cli: `executor apps publisher`
+- reach `cli` 1 cli: `executor apps publisher claim`
+- reach `cli` 1 cli: `executor apps publisher unclaim`
+- behavior `publish-signed-version` works: Publishing a commit as a package version returns the organization's DID, the version, its record CID and the bundle's sha256 integrity, attested by the registry.
+- behavior `publish-signed-version` proof: Resolving the package by name returns the same DID, CID and integrity, with its signature and integrity verified.
+- behavior `publish-signed-version` only on: `cloud-api`
+- behavior `publisher-identity` works: The organization's publisher shows its permanent DID, its executor.community handle as a package scope, its DID document URL and the /.well-known/atproto-did path a custom domain serves the DID at.
+- behavior `publisher-identity` proof: The DID document at that URL names the same DID and handle.
+- behavior `publisher-identity` only on: `cloud-api`, `cloud-web`, `cli`
+- behavior `agent-prompt` works: Copy prompt for your agent copies a prompt naming the organization's DID, the domain typed in, the /.well-known/atproto-did file to serve as plain text, the check for a DID the domain already serves, and the executor apps publisher claim and publish-version commands.
+- behavior `agent-prompt` proof: The copied prompt contains the DID and domain shown on the page.
+- behavior `agent-prompt` only on: `cloud-web`
+- behavior `claim-custom-domain` works: Verifying a domain that serves the organization's DID at /.well-known/atproto-did adds it as a verified package scope, and packages publish as @domain/name.
+- behavior `claim-custom-domain` proof: The DID document lists the domain first in alsoKnownAs, and a package published under it resolves to the organization's DID while the domain keeps serving it.
+- behavior `claim-custom-domain` only on: `cloud-api`, `cloud-web`, `cli`
+- behavior `domain-mismatch` refuses: Verifying a domain that does not serve the organization's DID says which DID to serve at /.well-known/atproto-did; when the domain serves another DID, such as a Bluesky handle's, it names that DID and suggests a subdomain.
+- behavior `domain-mismatch` proof: The domain is not added to the organization's package scopes.
+- behavior `domain-mismatch` only on: `cloud-api`, `cloud-web`, `cli`
+- behavior `remove-custom-domain` works: Removing the custom domain leaves only the executor.community scope, and nothing new publishes under the domain.
+- behavior `remove-custom-domain` proof: The DID document no longer names the domain, and versions published under it still resolve when pinned by DID and integrity.
+- behavior `remove-custom-domain` only on: `cloud-api`, `cloud-web`, `cli`
+- behavior `invalid-domain` refuses: Claiming an executor.community handle, a private name such as printer.local, or something that is not a domain says to use a public domain you control.
+- behavior `invalid-domain` proof: The organization's package scopes are unchanged.
+- behavior `invalid-domain` only on: `cloud-api`, `cli`
+- behavior `unclaimed-domain` refuses: Publishing a package named under a domain the organization has not claimed says the caller may not publish under that name.
+- behavior `unclaimed-domain` proof: No package version is created.
+- behavior `unclaimed-domain` only on: `cloud-api`
+- behavior `version-immutable` refuses: Publishing a version that already exists with different files says versions are immutable and to publish a new version.
+- behavior `version-immutable` proof: Resolving that version still returns the first CID and integrity.
+- behavior `version-immutable` only on: `cloud-api`
+- behavior `yank-version` works: A yanked version is skipped when a range or the latest version is resolved, and a request for it by version alone says it is yanked.
+- behavior `yank-version` proof: Resolving it pinned by DID and integrity still returns it, labeled yanked, and its bundle still downloads.
+- behavior `yank-version` only on: `cloud-api`
+- behavior `identity-changed` refuses: Resolving a package pinned to a DID whose handle now belongs to another DID says the handle belongs to a different DID, naming both.
+- behavior `identity-changed` proof: Nothing from the new DID is returned for the pinned request.
+- behavior `identity-changed` only on: `cloud-api`
+- behavior `private-package` works: A private package version resolves for the organization that published it, with a bundle URL that downloads with the organization's credentials, and is not found for anyone else, publicly or from another organization.
+- behavior `private-package` proof: Its records and bundle are absent from the public registry and ATProto reads.
+- behavior `private-package` only on: `cloud-api`
+- behavior `package-bound-to-app` refuses: Publishing a version of a package from an app other than the one it was first published from says the caller may not publish under this package name, and labeling it as someone who cannot edit that app says the caller cannot access the app.
+- behavior `package-bound-to-app` proof: No version or label is added; the package's latest version is unchanged.
+- behavior `package-bound-to-app` only on: `cloud-api`
+- behavior `removed-organization` refuses: After an organization is deleted, its packages are not found by name or by DID and integrity, and its publisher DID document, ATProto records, repository, bundles and handle are not found.
+- behavior `removed-organization` proof: Every public registry and ATProto read of the organization's packages answers not found.
+- behavior `removed-organization` only on: `cloud-api`
+- behavior `atproto-reads` works: An ATProto client reads a published package's records, its bundle blob and the publisher's DID document through XRPC and did:web.
+- behavior `atproto-reads` proof: The record CIDs and the blob's hash match what the registry resolved, and the DID document names the organization's handle.
+- behavior `atproto-reads` only on: `cloud-api`
+- behavior `no-package-registry` refuses: Publishing or resolving a signed package on an Executor without a package registry says this Executor does not host a package registry.
+- behavior `no-package-registry` proof: No package version is created.
+- behavior `no-package-registry` only on: `local-api`, `self-host-api`
 
 ## sign-in.cli-sign-in
 

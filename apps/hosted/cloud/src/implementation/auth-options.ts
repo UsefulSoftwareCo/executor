@@ -38,7 +38,7 @@ export const cloudAuthSettings = Effect.gen(function* () {
   const callbackOrigin = socialCallbackOrigin(hosts);
   const emulators = yield* cloudEmulators;
   const oauthRedirectUri = yield* cloudAccountRedirectUri;
-  const { names: proxyNames, settings: oauthProxy } = yield* cloudOAuthProxy;
+  const oauthProxy = yield* cloudOAuthProxy;
   if (
     Option.isSome(oauthProxy) &&
     oauthProxy.value.productionUrl !== callbackOrigin &&
@@ -46,7 +46,7 @@ export const cloudAuthSettings = Effect.gen(function* () {
   )
     return yield* Effect.die(
       new Error(
-        `${proxyNames.productionUrl} is ${oauthProxy.value.productionUrl}, this deployment's own origin; set it to ${callbackOrigin}, where its social sign-ins return`,
+        `OAUTH_PROXY_PRODUCTION_URL is ${oauthProxy.value.productionUrl}, this deployment's own origin; set it to ${callbackOrigin}, where its social sign-ins return`,
       ),
     );
   const trustedOrigins = yield* Config.String("AUTH_TRUSTED_ORIGINS").pipe(

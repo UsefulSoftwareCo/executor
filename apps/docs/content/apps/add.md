@@ -103,13 +103,13 @@ Run `executor apps create --name "Hello" --files ./hello`, copy the returned JSO
 
 - **MCP server URL rules:** **From an MCP server** rejects URLs with userinfo (`user:pass@`), query strings, fragments (`#`), or brace placeholders (`{`, `}`), and rejects non-HTTP(S) schemes.
 - **Catalog apps are independent copies:** installing from the catalog creates your own app source copy; you can edit it freely, and it does not auto-update when the catalog entry changes.
-- **Published community apps:** to install an app published by another team on `executor.sh/apps`, use `executor apps install` (see [Publish and install published apps](/docs/apps/publish)).
+- **Published community apps:** to install an app published by another team on `executor.sh/explore`, use `executor apps install` (see [Publish and install published apps](/docs/apps/publish)).
 - **Disabled catalog:** if `EXECUTOR_CATALOG_URL=off` is set on Local or Self-host, the catalog listing is unavailable.
 
 ## Related
 
 - [Publish and install published apps](/docs/apps/publish)
 - [App source and Git](/docs/apps/source-and-git)
-- [Author an app](/docs/author-an-app)
+- [Build an app](/docs/build)
 - [Connect an account](/docs/connect-an-account)
 - [The built-in Executor app](/docs/apps/executor-app)

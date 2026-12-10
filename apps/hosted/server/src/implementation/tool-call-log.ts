@@ -1,6 +1,7 @@
 import type {
   AppId,
   ApprovalRequestId,
+  OwnerId,
   ToolCallResult,
   ToolKind,
   ToolName,
@@ -9,7 +10,6 @@ import type {
 import {
   loggedToolCall as sharedLoggedToolCall,
   loggedToolResume as sharedLoggedToolResume,
-  recordedToolName,
   toolCallAccountIds,
   toolCallNameLength as nameLength,
   ToolCallId,
@@ -17,15 +17,17 @@ import {
   type ToolCallEnding,
   type ToolCallLogStore,
   type ToolCallRow,
-  type ToolCallSource,
 } from "@executor-js/sdk/tool-call-log";
 import {
   Cause,
   Clock,
+  Context,
+  Data,
   Deferred,
   type Duration,
   Effect,
   ErrorReporter,
+  Metric,
   Option,
   Schema,
 } from "effect";
@@ -33,7 +35,7 @@ import { SqlClient, SqlError } from "effect/sql";
 import { CurrentUserId } from "../contracts/auth.ts";
 import { HostedBackground } from "../contracts/executor.ts";
 import { GroupDatabase } from "../contracts/groups.ts";
-import { CurrentOrganization } from "../contracts/organization.ts";
+import { CurrentOrganization, type OrganizationId } from "../contracts/organization.ts";
 
 export { recordCallDetails, toolCallRetentionDays } from "@executor-js/sdk/tool-call-log";
 export type { LoggedCall } from "@executor-js/sdk/tool-call-log";
@@ -44,32 +46,95 @@ const backgroundWriteTimeout = "20 seconds";
 const pruneBatch = 5000;
 const pruneBatches = 20;
 
-const outage = (cause: Cause.Cause<unknown>) => {
-  const error = Cause.findErrorOption(cause);
-  return Option.isSome(error) && SqlError.isSqlError(error.value) && error.value.isRetryable;
-};
-const reportFailure = (cause: Cause.Cause<unknown>, message: string) =>
-  Cause.hasInterrupts(cause)
-    ? Effect.void
-    : (outage(cause) ? Effect.void : ErrorReporter.report(cause)).pipe(
-        Effect.andThen(Effect.logWarning(message, cause)),
-      );
+export class ToolCallLogTimedOut extends Schema.TaggedError<ToolCallLogTimedOut>()(
+  "ToolCallLogTimedOut",
+  {},
+) {}
 
-const reported =
-  (timeout: Duration.Input, what: "write" | "read" = "write") =>
-  <A, E, R>(statement: Effect.Effect<A, E, R>) =>
+class ToolCallLogPartialWrite extends Data.TaggedError("ToolCallLogPartialWrite")<{
+  readonly written: ReadonlySet<ToolCallId>;
+  readonly dropped: number;
+}> {}
+
+export type ToolCallLogLoss = "timeout" | "outage" | "failure" | "interrupted";
+type LogOperation = "write" | "read";
+
+const failedStatements = Metric.counter("executor.tool_call_log.failures", {
+  incremental: true,
+  description: "Tool call log statements that failed, timed out or were interrupted.",
+});
+const droppedRows = Metric.counter("executor.tool_call_log.dropped_rows", {
+  incremental: true,
+  description: "Tool call log rows that were never written.",
+});
+
+const lossOf = (cause: Cause.Cause<unknown>): ToolCallLogLoss => {
+  const error = Cause.findErrorOption(cause);
+  if (Option.isNone(error)) return Cause.hasInterrupts(cause) ? "interrupted" : "failure";
+  if (Schema.is(ToolCallLogTimedOut)(error.value)) return "timeout";
+  return SqlError.isSqlError(error.value) && error.value.isRetryable ? "outage" : "failure";
+};
+
+export const reportToolCallLogLoss = (
+  what: LogOperation,
+  loss: ToolCallLogLoss,
+  rows: number,
+  cause?: Cause.Cause<unknown>,
+) =>
+  Effect.gen(function* () {
+    yield* Metric.update(
+      Metric.withAttributes(failedStatements, { operation: what, reason: loss }),
+      1,
+    );
+    if (what === "write" && rows > 0)
+      yield* Metric.update(Metric.withAttributes(droppedRows, { reason: loss }), rows);
+    if (loss === "failure" && cause !== undefined) yield* ErrorReporter.report(cause);
+    const ended =
+      loss === "timeout" ? "timed out" : loss === "interrupted" ? "was interrupted" : "failed";
+    const message =
+      what === "write"
+        ? `Tool call log rows were dropped: the write ${ended}`
+        : `The tool call log read ${ended}`;
+    yield* (cause === undefined ? Effect.logError(message) : Effect.logError(message, cause)).pipe(
+      Effect.annotateLogs({
+        "executor.tool_call_log.operation": what,
+        "executor.tool_call_log.reason": loss,
+        "executor.tool_call_log.rows": rows,
+      }),
+    );
+  });
+
+const reportedToolCallLogWith =
+  <A>(
+    timeout: Duration.Input,
+    what: LogOperation,
+    rows: number,
+    recover: (error: unknown) => { readonly rows: number; readonly value: A } | undefined,
+  ) =>
+  <E, R>(statement: Effect.Effect<A, E, R>) =>
     statement.pipe(
       Effect.timeoutOrElse({
         duration: timeout,
-        orElse: () =>
-          Effect.logWarning(`The tool call log ${what} timed out`).pipe(Effect.as(undefined)),
+        orElse: () => Effect.fail(new ToolCallLogTimedOut()),
       }),
-      Effect.catchCause((cause) =>
-        reportFailure(cause, `The tool call log ${what} failed`).pipe(Effect.as(undefined)),
-      ),
-      Effect.withSpan(`product.tool_call_log.${what}`),
+      Effect.withSpan(`product.tool_call_log.${what}`, {
+        attributes: { "executor.tool_call_log.rows": rows },
+      }),
+      Effect.catchCause((cause) => {
+        if (Cause.hasInterrupts(cause) && Option.isNone(Cause.findErrorOption(cause)))
+          return Effect.interrupt;
+        const error = Cause.findErrorOption(cause);
+        const partial = Option.isSome(error) ? recover(error.value) : undefined;
+        return reportToolCallLogLoss(what, lossOf(cause), partial?.rows ?? rows, cause).pipe(
+          Effect.as(partial?.value),
+        );
+      }),
     );
 
+export const reportedToolCallLog =
+  (timeout: Duration.Input, what: LogOperation = "write", rows = 1) =>
+  <A, E, R>(statement: Effect.Effect<A, E, R>) =>
+    reportedToolCallLogWith<A>(timeout, what, rows, () => undefined)(statement);
 const detached = <R>(write: Effect.Effect<void, never, R>) =>
   Effect.gen(function* () {
     const work = write.pipe(Effect.provideContext(yield* Effect.context<R>()));
@@ -78,19 +143,25 @@ const detached = <R>(write: Effect.Effect<void, never, R>) =>
   });
 
 const awaited =
-  (what: "write" | "read" = "write") =>
-  <A, E, R>(statement: Effect.Effect<A, E, R>) =>
+  <A>(
+    what: LogOperation = "write",
+    recover: (error: unknown) => { readonly rows: number; readonly value: A } | undefined = () =>
+      undefined,
+  ) =>
+  <E, R>(statement: Effect.Effect<A, E, R>) =>
     Effect.gen(function* () {
       const background = yield* HostedBackground;
       const result = yield* Deferred.make<A | undefined>();
       const work = statement.pipe(
-        reported(backgroundWriteTimeout, what),
+        reportedToolCallLogWith(backgroundWriteTimeout, what, what === "read" ? 0 : 1, recover),
         Effect.flatMap((value) => Deferred.succeed(result, value)),
         Effect.asVoid,
         Effect.provideContext(yield* Effect.context<R>()),
       );
       if (background === undefined || !(yield* background(work)))
-        return yield* statement.pipe(reported(awaitedWriteTimeout, what));
+        return yield* statement.pipe(
+          reportedToolCallLogWith(awaitedWriteTimeout, what, what === "read" ? 0 : 1, recover),
+        );
       return yield* Deferred.await(result).pipe(
         Effect.timeoutOrElse({
           duration: awaitedWriteTimeout,
@@ -104,58 +175,236 @@ const awaited =
 
 const logDatabase = Effect.flatten(GroupDatabase);
 const timestamp = (millis: number) => new Date(millis).toISOString();
-const accountIds = (accounts: ToolCallRow["details"]["accounts"]) =>
-  JSON.stringify(toolCallAccountIds(accounts));
 
-const insertCall = (row: ToolCallRow) =>
+export interface QueuedToolCall {
+  readonly row: ToolCallRow;
+  readonly organization: OrganizationId;
+  readonly owner: OwnerId;
+  readonly user: string | undefined;
+  readonly stored: Deferred.Deferred<ToolCallId | undefined>;
+}
+
+export interface ToolCallLogBatch {
+  readonly queued: Array<QueuedToolCall>;
+  draining: boolean;
+}
+
+export const CurrentToolCallLogBatch = Context.Reference<ToolCallLogBatch | undefined>(
+  "hosted/ToolCallLogBatch",
+  { defaultValue: () => undefined },
+);
+
+export const makeToolCallLogBatch = (): ToolCallLogBatch => ({ queued: [], draining: false });
+
+export const toolCallLogInsertRows = 200;
+
+export const drainToolCallLog = <R>(
+  batch: ToolCallLogBatch,
+  write: (
+    calls: ReadonlyArray<QueuedToolCall>,
+  ) => Effect.Effect<ReadonlySet<ToolCallId> | undefined, never, R>,
+) => {
+  let writing: ReadonlyArray<QueuedToolCall> = [];
+  const next = Effect.sync(() => {
+    writing = batch.queued.splice(0, toolCallLogInsertRows);
+    if (writing.length === 0) batch.draining = false;
+    return writing;
+  });
+  const settle = (
+    calls: ReadonlyArray<QueuedToolCall>,
+    written: ReadonlySet<ToolCallId> | undefined,
+  ) =>
+    Effect.forEach(
+      calls,
+      (call) =>
+        Deferred.succeed(call.stored, written?.has(call.row.id) === true ? call.row.id : undefined),
+      { discard: true },
+    );
+  return Effect.gen(function* () {
+    while ((yield* next).length > 0) {
+      const calls = writing;
+      yield* settle(calls, yield* write(calls));
+      writing = [];
+    }
+  }).pipe(
+    Effect.onInterrupt(() =>
+      Effect.gen(function* () {
+        const lost = [...writing, ...batch.queued.splice(0)];
+        writing = [];
+        batch.draining = false;
+        yield* settle(lost, undefined);
+        if (lost.length > 0) yield* reportToolCallLogLoss("write", "interrupted", lost.length);
+      }),
+    ),
+  );
+};
+
+export const queueToolCall = <R, R2>(
+  batch: ToolCallLogBatch,
+  call: QueuedToolCall,
+  start: (drain: Effect.Effect<void>) => Effect.Effect<void, never, R2>,
+  write: (
+    calls: ReadonlyArray<QueuedToolCall>,
+  ) => Effect.Effect<ReadonlySet<ToolCallId> | undefined, never, R>,
+) =>
   Effect.gen(function* () {
+    batch.queued.push(call);
+    if (batch.draining) return;
+    batch.draining = true;
+    const context = yield* Effect.context<R>();
+    yield* start(drainToolCallLog(batch, write).pipe(Effect.provideContext(context)));
+  });
+
+const insertedIds = Schema.Array(Schema.Struct({ id: ToolCallId }));
+
+const hasLoneSurrogate = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/;
+const loneSurrogates = /[\uD800-\uDBFF](?![\uDC00-\uDFFF])|(?<![\uD800-\uDBFF])[\uDC00-\uDFFF]/g;
+const validPgText = (value: string | null | undefined) =>
+  value === null || value === undefined || (!value.includes("\0") && !hasLoneSurrogate.test(value));
+const sanitizePgText = (value: string) =>
+  value.replaceAll("\0", "").replace(loneSurrogates, "\uFFFD");
+const truncateCodePoints = (value: string, max: number) => Array.from(value).slice(0, max).join("");
+const safeToolName = (row: ToolCallRow) =>
+  row.ending.errorType === "ToolNotFound"
+    ? null
+    : truncateCodePoints(sanitizePgText(row.tool), nameLength);
+const validPgInt = (value: number | undefined) =>
+  value === undefined || (Number.isInteger(value) && value >= -2147483648 && value <= 2147483647);
+
+const encodeCall = (call: QueuedToolCall) => {
+  const { row, organization, owner, user } = call;
+  const accounts = toolCallAccountIds(row.details.accounts);
+  const identifiers = [
+    row.id,
+    organization,
+    owner,
+    user,
+    row.caller.source,
+    row.caller.sourceId,
+    row.caller.session,
+    row.caller.execution,
+    row.app,
+    row.details.version,
+    row.details.kind,
+    row.ending.status,
+    row.ending.errorType,
+    row.approval?.id,
+    row.traceId,
+    ...accounts,
+  ];
+  if (
+    !identifiers.every(validPgText) ||
+    !Number.isFinite(row.startedAt) ||
+    (row.approval !== undefined && !Number.isFinite(row.approval.expiresAt)) ||
+    !Number.isFinite(row.durationMs) ||
+    !validPgInt(row.ending.statusCode)
+  )
+    return undefined;
+  return {
+    id: row.id,
+    organization_id: organization,
+    owner,
+    user_id: user ?? null,
+    source: row.caller.source,
+    source_id: row.caller.sourceId ?? null,
+    grant_id: row.caller.source === "agent" ? (row.caller.sourceId ?? null) : null,
+    session_id: row.caller.session ?? null,
+    run_id: row.caller.execution ?? null,
+    app_id: row.app,
+    version_id: row.details.version ?? null,
+    tool: safeToolName(row),
+    kind: row.details.kind ?? null,
+    status: row.ending.status,
+    error_type: row.ending.errorType ?? null,
+    status_code: row.ending.statusCode ?? null,
+    approval_id: row.approval?.id ?? null,
+    approval_expires_at: row.approval === undefined ? null : timestamp(row.approval.expiresAt),
+    started_at: timestamp(row.startedAt),
+    duration_ms: Math.min(2147483647, Math.max(0, Math.trunc(row.durationMs))),
+    trace_id: row.traceId ?? null,
+    accounts,
+  };
+};
+
+const insertCalls = (calls: ReadonlyArray<QueuedToolCall>) =>
+  Effect.gen(function* () {
+    const valid: Array<QueuedToolCall> = [];
+    const encoded: Array<NonNullable<ReturnType<typeof encodeCall>>> = [];
+    for (const call of calls) {
+      const record = encodeCall(call);
+      if (record !== undefined) {
+        valid.push(call);
+        encoded.push(record);
+      }
+    }
+    const rejected = calls.length - valid.length;
+    if (encoded.length === 0) {
+      if (rejected > 0)
+        return yield* new ToolCallLogPartialWrite({ written: new Set(), dropped: rejected });
+      return new Set<ToolCallId>();
+    }
     const sql = yield* logDatabase;
-    const organization = yield* CurrentOrganization;
-    const user = yield* CurrentUserId;
-    const source: ToolCallSource = row.caller.source;
-    const sourceId = row.caller.sourceId ?? null;
-    const grant = source === "agent" ? sourceId : null;
-    const rows = yield* sql`with app as (
-        select id, name from executor_apps where id = ${row.app} and owner = ${organization.owner}
+    const input = JSON.stringify(encoded);
+    const rows = yield* sql`with input as (
+        select * from jsonb_to_recordset(${input}::jsonb) as r(id text, organization_id text,
+          owner text, user_id text, source text, source_id text, grant_id text, session_id text,
+          run_id text, app_id text, version_id text, tool text, kind text, status text,
+          error_type text, status_code integer, approval_id text, approval_expires_at timestamptz,
+          started_at timestamptz, duration_ms integer, trace_id text, accounts jsonb)
       ), inserted as (
         insert into hosted_tool_calls (id, organization_id, user_id, user_name, source, source_id,
           source_name, connection_id, connection_name, session_id, run_id, app_id, app_name,
           version_id, tool, kind, status, error_type, status_code, approval_id,
           approval_expires_at, started_at, duration_ms, trace_id)
-        select ${row.id}, ${organization.organization}, ${user ?? null}::text,
-          (select left(u.name, ${nameLength}) from "user" u where u.id = ${user ?? null}::text),
-          ${source}, ${sourceId}::text,
-          case ${source}::text
+        select r.id, r.organization_id, r.user_id,
+          (select left(u.name, ${nameLength}) from "user" u where u.id = r.user_id),
+          r.source, r.source_id,
+          case r.source
             when 'agent' then (select left(c.name, ${nameLength}) from "mcpGrant" g
-              join "oauthClient" c on c."clientId" = g."clientId" where g.id = ${grant}::text)
+              join "oauthClient" c on c."clientId" = g."clientId" where g.id = r.grant_id)
             when 'api-key' then (select left(k.name, ${nameLength}) from apikey k
-              where k.id = ${sourceId}::text)
+              where k.id = r.source_id)
           end,
-          (select g.connection from "mcpGrant" g where g.id = ${grant}::text),
+          (select g.connection from "mcpGrant" g where g.id = r.grant_id),
           (select left(mc.name, ${nameLength}) from "mcpGrant" g
             join "mcpConnection" mc on mc.id = g.connection
-            where g.id = ${grant}::text),
-          ${row.caller.session ?? null}::text, ${row.caller.execution ?? null}::text,
-          app.id, left(app.name, ${nameLength}), ${row.details.version ?? null}::text,
-          ${recordedToolName(row)}::text,
-          ${row.details.kind ?? null}::text, ${row.ending.status}, ${row.ending.errorType ?? null}::text,
-          ${row.ending.statusCode ?? null}::integer, ${row.approval?.id ?? null}::text,
-          ${row.approval === undefined ? null : timestamp(row.approval.expiresAt)}::timestamptz,
-          ${timestamp(row.startedAt)}::timestamptz, ${row.durationMs}::integer, ${row.traceId ?? null}::text
-        from app
-        returning id
+            where g.id = r.grant_id),
+          r.session_id, r.run_id, app.id, left(app.name, ${nameLength}), r.version_id, r.tool,
+          r.kind, r.status, r.error_type, r.status_code, r.approval_id, r.approval_expires_at,
+          r.started_at, r.duration_ms, r.trace_id
+        from input r
+        join executor_apps app on app.id = r.app_id and app.owner = r.owner
+        returning id, organization_id
       ), accounts as (
         insert into hosted_tool_call_accounts (call_id, account_id, account_name, shared, owner_id)
         select inserted.id, a.id, left(a.label, ${nameLength}), false, h.personal_user_id
         from inserted
-        join executor_accounts a
-          on a.id in (select jsonb_array_elements_text(${accountIds(row.details.accounts)}::jsonb))
-        join hosted_account_access h on h.account_id = a.id and h.organization_id = ${organization.organization}
-          and h.kind = 'personal'
+        join input r on r.id = inserted.id
+        join executor_accounts a on a.id in (select jsonb_array_elements_text(r.accounts))
+        join hosted_account_access h on h.account_id = a.id
+          and h.organization_id = inserted.organization_id and h.kind = 'personal'
       )
       select id from inserted`;
-    return rows.length > 0 ? row.id : undefined;
+    const written = new Set(
+      (yield* Schema.decodeUnknownEffect(insertedIds)(rows)).map((row) => row.id),
+    );
+    const missing = valid.filter(
+      (call) => !written.has(call.row.id) && call.row.ending.errorType !== "AppNotFound",
+    ).length;
+    const dropped = rejected + missing;
+    if (dropped > 0) return yield* new ToolCallLogPartialWrite({ written, dropped });
+    return written;
   });
+
+const recoverPartialWrite = (error: unknown) =>
+  error instanceof ToolCallLogPartialWrite
+    ? { rows: error.dropped, value: error.written }
+    : undefined;
+
+const writeCalls = (calls: ReadonlyArray<QueuedToolCall>) =>
+  insertCalls(calls).pipe(
+    reportedToolCallLogWith(backgroundWriteTimeout, "write", calls.length, recoverPartialWrite),
+  );
 
 export const dashboardRunReference = (requestId: ApprovalRequestId) =>
   Effect.gen(function* () {
@@ -196,11 +445,23 @@ const updateResumed = (requestId: ApprovalRequestId, ending: ToolCallEnding, sta
   });
 
 const insertRow = (row: ToolCallRow, wait: boolean) =>
-  wait
-    ? insertCall(row).pipe(awaited())
-    : detached(insertCall(row).pipe(reported(backgroundWriteTimeout), Effect.asVoid)).pipe(
-        Effect.as(undefined),
-      );
+  Effect.gen(function* () {
+    const organization = yield* CurrentOrganization;
+    const call: QueuedToolCall = {
+      row,
+      organization: organization.organization,
+      owner: organization.owner,
+      user: yield* CurrentUserId,
+      stored: yield* Deferred.make<ToolCallId | undefined>(),
+    };
+    if (wait) {
+      const written = yield* insertCalls([call]).pipe(awaited("write", recoverPartialWrite));
+      return written?.has(row.id) === true ? row.id : undefined;
+    }
+    const batch = (yield* CurrentToolCallLogBatch) ?? makeToolCallLogBatch();
+    yield* queueToolCall(batch, call, detached, writeCalls);
+    return undefined;
+  });
 const resumeRow = (
   requestId: ApprovalRequestId,
   ending: ToolCallEnding,
@@ -211,13 +472,17 @@ const resumeRow = (
     const update = updateResumed(requestId, ending, startedAt);
     if (!wait) {
       yield* detached(
-        update.pipe(Effect.retry({ times: 1 }), reported(backgroundWriteTimeout), Effect.asVoid),
+        update.pipe(
+          Effect.retry({ times: 1 }),
+          reportedToolCallLog(backgroundWriteTimeout),
+          Effect.asVoid,
+        ),
       );
       return undefined;
     }
     const reference = yield* update.pipe(awaited());
     if (reference === undefined)
-      yield* detached(update.pipe(reported(backgroundWriteTimeout), Effect.asVoid));
+      yield* detached(update.pipe(reportedToolCallLog(backgroundWriteTimeout), Effect.asVoid));
     return reference;
   });
 const hostedStore: ToolCallLogStore<

@@ -48,6 +48,7 @@ const errorMessage = Match.type<HostedError>().pipe(
           "Organization membership changed. Your changes were not saved. Close this form and select the current members.",
       })[reason],
     RegistryError: registryErrorMessage,
+    PackageRegistryError: ({ message }) => message,
     AppAccessDenied: () => "You do not have permission to change this app.",
     FullListingNameRequired: (error) => `${error.description} ${error.recovery.action}`,
     AppSlugTaken: () => "Another app name produces this address. Choose a different name.",

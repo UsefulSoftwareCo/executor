@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If letting a copy go did not set the app's wake, stored work that was in flight in it would wait for the app's next call instead of resuming on a new copy at once."
+}

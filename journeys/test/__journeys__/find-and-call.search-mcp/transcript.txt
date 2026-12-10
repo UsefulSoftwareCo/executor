@@ -44,6 +44,11 @@
         "input": "({ contentType?: \"application/json\", body?: { version?: string, deployment?: string, expectedVersion?: string | null | null, expectedDeployment?: string | null | null } }) & { path: { app: string }, query?: { owner?: string }, body: unknown, contentType?: \"application/json\" }"
       },
       {
+        "path": "tools.executor.appManagement.resolvePackage",
+        "description": "Resolve and verify a package version as this organization, which also sees its own private packages. version takes an exact version or a ^, ~ or >= range; yanked versions are skipped unless pinned by…",
+        "input": "{ query: { name: string, version?: string, did?: string, integrity?: string } }"
+      },
+      {
         "path": "tools.executor.appAccounts.userList",
         "description": "List the accounts linked to this app's user requirements, oldest first per requirement, with each account's checks by this app. Each call uses the one of a plain requirement and every one of a many()…",
         "input": "{ path: { app: string } }"
@@ -52,11 +57,6 @@
         "path": "tools.executor.webhooks.configureSource",
         "description": "Change a webhook source's configuration, keeping its actor. expected names the source and revision the caller read; a source changed since, being removed or replaced fails with WebhookConflict. Regis…",
         "input": "({ contentType?: \"application/json\", body?: { expected: { id: string, actor: string | null, revision: number }, config: { [key: string]: unknown } } }) & { path: { app: string, account: string }, body: unknown, contentType?: \"application/json\" }"
-      },
-      {
-        "path": "tools.executor.accounts.update",
-        "description": "Rename a saved account or change its description. Only supplied fields change; a null description removes it. Agents read the label and description to choose between accounts. Its ID, credentials and…",
-        "input": "({ contentType?: \"application/json\", body?: { label?: string | null, description?: string | null | null } }) & { path: { account: string }, query?: { owner?: string }, body: unknown, contentType?: \"application/json\" }"
       }
     ],
     "namespaces": [
@@ -70,7 +70,7 @@
         "accounts": "executor: <id:6> (Local Executor)"
       }
     ],
-    "remaining": 23,
+    "remaining": 29,
     "next": {
       "query": "double a number",
       "offset": 10

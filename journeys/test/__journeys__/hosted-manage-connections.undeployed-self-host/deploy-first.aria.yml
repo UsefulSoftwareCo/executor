@@ -36,6 +36,9 @@
   - text: Name
   - textbox "Name":
     - /placeholder: Draft
+  - text: Tools
+  - combobox "Tools": Optimized
+  - paragraph: Adapts tool layout to your agent for automatic discovery and low context use.
   - img
   - searchbox "Search apps"
   - region "Apps":

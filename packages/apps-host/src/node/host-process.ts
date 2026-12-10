@@ -16,6 +16,7 @@ import {
   defaultFileLimits,
   defaultHostLimits,
   type FileLimits,
+  type CopySubrequestLimits,
   type HostLimits,
 } from "../contracts/limits.ts";
 import {
@@ -85,6 +86,15 @@ export const startAppsHost = (options: {
   readonly loader?: "named" | "unnamed" | undefined;
   readonly fileLimits?: FileLimits | undefined;
   readonly hostLimits?: HostLimits | undefined;
+  readonly copySubrequests?: CopySubrequestLimits | undefined;
+  readonly readsLeaveCopyForTest?: boolean | undefined;
+  readonly platformSubrequestsForTest?: number | undefined;
+  readonly probeCopyForTest?: "forged" | "unanswered" | undefined;
+  readonly setWakePauseForTest?:
+    | { readonly beyondMs: number; readonly pauseMs: number }
+    | undefined;
+  readonly setWakeLateForTest?: { readonly beyondMs: number; readonly lateMs: number } | undefined;
+  readonly alarmPauseAfterSettleForTestMs?: number | undefined;
   readonly capabilities?: CapabilitiesHandler | undefined;
   readonly egress?: AppEgress | undefined;
   readonly unreachableForTest?: boolean | undefined;
@@ -226,6 +236,19 @@ export const startAppsHost = (options: {
           JsonBinding.local("RECORDS_BYTES_LIMIT", limits.recordsBytes),
           JsonBinding.local("IDLE_GAP_MS", limits.idleGapMs),
           JsonBinding.local("IDLE_HOLD_MS", limits.idleHoldMs),
+          JsonBinding.local("APP_COPY_SUBREQUESTS", options.copySubrequests ?? null),
+          JsonBinding.local("READS_LEAVE_COPY_FOR_TEST", options.readsLeaveCopyForTest === true),
+          JsonBinding.local(
+            "PLATFORM_SUBREQUESTS_FOR_TEST",
+            options.platformSubrequestsForTest ?? null,
+          ),
+          JsonBinding.local("PROBE_COPY_FOR_TEST", options.probeCopyForTest ?? null),
+          JsonBinding.local("SET_WAKE_PAUSE_FOR_TEST", options.setWakePauseForTest ?? null),
+          JsonBinding.local("SET_WAKE_LATE_FOR_TEST", options.setWakeLateForTest ?? null),
+          JsonBinding.local(
+            "ALARM_PAUSE_AFTER_SETTLE_FOR_TEST_MS",
+            options.alarmPauseAfterSettleForTestMs ?? 0,
+          ),
           JsonBinding.local("FAILED_TOUCHES_FOR_TEST", options.failedTouchesForTest ?? 0),
           JsonBinding.local("ANSWERS_LOST_FOR_TEST", options.answersLostForTest ?? 0),
           JsonBinding.local("ANSWERS_EMPTIED_FOR_TEST", options.answersEmptiedForTest ?? 0),

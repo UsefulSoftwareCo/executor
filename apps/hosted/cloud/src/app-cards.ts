@@ -1,6 +1,6 @@
 import * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, Option, Schema } from "effect";
-import { HttpServerRequest, HttpServerResponse } from "effect/http";
+import { FetchHttpClient, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { requestTiming } from "@executor-js/telemetry/http";
 import { iconProblem } from "./implementation/app-card-icon.ts";
 import {
@@ -91,14 +91,16 @@ export default AppCards.make(
         const reader = { api, origin };
         const found = yield* readListing(reader, route.value.name);
         if (Option.isNone(found)) return unavailable(404, "No app is published under this name.");
-        const publication = found.value;
-        const icon = yield* readListingIcon(reader, publication);
+        const listing = found.value;
+        const icon = yield* readListingIcon(reader, listing).pipe(
+          Effect.provide(FetchHttpClient.layer),
+        );
         const card = {
-          ...listingDisplay(publication),
-          description: publication.description,
+          ...listingDisplay(listing),
+          description: listing.description,
           icon: Option.getOrUndefined(icon),
         };
-        const key = `https://app-cards.internal/${cardDesignRevision}/${encodeURIComponent(publication.name)}/${publication.commit}/${yield* digest(card.icon ?? "")}`;
+        const key = `https://app-cards.internal/${cardDesignRevision}/${encodeURIComponent(listing.name)}/${listing.cid}/${yield* digest(card.icon ?? "")}`;
         const cache = yield* cacheStep("open", () => caches.open("executor-app-cards-v1"));
         const hit = Option.isNone(cache)
           ? Option.none()
@@ -146,7 +148,7 @@ export default AppCards.make(
           contentType: "image/png",
           headers: {
             "cache-control":
-              url.searchParams.get("v") === publication.commit
+              url.searchParams.get("v") === listing.cid
                 ? "public, max-age=86400"
                 : "public, max-age=300",
             "x-content-type-options": "nosniff",

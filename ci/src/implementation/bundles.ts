@@ -192,6 +192,19 @@ const timedSeconds = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
 
 export const currentTree = output("git", ["rev-parse", "HEAD^{tree}"]);
 
+export const ensureCleanTree = Effect.gen(function* () {
+  const path = yield* Path.Path;
+  const root = yield* path.fromFileUrl(repositoryRoot);
+  const status = yield* output("git", ["status", "--porcelain", "--untracked-files=no"], {
+    cwd: root,
+  });
+  if (status !== "")
+    return yield* new DeployFailed({
+      phase: "bundles",
+      message: "The working tree has uncommitted changes; bundles are keyed by the committed tree.",
+    });
+});
+
 export const buildBundles = (
   request: BuildRequest,
   settings: BuildSettings,
@@ -203,15 +216,7 @@ export const buildBundles = (
     const root = yield* path.fromFileUrl(repositoryRoot);
     const cloud = path.join(root, cloudRelative);
     const out = path.resolve(request.out);
-    const status = yield* output("git", ["status", "--porcelain", "--untracked-files=no"], {
-      cwd: root,
-    });
-    if (status !== "")
-      return yield* new DeployFailed({
-        phase: "bundles",
-        message:
-          "The working tree has uncommitted changes; bundles are keyed by the committed tree.",
-      });
+    yield* ensureCleanTree;
     const tree = yield* currentTree;
     const started = yield* Clock.currentTimeMillis;
     yield* fs.remove(out, { recursive: true, force: true });

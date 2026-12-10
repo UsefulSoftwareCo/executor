@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host did not replace a copy whose challenge never reached it though the copy answered, a copy the platform refuses would stay in place, and every fetch and tool of the app would keep failing until a redeploy, as in the incident this fixes."
+}

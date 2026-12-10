@@ -10,5 +10,3 @@ export class AppData extends Cloudflare.Worker<
   RemoteAppRunner<Effect.Effect<string>> & BuildReporting,
   AppDataSupervisor | AppCluster
 >()("AppData") {}
-
-export const runnerReadsBuilds = { name: "EXECUTOR_RUNNER_READS_BUILDS", value: "1" } as const;

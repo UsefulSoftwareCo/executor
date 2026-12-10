@@ -31,6 +31,9 @@ import {
   callerSpanAttributes,
   grantExpiry,
   authEndpointTemplates,
+  McpOAuthServer,
+  mcpBrowserGrantError,
+  mcpConnectionStore,
 } from "@executor-js/hosted-server";
 import { routeTemplates } from "@executor-js/telemetry";
 import { betterAuth } from "better-auth";
@@ -47,10 +50,12 @@ import { recordAuthRefusal } from "../implementation/auth-refusals.ts";
 import { cloudAuthRateLimit } from "./stage.ts";
 import { AuthDatabase, appSessionsPerCall, boundAuthAdapter } from "./auth-database.ts";
 import { invocationSql } from "./invocation-database.ts";
-import { mcpAuthentication } from "./mcp-auth.ts";
+import { mcpAuthentication, type McpBrowserGrant } from "./mcp-auth.ts";
+import { endpointsOnIssuerOrigin } from "../contracts/issuer-endpoints.ts";
+import { isV1ForwardGrant, v1ForwardBrowserAccess } from "../implementation/v1-mcp-forward.ts";
 import { v1CapturedApiKeys } from "../implementation/v1-captured-api-keys.ts";
 import { cloudV1WorkOSKeys } from "./v1-api-key-settings.ts";
-import { resolveLegacyResource } from "../implementation/v1-legacy-mcp.ts";
+import { resolveLegacyResource } from "../implementation/v1-legacy-resource.ts";
 import { authAudit } from "../implementation/auth-audit.ts";
 
 export const cloudAuth = (send: SendAuthEmail) =>
@@ -259,7 +264,56 @@ export const cloudAuth = (send: SendAuthEmail) =>
       issuer: settings.issuer,
     };
     const v1Keys = v1CapturedApiKeys(yield* cloudV1WorkOSKeys.pipe(Effect.orDie));
-    const mcpIdentity = mcpAuthentication(origins, bound, withSql, v1Forward, v1Keys);
+    const mcpBrowserGrant: McpBrowserGrant = (headers, id) =>
+      isV1ForwardGrant(id)
+        ? bound.pipe(
+            Effect.flatMap(([instance, bind]) =>
+              Effect.tryPromise({
+                try: () =>
+                  bind(() =>
+                    instance.api.getSession({
+                      headers,
+                      query: { disableRefresh: true, disableCookieCache: true },
+                    }),
+                  ),
+                catch: () => new AuthenticationUnavailable(),
+              }),
+            ),
+            Effect.flatMap((session) => withSql(v1ForwardBrowserAccess(id, session?.user.id))),
+          )
+        : bound.pipe(
+            Effect.flatMap(([instance, bind]) =>
+              Effect.tryPromise({
+                try: () => bind(() => instance.api.getMcpBrowserAccess({ headers, body: { id } })),
+                catch: mcpBrowserGrantError,
+              }),
+            ),
+          );
+    const mcpOAuthServer = Layer.succeed(
+      McpOAuthServer,
+      McpOAuthServer.of({
+        metadata: nativeCall((instance) => instance.api.getOAuthServerConfig()).pipe(
+          Effect.mapError(() => new AuthenticationUnavailable()),
+          Effect.map((metadata) =>
+            endpointsOnIssuerOrigin(metadata, { browser: origins.origin, issuer: origins.issuer }),
+          ),
+        ),
+        connections: mcpConnectionStore((run) =>
+          bound.pipe(
+            Effect.flatMap(([instance, bind]) =>
+              Effect.tryPromise({
+                try: () => bind(() => run(instance.api)),
+                catch: (cause) => cause,
+              }),
+            ),
+          ),
+        ),
+      }),
+    );
+    const mcpIdentity = Layer.merge(
+      mcpAuthentication(origins, mcpBrowserGrant, withSql, v1Forward, v1Keys),
+      mcpOAuthServer,
+    );
     const apiIdentity = Layer.effect(
       BearerAuthentication,
       Effect.gen(function* () {
@@ -366,6 +420,7 @@ export const cloudAuth = (send: SendAuthEmail) =>
       v1Handoff: v1HandoffHandler,
       identity,
       mcpIdentity,
+      mcpBrowserGrant,
       apiIdentity,
       appSessions,
       agentGrants: grantExpiry((run) => nativeCall((instance) => run(instance.api))),

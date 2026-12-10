@@ -180,8 +180,7 @@ export default {
       invariant: "gate-admission-ends-by-the-verdicts-clock",
     },
     "a-push-to-the-base-plans-no-admission": {
-      title:
-        "a push to the base branch plans no admission and runs its journeys on the merged commit only; every other run plans admission and both sides",
+      title: "every gate run plans no admission and runs journeys on the tested commit only",
       invariant: "gate-a-push-to-the-base-plans-no-admission",
     },
     "failed-admission-clears-on-new-commit": {

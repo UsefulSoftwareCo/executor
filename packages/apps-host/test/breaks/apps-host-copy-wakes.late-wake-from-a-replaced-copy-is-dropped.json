@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the copy's identity were checked only before the host awaited the app's build, a wake from a copy replaced meanwhile would still be written and set the app's alarm for a copy that no longer exists."
+}

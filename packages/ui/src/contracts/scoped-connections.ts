@@ -4,6 +4,7 @@ import type {
   ConnectionId,
   ConnectionInput,
   ConnectionView,
+  ToolMode,
 } from "@executor-js/mcp-auth/connections";
 import type { Atom } from "effect/reactivity";
 import type { Query } from "./dashboard.ts";
@@ -41,6 +42,7 @@ export interface ConnectionDraft {
   readonly id: ConnectionId;
   readonly name: string;
   readonly apps: readonly ConnectionApp[];
+  readonly toolMode: ToolMode;
 }
 
 const targetInput = (
@@ -73,13 +75,19 @@ export const connectionInput = (draft: ConnectionDraft): ConnectionInput | undef
       ...(app.events === undefined ? {} : { events: app.events }),
     });
   }
-  return { id: draft.id, name: draft.name.trim() || defaultConnectionName(draft.apps), apps };
+  return {
+    id: draft.id,
+    name: draft.name.trim() || defaultConnectionName(draft.apps),
+    apps,
+    toolMode: draft.toolMode,
+  };
 };
 
 export interface ConsentConnection {
   readonly id: ConnectionId;
   readonly name: string;
   readonly apps: readonly string[];
+  readonly toolMode: ToolMode;
 }
 
 export interface ConnectionSave {

@@ -1,0 +1,13 @@
+diff --git a/apps/marketing/src/contracts/explore-listing.ts b/apps/marketing/src/contracts/explore-listing.ts
+index ab4952e2ac..7fc0cda403 100644
+--- a/apps/marketing/src/contracts/explore-listing.ts
++++ b/apps/marketing/src/contracts/explore-listing.ts
+@@ -130,7 +130,7 @@ export function exploreTier(listing: ExploreListing): number {
+       ? exploreTiers.popularTemplate
+       : exploreTiers.template;
+   if (isOfficialListing(listing))
+-    return hasScreenshots(listing) ? exploreTiers.flagshipWithScreenshots : exploreTiers.flagship;
++    return exploreTiers.flagship;
+   return isFeaturedListing(listing) ? exploreTiers.community : exploreTiers.unfeaturedCommunity;
+ }
+ 

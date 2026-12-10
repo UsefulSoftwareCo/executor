@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -4104,7 +4104,7 @@
+     const earlier = this.ctx.storage.kv.get<number | null>(APP_WAKE) ?? null;
+     this.ctx.storage.kv.put(APP_WAKE, at);
+     // external: a setWake carries no mark of the copy that sent it, so one a replaced copy of the same build sent can arrive after the copy that replaced it told its own; a wake moved later or cleared keeps a recheck at the time it replaced, where the app host reads the running copy's own next wake.
+-    if (earlier !== null && earlier > Date.now() && (at === null || at > earlier)) {
++    if (earlier !== null && earlier > Date.now() && at === undefined) {
+       const recheck = this.ctx.storage.kv.get<number | null>(RECHECK) ?? null;
+       if (recheck === null || recheck > earlier) this.ctx.storage.kv.put(RECHECK, earlier);
+     }

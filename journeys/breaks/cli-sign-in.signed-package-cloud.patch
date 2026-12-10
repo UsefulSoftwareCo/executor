@@ -1,0 +1,12 @@
+diff --git a/packages/app-atproto/src/implementation/registry.ts b/packages/app-atproto/src/implementation/registry.ts
+index 48b19cde51..41c505bf60 100644
+--- a/packages/app-atproto/src/implementation/registry.ts
++++ b/packages/app-atproto/src/implementation/registry.ts
+@@ -318,7 +318,6 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
+       defaultHandle,
+       all: [
+         ...(identity.customHandle === null ? [] : [identity.customHandle]),
+-        ...(defaultHandle === null ? [] : [defaultHandle]),
+       ],
+     }));
+ 

@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/node/account-events.ts b/packages/apps-host/src/node/account-events.ts
+--- a/packages/apps-host/src/node/account-events.ts
++++ b/packages/apps-host/src/node/account-events.ts
+@@ -476,7 +476,6 @@
+                 delivering_since = case when ${again} then null else delivering_since end,
+                 attempts = attempts + 1, last_attempt_at = now()
+               where id = ${id} and app = ${app} and state = 'pending'
+-              and delivering_since = ${claim}::timestamptz
+               returning app, kind, name, user_id, account, state`;
+             const row = rows[0];
+             if (row === undefined) return undefined;

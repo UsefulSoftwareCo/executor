@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the app's own text decided a refusal, an app that logs or throws a remote service's Too many subrequests would have its healthy copy replaced again and again, cutting off its calls and replaying its stored work each time."
+}

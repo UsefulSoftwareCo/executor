@@ -1,9 +1,8 @@
-import { makeRegistryStorage } from "@executor-js/app-registry";
+import { migratePackageBlobMimeType, migratePackageRepository } from "@executor-js/app-atproto/sql";
 import {
   appsHostTablesAllowed,
   refuseAppsPlatformOffWithApps,
 } from "../infrastructure/apps-platform-setting.ts";
-import { organizationPublishers } from "./publishers.ts";
 import { PgClient, PgTypes } from "@effect/sql-pg";
 import {
   migrateHostedDatabase,
@@ -211,9 +210,20 @@ export const migrateSetupSkipAssignments = Effect.gen(function* () {
   )`;
 }).pipe(Effect.mapError(migrationFailed("product")));
 
+export const migrateDropLegacyPublicListings = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`drop table if exists executor_public_listings`;
+  yield* sql`drop table if exists private_executor_public_apps_settings`;
+}).pipe(Effect.mapError(migrationFailed("product")));
+
+export const migrateDropDeadV1ImportAndSetupTables = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`drop table if exists private_v1_import_org`;
+  yield* sql`drop table if exists private_v1_import_allowed`;
+  yield* sql`drop table if exists cloud_setup_assignment`;
+}).pipe(Effect.mapError(migrationFailed("product")));
+
 export const cloudMigrations = Effect.gen(function* () {
-  const registry = yield* makeRegistryStorage(yield* organizationPublishers);
-  yield* registry.migrate.pipe(Effect.mapError(migrationFailed("product")));
   yield* migrateProductSteps("private_cloud_migrations", {
     "1_baseline": migrateOnboarding.pipe(Effect.andThen(migrateWelcomeEmails)),
     "2_billing_seats": migrateBillingSeats,
@@ -231,6 +241,14 @@ export const cloudMigrations = Effect.gen(function* () {
     "14_v1_import_into_integrations": migrateV1ImportIntoIntegrations,
     "15_v1_legacy_urls": migrateV1LegacyUrls,
     "16_v1_captured_api_keys": migrateV1CapturedApiKeys,
+    "17_package_registry": migratePackageRepository.pipe(
+      Effect.mapError(migrationFailed("product")),
+    ),
+    "18_package_blob_mime_type": migratePackageBlobMimeType.pipe(
+      Effect.mapError(migrationFailed("product")),
+    ),
+    "19_drop_legacy_public_listings": migrateDropLegacyPublicListings,
+    "20_drop_dead_v1_import_and_setup_tables": migrateDropDeadV1ImportAndSetupTables,
   });
 });
 

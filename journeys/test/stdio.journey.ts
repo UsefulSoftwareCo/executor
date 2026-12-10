@@ -4,7 +4,7 @@ import { journey } from "../src/implementation/harness.ts";
 import { hostUnreachable, serveHost } from "../src/journeys/stdio.ts";
 import { addNotebook } from "./support/notebook.ts";
 
-const served = ["call", "describe", "execute", "resume", "search", "skills"];
+const served = ["call", "describe", "execute", "notebook", "resume", "search", "skills"];
 
 journey(serveHost, ({ cli }) =>
   Effect.gen(function* () {

@@ -1,8 +1,13 @@
 {
   "api": {
-    "bytes": 5412668,
-    "staticBytes": 3871554,
-    "why": "Cumulative growth from hosted auth, dashboard N+1 batching, Apps V2 direct calls, and provisioning optimizations"
+    "bytes": 5475170,
+    "staticBytes": 3934049,
+    "why": "Signed packages: redirect-checked DID fetches, organization liveness and purge, owner-serialized package writes, app-bound publishing and private bundle URLs"
+  },
+  "api-apps": {
+    "bytes": 5815893,
+    "staticBytes": 4273655,
+    "why": "Apps V2 twin of the API Worker, serving the organisations named for new-format apps"
   },
   "app-cards": {
     "bytes": 713080,
@@ -15,14 +20,19 @@
     "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
   },
   "app-pages": {
-    "bytes": 2490613,
-    "staticBytes": 2139223,
-    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+    "bytes": 2540669,
+    "staticBytes": 2181029,
+    "why": "Cumulative growth from MCP Tools connection mode on main plus signed package support"
+  },
+  "app-pages-apps": {
+    "bytes": 2542760,
+    "staticBytes": 2182919,
+    "why": "Apps V2 twin of app-pages, serving app pages for the organisations named for new-format apps"
   },
   "authoring": {
-    "bytes": 688863,
-    "staticBytes": 688863,
-    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+    "bytes": 888562,
+    "staticBytes": 888562,
+    "why": "Serves authoring reference including the new-format framework reference (executor-authoring-apps.json), measured as production deploys it"
   },
   "compiler": {
     "bytes": 1578832,
@@ -50,8 +60,13 @@
     "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
   },
   "mcp-server": {
-    "bytes": 3497076,
-    "staticBytes": 3364017,
-    "why": "Serves relayed events of proxied remote MCP servers and typed events of every app on events/list (+3.4 KB); the rest is growth since the last record"
+    "bytes": 2472441,
+    "staticBytes": 2352421,
+    "why": "Removed in-worker Better Auth, Kysely, @better-auth/api-key, and better-auth/api from mcp-server by delegating browser-grant checks to Api RPC"
+  },
+  "mcp-server-apps": {
+    "bytes": 2730896,
+    "staticBytes": 2592287,
+    "why": "Removed in-worker Better Auth, Kysely, @better-auth/api-key, and better-auth/api from mcp-server-apps by delegating browser-grant checks to Api RPC"
   }
 }

@@ -1,0 +1,15 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -2178,7 +2178,10 @@
+   }
+ 
+   #suspect(text: string | null | undefined, why: string, copy: number) {
+-    if (text != null && SUBREQUEST_REFUSAL.test(text)) this.#probe(why, copy);
++    if (text != null && SUBREQUEST_REFUSAL.test(text) && copy === this.#copy) {
++      this.#copyRefused = true;
++      this.#mustGo(copy);
++    }
+   }
+ 
+   #probe(why: string, copy: number): Promise<ProbeVerdict> {

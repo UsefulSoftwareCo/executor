@@ -70,15 +70,14 @@
         "@distilled.cloud/posthog": "1.0.0-rc.13",
         "@distilled.cloud/sentry": "1.0.0-rc.13",
         "@effect/sql-pg": "4.1.4",
+        "@executor-js/app-atproto": "workspace:*",
         "@executor-js/app-cache": "workspace:*",
         "@executor-js/app-data": "workspace:*",
         "@executor-js/app-management": "workspace:*",
-        "@executor-js/app-registry": "workspace:*",
         "@executor-js/app-source": "workspace:*",
         "@executor-js/app-templates": "workspace:*",
         "@executor-js/apps-host": "workspace:*",
         "@executor-js/dashboard-start": "workspace:*",
-        "@executor-js/devtools": "workspace:*",
         "@executor-js/hosted-cloud-web": "workspace:*",
         "@executor-js/hosted-server": "workspace:*",
         "@executor-js/marketing": "workspace:*",
@@ -122,6 +121,7 @@
         "@better-auth/passkey": "1.7.20",
         "@better-auth/sso": "1.7.20",
         "@effect/atom-react": "4.1.4",
+        "@executor-js/app-atproto": "workspace:*",
         "@executor-js/dashboard-start": "workspace:*",
         "@executor-js/devtools": "workspace:*",
         "@executor-js/hosted-server": "workspace:*",
@@ -378,11 +378,12 @@
         "posthog-js": "1.434.7",
         "react": "19.3.0",
         "react-dom": "19.3.0",
-        "react-tweet": "3.3.1",
         "tailwind-merge": "3.7.0",
         "tailwindcss": "4.3.3",
       },
       "devDependencies": {
+        "@executor-js/lab": "workspace:*",
+        "@executor-js/test-policy": "workspace:*",
         "@sentry/vite-plugin": "5.4.0",
         "@types/react": "19.3.0",
         "@types/react-dom": "19.3.0",
@@ -447,6 +448,18 @@
         "@embedded-postgres/linux-x64": "17.12.0-beta.19",
       },
     },
+    "packages/app-atproto": {
+      "name": "@executor-js/app-atproto",
+      "dependencies": {
+        "@executor-js/sdk": "workspace:*",
+        "@executor-js/utils": "workspace:*",
+        "effect": "4.1.4",
+      },
+      "devDependencies": {
+        "@executor-js/lab": "workspace:*",
+        "@executor-js/test-policy": "workspace:*",
+      },
+    },
     "packages/app-cache": {
       "name": "@executor-js/app-cache",
       "dependencies": {
@@ -467,6 +480,7 @@
     "packages/app-management": {
       "name": "@executor-js/app-management",
       "dependencies": {
+        "@executor-js/app-atproto": "workspace:*",
         "@executor-js/app-source": "workspace:*",
         "@executor-js/app-templates": "workspace:*",
         "@executor-js/mcp-auth": "workspace:*",
@@ -483,19 +497,6 @@
       "devDependencies": {
         "@types/proper-lockfile": "4.1.4",
         "fumadb-effect": "workspace:*",
-      },
-    },
-    "packages/app-registry": {
-      "name": "@executor-js/app-registry",
-      "dependencies": {
-        "@executor-js/sdk": "workspace:*",
-        "@executor-js/utils": "workspace:*",
-        "effect": "4.1.4",
-        "fumadb-effect": "workspace:*",
-      },
-      "devDependencies": {
-        "@effect/platform-node": "4.1.4",
-        "@executor-js/app-source": "workspace:*",
       },
     },
     "packages/app-source": {
@@ -1401,6 +1402,8 @@
 
     "@esbuild/win32-x64": ["@esbuild/win32-x64@0.28.2", "", { "os": "win32", "cpu": "x64" }, "sha512-5ebpxr3nWMzrL/rnUI755Jkuee0bHL/Gq0WTF9lvcpv73wAp5eu8MfBUgWK9bhWvZjj7yX8etf/8tI8Ney695g=="],
 
+    "@executor-js/app-atproto": ["@executor-js/app-atproto@workspace:packages/app-atproto"],
+
     "@executor-js/app-axiom": ["@executor-js/app-axiom@workspace:playground/demo-apps/axiom"],
 
     "@executor-js/app-cache": ["@executor-js/app-cache@workspace:packages/app-cache"],
@@ -1414,8 +1417,6 @@
     "@executor-js/app-mail": ["@executor-js/app-mail@workspace:playground/demo-apps/mail"],
 
     "@executor-js/app-management": ["@executor-js/app-management@workspace:packages/app-management"],
-
-    "@executor-js/app-registry": ["@executor-js/app-registry@workspace:packages/app-registry"],
 
     "@executor-js/app-source": ["@executor-js/app-source@workspace:packages/app-source"],
 
@@ -2394,8 +2395,6 @@
     "@swaggerexpert/cookie": ["@swaggerexpert/cookie@2.0.2", "", { "dependencies": { "apg-lite": "^1.0.3" } }, "sha512-DPI8YJ0Vznk4CT+ekn3rcFNq1uQwvUHZhH6WvTSPD0YKBIlMS9ur2RYKghXuxxOiqOam/i4lHJH4xTIiTgs3Mg=="],
 
     "@swaggerexpert/json-pointer": ["@swaggerexpert/json-pointer@2.10.2", "", { "dependencies": { "apg-lite": "^1.0.4" } }, "sha512-qMx1nOrzoB+PF+pzb26Q4Tc2sOlrx9Ba2UBNX9hB31Omrq+QoZ2Gly0KLrQWw4Of1AQ4J9lnD+XOdwOdcdXqqw=="],
-
-    "@swc/helpers": ["@swc/helpers@0.5.23", "", { "dependencies": { "tslib": "^2.8.0" } }, "sha512-5lSsMOTXURePglDfvuAQUqkGek9Hg2kksOYay2m0+XR++b2NWYL/4sWyuvVBIs8oKnJaxkdi9whaL/sqN13afw=="],
 
     "@szmarczak/http-timer": ["@szmarczak/http-timer@4.0.6", "", { "dependencies": { "defer-to-connect": "^2.0.0" } }, "sha512-4BAffykYOgO+5nzBWYwE3W90sBgLJoUPRWWcL8wlyiM8IB8ipJz3UMJ9KXQd1RKQXpKp8Tutn80HZtWsu2u76w=="],
 
@@ -4293,8 +4292,6 @@
 
     "react-style-singleton": ["react-style-singleton@2.2.3", "", { "dependencies": { "get-nonce": "^1.0.0", "tslib": "^2.0.0" }, "peerDependencies": { "@types/react": "*", "react": "^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0 || ^19.0.0-rc" }, "optionalPeers": ["@types/react"] }, "sha512-b6jSvxvVnyptAiLjbkWLE/lOnR4lfTtDAl+eUC7RZy+QQWc6wRzIV2CE6xBuMmDxc2qIihtDCZD5NPOFl7fRBQ=="],
 
-    "react-tweet": ["react-tweet@3.3.1", "", { "dependencies": { "@swc/helpers": "^0.5.3", "clsx": "^2.0.0", "swr": "^2.2.4" }, "peerDependencies": { "react": "^18.0.0 || ^19.0.0", "react-dom": "^18.0.0 || ^19.0.0" } }, "sha512-0Gj1YgBTe1K85NBMoWBlUc17Rdc67gIJLlacrVgj+3jWIoXpFfxPdZ1U5OnWkkF9zxhphqs2pY1i//JBfP3Qog=="],
-
     "read-binary-file-arch": ["read-binary-file-arch@1.0.6", "", { "dependencies": { "debug": "^4.3.4" }, "bin": { "read-binary-file-arch": "cli.js" } }, "sha512-BNg9EN3DD3GsDXX7Aa8O4p92sryjkmzYYgmgTAc6CA4uGLEDzFfxOxugu21akOxpcXHiEgsYkC6nPsQvLLLmEg=="],
 
     "readable-stream": ["readable-stream@4.7.0", "", { "dependencies": { "abort-controller": "^3.0.0", "buffer": "^6.0.3", "events": "^3.3.0", "process": "^0.11.10", "string_decoder": "^1.3.0" } }, "sha512-oIGGmcpTLwPga8Bn6/Z75SVaH1z5dUut2ibSyAMVhmUggWpmDn2dapB0n7f8nwaSiRtepAsfJyfXIO5DCVAODg=="],
@@ -4540,8 +4537,6 @@
     "svgo": ["svgo@4.1.0", "", { "dependencies": { "commander": "^11.1.0", "css-select": "^6.0.0", "css-tree": "^3.0.1", "css-what": "^7.0.0", "csso": "^5.0.5", "picocolors": "^1.1.1", "sax": "1.6.1" }, "bin": { "svgo": "bin/svgo.js" } }, "sha512-bkxnTg1kSU0guhIBmibA6UUhrQmPVA1XsQLN+ylCd+UWzbnLkySOcXpyk1mrl05f+pcaCx2eHb+sp6BgMZWX+Q=="],
 
     "swagger-client": ["swagger-client@3.38.2", "", { "dependencies": { "@babel/runtime-corejs3": "^7.22.15", "@scarf/scarf": "=1.4.0", "@swagger-api/apidom-core": "1.11.6", "@swagger-api/apidom-error": "1.11.6", "@swagger-api/apidom-json-pointer": "1.11.6", "@swagger-api/apidom-ns-openapi-3-1": "1.11.6", "@swagger-api/apidom-ns-openapi-3-2": "1.11.6", "@swagger-api/apidom-reference": "1.11.6", "@swaggerexpert/cookie": "^2.0.2", "deepmerge": "~4.3.0", "fast-json-patch": "^3.0.0-1", "js-yaml": "^4.3.2", "neotraverse": "=1.0.1", "node-abort-controller": "^3.1.1", "openapi-path-templating": "^2.2.1", "openapi-server-url-templating": "^1.3.0", "ramda": "^0.30.1", "ramda-adjunct": "^5.1.0" }, "optionalDependencies": { "@swagger-api/apidom-ns-asyncapi-2": "1.11.6", "@swagger-api/apidom-ns-asyncapi-3": "1.11.6", "@swagger-api/apidom-ns-openapi-2": "1.11.6", "@swagger-api/apidom-parser-adapter-api-design-systems-json": "1.11.6", "@swagger-api/apidom-parser-adapter-api-design-systems-yaml": "1.11.6", "@swagger-api/apidom-parser-adapter-arazzo-json-1": "1.11.6", "@swagger-api/apidom-parser-adapter-arazzo-yaml-1": "1.11.6", "@swagger-api/apidom-parser-adapter-asyncapi-json-2": "1.11.6", "@swagger-api/apidom-parser-adapter-asyncapi-json-3": "1.11.6", "@swagger-api/apidom-parser-adapter-asyncapi-yaml-2": "1.11.6", "@swagger-api/apidom-parser-adapter-asyncapi-yaml-3": "1.11.6", "@swagger-api/apidom-parser-adapter-json": "1.11.6", "@swagger-api/apidom-parser-adapter-openapi-json-2": "1.11.6", "@swagger-api/apidom-parser-adapter-openapi-json-3-0": "1.11.6", "@swagger-api/apidom-parser-adapter-openapi-json-3-1": "1.11.6", "@swagger-api/apidom-parser-adapter-openapi-json-3-2": "1.11.6", "@swagger-api/apidom-parser-adapter-openapi-yaml-2": "1.11.6", "@swagger-api/apidom-parser-adapter-openapi-yaml-3-0": "1.11.6", "@swagger-api/apidom-parser-adapter-openapi-yaml-3-1": "1.11.6", "@swagger-api/apidom-parser-adapter-openapi-yaml-3-2": "1.11.6", "@swagger-api/apidom-parser-adapter-yaml-1-2": "1.11.6" } }, "sha512-MrMYADBRg7nY5Y+CY9E76/Zm2LSghhln4wNNU6jGn3bNZ76BRQ3hQRyCHCyJK9tVgTDUmYCcYgYWrwGruL1mIw=="],
-
-    "swr": ["swr@2.5.1", "", { "dependencies": { "dequal": "^2.0.3", "use-sync-external-store": "^1.6.0" }, "peerDependencies": { "react": "^16.11.0 || ^17.0.0 || ^18.0.0 || ^19.0.0" } }, "sha512-BRw55e8r0B7SpDN20CAzoQAHl7y1yP7/Zt7oqUjMv0vSt2u2Xnkm88Ws+VypbV9BXHQVuSuyVq7zMjO16wSExw=="],
 
     "tagged-tag": ["tagged-tag@1.0.0", "", {}, "sha512-yEFYrVhod+hdNyx7g5Bnkkb0G6si8HJurOoOEgC8B/O0uXLHlaey/65KRv6cuWBNhBgHKAROVpc7QyYqE5gFng=="],
 

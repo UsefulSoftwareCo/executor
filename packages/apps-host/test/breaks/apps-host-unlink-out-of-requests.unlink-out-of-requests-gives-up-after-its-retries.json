@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an unlink's retries ignored how long an unlink may take, its last retry would be set for after the reaper expires it, so the reaper, not the retry schedule, would end it, saying the hook never reached the app."
+}

@@ -5,10 +5,13 @@ import { isResolved } from "alchemy/Diff";
 import * as Provider from "alchemy/Provider";
 import { Effect, Redacted, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
-import { onboardingSkipExperiment } from "../contracts/onboarding.ts";
 
 const onboardingExperiment = {
   flag: "onboarding-order-v1",
+  attributionDays: 7,
+} as const;
+const onboardingSkipExperiment = {
+  flag: "onboarding-skip-v1",
   attributionDays: 7,
 } as const;
 import { PostHogProvisioningFailed } from "./posthog-provider.ts";

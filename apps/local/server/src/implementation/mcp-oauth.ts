@@ -14,7 +14,7 @@ import {
 } from "@executor-js/mcp-auth";
 import { makeAuthDatabase } from "@executor-js/mcp-auth/node-database";
 import { ConnectedAgent } from "@executor-js/mcp-auth/agents";
-import type { ConnectionId, ConnectionPolicy } from "@executor-js/mcp-auth/connections";
+import type { ConnectionId, ConnectionPolicy, ToolMode } from "@executor-js/mcp-auth/connections";
 import { localDatabase } from "./local-database.ts";
 import {
   Effect,
@@ -38,6 +38,13 @@ import {
   type ProfileAccount,
 } from "./mcp-auth-profiles.ts";
 import { localRequest, sessionCookie, type LocalAuth } from "./auth.ts";
+
+type ConnectionWrite = {
+  id: ConnectionId;
+  name: string;
+  policy: ConnectionPolicy;
+  toolMode?: ToolMode;
+};
 
 export class LocalMcpUnauthorized extends Schema.TaggedError<LocalMcpUnauthorized>()(
   "LocalMcpUnauthorized",
@@ -269,7 +276,7 @@ export const makeLocalMcpOAuth = <E>(
       requestedMcpAddress(new URL(request.url, origin)),
     );
     const invalidAddress = HttpServerResponse.jsonUnsafe(
-      { error: "Unsupported elicitation_mode or connection." },
+      { error: "Unsupported elicitation_mode, connection or tool_mode." },
       { status: 400 },
     );
     const protectedResource = requestAddress.pipe(
@@ -321,11 +328,11 @@ export const makeLocalMcpOAuth = <E>(
       );
     const connections = {
       list: connectionCall(() => auth.api.listMcpConnections({ body: connectionOwner })),
-      create: (input: { id: ConnectionId; name: string; policy: ConnectionPolicy }) =>
+      create: (input: ConnectionWrite) =>
         connectionCall(() =>
           auth.api.createMcpConnection({ body: { ...connectionOwner, ...input } }),
         ),
-      update: (input: { id: ConnectionId; name: string; policy: ConnectionPolicy }) =>
+      update: (input: ConnectionWrite) =>
         connectionCall(() =>
           auth.api.updateMcpConnection({ body: { ...connectionOwner, ...input } }),
         ),

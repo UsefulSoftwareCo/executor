@@ -1116,6 +1116,12 @@ OrganizationIconUnavailableEncoded description: Executor's image storage could n
 OrganizationIconUnavailableEncoded._tag: "OrganizationIconUnavailable"
 OrganizationIconUnavailableEncoded.message: string
 OrganizationIconUnavailableEncoded: closed object
+PackageRegistryErrorEncoded._tag: "PackageRegistryError"
+PackageRegistryErrorEncoded.actualDid?: string | null
+PackageRegistryErrorEncoded.expectedDid?: string | null
+PackageRegistryErrorEncoded.message: string
+PackageRegistryErrorEncoded.reason: "not-found" | "forbidden" | "version-exists" | "visibility-changed" | "invalid-manifest" | "invalid-source" | "yanked" | "identity-changed" | "integrity-mismatch" | "signature-invalid" | "handle-mismatch" | "invalid-handle" | "network" | "invalid-response" | "storage" | "unsupported"
+PackageRegistryErrorEncoded: closed object
 ProviderNotFoundEncoded description: Executor could not find the requested service configuration. Close this form and reload the app. If the service is still missing, copy the fix prompt into your agent to repair its configuration.
 ProviderNotFoundEncoded._tag: "ProviderNotFound"
 ProviderNotFoundEncoded.message: string
@@ -1320,7 +1326,7 @@ ToolCallFailedEncoded.stopped?: closed object | null
 ToolCallFailedEncoded.stopped?|1.action: string
 ToolCallFailedEncoded.stopped?|1.message: string
 ToolCallFailedEncoded.stopped?|1.retryable: boolean
-ToolCallFailedEncoded.stopped?|1.tag: "CpuLimitExceeded" | "AppHostRestarted" | "FirstResponseTimeout" | "StoppedByPlatform" | "NotStarted" | "BegunElsewhere"
+ToolCallFailedEncoded.stopped?|1.tag: "CpuLimitExceeded" | "AppHostRestarted" | "FirstResponseTimeout" | "StoppedByPlatform" | "NotStarted" | "BegunElsewhere" | "SubrequestBudget"
 ToolCallFailedEncoded.stopped?|1: closed object
 ToolCallFailedEncoded.tool: string (minLength 1)
 ToolCallFailedEncoded.version: string (pattern "^dpl_[\\s\\S]+$")
@@ -1366,7 +1372,7 @@ ToolCallFailedWithReference.stopped?: closed object | null
 ToolCallFailedWithReference.stopped?|1.action: string
 ToolCallFailedWithReference.stopped?|1.message: string
 ToolCallFailedWithReference.stopped?|1.retryable: boolean
-ToolCallFailedWithReference.stopped?|1.tag: "CpuLimitExceeded" | "AppHostRestarted" | "FirstResponseTimeout" | "StoppedByPlatform" | "NotStarted" | "BegunElsewhere"
+ToolCallFailedWithReference.stopped?|1.tag: "CpuLimitExceeded" | "AppHostRestarted" | "FirstResponseTimeout" | "StoppedByPlatform" | "NotStarted" | "BegunElsewhere" | "SubrequestBudget"
 ToolCallFailedWithReference.stopped?|1: closed object
 ToolCallFailedWithReference.tool: string (minLength 1)
 ToolCallFailedWithReference.version: string (pattern "^dpl_[\\s\\S]+$")

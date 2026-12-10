@@ -1,0 +1,12 @@
+diff --git a/packages/app-atproto/src/http.ts b/packages/app-atproto/src/http.ts
+--- a/packages/app-atproto/src/http.ts
++++ b/packages/app-atproto/src/http.ts
+@@ -100,7 +100,7 @@ const blobContentType = (mimeType: string | null) =>
+   mimeType !== null && safeBlobMimeTypes.has(mimeType) ? mimeType : "application/octet-stream";
+ 
+ const xrpcRoutes = Layer.mergeAll(
+-  xrpc("com.atproto.repo.getRecord", (params, registry) =>
++  xrpc("com.atproto.repo.getRecordV2", (params, registry) =>
+     Effect.gen(function* () {
+       const key = recordKeyParams(params);
+       const rkey = required(params, "rkey");

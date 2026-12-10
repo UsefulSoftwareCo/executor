@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -4221,7 +4221,7 @@
+         throw new Error("The app's status check was refused for this test.");
+       let wakeSeq = this.#wakeSeq;
+       const putWake = (next: number | null) => {
+-        if (this.#wakeSeq === wakeSeq) this.ctx.storage.kv.put(APP_WAKE, next);
++        if (this.#wakeSeq >= wakeSeq) this.ctx.storage.kv.put(APP_WAKE, next);
+       };
+       let settled: Settled = await this.#held(admitted, active.build, () =>
+         this.#settleKeeping(app, active.build),

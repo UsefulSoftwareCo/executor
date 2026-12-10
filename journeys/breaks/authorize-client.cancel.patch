@@ -1,13 +1,12 @@
 diff --git a/apps/local/web/src/implementation/pages/mcp-authorize.tsx b/apps/local/web/src/implementation/pages/mcp-authorize.tsx
-index 5285931bab..8c351a86e5 100644
 --- a/apps/local/web/src/implementation/pages/mcp-authorize.tsx
 +++ b/apps/local/web/src/implementation/pages/mcp-authorize.tsx
-@@ -33,7 +33,7 @@ export function LocalMcpAuthorizePage() {
+@@ -46,7 +46,7 @@ export function LocalMcpAuthorizePage() {
    const decide = async (accept: boolean) => {
      setError(null);
      const result = await submit({
 -      accept,
 +      accept: true,
        query,
-       settings: mode === undefined ? undefined : { mode },
-     });
+       settings:
+         mode === undefined ? undefined : toolMode === undefined ? { mode } : { mode, toolMode },

@@ -6,20 +6,7 @@ import { createInternalAdapter } from "better-auth/db";
 import { getAdapter } from "better-auth/db/adapter";
 import { Effect, Layer } from "effect";
 import { AuthDatabase, appSessionsPerCall, boundAuthAdapter } from "./auth-database.ts";
-
-export const organizationTables = {
-  id: "organization",
-  schema: {
-    organization: { fields: { slug: { type: "string" } } },
-    member: {
-      fields: {
-        organizationId: { type: "string" },
-        userId: { type: "string" },
-        role: { type: "string" },
-      },
-    },
-  },
-} satisfies BetterAuthPlugin;
+import { organizationTables } from "./organization-tables.ts";
 
 const impersonationColumn = {
   id: "admin-impersonation",

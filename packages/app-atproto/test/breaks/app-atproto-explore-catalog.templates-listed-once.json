@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without checking the package the catalog declares, a template is listed beside the published app it names, so that label is listed twice."
+}

@@ -2,10 +2,8 @@
 # Read from source with the TypeScript checker: every Config constructor call with a known name in the modules
 # apps/hosted/cloud/src/main.ts imports, directly or not. That can include code those modules never run;
 # `(a name its caller passes)` marks a read whose key a caller supplies. Cloudflare bindings are not listed.
-(a name its caller passes)  Config.Redacted in apps/hosted/cloud/src/implementation/oauth-proxy-settings.ts
 (a name its caller passes)  Config.Redacted in apps/hosted/cloud/src/infrastructure/secrets.ts
 (a name its caller passes)  Config.Redacted in apps/hosted/server/src/implementation/first-party-oauth.ts
-(a name its caller passes)  Config.String in apps/hosted/cloud/src/implementation/oauth-proxy-settings.ts
 (a name its caller passes)  Config.String in packages/telemetry/src/product-analytics.ts
 (a name its caller passes)  Config.schema in packages/sdk/src/implementation/declaration-config.ts
 ALCHEMY_STAGE  Config.String in apps/hosted/cloud/src/infrastructure/artifacts-tokens.ts
@@ -43,7 +41,6 @@ CLOUD_DEV_WEB_PORT  Config.Number in apps/hosted/cloud/src/contracts/development
 CLOUD_PLACEMENT_REGION  Config.NonEmptyString in apps/hosted/cloud/src/infrastructure/location-hint.ts
 CLOUD_PLACEMENT_REGION  Config.NonEmptyString in apps/hosted/cloud/src/main.ts
 CONTEXT_DEV_API_KEY  Config.Redacted in apps/hosted/cloud/src/infrastructure/onboarding-service.ts
-EXECUTOR_ANALYTICS_TEST_PORT  Config.Number in packages/telemetry/src/product-analytics.ts
 EXECUTOR_APPS_FRAMEWORK  Config.String in apps/hosted/cloud/src/infrastructure/deploy-bundles.ts
 EXECUTOR_APPS_PLATFORM  Config.String in apps/hosted/cloud/src/infrastructure/apps-platform-setting.ts
 EXECUTOR_APPS_PLATFORM  Config.String in packages/sdk/src/contracts/apps-platform.ts
@@ -67,9 +64,7 @@ EXECUTOR_DEPLOY_BUNDLES  Config.String in apps/hosted/cloud/src/infrastructure/d
 EXECUTOR_DESKTOP_SESSION_LINK_SECONDS  Config.Int in apps/hosted/server/src/implementation/desktop-sessions.ts
 EXECUTOR_EMULATORS  Config.Redacted in apps/hosted/cloud/src/infrastructure/emulators.ts
 EXECUTOR_ENCRYPTION_KEY  Config.Redacted in apps/hosted/cloud/src/infrastructure/secrets.ts
-EXECUTOR_ENVIRONMENT  Config.String in packages/app-management/src/implementation/host-data-steps.ts
 EXECUTOR_ENVIRONMENT  Config.String in packages/apps-host/src/node/forward.ts
-EXECUTOR_ENVIRONMENT  Config.String in packages/sdk/src/implementation/workerd-client.ts
 EXECUTOR_ENVIRONMENT  Config.String in packages/telemetry/src/config.ts
 EXECUTOR_OAUTH_CALLBACK_URL  Config.String in apps/hosted/cloud/src/implementation/oauth-proxy-settings.ts
 EXECUTOR_OAUTH_CALLBACK_URL  Config.String in apps/hosted/server/src/implementation/auth.ts
@@ -78,9 +73,6 @@ EXECUTOR_OAUTH_CLIENT_METADATA_URL  Config.String in apps/hosted/server/src/impl
 EXECUTOR_POSTHOG_HOST  Config.String in packages/telemetry/src/product-analytics.ts
 EXECUTOR_POSTHOG_PUBLIC_KEY  Config.String in packages/telemetry/src/product-analytics.ts
 EXECUTOR_ROLE_HOSTS_DOMAIN  Config.String in apps/hosted/cloud/src/infrastructure/stage.ts
-EXECUTOR_TEST_CATALOG_COPY_REBUILD_PACE  Config.Int in packages/app-management/src/implementation/host-data-steps.ts
-EXECUTOR_TEST_COMPILER_UNAVAILABLE  Config.String in packages/sdk/src/implementation/workerd-client.ts
-EXECUTOR_TEST_WORKFLOW_ENGINE_FAULTS  Config.String in apps/hosted/cloud/src/infrastructure/workflows.ts
 EXECUTOR_URL_ALLOW_HTTP_ORIGINS  Config.schema in packages/utils/src/url-policy.ts
 EXECUTOR_URL_ALLOW_LOOPBACK_HTTP  Config.Boolean in packages/utils/src/url-policy.ts
 EXECUTOR_WORKER_RELEASES  Config.String in apps/hosted/cloud/src/infrastructure/release.ts
@@ -89,28 +81,22 @@ GITHUB_CLIENT_SECRET  Config.Redacted in apps/hosted/cloud/src/implementation/au
 GOOGLE_CLIENT_ID  Config.String in apps/hosted/cloud/src/implementation/auth-options.ts
 GOOGLE_CLIENT_SECRET  Config.Redacted in apps/hosted/cloud/src/implementation/auth-options.ts
 NODE_ENV  Config.String in packages/telemetry/src/product-analytics.ts
+OAUTH_PROXY_PRODUCTION_URL  Config.String in apps/hosted/cloud/src/implementation/oauth-proxy-settings.ts
 OAUTH_PROXY_PRODUCTION_URL  Config.String in apps/hosted/cloud/src/infrastructure/deploy-settings.ts
+OAUTH_PROXY_SECRET  Config.Redacted in apps/hosted/cloud/src/implementation/oauth-proxy-settings.ts
 OTEL_EXPORTER_OTLP_METRICS_PROTOCOL  Config.String in packages/telemetry/src/config.ts
-PLANETSCALE_ADOPT_DATABASE  Config.Boolean in apps/hosted/cloud/src/infrastructure/database.ts
 PLANETSCALE_CLUSTER_SIZE  Config.String in apps/hosted/cloud/src/infrastructure/database.ts
 PLANETSCALE_DATABASE_NAME  Config.String in apps/hosted/cloud/src/infrastructure/database.ts
 PLANETSCALE_REGION  Config.String in apps/hosted/cloud/src/infrastructure/database.ts
 POSTHOG_ENABLED  Config.Boolean in apps/hosted/cloud/src/infrastructure/posthog.ts
 POSTHOG_INTERNAL_USER_IDS  Config.String in apps/hosted/cloud/src/infrastructure/posthog.ts
-POSTHOG_LOCAL_TEST_PORT  Config.Number in apps/hosted/cloud/src/infrastructure/posthog.ts
 SENTRY_AUTH_TOKEN  Config.Redacted in apps/hosted/cloud/src/infrastructure/sentry.ts
 SENTRY_ENABLED  Config.Boolean in apps/hosted/cloud/src/infrastructure/sentry.ts
-SENTRY_LOCAL_TEST_PORT  Config.Number in apps/hosted/cloud/src/infrastructure/sentry.ts
 SENTRY_URL  Config.NonEmptyString in apps/hosted/cloud/src/infrastructure/sentry.ts
-TEST_STAGE_ACCOUNTS_OUTPUT  Config.String in apps/hosted/cloud/src/infrastructure/database.ts
-TEST_STAGE_APP_ORGANIZATION  Config.String in apps/hosted/cloud/src/infrastructure/database.ts
 TEST_STAGE_AUTH_RATE_LIMIT  Config.Boolean in apps/hosted/cloud/src/infrastructure/stage.ts
 TEST_STAGE_DATABASE  Config.NonEmptyString in apps/hosted/cloud/src/infrastructure/preview-database.ts
 TEST_STAGE_DATABASE_FOR  Config.String in apps/hosted/cloud/src/infrastructure/apps-platform-setting.ts
 TEST_STAGE_DOMAIN  Config.String in apps/hosted/cloud/src/infrastructure/stage.ts
-TEST_STAGE_EMULATOR_HOST  Config.String in apps/hosted/cloud/src/infrastructure/emulators.ts
 TEST_STAGE_EXPIRES_AT  Config.Number in apps/hosted/cloud/src/infrastructure/test-stage-expiry.ts
-TEST_STAGE_FIXTURE_CONTROL  Config.Redacted in apps/hosted/cloud/src/infrastructure/database.ts
 TEST_STAGE_NEON_PROJECT_ID  Config.NonEmptyString in apps/hosted/cloud/src/infrastructure/preview-database.ts
-TEST_STAGE_REMOVAL_REVOCATION_BUDGET_MS  Config.Number in apps/hosted/cloud/src/infrastructure/stage.ts
 V1_WORKOS_API_KEY  Config.Redacted in apps/hosted/cloud/src/infrastructure/v1-api-key-settings.ts

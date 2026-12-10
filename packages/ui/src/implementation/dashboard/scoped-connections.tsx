@@ -10,7 +10,11 @@ import { useAtomSet, useAtomValue } from "@effect/atom-react";
 import { Exit } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import type { AccountId, App, AppId, ToolName } from "@executor-js/sdk";
-import { ConnectionId, type ConnectionView } from "@executor-js/mcp-auth/connections";
+import {
+  ConnectionId,
+  defaultToolMode,
+  type ConnectionView,
+} from "@executor-js/mcp-auth/connections";
 import { randomUuid } from "@executor-js/utils/random-uuid";
 import { copyText } from "../lib/clipboard.ts";
 import type { AccountSummary, FailureProps, Inventory, Query } from "../../contracts/dashboard.ts";
@@ -36,6 +40,14 @@ import {
 import { Button } from "../components/button.tsx";
 import { Input } from "../components/input.tsx";
 import { Label } from "../components/label.tsx";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "../components/select.tsx";
+import { pickToolMode, toolModeOptions } from "./mcp-consent.tsx";
 import {
   Dialog,
   DialogContent,
@@ -324,6 +336,7 @@ const draftFrom = (
 ): ConnectionDraft => ({
   id: connection.id,
   name: connection.name,
+  toolMode: connection.toolMode ?? defaultToolMode,
   apps: connection.policy.apps.map((item): ConnectionApp => {
     const choice = choices.get(item.app);
     return {
@@ -368,7 +381,7 @@ export function ScopedConnectionPage<E, EL extends E, ES extends E, ER extends E
                 choices={choices}
                 accounts={inventory.accounts}
                 stored={undefined}
-                initial={{ id: created, name: "", apps: [] }}
+                initial={{ id: created, name: "", apps: [], toolMode: defaultToolMode }}
               />
             );
           const stored = connections.find((item) => item.id === connectionId);
@@ -387,7 +400,7 @@ export function ScopedConnectionPage<E, EL extends E, ES extends E, ER extends E
           return (
             <ConnectionForm
               {...props}
-              key={`${stored.id}:${stored.name}:${JSON.stringify(stored.policy)}`}
+              key={`${stored.id}:${stored.name}:${stored.toolMode ?? defaultToolMode}:${JSON.stringify(stored.policy)}`}
               choices={choices}
               accounts={inventory.accounts}
               stored={stored}
@@ -454,6 +467,7 @@ function ConnectionForm<E, EL extends E, ES extends E, ER extends E>({
   const [needsSetupOnly, setNeedsSetupOnly] = useState(false);
   const query = useDeferredValue(search.trim().toLowerCase());
   const nameId = useId();
+  const toolsId = useId();
   const [pinned] = useState(() => new Set(initial.apps.map((app) => app.id)));
   const ordered = useMemo(
     () =>
@@ -600,6 +614,31 @@ function ConnectionForm<E, EL extends E, ES extends E, ER extends E>({
               setDraft((previous) => ({ ...previous, name: event.target.value }))
             }
           />
+        </div>
+
+        <div className="mt-6 max-w-md space-y-2">
+          <Label htmlFor={toolsId}>Tools</Label>
+          <Select
+            value={draft.toolMode}
+            onValueChange={(value) => {
+              const toolMode = pickToolMode(value);
+              if (toolMode !== undefined) setDraft((previous) => ({ ...previous, toolMode }));
+            }}
+          >
+            <SelectTrigger id={toolsId} className="w-full">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {toolModeOptions.map((option) => (
+                <SelectItem key={option.value} value={option.value}>
+                  {option.label}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <p className="text-xs text-muted-foreground">
+            {toolModeOptions.find((option) => option.value === draft.toolMode)?.detail}
+          </p>
         </div>
 
         {unavailable.length > 0 && (

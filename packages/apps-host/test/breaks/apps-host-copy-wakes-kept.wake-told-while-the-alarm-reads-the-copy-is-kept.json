@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the alarm wrote the status it had read over a wake the copy told the host meanwhile, that wake would be lost and the copy's work would not run at its time."
+}

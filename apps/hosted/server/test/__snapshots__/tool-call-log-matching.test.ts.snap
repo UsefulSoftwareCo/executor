@@ -1,0 +1,22 @@
+// Vitest Snapshot v1, https://vitest.dev/guide/snapshot.html
+
+exports[`hosted-tool-call-matching > hosted-tool-call-matching.names-only-set-filters: an Activity list read names only the filters its request sets, each with a bound value > what the generated inputs reached 1`] = `
+{
+  "cursor": 106,
+  "filter agent": 75,
+  "filter app": 68,
+  "filter connection": 91,
+  "filter member": 86,
+  "filter run": 86,
+  "filter session": 90,
+  "filter source": 94,
+  "filter status": 73,
+  "filter tool": 65,
+  "no filters": 481,
+  "one filter": 223,
+  "own calls only": 88,
+  "reference": 92,
+  "search": 81,
+  "several filters": 204,
+}
+`;

@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -3176,7 +3176,7 @@
+         if (this.#deliveringEvent === event) this.#deliveringEvent = undefined;
+         if (this.#runningHook === running) this.#runningHook = undefined;
+       });
+-    const cutOff = !answered.ok && running.cutOff;
++    const cutOff = false;
+     // external: a copy the platform refuses fails an unlink hook's own requests, and only the copy's next request tells that from the hook's own failure; an unlink is not otherwise delivered again, so it runs again only on a confirmed refusal, never on a probe that could not tell.
+     const asks =
+       !answered.ok &&

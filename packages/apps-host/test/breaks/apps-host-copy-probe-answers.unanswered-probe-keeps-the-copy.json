@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a probe the copy did not answer counted as a refusal, a copy merely too busy to answer within the probe time would be replaced, cutting off its calls and replaying its work and hooks."
+}

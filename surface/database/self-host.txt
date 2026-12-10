@@ -694,17 +694,6 @@ hosted public.hosted_account_access  constraint hosted_account_access_revision_n
 hosted public.hosted_account_access  index hosted_account_access_organization_id_account_id_key: CREATE UNIQUE INDEX hosted_account_access_organization_id_account_id_key ON public.hosted_account_access USING btree (organization_id, account_id)
 hosted public.hosted_account_access  index hosted_account_access_pkey: CREATE UNIQUE INDEX hosted_account_access_pkey ON public.hosted_account_access USING btree (account_id)
 hosted public.hosted_account_access  table
-hosted public.hosted_account_groups  column account_id: text not null
-hosted public.hosted_account_groups  column group_id: text not null
-hosted public.hosted_account_groups  column organization_id: text not null
-hosted public.hosted_account_groups  constraint hosted_account_groups_account_id_not_null: NOT NULL account_id
-hosted public.hosted_account_groups  constraint hosted_account_groups_group_id_not_null: NOT NULL group_id
-hosted public.hosted_account_groups  constraint hosted_account_groups_organization_id_account_id_fkey: FOREIGN KEY (organization_id, account_id) REFERENCES hosted_account_access(organization_id, account_id) ON DELETE CASCADE
-hosted public.hosted_account_groups  constraint hosted_account_groups_organization_id_group_id_fkey: FOREIGN KEY (organization_id, group_id) REFERENCES hosted_groups(organization_id, id) ON DELETE CASCADE
-hosted public.hosted_account_groups  constraint hosted_account_groups_organization_id_not_null: NOT NULL organization_id
-hosted public.hosted_account_groups  constraint hosted_account_groups_pkey: PRIMARY KEY (account_id, group_id)
-hosted public.hosted_account_groups  index hosted_account_groups_pkey: CREATE UNIQUE INDEX hosted_account_groups_pkey ON public.hosted_account_groups USING btree (account_id, group_id)
-hosted public.hosted_account_groups  table
 hosted public.hosted_app_access  column audience: text not null
 hosted public.hosted_app_access  column creator_id: text
 hosted public.hosted_app_access  column id: text not null
@@ -982,6 +971,7 @@ hosted public.mcpConnection  column name: text not null
 hosted public.mcpConnection  column policy: text not null
 hosted public.mcpConnection  column resource: text not null
 hosted public.mcpConnection  column revoked: boolean not null
+hosted public.mcpConnection  column toolMode: text
 hosted public.mcpConnection  column updatedAt: timestamp with time zone not null
 hosted public.mcpConnection  column userId: text not null
 hosted public.mcpConnection  constraint mcpConnection_createdAt_not_null: NOT NULL "createdAt"
@@ -1003,6 +993,7 @@ hosted public.mcpGrant  column mode: text
 hosted public.mcpGrant  column policy: text not null
 hosted public.mcpGrant  column resource: text not null
 hosted public.mcpGrant  column revoked: boolean not null
+hosted public.mcpGrant  column toolMode: text
 hosted public.mcpGrant  column userId: text not null
 hosted public.mcpGrant  constraint mcpGrant_clientId_not_null: NOT NULL "clientId"
 hosted public.mcpGrant  constraint mcpGrant_id_not_null: NOT NULL id

@@ -56,6 +56,19 @@ const uploadBudgets: Record<WorkerName, number> = {
   "app-pages-apps": 2_700_000,
 };
 
+export const budgetedWorkers = Object.keys(uploadBudgets) as ReadonlyArray<WorkerName>;
+
+export const unmeasuredBudgetedWorkers: Partial<Record<WorkerName, string>> = {
+  "apps-control":
+    "Bundled by alchemy deploy directly; its bindings trigger npm vendor-set publishing during stack evaluation.",
+  "apps-host":
+    "Bundled by alchemy deploy directly; its platform assets trigger npm vendor-set publishing during stack evaluation.",
+  "apps-builder":
+    "Bundled by alchemy deploy directly; its platform assets trigger npm vendor-set publishing during stack evaluation.",
+  "apps-capabilities":
+    "Bundled by alchemy deploy directly; its platform assets trigger npm vendor-set publishing during stack evaluation.",
+};
+
 type OutputBundle = Record<
   string,
   | {

@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -2188,7 +2188,7 @@
+     const running = this.#probing;
+     if (running !== undefined)
+       return running.copy === copy ? running.verdict : Promise.resolve("inconclusive");
+-    if (this.#retiring !== undefined || Date.now() - this.#probedAt < limits.probeEveryMs)
++    if (this.#retiring !== undefined)
+       return Promise.resolve("inconclusive");
+     const verdict: Promise<ProbeVerdict> = this.#challengeCopy(why, copy)
+       .catch((): ProbeVerdict => "inconclusive")

@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -4138,7 +4138,7 @@
+     if (late != null && at !== null && at - Date.now() > late.beyondMs)
+       await new Promise<void>((resolve) => setTimeout(resolve, late.lateMs));
+     const copy = this.#copy;
+-    const replaced = () => this.#loaded === undefined || this.#copy !== copy;
++    const replaced = () => false;
+     if (this.#gone() || replaced()) return;
+     if (build !== undefined && (await this.#active())?.build !== build) return;
+     const pause = this.env.SET_WAKE_PAUSE_FOR_TEST;

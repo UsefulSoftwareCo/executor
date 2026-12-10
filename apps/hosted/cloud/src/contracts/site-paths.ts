@@ -18,6 +18,8 @@ export const sitePages: ReadonlyArray<SitePattern> = [
   "/blog/*",
   "/docs",
   "/docs/*",
+  "/explore",
+  "/explore/*",
   "/apps",
   "/apps/*",
   "/experiments/*",
@@ -31,6 +33,8 @@ export const v1SitePages: ReadonlyArray<SitePattern> = ["/google-oauth", "/priva
  */
 export const securityTxt: SitePattern = "/.well-known/security.txt";
 
+export const atprotoDid: SitePattern = "/.well-known/atproto-did";
+
 export const siteFiles: ReadonlyArray<SitePattern> = [
   "/_astro/*",
   "/authors/*",
@@ -43,6 +47,7 @@ export const siteFiles: ReadonlyArray<SitePattern> = [
   "/sitemap.xml",
   "/sitemap-marketing.xml",
   securityTxt,
+  atprotoDid,
   clientMetadataLogoPath,
 ];
 

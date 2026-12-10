@@ -1,20 +1,31 @@
 import { usePageUrl } from "@executor-js/dashboard-start/page";
-import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { useState } from "react";
+import { useAtomRefresh, useAtomSet, useAtomValue } from "@effect/atom-react";
+import { useEffect, useState } from "react";
 import { Exit } from "effect";
 import { AsyncResult } from "effect/reactivity";
-import { grantTarget, singleResourceOrigin, type ApprovalMode } from "@executor-js/mcp-auth/grants";
+import {
+  defaultToolMode,
+  grantTarget,
+  singleResourceOrigin,
+  type ApprovalMode,
+  type ToolMode,
+} from "@executor-js/mcp-auth/grants";
+import type { ConnectionId } from "@executor-js/mcp-auth/connections";
 import {
   McpConsentActions,
   McpConsentDestination,
   McpConsentLayout,
   McpConsentLoading,
+  McpConsentRowFailure,
+  McpConsentRowPending,
   McpConsentSummary,
   McpConsentTargetRows,
+  McpConsentTools,
   consentDestination,
   preselectedApprovalMode,
 } from "@executor-js/ui/dashboard/mcp-consent";
 import { localMcpClientAtom, localMcpConsentAtom } from "../../contracts/mcp.ts";
+import { mcpConnectionsAtom } from "../../contracts/mcp-connections.ts";
 import { useSettled, leaveDocument } from "@executor-js/ui/hooks/settle";
 
 export function LocalMcpAuthorizePage() {
@@ -31,12 +42,17 @@ export function LocalMcpAuthorizePage() {
   const [mode, setMode] = useState<ApprovalMode | undefined>(
     target?.kind === "mcp" ? preselectedApprovalMode(target.mode) : undefined,
   );
+  const [toolMode, setToolMode] = useState<ToolMode>();
+  const [connectionToolsReady, setConnectionToolsReady] = useState(
+    !(target?.kind === "mcp" && target.connection !== undefined),
+  );
   const decide = async (accept: boolean) => {
     setError(null);
     const result = await submit({
       accept,
       query,
-      settings: mode === undefined ? undefined : { mode },
+      settings:
+        mode === undefined ? undefined : toolMode === undefined ? { mode } : { mode, toolMode },
     });
     if (Exit.isFailure(result)) {
       setError("This connection could not be completed. Start again from your MCP client.");
@@ -51,7 +67,7 @@ export function LocalMcpAuthorizePage() {
         <p role="alert">Start again from your MCP client.</p>
       </McpConsentLayout>
     );
-  if (!AsyncResult.isSuccess(client)) return <McpConsentLoading rows={2} />;
+  if (!AsyncResult.isSuccess(client)) return <McpConsentLoading rows={3} />;
   return (
     <McpConsentLayout
       description={
@@ -72,6 +88,20 @@ export function LocalMcpAuthorizePage() {
           onMode={setMode}
           disabled={pending.waiting}
         />
+        {toolMode !== undefined || target.connection === undefined ? (
+          <McpConsentTools
+            mode={toolMode ?? defaultToolMode}
+            onMode={setToolMode}
+            disabled={pending.waiting}
+          />
+        ) : (
+          <ConnectionTools
+            connection={target.connection}
+            onMode={setToolMode}
+            onReady={setConnectionToolsReady}
+            disabled={pending.waiting}
+          />
+        )}
       </McpConsentSummary>
       {error && (
         <p role="alert" className="auth-error text-destructive text-[13px]">
@@ -81,8 +111,42 @@ export function LocalMcpAuthorizePage() {
       <McpConsentActions
         onDecline={() => decide(false)}
         onConnect={() => decide(true)}
+        connectDisabled={
+          target.connection !== undefined && toolMode === undefined && !connectionToolsReady
+        }
         waiting={pending.waiting}
       />
     </McpConsentLayout>
   );
+}
+
+function ConnectionTools({
+  connection,
+  onMode,
+  onReady,
+  disabled,
+}: {
+  readonly connection: ConnectionId;
+  readonly onMode: (mode: ToolMode) => void;
+  readonly onReady: (ready: boolean) => void;
+  readonly disabled: boolean;
+}) {
+  const connections = useAtomValue(mcpConnectionsAtom);
+  const retry = useAtomRefresh(mcpConnectionsAtom);
+  const ready = AsyncResult.isSuccess(connections);
+  useEffect(() => {
+    onReady(ready);
+  }, [onReady, ready]);
+  if (AsyncResult.isFailure(connections))
+    return (
+      <McpConsentRowFailure
+        label="Tools"
+        message="Could not load."
+        retry={retry}
+        retrying={connections.waiting}
+      />
+    );
+  if (!ready) return <McpConsentRowPending label="Tools" />;
+  const saved = connections.value.find((item) => item.id === connection)?.toolMode;
+  return <McpConsentTools mode={saved ?? defaultToolMode} onMode={onMode} disabled={disabled} />;
 }

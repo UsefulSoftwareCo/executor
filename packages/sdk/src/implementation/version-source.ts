@@ -10,11 +10,20 @@ export const writeVersionSource = (blobs: BlobStorage, version: VersionId, files
     .put(key(version), new TextEncoder().encode(JSON.stringify(files)))
     .pipe(Effect.mapError(() => new StorageError()));
 
-export const readVersionSource = (blobs: BlobStorage, version: VersionId) =>
+export const findVersionSource = (blobs: BlobStorage, version: VersionId) =>
   Effect.gen(function* () {
     const bytes = yield* blobs.get(key(version)).pipe(Effect.mapError(() => new StorageError()));
-    if (Option.isNone(bytes)) return yield* new StorageError();
-    return yield* Schema.decodeUnknownEffect(Schema.fromJsonString(SourceFiles))(
-      new TextDecoder().decode(bytes.value),
-    ).pipe(Effect.mapError(() => new StorageError()));
+    if (Option.isNone(bytes)) return Option.none<SourceFiles>();
+    return Option.some(
+      yield* Schema.decodeUnknownEffect(Schema.fromJsonString(SourceFiles))(
+        new TextDecoder().decode(bytes.value),
+      ).pipe(Effect.mapError(() => new StorageError())),
+    );
   });
+
+export const readVersionSource = (blobs: BlobStorage, version: VersionId) =>
+  findVersionSource(blobs, version).pipe(
+    Effect.flatMap((found) =>
+      Option.isSome(found) ? Effect.succeed(found.value) : Effect.fail(new StorageError()),
+    ),
+  );

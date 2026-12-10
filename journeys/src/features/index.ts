@@ -40,6 +40,7 @@ import { feature as appsSource } from "./apps/source.ts";
 import { feature as publishingAppDirectory } from "./publishing/app-directory.ts";
 import { feature as publishingInstallPublished } from "./publishing/install-published.ts";
 import { feature as publishingPublish } from "./publishing/publish.ts";
+import { feature as publishingSignedPackages } from "./publishing/signed-packages.ts";
 import { feature as accountsAppAccounts } from "./accounts/app-accounts.ts";
 import { feature as accountsBrowseAccounts } from "./accounts/browse-accounts.ts";
 import { feature as accountsConnectAccount } from "./accounts/connect-account.ts";
@@ -111,7 +112,12 @@ export const featureMap: FeatureMap = {
     appsRenameApp,
     appsSource,
   ],
-  publishing: [publishingAppDirectory, publishingInstallPublished, publishingPublish],
+  publishing: [
+    publishingAppDirectory,
+    publishingInstallPublished,
+    publishingPublish,
+    publishingSignedPackages,
+  ],
   accounts: [
     accountsAppAccounts,
     accountsBrowseAccounts,

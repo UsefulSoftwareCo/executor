@@ -17,7 +17,6 @@ import { WebSocket as NodeWebSocket } from "ws";
 import { newWebSocketRpcSession, type RpcStub } from "capnweb";
 import {
   Cause,
-  Config,
   ConfigProvider,
   Effect,
   Exit,
@@ -64,34 +63,9 @@ import {
 } from "./workerd-client.ts";
 import { workerdHostModules } from "./workerd-bundle.ts";
 import { appWorkerIdleSeconds, appWorkerLimit } from "./app-worker-residency.ts";
-import { EngineFaults } from "../contracts/engine-faults.ts";
 
 const frameworkPath = "/framework";
 
-const supervisorFaults = Effect.gen(function* () {
-  const environment = yield* Config.option(Config.String("EXECUTOR_ENVIRONMENT"));
-  if (Option.getOrUndefined(environment) !== "e2e") return null;
-  const delay = (name: string) =>
-    Config.option(
-      Config.schema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 25_000 })), name),
-    ).pipe(Effect.map(Option.getOrUndefined));
-  const faults = {
-    resetDelayMs: yield* delay("EXECUTOR_TEST_SUPERVISOR_RESET_DELAY_MS"),
-    resetHoldMs: yield* delay("EXECUTOR_TEST_SUPERVISOR_RESET_HOLD_MS"),
-    replyDelayMs: yield* delay("EXECUTOR_TEST_SUPERVISOR_REPLY_DELAY_MS"),
-  };
-  return Object.values(faults).some((value) => value !== undefined) ? faults : null;
-});
-const engineFaults = Effect.gen(function* () {
-  const environment = yield* Config.option(Config.String("EXECUTOR_ENVIRONMENT"));
-  if (Option.getOrUndefined(environment) !== "e2e") return null;
-  const configured = yield* Config.option(Config.String("EXECUTOR_TEST_WORKFLOW_ENGINE_FAULTS"));
-  return Option.isNone(configured)
-    ? null
-    : yield* Schema.decodeUnknownEffect(Schema.fromJsonString(EngineFaults))(configured.value).pipe(
-        Effect.orDie,
-      );
-});
 import { runtimeHops, type SocketRecord } from "./runtime-hop.ts";
 import { repeatingAtConnect, repeatUnopened, type Opening } from "./runtime-connect.ts";
 
@@ -309,8 +283,6 @@ export const workerdApps = (options: {
             "APP_WORKER_IDLE_SECONDS",
             Option.getOrNull(yield* appWorkerIdleSeconds),
           ),
-          JsonBinding.local("WORKFLOW_ENGINE_FAULTS", yield* engineFaults),
-          JsonBinding.local("SUPERVISOR_FAULTS", yield* supervisorFaults),
           publicEgressBinding,
           JsonBinding.local("SELF_ORIGIN", options.selfOrigin?.origin ?? ""),
           JsonBinding.local("NPM_REGISTRY", options.npmRegistry ?? ""),

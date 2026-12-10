@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an alarm skipped starting a copy whenever the last one was let go idle, even with a wake due, the wake the app asked for would never run."
+}

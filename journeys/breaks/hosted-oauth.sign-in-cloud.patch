@@ -1,13 +1,13 @@
 diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
-index 57b46c84f5..0bf8d29922 100644
+index 883d3b5fe0..3a78bb5699 100644
 --- a/packages/sdk/src/implementation/oauth.ts
 +++ b/packages/sdk/src/implementation/oauth.ts
-@@ -2057,7 +2057,7 @@ export const makeOAuth = (
+@@ -2098,7 +2098,7 @@ export const makeOAuth = (
        const claimed = yield* query(() =>
          db.findFirst("oauthAttempts", { where: (b) => b("id", "=", id) }),
        );
 -      if (claimed?.status !== claim) return yield* failed("sign_in_used");
 +      if (claimed?.status === claim) return yield* failed("sign_in_used");
-       return yield* exchangeClaimed(protocol, input, callback, id, attempt, legacySavedClient).pipe(
+       return yield* exchangeClaimed(protocol, input, callback, id, attempt).pipe(
          Effect.tapError((error) =>
            Schema.is(OAuthCompletionFailed)(error) ||

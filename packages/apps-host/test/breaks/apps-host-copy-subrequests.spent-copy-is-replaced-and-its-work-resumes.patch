@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -2401,7 +2401,6 @@
+     const now = Date.now();
+     const startAt =
+       status === undefined || status.inFlight || status.openCalls > 0 ? now : status.next;
+-    this.ctx.storage.kv.put(APP_WAKE, startAt);
+     const why = copy.refused
+       ? `a challenge the app host had the copy send never arrived, as when the platform refuses a copy that has made too many outbound requests over its life, after the app host had counted ${copy.spent}`
+       : `its copy made ${copy.spent} outbound requests (fetches, sockets and calls to the app host) in ${Math.round(copy.ranMs / 1000)} s, and the platform allows one copy at most ${copySubrequests.platformLimit} over its life`;

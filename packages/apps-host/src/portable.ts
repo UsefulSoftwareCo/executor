@@ -66,12 +66,7 @@ export type {
   PagesPerson,
   PagesRequest,
 } from "./contracts/pages-access.ts";
-export {
-  endLinksAfterDeparture,
-  losingUnlinkRingsForTest,
-  makeDoorbell,
-  type Doorbell,
-} from "./node/account-events.ts";
+export { endLinksAfterDeparture, makeDoorbell, type Doorbell } from "./node/account-events.ts";
 export {
   APPS_HOST_READ_FAILS_FOR_TEST,
   appsHostForwarder,
@@ -82,6 +77,7 @@ export {
 } from "./node/forward.ts";
 export { appsHostUiIcon, appsHostUiPages, type UiPages } from "./node/page-view.ts";
 export {
+  copySubrequests,
   defaultCallLimits,
   defaultDeployLimits,
   defaultFileLimits,
@@ -90,6 +86,7 @@ export {
   defaultPublicRateLimits,
   loadedCodeLimitBytes,
   type CallLimits,
+  type CopySubrequestLimits,
   type DeployLimits,
   type FileLimits,
   type HostLimits,

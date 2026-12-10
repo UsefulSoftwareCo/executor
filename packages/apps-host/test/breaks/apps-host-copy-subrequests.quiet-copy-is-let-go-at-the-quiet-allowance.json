@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If sessions an app copy opens to the app host were not counted, a copy that only checks files would never be replaced, and Cloudflare would refuse every one of its requests once it had opened 10,000."
+}

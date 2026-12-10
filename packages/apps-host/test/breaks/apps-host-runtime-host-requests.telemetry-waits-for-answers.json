@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the half-full threshold the app exports every small batch to the host itself after each report, a request the host's next settle() or wake() answer would have carried for free."
+}

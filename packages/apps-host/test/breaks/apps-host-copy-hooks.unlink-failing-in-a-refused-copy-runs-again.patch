@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -3185,7 +3185,7 @@
+       this.env.APP_COPY_SUBREQUESTS != null;
+     const probing = asks ? this.#probe(`the ${event.kind} hook failed`, copy) : undefined;
+     const verdict: ProbeVerdict | undefined =
+-      probing === undefined || event.kind !== "unlinking"
++      probing === undefined || event.kind !== "linked"
+         ? undefined
+         : Date.now() + PROBE_MS > claimBy
+           ? this.#copyRefused && this.#copy === copy

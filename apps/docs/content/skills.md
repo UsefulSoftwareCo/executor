@@ -110,7 +110,7 @@ executor skills --app "$APP_SLUG" --name shared-guide --file references/deep/not
 - [The built-in Executor app](/docs/apps/executor-app)
 - [Add an MCP client](/docs/mcp-clients)
 - [App source and Git](/docs/apps/source-and-git)
-- [Author an app](/docs/author-an-app)
+- [Build an app](/docs/build)
 - [The MCP endpoint](/docs/mcp)
 - [Command line](/docs/run/cli)
 
