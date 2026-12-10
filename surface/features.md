@@ -37,7 +37,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - claimed docs routes: 2
 - claimed marketing routes: 6
 - claimed local HTTP endpoints: 222
-- claimed Cloud HTTP endpoints: 200
+- claimed Cloud HTTP endpoints: 201
 - claimed self-host HTTP endpoints: 151
 - claimed CLI commands: 42
 - claimed MCP tools: 6
@@ -2335,6 +2335,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cloud-api` 2: Read the public registry, or point an ATProto client at it
 - reach `cloud-api` 2 http: `GET /.well-known/atproto-did`
 - reach `cloud-api` 2 http: `GET /.well-known/did.json`
+- reach `cloud-api` 2 http: `GET /api/registry/explore`
 - reach `cloud-api` 2 http: `GET /api/registry/package`
 - reach `cloud-api` 2 http: `GET /api/registry/resolve`
 - reach `cloud-api` 2 http: `GET /publishers/:id/did.json`

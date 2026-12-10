@@ -34,6 +34,7 @@ export const BundleView = Schema.Struct({
   mimeType: Schema.String,
   url: Schema.String,
 });
+export type BundleView = typeof BundleView.Type;
 
 /**
  * A version the registry resolved and verified: the publisher's DID document key signed the
@@ -49,6 +50,8 @@ export const ResolvedVersion = Schema.Struct({
   cid: CidString,
   integrity: Integrity,
   bundle: BundleView,
+  icon: Schema.optional(BundleView),
+  readme: Schema.optional(BundleView),
   manifest: VersionManifest,
   visibility: PackageVisibility,
   publishedAt: Schema.String,
@@ -87,6 +90,27 @@ export const PackageView = Schema.Struct({
   versions: Schema.Array(VersionSummary),
 });
 export type PackageView = typeof PackageView.Type;
+
+export const ExploreListing = Schema.Struct({
+  name: PackageName,
+  handle: Handle,
+  did: Did,
+  version: SemVer,
+  cid: CidString,
+  integrity: Integrity,
+  title: Schema.optional(Schema.String),
+  description: Schema.String,
+  publishedAt: Schema.String,
+  commit: Schema.optional(SourceCommit),
+  icon: Schema.optional(BundleView),
+  readme: Schema.optional(BundleView),
+});
+export type ExploreListing = typeof ExploreListing.Type;
+
+export const ExploreQuery = Schema.Struct({
+  name: Schema.optional(Schema.String.check(Schema.isMaxLength(256))),
+});
+export type ExploreQuery = typeof ExploreQuery.Type;
 
 /**
  * Pins a lockfile records. A `did` alone refuses a name whose handle now points at another DID;

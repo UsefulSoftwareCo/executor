@@ -2,11 +2,13 @@ export * from "./contracts/lexicons.ts";
 export * from "./contracts/registry.ts";
 export type * from "./contracts/repository.ts";
 export {
+  decodeDataUriIcon,
   makePackageRegistry,
   type PackageHandles,
   type PackageReader,
   type PackageRegistry,
   type PackageRegistryOptions,
+  type PublishIconInput,
   type PublishVersionInput,
 } from "./implementation/registry.ts";
 export { makeMemoryRepository } from "./implementation/memory-repository.ts";

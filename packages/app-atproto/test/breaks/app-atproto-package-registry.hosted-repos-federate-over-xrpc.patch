@@ -1,9 +1,8 @@
 diff --git a/packages/app-atproto/src/http.ts b/packages/app-atproto/src/http.ts
-index c3b06ec20a..b2b002f8a2 100644
 --- a/packages/app-atproto/src/http.ts
 +++ b/packages/app-atproto/src/http.ts
-@@ -80,7 +80,7 @@ const recordKeyParams = (params: URLSearchParams) => {
- const immutable = { "cache-control": "public, max-age=31536000, immutable" };
+@@ -100,7 +100,7 @@ const blobContentType = (mimeType: string | null) =>
+   mimeType !== null && safeBlobMimeTypes.has(mimeType) ? mimeType : "application/octet-stream";
  
  const xrpcRoutes = Layer.mergeAll(
 -  xrpc("com.atproto.repo.getRecord", (params, registry) =>

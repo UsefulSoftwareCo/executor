@@ -476,6 +476,7 @@ cloud public.executor_package_blobs  column bytes: bytea not null
 cloud public.executor_package_blobs  column cid: text not null
 cloud public.executor_package_blobs  column created_at: timestamp with time zone not null default now()
 cloud public.executor_package_blobs  column did: text not null
+cloud public.executor_package_blobs  column mime_type: text
 cloud public.executor_package_blobs  column owner: text
 cloud public.executor_package_blobs  column visibility: text not null
 cloud public.executor_package_blobs  constraint executor_package_blobs_bytes_not_null: NOT NULL bytes

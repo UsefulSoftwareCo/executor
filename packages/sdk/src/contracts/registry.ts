@@ -292,9 +292,19 @@ export const PublicListingIconOutcome = Schema.Literals([
   "changed",
 ]);
 export type PublicListingIconOutcome = typeof PublicListingIconOutcome.Type;
+export interface PublicListingMigrationItem {
+  readonly listing: StoredPublication;
+  readonly files: SourceFiles;
+  readonly icon: PublicationIcon | undefined;
+}
 export interface PublicListingIcons {
   /** Every listing whose release keeps no icon, by name. Empty when this host keeps no catalog. */
   readonly missing: Effect.Effect<
+    ReadonlyArray<{ readonly name: PackageName; readonly owner: OwnerId }>,
+    RegistryError
+  >;
+  /** Every listing currently in the legacy catalog, by name and owner. */
+  readonly all: Effect.Effect<
     ReadonlyArray<{ readonly name: PackageName; readonly owner: OwnerId }>,
     RegistryError
   >;
@@ -303,6 +313,17 @@ export interface PublicListingIcons {
     name: PackageName,
     apply: boolean,
   ) => Effect.Effect<PublicListingIconOutcome, RegistryError>;
+  /** Resolve an app commit's inline built icon for publishing into the ATProto registry. */
+  readonly resolveForApp: (input: {
+    readonly owner: OwnerId;
+    readonly app: AppId;
+    readonly commit: typeof SourceCommit.Type;
+    readonly files: SourceFiles;
+  }) => Effect.Effect<PublicationIcon | undefined, RegistryError>;
+  /** Load one legacy listing, its stored source files, and its resolved icon for ATProto migration. */
+  readonly snapshotForMigration: (
+    name: PackageName,
+  ) => Effect.Effect<PublicListingMigrationItem | null, RegistryError>;
 }
 /**
  * Where this executor's public catalog lives. A remote registry only reads another host's

@@ -1,3 +1,4 @@
+import { PackageRegistryHost } from "@executor-js/app-atproto";
 import { AppManagementHost } from "@executor-js/app-management";
 import {
   catalogCopyRebuildScope,
@@ -12,7 +13,7 @@ import {
   hostedAppCopies,
   ScheduleWakeup,
 } from "@executor-js/hosted-server";
-import { Clock, Config, Effect } from "effect";
+import { Clock, Config, Effect, Option } from "effect";
 import { SqlClient } from "effect/sql";
 import { cloudBlobs } from "./blobs.ts";
 import { jobUnitCounts } from "../contracts/job-outcome.ts";
@@ -63,11 +64,20 @@ export const cloudDataSteps = (agentGrants: AgentGrantExpiry) =>
       const wake = yield* ScheduleWakeup;
       const { executor } = yield* Effect.flatten(AppManagementHost);
       const sql = yield* Effect.flatten(GroupDatabase);
+      const packageRegistry = yield* Effect.serviceOption(PackageRegistryHost).pipe(
+        Effect.flatMap(
+          Option.match({
+            onNone: () => Effect.succeed(undefined),
+            onSome: (host) => host.pipe(Effect.catch(() => Effect.succeed(undefined))),
+          }),
+        ),
+      );
       const deadline = (yield* Clock.currentTimeMillis) + tickBudgetMs;
       const steps = hostDataSteps({
         executor,
         blobs,
         agentGrants,
+        ...(packageRegistry === undefined ? {} : { packageRegistry }),
         executorAppRedeployed: executorDefaultRedeployed(wake),
         appCopies: hostedAppCopies(executor),
         catalogCopyRebuild: {

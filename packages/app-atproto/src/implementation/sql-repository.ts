@@ -30,11 +30,17 @@ export const migratePackageRepository = Effect.gen(function* () {
     did text not null,
     cid text not null,
     bytes bytea not null,
+    mime_type text,
     visibility text not null check (visibility in ('public', 'private')),
     owner text,
     created_at timestamptz not null default now(),
     primary key (did, cid)
   )`;
+});
+
+export const migratePackageBlobMimeType = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`alter table executor_package_blobs add column if not exists mime_type text`;
 });
 
 const Bytes = Schema.Uint8Array;
@@ -61,6 +67,7 @@ const BlobRow = Schema.Struct({
   did: Did,
   cid: Schema.String,
   bytes: Bytes,
+  mime_type: Schema.optional(Schema.NullOr(Schema.String)),
   visibility: PackageVisibility,
   owner: Schema.NullOr(OwnerId),
 });
@@ -152,14 +159,44 @@ export const makeSqlPackageRepository = Effect.gen(function* () {
       rows(RecordRow)(
         sql`select did, collection, rkey, cid, record, visibility, owner, app_id from executor_package_records where did = ${did} and collection = ${collection} and starts_with(rkey, ${prefix}) order by rkey collate "C"`,
       ).pipe(Effect.map((found) => found.map(toRecord))),
+    listPublicRecords: (collection) =>
+      rows(RecordRow)(
+        sql`select did, collection, rkey, cid, record, visibility, owner, app_id from executor_package_records where collection = ${collection} and visibility = 'public' order by did collate "C", rkey collate "C"`,
+      ).pipe(Effect.map((found) => found.map(toRecord))),
+    listPublishers: () =>
+      rows(PublisherRow)(
+        sql`select owner, did, keys, custom_handle from executor_package_publishers`,
+      ).pipe(
+        Effect.map((found) =>
+          found.map((row) => ({
+            owner: row.owner,
+            did: row.did,
+            keys: row.keys,
+            customHandle: row.custom_handle,
+          })),
+        ),
+      ),
     putBlob: (blob) =>
-      sql`insert into executor_package_blobs (did, cid, bytes, visibility, owner) values (${blob.did}, ${blob.cid}, ${blob.bytes}, ${blob.visibility}, ${blob.owner}) on conflict (did, cid) do update set visibility = case when excluded.visibility = 'public' then 'public' else executor_package_blobs.visibility end`.pipe(
+      sql`insert into executor_package_blobs (did, cid, bytes, mime_type, visibility, owner) values (${blob.did}, ${blob.cid}, ${blob.bytes}, ${blob.mimeType ?? null}, ${blob.visibility}, ${blob.owner}) on conflict (did, cid) do update set visibility = case when excluded.visibility = 'public' then 'public' else executor_package_blobs.visibility end, mime_type = coalesce(executor_package_blobs.mime_type, excluded.mime_type)`.pipe(
         Effect.asVoid,
         Effect.mapError(storage),
       ),
     getBlob: (did, cid) =>
       first(BlobRow)(
-        sql`select did, cid, bytes, visibility, owner from executor_package_blobs where did = ${did} and cid = ${cid}`,
+        sql`select did, cid, bytes, mime_type, visibility, owner from executor_package_blobs where did = ${did} and cid = ${cid}`,
+      ).pipe(
+        Effect.map((row) =>
+          row === null
+            ? null
+            : {
+                did: row.did,
+                cid: row.cid,
+                bytes: row.bytes,
+                mimeType: row.mime_type ?? null,
+                visibility: row.visibility,
+                owner: row.owner,
+              },
+        ),
       ),
     removeOwner: (owner) =>
       Effect.gen(function* () {

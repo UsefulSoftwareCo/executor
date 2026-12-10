@@ -40,3 +40,9 @@ export {
   catalogCopyRebuildStep,
 } from "./implementation/catalog-copy-rebuild.ts";
 export type { CatalogCopyRebuildHost } from "./implementation/catalog-copy-rebuild.ts";
+export {
+  atprotoListingMigrationStep,
+  atprotoListingMigrationStepName,
+  isDefaultExecutorListing,
+} from "./implementation/atproto-listing-migration.ts";
+export type { AtprotoListingMigrationHostServices } from "./implementation/atproto-listing-migration.ts";

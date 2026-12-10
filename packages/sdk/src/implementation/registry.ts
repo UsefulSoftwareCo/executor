@@ -199,7 +199,13 @@ export const makeRegistry = (
         owned: () => Effect.succeed([]),
         unpublish: () => Effect.fail(unsupported()),
       },
-      listingIcons: { missing: Effect.succeed([]), record: () => Effect.fail(unsupported()) },
+      listingIcons: {
+        missing: Effect.succeed([]),
+        all: Effect.succeed([]),
+        record: () => Effect.fail(unsupported()),
+        resolveForApp: () => Effect.succeed(undefined),
+        snapshotForMigration: () => Effect.succeed(null),
+      },
     };
   const storage = stored;
   const listing = (name: string) =>
@@ -269,6 +275,14 @@ export const makeRegistry = (
       }
       return missing;
     }),
+    all: Effect.gen(function* () {
+      const rows: Array<{ readonly name: PackageName; readonly owner: OwnerId }> = [];
+      for (const { name } of yield* storage.list()) {
+        const row = yield* listing(name);
+        if (Option.isSome(row)) rows.push({ name, owner: row.value.owner });
+      }
+      return rows;
+    }),
     record: (name, apply) =>
       Effect.gen(function* () {
         const found = yield* listing(name);
@@ -289,6 +303,30 @@ export const makeRegistry = (
           commit: row.publication.commit,
           icon,
         });
+      }),
+    resolveForApp: (input) =>
+      Effect.gen(function* () {
+        const app = yield* storedApp(db, { owner: input.owner, app: input.app }).pipe(
+          Effect.mapError(() => new RegistryError({ reason: "not-found" })),
+        );
+        return yield* listingIcon(db, blobs, app.code, input.commit, input.files).pipe(
+          Effect.mapError(() => new RegistryError({ reason: "storage" })),
+        );
+      }),
+    snapshotForMigration: (name) =>
+      Effect.gen(function* () {
+        const found = yield* listing(name);
+        if (Option.isNone(found)) return null;
+        const row = found.value;
+        const files = yield* sources
+          .read(row.source)
+          .pipe(Effect.mapError(() => new RegistryError({ reason: "storage" })));
+        const icon =
+          row.icon ??
+          (yield* listingIcon(db, blobs, row.source.code, row.publication.commit, files).pipe(
+            Effect.mapError(() => new RegistryError({ reason: "storage" })),
+          ));
+        return { listing: row, files, icon };
       }),
   };
   return {

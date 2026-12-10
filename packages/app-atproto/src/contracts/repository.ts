@@ -35,6 +35,7 @@ export interface StoredBlob {
   readonly did: Did;
   readonly cid: string;
   readonly bytes: Uint8Array;
+  readonly mimeType?: string | null;
   readonly visibility: PackageVisibility;
   readonly owner: OwnerId | null;
 }
@@ -78,6 +79,13 @@ export interface PackageRepository {
     collection: Collection,
     rkeyPrefix?: string,
   ) => Effect.Effect<ReadonlyArray<StoredRecord>, PackageRegistryError>;
+  readonly listPublicRecords: (
+    collection: Collection,
+  ) => Effect.Effect<ReadonlyArray<StoredRecord>, PackageRegistryError>;
+  readonly listPublishers: () => Effect.Effect<
+    ReadonlyArray<PublisherIdentity>,
+    PackageRegistryError
+  >;
   readonly putBlob: (blob: StoredBlob) => Effect.Effect<void, PackageRegistryError>;
   readonly getBlob: (
     did: Did,

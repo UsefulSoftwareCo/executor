@@ -46,6 +46,11 @@ import {
   publicListingIconsStepName,
   type PublicListingIconsHostServices,
 } from "./public-listing-icons.ts";
+import {
+  atprotoListingMigrationStep,
+  atprotoListingMigrationStepName,
+  type AtprotoListingMigrationHostServices,
+} from "./atproto-listing-migration.ts";
 import type { SqlClient } from "effect/sql";
 import type { DataStep } from "../contracts/data-steps.ts";
 
@@ -59,13 +64,16 @@ export type DataStepHost = FrameworkPinHost &
   ProfileAppCopiesHost &
   UnremovableWebhooksHostServices &
   CatalogCopyRebuildHost &
-  PublicListingIconsHostServices;
+  PublicListingIconsHostServices &
+  AtprotoListingMigrationHostServices;
 
 type ListedStep =
   | {
       readonly name: string;
       readonly step: (host: DataStepHost, name: string) => DataStep<SqlClient.SqlClient>;
-      readonly listed?: (host: Pick<DataStepHost, "catalogCopyRebuild">) => boolean;
+      readonly listed?: (
+        host: Pick<DataStepHost, "catalogCopyRebuild" | "packageRegistry">,
+      ) => boolean;
     }
   | {
       readonly name: string;
@@ -100,6 +108,11 @@ const listedSteps: ReadonlyArray<ListedStep> = [
     listed: (host) => host.catalogCopyRebuild !== undefined,
   },
   { name: publicListingIconsStepName, step: publicListingIconsStep },
+  {
+    name: atprotoListingMigrationStepName,
+    step: atprotoListingMigrationStep,
+    listed: (host) => host.packageRegistry !== undefined,
+  },
 ];
 
 export const hostDataSteps = (host: DataStepHost): ReadonlyArray<DataStep<SqlClient.SqlClient>> =>
@@ -113,7 +126,9 @@ export const hostDataSteps = (host: DataStepHost): ReadonlyArray<DataStep<SqlCli
         : [listed.local(host, host.localOwners)],
   );
 
-export const hostDataStepNames = (host: Pick<DataStepHost, "localOwners" | "catalogCopyRebuild">) =>
+export const hostDataStepNames = (
+  host: Pick<DataStepHost, "localOwners" | "catalogCopyRebuild" | "packageRegistry">,
+) =>
   listedSteps.flatMap((listed) =>
     "step" in listed
       ? listed.listed === undefined || listed.listed(host)

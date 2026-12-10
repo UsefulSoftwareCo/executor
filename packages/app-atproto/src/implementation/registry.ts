@@ -3,6 +3,7 @@ import {
   PackageName,
   packageLabel,
   packageScope,
+  registryListingLookupNames,
   type AppId,
   type OwnerId,
 } from "@executor-js/sdk/core";
@@ -13,10 +14,16 @@ import {
   collections,
   Did,
   Handle,
+  iconMimeTypes,
   LabelRecord,
+  maxIconBytes,
+  maxReadmeBytes,
   PackageRecord,
+  readmeMimeType,
   VersionRecord,
+  type BlobRef,
   type Collection,
+  type IconMimeType,
   type Integrity,
   type LabelValue,
   type VersionManifest,
@@ -25,7 +32,9 @@ import {
   handleVerificationPath,
   PackageRegistryError,
   type ActiveLabel,
+  type BundleView,
   type DidDocument,
+  type ExploreListing,
   type LabelPayload,
   type PackageFailure,
   type PackageView,
@@ -39,9 +48,9 @@ import type {
   PublisherIdentity,
   StoredRecord,
 } from "../contracts/repository.ts";
-import { sha256, toBase32, utf8 } from "./bytes.ts";
+import { fromBase64, sha256, toBase32, utf8 } from "./bytes.ts";
 import { packBundle, verifyBundle, type BundleFile } from "./bundle.ts";
-import { Cid } from "./cid.ts";
+import { Cid, cidFor } from "./cid.ts";
 import {
   documentFor,
   documentHandles,
@@ -108,6 +117,33 @@ export interface PackageReader {
   readonly privateBundleUrl: (did: Did, cid: string) => string;
 }
 
+export interface PublishIconInput {
+  readonly bytes: Uint8Array;
+  readonly mimeType: IconMimeType;
+}
+
+const allowedIconMimeTypeSet: ReadonlySet<string> = new Set(iconMimeTypes);
+
+export const decodeDataUriIcon = (src: string): PublishIconInput | undefined => {
+  const match = /^data:([^;,]+)(?:;charset=[^;,]+)?(;base64)?,(.*)$/su.exec(src);
+  if (match === null) return undefined;
+  const mimeType = match[1]!.trim().toLowerCase();
+  if (!allowedIconMimeTypeSet.has(mimeType)) return undefined;
+  const body = match[3]!;
+  let bytes: Uint8Array | undefined;
+  if (match[2] === ";base64") {
+    bytes = fromBase64(body.replaceAll(/\s+/gu, ""));
+  } else {
+    try {
+      bytes = utf8(decodeURIComponent(body));
+    } catch {
+      return undefined;
+    }
+  }
+  if (bytes === undefined || bytes.length === 0 || bytes.length > maxIconBytes) return undefined;
+  return { bytes, mimeType: mimeType as IconMimeType };
+};
+
 export interface PublishVersionInput {
   readonly owner: OwnerId;
   readonly app: AppId;
@@ -116,6 +152,7 @@ export interface PublishVersionInput {
   readonly name: PackageName;
   readonly manifest: VersionManifest;
   readonly files: ReadonlyArray<BundleFile>;
+  readonly icon?: PublishIconInput;
   readonly commit?: string;
   readonly visibility: PackageVisibility;
 }
@@ -594,6 +631,24 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
           ? repo.blobUrl(bundleCid)
           : reader?.privateBundleUrl(did, bundleCid.toString());
       if (bundleUrl === undefined) return yield* fail("not-found");
+      const assetView = (ref: BlobRef | undefined): BundleView | undefined => {
+        if (ref === undefined) return undefined;
+        const assetCid = Cid.parse(ref.ref.$link);
+        if (assetCid === undefined || assetCid.codec !== "raw") return undefined;
+        const url =
+          chosen.row.visibility === "public"
+            ? repo.blobUrl(assetCid)
+            : reader?.privateBundleUrl(did, assetCid.toString());
+        if (url === undefined) return undefined;
+        return {
+          cid: assetCid.toString(),
+          size: ref.size,
+          mimeType: ref.mimeType,
+          url,
+        };
+      };
+      const iconView = assetView(version.icon);
+      const readmeView = assetView(version.readme);
       const resolved: ResolvedVersion = {
         name: query.name,
         handle,
@@ -608,6 +663,8 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
           mimeType: version.bundle.mimeType,
           url: bundleUrl,
         },
+        ...(iconView === undefined ? {} : { icon: iconView }),
+        ...(readmeView === undefined ? {} : { readme: readmeView }),
         manifest: version.manifest,
         visibility: chosen.row.visibility,
         publishedAt: version.createdAt,
@@ -790,6 +847,26 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
         Effect.mapError(() => new PackageRegistryError({ reason: "invalid-source" })),
       );
       if (bundle.bytes.length > maxBundleBytes) return yield* fail("invalid-source");
+      const iconAsset = yield* Effect.gen(function* () {
+        if (input.icon === undefined) return undefined;
+        if (
+          !allowedIconMimeTypeSet.has(input.icon.mimeType) ||
+          input.icon.bytes.length === 0 ||
+          input.icon.bytes.length > maxIconBytes
+        )
+          return undefined;
+        const cid = yield* cidFor("raw", input.icon.bytes);
+        return { bytes: input.icon.bytes, mimeType: input.icon.mimeType, cid };
+      });
+      const readmeAsset = yield* Effect.gen(function* () {
+        const entry = input.files.find((file) => /^readme\.md$/iu.test(file.path));
+        if (entry === undefined || entry.bytes.length === 0 || entry.bytes.length > maxReadmeBytes)
+          return undefined;
+        const text = new TextDecoder().decode(entry.bytes);
+        if (text.trim() === "") return undefined;
+        const cid = yield* cidFor("raw", entry.bytes);
+        return { bytes: entry.bytes, mimeType: readmeMimeType, cid };
+      });
       const identity = yield* writeWhileOwnerExists(
         input.owner,
         Effect.gen(function* () {
@@ -840,9 +917,30 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
                 did: identity.did,
                 cid: bundle.cid.toString(),
                 bytes: bundle.bytes,
+                mimeType: bundleMimeType,
                 visibility: input.visibility,
                 owner: input.owner,
               });
+              if (iconAsset !== undefined) {
+                yield* repository.putBlob({
+                  did: identity.did,
+                  cid: iconAsset.cid.toString(),
+                  bytes: iconAsset.bytes,
+                  mimeType: iconAsset.mimeType,
+                  visibility: input.visibility,
+                  owner: input.owner,
+                });
+              }
+              if (readmeAsset !== undefined) {
+                yield* repository.putBlob({
+                  did: identity.did,
+                  cid: readmeAsset.cid.toString(),
+                  bytes: readmeAsset.bytes,
+                  mimeType: readmeAsset.mimeType,
+                  visibility: input.visibility,
+                  owner: input.owner,
+                });
+              }
               const written = yield* put({
                 did: identity.did,
                 collection: collections.version,
@@ -866,6 +964,26 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
                     mimeType: bundleMimeType,
                     size: bundle.bytes.length,
                   },
+                  ...(iconAsset === undefined
+                    ? {}
+                    : {
+                        icon: {
+                          $type: "blob",
+                          ref: { $link: iconAsset.cid.toString() },
+                          mimeType: iconAsset.mimeType,
+                          size: iconAsset.bytes.length,
+                        },
+                      }),
+                  ...(readmeAsset === undefined
+                    ? {}
+                    : {
+                        readme: {
+                          $type: "blob",
+                          ref: { $link: readmeAsset.cid.toString() },
+                          mimeType: readmeAsset.mimeType,
+                          size: readmeAsset.bytes.length,
+                        },
+                      }),
                   integrity: bundle.integrity,
                   ...(input.commit === undefined ? {} : { source: { commit: input.commit } }),
                   createdAt,
@@ -1006,16 +1124,175 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
       return views.flatMap((view) => (view === null ? [] : [view]));
     });
 
-  const bundle = (did: Did, cid: string, viewer: OwnerId | null) =>
+  const explore = (name?: string) =>
+    Effect.gen(function* () {
+      const [publishers, packageRows, versionRows, labelRows] = yield* Effect.all(
+        [
+          repository.listPublishers(),
+          repository.listPublicRecords(collections.package),
+          repository.listPublicRecords(collections.version),
+          repository.listPublicRecords(collections.label),
+        ],
+        { concurrency: 4 },
+      );
+      const owners = [...new Set(publishers.map((entry) => entry.owner))];
+      const defaultHandles = new Map<OwnerId, string>();
+      if (handles.handles !== undefined) {
+        for (const [owner, scope] of yield* handles.handles(owners))
+          defaultHandles.set(owner, scope);
+      } else {
+        for (const owner of owners) {
+          const scope = yield* handles.handle(owner);
+          if (scope !== null) defaultHandles.set(owner, scope);
+        }
+      }
+      const publisherByDid = new Map<
+        Did,
+        { readonly identity: PublisherIdentity; readonly defaultHandle: string }
+      >();
+      for (const entry of publishers) {
+        const defaultHandle = defaultHandles.get(entry.owner);
+        if (defaultHandle !== undefined)
+          publisherByDid.set(entry.did, { identity: entry, defaultHandle });
+      }
+      const versionsByPackage = new Map<
+        string,
+        Array<{ readonly row: StoredRecord; readonly record: VersionRecord }>
+      >();
+      for (const row of versionRows) {
+        if (!publisherByDid.has(row.did)) continue;
+        const decoded = yield* decodeStored(row, VersionRecord).pipe(
+          Effect.map(Option.some),
+          Effect.catch(() => Effect.succeed(Option.none<VersionRecord>())),
+        );
+        if (Option.isNone(decoded)) continue;
+        const record = decoded.value;
+        const sep = row.rkey.indexOf(":");
+        if (sep <= 0) continue;
+        const label = row.rkey.slice(0, sep);
+        if (row.rkey !== `${label}:${record.version}`) continue;
+        const key = `${row.did}\u0000${label}`;
+        const list = versionsByPackage.get(key) ?? [];
+        list.push({ row, record });
+        versionsByPackage.set(key, list);
+      }
+      const labelsByPackage = new Map<
+        string,
+        Array<{ readonly rkey: string; readonly issuer: Did; readonly record: LabelRecord }>
+      >();
+      for (const row of labelRows) {
+        if (!publisherByDid.has(row.did)) continue;
+        const decoded = yield* decodeStored(row, LabelRecord).pipe(
+          Effect.map(Option.some),
+          Effect.catch(() => Effect.succeed(Option.none<LabelRecord>())),
+        );
+        if (Option.isNone(decoded)) continue;
+        const sep = row.rkey.indexOf(":");
+        if (sep <= 0) continue;
+        const label = row.rkey.slice(0, sep);
+        const key = `${row.did}\u0000${label}`;
+        const list = labelsByPackage.get(key) ?? [];
+        list.push({ rkey: row.rkey, issuer: row.did, record: decoded.value });
+        labelsByPackage.set(key, list);
+      }
+      const normalizedName =
+        name === undefined
+          ? undefined
+          : name.trim().toLowerCase().startsWith("@")
+            ? name.trim().toLowerCase()
+            : `@${name.trim().toLowerCase()}`;
+      const lookupSet =
+        normalizedName === undefined
+          ? undefined
+          : Schema.is(PackageName)(normalizedName)
+            ? new Set(registryListingLookupNames(normalizedName))
+            : new Set<PackageName>();
+      const items: Array<ExploreListing> = [];
+      for (const row of packageRows) {
+        const pub = publisherByDid.get(row.did);
+        if (pub === undefined) continue;
+        const decoded = yield* decodeStored(row, PackageRecord).pipe(
+          Effect.map(Option.some),
+          Effect.catch(() => Effect.succeed(Option.none<PackageRecord>())),
+        );
+        if (Option.isNone(decoded)) continue;
+        const pkg = decoded.value;
+        const label = row.rkey;
+        const key = `${row.did}\u0000${label}`;
+        const versions = versionsByPackage.get(key);
+        if (versions === undefined || versions.length === 0) continue;
+        const labels = labelsByPackage.get(key) ?? [];
+        const latest = versions
+          .flatMap((entry) => {
+            const parsed = parseVersion(entry.record.version);
+            if (parsed === undefined) return [];
+            const active = effectiveLabels(labels, entry.row.cid);
+            if (active.some((l) => l.val === "yanked")) return [];
+            return [{ entry, parsed }];
+          })
+          .sort((left, right) => compareVersions(right.parsed, left.parsed))[0]?.entry;
+        if (latest === undefined) continue;
+        const allHandles = [
+          ...(pub.identity.customHandle === null ? [] : [pub.identity.customHandle]),
+          pub.defaultHandle,
+        ];
+        const chosenHandle = allHandles.includes(pkg.handle)
+          ? pkg.handle
+          : (pub.identity.customHandle ?? pub.defaultHandle);
+        if (!Schema.is(Handle)(chosenHandle)) continue;
+        const fullName = `@${chosenHandle}/${label}`;
+        if (!Schema.is(PackageName)(fullName)) continue;
+        if (lookupSet !== undefined) {
+          const aliases = allHandles.map((h) => `@${h}/${label}`);
+          if (!aliases.some((alias) => lookupSet.has(alias as PackageName))) continue;
+        }
+        const blobViewOf = (ref: BlobRef | undefined): BundleView | undefined => {
+          if (ref === undefined) return undefined;
+          const parsedCid = Cid.parse(ref.ref.$link);
+          if (parsedCid === undefined || parsedCid.codec !== "raw") return undefined;
+          return {
+            cid: parsedCid.toString(),
+            size: ref.size,
+            mimeType: ref.mimeType,
+            url: getBlobUrl(origin, row.did, parsedCid),
+          };
+        };
+        const icon = blobViewOf(latest.record.icon);
+        const readme = blobViewOf(latest.record.readme);
+        const title = latest.record.manifest.executor?.title;
+        items.push({
+          name: fullName,
+          handle: chosenHandle,
+          did: row.did,
+          version: latest.record.version,
+          cid: latest.row.cid,
+          integrity: latest.record.integrity,
+          ...(title === undefined ? {} : { title }),
+          description: latest.record.manifest.description ?? pkg.description ?? "",
+          publishedAt: latest.record.createdAt,
+          ...(latest.record.source === undefined ? {} : { commit: latest.record.source.commit }),
+          ...(icon === undefined ? {} : { icon }),
+          ...(readme === undefined ? {} : { readme }),
+        });
+      }
+      return items.sort((left, right) =>
+        left.name < right.name ? -1 : left.name > right.name ? 1 : 0,
+      );
+    });
+
+  const blobWithMeta = (did: Did, cid: string, viewer: OwnerId | null) =>
     Effect.gen(function* () {
       const parsed = Cid.parse(cid);
       if (parsed === undefined || !isLocalDid(did)) return yield* fail("not-found");
       const live = yield* livePublisher(did);
       if (live === null) return yield* fail("not-found");
-      const bytes = yield* localRepo(live.identity, viewer).blob(parsed);
-      if (bytes === null) return yield* fail("not-found");
-      return bytes;
+      const stored = yield* repository.getBlob(did, parsed.toString());
+      if (stored === null || !ensureVisible(viewer)(stored)) return yield* fail("not-found");
+      return { bytes: stored.bytes, mimeType: stored.mimeType ?? null };
     });
+
+  const bundle = (did: Did, cid: string, viewer: OwnerId | null) =>
+    blobWithMeta(did, cid, viewer).pipe(Effect.map((found) => found.bytes));
 
   const localRepoFor = (repo: string) =>
     Effect.gen(function* () {
@@ -1052,6 +1329,7 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
     packageApp,
     resolve,
     packageView,
+    explore,
     owned,
     bundle,
     resolveHandle,
@@ -1094,11 +1372,13 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
           }),
         ),
       getBlob: (did: Did, cid: string) =>
-        bundle(did, cid, null).pipe(
+        blobWithMeta(did, cid, null).pipe(
           Effect.map(Option.some),
           Effect.catchTag("PackageRegistryError", (error) =>
             error.reason === "not-found"
-              ? Effect.succeed(Option.none<Uint8Array>())
+              ? Effect.succeed(
+                  Option.none<{ readonly bytes: Uint8Array; readonly mimeType: string | null }>(),
+                )
               : Effect.fail(error),
           ),
         ),

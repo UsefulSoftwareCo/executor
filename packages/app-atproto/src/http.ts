@@ -2,8 +2,16 @@ import { Context, Effect, Layer, Schema } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
 import { PackageName } from "@executor-js/sdk/core";
-import { Collection, Did } from "./contracts/lexicons.ts";
 import {
+  bundleMimeType,
+  Collection,
+  Did,
+  iconMimeTypes,
+  readmeMimeType,
+} from "./contracts/lexicons.ts";
+import {
+  ExploreListing,
+  ExploreQuery,
   PackageRegistryError,
   PackageView,
   ResolvedVersion,
@@ -26,6 +34,11 @@ export const packageRegistryApi = HttpApi.make("package-registry").add(
     HttpApiEndpoint.get("package", "/api/registry/package", {
       query: { name: PackageName },
       success: PackageView,
+      error: PackageRegistryError,
+    }),
+    HttpApiEndpoint.get("explore", "/api/registry/explore", {
+      query: ExploreQuery,
+      success: Schema.Array(ExploreListing),
       error: PackageRegistryError,
     }),
   ),
@@ -78,6 +91,13 @@ const recordKeyParams = (params: URLSearchParams) => {
 };
 
 const immutable = { "cache-control": "public, max-age=31536000, immutable" };
+const safeBlobMimeTypes: ReadonlySet<string> = new Set([
+  ...iconMimeTypes,
+  readmeMimeType,
+  bundleMimeType,
+]);
+const blobContentType = (mimeType: string | null) =>
+  mimeType !== null && safeBlobMimeTypes.has(mimeType) ? mimeType : "application/octet-stream";
 
 const xrpcRoutes = Layer.mergeAll(
   xrpc("com.atproto.repo.getRecord", (params, registry) =>
@@ -128,9 +148,13 @@ const xrpcRoutes = Layer.mergeAll(
       const blob = yield* registry.xrpc.getBlob(did.value, cid);
       return blob._tag === "None"
         ? xrpcError(400, "BlobNotFound", "Blob not found.")
-        : HttpServerResponse.uint8Array(blob.value, {
-            contentType: "application/octet-stream",
-            headers: { ...immutable, "x-content-type-options": "nosniff" },
+        : HttpServerResponse.uint8Array(blob.value.bytes, {
+            contentType: blobContentType(blob.value.mimeType),
+            headers: {
+              ...immutable,
+              "content-security-policy": "default-src 'none'; sandbox",
+              "x-content-type-options": "nosniff",
+            },
           });
     }),
   ),
@@ -190,6 +214,26 @@ const documentRoutes = Layer.mergeAll(
   ),
 );
 
+const revalidateMiddleware = HttpRouter.middleware((httpApp) =>
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const response = yield* httpApp;
+    if (request.method !== "GET" || response.status !== 200) return response;
+    const pathname = new URL(request.url, "http://executor.invalid").pathname;
+    if (
+      pathname === "/api/registry/explore" ||
+      pathname === "/api/registry/resolve" ||
+      pathname === "/api/registry/package"
+    )
+      return HttpServerResponse.setHeader(
+        response,
+        "cache-control",
+        "public, max-age=0, must-revalidate",
+      );
+    return response;
+  }),
+).layer;
+
 export const packageRegistryRoutes = Layer.mergeAll(
   HttpApiBuilder.layer(packageRegistryApi).pipe(
     Layer.provide(
@@ -200,6 +244,9 @@ export const packageRegistryRoutes = Layer.mergeAll(
           )
           .handle("package", ({ query }) =>
             Effect.flatMap(registry, (service) => service.packageView(query.name, null)),
+          )
+          .handle("explore", ({ query }) =>
+            Effect.flatMap(registry, (service) => service.explore(query.name)),
           ),
       ),
     ),
@@ -208,5 +255,8 @@ export const packageRegistryRoutes = Layer.mergeAll(
   documentRoutes,
   HttpRouter.add("OPTIONS", "/xrpc/*", HttpServerResponse.empty({ status: 204 })),
 ).pipe(
-  Layer.provide(HttpRouter.middleware(HttpMiddleware.cors({ allowedMethods: ["GET"] })).layer),
+  Layer.provide(revalidateMiddleware),
+  Layer.provide(
+    HttpRouter.middleware(HttpMiddleware.cors({ allowedMethods: ["GET"], maxAge: 86400 })).layer,
+  ),
 );

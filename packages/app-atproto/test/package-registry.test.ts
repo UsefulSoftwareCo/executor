@@ -20,7 +20,12 @@ import {
 import { PackageRegistryError } from "../src/contracts/registry.ts";
 import { packBundle, verifyBundle } from "../src/implementation/bundle.ts";
 import { makeMemoryRepository } from "../src/implementation/memory-repository.ts";
-import { makePackageRegistry, type PackageRegistry } from "../src/implementation/registry.ts";
+import {
+  decodeDataUriIcon,
+  makePackageRegistry,
+  type PackageRegistry,
+  type PublishIconInput,
+} from "../src/implementation/registry.ts";
 import { generateSigningKey } from "../src/implementation/keys.ts";
 import { signRecord } from "../src/implementation/records.ts";
 import { PackageRegistryHost, packageRegistryRoutes } from "../src/http.ts";
@@ -118,11 +123,17 @@ const publishAs = (
     readonly label: string;
     readonly version: string;
     readonly body: string;
+    readonly readme?: string;
+    readonly icon?: PublishIconInput;
     readonly visibility?: "public" | "private";
     readonly app?: AppId;
   },
 ) => {
   const name = `@${input.handle}/${input.label}` as VersionManifest["name"];
+  const files = [
+    ...sourceFiles(name, input.version, input.body),
+    ...(input.readme === undefined ? [] : [{ path: "README.md", bytes: text(input.readme) }]),
+  ];
   return registry.publish({
     owner: input.holder,
     app: input.app ?? appOf(input.holder.slice(input.holder.indexOf(":") + 1)),
@@ -130,7 +141,8 @@ const publishAs = (
     handle: input.handle,
     name,
     manifest: { name, version: input.version },
-    files: sourceFiles(name, input.version, input.body),
+    files,
+    ...(input.icon === undefined ? {} : { icon: input.icon }),
     commit: "a".repeat(40),
     visibility: input.visibility ?? "public",
   });
@@ -342,6 +354,9 @@ tests(declarations, {
         expect((yield* registry.resolve({ name, version: "^1.0.0" }, null)).version).toBe(
           older.version,
         );
+        expect((yield* registry.explore()).map((entry) => [entry.name, entry.version])).toEqual([
+          [name, older.version],
+        ]);
         expect(yield* failure(registry.resolve({ name, version: newer.version }, null))).toBe(
           "yanked",
         );
@@ -361,6 +376,7 @@ tests(declarations, {
         expect(pinned.labels.map((entry) => entry.val)).toEqual(["yanked"]);
         yield* label_(older.version, "yanked");
         expect(yield* failure(registry.resolve({ name }, null))).toBe("yanked");
+        expect(yield* registry.explore()).toEqual([]);
         yield* label_(older.version, "yanked", true);
         yield* label_(older.version, "deprecated");
         const advised = yield* label_(older.version, "advisory");
@@ -523,13 +539,23 @@ tests(declarations, {
           domain: "home.example",
           slugs: new Map([["acme", owner("acme")]]),
         });
+        const svg = '<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>';
+        const icon = decodeDataUriIcon(
+          `data:image/svg+xml;base64,${Buffer.from(svg).toString("base64")}`,
+        );
+        expect(icon).toBeDefined();
+        const readme = `# ${label}\n\nHosted over XRPC.\n`;
         const published = yield* publishAs(home, {
           holder: owner("acme"),
           handle: "acme.home.example",
           label,
           version: `3.${minor}.0`,
           body: "served over xrpc",
+          readme,
+          ...(icon === undefined ? {} : { icon }),
         });
+        expect(published.icon?.mimeType).toBe("image/svg+xml");
+        expect(published.readme?.mimeType).toBe("text/markdown");
         const { handler, dispose } = HttpRouter.toWebHandler(
           packageRegistryRoutes.pipe(
             HttpRouter.provideRequest(Layer.succeed(PackageRegistryHost, Effect.succeed(home))),
@@ -560,6 +586,8 @@ tests(declarations, {
         expect(federated.cid).toBe(published.cid);
         expect(federated.integrity).toBe(published.integrity);
         expect(federated.attestation).toBeNull();
+        expect(federated.icon?.cid).toBe(published.icon?.cid);
+        expect(federated.readme?.cid).toBe(published.readme?.cid);
         const blobUrl = new URL(federated.bundle.url);
         expect(blobUrl.origin).toBe("https://home.example");
         const downloaded = yield* Effect.promise(async () => {
@@ -567,6 +595,64 @@ tests(declarations, {
           return response === undefined ? null : new Uint8Array(await response.arrayBuffer());
         });
         expect(downloaded).toEqual(yield* home.bundle(published.did, published.bundle.cid, null));
+        const iconResponse = yield* Effect.promise(async () => {
+          const response = await serve(new Request(published.icon!.url));
+          return response === undefined
+            ? null
+            : {
+                status: response.status,
+                contentType: response.headers.get("content-type"),
+                csp: response.headers.get("content-security-policy"),
+                nosniff: response.headers.get("x-content-type-options"),
+                body: await response.text(),
+              };
+        });
+        expect(iconResponse).toEqual({
+          status: 200,
+          contentType: "image/svg+xml",
+          csp: "default-src 'none'; sandbox",
+          nosniff: "nosniff",
+          body: svg,
+        });
+        const readmeResponse = yield* Effect.promise(async () => {
+          const response = await serve(new Request(published.readme!.url));
+          return response === undefined
+            ? null
+            : {
+                status: response.status,
+                contentType: response.headers.get("content-type"),
+                body: await response.text(),
+              };
+        });
+        expect(readmeResponse).toEqual({
+          status: 200,
+          contentType: "text/markdown",
+          body: readme,
+        });
+        const explored = yield* Effect.promise(async () => {
+          const all = await handler(new Request("https://home.example/api/registry/explore"));
+          const one = await handler(
+            new Request(
+              `https://home.example/api/registry/explore?${new URLSearchParams({ name: `acme.home.example/${label}` }).toString()}`,
+            ),
+          );
+          return {
+            allStatus: all.status,
+            all: (await all.json()) as ReadonlyArray<Record<string, unknown>>,
+            oneStatus: one.status,
+            one: (await one.json()) as ReadonlyArray<Record<string, unknown>>,
+          };
+        });
+        expect(explored.allStatus).toBe(200);
+        expect(explored.oneStatus).toBe(200);
+        expect(explored.all).toHaveLength(1);
+        expect(explored.one).toEqual(explored.all);
+        expect(explored.all[0]).toMatchObject({
+          name: published.name,
+          version: published.version,
+          icon: published.icon,
+          readme: published.readme,
+        });
         const record = yield* Effect.promise(async () => {
           const response = await serve(
             new Request(
@@ -624,6 +710,7 @@ tests(declarations, {
           body: "secret",
           visibility: "private",
         });
+        expect(yield* registry.explore()).toEqual([]);
         expect(hidden.visibility).toBe("private");
         expect(hidden.bundle.url).toBe(bundleRoute(owner("acme"))(hidden.did, hidden.bundle.cid));
         for (const viewer of [null, owner("rival")]) {

@@ -1,6 +1,12 @@
 import { Effect, Layer, Redacted, Schema, Stream } from "effect";
+import { FetchHttpClient, HttpClient } from "effect/http";
 import * as NodeCrypto from "@effect/platform-node/NodeCrypto";
 import { SqlClient } from "effect/sql";
+import {
+  makeMemoryRepository,
+  makePackageRegistry,
+  type PackageRegistry,
+} from "@executor-js/app-atproto";
 import {
   BuildId,
   BuiltApp,
@@ -18,6 +24,10 @@ import { makeRegistryStorage } from "../../app-registry/src/implementation/stora
 import { appRuntime } from "../../sdk/src/implementation/app-runtime.ts";
 import { memoryBlobStore } from "../../sdk/src/implementation/memory-blobs.ts";
 import { pgliteLayer } from "../../fumadb-effect/src/implementation/pglite.ts";
+import {
+  atprotoListingMigrationStep,
+  atprotoListingMigrationStepName,
+} from "../src/implementation/atproto-listing-migration.ts";
 import { createDataStepJournal, runDataSteps } from "../src/implementation/data-steps.ts";
 import {
   publicListingIconsStep,
@@ -84,6 +94,7 @@ export const appFiles = (input: {
 
 export interface ListingIconHost {
   readonly executor: Executor;
+  readonly packageRegistry: PackageRegistry;
   readonly sql: SqlClient.SqlClient;
   readonly builds: { count: number };
   readonly deployed: (
@@ -99,6 +110,12 @@ export interface ListingIconHost {
   readonly icon: (name: string, commit: string) => Effect.Effect<string, never>;
   readonly forget: Effect.Effect<void, unknown>;
   readonly dataStep: (mode: "report" | "apply") => Effect.Effect<
+    {
+      readonly outcomes: ReadonlyArray<{ readonly item: string; readonly outcome: string }>;
+    },
+    unknown
+  >;
+  readonly migrationStep: (mode: "report" | "apply") => Effect.Effect<
     {
       readonly outcomes: ReadonlyArray<{ readonly item: string; readonly outcome: string }>;
     },
@@ -131,8 +148,22 @@ export const withListingIconHost = <A, E>(
       runtime: runtimeAdapter(runtime as never),
       registry: { storage: registry },
     } as never);
+    const packageRepository = yield* makeMemoryRepository;
+    const httpClient = yield* HttpClient.HttpClient;
+    const packageRegistry = makePackageRegistry({
+      origin: "https://api.executor.test",
+      repository: packageRepository,
+      secret: Redacted.make("1".repeat(64)),
+      egress: { policy: { allowLoopbackHttp: false, allowedHttpOrigins: [] }, client: httpClient },
+      handles: {
+        authoritative: (handle) => handle.endsWith(".executor.community"),
+        owner: (handle) => Effect.succeed(handle === namespace ? owner : null),
+        handle: (holder) => Effect.succeed(holder === owner ? namespace : null),
+      },
+    });
     const host: ListingIconHost = {
       executor,
+      packageRegistry,
       sql,
       builds,
       deployed: (name, files) =>
@@ -169,6 +200,28 @@ export const withListingIconHost = <A, E>(
             order by item`) as ReadonlyArray<{ readonly item: string; readonly outcome: string }>;
           return { outcomes };
         }).pipe(Effect.provideService(SqlClient.SqlClient, sql)),
+      migrationStep: (mode) =>
+        Effect.gen(function* () {
+          yield* runDataSteps(
+            [
+              atprotoListingMigrationStep(
+                { executor, packageRegistry },
+                atprotoListingMigrationStepName,
+              ),
+            ],
+            {
+              journal: "private_hosted",
+              mode,
+              report: "atproto-migration",
+              exclusive: true,
+            },
+          );
+          const outcomes = (yield* sql`select item, outcome from private_hosted_data_step_items
+            where name = ${atprotoListingMigrationStepName}
+              and run = ${mode === "apply" ? "apply" : "report:atproto-migration"}
+            order by item`) as ReadonlyArray<{ readonly item: string; readonly outcome: string }>;
+          return { outcomes };
+        }).pipe(Effect.provideService(SqlClient.SqlClient, sql)),
     };
     yield* createDataStepJournal("private_hosted");
     return yield* use(host);
@@ -176,6 +229,11 @@ export const withListingIconHost = <A, E>(
     Effect.provideService(CurrentActor, "user_listing_icons" as never),
     Effect.scoped,
     Effect.provide(
-      Layer.mergeAll(pgliteLayer({}), NodeCrypto.layerSecureRandom, NodeCrypto.layerDigest),
+      Layer.mergeAll(
+        pgliteLayer({}),
+        FetchHttpClient.layer,
+        NodeCrypto.layerSecureRandom,
+        NodeCrypto.layerDigest,
+      ),
     ),
   );

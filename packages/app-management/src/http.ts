@@ -27,6 +27,7 @@ import {
 import { AppGitProtocol } from "./contracts/git.ts";
 import {
   BundleError,
+  decodeDataUriIcon,
   PackageRegistryError,
   PackageRegistryHost,
   SemVer,
@@ -38,6 +39,7 @@ import {
   AppSlug,
   AppSlugTaken,
   AppNotFound,
+  PublicListingIconsHost,
   RepositoryHost,
   SourceCommit,
   SourceError,
@@ -427,7 +429,9 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
         Effect.gen(function* () {
           const identity = yield* editIdentity(params.app);
           const host = yield* Effect.flatten(AppManagementHost);
-          yield* ownedSource(host, identity, params.app, true);
+          const { app } = yield* ownedSource(host, identity, params.app, true);
+          if (app.copiedFrom?.name === "@executor.sh/executor")
+            return yield* new RegistryError({ reason: "forbidden" });
           if (identity.namespace === null)
             return yield* new AppAccessDenied({ reason: "forbidden" });
           const revision = yield* clientRevision;
@@ -457,6 +461,8 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
           const identity = yield* publishingIdentity;
           const host = yield* Effect.flatten(AppManagementHost);
           const { app } = yield* ownedSource(host, identity, params.app, true);
+          if (app.copiedFrom?.name === "@executor.sh/executor")
+            return yield* new PackageRegistryError({ reason: "forbidden" });
           const files = yield* host.executor.apps.revision({
             owner: app.owner,
             app: app.id,
@@ -481,6 +487,15 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
                     ? "invalid-source"
                     : "invalid-manifest",
             });
+          const resolvedIcon = yield* host.executor[PublicListingIconsHost]
+            .resolveForApp({
+              owner: app.owner,
+              app: app.id,
+              commit: payload.commit,
+              files,
+            })
+            .pipe(Effect.catch(() => Effect.succeed(undefined)));
+          const icon = resolvedIcon === undefined ? undefined : decodeDataUriIcon(resolvedIcon.src);
           return yield* registry.publish({
             owner: identity.owner,
             app: app.id,
@@ -489,6 +504,7 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
             name: manifest.name,
             manifest,
             files: yield* bundleFiles(files),
+            ...(icon === undefined ? {} : { icon }),
             commit: payload.commit,
             visibility: payload.visibility ?? "public",
           });

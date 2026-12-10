@@ -43,6 +43,7 @@ export const feature: Feature = {
       "cloud-api",
       ["Read the public registry, or point an ATProto client at it"],
       [
+        http("GET", "/api/registry/explore"),
         http("GET", "/api/registry/resolve"),
         http("GET", "/api/registry/package"),
         http("GET", "/xrpc/com.atproto.repo.getRecord"),

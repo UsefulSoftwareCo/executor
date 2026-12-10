@@ -5698,12 +5698,25 @@
 @executor-js/sdk  PublicListingIconOutcome  type: (typeof PublicListingIconOutcome)["Type"]
 @executor-js/sdk  PublicListingIconOutcome  value: Literals<readonly ["recorded", "would_record", "no_icon", "unchanged", "changed"]>
 @executor-js/sdk  PublicListingIcons  interface
+@executor-js/sdk  PublicListingIcons.all: Effect<ReadonlyArray<{1}>, RegistryError, never>
+@executor-js/sdk  PublicListingIcons.all{1}.name: string
+@executor-js/sdk  PublicListingIcons.all{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  PublicListingIcons.missing: Effect<ReadonlyArray<{1}>, RegistryError, never>
 @executor-js/sdk  PublicListingIcons.missing{1}.name: string
 @executor-js/sdk  PublicListingIcons.missing{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  PublicListingIcons.record: (name: string, apply: boolean) => Effect<"changed" | "no_icon" | "recorded" | "unchanged" | "would_record", RegistryError, never>
+@executor-js/sdk  PublicListingIcons.resolveForApp: (input: {1}) => Effect<PublicationIcon | undefined, RegistryError, never>
+@executor-js/sdk  PublicListingIcons.resolveForApp{1}.app: string & Brand<"app">
+@executor-js/sdk  PublicListingIcons.resolveForApp{1}.commit: string
+@executor-js/sdk  PublicListingIcons.resolveForApp{1}.files: SourceFiles
+@executor-js/sdk  PublicListingIcons.resolveForApp{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  PublicListingIcons.snapshotForMigration: (name: string) => Effect<PublicListingMigrationItem | null, RegistryError, never>
 @executor-js/sdk  PublicListingIconsHost  const
 @executor-js/sdk  PublicListingIconsHost  value: typeof PublicListingIconsHost
+@executor-js/sdk  PublicListingMigrationItem  interface
+@executor-js/sdk  PublicListingMigrationItem.files: SourceFiles
+@executor-js/sdk  PublicListingMigrationItem.icon: PublicationIcon | undefined
+@executor-js/sdk  PublicListingMigrationItem.listing: StoredPublication
 @executor-js/sdk  Publication  const, type
 @executor-js/sdk  Publication  type: (typeof Publication)["Type"]
 @executor-js/sdk  Publication  value: Struct<{1}>

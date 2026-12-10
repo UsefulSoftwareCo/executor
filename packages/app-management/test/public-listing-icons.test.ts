@@ -98,6 +98,47 @@ tests(declarations, {
             declaredIcon(iconTs(drawn)),
           );
           expect(yield* host.icon(listingName("other"), otherListed)).toBe("refused: not-found");
+
+          const builtin = yield* host.deployed("executor", [
+            {
+              path: "package.json",
+              content: `${JSON.stringify({ name: listingName("executor"), description: "Executor" })}\n`,
+            },
+            {
+              path: "index.ts",
+              content: 'export const wellKnownSkills = "/.well-known/agent-skills/index.json";\n',
+            },
+            { path: "openapi.json", content: "{}\n" },
+            { path: "provider.ts", content: 'export const provider = { name: "Executor" };\n' },
+          ]);
+          yield* host.publish(builtin.app, builtin.commit);
+
+          const migrationReport = yield* host.migrationStep("report");
+          expect(migrationReport.outcomes).toEqual([
+            { item: listingName("executor"), outcome: "skipped-default" },
+            { item: listingName("notes"), outcome: "would-migrate" },
+            { item: listingName("other"), outcome: "would-migrate" },
+          ]);
+          expect(yield* host.packageRegistry.explore()).toEqual([]);
+
+          const migrated = yield* host.migrationStep("apply");
+          expect(migrated.outcomes).toEqual([
+            { item: listingName("executor"), outcome: "skipped-default" },
+            { item: listingName("notes"), outcome: "migrated" },
+            { item: listingName("other"), outcome: "migrated" },
+          ]);
+          const explored = yield* host.packageRegistry.explore();
+          expect(explored.map((entry) => [entry.name, entry.version])).toEqual([
+            [listingName("notes"), "0.1.0"],
+            [listingName("other"), "0.1.0"],
+          ]);
+          const migratedNotes = explored.find((entry) => entry.name === listingName("notes"));
+          expect(migratedNotes?.icon?.mimeType).toBe("image/svg+xml");
+          expect(migratedNotes?.readme?.mimeType).toBe("text/markdown");
+          expect(migratedNotes?.title).toBe("Notes");
+          const migratedOther = explored.find((entry) => entry.name === listingName("other"));
+          expect(migratedOther?.icon).toBeUndefined();
+          expect(migratedOther?.readme?.mimeType).toBe("text/markdown");
         }),
       ),
     { runs: 1 },

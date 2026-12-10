@@ -1,9 +1,7 @@
 diff --git a/packages/app-management/src/http.ts b/packages/app-management/src/http.ts
-index ceb4afbfee..a46cfbf183 100644
 --- a/packages/app-management/src/http.ts
 +++ b/packages/app-management/src/http.ts
-@@ -455,11 +455,11 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
-       )
+@@ -457,10 +457,10 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
        .handle("publishVersion", ({ params, payload }) =>
          Effect.gen(function* () {
 -          const registry = yield* packageRegistry;
@@ -12,6 +10,6 @@ index ceb4afbfee..a46cfbf183 100644
            const host = yield* Effect.flatten(AppManagementHost);
            const { app } = yield* ownedSource(host, identity, params.app, true);
 +          const registry = yield* packageRegistry;
+           if (app.copiedFrom?.name === "@executor.sh/executor")
+             return yield* new PackageRegistryError({ reason: "forbidden" });
            const files = yield* host.executor.apps.revision({
-             owner: app.owner,
-             app: app.id,
