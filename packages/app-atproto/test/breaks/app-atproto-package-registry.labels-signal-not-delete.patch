@@ -1,0 +1,13 @@
+diff --git a/packages/app-atproto/src/implementation/registry.ts b/packages/app-atproto/src/implementation/registry.ts
+index d1379fda46..403d80ddd3 100644
+--- a/packages/app-atproto/src/implementation/registry.ts
++++ b/packages/app-atproto/src/implementation/registry.ts
+@@ -142,7 +142,7 @@ export const effectiveLabels = (
+   for (const label of [...labels].sort((left, right) => (left.rkey < right.rkey ? -1 : 1)))
+     if (label.record.subject.cid === subjectCid) latest.set(label.record.val, label);
+   return [...latest.values()].flatMap(({ issuer, record }) =>
+-    record.neg === true
++    record.neg === undefined
+       ? []
+       : [
+           {

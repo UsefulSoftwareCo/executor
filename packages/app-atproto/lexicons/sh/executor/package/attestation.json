@@ -1,0 +1,50 @@
+{
+  "lexicon": 1,
+  "id": "sh.executor.package.attestation",
+  "description": "The registry's countersignature over a version published through Executor's hosted PDS, kept in the registry service's own repository (did:web of the registry host).",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": [
+          "subject",
+          "publisher",
+          "handle",
+          "integrity",
+          "provenance",
+          "createdAt",
+          "sig"
+        ],
+        "properties": {
+          "subject": {
+            "type": "ref",
+            "ref": "com.atproto.repo.strongRef",
+            "description": "The version record, pinned by CID."
+          },
+          "publisher": { "type": "string", "format": "did" },
+          "handle": {
+            "type": "string",
+            "format": "handle",
+            "description": "The handle an authenticated member of the publishing organization published under."
+          },
+          "integrity": { "type": "string" },
+          "provenance": {
+            "type": "object",
+            "required": ["kind"],
+            "properties": {
+              "kind": { "type": "string", "knownValues": ["executor-hosted"] },
+              "sourceCommit": { "type": "string", "minLength": 40, "maxLength": 40 }
+            }
+          },
+          "createdAt": { "type": "string", "format": "datetime" },
+          "sig": {
+            "type": "bytes",
+            "description": "Ed25519 signature by the registry service's key."
+          }
+        }
+      }
+    }
+  }
+}

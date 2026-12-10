@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the DID document's back-reference to the handle, any domain can claim another publisher's DID."
+}

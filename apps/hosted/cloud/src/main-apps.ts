@@ -49,6 +49,7 @@ import {
   registryRoutes,
   gitRoutes,
 } from "@executor-js/app-management";
+import { packageRegistryRoutes } from "@executor-js/app-atproto/http";
 import { hostedAppGitAccess } from "@executor-js/hosted-server/app-management";
 import { publishedSkillRoutes } from "@executor-js/app-templates/executor";
 import { hideRemovedOrganizations } from "./implementation/organization-removal.ts";
@@ -553,7 +554,9 @@ export const apiRuntime = Effect.suspend(() =>
         Layer.provide(auth.identity),
         Layer.provide(auth.apiIdentity),
       );
-    const authoringRoutes = withGitAccess(Layer.mergeAll(registryRoutes, gitRoutes));
+    const authoringRoutes = withGitAccess(
+      Layer.mergeAll(registryRoutes, gitRoutes, packageRegistryRoutes),
+    );
     const sitePage = Effect.gen(function* () {
       const response = yield* staticDocument();
       if (response.status !== 404) return response;
@@ -705,6 +708,7 @@ export const apiRuntime = Effect.suspend(() =>
       appWebhookRoutes,
       publishedSkillRoutes(authoring),
       withGitAccess(registryRoutes),
+      withGitAccess(packageRegistryRoutes),
     ).pipe(
       Layer.provide(HttpServer.layerServices),
       toRequestHttpEffect,

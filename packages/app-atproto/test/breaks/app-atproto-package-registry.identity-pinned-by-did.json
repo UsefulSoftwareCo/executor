@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the identity check, a DID-pinned request silently follows a handle to whichever DID now holds it."
+}

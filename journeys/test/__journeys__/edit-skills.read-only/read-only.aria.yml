@@ -57,7 +57,7 @@
       - navigation "Skill files":
         - group "app-authoring":
           - button "app-authoring Read-only" [expanded]
-          - text: 3,463 lines · ~42.1K tokens
+          - text: 3,494 lines · ~42.6K tokens
           - button "Instructions"
           - button "accounts.md"
           - button "deploy.md"

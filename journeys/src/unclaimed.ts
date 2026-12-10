@@ -219,6 +219,12 @@ export const unclaimedEntrypoints: ReadonlyArray<Unclaimed> = [
   ),
   ...unclaimed(
     "http cloud",
+    "protocol",
+    "The browser's CORS preflight before an ATProto client reads the registry over XRPC; publishing.signed-packages is the feature.",
+    ["OPTIONS /xrpc/*"],
+  ),
+  ...unclaimed(
+    "http cloud",
     "asset",
     "A listing's icon as an image, which its public page's preview card draws; publishing.app-directory is the feature.",
     ["GET /api/registry/icon"],

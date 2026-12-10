@@ -1,5 +1,5 @@
-# Every HTTP route the self-hosted server serves to requests for its product host: 155 routes,
-# 129 of them typed endpoints described in the API group file of the same name.
+# Every HTTP route the self-hosted server serves to requests for its product host: 163 routes,
+# 137 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
 # and each GET, HEAD or any-method route also got one request as each of these callers: signed-in member, organization API key.
@@ -32,6 +32,9 @@
 DELETE /api/organizations/:organization/accounts/:account  anonymous: rejected 403 Forbidden
 DELETE /api/organizations/:organization/accounts/:account  endpoint accounts.disconnect
 DELETE /api/organizations/:organization/accounts/:account  router middleware layers 6
+DELETE /api/organizations/:organization/app-packages/publisher/domain  anonymous: rejected 403 Forbidden
+DELETE /api/organizations/:organization/app-packages/publisher/domain  endpoint appManagement.removePublisherDomain
+DELETE /api/organizations/:organization/app-packages/publisher/domain  router middleware layers 6
 DELETE /api/organizations/:organization/apps/:app  anonymous: rejected 403 Forbidden
 DELETE /api/organizations/:organization/apps/:app  endpoint apps.remove
 DELETE /api/organizations/:organization/apps/:app  router middleware layers 6
@@ -136,6 +139,26 @@ GET /api/organizations/:organization/accounts/:account  endpoint accounts.get
 GET /api/organizations/:organization/accounts/:account  organization API key: rejected 403 OrganizationForbidden
 GET /api/organizations/:organization/accounts/:account  router middleware layers 6
 GET /api/organizations/:organization/accounts/:account  signed-in member: rejected 403 OrganizationForbidden
+GET /api/organizations/:organization/app-packages  anonymous: rejected 401 Unauthorized
+GET /api/organizations/:organization/app-packages  endpoint appManagement.packages
+GET /api/organizations/:organization/app-packages  organization API key: admitted 400 PackageRegistryError
+GET /api/organizations/:organization/app-packages  router middleware layers 6
+GET /api/organizations/:organization/app-packages  signed-in member: admitted 400 PackageRegistryError
+GET /api/organizations/:organization/app-packages/bundle  anonymous: rejected 401 Unauthorized
+GET /api/organizations/:organization/app-packages/bundle  endpoint appManagement.packageBundle
+GET /api/organizations/:organization/app-packages/bundle  organization API key: admitted 400 RequestInvalid
+GET /api/organizations/:organization/app-packages/bundle  router middleware layers 6
+GET /api/organizations/:organization/app-packages/bundle  signed-in member: admitted 400 RequestInvalid
+GET /api/organizations/:organization/app-packages/publisher  anonymous: rejected 401 Unauthorized
+GET /api/organizations/:organization/app-packages/publisher  endpoint appManagement.publisher
+GET /api/organizations/:organization/app-packages/publisher  organization API key: admitted 400 PackageRegistryError
+GET /api/organizations/:organization/app-packages/publisher  router middleware layers 6
+GET /api/organizations/:organization/app-packages/publisher  signed-in member: admitted 400 PackageRegistryError
+GET /api/organizations/:organization/app-packages/resolve  anonymous: rejected 401 Unauthorized
+GET /api/organizations/:organization/app-packages/resolve  endpoint appManagement.resolvePackage
+GET /api/organizations/:organization/app-packages/resolve  organization API key: admitted 400 RequestInvalid
+GET /api/organizations/:organization/app-packages/resolve  router middleware layers 6
+GET /api/organizations/:organization/app-packages/resolve  signed-in member: admitted 400 RequestInvalid
 GET /api/organizations/:organization/app-publications  anonymous: rejected 401 Unauthorized
 GET /api/organizations/:organization/app-publications  endpoint appManagement.catalog
 GET /api/organizations/:organization/app-publications  organization API key: admitted 200
@@ -507,6 +530,12 @@ POST /api/oauth/callback/resolve  router middleware layers 6
 POST /api/organizations/:organization/accounts/:account/health  anonymous: rejected 403 Forbidden
 POST /api/organizations/:organization/accounts/:account/health  endpoint accounts.check
 POST /api/organizations/:organization/accounts/:account/health  router middleware layers 6
+POST /api/organizations/:organization/app-packages/labels  anonymous: rejected 403 Forbidden
+POST /api/organizations/:organization/app-packages/labels  endpoint appManagement.labelPackageVersion
+POST /api/organizations/:organization/app-packages/labels  router middleware layers 6
+POST /api/organizations/:organization/app-packages/publisher/domain  anonymous: rejected 403 Forbidden
+POST /api/organizations/:organization/app-packages/publisher/domain  endpoint appManagement.claimPublisherDomain
+POST /api/organizations/:organization/app-packages/publisher/domain  router middleware layers 6
 POST /api/organizations/:organization/app-publications/unpublish  anonymous: rejected 403 Forbidden
 POST /api/organizations/:organization/app-publications/unpublish  endpoint appManagement.unpublish
 POST /api/organizations/:organization/app-publications/unpublish  router middleware layers 6
@@ -540,6 +569,9 @@ POST /api/organizations/:organization/apps/:app/data/subscribe  router middlewar
 POST /api/organizations/:organization/apps/:app/deploy  anonymous: rejected 403 Forbidden
 POST /api/organizations/:organization/apps/:app/deploy  endpoint appManagement.deploy
 POST /api/organizations/:organization/apps/:app/deploy  router middleware layers 6
+POST /api/organizations/:organization/apps/:app/package-versions  anonymous: rejected 403 Forbidden
+POST /api/organizations/:organization/apps/:app/package-versions  endpoint appManagement.publishVersion
+POST /api/organizations/:organization/apps/:app/package-versions  router middleware layers 6
 POST /api/organizations/:organization/apps/:app/publication  anonymous: rejected 403 Forbidden
 POST /api/organizations/:organization/apps/:app/publication  endpoint appManagement.publish
 POST /api/organizations/:organization/apps/:app/publication  router middleware layers 6

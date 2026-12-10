@@ -64,6 +64,11 @@ tests(declarations, {
         expect(makeNormaliser({ t0 }).text(`Reference ${call}.`)).toMatch(
           /^Reference <id:\d+>\.$/u,
         );
+        expect(
+          makeNormaliser({ t0 }).text(
+            "did:web:localhost%3A41147:publishers:7p3pg542tkpwvn4crcqcw7xo at /publishers/7p3pg542tkpwvn4crcqcw7xo/did.json",
+          ),
+        ).toBe("did:web:<loopback>:publishers:<id:1> at /publishers/<id:1>/did.json");
         const pool = ids.map(uuidOf);
         const chosen = picks.map((pick) => `${prefix}${pool[pick % pool.length] ?? ""}`);
         const shown = picks.map((pick, index) => {

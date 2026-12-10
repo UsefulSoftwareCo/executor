@@ -1,8 +1,8 @@
 {
   "api": {
-    "bytes": 5412668,
-    "staticBytes": 3871554,
-    "why": "Cumulative growth from hosted auth, dashboard N+1 batching, Apps V2 direct calls, and provisioning optimizations"
+    "bytes": 5475170,
+    "staticBytes": 3934049,
+    "why": "Signed packages: redirect-checked DID fetches, organization liveness and purge, owner-serialized package writes, app-bound publishing and private bundle URLs"
   },
   "app-cards": {
     "bytes": 713080,
@@ -15,9 +15,9 @@
     "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
   },
   "app-pages": {
-    "bytes": 2490613,
-    "staticBytes": 2139223,
-    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+    "bytes": 2540669,
+    "staticBytes": 2181029,
+    "why": "Cumulative growth from MCP Tools connection mode on main plus signed package support"
   },
   "authoring": {
     "bytes": 688863,
@@ -50,8 +50,8 @@
     "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
   },
   "mcp-server": {
-    "bytes": 3547774,
-    "staticBytes": 3414716,
-    "why": "Batches tool-call-log writes per MCP request and reports dropped writes (+2.6 KB); the rest is cumulative growth since the last record"
+    "bytes": 3553135,
+    "staticBytes": 3420077,
+    "why": "Cumulative growth from MCP Tools connection mode and batched tool-call-log writes on main"
   }
 }

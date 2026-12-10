@@ -16,6 +16,7 @@
     "./contracts/local-owners": "./src/contracts/local-owners.ts"
   },
   "dependencies": {
+    "@executor-js/app-atproto": "workspace:*",
     "@executor-js/app-source": "workspace:*",
     "@executor-js/app-templates": "workspace:*",
     "@executor-js/mcp-auth": "workspace:*",

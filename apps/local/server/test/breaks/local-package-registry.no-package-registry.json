@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Checking for a publishing handle before asking for the package registry makes Local refuse an editable app's publish as an access denial instead of saying it hosts no package registry."
+}

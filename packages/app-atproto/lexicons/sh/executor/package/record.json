@@ -1,0 +1,36 @@
+{
+  "lexicon": 1,
+  "id": "sh.executor.package.record",
+  "description": "A package's permanent declaration in its publisher's repository. The record key is the package label, such as notes in @acme.executor.community/notes.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": ["name", "publisher", "handle", "createdAt", "sig"],
+        "properties": {
+          "name": { "type": "string", "maxLength": 63, "description": "The package label." },
+          "publisher": {
+            "type": "string",
+            "format": "did",
+            "description": "The repository's DID; a copy in another repository fails verification."
+          },
+          "handle": {
+            "type": "string",
+            "format": "handle",
+            "description": "The handle the package was first published under. Informational: resolution reads the current handle."
+          },
+          "description": { "type": "string", "maxLength": 2000 },
+          "license": { "type": "string", "maxLength": 200 },
+          "sourceRepo": { "type": "string", "format": "uri", "maxLength": 2000 },
+          "createdAt": { "type": "string", "format": "datetime" },
+          "sig": {
+            "type": "bytes",
+            "description": "Ed25519 signature over the DAG-CBOR encoding of this record without sig, by a Multikey in the publisher's DID document."
+          }
+        }
+      }
+    }
+  }
+}

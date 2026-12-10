@@ -1,0 +1,13 @@
+diff --git a/packages/app-atproto/src/implementation/did.ts b/packages/app-atproto/src/implementation/did.ts
+index 2fc7da20f3..91daec83cd 100644
+--- a/packages/app-atproto/src/implementation/did.ts
++++ b/packages/app-atproto/src/implementation/did.ts
+@@ -109,7 +109,7 @@ export const fetchPublic = (egress: HostEgress, url: string, limit: number) =>
+         destination =
+           location === undefined
+             ? undefined
+-            : redirectDestination(location, destination, egress.policy);
++            : (URL.parse(location, destination) ?? undefined);
+         continue;
+       }
+       if (response.status === 404 || response.status === 400) return Option.none<Uint8Array>();

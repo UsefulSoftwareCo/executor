@@ -115,6 +115,10 @@ export const hostedPeopleBlocked: ReadonlyArray<Blocked> = [
   ...on("self-host-web", oneOrganization, ["connections.authorize-client/choose-organization"]),
   ...both(setupPromptOrder, ["organizations.setup/assistant-connected"]),
   ...on("cloud-web", provisioning, ["organizations.setup/open-dashboard"]),
+  ...on("cloud-web", provisioning, [
+    "publishing.signed-packages/publisher-identity",
+    "publishing.signed-packages/agent-prompt",
+  ]),
   ...on("self-host-web", selfHostAppsPage, ["organizations.setup/open-dashboard"]),
   ...on("cloud-web", provisioning, ["connections.manage-connections/revoke-agent"]),
   ...on("cloud-web", v1Legacy, [

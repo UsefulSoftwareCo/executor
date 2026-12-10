@@ -1,0 +1,212 @@
+import { Context, Effect, Layer, Schema } from "effect";
+import { HttpMiddleware, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { PackageName } from "@executor-js/sdk/core";
+import { Collection, Did } from "./contracts/lexicons.ts";
+import {
+  PackageRegistryError,
+  PackageView,
+  ResolvedVersion,
+  ResolveQuery,
+} from "./contracts/registry.ts";
+import type { PackageRegistry } from "./implementation/registry.ts";
+
+export class PackageRegistryHost extends Context.Service<
+  PackageRegistryHost,
+  Effect.Effect<PackageRegistry, PackageRegistryError>
+>()("apps/PackageRegistryHost") {}
+
+export const packageRegistryApi = HttpApi.make("package-registry").add(
+  HttpApiGroup.make("packageRegistry").add(
+    HttpApiEndpoint.get("resolve", "/api/registry/resolve", {
+      query: ResolveQuery,
+      success: ResolvedVersion,
+      error: PackageRegistryError,
+    }),
+    HttpApiEndpoint.get("package", "/api/registry/package", {
+      query: { name: PackageName },
+      success: PackageView,
+      error: PackageRegistryError,
+    }),
+  ),
+);
+
+const registry = Effect.flatten(PackageRegistryHost);
+
+const xrpcError = (status: number, error: string, message: string) =>
+  HttpServerResponse.jsonUnsafe({ error, message }, { status });
+
+const searchParams = Effect.map(
+  HttpServerRequest.HttpServerRequest,
+  (request) => new URL(request.url, "http://executor.invalid").searchParams,
+);
+
+const xrpc = <E, R>(
+  method: string,
+  handle: (
+    params: URLSearchParams,
+    registry: PackageRegistry,
+  ) => Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
+) =>
+  HttpRouter.add(
+    "GET",
+    `/xrpc/${method}`,
+    Effect.gen(function* () {
+      return yield* handle(yield* searchParams, yield* registry);
+    }).pipe(
+      Effect.catch((error) =>
+        Effect.succeed(
+          Schema.is(PackageRegistryError)(error) && error.reason !== "storage"
+            ? xrpcError(400, "InvalidRequest", error.message)
+            : xrpcError(500, "InternalServerError", "The package registry is unavailable."),
+        ),
+      ),
+    ),
+  );
+
+const required = (params: URLSearchParams, name: string) => {
+  const value = params.get(name);
+  return value === null || value === "" ? undefined : value;
+};
+
+const recordKeyParams = (params: URLSearchParams) => {
+  const repo = required(params, "repo");
+  const collection = Schema.decodeUnknownOption(Collection)(params.get("collection"));
+  return repo === undefined || collection._tag === "None"
+    ? undefined
+    : { repo, collection: collection.value };
+};
+
+const immutable = { "cache-control": "public, max-age=31536000, immutable" };
+
+const xrpcRoutes = Layer.mergeAll(
+  xrpc("com.atproto.repo.getRecord", (params, registry) =>
+    Effect.gen(function* () {
+      const key = recordKeyParams(params);
+      const rkey = required(params, "rkey");
+      if (key === undefined || rkey === undefined)
+        return xrpcError(400, "InvalidRequest", "repo, collection and rkey are required.");
+      const record = yield* registry.xrpc.getRecord(key.repo, key.collection, rkey);
+      return record === null
+        ? xrpcError(400, "RecordNotFound", "Could not locate record.")
+        : HttpServerResponse.jsonUnsafe(record);
+    }),
+  ),
+  xrpc("com.atproto.repo.listRecords", (params, registry) =>
+    Effect.gen(function* () {
+      const key = recordKeyParams(params);
+      if (key === undefined)
+        return xrpcError(400, "InvalidRequest", "repo and collection are required.");
+      const limit = Math.min(100, Math.max(1, Number(params.get("limit") ?? "50") || 50));
+      const listed = yield* registry.xrpc.listRecords(
+        key.repo,
+        key.collection,
+        limit,
+        required(params, "cursor"),
+      );
+      return listed === null
+        ? xrpcError(400, "RepoNotFound", "Could not find repo.")
+        : HttpServerResponse.jsonUnsafe(listed);
+    }),
+  ),
+  xrpc("com.atproto.repo.describeRepo", (params, registry) =>
+    Effect.gen(function* () {
+      const repo = required(params, "repo");
+      if (repo === undefined) return xrpcError(400, "InvalidRequest", "repo is required.");
+      const described = yield* registry.xrpc.describeRepo(repo);
+      return described === null
+        ? xrpcError(400, "RepoNotFound", "Could not find repo.")
+        : HttpServerResponse.jsonUnsafe(described);
+    }),
+  ),
+  xrpc("com.atproto.sync.getBlob", (params, registry) =>
+    Effect.gen(function* () {
+      const did = Schema.decodeUnknownOption(Did)(params.get("did"));
+      const cid = required(params, "cid");
+      if (did._tag === "None" || cid === undefined)
+        return xrpcError(400, "InvalidRequest", "did and cid are required.");
+      const blob = yield* registry.xrpc.getBlob(did.value, cid);
+      return blob._tag === "None"
+        ? xrpcError(400, "BlobNotFound", "Blob not found.")
+        : HttpServerResponse.uint8Array(blob.value, {
+            contentType: "application/octet-stream",
+            headers: { ...immutable, "x-content-type-options": "nosniff" },
+          });
+    }),
+  ),
+  xrpc("com.atproto.identity.resolveHandle", (params, registry) =>
+    Effect.gen(function* () {
+      const handle = required(params, "handle");
+      if (handle === undefined) return xrpcError(400, "InvalidRequest", "handle is required.");
+      const did = yield* registry.resolveHandle(handle.toLowerCase());
+      return did === null
+        ? xrpcError(400, "HandleNotFound", "Unable to resolve handle.")
+        : HttpServerResponse.jsonUnsafe({ did });
+    }),
+  ),
+);
+
+const didDocument = (document: unknown) =>
+  HttpServerResponse.jsonUnsafe(document, {
+    contentType: "application/did+json",
+    headers: { "cache-control": "public, max-age=300" },
+  });
+
+const documentRoutes = Layer.mergeAll(
+  HttpRouter.add(
+    "GET",
+    "/publishers/:id/did.json",
+    Effect.gen(function* () {
+      const params = yield* HttpRouter.params;
+      const id = params.id ?? "";
+      if (!/^[a-z2-7]{1,64}$/u.test(id)) return HttpServerResponse.empty({ status: 404 });
+      return didDocument(yield* (yield* registry).publisherDocument(id));
+    }).pipe(Effect.catch(() => Effect.succeed(HttpServerResponse.empty({ status: 404 })))),
+  ),
+  HttpRouter.add(
+    "GET",
+    "/.well-known/atproto-did",
+    Effect.gen(function* () {
+      const request = yield* HttpServerRequest.HttpServerRequest;
+      const host = (request.headers["x-forwarded-host"] ?? request.headers.host ?? "")
+        .split(":")[0]
+        ?.toLowerCase();
+      const did =
+        host === undefined || host === ""
+          ? null
+          : yield* (yield* registry).authoritativeHandle(host);
+      return did === null
+        ? HttpServerResponse.empty({ status: 404 })
+        : HttpServerResponse.text(did, { headers: { "cache-control": "public, max-age=300" } });
+    }).pipe(Effect.catch(() => Effect.succeed(HttpServerResponse.empty({ status: 404 })))),
+  ),
+  HttpRouter.add(
+    "GET",
+    "/.well-known/did.json",
+    Effect.flatMap(registry, (service) => service.serviceDocument).pipe(
+      Effect.map(didDocument),
+      Effect.catch(() => Effect.succeed(HttpServerResponse.empty({ status: 503 }))),
+    ),
+  ),
+);
+
+export const packageRegistryRoutes = Layer.mergeAll(
+  HttpApiBuilder.layer(packageRegistryApi).pipe(
+    Layer.provide(
+      HttpApiBuilder.group(packageRegistryApi, "packageRegistry", (h) =>
+        h
+          .handle("resolve", ({ query }) =>
+            Effect.flatMap(registry, (service) => service.resolve(query, null)),
+          )
+          .handle("package", ({ query }) =>
+            Effect.flatMap(registry, (service) => service.packageView(query.name, null)),
+          ),
+      ),
+    ),
+  ),
+  xrpcRoutes,
+  documentRoutes,
+  HttpRouter.add("OPTIONS", "/xrpc/*", HttpServerResponse.empty({ status: 204 })),
+).pipe(
+  Layer.provide(HttpRouter.middleware(HttpMiddleware.cors({ allowedMethods: ["GET"] })).layer),
+);

@@ -1,0 +1,1119 @@
+import { Clock, Effect, Option, Redacted, Schema } from "effect";
+import {
+  PackageName,
+  packageLabel,
+  packageScope,
+  type AppId,
+  type OwnerId,
+} from "@executor-js/sdk/core";
+import { isPrivateHostname, type HostEgress } from "@executor-js/utils/url-policy";
+import {
+  AttestationRecord,
+  bundleMimeType,
+  collections,
+  Did,
+  Handle,
+  LabelRecord,
+  PackageRecord,
+  VersionRecord,
+  type Collection,
+  type Integrity,
+  type LabelValue,
+  type VersionManifest,
+} from "../contracts/lexicons.ts";
+import {
+  handleVerificationPath,
+  PackageRegistryError,
+  type ActiveLabel,
+  type DidDocument,
+  type LabelPayload,
+  type PackageFailure,
+  type PackageView,
+  type PackageVisibility,
+  type PublisherIdentityView,
+  type ResolvedVersion,
+  type ResolveQuery,
+} from "../contracts/registry.ts";
+import type {
+  PackageRepository,
+  PublisherIdentity,
+  StoredRecord,
+} from "../contracts/repository.ts";
+import { sha256, toBase32, utf8 } from "./bytes.ts";
+import { packBundle, verifyBundle, type BundleFile } from "./bundle.ts";
+import { Cid } from "./cid.ts";
+import {
+  documentFor,
+  documentHandles,
+  documentKeys,
+  documentPds,
+  didWebHost,
+  fetchJson,
+  fetchPublic,
+  hostedPublisherDid,
+  plcDirectory,
+  registryDid,
+  resolveRemoteDocument,
+  resolveRemoteHandle,
+} from "./did.ts";
+import { deriveSigningKey, publicKeyFromMultikey, type SigningKey } from "./keys.ts";
+import {
+  decodeRecord,
+  recordCid,
+  signRecord,
+  verifyRecordSignature,
+  type JsonValue,
+} from "./records.ts";
+import { compareVersions, parseRequest, parseVersion } from "./semver.ts";
+
+export const maxBundleBytes = 16 * 1024 * 1024;
+const maxListPages = 20;
+const maxRecordPage = 1024 * 1024;
+
+const fail = (reason: PackageFailure, dids?: { expectedDid?: string; actualDid?: string }) =>
+  Effect.fail(new PackageRegistryError({ reason, ...dids }));
+
+/** Top-level domains ATProto handles may not use: https://atproto.com/specs/handle */
+const disallowedTlds = new Set([
+  "alt",
+  "arpa",
+  "example",
+  "internal",
+  "invalid",
+  "local",
+  "localhost",
+  "onion",
+]);
+
+export interface PackageHandles {
+  readonly authoritative: (handle: string) => boolean;
+  readonly owner: (handle: string) => Effect.Effect<OwnerId | null, PackageRegistryError>;
+  readonly handle: (owner: OwnerId) => Effect.Effect<string | null, PackageRegistryError>;
+  readonly handles?: (
+    owners: ReadonlyArray<OwnerId>,
+  ) => Effect.Effect<ReadonlyMap<OwnerId, string>, PackageRegistryError>;
+}
+
+export interface PackageRegistryOptions {
+  readonly origin: string;
+  readonly repository: PackageRepository;
+  readonly secret: Redacted.Redacted<string>;
+  readonly egress: HostEgress;
+  readonly handles: PackageHandles;
+  readonly plcDirectory?: string;
+}
+
+export interface PackageReader {
+  readonly owner: OwnerId;
+  readonly privateBundleUrl: (did: Did, cid: string) => string;
+}
+
+export interface PublishVersionInput {
+  readonly owner: OwnerId;
+  readonly app: AppId;
+  readonly privateBundleUrl: PackageReader["privateBundleUrl"];
+  readonly handle: string;
+  readonly name: PackageName;
+  readonly manifest: VersionManifest;
+  readonly files: ReadonlyArray<BundleFile>;
+  readonly commit?: string;
+  readonly visibility: PackageVisibility;
+}
+
+interface Fetched {
+  readonly uri: string;
+  readonly cid: string;
+  readonly value: JsonValue;
+  readonly visibility: PackageVisibility;
+}
+
+interface RepoView {
+  readonly did: Did;
+  readonly keys: ReadonlyArray<Uint8Array>;
+  readonly local: PublisherIdentity | null;
+  readonly record: (
+    collection: Collection,
+    rkey: string,
+  ) => Effect.Effect<Fetched | null, PackageRegistryError>;
+  readonly list: (
+    collection: Collection,
+    prefix: string,
+  ) => Effect.Effect<ReadonlyArray<Fetched>, PackageRegistryError>;
+  readonly blob: (cid: Cid) => Effect.Effect<Uint8Array | null, PackageRegistryError>;
+  readonly blobUrl: (cid: Cid) => string;
+}
+
+const atUri = (did: string, collection: Collection, rkey: string) =>
+  `at://${did}/${collection}/${rkey}`;
+const rkeyOf = (uri: string) => uri.slice(uri.lastIndexOf("/") + 1);
+
+const getBlobUrl = (pds: string, did: Did, cid: Cid) =>
+  `${pds.replace(/\/$/u, "")}/xrpc/com.atproto.sync.getBlob?${new URLSearchParams({ did, cid: cid.toString() }).toString()}`;
+
+const lapsedHandleFailures = new Set<PackageFailure>([
+  "handle-mismatch",
+  "network",
+  "invalid-response",
+  "not-found",
+]);
+
+const RemoteRecord = Schema.Struct({
+  uri: Schema.String,
+  cid: Schema.String,
+  value: Schema.Unknown,
+});
+const RemoteList = Schema.Struct({
+  records: Schema.Array(RemoteRecord),
+  cursor: Schema.optional(Schema.String),
+});
+
+const ensureVisible =
+  (viewer: OwnerId | null) => (row: { visibility: PackageVisibility; owner: OwnerId | null }) =>
+    row.visibility === "public" || (viewer !== null && row.owner === viewer);
+
+export const effectiveLabels = (
+  labels: ReadonlyArray<{
+    readonly rkey: string;
+    readonly issuer: Did;
+    readonly record: LabelRecord;
+  }>,
+  subjectCid: string,
+): ReadonlyArray<ActiveLabel> => {
+  const latest = new Map<LabelValue, { readonly issuer: Did; readonly record: LabelRecord }>();
+  for (const label of [...labels].sort((left, right) => (left.rkey < right.rkey ? -1 : 1)))
+    if (label.record.subject.cid === subjectCid) latest.set(label.record.val, label);
+  return [...latest.values()].flatMap(({ issuer, record }) =>
+    record.neg === true
+      ? []
+      : [
+          {
+            val: record.val,
+            issuer,
+            createdAt: record.createdAt,
+            ...(record.reason === undefined ? {} : { reason: record.reason }),
+            ...(record.severity === undefined ? {} : { severity: record.severity }),
+            ...(record.url === undefined ? {} : { url: record.url }),
+          },
+        ],
+  );
+};
+
+export const makePackageRegistry = (options: PackageRegistryOptions) => {
+  const { repository, egress, handles } = options;
+  const origin = new URL(options.origin).origin;
+  const serviceDid = registryDid(origin);
+  const localPrefix = `did:web:${didWebHost(origin)}:publishers:`;
+  const directory = options.plcDirectory ?? plcDirectory;
+
+  const keyFor = (identity: PublisherIdentity) =>
+    Effect.gen(function* () {
+      const key = yield* deriveSigningKey(
+        options.secret,
+        `${identity.did}#${identity.keys.length}`,
+      );
+      if (key.multikey !== identity.keys[0]) return yield* fail("storage");
+      return key;
+    });
+  const serviceKey = deriveSigningKey(options.secret, `${serviceDid}#registry#1`);
+
+  const ensureIdentity = (owner: OwnerId) =>
+    Effect.gen(function* () {
+      const existing = yield* repository.publisher(owner);
+      if (existing !== null) return existing;
+      const id = yield* Effect.sync(() => toBase32(crypto.getRandomValues(new Uint8Array(15))));
+      const did = hostedPublisherDid(origin, id);
+      const key = yield* deriveSigningKey(options.secret, `${did}#1`);
+      return yield* repository.createPublisher({
+        owner,
+        did,
+        keys: [key.multikey],
+        customHandle: null,
+      });
+    });
+
+  const writeWhileOwnerExists = <A, E, R>(owner: OwnerId, work: Effect.Effect<A, E, R>) =>
+    repository.withOwnerLock(
+      owner,
+      Effect.gen(function* () {
+        if ((yield* handles.handle(owner)) === null) return yield* fail("not-found");
+        return yield* work;
+      }),
+    );
+
+  const now = Clock.currentTimeMillis.pipe(Effect.map((millis) => new Date(millis).toISOString()));
+
+  const rowsOfLiveOwners = (rows: ReadonlyArray<{ readonly owner: OwnerId | null }>) =>
+    Effect.gen(function* () {
+      const owners = [...new Set(rows.flatMap((row) => (row.owner === null ? [] : [row.owner])))];
+      if (owners.length === 0) return () => true;
+      if (handles.handles !== undefined) {
+        const resolved = yield* handles.handles(owners);
+        return (row: { readonly owner: OwnerId | null }) =>
+          row.owner === null || resolved.has(row.owner);
+      }
+      const live = new Map<OwnerId, boolean>();
+      for (const owner of owners) live.set(owner, (yield* handles.handle(owner)) !== null);
+      return (row: { readonly owner: OwnerId | null }) =>
+        row.owner === null || live.get(row.owner) === true;
+    });
+
+  const localRepo = (
+    identity: PublisherIdentity | { did: Did; keys: ReadonlyArray<string> },
+    viewer: OwnerId | null,
+  ): RepoView => {
+    const visibleTo = ensureVisible(viewer);
+    const holdsEveryOrganization = !("owner" in identity);
+    const visibleRows = <Row extends { visibility: PackageVisibility; owner: OwnerId | null }>(
+      rows: ReadonlyArray<Row>,
+    ) =>
+      Effect.gen(function* () {
+        const readable = rows.filter(visibleTo);
+        if (!holdsEveryOrganization) return readable;
+        return readable.filter(yield* rowsOfLiveOwners(readable));
+      });
+    const visible = <Row extends { visibility: PackageVisibility; owner: OwnerId | null }>(
+      row: Row | null,
+    ) =>
+      row === null
+        ? Effect.succeed(null)
+        : Effect.map(visibleRows([row]), (kept) => kept[0] ?? null);
+    const fetched = (row: StoredRecord) =>
+      decodeRecord(row.bytes).pipe(
+        Effect.map((value): Fetched => ({
+          uri: atUri(row.did, row.collection, row.rkey),
+          cid: row.cid,
+          value,
+          visibility: row.visibility,
+        })),
+        Effect.mapError(() => new PackageRegistryError({ reason: "storage" })),
+      );
+    return {
+      did: identity.did,
+      keys: identity.keys.flatMap((key) => {
+        const bytes = publicKeyFromMultikey(key);
+        return bytes === undefined ? [] : [bytes];
+      }),
+      local: "owner" in identity ? identity : null,
+      record: (collection, rkey) =>
+        repository.getRecord(identity.did, collection, rkey).pipe(
+          Effect.flatMap(visible),
+          Effect.flatMap((row) => (row === null ? Effect.succeed(null) : fetched(row))),
+        ),
+      list: (collection, prefix) =>
+        repository
+          .listRecords(identity.did, collection, prefix)
+          .pipe(Effect.flatMap(visibleRows), Effect.flatMap(Effect.forEach(fetched))),
+      blob: (cid) =>
+        repository.getBlob(identity.did, cid.toString()).pipe(
+          Effect.flatMap(visible),
+          Effect.map((blob) => blob?.bytes ?? null),
+        ),
+      blobUrl: (cid) => getBlobUrl(origin, identity.did, cid),
+    };
+  };
+
+  const remoteRepo = (
+    did: Did,
+    document: DidDocument,
+  ): Effect.Effect<RepoView, PackageRegistryError> =>
+    Effect.gen(function* () {
+      const pds = documentPds(document);
+      if (pds === undefined) return yield* fail("invalid-response");
+      const xrpc = (method: string, params: Record<string, string>) =>
+        `${pds.replace(/\/$/u, "")}/xrpc/${method}?${new URLSearchParams(params).toString()}`;
+      const remote = (record: typeof RemoteRecord.Type): Fetched => ({
+        uri: record.uri,
+        cid: record.cid,
+        value: record.value as JsonValue,
+        visibility: "public",
+      });
+      return {
+        did,
+        keys: documentKeys(document),
+        local: null,
+        record: (collection, rkey) =>
+          fetchJson(
+            egress,
+            xrpc("com.atproto.repo.getRecord", { repo: did, collection, rkey }),
+            RemoteRecord,
+            maxRecordPage,
+          ).pipe(Effect.map(Option.match({ onNone: () => null, onSome: remote }))),
+        list: (collection, prefix) =>
+          Effect.gen(function* () {
+            const out: Array<Fetched> = [];
+            let cursor: string | undefined;
+            for (let page = 0; page < maxListPages; page++) {
+              const listed = yield* fetchJson(
+                egress,
+                xrpc("com.atproto.repo.listRecords", {
+                  repo: did,
+                  collection,
+                  limit: "100",
+                  ...(cursor === undefined ? {} : { cursor }),
+                }),
+                RemoteList,
+                maxRecordPage,
+              );
+              if (Option.isNone(listed)) break;
+              for (const record of listed.value.records)
+                if (
+                  record.uri.startsWith(atUri(did, collection, "")) &&
+                  rkeyOf(record.uri).startsWith(prefix)
+                )
+                  out.push(remote(record));
+              cursor = listed.value.cursor;
+              if (cursor === undefined || listed.value.records.length === 0) break;
+            }
+            return out;
+          }),
+        blob: (cid) =>
+          fetchPublic(egress, getBlobUrl(pds, did, cid), maxBundleBytes).pipe(
+            Effect.map(Option.getOrNull),
+          ),
+        blobUrl: (cid) => getBlobUrl(pds, did, cid),
+      } satisfies RepoView;
+    });
+
+  const isLocalDid = (did: string) => did.startsWith(localPrefix);
+
+  const handlesOf = (identity: PublisherIdentity) =>
+    Effect.map(handles.handle(identity.owner), (defaultHandle) => ({
+      defaultHandle,
+      all: [
+        ...(identity.customHandle === null ? [] : [identity.customHandle]),
+        ...(defaultHandle === null ? [] : [defaultHandle]),
+      ],
+    }));
+
+  const livePublisher = (did: Did) =>
+    Effect.gen(function* () {
+      const identity = yield* repository.publisherByDid(did);
+      if (identity === null) return null;
+      const names = yield* handlesOf(identity);
+      return names.defaultHandle === null ? null : { identity, all: names.all };
+    });
+
+  const document = (did: Did) =>
+    Effect.gen(function* () {
+      if (isLocalDid(did)) {
+        const live = yield* livePublisher(did);
+        if (live === null) return yield* fail("not-found");
+        return {
+          identity: live.identity,
+          document: documentFor({ did, handles: live.all, keys: live.identity.keys, pds: origin }),
+        };
+      }
+      return { identity: null, document: yield* resolveRemoteDocument(egress, did, directory) };
+    });
+
+  const servedDid = (handle: Handle) =>
+    resolveRemoteHandle(egress, handle).pipe(
+      Effect.catchTag("PackageRegistryError", (error) =>
+        error.reason === "not-found" ? Effect.succeed(null) : Effect.fail(error),
+      ),
+    );
+
+  const resolveHandle = (handle: string) =>
+    Effect.gen(function* () {
+      if (!Schema.is(Handle)(handle)) return null;
+      if (handles.authoritative(handle)) {
+        const owner = yield* handles.owner(handle);
+        if (owner === null) return null;
+        return (yield* repository.publisher(owner))?.did ?? null;
+      }
+      const did = yield* servedDid(handle);
+      if (did === null || (isLocalDid(did) && (yield* livePublisher(did)) === null)) return null;
+      const resolved = yield* document(did);
+      if (!documentHandles(resolved.document).includes(handle))
+        return yield* fail("handle-mismatch");
+      return did;
+    });
+
+  const openRepo = (did: Did, viewer: OwnerId | null) =>
+    Effect.gen(function* () {
+      const resolved = yield* document(did);
+      return resolved.identity === null
+        ? yield* remoteRepo(did, resolved.document)
+        : localRepo(resolved.identity, viewer);
+    });
+
+  const verified = <S extends Schema.Codec<{ readonly $type: string }, unknown>>(
+    repo: RepoView,
+    fetched: Fetched,
+    schema: S,
+  ) =>
+    Effect.gen(function* () {
+      const value = yield* Schema.decodeUnknownEffect(schema)(fetched.value).pipe(
+        Effect.mapError(() => new PackageRegistryError({ reason: "invalid-response" })),
+      );
+      const cid = yield* recordCid(fetched.value).pipe(
+        Effect.mapError(() => new PackageRegistryError({ reason: "invalid-response" })),
+      );
+      if (cid.toString() !== fetched.cid) return yield* fail("signature-invalid");
+      if (!fetched.uri.startsWith(`at://${repo.did}/${value.$type}/`))
+        return yield* fail("signature-invalid");
+      const publisher = (value as { readonly publisher?: string }).publisher;
+      if (
+        value.$type !== collections.attestation &&
+        publisher !== undefined &&
+        publisher !== repo.did
+      )
+        return yield* fail("signature-invalid");
+      const ok = yield* verifyRecordSignature(
+        repo.keys,
+        fetched.value as { readonly [key: string]: unknown },
+      ).pipe(Effect.mapError(() => new PackageRegistryError({ reason: "signature-invalid" })));
+      if (!ok) return yield* fail("signature-invalid");
+      return value as S["Type"];
+    });
+
+  const serviceRepo = Effect.map(serviceKey, (key) => ({ did: serviceDid, keys: [key.multikey] }));
+
+  const attestationKey = (did: string, label: string, version: string) =>
+    sha256(utf8(did)).pipe(
+      Effect.map((digest) => `${toBase32(digest).slice(0, 20)}:${label}:${version}`),
+    );
+
+  const attestationFor = (
+    repo: RepoView,
+    label: string,
+    version: string,
+    versionCid: string,
+    viewer: OwnerId | null,
+  ) =>
+    Effect.gen(function* () {
+      if (repo.local === null) return null;
+      const service = localRepo(yield* serviceRepo, viewer);
+      const row = yield* service.record(
+        collections.attestation,
+        yield* attestationKey(repo.did, label, version),
+      );
+      if (row === null) return null;
+      const record = yield* verified(service, row, AttestationRecord);
+      if (record.subject.cid !== versionCid || record.publisher !== repo.did)
+        return yield* fail("signature-invalid");
+      return { uri: row.uri, cid: row.cid, issuer: serviceDid };
+    });
+
+  const labelsOf = (repo: RepoView, label: string) =>
+    Effect.gen(function* () {
+      const rows = yield* repo.list(collections.label, `${label}:`);
+      return yield* Effect.forEach(rows, (row) =>
+        verified(repo, row, LabelRecord).pipe(
+          Effect.map((record) => ({ rkey: rkeyOf(row.uri), issuer: repo.did, record })),
+        ),
+      );
+    });
+
+  const versionsOf = (repo: RepoView, label: string) =>
+    repo.list(collections.version, `${label}:`).pipe(
+      Effect.flatMap((rows) =>
+        Effect.forEach(rows, (row) =>
+          Schema.decodeUnknownEffect(VersionRecord)(row.value).pipe(
+            Effect.map((record) => ({ row, record })),
+            Effect.mapError(() => new PackageRegistryError({ reason: "invalid-response" })),
+          ),
+        ),
+      ),
+      Effect.map((entries) =>
+        entries.filter((entry) => rkeyOf(entry.row.uri) === `${label}:${entry.record.version}`),
+      ),
+    );
+
+  const resolve = (query: ResolveQuery, reader: PackageReader | null) =>
+    Effect.gen(function* () {
+      const viewer = reader?.owner ?? null;
+      const handle = packageScope(query.name);
+      const label = packageLabel(query.name);
+      const pinned = query.did !== undefined && query.integrity !== undefined;
+      const handleDid = yield* resolveHandle(handle).pipe(
+        Effect.catchTag("PackageRegistryError", (error) =>
+          pinned && lapsedHandleFailures.has(error.reason)
+            ? Effect.succeed(null)
+            : Effect.fail(error),
+        ),
+      );
+      if (query.did !== undefined && handleDid !== query.did && !pinned)
+        return yield* fail("identity-changed", {
+          expectedDid: query.did,
+          ...(handleDid === null ? {} : { actualDid: handleDid }),
+        });
+      const did = query.did ?? handleDid;
+      if (did === null) return yield* fail("not-found");
+      const repo = yield* openRepo(did, viewer);
+      const packageRow = yield* repo.record(collections.package, label);
+      if (packageRow === null) return yield* fail("not-found");
+      yield* verified(repo, packageRow, PackageRecord);
+      const versions = yield* versionsOf(repo, label);
+      const labels = yield* labelsOf(repo, label);
+      const yanked = (cid: string) =>
+        effectiveLabels(labels, cid).some((entry) => entry.val === "yanked");
+      const request = parseRequest(query.version);
+      if (request === undefined) return yield* fail("not-found");
+      const chosen = yield* Effect.gen(function* () {
+        if (request.kind === "exact") {
+          const exact = versions.find((entry) => entry.record.version === request.version);
+          if (exact === undefined) return yield* fail("not-found");
+          if (
+            yanked(exact.row.cid) &&
+            !(query.did === did && query.integrity === exact.record.integrity)
+          )
+            return yield* fail("yanked");
+          return exact;
+        }
+        const matching = versions
+          .flatMap((entry) => {
+            const parsed = parseVersion(entry.record.version);
+            return parsed !== undefined && request.matches(parsed) ? [{ entry, parsed }] : [];
+          })
+          .sort((left, right) => compareVersions(right.parsed, left.parsed));
+        const selectable = matching.find(({ entry }) => !yanked(entry.row.cid));
+        if (selectable === undefined)
+          return yield* fail(matching.length > 0 ? "yanked" : "not-found");
+        return selectable.entry;
+      });
+      if (query.integrity !== undefined && chosen.record.integrity !== query.integrity)
+        return yield* fail("integrity-mismatch");
+      const version = yield* verified(repo, chosen.row, VersionRecord);
+      if (
+        version.package.uri !== packageRow.uri ||
+        version.package.cid !== packageRow.cid ||
+        version.manifest.version !== version.version
+      )
+        return yield* fail("signature-invalid");
+      const bundleCid = Cid.parse(version.bundle.ref.$link);
+      if (bundleCid === undefined || bundleCid.codec !== "raw")
+        return yield* fail("invalid-response");
+      const bytes = yield* repo.blob(bundleCid);
+      if (bytes === null) return yield* fail("not-found");
+      yield* verifyBundle(bytes, bundleCid, version.integrity).pipe(
+        Effect.mapError(() => new PackageRegistryError({ reason: "integrity-mismatch" })),
+      );
+      const bundleUrl =
+        chosen.row.visibility === "public"
+          ? repo.blobUrl(bundleCid)
+          : reader?.privateBundleUrl(did, bundleCid.toString());
+      if (bundleUrl === undefined) return yield* fail("not-found");
+      const resolved: ResolvedVersion = {
+        name: query.name,
+        handle,
+        did,
+        version: version.version,
+        uri: chosen.row.uri,
+        cid: chosen.row.cid,
+        integrity: version.integrity,
+        bundle: {
+          cid: bundleCid.toString(),
+          size: bytes.length,
+          mimeType: version.bundle.mimeType,
+          url: bundleUrl,
+        },
+        manifest: version.manifest,
+        visibility: chosen.row.visibility,
+        publishedAt: version.createdAt,
+        ...(version.source === undefined ? {} : { source: version.source }),
+        package: { uri: packageRow.uri, cid: packageRow.cid },
+        labels: effectiveLabels(labels, chosen.row.cid),
+        attestation: yield* attestationFor(repo, label, version.version, chosen.row.cid, viewer),
+        identity: { handleDid, matches: handleDid === did },
+        verified: { signature: true, integrity: true },
+      };
+      return resolved;
+    });
+
+  const viewOf = (
+    repo: RepoView,
+    label: string,
+    handleFor: (recorded: string) => string,
+  ): Effect.Effect<PackageView | null, PackageRegistryError> =>
+    Effect.gen(function* () {
+      const packageRow = yield* repo.record(collections.package, label);
+      if (packageRow === null) return null;
+      const record = yield* verified(repo, packageRow, PackageRecord);
+      const handle = handleFor(record.handle);
+      const labels = yield* labelsOf(repo, label);
+      const versions = yield* versionsOf(repo, label);
+      for (const entry of versions) {
+        const version = yield* verified(repo, entry.row, VersionRecord);
+        if (
+          version.package.uri !== packageRow.uri ||
+          version.package.cid !== packageRow.cid ||
+          version.manifest.version !== version.version
+        )
+          return yield* fail("signature-invalid");
+      }
+      const sorted = versions
+        .flatMap((entry) => {
+          const parsed = parseVersion(entry.record.version);
+          return parsed === undefined ? [] : [{ entry, parsed }];
+        })
+        .sort((left, right) => compareVersions(right.parsed, left.parsed));
+      return {
+        name: `@${handle}/${label}` as PackageName,
+        handle,
+        did: repo.did,
+        uri: packageRow.uri,
+        ...(record.description === undefined ? {} : { description: record.description }),
+        visibility: packageRow.visibility,
+        versions: sorted.map(({ entry }) => ({
+          version: entry.record.version,
+          uri: entry.row.uri,
+          cid: entry.row.cid,
+          integrity: entry.record.integrity,
+          publishedAt: entry.record.createdAt,
+          labels: effectiveLabels(labels, entry.row.cid).map((active) => active.val),
+        })),
+      } satisfies PackageView;
+    });
+
+  const signingRepo = (owner: OwnerId) =>
+    Effect.gen(function* () {
+      const identity = yield* ensureIdentity(owner);
+      return { identity, key: yield* keyFor(identity) };
+    });
+
+  const put = (input: {
+    readonly did: Did;
+    readonly collection: Collection;
+    readonly rkey: string;
+    readonly key: SigningKey;
+    readonly record: { readonly [key: string]: unknown };
+    readonly visibility: PackageVisibility;
+    readonly owner: OwnerId;
+    readonly app: AppId | null;
+  }) =>
+    Effect.gen(function* () {
+      const signed = yield* signRecord(input.key, input.record).pipe(
+        Effect.mapError(() => new PackageRegistryError({ reason: "invalid-manifest" })),
+      );
+      return yield* repository.putRecord({
+        did: input.did,
+        collection: input.collection,
+        rkey: input.rkey,
+        cid: signed.cid.toString(),
+        bytes: signed.bytes,
+        visibility: input.visibility,
+        owner: input.owner,
+        app: input.app,
+      });
+    });
+
+  const decodeStored = <A>(row: StoredRecord, schema: Schema.Codec<A, unknown>) =>
+    decodeRecord(row.bytes).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(schema)),
+      Effect.mapError(() => new PackageRegistryError({ reason: "storage" })),
+    );
+
+  const holdsHandle = (owner: OwnerId, handle: string) =>
+    Effect.gen(function* () {
+      if (handles.authoritative(handle)) {
+        if ((yield* handles.owner(handle)) !== owner) return yield* fail("forbidden");
+        return;
+      }
+      const identity = yield* repository.publisher(owner);
+      if (identity === null || identity.customHandle !== handle || !Schema.is(Handle)(handle))
+        return yield* fail("forbidden");
+      yield* proveDomain(identity, handle);
+    });
+
+  const proveDomain = (identity: PublisherIdentity, handle: Handle) =>
+    Effect.gen(function* () {
+      const served = yield* servedDid(handle).pipe(
+        Effect.catchTag("PackageRegistryError", (error) =>
+          error.reason === "invalid-response" ? Effect.succeed(null) : Effect.fail(error),
+        ),
+      );
+      if (served !== identity.did)
+        return yield* fail("handle-mismatch", {
+          expectedDid: identity.did,
+          ...(served === null ? {} : { actualDid: served }),
+        });
+    });
+
+  const publisherView = (identity: PublisherIdentity) =>
+    Effect.gen(function* () {
+      const { defaultHandle, all } = yield* handlesOf(identity);
+      if (defaultHandle === null || !Schema.is(Handle)(defaultHandle))
+        return yield* fail("not-found");
+      return {
+        did: identity.did,
+        defaultHandle,
+        customHandle: identity.customHandle,
+        handles: all,
+        didDocumentUrl: `${origin}/publishers/${identity.did.slice(localPrefix.length)}/did.json`,
+        verificationPath: handleVerificationPath,
+      } satisfies PublisherIdentityView;
+    });
+
+  const publisherIdentity = (owner: OwnerId) =>
+    Effect.flatMap(writeWhileOwnerExists(owner, ensureIdentity(owner)), publisherView);
+
+  const claimHandle = (owner: OwnerId, domain: string) =>
+    Effect.gen(function* () {
+      const handle = domain.trim().toLowerCase().replace(/\.$/u, "");
+      if (
+        !Schema.is(Handle)(handle) ||
+        handles.authoritative(handle) ||
+        isPrivateHostname(handle) ||
+        disallowedTlds.has(handle.slice(handle.lastIndexOf(".") + 1)) ||
+        !Schema.is(PackageName)(`@${handle}/a`)
+      )
+        return yield* fail("invalid-handle");
+      const identity = yield* writeWhileOwnerExists(owner, ensureIdentity(owner));
+      yield* proveDomain(identity, handle);
+      const updated = yield* writeWhileOwnerExists(
+        owner,
+        repository.setCustomHandle(owner, handle),
+      );
+      if (updated === null) return yield* fail("storage");
+      return yield* publisherView(updated);
+    });
+
+  const clearHandle = (owner: OwnerId) =>
+    Effect.gen(function* () {
+      const updated = yield* writeWhileOwnerExists(
+        owner,
+        Effect.andThen(ensureIdentity(owner), repository.setCustomHandle(owner, null)),
+      );
+      if (updated === null) return yield* fail("storage");
+      return yield* publisherView(updated);
+    });
+
+  const publish = (input: PublishVersionInput) =>
+    Effect.gen(function* () {
+      const label = packageLabel(input.name);
+      if (packageScope(input.name) !== input.handle || input.manifest.name !== input.name)
+        return yield* fail("forbidden");
+      yield* holdsHandle(input.owner, input.handle);
+      const version = input.manifest.version;
+      const bundle = yield* packBundle(input.files).pipe(
+        Effect.mapError(() => new PackageRegistryError({ reason: "invalid-source" })),
+      );
+      if (bundle.bytes.length > maxBundleBytes) return yield* fail("invalid-source");
+      const identity = yield* writeWhileOwnerExists(
+        input.owner,
+        Effect.gen(function* () {
+          const { identity, key } = yield* signingRepo(input.owner);
+          const createdAt = yield* now;
+          const existingPackage = yield* repository.getRecord(
+            identity.did,
+            collections.package,
+            label,
+          );
+          const packageRow =
+            existingPackage ??
+            (yield* put({
+              did: identity.did,
+              collection: collections.package,
+              rkey: label,
+              key,
+              visibility: input.visibility,
+              owner: input.owner,
+              app: input.app,
+              record: {
+                $type: collections.package,
+                name: label,
+                publisher: identity.did,
+                handle: input.handle,
+                ...(input.manifest.description === undefined
+                  ? {}
+                  : { description: input.manifest.description }),
+                ...(input.manifest.license === undefined
+                  ? {}
+                  : { license: input.manifest.license }),
+                createdAt,
+              },
+            })).record;
+          if (packageRow.app !== null && packageRow.app !== input.app)
+            return yield* fail("forbidden");
+          if (packageRow.visibility !== input.visibility) return yield* fail("visibility-changed");
+          const rkey = `${label}:${version}`;
+          const existingVersion = yield* repository.getRecord(
+            identity.did,
+            collections.version,
+            rkey,
+          );
+          const stored =
+            existingVersion ??
+            (yield* Effect.gen(function* () {
+              yield* repository.putBlob({
+                did: identity.did,
+                cid: bundle.cid.toString(),
+                bytes: bundle.bytes,
+                visibility: input.visibility,
+                owner: input.owner,
+              });
+              const written = yield* put({
+                did: identity.did,
+                collection: collections.version,
+                rkey,
+                key,
+                visibility: input.visibility,
+                owner: input.owner,
+                app: null,
+                record: {
+                  $type: collections.version,
+                  package: {
+                    uri: atUri(identity.did, collections.package, label),
+                    cid: packageRow.cid,
+                  },
+                  publisher: identity.did,
+                  version,
+                  manifest: input.manifest,
+                  bundle: {
+                    $type: "blob",
+                    ref: { $link: bundle.cid.toString() },
+                    mimeType: bundleMimeType,
+                    size: bundle.bytes.length,
+                  },
+                  integrity: bundle.integrity,
+                  ...(input.commit === undefined ? {} : { source: { commit: input.commit } }),
+                  createdAt,
+                },
+              });
+              return written.record;
+            }));
+          const kept = yield* decodeStored(stored, VersionRecord);
+          if (kept.integrity !== bundle.integrity) return yield* fail("version-exists");
+          yield* put({
+            did: serviceDid,
+            collection: collections.attestation,
+            rkey: yield* attestationKey(identity.did, label, version),
+            key: yield* serviceKey,
+            visibility: stored.visibility,
+            owner: input.owner,
+            app: null,
+            record: {
+              $type: collections.attestation,
+              subject: { uri: atUri(identity.did, collections.version, rkey), cid: stored.cid },
+              publisher: identity.did,
+              handle: input.handle,
+              integrity: bundle.integrity,
+              provenance: {
+                kind: "executor-hosted",
+                ...(kept.source === undefined ? {} : { sourceCommit: kept.source.commit }),
+              },
+              createdAt: kept.createdAt,
+            },
+          });
+          return identity;
+        }),
+      );
+      return yield* resolve(
+        { name: input.name, version, did: identity.did, integrity: bundle.integrity as Integrity },
+        { owner: input.owner, privateBundleUrl: input.privateBundleUrl },
+      );
+    });
+
+  const label = (reader: PackageReader, handle: string, input: LabelPayload) =>
+    Effect.gen(function* () {
+      const owner = reader.owner;
+      if (packageScope(input.package) !== handle) return yield* fail("forbidden");
+      yield* holdsHandle(owner, handle);
+      const labelled = yield* writeWhileOwnerExists(
+        owner,
+        Effect.gen(function* () {
+          const identity = yield* repository.publisher(owner);
+          if (identity === null) return yield* fail("not-found");
+          const key = yield* keyFor(identity);
+          const name = packageLabel(input.package);
+          const target = yield* repository.getRecord(
+            identity.did,
+            collections.version,
+            `${name}:${input.version}`,
+          );
+          if (target === null) return yield* fail("not-found");
+          const subject = yield* decodeStored(target, VersionRecord);
+          const createdAt = yield* now;
+          const prefix = `${name}:${input.version}:`;
+          let sequence = (yield* repository.listRecords(identity.did, collections.label, prefix))
+            .length;
+          for (;;) {
+            const written = yield* put({
+              did: identity.did,
+              collection: collections.label,
+              rkey: `${prefix}${String(sequence).padStart(6, "0")}`,
+              key,
+              visibility: target.visibility,
+              owner,
+              app: null,
+              record: {
+                $type: collections.label,
+                subject: {
+                  uri: atUri(identity.did, collections.version, target.rkey),
+                  cid: target.cid,
+                },
+                val: input.label,
+                ...(input.negate === true ? { neg: true } : {}),
+                ...(input.reason === undefined ? {} : { reason: input.reason }),
+                ...(input.severity === undefined ? {} : { severity: input.severity }),
+                ...(input.url === undefined ? {} : { url: input.url }),
+                createdAt,
+              },
+            });
+            if (written.created) break;
+            sequence++;
+          }
+          return { did: identity.did, integrity: subject.integrity };
+        }),
+      );
+      return yield* resolve(
+        {
+          name: input.package,
+          version: input.version,
+          did: labelled.did,
+          integrity: labelled.integrity,
+        },
+        reader,
+      );
+    });
+
+  const packageApp = (owner: OwnerId, name: PackageName) =>
+    Effect.gen(function* () {
+      const identity = yield* repository.publisher(owner);
+      if (identity === null) return null;
+      const row = yield* repository.getRecord(
+        identity.did,
+        collections.package,
+        packageLabel(name),
+      );
+      return row?.app ?? null;
+    });
+
+  const packageView = (name: PackageName, viewer: OwnerId | null) =>
+    Effect.gen(function* () {
+      const handle = packageScope(name);
+      const did = yield* resolveHandle(handle);
+      if (did === null) return yield* fail("not-found");
+      const view = yield* viewOf(yield* openRepo(did, viewer), packageLabel(name), () => handle);
+      if (view === null) return yield* fail("not-found");
+      return view;
+    });
+
+  const owned = (owner: OwnerId) =>
+    Effect.gen(function* () {
+      const identity = yield* repository.publisher(owner);
+      if (identity === null) return [];
+      const { defaultHandle, all } = yield* handlesOf(identity);
+      if (defaultHandle === null) return [];
+      const repo = localRepo(identity, owner);
+      const rows = yield* repo.list(collections.package, "");
+      const views = yield* Effect.forEach(rows, (row) =>
+        viewOf(repo, rkeyOf(row.uri), (recorded) =>
+          all.includes(recorded) ? recorded : defaultHandle,
+        ),
+      );
+      return views.flatMap((view) => (view === null ? [] : [view]));
+    });
+
+  const bundle = (did: Did, cid: string, viewer: OwnerId | null) =>
+    Effect.gen(function* () {
+      const parsed = Cid.parse(cid);
+      if (parsed === undefined || !isLocalDid(did)) return yield* fail("not-found");
+      const live = yield* livePublisher(did);
+      if (live === null) return yield* fail("not-found");
+      const bytes = yield* localRepo(live.identity, viewer).blob(parsed);
+      if (bytes === null) return yield* fail("not-found");
+      return bytes;
+    });
+
+  const localRepoFor = (repo: string) =>
+    Effect.gen(function* () {
+      if (repo === serviceDid) return localRepo(yield* serviceRepo, null);
+      const did = Schema.is(Did)(repo) ? repo : yield* resolveHandle(repo.toLowerCase());
+      if (did === null || !isLocalDid(did)) return null;
+      const live = yield* livePublisher(did);
+      return live === null ? null : localRepo(live.identity, null);
+    });
+
+  const describe = (repo: string) =>
+    Effect.gen(function* () {
+      const view = yield* localRepoFor(repo);
+      if (view === null || view.local === null) return null;
+      const resolved = yield* document(view.did);
+      const handle = documentHandles(resolved.document).find(handles.authoritative) ?? null;
+      const present = yield* Effect.filter(Object.values(collections), (collection) =>
+        view.list(collection, "").pipe(Effect.map((rows) => rows.length > 0)),
+      );
+      return {
+        handle: handle ?? view.did,
+        did: view.did,
+        didDoc: resolved.document,
+        collections: present,
+        handleIsCorrect: handle !== null,
+      };
+    });
+
+  return {
+    origin,
+    did: serviceDid,
+    publish,
+    label,
+    packageApp,
+    resolve,
+    packageView,
+    owned,
+    bundle,
+    resolveHandle,
+    publisherIdentity,
+    claimHandle,
+    clearHandle,
+    removeOwner: (owner: OwnerId) => repository.withOwnerLock(owner, repository.removeOwner(owner)),
+    authoritativeHandle: (handle: string) =>
+      handles.authoritative(handle) ? resolveHandle(handle) : Effect.succeed(null),
+    xrpc: {
+      getRecord: (repo: string, collection: Collection, rkey: string) =>
+        localRepoFor(repo).pipe(
+          Effect.flatMap((view) =>
+            view === null ? Effect.succeed(null) : view.record(collection, rkey),
+          ),
+          Effect.map((row) =>
+            row === null ? null : { uri: row.uri, cid: row.cid, value: row.value },
+          ),
+        ),
+      listRecords: (
+        repo: string,
+        collection: Collection,
+        limit: number,
+        cursor: string | undefined,
+      ) =>
+        localRepoFor(repo).pipe(
+          Effect.flatMap((view) =>
+            view === null ? Effect.succeed(null) : view.list(collection, ""),
+          ),
+          Effect.map((rows) => {
+            if (rows === null) return null;
+            const page = rows
+              .filter((row) => cursor === undefined || rkeyOf(row.uri) > cursor)
+              .slice(0, limit);
+            const last = page.at(-1);
+            return {
+              records: page.map((row) => ({ uri: row.uri, cid: row.cid, value: row.value })),
+              ...(last === undefined || page.length < limit ? {} : { cursor: rkeyOf(last.uri) }),
+            };
+          }),
+        ),
+      getBlob: (did: Did, cid: string) =>
+        bundle(did, cid, null).pipe(
+          Effect.map(Option.some),
+          Effect.catchTag("PackageRegistryError", (error) =>
+            error.reason === "not-found"
+              ? Effect.succeed(Option.none<Uint8Array>())
+              : Effect.fail(error),
+          ),
+        ),
+      describeRepo: describe,
+    },
+    publisherDocument: (id: string) =>
+      Effect.gen(function* () {
+        const did = hostedPublisherDid(origin, id);
+        const resolved = yield* document(did);
+        return resolved.document;
+      }),
+    serviceDocument: Effect.map(serviceKey, (key) =>
+      documentFor({ did: serviceDid, handles: [], keys: [key.multikey], pds: origin }),
+    ),
+  };
+};
+
+export type PackageRegistry = ReturnType<typeof makePackageRegistry>;

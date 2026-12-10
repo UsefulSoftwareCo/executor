@@ -458,6 +458,37 @@ Do not wrap arbitrary source in a manually constructed template literal.
 The local script can prepare the payload, but remote `execute` cannot read a
 local path. Submit the actual contents through the available tool interface.
 
+## Signed package versions and custom domains
+
+On Cloud, `executor apps publish-version --app <id> --commit <sha>` publishes a
+commit as an immutable package version signed with the organization's permanent
+DID. `package.json` needs a scoped `name` and a semantic `version`; publish a
+new version for every change, since the same version with different files is
+refused. Add `--visibility private` to keep the package inside the organization.
+The output's `did` and `integrity` pin that exact release.
+
+Packages publish under `@<slug>.executor.community/<name>` without setup. To
+publish as `@<domain>/<name>`, such as `@example.com/notes`, claim the domain:
+
+1. Run `executor apps publisher`. It prints `did`, the handles, and
+   `verificationPath` (`/.well-known/atproto-did`).
+2. Run `curl -s https://<domain>/.well-known/atproto-did`. If it already prints
+   another DID, such as a Bluesky account's `did:plc:...`, the domain is that
+   account's handle: do not replace it unless the user confirms; use a
+   subdomain such as `apps.<domain>` instead.
+3. Deploy a static file at `/.well-known/atproto-did` on the domain whose whole
+   body is the `did`, served over HTTPS with HTTP 200 as `text/plain`, not an
+   HTML fallback page. Check it with the `curl` above.
+4. Run `executor apps publisher claim --domain <domain>`. A refusal prints the
+   DID to serve in its recovery.
+5. Set `package.json` `name` to `@<domain>/<name>`, commit it, and run
+   `executor apps publish-version --app <id> --commit <sha>` on that commit.
+
+Keep serving the file: names under the domain resolve only while the domain
+serves the DID. Versions stay pinned to the DID and integrity even if it stops.
+`executor apps publisher unclaim` removes the domain. Claiming and removing a
+domain need an organization admin.
+
 ## Updating a hosted app
 
 Use the shared commit and deploy workflow to edit an existing app. `appManagement.source`

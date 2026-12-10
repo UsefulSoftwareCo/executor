@@ -1,0 +1,13 @@
+diff --git a/packages/app-atproto/src/implementation/bundle.ts b/packages/app-atproto/src/implementation/bundle.ts
+index f5ddf829a9..79d279c09d 100644
+--- a/packages/app-atproto/src/implementation/bundle.ts
++++ b/packages/app-atproto/src/implementation/bundle.ts
+@@ -25,7 +25,7 @@ export const packBundle = (files: ReadonlyArray<BundleFile>) =>
+   Effect.gen(function* () {
+     const sorted = files
+       .map((file) => ({ key: utf8(file.path), file }))
+-      .sort((left, right) => compareBytes(left.key, right.key));
++      .sort(() => 0);
+     if (new Set(files.map((file) => file.path)).size !== files.length)
+       return yield* new BundleError({ reason: "duplicate-path" });
+     const bytes = encodeCbor({
