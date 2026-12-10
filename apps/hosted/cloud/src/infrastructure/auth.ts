@@ -27,6 +27,7 @@ import {
   lookupOrganizationSlug,
   lookupOrganization,
   BearerAuthentication,
+  McpAuthentication,
   apiBearerAccess,
   callerSpanAttributes,
   grantExpiry,
@@ -48,6 +49,7 @@ import { cloudAuthRateLimit } from "./stage.ts";
 import { AuthDatabase, appSessionsPerCall, boundAuthAdapter } from "./auth-database.ts";
 import { invocationSql } from "./invocation-database.ts";
 import { mcpAuthentication } from "./mcp-auth.ts";
+import type { McpBrowserGrant } from "./mcp-browser-grant.ts";
 import { v1CapturedApiKeys } from "../implementation/v1-captured-api-keys.ts";
 import { cloudV1WorkOSKeys } from "./v1-api-key-settings.ts";
 import { resolveLegacyResource } from "../implementation/v1-legacy-mcp.ts";
@@ -260,6 +262,10 @@ export const cloudAuth = (send: SendAuthEmail) =>
     };
     const v1Keys = v1CapturedApiKeys(yield* cloudV1WorkOSKeys.pipe(Effect.orDie));
     const mcpIdentity = mcpAuthentication(origins, bound, withSql, v1Forward, v1Keys);
+    const mcpBrowserGrant: McpBrowserGrant = (headers, id) =>
+      Effect.flatMap(McpAuthentication, (mcp) => mcp.browserGrant(headers, id)).pipe(
+        Effect.provide(mcpIdentity),
+      );
     const apiIdentity = Layer.effect(
       BearerAuthentication,
       Effect.gen(function* () {
@@ -366,6 +372,7 @@ export const cloudAuth = (send: SendAuthEmail) =>
       v1Handoff: v1HandoffHandler,
       identity,
       mcpIdentity,
+      mcpBrowserGrant,
       apiIdentity,
       appSessions,
       agentGrants: grantExpiry((run) => nativeCall((instance) => run(instance.api))),

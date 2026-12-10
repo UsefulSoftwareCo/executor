@@ -106,6 +106,7 @@ import { withMemberDeparture } from "./infrastructure/cloud-member-departure.ts"
 import { withOverdueAccountEvents } from "./infrastructure/cloud-account-events-sweep.ts";
 import { appsHostDashboardView, withAppsHostDashboardView } from "./implementation/api-apps.ts";
 import { cloudAppsHostUi } from "./infrastructure/app-ui-apps-host.ts";
+import { mcpBrowserGrantRpc } from "./infrastructure/mcp-browser-grant.ts";
 import { cloudProduct } from "./infrastructure/product.ts";
 import { cloudAuthDatabase } from "./infrastructure/auth-database.ts";
 import { EventCleanup, sqlCancellation } from "./infrastructure/event-cleanup.ts";
@@ -776,6 +777,7 @@ export const apiRuntime = Effect.suspend(() =>
     const namedRequests = yield* namedOrganizationRequests;
     return {
       ...appsHostAccountsRpc(executor, memoMap),
+      ...mcpBrowserGrantRpc(auth.mcpBrowserGrant),
       fetch: handle.pipe(
         roleHosts,
         withNotFoundDocument,

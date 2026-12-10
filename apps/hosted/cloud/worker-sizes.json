@@ -30,9 +30,9 @@
     "why": "Apps V2 twin of app-pages, serving app pages for the organisations named for new-format apps"
   },
   "authoring": {
-    "bytes": 688863,
-    "staticBytes": 688863,
-    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+    "bytes": 888562,
+    "staticBytes": 888562,
+    "why": "Serves authoring reference including the new-format framework reference (executor-authoring-apps.json), measured as production deploys it"
   },
   "compiler": {
     "bytes": 1578832,

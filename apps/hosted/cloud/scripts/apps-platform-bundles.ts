@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 
 const usage =
   "usage: node apps/hosted/cloud/scripts/apps-platform-bundles.ts <base uploads directory> [checkout]\n" +
-  "In one checkout: check out the base, run `bun run --cwd apps/hosted/cloud worker-sizes` with EXECUTOR_APPS_PLATFORM unset and copy apps/hosted/cloud/.generated/worker-uploads aside; check out the commit, build the same way, then run this with that copy. The directory matters: rolldown groups chunks differently in another one.";
+  "In one checkout: check out the base, run `bun run --cwd apps/hosted/cloud worker-sizes --apps-off` and copy apps/hosted/cloud/.generated/worker-uploads aside (if the base predates `--apps-off`, unset `EXECUTOR_APPS_PLATFORM` and `EXECUTOR_APPS_PLATFORM_ORGANIZATIONS` before building and remove `*-apps.json` from that copy); check out the commit, build the same way, then run this with that copy. The directory matters: rolldown groups chunks differently in another one.";
 
 const [baseArgument, currentArgument = "."] = process.argv.slice(2);
 if (baseArgument === undefined) {

@@ -94,6 +94,7 @@ import {
 import { handledJob, jobCompleted, jobFailed } from "./contracts/job-outcome.ts";
 import { cloudEgress } from "./infrastructure/executor.ts";
 import { servedRequest } from "./infrastructure/served-request.ts";
+import { mcpBrowserGrantRpc } from "./infrastructure/mcp-browser-grant.ts";
 import { cloudProduct } from "./infrastructure/product.ts";
 import { cloudAuthDatabase } from "./infrastructure/auth-database.ts";
 import { EventCleanup, sqlCancellation } from "./infrastructure/event-cleanup.ts";
@@ -755,6 +756,7 @@ export const apiRuntime = Effect.suspend(() =>
     );
     const namedRequests = yield* namedOrganizationRequests;
     return {
+      ...mcpBrowserGrantRpc(auth.mcpBrowserGrant),
       fetch: handle.pipe(
         roleHosts,
         withNotFoundDocument,

@@ -2,7 +2,7 @@ import * as Alchemy from "alchemy";
 import * as Cloudflare from "alchemy/Cloudflare";
 import * as Command from "alchemy/Command";
 import { Effect, Layer } from "effect";
-import { withTwins } from "../../alchemy.run.ts";
+import { cloudWorkers, deployableWorkers } from "../../alchemy.run.ts";
 import { ApiApps } from "../api-apps.ts";
 import { AppPagesApps } from "../app-pages-apps.ts";
 import AppPages from "../app-ui.ts";
@@ -54,5 +54,20 @@ export const deployableStack = Alchemy.Stack(
       yield* McpServerApps;
       if (appBase !== undefined) yield* AppPagesApps;
     }
-  }).pipe(Effect.provide(withTwins)),
+  }).pipe(
+    Effect.provide(
+      Layer.unwrap(
+        Effect.all([
+          appsPlatformEnabled.pipe(Effect.orDie),
+          namedOrganizationsRequested.pipe(Effect.orDie),
+        ]).pipe(
+          Effect.map(([appsOn, named]) =>
+            appsOn && named.kind === "named"
+              ? deployableWorkers
+              : (cloudWorkers as unknown as typeof deployableWorkers),
+          ),
+        ),
+      ),
+    ),
+  ),
 );
