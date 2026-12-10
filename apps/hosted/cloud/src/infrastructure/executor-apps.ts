@@ -41,13 +41,7 @@ import { InvocationDatabase } from "./invocation-database.ts";
 import { backgroundWait, CurrentRequest, ownTelemetryScope } from "./served-request.ts";
 import { TelemetryDrainScope, TelemetryWaitReport } from "@executor-js/telemetry";
 import { cloudEncryptionKey } from "./secrets.ts";
-import {
-  cloudOrigin,
-  cloudOwnerRevocationBudget,
-  cloudResourceOrigins,
-  productionStage,
-  stageName,
-} from "./stage.ts";
+import { cloudOrigin, cloudResourceOrigins, productionStage, stageName } from "./stage.ts";
 import { cloudEmulators } from "./emulators.ts";
 import { missingFirstPartyGitHubClient } from "./first-party-oauth-settings.ts";
 import { cloudAccountSignIns } from "../implementation/oauth-proxy-settings.ts";
@@ -108,9 +102,6 @@ export const cloudExecutor = Effect.fn(function* (
   const clientMetadata = yield* cloudClientMetadata.pipe(Effect.orDie);
   const firstPartyClients = yield* cloudFirstPartyOAuthClients.pipe(Effect.orDie);
   const { toolListings } = yield* declarationConfig.pipe(Effect.orDie);
-  const ownerRevocationBudget = yield* cloudOwnerRevocationBudget(
-    (yield* Cloudflare.WorkerEnvironment).REMOVAL_REVOCATION_BUDGET_SWITCH === true,
-  ).pipe(Effect.orDie);
   const makeRuntime = yield* cloudRuntime(origin, databases);
   const workflows = yield* cloudWorkflows;
   const blobs = yield* cloudBlobs;
@@ -247,7 +238,6 @@ export const cloudExecutor = Effect.fn(function* (
           toolListings,
         },
         background,
-        ...(ownerRevocationBudget === undefined ? {} : { ownerRevocationBudget }),
         events: {
           sender: httpEventSender(egress),
           authorize: hostedEventAuthority(

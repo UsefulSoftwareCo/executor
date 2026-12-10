@@ -29,10 +29,6 @@ import {
   OrganizationRemovalRecoveryLive,
 } from "./infrastructure/organization-removal-recovery.ts";
 import {
-  localRemovalStalls,
-  removalStallBindings,
-} from "./infrastructure/organization-removal-stalls.ts";
-import {
   HostedExecutor,
   lazyHostedApiDocument,
   pruneToolCallLog,
@@ -143,7 +139,6 @@ import {
   customDomain,
   productionApiWorkerName,
   productionStage,
-  removalRevocationBudgetBindings,
   stageName,
 } from "./infrastructure/stage.ts";
 import { roleHostRoutes } from "./infrastructure/role-hosts.ts";
@@ -230,10 +225,7 @@ export const apiRuntime = Effect.suspend(() =>
       Effect.provide(Layer.mergeAll(executor, auth.identity, billing)),
     );
     const removals = Layer.merge(
-      Layer.succeed(
-        OrganizationRemovalStart,
-        startOrganizationRemoval(yield* localRemovalStalls(removal, executor)),
-      ),
+      Layer.succeed(OrganizationRemovalStart, startOrganizationRemoval(removal)),
       yield* cloudOrganizationRemovalRecovery,
     );
     const schedules = yield* cloudSchedules;
@@ -834,11 +826,9 @@ export default Api.make(
         [selfBinding]: Cloudflare.Workers.Self,
         ...sentry.env,
         ...(yield* billingBindings),
-        ...(yield* removalStallBindings),
         ...(yield* coloBindings),
         ...(yield* doLocationHintBinding),
         ...(yield* authRateLimitSwitchBindings),
-        ...(yield* removalRevocationBudgetBindings),
         ...(origin === undefined ? {} : yield* clientMetadataBinding.pipe(Effect.orDie)),
         ...(origin === undefined ? {} : yield* appCatalogBinding),
       },

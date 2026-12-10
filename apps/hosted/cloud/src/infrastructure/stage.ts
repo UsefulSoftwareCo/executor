@@ -271,18 +271,6 @@ export const authRateLimitSwitchBindings = Effect.gen(function* () {
   return { AUTH_RATE_LIMIT_SWITCH: (yield* AlchemyContext).dev };
 });
 
-export const removalRevocationBudgetBindings = Effect.gen(function* () {
-  return { REMOVAL_REVOCATION_BUDGET_SWITCH: (yield* AlchemyContext).dev };
-});
-
-export const cloudOwnerRevocationBudget = (localRuntime: boolean) =>
-  Effect.gen(function* () {
-    const configured = yield* Config.Number("TEST_STAGE_REMOVAL_REVOCATION_BUDGET_MS").pipe(
-      Config.option,
-    );
-    return localRuntime ? Option.getOrUndefined(configured) : undefined;
-  });
-
 export const cloudAuthRateLimit = (localRuntime: boolean) =>
   Effect.gen(function* () {
     const configured = yield* Config.Boolean("TEST_STAGE_AUTH_RATE_LIMIT").pipe(Config.option);
