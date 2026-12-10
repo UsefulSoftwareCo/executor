@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a probe that could not tell counted as the platform's refusal, an unlink hook that failed after already removing what the app registered at its provider would be run again and repeat that work."
+}

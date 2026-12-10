@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the copy being let go handed its outbox to the event store, its let-go would wait on the store past its drain time, and a slow store would hold every request of a copy that has almost run out."
+}

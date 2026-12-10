@@ -1,0 +1,13 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -2234,8 +2234,7 @@
+       return "reached";
+     }
+     if (
+-      answer === "silent" ||
+-      (answer.threw !== undefined && !SUBREQUEST_REFUSAL.test(answer.threw))
++      (answer !== "silent" && answer.threw !== undefined && !SUBREQUEST_REFUSAL.test(answer.threw))
+     ) {
+       this.#probeRow(
+         "outbound probe",

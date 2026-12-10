@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import { defaultPublicRateLimits } from "@executor-js/apps-host/contracts/limits";
 import { publicRateLimitPeriodSeconds } from "./cloud-public-rate-limit.ts";
 import {
+  copySubrequests,
   defaultCallLimits,
   defaultFileLimits,
   cloudHostLimits,
@@ -281,6 +282,7 @@ export const AppsHost = atRuntime(
           IDLE_GAP_MS: cloudHostLimits.idleGapMs,
           IDLE_HOLD_MS: cloudHostLimits.idleHoldMs,
           APP_CPU_MS: defaultCallLimits.cpuMs,
+          APP_COPY_SUBREQUESTS: copySubrequests.limits,
           APP_FILE_WRITE_BYTES: defaultFileLimits.writeBytes,
           APP_FILE_APP_BYTES: defaultFileLimits.appBytes,
           ...(yield* Effect.orDie(deployPauseForTest)),

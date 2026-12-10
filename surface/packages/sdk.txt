@@ -5516,7 +5516,7 @@
 @executor-js/sdk  PlatformStop  value{1}.action: String
 @executor-js/sdk  PlatformStop  value{1}.message: String
 @executor-js/sdk  PlatformStop  value{1}.retryable: Boolean
-@executor-js/sdk  PlatformStop  value{1}.tag: Literals<readonly ["CpuLimitExceeded", "AppHostRestarted", "FirstResponseTimeout", "StoppedByPlatform", "NotStarted", "BegunElsewhere"]>
+@executor-js/sdk  PlatformStop  value{1}.tag: Literals<readonly ["CpuLimitExceeded", "AppHostRestarted", "FirstResponseTimeout", "StoppedByPlatform", "NotStarted", "BegunElsewhere", "SubrequestBudget"]>
 @executor-js/sdk  PrefetchHost  const, interface
 @executor-js/sdk  PrefetchHost  value: typeof PrefetchHost
 @executor-js/sdk  PrefetchHost.invocation: (selection: {1}) => {2}

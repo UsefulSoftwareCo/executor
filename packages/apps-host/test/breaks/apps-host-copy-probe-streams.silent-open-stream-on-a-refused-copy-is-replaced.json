@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the alarm looked at a copy only when a wake or an event was due, a call held open on a copy the platform refuses, swallowing its refused requests, would keep the copy unable to reach anything for as long as the call stays open."
+}

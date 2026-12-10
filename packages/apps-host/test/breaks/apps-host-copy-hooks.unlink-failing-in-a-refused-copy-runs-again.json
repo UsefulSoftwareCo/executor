@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host reported an unlink hook's failure without first checking whether its copy could still send, a hook that failed only because the platform refused its copy's requests would end the unlink as a terminal failure, skipping the app's cleanup."
+}

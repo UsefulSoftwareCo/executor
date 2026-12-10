@@ -82,6 +82,7 @@ export {
 } from "./node/forward.ts";
 export { appsHostUiIcon, appsHostUiPages, type UiPages } from "./node/page-view.ts";
 export {
+  copySubrequests,
   defaultCallLimits,
   defaultDeployLimits,
   defaultFileLimits,
@@ -90,6 +91,7 @@ export {
   defaultPublicRateLimits,
   loadedCodeLimitBytes,
   type CallLimits,
+  type CopySubrequestLimits,
   type DeployLimits,
   type FileLimits,
   type HostLimits,

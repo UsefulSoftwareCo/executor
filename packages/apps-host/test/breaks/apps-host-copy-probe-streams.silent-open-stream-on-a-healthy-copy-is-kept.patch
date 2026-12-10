@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -2284,7 +2284,7 @@
+   }
+ 
+   #silenceMs(limits: CopySubrequestLimits) {
+-    return limits.probeEveryMs * 2 ** this.#silentProbes;
++    return limits.probeEveryMs;
+   }
+ 
+   #silenceCheckAt(): number | null {

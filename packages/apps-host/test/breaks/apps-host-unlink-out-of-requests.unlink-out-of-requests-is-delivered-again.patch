@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/account-events.ts b/packages/apps-host/src/node/account-events.ts
+--- a/packages/apps-host/src/node/account-events.ts
++++ b/packages/apps-host/src/node/account-events.ts
+@@ -427,7 +427,7 @@
+   const waits = `{${(options.retryAfterMs ?? retryAfterMs).join(",")}}`;
+ 
+   const budgetRetry = (outcome: AccountEventResult, wait: Statement.Fragment) => {
+-    const budget = !outcome.ok && outcome.error.reason === subrequestBudgetReason;
++    const budget = !outcome.ok && outcome.error.reason === "never";
+     const retried = sql`(kind = 'unlinking' and ${budget}::boolean and ${wait} is not null
+       and now() + (${wait} + ${unlinkBoundMs}) * interval '1 millisecond'
+         < created_at + ${`${unreachedUnlinkMs} milliseconds`}::interval)`;

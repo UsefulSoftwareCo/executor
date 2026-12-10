@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If every failed hook were reported as out of requests, an unlink that had already done its cleanup at the provider and then failed for its own reason would run again and repeat that cleanup."
+}

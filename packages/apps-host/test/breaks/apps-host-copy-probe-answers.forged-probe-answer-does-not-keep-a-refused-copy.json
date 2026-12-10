@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the copy's own answer to the probe counted as the challenge arriving, app code that answered without sending would keep a copy the platform refuses in place, so every fetch and tool of the app would keep failing."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the answer the cut body never finished counted as lost ahead of the budget stop the body carried, the gateway would send a read-only call that already ran in the app again, so it would run twice."
+}

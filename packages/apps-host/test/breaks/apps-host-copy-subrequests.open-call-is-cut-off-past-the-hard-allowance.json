@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a copy past its hard allowance were let go only at a moment with no call open and nothing in flight, a copy kept busy by a long call and its stored work would keep spending until the platform refuses every request it makes."
+}

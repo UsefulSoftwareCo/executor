@@ -1,0 +1,14 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -2321,9 +2321,7 @@
+     if (this.#mustGoBy?.copy !== copy) {
+       this.#mustGoBy = { copy, at: Date.now() + DRAIN_MS };
+       this.ctx.waitUntil(
+-        new Promise<void>((resolve) => setTimeout(resolve, DRAIN_MS)).then(() =>
+-          this.#letGoAtDeadline(copy),
+-        ),
++        new Promise<void>((resolve) => setTimeout(resolve, DRAIN_MS)),
+       );
+     }
+     this.#retireInBackground();

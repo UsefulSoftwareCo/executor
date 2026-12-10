@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -3902,7 +3902,7 @@
+       }
+       if (call.cutOff || error instanceof StartStopped) {
+         const stop =
+-          call.cutOff && call.stoppedFor === "AfterSubrequests"
++          false
+             ? platformStops.subrequestBudget()
+             : platformStops.appStopped(
+                 error instanceof StartStopped

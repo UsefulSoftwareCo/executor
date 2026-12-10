@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a later wake simply replaced the app's wake, a far wake a replaced copy sent that arrived after its replacement told its own would postpone the replacement's work by hours, or forever when it clears the wake."
+}

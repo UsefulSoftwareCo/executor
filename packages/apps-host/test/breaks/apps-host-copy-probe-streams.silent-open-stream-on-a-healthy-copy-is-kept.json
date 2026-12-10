@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a silent copy were probed every interval however often it was found sending, a quiet stream held open for hours would spend thousands of the copy's outbound requests on probes."
+}

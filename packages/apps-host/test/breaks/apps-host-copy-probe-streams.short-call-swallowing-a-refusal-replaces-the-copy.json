@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If calls did not count toward a copy's silence, a refused copy whose calls are short and swallow the refused requests, with no stored work in flight, would never be probed, and the app would keep answering without being able to reach anything until a redeploy."
+}

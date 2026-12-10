@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -4128,7 +4128,6 @@
+     this.#silenceArmed = undefined;
+     if (this.#callsOpen() > 0 && this.#hold === undefined) {
+       if (!this.#wakeOrEventsDue()) {
+-        if (this.#loaded !== undefined) this.#probeIfSilent(false, this.#copy);
+         await this.#armForWakeOrEventsOnly();
+         return;
+       }

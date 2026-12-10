@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -2143,7 +2143,7 @@
+     this.#calledSinceSession = false;
+     if (this.#challenge === undefined) this.#silentProbes = 0;
+     const spent = this.#copySubrequests;
+-    if (spent >= limits.letGoAt) this.#mustGo(this.#copy);
++    if (spent >= Number.POSITIVE_INFINITY) this.#mustGo(this.#copy);
+     else if (spent === limits.letGoQuietAt) this.#recheckSoon();
+   }
+ 

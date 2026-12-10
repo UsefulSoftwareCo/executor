@@ -1806,6 +1806,7 @@ export const PlatformStop = Schema.Struct({
     "StoppedByPlatform",
     "NotStarted",
     "BegunElsewhere",
+    "SubrequestBudget",
   ]),
   message: Schema.String,
   action: Schema.String,
@@ -1820,6 +1821,7 @@ const platformStopTitles: Record<PlatformStop["tag"], string> = {
   StoppedByPlatform: "The platform stopped the app's code before the call ended",
   NotStarted: "The app host was reset before the call reached the app",
   BegunElsewhere: "The call had already begun when it was sent again",
+  SubrequestBudget: "The app's copy was replaced before it ran out of outbound requests",
 };
 
 const temporaryStatus = (status: number) =>

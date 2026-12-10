@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/node/control-plane.ts b/packages/apps-host/src/node/control-plane.ts
+--- a/packages/apps-host/src/node/control-plane.ts
++++ b/packages/apps-host/src/node/control-plane.ts
+@@ -794,8 +794,6 @@
+         work.pipe(
+           Effect.mapError((error) => {
+             const { lost, stop } = watching.seen;
+-            if (stop instanceof PlatformStopped && stop.stop.tag === "SubrequestBudget")
+-              return stop;
+             return lost ?? stop ?? error;
+           }),
+           Effect.ensuring(

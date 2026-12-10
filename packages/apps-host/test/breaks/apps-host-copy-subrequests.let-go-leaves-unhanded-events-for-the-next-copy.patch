@@ -1,0 +1,15 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -2382,7 +2382,10 @@
+           : await within(left(), "settle()", this.#settleKeeping(target, active.build)).catch(
+               () => undefined,
+             );
+-      if (settled !== undefined) this.#takeAnswer(settled, active.build, copy);
++      if (settled !== undefined) {
++        this.#takeAnswer(settled, active.build, copy);
++        await this.#forwardEvents(target, settled.events, active.build);
++      }
+       if (!same()) return;
+       const open = Math.max(this.#callsOpen(), settled?.status.openCalls ?? 0);
+       const inFlight = settled === undefined || settled.status.inFlight;

@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -3192,7 +3192,7 @@
+             ? "refused"
+             : "inconclusive"
+           : await probing;
+-    const retried = verdict === "refused";
++    const retried = verdict !== undefined && verdict !== "reached";
+     const result: AccountEventResult = cutOff
+       ? failure(
+           SUBREQUEST_BUDGET,

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a call cut off by a let-go were reported as AppStopped, whose contract is not retryable, the caller would be told the call ended for good rather than that the app's copy was replaced and the call may be sent again once it is safe to repeat."
+}

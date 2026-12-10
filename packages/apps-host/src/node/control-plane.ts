@@ -792,7 +792,12 @@ export const makeControlPlane = (options: {
       (watching: Watched, running: AppsHost, app: string) =>
       <A, E, R>(work: Effect.Effect<A, E, R>) =>
         work.pipe(
-          Effect.mapError((error) => watching.seen.lost ?? watching.seen.stop ?? error),
+          Effect.mapError((error) => {
+            const { lost, stop } = watching.seen;
+            if (stop instanceof PlatformStopped && stop.stop.tag === "SubrequestBudget")
+              return stop;
+            return lost ?? stop ?? error;
+          }),
           Effect.ensuring(
             Effect.suspend(() =>
               watching.closingAnswers.length === 0

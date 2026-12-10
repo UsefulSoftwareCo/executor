@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -4144,7 +4144,6 @@
+     const pause = this.env.SET_WAKE_PAUSE_FOR_TEST;
+     if (pause != null && at !== null && at - Date.now() > pause.beyondMs)
+       await new Promise<void>((resolve) => setTimeout(resolve, pause.pauseMs));
+-    if (replaced()) return;
+     if (at !== null && at <= Date.now()) {
+       if (this.#loaded !== undefined) this.#recheckSoon();
+       return;
