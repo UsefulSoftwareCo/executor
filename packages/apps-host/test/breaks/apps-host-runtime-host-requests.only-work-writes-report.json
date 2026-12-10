@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Counting every statement that names a cluster_ table as background work counts sharding's own runner and lock rewrites, which change neither the app's status nor its next wake, and makes each one schedule a report to the host."
+}
