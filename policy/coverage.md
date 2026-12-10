@@ -37,11 +37,11 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `ipc`            | 10          | 0    | 0            | 0         | 10      |
 | `mcp`            | 6           | 2    | 4            | 0         | 0       |
 | `web cloud`      | 36          | 0    | 33           | 0         | 3       |
-| `web docs`       | 105         | 0    | 0            | 0         | 105     |
+| `web docs`       | 106         | 0    | 0            | 0         | 106     |
 | `web local`      | 19          | 0    | 18           | 0         | 1       |
 | `web marketing`  | 17          | 0    | 0            | 0         | 17      |
 | `web self-host`  | 32          | 0    | 29           | 0         | 3       |
-| all              | 990         | 378  | 298          | 9         | 305     |
+| all              | 991         | 378  | 298          | 9         | 306     |
 
 ## Invariants
 
@@ -1664,6 +1664,7 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `web docs /docs/concepts/apps-and-versions`: neither
 - `web docs /docs/concepts/organizations-and-access`: neither
 - `web docs /docs/concepts/providers-and-accounts`: neither
+- `web docs /docs/concepts/publishing-on-atproto`: neither
 - `web docs /docs/concepts/tools-and-approvals`: neither
 - `web docs /docs/connect-an-account`: neither
 - `web docs /docs/desktop`: neither

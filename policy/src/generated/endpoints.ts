@@ -846,6 +846,7 @@ export const endpointIds = [
   "web docs /docs/concepts/apps-and-versions",
   "web docs /docs/concepts/organizations-and-access",
   "web docs /docs/concepts/providers-and-accounts",
+  "web docs /docs/concepts/publishing-on-atproto",
   "web docs /docs/concepts/tools-and-approvals",
   "web docs /docs/connect-an-account",
   "web docs /docs/desktop",

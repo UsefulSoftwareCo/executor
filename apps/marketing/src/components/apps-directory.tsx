@@ -477,7 +477,13 @@ function DirectoryFrame({
           Explore
         </h1>
         <p className="mt-2 max-w-xl text-[15px] leading-6 text-ink-2">
-          Discover open-source apps built for Executor and make your own copy.
+          Open-source apps for Executor, signed by their publishers and yours to copy.{" "}
+          <a
+            href="/docs/concepts/publishing-on-atproto"
+            className="whitespace-nowrap text-ink underline decoration-rule underline-offset-4 hover:decoration-ink"
+          >
+            How it works
+          </a>
         </p>
         <div className="mt-6 max-w-md">
           <SearchField

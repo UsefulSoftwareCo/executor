@@ -857,6 +857,7 @@ web docs /docs/cloud/sso  not a feature, content: Documentation pages.
 web docs /docs/concepts/apps-and-versions  not a feature, content: Documentation pages.
 web docs /docs/concepts/organizations-and-access  not a feature, content: Documentation pages.
 web docs /docs/concepts/providers-and-accounts  not a feature, content: Documentation pages.
+web docs /docs/concepts/publishing-on-atproto  not a feature, content: Documentation pages.
 web docs /docs/concepts/tools-and-approvals  not a feature, content: Documentation pages.
 web docs /docs/connect-an-account  not a feature, content: Documentation pages.
 web docs /docs/desktop  not a feature, content: Documentation pages.

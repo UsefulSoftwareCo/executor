@@ -409,6 +409,7 @@ export const unclaimedEntrypoints: ReadonlyArray<Unclaimed> = [
     "/docs/concepts/apps-and-versions",
     "/docs/concepts/organizations-and-access",
     "/docs/concepts/providers-and-accounts",
+    "/docs/concepts/publishing-on-atproto",
     "/docs/concepts/tools-and-approvals",
     "/docs/connect-an-account",
     "/docs/desktop",
