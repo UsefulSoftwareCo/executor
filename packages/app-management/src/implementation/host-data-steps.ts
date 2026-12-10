@@ -1,15 +1,6 @@
 import { Clock, Config, Effect } from "effect";
 import type { DataStepJournal } from "../contracts/data-steps.ts";
 import { runDataSteps } from "./data-steps.ts";
-import { frameworkPinCatchUpRelease, frameworkPinRelease } from "../contracts/framework-pin.ts";
-import { frameworkPinStep, type FrameworkPinHost } from "./framework-pin.ts";
-import {
-  idleAgentGrantsStep,
-  idleAgentGrantsStepName,
-  type AgentGrantHost,
-} from "./idle-agent-grants.ts";
-import { executorAppRedeployStep, type ExecutorAppRedeployHost } from "./executor-app-redeploy.ts";
-import { executorAppRedeployStepName } from "../contracts/executor-app-redeploy.ts";
 import {
   storedOAuthClientsStep,
   storedOAuthClientsStepName,
@@ -29,18 +20,7 @@ import {
   type ProfileAppCopiesHost,
 } from "./profile-app-copies.ts";
 import {
-  unremovableWebhooksStep,
-  unremovableWebhooksStepName,
-  type UnremovableWebhooksHostServices,
-} from "./unremovable-webhooks.ts";
-import { agentGrantModesStep, agentGrantModesStepName } from "./agent-grant-modes.ts";
-import {
-  catalogCopyRebuildScope,
-  catalogCopyRebuildStep,
-  type CatalogCopyRebuildHost,
-} from "./catalog-copy-rebuild.ts";
-import { catalogCopyRebuildStepName } from "../contracts/catalog-copy-rebuild.ts";
-import {
+  appsHostContractRebuildScope,
   appsHostContractRebuildStep,
   type AppsHostContractRebuildHost,
 } from "./apps-host-contract-rebuild.ts";
@@ -52,18 +32,13 @@ import {
 import type { SqlClient } from "effect/sql";
 import type { DataStep } from "../contracts/data-steps.ts";
 
-export type DataStepHost = FrameworkPinHost &
-  AgentGrantHost &
-  ExecutorAppRedeployHost &
-  StoredOAuthClientsHost &
+export type DataStepHost = StoredOAuthClientsHost &
   LocalOwnersHost &
   OAuthClientsByIssuerHost &
   ProfileAppCopiesHost &
-  UnremovableWebhooksHostServices &
-  CatalogCopyRebuildHost &
   AppsHostContractRebuildHost;
 
-type ListingHost = Pick<DataStepHost, "catalogCopyRebuild" | "appsHostContractRebuild">;
+type ListingHost = Pick<DataStepHost, "appsHostContractRebuild">;
 
 type ListedStep =
   | {
@@ -80,28 +55,11 @@ type ListedStep =
     };
 
 const listedSteps: ReadonlyArray<ListedStep> = [
-  {
-    name: "1_app_framework_pin",
-    step: (host, name) => frameworkPinStep(host, name, frameworkPinRelease),
-  },
-  {
-    name: "2_app_framework_pin_catch_up",
-    step: (host, name) => frameworkPinStep(host, name, frameworkPinCatchUpRelease),
-  },
-  { name: idleAgentGrantsStepName, step: idleAgentGrantsStep },
-  { name: executorAppRedeployStepName, step: executorAppRedeployStep },
   { name: storedOAuthClientsStepName, step: storedOAuthClientsStep },
   { name: localOwnersStepName, local: (host, owners) => localOwnersStep(host.executor, owners) },
   { name: oauthClientsByIssuerStepName, step: oauthClientsByIssuerStep },
   { name: savedOAuthClientsByIssuerStepName, step: savedOAuthClientsByIssuerStep },
   { name: profileAppCopiesStepName, step: profileAppCopiesStep },
-  { name: unremovableWebhooksStepName, step: unremovableWebhooksStep },
-  { name: agentGrantModesStepName, step: agentGrantModesStep },
-  {
-    name: catalogCopyRebuildStepName,
-    step: catalogCopyRebuildStep,
-    listed: (host) => host.catalogCopyRebuild !== undefined,
-  },
   {
     name: appsHostContractRebuildStepName,
     step: appsHostContractRebuildStep,
@@ -131,26 +89,12 @@ export const hostDataStepNames = (host: ListingHost & Pick<DataStepHost, "localO
         : [],
   );
 
-export const startupCatalogCopyRebuild = Effect.gen(function* () {
-  const listed = yield* Config.Literals(["off", "on"], "EXECUTOR_CATALOG_COPY_REBUILD").pipe(
-    Config.withDefault("off" as const),
-  );
-  if (listed === "off") return undefined;
-  const scope = yield* Config.String("EXECUTOR_CATALOG_COPY_REBUILD_SCOPE").pipe(
-    Config.withDefault("all"),
-  );
-  return {
-    scope: yield* catalogCopyRebuildScope(scope),
-    passes: 3,
-  };
-});
-
 export const startupAppsHostContractRebuild = (
   plane: AppsHostContractPlane | undefined,
 ): Effect.Effect<AppsHostContractRebuildSettings | undefined> =>
   plane === undefined
     ? Effect.succeed(undefined)
-    : catalogCopyRebuildScope("all").pipe(
+    : appsHostContractRebuildScope("all").pipe(
         Effect.orDie,
         Effect.map((scope) => ({ plane, scope, passes: 3 })),
       );

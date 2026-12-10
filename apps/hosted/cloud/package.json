@@ -53,7 +53,6 @@
     "better-auth": "1.7.20",
     "effect": "4.1.4",
     "fumadb-effect": "workspace:*",
-    "js-yaml": "5.4.3",
     "kysely": "0.29.6",
     "pg": "8.16.3",
     "postal-mime": "4.0.2"

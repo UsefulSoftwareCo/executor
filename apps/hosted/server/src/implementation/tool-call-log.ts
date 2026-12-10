@@ -382,7 +382,7 @@ const insertCalls = (calls: ReadonlyArray<QueuedToolCall>) =>
         join input r on r.id = inserted.id
         join executor_accounts a on a.id in (select jsonb_array_elements_text(r.accounts))
         join hosted_account_access h on h.account_id = a.id
-          and h.organization_id = inserted.organization_id and h.kind = 'personal'
+          and h.organization_id = inserted.organization_id
       )
       select id from inserted`;
     const written = new Set(

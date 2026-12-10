@@ -9,8 +9,10 @@ import {
 import {
   appsHostContractRebuildChanged,
   appsHostContractRebuildTarget,
+  AppsHostContractRebuildScopeInvalid,
   type AppsHostContractDeployment,
   type AppsHostContractRebuildOutcome,
+  type AppsHostContractRebuildScope,
   type AppsHostContractRebuildSettings,
 } from "../contracts/apps-host-contract-rebuild.ts";
 
@@ -18,6 +20,40 @@ export interface AppsHostContractRebuildHost {
   readonly executor: { readonly apps: Pick<Executor["apps"], "activate"> };
   readonly appsHostContractRebuild?: AppsHostContractRebuildSettings;
 }
+
+export const appsHostContractRebuildScope = (text: string) =>
+  Effect.gen(function* () {
+    const tokens = [...new Set(text.split(/[\s,]+/u).filter((token) => token !== ""))].toSorted();
+    const owners = new Set<string>();
+    const apps = new Set<string>();
+    let all = false;
+    let max: number | undefined;
+    for (const token of tokens) {
+      const [kind, value = "", ...rest] = token.split(":");
+      if (token === "all") all = true;
+      else if (kind === "organization" && value !== "" && rest.length === 0) owners.add(token);
+      else if (kind === "app" && value !== "" && rest.length === 0) apps.add(value);
+      else if (kind === "max" && /^\d+$/u.test(value) && rest.length === 0 && max === undefined)
+        max = Number(value);
+      else return yield* new AppsHostContractRebuildScopeInvalid({ token });
+    }
+    if (max !== undefined && !all && owners.size === 0 && apps.size === 0)
+      return yield* new AppsHostContractRebuildScopeInvalid({ token: `max:${max}` });
+    const digest = yield* Effect.promise(() =>
+      crypto.subtle.digest("SHA-256", new TextEncoder().encode(tokens.join(" "))),
+    );
+    const hex = Array.from(new Uint8Array(digest).slice(0, 8), (byte) =>
+      byte.toString(16).padStart(2, "0"),
+    ).join("");
+    const scope: AppsHostContractRebuildScope = {
+      run: `apply:scope-${hex}`,
+      all,
+      owners,
+      apps,
+      max,
+    };
+    return scope;
+  });
 
 const Described = Schema.Struct({ contractVersion: Schema.Number });
 const decodeDescribed = Schema.decodeUnknownOption(Described);

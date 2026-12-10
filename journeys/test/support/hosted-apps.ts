@@ -153,14 +153,6 @@ export const agentRuns = (person: HostedPerson, code: string) =>
     }),
   ).pipe(Effect.orDie);
 
-export const removeEveryApp = (person: HostedPerson) =>
-  Effect.gen(function* () {
-    const { api, organization } = yield* signedIn(person);
-    const apps = yield* api.appManagement.list({ params: { organization } });
-    for (const app of apps) yield* api.apps.remove({ params: { organization, app: app.id } });
-    return apps.length;
-  }).pipe(Effect.orDie);
-
 export const appNames = (person: HostedPerson) =>
   Effect.gen(function* () {
     const { api, organization } = yield* signedIn(person);

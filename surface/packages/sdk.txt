@@ -2593,7 +2593,6 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[RepositoryHost]: RepositoryHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[SavedOAuthClientsHost]: SavedOAuthClients
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[StorageHost]: StorageHost
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[UnremovableWebhooksHost]: UnremovableWebhooks
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[WebhookSourceHost]: WebhookSourceDispatcher
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[WorkflowHost]: WorkflowHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps: Omit<{1}, "deployment" | "deployments" | "get"> & {2}
@@ -7899,16 +7898,6 @@
 @executor-js/sdk  UnlinkWebhookSource  value: Struct<{1}>
 @executor-js/sdk  UnlinkWebhookSource  value{1}.account: brand<String, "acc">
 @executor-js/sdk  UnlinkWebhookSource  value{1}.app: brand<String, "app">
-@executor-js/sdk  UnremovableWebhookOutcome  const, type
-@executor-js/sdk  UnremovableWebhookOutcome  type: (typeof UnremovableWebhookOutcome)["Type"]
-@executor-js/sdk  UnremovableWebhookOutcome  value: Literals<readonly ["disabled", "would_disable", "registering", "unchanged", "busy", "conflict", "absent"]>
-@executor-js/sdk  UnremovableWebhooks  interface
-@executor-js/sdk  UnremovableWebhooks.disable: (subscription: string & Brand<"whk">, apply: boolean) => Effect<"absent" | "busy" | "conflict" | "disabled" | "registering" | "unchanged" | "would_disable", StorageError, never>
-@executor-js/sdk  UnremovableWebhooks.list: Effect<ReadonlyArray<{1}>, StorageError, never>
-@executor-js/sdk  UnremovableWebhooks.list{1}.id: string & Brand<"whk">
-@executor-js/sdk  UnremovableWebhooks.list{1}.owner: string & Brand<"OwnerId">
-@executor-js/sdk  UnremovableWebhooksHost  const
-@executor-js/sdk  UnremovableWebhooksHost  value: typeof UnremovableWebhooksHost
 @executor-js/sdk  UpdateFields  declared in packages/fumadb-effect/src/contracts/schema/table.ts, not exported
 @executor-js/sdk  UpdateFields  type: UpdateFields<Columns>
 @executor-js/sdk  UpdateFields type parameters: <Columns extends Record<string, AnyColumn>>
@@ -8535,8 +8524,6 @@
 @executor-js/sdk  createExecutor  signature: (options: ExecutorOptions) => Promise<Executor>
 @executor-js/sdk  createRemoteExecutor  const
 @executor-js/sdk  createRemoteExecutor  signature: (options: RemoteExecutorOptions) => Promise<Executor>
-@executor-js/sdk  credentialsRejected  const
-@executor-js/sdk  credentialsRejected  signature: (health: AccountHealth, app: string & Brand<"app">) => boolean
 @executor-js/sdk  declarationFreshness  const
 @executor-js/sdk  declarationFreshness  value.freshMillis: 10000
 @executor-js/sdk  declarationFreshness  value.maxStaleMillis: number
@@ -8778,8 +8765,6 @@
 @executor-js/sdk  mayHaveWritten  signature: <A extends {1}, I>(schema: Codec<A, I, never, never>, failure: A) => A
 @executor-js/sdk  mayHaveWrittenFailure  const
 @executor-js/sdk  mayHaveWrittenFailure  signature: (error: unknown) => ErrorPresentation | undefined
-@executor-js/sdk  mayHaveWrittenPresentation  const
-@executor-js/sdk  mayHaveWrittenPresentation  signature: (presented: ErrorPresentation) => ErrorPresentation
 @executor-js/sdk  mayHaveWritten{1}.mayHaveWritten?: true | undefined
 @executor-js/sdk  mcpFailurePresentation  const
 @executor-js/sdk  mcpFailurePresentation  signature: (__0: McpFailure) => {1}

@@ -5,24 +5,12 @@ import { TestStageSlug } from "../contracts/test-stage-lifetime.ts";
 
 const e2eSlug = /^e2e-[a-z0-9]{1,13}$/u;
 
-export const stageBranchFor = (
-  slug: string,
-): { readonly branch: string } | { readonly refused: string } =>
-  e2eSlug.test(slug)
-    ? { branch: `test-${slug}` }
-    : { refused: `"${slug}" is not a deployed E2E run's slug (e2e- and 1-13 letters or digits)` };
-
 const stageBranchToRead = (
   slug: string,
 ): { readonly branch: string; readonly mayDelete: boolean } | { readonly refused: string } =>
   Schema.is(TestStageSlug)(slug)
     ? { branch: `test-${slug}`, mayDelete: e2eSlug.test(slug) }
     : { refused: `"${slug}" is not a test stage's slug` };
-
-export const isStageBranch = (name: string, slug: string) => {
-  const derived = stageBranchFor(slug);
-  return "branch" in derived && derived.branch === name;
-};
 
 export type BranchOutcome =
   | { readonly _tag: "Refused"; readonly reason: string }

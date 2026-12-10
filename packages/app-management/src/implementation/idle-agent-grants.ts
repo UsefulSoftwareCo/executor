@@ -1,6 +1,4 @@
-import { Effect, Schema } from "effect";
-import { SqlClient } from "effect/sql";
-import type { DataStep, DataStepJournal, DataStepMode } from "../contracts/data-steps.ts";
+import { Effect } from "effect";
 
 export interface AgentGrantExpiry<E = unknown> {
   readonly batch: number;
@@ -11,19 +9,11 @@ export interface AgentGrantExpiry<E = unknown> {
     ids: ReadonlyArray<string>,
     apply: boolean,
   ) => Effect.Effect<ReadonlyArray<{ readonly id: string; readonly outcome: string }>, E>;
-  readonly storeModes: (
-    ids: ReadonlyArray<string>,
-    apply: boolean,
-  ) => Effect.Effect<ReadonlyArray<{ readonly id: string; readonly outcome: string }>, E>;
-}
-
-export interface AgentGrantHost {
-  readonly agentGrants: AgentGrantExpiry;
 }
 
 type GrantPage = ReadonlyArray<{ readonly id: string; readonly userId: string }>;
 
-export const eachPage = <G, E, R>(
+const eachPage = <G, E, R>(
   grants: AgentGrantExpiry<G>,
   visit: (page: GrantPage) => Effect.Effect<void, E, R>,
 ): Effect.Effect<void, G | E, R> =>
@@ -41,41 +31,8 @@ export const eachPage = <G, E, R>(
     }),
   );
 
-export const idleAgentGrantsStep = (host: AgentGrantHost, name: string): DataStep<never> => ({
-  name,
-  retry: ["unavailable"],
-  items: Effect.gen(function* () {
-    const grants: Array<GrantPage[number]> = [];
-    yield* eachPage(host.agentGrants, (page) => Effect.sync(() => grants.push(...page)));
-    return grants;
-  }).pipe(
-    Effect.map((grants) =>
-      grants.map((grant) => ({
-        id: grant.id,
-        owner: grant.userId,
-        run: (mode: DataStepMode) =>
-          host.agentGrants.expire([grant.id], mode === "apply").pipe(
-            Effect.map((results) => results[0]?.outcome ?? "absent"),
-            Effect.catch(() => Effect.succeed("unavailable")),
-          ),
-      })),
-    ),
-  ),
-});
-
-export const idleAgentGrantsStepName = "4_expire_idle_agent_grants";
-
-const Applied = Schema.Array(Schema.Struct({ completed: Schema.Boolean }));
-
-export const expireIdleAgentGrants = <E>(grants: AgentGrantExpiry<E>, journal: DataStepJournal) =>
+export const expireIdleAgentGrants = <E>(grants: AgentGrantExpiry<E>) =>
   Effect.gen(function* () {
-    const sql = yield* SqlClient.SqlClient;
-    const applied = yield* sql`select completed_at is not null as completed
-      from ${sql(`${journal}_data_steps`)}
-      where name = ${idleAgentGrantsStepName} and run = 'apply'`.pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(Applied)),
-    );
-    if (applied[0]?.completed !== true) return;
     const outcomes: Record<string, number> = {};
     yield* eachPage(grants, (page) =>
       grants

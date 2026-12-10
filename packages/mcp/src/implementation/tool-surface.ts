@@ -304,9 +304,6 @@ const couldMatchApp = (app: SurfaceApp, name: string) => {
   );
 };
 
-export const couldMatchDirect = (apps: ReadonlyArray<SurfaceApp>, name: string) =>
-  apps.some((app) => couldMatchApp(app, name));
-
 const DirectCursor = Schema.Struct({
   v: Schema.Literal(1),
   app: Schema.String,

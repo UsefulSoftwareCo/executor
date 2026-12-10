@@ -128,7 +128,6 @@
     "@oxlint/plugins": "1.83.0",
     "@rhyssul/portless": "0.13.3",
     "@types/node": "26.6.1",
-    "@types/ws": "8.18.2",
     "dugite": "3.2.3",
     "effect": "4.1.4",
     "esbuild": "0.28.2",
@@ -140,7 +139,6 @@
     "typescript-5": "npm:typescript@5.9.3",
     "vitest": "5.0.1",
     "workerd": "1.20261117.1",
-    "ws": "8.23.1",
     "yaml": "2.9.1"
   },
   "overrides": {

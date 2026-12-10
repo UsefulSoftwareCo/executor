@@ -36,7 +36,6 @@
   "dependencies": {
     "@better-auth/api-key": "1.7.20",
     "@better-auth/core": "1.7.20",
-    "@better-auth/oauth-provider": "1.7.20",
     "@executor-js/app-management": "workspace:*",
     "@executor-js/app-templates": "workspace:*",
     "@executor-js/apps-host": "workspace:*",

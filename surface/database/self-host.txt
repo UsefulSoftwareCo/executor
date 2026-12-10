@@ -660,7 +660,7 @@ hosted public.executor_workflow_runs  table
 hosted public.hosted_account_access  column account_id: text not null
 hosted public.hosted_account_access  column audience: text
 hosted public.hosted_account_access  column creator_id: text
-hosted public.hosted_account_access  column kind: text not null
+hosted public.hosted_account_access  column kind: text not null default 'personal'::text
 hosted public.hosted_account_access  column organization_id: text not null
 hosted public.hosted_account_access  column personal_user_id: text
 hosted public.hosted_account_access  column revision: text not null default (gen_random_uuid())::text
@@ -728,14 +728,13 @@ hosted public.hosted_app_groups  index hosted_app_groups_pkey: CREATE UNIQUE IND
 hosted public.hosted_app_groups  table
 hosted public.hosted_connection_access  column connection_id: text not null
 hosted public.hosted_connection_access  column creator_id: text not null
-hosted public.hosted_connection_access  column destination: jsonb not null
+hosted public.hosted_connection_access  column destination: jsonb
 hosted public.hosted_connection_access  column organization_id: text not null
 hosted public.hosted_connection_access  column target: jsonb not null
 hosted public.hosted_connection_access  constraint hosted_connection_access_connection_id_fkey: FOREIGN KEY (connection_id) REFERENCES executor_account_connections(id) ON DELETE CASCADE
 hosted public.hosted_connection_access  constraint hosted_connection_access_connection_id_not_null: NOT NULL connection_id
 hosted public.hosted_connection_access  constraint hosted_connection_access_creator_id_fkey: FOREIGN KEY (creator_id) REFERENCES "user"(id) ON DELETE CASCADE
 hosted public.hosted_connection_access  constraint hosted_connection_access_creator_id_not_null: NOT NULL creator_id
-hosted public.hosted_connection_access  constraint hosted_connection_access_destination_not_null: NOT NULL destination
 hosted public.hosted_connection_access  constraint hosted_connection_access_organization_id_fkey: FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE CASCADE
 hosted public.hosted_connection_access  constraint hosted_connection_access_organization_id_not_null: NOT NULL organization_id
 hosted public.hosted_connection_access  constraint hosted_connection_access_pkey: PRIMARY KEY (connection_id)
@@ -814,27 +813,6 @@ hosted public.hosted_organization_removal  constraint hosted_organization_remova
 hosted public.hosted_organization_removal  constraint hosted_organization_removal_status_not_null: NOT NULL status
 hosted public.hosted_organization_removal  index hosted_organization_removal_pkey: CREATE UNIQUE INDEX hosted_organization_removal_pkey ON public.hosted_organization_removal USING btree (organization_id)
 hosted public.hosted_organization_removal  table
-hosted public.hosted_personal_accounts_backup  column account_id: text
-hosted public.hosted_personal_accounts_backup  column entry: text not null
-hosted public.hosted_personal_accounts_backup  column id: bigint not null
-hosted public.hosted_personal_accounts_backup  column new_owner: text
-hosted public.hosted_personal_accounts_backup  column outcome: text not null
-hosted public.hosted_personal_accounts_backup  column reason: text
-hosted public.hosted_personal_accounts_backup  column recorded_at: timestamp with time zone not null default now()
-hosted public.hosted_personal_accounts_backup  column row: jsonb not null
-hosted public.hosted_personal_accounts_backup  column run: text not null
-hosted public.hosted_personal_accounts_backup  column target: text
-hosted public.hosted_personal_accounts_backup  constraint hosted_personal_accounts_backup_entry_check: CHECK ((entry = ANY (ARRAY['account'::text, 'user_link'::text, 'app_link'::text, 'webhook_source'::text, 'account_group'::text, 'connection_access'::text])))
-hosted public.hosted_personal_accounts_backup  constraint hosted_personal_accounts_backup_entry_not_null: NOT NULL entry
-hosted public.hosted_personal_accounts_backup  constraint hosted_personal_accounts_backup_id_not_null: NOT NULL id
-hosted public.hosted_personal_accounts_backup  constraint hosted_personal_accounts_backup_outcome_not_null: NOT NULL outcome
-hosted public.hosted_personal_accounts_backup  constraint hosted_personal_accounts_backup_pkey: PRIMARY KEY (id)
-hosted public.hosted_personal_accounts_backup  constraint hosted_personal_accounts_backup_recorded_at_not_null: NOT NULL recorded_at
-hosted public.hosted_personal_accounts_backup  constraint hosted_personal_accounts_backup_row_not_null: NOT NULL "row"
-hosted public.hosted_personal_accounts_backup  constraint hosted_personal_accounts_backup_run_not_null: NOT NULL run
-hosted public.hosted_personal_accounts_backup  index hosted_personal_accounts_backup_pkey: CREATE UNIQUE INDEX hosted_personal_accounts_backup_pkey ON public.hosted_personal_accounts_backup USING btree (id)
-hosted public.hosted_personal_accounts_backup  index hosted_personal_accounts_backup_run: CREATE INDEX hosted_personal_accounts_backup_run ON public.hosted_personal_accounts_backup USING btree (run, entry)
-hosted public.hosted_personal_accounts_backup  table
 hosted public.hosted_provisioning  column attempts: integer not null default 0
 hosted public.hosted_provisioning  column available_at: timestamp with time zone not null default now()
 hosted public.hosted_provisioning  column id: text not null default (gen_random_uuid())::text

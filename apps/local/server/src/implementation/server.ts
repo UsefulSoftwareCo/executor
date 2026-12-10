@@ -346,8 +346,6 @@ export const localApi = (
       yield* runStartupDataSteps(
         {
           executor,
-          blobs,
-          agentGrants: oauth.agentGrants,
           appCopies: localAppCopies(sql, executor),
           ...(appsHostContractRebuild === undefined ? {} : { appsHostContractRebuild }),
           localOwners: {
@@ -360,8 +358,7 @@ export const localApi = (
         "private_local",
       ).pipe(Effect.provideService(SqlClient.SqlClient, sql), startupPhase("data-steps"));
       yield* Effect.forkScoped(
-        expireIdleAgentGrants(oauth.agentGrants, "private_local").pipe(
-          Effect.provideService(SqlClient.SqlClient, sql),
+        expireIdleAgentGrants(oauth.agentGrants).pipe(
           Effect.catch(() => Effect.logWarning("Idle agent grant expiry failed")),
           Effect.repeat(Schedule.spaced("1 day")),
         ),

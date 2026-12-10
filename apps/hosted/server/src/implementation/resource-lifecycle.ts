@@ -444,8 +444,8 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
             organization,
             creation.kind === "attributed" ? creation.user : yield* CurrentUserId,
           );
-          yield* sql`insert into hosted_account_access (account_id, organization_id, creator_id, kind, personal_user_id)
-          values (${account.id}, ${organization}, ${user}, 'personal', ${user})`;
+          yield* sql`insert into hosted_account_access (account_id, organization_id, creator_id, personal_user_id)
+          values (${account.id}, ${organization}, ${user}, ${user})`;
         }).pipe(Effect.catchTag("SqlError", () => new StorageError())),
       oauthClientCreated: (client) =>
         Effect.gen(function* () {

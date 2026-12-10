@@ -219,9 +219,8 @@ export const hostedAppsHostAccountRules = (sql: SqlClient.SqlClient) => {
           scope: input.scope,
         });
         yield* sql`insert into hosted_connection_access
-          (connection_id, organization_id, creator_id, destination, target)
-          values (${connection.id}, ${actor.organization}, ${actor.user},
-            '{"kind":"personal"}'::jsonb, ${target}::jsonb)`.pipe(
+          (connection_id, organization_id, creator_id, target)
+          values (${connection.id}, ${actor.organization}, ${actor.user}, ${target}::jsonb)`.pipe(
           Effect.mapError(() => new StorageError()),
         );
         const slug = yield* organizationSlug(actor.organization);

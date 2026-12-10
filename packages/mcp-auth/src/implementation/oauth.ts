@@ -212,18 +212,6 @@ export type GrantExpiryOutcome = typeof GrantExpiryOutcome.Type;
 const GrantExpiryResults = Schema.Struct({
   grants: Schema.Array(Schema.Struct({ id: GrantId, outcome: GrantExpiryOutcome })),
 });
-export const GrantModeOutcome = Schema.Literals([
-  "stored",
-  "missing",
-  "present",
-  "api",
-  "unreadable",
-  "absent",
-]);
-export type GrantModeOutcome = typeof GrantModeOutcome.Type;
-const GrantModeResults = Schema.Struct({
-  grants: Schema.Array(Schema.Struct({ id: GrantId, outcome: GrantModeOutcome })),
-});
 const GrantPage = Schema.Struct({
   grants: Schema.Array(Schema.Struct({ id: GrantId, userId: Schema.NonEmptyString })),
 });
@@ -774,44 +762,6 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
         }),
       );
     });
-  const storeModes = (ctx: GenericEndpointContext, ids: readonly GrantId[], apply: boolean) =>
-    Effect.forEach(ids, (id) =>
-      Effect.gen(function* () {
-        const outcome = (value: GrantModeOutcome) => ({ id, outcome: value });
-        const found = yield* authCall(() =>
-          ctx.context.adapter.findOne({ model: "mcpGrant", where: [{ field: "id", value: id }] }),
-        );
-        if (found === null) return outcome("absent");
-        const decoded = Schema.decodeUnknownOption(Record)(found);
-        if (Option.isNone(decoded)) return outcome("unreadable");
-        const row = decoded.value;
-        if (row.revoked) return outcome("absent");
-        if (row.mode != null) return outcome("present");
-        const consent = yield* consentFor(ctx, row).pipe(
-          Effect.map(Option.some),
-          Effect.catchIf(
-            (error) => error.statusCode !== 503,
-            () => Effect.succeed(Option.none()),
-          ),
-        );
-        if (Option.isNone(consent)) return outcome("unreadable");
-        const target = recordedTarget(row, consent.value.target);
-        if (target === undefined) return outcome("unreadable");
-        if (target.kind !== "mcp") return outcome("api");
-        if (!apply) return outcome("missing");
-        const changed = yield* authCall(() =>
-          ctx.context.adapter.update({
-            model: "mcpGrant",
-            where: [
-              { field: "id", value: id },
-              { field: "mode", operator: "eq", value: null },
-            ],
-            update: { mode: target.mode },
-          }),
-        );
-        return outcome(changed === null ? "present" : "stored");
-      }),
-    );
   const retireReplaced = (
     ctx: GenericEndpointContext,
     created: typeof Record.Type,
@@ -1566,24 +1516,6 @@ export const grantOAuthPlugins = (settings: GrantOAuthOptions) => {
             ),
           ),
       ),
-      storeMcpGrantModes: createAuthEndpoint(
-        "/mcp/grants/store-modes",
-        {
-          ...serverOnly,
-          body: Schema.toStandardSchemaV1(
-            Schema.Struct({
-              ids: Schema.Array(GrantId).check(Schema.isMaxLength(grantBatch)),
-              apply: Schema.Boolean,
-            }),
-          ),
-        },
-        (ctx) =>
-          runAuth(
-            storeModes(ctx, ctx.body.ids, ctx.body.apply).pipe(
-              Effect.map((grants) => ({ grants })),
-            ),
-          ),
-      ),
       listMcpGrants: createAuthEndpoint(
         "/mcp/grants",
         { method: "GET", requireHeaders: true },
@@ -1810,9 +1742,6 @@ export interface GrantExpiryApi {
   readonly expireIdleMcpGrants: (input: {
     body: { ids: readonly string[]; apply: boolean };
   }) => Promise<unknown>;
-  readonly storeMcpGrantModes: (input: {
-    body: { ids: readonly string[]; apply: boolean };
-  }) => Promise<unknown>;
 }
 
 export const grantExpiry = (
@@ -1828,12 +1757,6 @@ export const grantExpiry = (
   expire: (ids: readonly string[], apply: boolean) =>
     call((api) => api.expireIdleMcpGrants({ body: { ids, apply } })).pipe(
       Effect.flatMap(Schema.decodeUnknownEffect(GrantExpiryResults)),
-      Effect.map((result) => result.grants),
-      Effect.mapError(() => new GrantExpiryUnavailable()),
-    ),
-  storeModes: (ids: readonly string[], apply: boolean) =>
-    call((api) => api.storeMcpGrantModes({ body: { ids, apply } })).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(GrantModeResults)),
       Effect.map((result) => result.grants),
       Effect.mapError(() => new GrantExpiryUnavailable()),
     ),

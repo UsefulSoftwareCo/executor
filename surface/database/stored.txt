@@ -102,8 +102,6 @@ hosted_connection_access.destination  jsonb in cloud:cloud, self-host:hosted
 hosted_connection_access.destination  no shape derived: no read through the Executor ORM decodes it
 hosted_connection_access.target  jsonb in cloud:cloud, self-host:hosted
 hosted_connection_access.target  no shape derived: no read through the Executor ORM decodes it
-hosted_personal_accounts_backup.row  jsonb in cloud:cloud, self-host:hosted
-hosted_personal_accounts_backup.row  no shape derived: no read through the Executor ORM decodes it
 oauthAccessToken.confirmation  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
 oauthAccessToken.confirmation  no shape derived: no read through the Executor ORM decodes it
 oauthAccessToken.requestedUserInfoClaims  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted

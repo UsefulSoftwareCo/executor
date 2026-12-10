@@ -432,18 +432,6 @@ export interface AppDefect {
 
 const DEFECT_MESSAGE_CHARS = 1_000;
 
-export const encodeAppDefect = (defect: AppDefect): string =>
-  btoa(
-    String.fromCharCode(
-      ...new TextEncoder().encode(
-        JSON.stringify({ ...defect, message: defect.message.slice(0, DEFECT_MESSAGE_CHARS) }),
-      ),
-    ),
-  )
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/u, "");
-
 export const APP_FAILURE_HEADER = "x-executor-app-failure";
 
 export type AppFailure =

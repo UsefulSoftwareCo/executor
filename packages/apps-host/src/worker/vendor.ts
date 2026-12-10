@@ -22,8 +22,6 @@ export const externalsFor = (roots: ReadonlyArray<string>): esbuild.Plugin => ({
   },
 });
 
-export const vendoredExternals: esbuild.Plugin = externalsFor(VENDORED);
-
 const record = (value: unknown): Record<string, unknown> | undefined =>
   typeof value === "object" && value !== null && !Array.isArray(value)
     ? (value as Record<string, unknown>)

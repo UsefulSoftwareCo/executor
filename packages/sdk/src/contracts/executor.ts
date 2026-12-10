@@ -1,10 +1,5 @@
 import { WorkflowHost, type WorkflowRuntime } from "./workflow-runtime.ts";
-import {
-  UnremovableWebhooksHost,
-  WebhookSourceHost,
-  type UnremovableWebhooks,
-  type WebhookSourceDispatcher,
-} from "./webhooks.ts";
+import { WebhookSourceHost, type WebhookSourceDispatcher } from "./webhooks.ts";
 /** The shared Executor interface and remote client options; projected from ExecutorApi. */
 import {
   Context,
@@ -594,8 +589,6 @@ export type Executor = Omit<
   readonly [PrefetchHost]: PrefetchHost;
   readonly [SavedOAuthClientsHost]: import("./oauth-clients.ts").SavedOAuthClients;
   readonly [OwnerMovesHost]: import("./owner.ts").OwnerMoves;
-  /** Host-only: data step 11's repair of registrations no removal can finish. */
-  readonly [UnremovableWebhooksHost]: UnremovableWebhooks;
   /** Host-only: data step 14's backfill of listings published without their app's icon. */
   readonly [PublicListingIconsHost]: import("./registry.ts").PublicListingIcons;
   readonly scheduler: import("./scheduler.ts").ScheduleDispatcher;
@@ -625,7 +618,6 @@ export type PromiseExecutor = Promisify<
     | typeof PrefetchHost
     | typeof SavedOAuthClientsHost
     | typeof OwnerMovesHost
-    | typeof UnremovableWebhooksHost
     | typeof PublicListingIconsHost
     | "scheduler"
     | "events"
