@@ -82,29 +82,34 @@ export const listingIcon = (
   db: Query,
   blobs: BlobStorage,
   code: AppCodeId,
-  commit: string,
+  commit: string | undefined,
   files: SourceFiles,
+  limit: number = listingIconBuilds,
 ): Effect.Effect<PublicationIcon | undefined, StorageError> =>
   Effect.gen(function* () {
     if (isNewFormatMajor(appsMajorOfSource(files))) return newFormatIcon(files);
     const decode = Schema.decodeUnknownEffect(DeployedIcons);
-    const exact = yield* query(() =>
-      db.findFirst("deployments", {
-        select: ["id", "requirements"],
-        where: (b) => b.and(b("code", "=", code), b("sourceCommit", "=", commit)),
-        orderBy: ["createdAt", "desc"],
-      }),
-    );
+    const exact =
+      commit === undefined
+        ? null
+        : yield* query(() =>
+            db.findFirst("deployments", {
+              select: ["id", "requirements"],
+              where: (b) => b.and(b("code", "=", code), b("sourceCommit", "=", commit)),
+              orderBy: ["createdAt", "desc"],
+            }),
+          );
     if (exact !== null)
       return publicationIcon(
         (yield* decode(exact).pipe(Effect.mapError(() => new StorageError()))).requirements.icons,
       );
+    if (limit <= 0) return undefined;
     const recent = yield* query(() =>
       db.findMany("deployments", {
         select: ["id", "requirements"],
         where: (b) => b("code", "=", code),
         orderBy: ["createdAt", "desc"],
-        limit: listingIconBuilds,
+        limit,
       }),
     );
     for (const row of recent) {

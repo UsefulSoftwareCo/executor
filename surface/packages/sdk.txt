@@ -2306,6 +2306,7 @@
 @executor-js/sdk  Executor.publications.owned{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor.publications.preview: (...args: [{1}]) => Promise<PublicationReadiness>
 @executor-js/sdk  Executor.publications.preview{1}.app: string & Brand<"app">
+@executor-js/sdk  Executor.publications.preview{1}.commit?: string | undefined
 @executor-js/sdk  Executor.publications.preview{1}.files?: ReadonlyArray<{1}> | undefined
 @executor-js/sdk  Executor.publications.preview{1}.files?{1}|1: {1}
 @executor-js/sdk  Executor.publications.preview{1}.files?{1}|1{1}.content: string
@@ -2799,6 +2800,7 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.owned{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview: (input: Input<HttpApiEndpoint<"preview", "POST", "/v1/apps/:app/publication-preview", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof PublicationReadiness>, toCodecJson<decodeTo<declareConstructor<SourceError, {3}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>], {5}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {6}>, never, never> | typeof AppNotFound | typeof RegistryError | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>>) => Effect<PublicationReadiness, AppNotFound | RegistryError | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{1}.app: brand<String, "app">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{2}.commit: optional<String>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{2}.files: optional<typeof SourceFiles>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{2}.namespace: NonEmptyString
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{2}.owner: brand<NonEmptyString, "OwnerId">
@@ -2830,7 +2832,7 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.unpublish{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.unpublish{1}.package: string
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.unpublish{2}.name: string
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked: <E>(input: Input<HttpApiEndpoint<"publish", "POST", "/v1/apps/:app/publications", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof Publication>, toCodecJson<decodeTo<declareConstructor<SourceError, {3}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>], {5}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {6}>, never, never> | typeof AppNotFound | typeof RegistryError | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>>, beforeWrite: (app: AppBeforeWrite) => Effect<void, E, never>) => Effect<Publication, AppNotFound | E | RegistryError | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked: <E>(input: Input<HttpApiEndpoint<"publish", "POST", "/v1/apps/:app/publications", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof Publication>, toCodecJson<decodeTo<declareConstructor<SourceError, {3}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>], {5}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {6}>, never, never> | typeof AppNotFound | typeof RegistryError | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>>, beforeWrite: (app: AppBeforeWrite) => Effect<void, E, never>, options?: undefined | {7}) => Effect<Publication, AppNotFound | E | RegistryError | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{1}.app: brand<String, "app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{2}.commit: String
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{2}.namespace: NonEmptyString
@@ -2843,6 +2845,11 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{5}.message?: string | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{5}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{7}.resolvePreview?: (input: {1}) => Effect<ReadonlyArray<ListingPreviewFile> | undefined, RegistryError, never> | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{7}.resolvePreview?{1}.app: string & Brand<"app">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{7}.resolvePreview?{1}.commit: string
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{7}.resolvePreview?{1}.files: SourceFiles
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{7}.resolvePreview?{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.scheduler: ScheduleDispatcher
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools: {1} & {2}
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.call: (input: {1}, options?: ToolInvocationOptions | undefined) => Effect<ToolCallResult, ToolResumeFailure, never>
@@ -3126,6 +3133,7 @@
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"owned"{1}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview": HttpApiEndpoint<"preview", "POST", "/v1/apps/:app/publication-preview", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof PublicationReadiness>, toCodecJson<decodeTo<declareConstructor<SourceError, {3}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>], {5}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {6}>, never, never> | typeof AppNotFound | typeof RegistryError | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{1}.app: brand<String, "app">
+@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{2}.commit: optional<String>
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{2}.files: optional<typeof SourceFiles>
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{2}.namespace: NonEmptyString
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{2}.owner: brand<NonEmptyString, "OwnerId">
@@ -3540,6 +3548,7 @@
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"owned"{1}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview": HttpApiEndpoint<"preview", "POST", "/v1/apps/:app/publication-preview", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof PublicationReadiness>, toCodecJson<decodeTo<declareConstructor<SourceError, {3}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>], {5}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {6}>, never, never> | typeof AppNotFound | typeof RegistryError | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{1}.app: brand<String, "app">
+@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{2}.commit: optional<String>
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{2}.files: optional<typeof SourceFiles>
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{2}.namespace: NonEmptyString
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{2}.owner: brand<NonEmptyString, "OwnerId">
@@ -5703,6 +5712,7 @@
 @executor-js/sdk  PublicationInputs.preview  declared in packages/sdk/src/contracts/registry.ts
 @executor-js/sdk  PublicationInputs.preview  value: Struct<{1}>
 @executor-js/sdk  PublicationInputs.preview  value{1}.app: brand<String, "app">
+@executor-js/sdk  PublicationInputs.preview  value{1}.commit: optional<String>
 @executor-js/sdk  PublicationInputs.preview  value{1}.files: optional<typeof SourceFiles>
 @executor-js/sdk  PublicationInputs.preview  value{1}.namespace: NonEmptyString
 @executor-js/sdk  PublicationInputs.preview  value{1}.owner: brand<NonEmptyString, "OwnerId">
@@ -5757,9 +5767,21 @@
 @executor-js/sdk  PublicationIssue.reason{1} | "missing-name"
 @executor-js/sdk  PublicationIssue.reason{1} | "name-taken"
 @executor-js/sdk  PublicationIssue.reason{1} | "unscoped-name"
+@executor-js/sdk  PublicationListing  const, type
+@executor-js/sdk  PublicationListing  type: (typeof PublicationListing)["Type"]
+@executor-js/sdk  PublicationListing  value: Struct<{1}>
+@executor-js/sdk  PublicationListing  value{1}.format: Literals<readonly ["v1", "v2"]>
+@executor-js/sdk  PublicationListing  value{1}.icon: optional<typeof PublicationIcon>
+@executor-js/sdk  PublicationListing  value{1}.page: Boolean
+@executor-js/sdk  PublicationListing  value{1}.preview: Boolean
+@executor-js/sdk  PublicationListing  value{1}.readme: Boolean
+@executor-js/sdk  PublicationListing  value{1}.screenshots: $Array<String>
+@executor-js/sdk  PublicationListing  value{1}.title: optional<String>
+@executor-js/sdk  PublicationListing  value{1}.version: optional<String>
 @executor-js/sdk  PublicationReadiness  const, type
 @executor-js/sdk  PublicationReadiness  type: (typeof PublicationReadiness)["Type"]
 @executor-js/sdk  PublicationReadiness  value: Union<readonly [Struct<{1}>, Struct<{2}>]>
+@executor-js/sdk  PublicationReadiness  value{1}.listing: optional<typeof PublicationListing>
 @executor-js/sdk  PublicationReadiness  value{1}.manifest: typeof PackageManifest
 @executor-js/sdk  PublicationReadiness  value{1}.status: Literal<"ready">
 @executor-js/sdk  PublicationReadiness  value{2}.issue: typeof PublicationIssue
@@ -5783,6 +5805,7 @@
 @executor-js/sdk  PublicationsGroup  value{1}|"owned"{1}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  PublicationsGroup  value{1}|"preview": HttpApiEndpoint<"preview", "POST", "/v1/apps/:app/publication-preview", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof PublicationReadiness>, toCodecJson<decodeTo<declareConstructor<SourceError, {3}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>], {5}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {6}>, never, never> | typeof AppNotFound | typeof RegistryError | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, never, never>
 @executor-js/sdk  PublicationsGroup  value{1}|"preview"{1}.app: brand<String, "app">
+@executor-js/sdk  PublicationsGroup  value{1}|"preview"{2}.commit: optional<String>
 @executor-js/sdk  PublicationsGroup  value{1}|"preview"{2}.files: optional<typeof SourceFiles>
 @executor-js/sdk  PublicationsGroup  value{1}|"preview"{2}.namespace: NonEmptyString
 @executor-js/sdk  PublicationsGroup  value{1}|"preview"{2}.owner: brand<NonEmptyString, "OwnerId">
@@ -5917,8 +5940,10 @@
 @executor-js/sdk  RegistryStorage.get: (name: string) => Effect<StoredPublication, RegistryError, never>
 @executor-js/sdk  RegistryStorage.icon?: (name: string, commit: string) => Effect<PublicationIcon, RegistryError, never> | undefined
 @executor-js/sdk  RegistryStorage.list: (name?: string | undefined) => Effect<ReadonlyArray<Publication>, RegistryError, never>
+@executor-js/sdk  RegistryStorage.nextVersion?: (name: string, owner: string & Brand<"OwnerId">, declared: string | undefined, commit: string | undefined) => Effect<string | undefined, RegistryError, never> | undefined
 @executor-js/sdk  RegistryStorage.owned: (owner: string & Brand<"OwnerId">) => Effect<ReadonlyArray<Publication>, RegistryError, never>
-@executor-js/sdk  RegistryStorage.publish: (input: StoredPublication) => Effect<Publication, RegistryError, never>
+@executor-js/sdk  RegistryStorage.publish: (input: StoredPublication, options?: undefined | {1}) => Effect<Publication, RegistryError, never>
+@executor-js/sdk  RegistryStorage.publish{1}.preview?: ReadonlyArray<ListingPreviewFile> | undefined
 @executor-js/sdk  RegistryStorage.snapshot?: (name: string, commit: string) => Effect<PublicationSnapshot, RegistryError, never> | undefined
 @executor-js/sdk  RegistryStorage.unpublish: (owner: string & Brand<"OwnerId">, name: string) => Effect<void, RegistryError, never>
 @executor-js/sdk  RelationBuilder  declared in packages/fumadb-effect/src/contracts/schema/relation.ts, not exported
@@ -8690,6 +8715,12 @@
 @executor-js/sdk  isolateStarts  value: ReadonlySet<"app" | "facet" | "facet-worker" | "runner" | "supervisor" | "supervisor-isolate">
 @executor-js/sdk  listingIconBuilds  const
 @executor-js/sdk  listingIconBuilds  value: 10
+@executor-js/sdk  listingReadmeMaxBytes  const
+@executor-js/sdk  listingReadmeMaxBytes  value: number
+@executor-js/sdk  listingScreenshotLimits  const
+@executor-js/sdk  listingScreenshotLimits  value.bytes: number
+@executor-js/sdk  listingScreenshotLimits  value.count: 5
+@executor-js/sdk  listingScreenshotLimits  value: object
 @executor-js/sdk  makeExecutorStorage  const
 @executor-js/sdk  makeExecutorStorage  signature: (options: {1}) => Effect<ExecutorDatabase, never, SqlClient>
 @executor-js/sdk  makeExecutorStorage{1}.provider: "cockroachdb" | "mssql" | "mysql" | "postgresql" | "sqlite"
@@ -8879,6 +8910,8 @@
 @executor-js/sdk  publicationIcon{1}.sizes?: ReadonlyArray<string> | undefined
 @executor-js/sdk  publicationIcon{1}.src: string
 @executor-js/sdk  publicationIcon{1}.theme?: "dark" | "light" | undefined
+@executor-js/sdk  publicationListing  const
+@executor-js/sdk  publicationListing  signature: (files: ReadonlyArray<SourceFile>, icon: PublicationIcon | undefined) => PublicationListing
 @executor-js/sdk  publishingDomain  const
 @executor-js/sdk  publishingDomain  value: "executor.community"
 @executor-js/sdk  refusedHostApi  const

@@ -948,6 +948,15 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
     const wrapped: WithAppsHost = {
       ...executor,
       [PublicListingIconsHost]: { ...executor[PublicListingIconsHost], resolvePreview },
+      publications: {
+        ...executor.publications,
+        publish: (input) =>
+          executor.publications.publishChecked(input, () => Effect.void, { resolvePreview }),
+        publishChecked: (input, beforeWrite, publishOptions) =>
+          executor.publications.publishChecked(input, beforeWrite, {
+            resolvePreview: publishOptions?.resolvePreview ?? resolvePreview,
+          }),
+      },
       [AppsHostPlane]: plane,
       [AppsHostAddress]: addressOf,
       [AppsHostAppList]: executor.apps.list,

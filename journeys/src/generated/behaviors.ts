@@ -298,6 +298,7 @@ export const behaviorIds = [
   "publishing.publish/api-publish",
   "publishing.publish/fix-before-publishing",
   "publishing.publish/listing-icon",
+  "publishing.publish/listing-preview",
   "publishing.publish/name-in-another-scope",
   "publishing.publish/only-admins-publish",
   "publishing.publish/publish-commit",

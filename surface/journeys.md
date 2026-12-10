@@ -5,8 +5,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
 | `local-web`     | 136       | 107            | 23      | 6       |
-| `cloud-web`     | 221       | 128            | 88      | 5       |
-| `self-host-web` | 194       | 115            | 74      | 5       |
+| `cloud-web`     | 222       | 129            | 88      | 5       |
+| `self-host-web` | 195       | 115            | 75      | 5       |
 | `local-api`     | 27        | 19             | 7       | 1       |
 | `cloud-api`     | 39        | 19             | 9       | 11      |
 | `self-host-api` | 25        | 17             | 7       | 1       |
@@ -338,6 +338,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `profile.tokens/revoke-token` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `publishing.publish/fix-before-publishing` (refuses): journey `hosted-publish.fix-first`
 - `publishing.publish/listing-icon` (works): blocked: needs a Cloud app whose real build declares an inline icon, then a published commit of only package.json, and the icon shows only as the image /api/registry/icon serves and the preview card draws, which no checkpoint compares; proven by the publishing listing-icon invariants instead
+- `publishing.publish/listing-preview` (works): journey `hosted-publish.publish`
 - `publishing.publish/name-in-another-scope` (refuses): journey `hosted-publish.other-scope`
 - `publishing.publish/only-admins-publish` (refuses): journey `hosted-publish.member-cloud`
 - `publishing.publish/publish-commit` (works): journey `hosted-publish.publish`
@@ -542,6 +543,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `profile.tokens/old-address-redirects` (works): journey `tokens.old-url-self-host`
 - `profile.tokens/revoke-token` (works): journey `tokens.manage-self-host`
 - `publishing.publish/fix-before-publishing` (refuses): blocked: map and product disagree: self-host reads published apps from the public registry and has no registry of its own, so Publish is disabled with Publishing is not available on this server. for every person (packages/sdk/src/implementation/registry.ts answers publishing: false); no listing can be published, refused or limited to admins on self-host
+- `publishing.publish/listing-preview` (works): blocked: map and product disagree: self-host reads published apps from the public registry and has no registry of its own, so Publish is disabled with Publishing is not available on this server. for every person (packages/sdk/src/implementation/registry.ts answers publishing: false); no listing can be published, refused or limited to admins on self-host
 - `publishing.publish/name-in-another-scope` (refuses): blocked: map and product disagree: self-host reads published apps from the public registry and has no registry of its own, so Publish is disabled with Publishing is not available on this server. for every person (packages/sdk/src/implementation/registry.ts answers publishing: false); no listing can be published, refused or limited to admins on self-host
 - `publishing.publish/only-admins-publish` (refuses): blocked: map and product disagree: self-host reads published apps from the public registry and has no registry of its own, so Publish is disabled with Publishing is not available on this server. for every person (packages/sdk/src/implementation/registry.ts answers publishing: false); no listing can be published, refused or limited to admins on self-host
 - `publishing.publish/publish-commit` (works): blocked: map and product disagree: self-host reads published apps from the public registry and has no registry of its own, so Publish is disabled with Publishing is not available on this server. for every person (packages/sdk/src/implementation/registry.ts answers publishing: false); no listing can be published, refused or limited to admins on self-host

@@ -1733,6 +1733,41 @@ export const invariants = {
       "Reaching the code limit through the API needs an app with hundreds of committed files; the test runs the SDK's real publication readiness over real app storage in a real database.",
     imports: ["../testing/listing-icon.ts"],
   },
+  "publication-readiness-reports-a-v1-listing": {
+    file: "packages/app-management/test/publication-listing.test.ts",
+    rule: "A ready Apps v1 app's publication readiness reports what its Explore listing will show from the files being published: its executor.title and version, the icon a build of the same code declared (none once the code changes and no build of it exists), whether it has a non-empty README.md, its screenshots, and no page or interactive preview.",
+    whyNoSurface:
+      "The listing shows only in the hosted Publish dialog, which a journey sees for one fixture app at a time; these rules need many source shapes and a deployed build. The test runs the SDK's real publication readiness over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names.",
+    imports: ["../testing/listing-icon.ts"],
+  },
+  "publication-readiness-reports-a-v2-listing": {
+    file: "packages/app-management/test/publication-listing.test.ts",
+    rule: "A ready Apps v2 app's publication readiness reports its checked ui/icon.svg as its listing's icon without building anything, whether it has a page (ui/index.html), and an interactive preview only when it has both a page and a root preview.ts.",
+    whyNoSurface:
+      "The listing shows only in the hosted Publish dialog, which a journey sees for one fixture app at a time; these rules need many source shapes and a deployed build. The test runs the SDK's real publication readiness over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names.",
+    imports: ["../testing/listing-icon.ts"],
+  },
+  "publication-readiness-reports-packed-screenshots": {
+    file: "packages/app-management/test/publication-listing.test.ts",
+    rule: "The screenshots publication readiness reports are the ones a registry packs: those package.json's executor.screenshots names, in its order, else the PNG, WebP and JPEG images under ui/public/screenshots/ in path order; only files that exist, at most five, each at most 2 MB.",
+    whyNoSurface:
+      "The listing shows only in the hosted Publish dialog, which a journey sees for one fixture app at a time; these rules need many source shapes and a deployed build. The test runs the SDK's real publication readiness over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names.",
+    imports: ["../testing/listing-icon.ts"],
+  },
+  "publish-listing-prompt-names-missing-parts": {
+    file: "packages/ui/test/publish-listing.test.ts",
+    rule: "The Publish dialog's agent prompt names the app, its slug and package name and whether it is an Apps v1 or v2 app, points the agent at the Executor app's app-publishing skill, and names exactly the missing or short parts of the listing with the fix for that app's version: a defineApp icon for v1, ui/icon.svg for v2, and preview.ts only for a v2 app with a page.",
+    whyNoSurface:
+      "The prompt is text copied to the clipboard; a journey can press Copy prompt but reads no clipboard, and the dialog shows only the button. The test runs the dialog's own prompt builder over listings of both versions.",
+    imports: ["@executor-js/ui/contracts/publish-listing"],
+  },
+  "publish-listing-prompt-reviews-a-complete-listing": {
+    file: "packages/ui/test/publish-listing.test.ts",
+    rule: "When a listing has every part, the Publish dialog's agent prompt says what it already has and asks the agent to review it, naming no fixes.",
+    whyNoSurface:
+      "The prompt is text copied to the clipboard; a journey can press Copy prompt but reads no clipboard, and the dialog shows only the button. The test runs the dialog's own prompt builder over listings of both versions.",
+    imports: ["@executor-js/ui/contracts/publish-listing"],
+  },
   "apps-host-contract-rebuild-report-only": {
     file: "packages/app-management/test/apps-host-contract-rebuild.test.ts",
     rule: "Data step 16_rebuild_apps_host_on_contract_v2 reports each app whose active apps-host build speaks a contract before 2, or names none, as rebuild when Executor keeps that version's source and source-missing when it does not, and an app already on contract 2 as current; it deploys nothing.",

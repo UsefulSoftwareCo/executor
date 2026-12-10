@@ -76,6 +76,14 @@
       "manifest": {
         "name": "@<team-slug>.executor.community/greeter",
         "description": "Greets people"
+      },
+      "listing": {
+        "format": "v1",
+        "version": "0.1.0",
+        "readme": false,
+        "screenshots": [],
+        "page": false,
+        "preview": false
       }
     }
   }

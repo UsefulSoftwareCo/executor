@@ -19,10 +19,9 @@ This is the Executor app's `executor` skill. Read its other skills with
 
 `search({ query: "..." })` returns each tool's exact `path`, such as
 `tools.<slug>.<tool>`, and input type; `describe({ paths })` returns full
-signatures. Never guess argument names.
-
-For a few independent calls, use `call({ calls: { path, input } })`; an array
-of calls runs concurrently. Each result has `ok` and its `value` or `error`.
+signatures. Never guess argument names. For a few independent calls, use
+`call({ calls: { path, input } })`; an array of calls runs concurrently. Each
+result has `ok` and its `value` or `error`.
 
 Write a JavaScript program for `execute` when one call's result feeds another,
 or a large result should be filtered before it reaches you. Inside it, the same
@@ -38,7 +37,8 @@ Build an app when no existing app provides the tools, data, UI or automation
 the user needs. For a known service, search the catalog first:
 `organization.catalog({ query: { search: "gmail", limit: "20" } })`, then
 `apps.install` a match or `apps.importCustom` a remote MCP URL. With a shell,
-use the `executor apps` CLI, else `execute`; read the `app-authoring` skill first.
+use the `executor apps` CLI, else `execute`; read the `app-authoring` skill
+first, and `app-publishing` before you polish or publish an app for Explore.
 
 ## Send feedback
 

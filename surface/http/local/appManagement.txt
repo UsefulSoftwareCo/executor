@@ -653,6 +653,18 @@ GET /api/apps/:app/workspace  200 application/json.gitPath: string
 GET /api/apps/:app/workspace  200 application/json.gitUrl: string
 GET /api/apps/:app/workspace  200 application/json.namespace: string | null
 GET /api/apps/:app/workspace  200 application/json.publication: closed object | closed object | null
+GET /api/apps/:app/workspace  200 application/json.publication|1.listing?: closed object | null
+GET /api/apps/:app/workspace  200 application/json.publication|1.listing?|1.format: "v1" | "v2"
+GET /api/apps/:app/workspace  200 application/json.publication|1.listing?|1.icon?: closed object | null
+GET /api/apps/:app/workspace  200 application/json.publication|1.listing?|1.icon?|1.src: schema (pattern "^data:image\\/") (pattern "^(?:data:image\\/(?:svg\\+xml|png|webp|jpeg);base64,[A-Za-z0-9+/]*={0,2}|https:\\/\\/\\S+)$", maxLength 32768)
+GET /api/apps/:app/workspace  200 application/json.publication|1.listing?|1.icon?|1: closed object
+GET /api/apps/:app/workspace  200 application/json.publication|1.listing?|1.page: boolean
+GET /api/apps/:app/workspace  200 application/json.publication|1.listing?|1.preview: boolean
+GET /api/apps/:app/workspace  200 application/json.publication|1.listing?|1.readme: boolean
+GET /api/apps/:app/workspace  200 application/json.publication|1.listing?|1.screenshots: Array<string>
+GET /api/apps/:app/workspace  200 application/json.publication|1.listing?|1.title?: string (minLength 1, maxLength 120) | null
+GET /api/apps/:app/workspace  200 application/json.publication|1.listing?|1.version?: string | null
+GET /api/apps/:app/workspace  200 application/json.publication|1.listing?|1: closed object
 GET /api/apps/:app/workspace  200 application/json.publication|1.manifest.description?: string (maxLength 2000) | null
 GET /api/apps/:app/workspace  200 application/json.publication|1.manifest.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
 GET /api/apps/:app/workspace  200 application/json.publication|1.manifest: closed object
@@ -699,6 +711,18 @@ GET /api/apps/:app/workspace/display  200 application/json.gitPath: string
 GET /api/apps/:app/workspace/display  200 application/json.gitUrl: string
 GET /api/apps/:app/workspace/display  200 application/json.namespace: string | null
 GET /api/apps/:app/workspace/display  200 application/json.publication: closed object | closed object | null
+GET /api/apps/:app/workspace/display  200 application/json.publication|1.listing?: closed object | null
+GET /api/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.format: "v1" | "v2"
+GET /api/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.icon?: closed object | null
+GET /api/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.icon?|1.src: schema (pattern "^data:image\\/") (pattern "^(?:data:image\\/(?:svg\\+xml|png|webp|jpeg);base64,[A-Za-z0-9+/]*={0,2}|https:\\/\\/\\S+)$", maxLength 32768)
+GET /api/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.icon?|1: closed object
+GET /api/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.page: boolean
+GET /api/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.preview: boolean
+GET /api/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.readme: boolean
+GET /api/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.screenshots: Array<string>
+GET /api/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.title?: string (minLength 1, maxLength 120) | null
+GET /api/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.version?: string | null
+GET /api/apps/:app/workspace/display  200 application/json.publication|1.listing?|1: closed object
 GET /api/apps/:app/workspace/display  200 application/json.publication|1.manifest.description?: string (maxLength 2000) | null
 GET /api/apps/:app/workspace/display  200 application/json.publication|1.manifest.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
 GET /api/apps/:app/workspace/display  200 application/json.publication|1.manifest: closed object

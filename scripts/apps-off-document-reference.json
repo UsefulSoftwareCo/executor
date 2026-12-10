@@ -75,6 +75,11 @@
             "put /dashboard/api/apps/{app}/accounts/user/{requirement}/{account}"
           ],
           "why": "on a listed link filled only by makeAgentAccounts(...).links in packages/apps-host/src/node/agent-accounts.ts from apps_host_account_checks; on a link answer only by checkSaved in packages/apps-host/src/node/check-saved.ts; both run only for a new-format app, so a today's app's link never carries it"
+        },
+        {
+          "name": "listing on a ready publication (PublicationListing)",
+          "in": ["get /api/apps/{app}/workspace", "get /api/apps/{app}/workspace/display"],
+          "why": "an optional field of a ready app's publication readiness that says what its Explore listing will show (format, title, version, icon, README, screenshots, page and preview), read from the saved files for today's and new-format apps alike; it is present whether the new format is on or off, and a client that predates it ignores it"
         }
       ],
       "deleteWhileOff": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
@@ -169,6 +174,14 @@
             "put /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}"
           ],
           "why": "on a listed link filled only by makeAgentAccounts(...).links in packages/apps-host/src/node/agent-accounts.ts from apps_host_account_checks; on a link answer only by checkSaved in packages/apps-host/src/node/check-saved.ts; both run only for a new-format app, so a today's app's link never carries it"
+        },
+        {
+          "name": "listing on a ready publication (PublicationListing)",
+          "in": [
+            "get /api/organizations/{organization}/apps/{app}/workspace",
+            "get /api/organizations/{organization}/apps/{app}/workspace/display"
+          ],
+          "why": "an optional field of a ready app's publication readiness that says what its Explore listing will show (format, title, version, icon, README, screenshots, page and preview), read from the saved files for today's and new-format apps alike; it is present whether the new format is on or off, and a client that predates it ignores it"
         }
       ],
       "deleteWhileOff": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
@@ -265,6 +278,14 @@
             "put /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}"
           ],
           "why": "on a listed link filled only by makeAgentAccounts(...).links in packages/apps-host/src/node/agent-accounts.ts from apps_host_account_checks; on a link answer only by checkSaved in packages/apps-host/src/node/check-saved.ts; both run only for a new-format app, so a today's app's link never carries it"
+        },
+        {
+          "name": "listing on a ready publication (PublicationListing)",
+          "in": [
+            "get /api/organizations/{organization}/apps/{app}/workspace",
+            "get /api/organizations/{organization}/apps/{app}/workspace/display"
+          ],
+          "why": "an optional field of a ready app's publication readiness that says what its Explore listing will show (format, title, version, icon, README, screenshots, page and preview), read from the saved files for today's and new-format apps alike; it is present whether the new format is on or off, and a client that predates it ignores it"
         }
       ],
       "accountRoutes": "the account routes listed above no longer name NewFormatAppAccounts among their errors: a new-format app is served through the app host instead of refused, which narrows these operations toward the base; the schema stays for the MCP connection refusal",
@@ -1039,8 +1060,8 @@
         "get /api/apps": "eddfafc2eb7b73385e3bd58e513756b1f4dfb1a754594f4a62e210f4e549f0f0",
         "post /api/apps": "3e2afec61531b4cd3ba02a825c5a4681884b87f1027d75061b4ebd167052bd77",
         "get /api/apps/{app}/authoring": "5348afb33f14c464bd37d1afb89f75f1ac6ddf717127a03132672639d3621f52",
-        "get /api/apps/{app}/workspace": "45ad9935c941d0149934afa17d4f0c56100e82574a2c5fc0eb00a3c4318dfdbc",
-        "get /api/apps/{app}/workspace/display": "43dee3829a5d933df456885d18b9b894e08a0fa3b040c874612c08ae84df8a78",
+        "get /api/apps/{app}/workspace": "95bf73c526255dea8ab04c02de6b2492543ae1723e59ca516d3c3cbe0f611a08",
+        "get /api/apps/{app}/workspace/display": "07e6691a94f97fbea438a772532195931f85d2ae5104e9651385ed15820c249b",
         "get /api/apps/{app}/commits/{commit}/display/file": "9e6c2d9b5b4aba0aa6fb256225287a121e21ceefc4a5b3177f512bba124f418e",
         "post /api/apps/{app}/commits": "3caf68c448572a021a899ef239536ded2c301a17f24bf0ab59751cf6270ec5f6",
         "post /api/apps/{app}/deploy": "c968b293f0efc367fdc27b84b9dd3d3f8792fe83f14c77fbff9926ce2eddc10f",
@@ -1251,8 +1272,8 @@
         "get /api/organizations/{organization}/apps": "e3a96d908efdd52fa2f81a93ca84c87c91d8e1f1079448df19b27c90f1e30dd4",
         "post /api/organizations/{organization}/apps": "1648ef3ec0057ccaa629c43b9ca0d7c20ed1b5c6eeb59aa0e70b32ae12fdcd8d",
         "get /api/organizations/{organization}/apps/{app}/authoring": "6f133f49045c316ff2877d8bbf286ac36ca7b6af0e56da5ede318db7fd19ea6d",
-        "get /api/organizations/{organization}/apps/{app}/workspace": "db6dd09bf798479f4dd6e4bd05b7483d5390249e1e21d033b1f3430b57781d0a",
-        "get /api/organizations/{organization}/apps/{app}/workspace/display": "b68ee6dfc837f9361b8fe058dcc2d9e30868ce265e5fa3f07b2d9b28b8096eb0",
+        "get /api/organizations/{organization}/apps/{app}/workspace": "fc466f8fbfc1afd4103b3060bfa045583be3b22beacf02e7f63ba5ff4143eaa4",
+        "get /api/organizations/{organization}/apps/{app}/workspace/display": "260bfc758b82a1d3c40b9be8102916b7aceefff47c5c10caf1cc6d7f01e82b4a",
         "get /api/organizations/{organization}/apps/{app}/commits/{commit}/display/file": "21406b4ef9abe664688690f17f4ea3d825d6d59fb5a859a93bffe1a64bb2f8ee",
         "post /api/organizations/{organization}/apps/{app}/commits": "5b80c7952c7e8e0944b4630bb6dc041fe3a298e0d5e3695ccafad0dd3abdc831",
         "post /api/organizations/{organization}/apps/{app}/deploy": "e52e494a108028db51cd59278c5a58dba95ed4c28def84df1f631d79914fd0ea",
@@ -1522,8 +1543,8 @@
         "get /api/organizations/{organization}/apps": "e3a96d908efdd52fa2f81a93ca84c87c91d8e1f1079448df19b27c90f1e30dd4",
         "post /api/organizations/{organization}/apps": "1648ef3ec0057ccaa629c43b9ca0d7c20ed1b5c6eeb59aa0e70b32ae12fdcd8d",
         "get /api/organizations/{organization}/apps/{app}/authoring": "6f133f49045c316ff2877d8bbf286ac36ca7b6af0e56da5ede318db7fd19ea6d",
-        "get /api/organizations/{organization}/apps/{app}/workspace": "db6dd09bf798479f4dd6e4bd05b7483d5390249e1e21d033b1f3430b57781d0a",
-        "get /api/organizations/{organization}/apps/{app}/workspace/display": "b68ee6dfc837f9361b8fe058dcc2d9e30868ce265e5fa3f07b2d9b28b8096eb0",
+        "get /api/organizations/{organization}/apps/{app}/workspace": "fc466f8fbfc1afd4103b3060bfa045583be3b22beacf02e7f63ba5ff4143eaa4",
+        "get /api/organizations/{organization}/apps/{app}/workspace/display": "260bfc758b82a1d3c40b9be8102916b7aceefff47c5c10caf1cc6d7f01e82b4a",
         "get /api/organizations/{organization}/apps/{app}/commits/{commit}/display/file": "21406b4ef9abe664688690f17f4ea3d825d6d59fb5a859a93bffe1a64bb2f8ee",
         "post /api/organizations/{organization}/apps/{app}/commits": "5b80c7952c7e8e0944b4630bb6dc041fe3a298e0d5e3695ccafad0dd3abdc831",
         "post /api/organizations/{organization}/apps/{app}/deploy": "e52e494a108028db51cd59278c5a58dba95ed4c28def84df1f631d79914fd0ea",

@@ -33,6 +33,7 @@ export const PublicationsGroup = HttpApiGroup.make("publications")
         owner: PublicationInputs.preview.fields.owner,
         namespace: PublicationInputs.preview.fields.namespace,
         files: PublicationInputs.preview.fields.files,
+        commit: PublicationInputs.preview.fields.commit,
       }),
       success: PublicationReadiness,
       error: [StorageError, ...sourceErrors, AppNotFound, RegistryError],

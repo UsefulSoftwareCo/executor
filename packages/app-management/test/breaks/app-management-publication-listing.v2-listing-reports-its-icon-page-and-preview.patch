@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/contracts/registry.ts b/packages/sdk/src/contracts/registry.ts
+--- a/packages/sdk/src/contracts/registry.ts
++++ b/packages/sdk/src/contracts/registry.ts
+@@ -271,7 +271,7 @@ export const publicationListing = (
+     screenshots,
+     page,
+     preview:
+-      page &&
++      true &&
+       previewFile !== undefined &&
+       isTextFile(previewFile) &&
+       previewFile.content.trim() !== "",

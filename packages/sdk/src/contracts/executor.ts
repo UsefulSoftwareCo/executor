@@ -57,7 +57,11 @@ import type {
 import type { BlobStorage } from "./blobs.ts";
 import type { MarkdownReader, MarkdownUnavailable } from "./markdown.ts";
 import { RepositoryHost, type RepositoryBackend, type SourceFiles } from "./source.ts";
-import { PublicListingIconsHost, type RegistryOptions } from "./registry.ts";
+import {
+  PublicListingIconsHost,
+  type PublicListingIcons,
+  type RegistryOptions,
+} from "./registry.ts";
 import type { CatalogReadOptions } from "./declarations.ts";
 
 /**
@@ -439,6 +443,7 @@ export type Executor = Omit<
     readonly publishChecked: <E>(
       input: Parameters<FlatExecutor["publications"]["publish"]>[0],
       beforeWrite: (app: AppBeforeWrite) => Effect.Effect<void, E>,
+      options?: { readonly resolvePreview?: PublicListingIcons["resolvePreview"] },
     ) => Effect.Effect<
       Effect.Success<ReturnType<FlatExecutor["publications"]["publish"]>>,
       Effect.Error<ReturnType<FlatExecutor["publications"]["publish"]>> | E

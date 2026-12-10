@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If screenshots over 2 MB count, the Publish dialog lists an image the registry skips and shows the wrong count."
+}

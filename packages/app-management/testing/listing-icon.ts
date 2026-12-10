@@ -11,7 +11,9 @@ import {
   makeExecutorStorage,
   runtimeAdapter,
   type Executor,
+  type PublicationListing,
   type RegistryStorage,
+  type SourceFile,
   type SourceFiles,
 } from "@executor-js/sdk/core";
 import { markdownRefusals } from "@executor-js/sdk/markdown";
@@ -57,12 +59,15 @@ export const appFiles = (input: {
   readonly readme?: string;
   readonly description?: string;
   readonly title?: string;
+  readonly version?: string;
+  readonly extra?: ReadonlyArray<SourceFile>;
 }): SourceFiles => [
   {
     path: "package.json",
     content: `${JSON.stringify(
       {
         name: input.name,
+        ...(input.version === undefined ? {} : { version: input.version }),
         ...(input.description === undefined ? {} : { description: input.description }),
         type: "module",
         ...(input.title === undefined ? {} : { executor: { title: input.title } }),
@@ -75,17 +80,25 @@ export const appFiles = (input: {
   { path: "index.ts", content: 'export { icons } from "./icon.ts";\n' },
   { path: "icon.ts", content: input.icon },
   ...(input.readme === undefined ? [] : [{ path: "README.md", content: input.readme }]),
+  ...(input.extra ?? []),
 ];
 
 export const newFormatAppFiles = (input: {
   readonly name: string;
   readonly icon?: string;
   readonly built?: number;
+  readonly manifest?: Readonly<Record<string, unknown>>;
+  readonly extra?: ReadonlyArray<SourceFile>;
 }): SourceFiles => [
   {
     path: "package.json",
     content: `${JSON.stringify(
-      { name: input.name, type: "module", dependencies: { apps: "2.0.0-next.4" } },
+      {
+        name: input.name,
+        ...input.manifest,
+        type: "module",
+        dependencies: { apps: "2.0.0-next.4" },
+      },
       null,
       2,
     )}\n`,
@@ -99,7 +112,17 @@ export const newFormatAppFiles = (input: {
     path: `ui/dist/assets/chunk-${index}.js`,
     content: `export const chunk = ${index};\n`,
   })),
+  ...(input.extra ?? []),
 ];
+
+const pngHeader = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
+export const screenshot = (path: string, bytes = 64) => ({
+  path,
+  content: Buffer.from(
+    Uint8Array.from({ length: bytes }, (_, index) => pngHeader[index] ?? 0),
+  ).toString("base64"),
+  encoding: "base64" as const,
+});
 
 const emptyCatalog: RegistryStorage = {
   get: () => Effect.fail(new RegistryError({ reason: "not-found" })),
@@ -131,6 +154,11 @@ export interface ListingIconHost {
     files: SourceFiles,
   ) => Effect.Effect<{ readonly app: string; readonly commit: string }, unknown>;
   readonly readiness: (app: string, files: SourceFiles) => Effect.Effect<string, unknown>;
+  readonly listing: (
+    app: string,
+    commit: string | undefined,
+    files: SourceFiles,
+  ) => Effect.Effect<PublicationListing | undefined, unknown>;
 }
 
 export const withListingIconHost = <A, E>(
@@ -181,6 +209,20 @@ export const withListingIconHost = <A, E>(
           .pipe(
             Effect.map((readiness) =>
               readiness.status === "ready" ? "ready" : readiness.issue.reason,
+            ),
+          ),
+      listing: (app, commit, files) =>
+        executor.publications
+          .preview({
+            owner,
+            namespace: "acme.executor.community",
+            app,
+            files,
+            ...(commit === undefined ? {} : { commit }),
+          } as never)
+          .pipe(
+            Effect.map((readiness) =>
+              readiness.status === "ready" ? readiness.listing : undefined,
             ),
           ),
     };
