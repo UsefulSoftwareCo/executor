@@ -206,8 +206,6 @@ const makeAppDomainCoordinator = Effect.gen(function* () {
           Effect.timeout(stepTimeout),
         );
         yield* state.storage.delete("reconcileError");
-        const legacy = Array.from((yield* state.storage.list({ prefix: "team:" })).keys());
-        if (legacy.length > 0) yield* state.storage.delete(legacy);
         return records.some((record) => record.status === "pending") ? 15_000 : 300_000;
       }),
     ).pipe(

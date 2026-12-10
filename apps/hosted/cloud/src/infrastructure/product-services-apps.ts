@@ -30,11 +30,7 @@ import type { SqlClient } from "effect/sql";
 import { cloudAppUiBase } from "../contracts/app-ui.ts";
 import { cloudAddressStatus } from "./app-domain-status-apps.ts";
 import { accountCapabilitiesAnswer } from "@executor-js/apps-host/account-capabilities";
-import {
-  cloudAccountsPerExecution,
-  cloudSettingsKey,
-  recheckAfterForTest,
-} from "./cloud-apps-accounts.ts";
+import { cloudAccountsPerExecution, cloudSettingsKey } from "./cloud-apps-accounts.ts";
 import { CloudAppsCapabilities } from "./cloud-apps-capabilities.ts";
 import { CloudMemberDeparted } from "./cloud-member-departure.ts";
 import { CloudOverdueAccountEvents } from "./cloud-account-events-sweep.ts";
@@ -142,7 +138,6 @@ export const cloudProductServices = Effect.fn(function* (
   const { accountsFor, accountsIn } = cloudAccountsPerExecution({
     dashboardOrigin: addresses.dashboardOrigin,
     settingsKey,
-    recheckAfterForTestMs: recheckAfterForTest(environment.RECHECK_AFTER_FOR_TEST_MS),
     owners: namedOwners(yield* NamedOrganizationsList),
   });
   const today = yield* todaysProductServices(databases, sources, markdown, registry).pipe(

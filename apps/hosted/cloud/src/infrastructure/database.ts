@@ -5,7 +5,6 @@ import * as Planetscale from "alchemy/Planetscale";
 import { Random, RuntimeContext } from "alchemy";
 import { AlchemyContext } from "alchemy/AlchemyContext";
 import type { InputProps } from "alchemy/Input";
-import { adopt } from "alchemy/AdoptPolicy";
 import { retain } from "alchemy/RemovalPolicy";
 import { PgClient } from "@effect/sql-pg";
 import {
@@ -124,7 +123,6 @@ const productionDatabase = Effect.gen(function* () {
     name: Config.String("PLANETSCALE_DATABASE_NAME"),
     clusterSize: Config.String("PLANETSCALE_CLUSTER_SIZE"),
     region: Config.String("PLANETSCALE_REGION"),
-    adopt: Config.Boolean("PLANETSCALE_ADOPT_DATABASE").pipe(Config.withDefault(false)),
     connectionLimit: Config.Number("CLOUD_DATABASE_CONNECTION_LIMIT").pipe(Config.option),
   });
   const connectionLimit = yield* Schema.decodeUnknownEffect(
@@ -134,7 +132,7 @@ const productionDatabase = Effect.gen(function* () {
     name: settings.name,
     clusterSize: settings.clusterSize,
     region: { slug: settings.region },
-  }).pipe(adopt(settings.adopt), retain());
+  }).pipe(retain());
   const role = yield* Planetscale.PostgresRole("RuntimeRole", {
     database,
     inheritedRoles: ["pg_read_all_data", "pg_write_all_data"],

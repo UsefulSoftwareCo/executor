@@ -1,5 +1,5 @@
 import type { StorageError } from "@executor-js/sdk/core";
-import { Config, Context, Duration, Effect, Exit, Layer } from "effect";
+import { Context, Effect, Exit, Layer } from "effect";
 
 export type OverdueAccountEvents = Effect.Effect<ReadonlyArray<string>, StorageError> | undefined;
 
@@ -31,26 +31,10 @@ const ringOverdue = <ROut, LE, RIn>(product: Layer.Layer<ROut, LE, RIn>) =>
       );
   }).pipe(Effect.withSpan("apps-host.account_events.overdue"));
 
-const heldForTest = <A, E, R>(job: Effect.Effect<A, E, R>) =>
-  Effect.gen(function* () {
-    const hold = yield* Effect.orDie(
-      Effect.gen(function* () {
-        return yield* Config.Number("RECOVERY_HOLD_FOR_TEST_MS").pipe(Config.withDefault(0));
-      }),
-    );
-    if (hold > 0)
-      yield* Effect.sleep(Duration.millis(hold)).pipe(
-        Effect.withSpan("job.repository.recover.held_for_test", {
-          attributes: { "executor.test.hold_ms": hold },
-        }),
-      );
-    return yield* job;
-  });
-
 export const withOverdueAccountEvents = <A, E, R, ROut, LE, RIn>(
   job: Effect.Effect<A, E, R>,
   product: Layer.Layer<ROut, LE, RIn>,
 ) =>
-  Effect.all([Effect.exit(heldForTest(job)), ringOverdue(product)], { concurrency: 2 }).pipe(
+  Effect.all([Effect.exit(job), ringOverdue(product)], { concurrency: 2 }).pipe(
     Effect.flatMap(([exit]) => exit),
   );

@@ -36,20 +36,7 @@ export const orphanBranches = (
 
 const maxPages = 50;
 
-export const planetScaleApi = Effect.gen(function* () {
-  const configured = yield* Config.option(Config.NonEmptyString("TEST_STAGE_PLANETSCALE_API"));
-  if (Option.isNone(configured)) return "https://api.planetscale.com";
-  const url = yield* Effect.try({
-    try: () => new URL(configured.value),
-    catch: () =>
-      new OrphanBranchesUnreadable({ message: "TEST_STAGE_PLANETSCALE_API is not a URL." }),
-  });
-  if (url.protocol !== "http:" || !["localhost", "127.0.0.1"].includes(url.hostname))
-    return yield* new OrphanBranchesUnreadable({
-      message: "TEST_STAGE_PLANETSCALE_API may only name a local stand-in.",
-    });
-  return url.origin;
-});
+export const planetScaleApi = "https://api.planetscale.com";
 
 export const findOrphanBranches = (leases: ReadonlySet<string>, now: number) =>
   Effect.gen(function* () {
@@ -58,9 +45,8 @@ export const findOrphanBranches = (leases: ReadonlySet<string>, now: number) =>
     const organization = yield* Config.NonEmptyString("PLANETSCALE_ORGANIZATION");
     const id = yield* Config.Redacted("PLANETSCALE_API_TOKEN_ID");
     const token = yield* Config.Redacted("PLANETSCALE_API_TOKEN");
-    const api = yield* planetScaleApi;
     const http = yield* HttpClient.HttpClient;
-    const base = `${api}/v1/organizations/${encodeURIComponent(organization)}/databases/${encodeURIComponent(database.value)}/branches`;
+    const base = `${planetScaleApi}/v1/organizations/${encodeURIComponent(organization)}/databases/${encodeURIComponent(database.value)}/branches`;
     const branches: TestBranch[] = [];
     for (let page = 1; page <= maxPages; page += 1) {
       const response = yield* http.execute(

@@ -3,7 +3,6 @@ import { Config, Console, Duration, Effect, Option, Redacted, Schedule, Schema }
 import { HttpClient, HttpClientRequest, HttpClientResponse } from "effect/http";
 import { layer as alchemyRuntime } from "alchemy/Alchemist/Runtime";
 import { store } from "alchemy/Alchemist/routes/state";
-import { makeHttpStateStore } from "alchemy/State";
 import { sourceNamespace } from "../contracts/artifacts-namespace.ts";
 import { TestStageFailed } from "../contracts/test-stage-lifetime.ts";
 import { testStagePrefix } from "../infrastructure/stage.ts";
@@ -92,17 +91,7 @@ const recordKinds: Readonly<Record<string, "removed" | "kept" | "planetscale">> 
   ),
 };
 
-const sharedState = Effect.gen(function* () {
-  const url = yield* Config.option(Config.String("TEST_STAGE_STATE_STORE_URL"));
-  if (Option.isNone(url))
-    return yield* store({ backend: "cloudflare" }).pipe(Effect.provide(alchemyRuntime()));
-  const token = yield* Config.Redacted("TEST_STAGE_STATE_STORE_TOKEN");
-  return yield* makeHttpStateStore({
-    url: url.value,
-    authToken: Redacted.value(token),
-    id: "http",
-  });
-});
+const sharedState = store({ backend: "cloudflare" }).pipe(Effect.provide(alchemyRuntime()));
 
 const isUndecryptable = (error: unknown) =>
   typeof error === "object" &&
@@ -120,9 +109,7 @@ export const stageRecords = (slug: string) =>
     const shared = yield* sharedState;
     const target = { stack, stage: `${testStagePrefix}${slug}` };
     const fqns = yield* shared.list(target);
-    const backoff = yield* Config.Duration("TEST_STAGE_API_BACKOFF").pipe(
-      Config.withDefault(Duration.seconds(1)),
-    );
+    const backoff = Duration.seconds(1);
     const reads = yield* Effect.forEach(
       fqns,
       (fqn) =>
@@ -207,12 +194,11 @@ const client = Effect.gen(function* () {
   const axiom = yield* Config.Redacted("AXIOM_TOKEN");
   const axiomOrg = yield* Config.NonEmptyString("AXIOM_ORG_ID");
   const artifacts = yield* Config.option(Config.Redacted("CLOUDFLARE_ARTIFACTS_TOKEN"));
-  const origin = (name: string, real: string) => Config.String(name).pipe(Config.withDefault(real));
   const origins = {
-    cloudflare: `${yield* origin("TEST_STAGE_CLOUDFLARE_API", "https://api.cloudflare.com")}/client/v4`,
-    artifacts: `${yield* origin("TEST_STAGE_CLOUDFLARE_API", "https://api.cloudflare.com")}/client/v4`,
-    neon: `${yield* origin("TEST_STAGE_NEON_API", "https://console.neon.tech")}/api/v2`,
-    axiom: `${yield* origin("TEST_STAGE_AXIOM_API", "https://api.axiom.co")}/v2`,
+    cloudflare: "https://api.cloudflare.com/client/v4",
+    artifacts: "https://api.cloudflare.com/client/v4",
+    neon: "https://console.neon.tech/api/v2",
+    axiom: "https://api.axiom.co/v2",
   };
   const request = (api: Service, path: string) => {
     const base = HttpClientRequest.make("GET")(`${origins[api]}${path}`);
@@ -237,9 +223,7 @@ const client = Effect.gen(function* () {
   };
   const send = (outgoing: HttpClientRequest.HttpClientRequest, what: string) =>
     Effect.gen(function* () {
-      const backoff = yield* Config.Duration("TEST_STAGE_API_BACKOFF").pipe(
-        Config.withDefault(Duration.seconds(2)),
-      );
+      const backoff = Duration.seconds(2);
       for (let attempt = 1; ; attempt += 1) {
         const response = yield* http.execute(outgoing).pipe(
           Effect.timeout("30 seconds"),
@@ -700,9 +684,7 @@ const removeBucket = (name: string) =>
   Effect.gen(function* () {
     const api = yield* client;
     const path = `/accounts/${encodeURIComponent(api.account)}/r2/buckets/${encodeURIComponent(name)}`;
-    const settle = yield* Config.Duration("TEST_STAGE_REMOVAL_SETTLE").pipe(
-      Config.withDefault(Duration.seconds(10)),
-    );
+    const settle = Duration.seconds(10);
     for (let attempt = 1; ; attempt += 1) {
       let previous = "";
       for (;;) {
@@ -739,9 +721,7 @@ export const destroyUnreadableStage = (slug: string, fqns: ReadonlyArray<string>
     const api = yield* client;
     const accountPath = `/accounts/${encodeURIComponent(api.account)}`;
     const neonProject = yield* Config.NonEmptyString("TEST_STAGE_NEON_PROJECT_ID");
-    const settle = yield* Config.Duration("TEST_STAGE_REMOVAL_SETTLE").pipe(
-      Config.withDefault(Duration.seconds(10)),
-    );
+    const settle = Duration.seconds(10);
     const found = yield* stageInventory(slug);
     if (found.blockers.length > 0)
       return yield* failed(`${found.blockers.join(" ")} Nothing was removed.`);

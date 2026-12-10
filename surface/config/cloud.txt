@@ -91,7 +91,6 @@ OAUTH_PROXY_PRODUCTION_URL  Config.String in apps/hosted/cloud/src/implementatio
 OAUTH_PROXY_PRODUCTION_URL  Config.String in apps/hosted/cloud/src/infrastructure/deploy-settings.ts
 OAUTH_PROXY_SECRET  Config.Redacted in apps/hosted/cloud/src/implementation/oauth-proxy-settings.ts
 OTEL_EXPORTER_OTLP_METRICS_PROTOCOL  Config.String in packages/telemetry/src/config.ts
-PLANETSCALE_ADOPT_DATABASE  Config.Boolean in apps/hosted/cloud/src/infrastructure/database.ts
 PLANETSCALE_CLUSTER_SIZE  Config.String in apps/hosted/cloud/src/infrastructure/database.ts
 PLANETSCALE_DATABASE_NAME  Config.String in apps/hosted/cloud/src/infrastructure/database.ts
 PLANETSCALE_REGION  Config.String in apps/hosted/cloud/src/infrastructure/database.ts
@@ -104,7 +103,6 @@ TEST_STAGE_AUTH_RATE_LIMIT  Config.Boolean in apps/hosted/cloud/src/infrastructu
 TEST_STAGE_DATABASE  Config.NonEmptyString in apps/hosted/cloud/src/infrastructure/preview-database.ts
 TEST_STAGE_DATABASE_FOR  Config.String in apps/hosted/cloud/src/infrastructure/apps-platform-setting.ts
 TEST_STAGE_DOMAIN  Config.String in apps/hosted/cloud/src/infrastructure/stage.ts
-TEST_STAGE_EMULATOR_HOST  Config.String in apps/hosted/cloud/src/infrastructure/emulators.ts
 TEST_STAGE_EXPIRES_AT  Config.Number in apps/hosted/cloud/src/infrastructure/test-stage-expiry.ts
 TEST_STAGE_NEON_PROJECT_ID  Config.NonEmptyString in apps/hosted/cloud/src/infrastructure/preview-database.ts
 V1_WORKOS_API_KEY  Config.Redacted in apps/hosted/cloud/src/infrastructure/v1-api-key-settings.ts
