@@ -38,7 +38,7 @@
     - text: Notes agent
   - text: Tools
   - combobox "Tools": Legacy
-  - paragraph: Adapts tool layout to your agent for automatic discovery and low context use.
+  - paragraph: Hides app tools behind generic search, call, and execute tools.
   - img
   - searchbox "Search apps"
   - region "Can use":
