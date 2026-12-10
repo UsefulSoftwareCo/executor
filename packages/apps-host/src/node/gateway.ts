@@ -1381,8 +1381,6 @@ export const appsHostBackend = <E extends Error>(
             if (lost !== undefined) {
               const ran = yield* undelivered(input.app, lost);
               if (tool.readOnly && sentVia === via) {
-                if (plane.resendPauseForTestMs !== undefined)
-                  yield* Effect.sleep(Duration.millis(plane.resendPauseForTestMs));
                 sentVia = `resent:${via}`;
                 callKey = crypto.randomUUID();
                 round -= 1;

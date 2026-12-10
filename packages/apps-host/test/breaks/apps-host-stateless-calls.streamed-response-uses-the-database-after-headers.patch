@@ -1,11 +1,11 @@
 diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
 --- a/packages/apps-host/src/worker/entry.ts
 +++ b/packages/apps-host/src/worker/entry.ts
-@@ -2970,6 +2970,7 @@
+@@ -2833,6 +2833,7 @@
          }),
        );
        started = startOf(admitted);
 +      live?.invocation.end("the app's reply began");
-       if (
-         call.row.kind === "request" &&
-         this.#countedForTest("tool", RECORDS_PRUNED, this.env.RECORD_PRUNED_FOR_TEST ?? 0)
+     } catch (error) {
+       settle(true);
+       if (error instanceof FirstResponseTimeout) {

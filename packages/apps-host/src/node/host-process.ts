@@ -87,34 +87,6 @@ export const startAppsHost = (options: {
   readonly hostLimits?: HostLimits | undefined;
   readonly capabilities?: CapabilitiesHandler | undefined;
   readonly egress?: AppEgress | undefined;
-  readonly unreachableForTest?: boolean | undefined;
-  readonly failedTouchesForTest?: number | undefined;
-  readonly answersLostForTest?: number | undefined;
-  readonly answersEmptiedForTest?: number | undefined;
-  readonly closesLostForTest?: number | undefined;
-  readonly abortCallForTest?:
-    | "before-begin"
-    | "after-begin"
-    | "listing-before-begin"
-    | "request-before-begin"
-    | "request-after-answer"
-    | undefined;
-  readonly abortCallTimesForTest?: number | undefined;
-  readonly deployPauseForTestMs?: number | undefined;
-  readonly deployAnswerLostForTest?: number | undefined;
-  readonly deployRejectedForTest?: number | undefined;
-  readonly alarmWritesFailingForTestMs?: number | undefined;
-  readonly removalMarkFailingForTest?: number | undefined;
-  readonly admittedFailingForTest?: number | undefined;
-  readonly databaseFullForTestMs?: number | undefined;
-  readonly ingestFailingForTest?: number | undefined;
-  readonly beginFailingForTest?: number | undefined;
-  readonly recordPrunedForTest?: number | undefined;
-  readonly eventsRefusedForTest?: number | undefined;
-  readonly eventsRetryForTestMs?: number | undefined;
-  readonly eventsDroppedForTest?: number | undefined;
-  readonly eventsRefusedOnFirstBuildForTest?: number | undefined;
-  readonly cleanupFailingForTest?: number | undefined;
   readonly shippedVendor?: string | undefined;
   readonly pageMode?: "files" | "surface" | "surface-then-files" | undefined;
   readonly namedOrganizations?: string | undefined;
@@ -217,36 +189,6 @@ export const startAppsHost = (options: {
           JsonBinding.local("FIRST_RESPONSE_CEILING_MS", limits.firstResponseCeilingMs),
           JsonBinding.local("DATABASE_BYTES_LIMIT", limits.databaseBytes),
           JsonBinding.local("RECORDS_BYTES_LIMIT", limits.recordsBytes),
-          JsonBinding.local("FAILED_TOUCHES_FOR_TEST", options.failedTouchesForTest ?? 0),
-          JsonBinding.local("ANSWERS_LOST_FOR_TEST", options.answersLostForTest ?? 0),
-          JsonBinding.local("ANSWERS_EMPTIED_FOR_TEST", options.answersEmptiedForTest ?? 0),
-          JsonBinding.local("CLOSES_LOST_FOR_TEST", options.closesLostForTest ?? 0),
-          JsonBinding.local("ABORT_CALL_FOR_TEST", options.abortCallForTest ?? ""),
-          JsonBinding.local("ABORT_CALL_TIMES_FOR_TEST", options.abortCallTimesForTest ?? 1),
-          JsonBinding.local("DEPLOY_PAUSE_FOR_TEST_MS", options.deployPauseForTestMs ?? 0),
-          JsonBinding.local("DEPLOY_ANSWER_LOST_FOR_TEST", options.deployAnswerLostForTest ?? 0),
-          JsonBinding.local("DEPLOY_REJECTED_FOR_TEST", options.deployRejectedForTest ?? 0),
-          JsonBinding.local(
-            "REMOVAL_MARK_FAILING_FOR_TEST",
-            options.removalMarkFailingForTest ?? 0,
-          ),
-          JsonBinding.local("ADMITTED_FAILING_FOR_TEST", options.admittedFailingForTest ?? 0),
-          JsonBinding.local("DATABASE_FULL_FOR_TEST_MS", options.databaseFullForTestMs ?? 0),
-          JsonBinding.local("INGEST_FAILING_FOR_TEST", options.ingestFailingForTest ?? 0),
-          JsonBinding.local("BEGIN_FAILING_FOR_TEST", options.beginFailingForTest ?? 0),
-          JsonBinding.local("RECORD_PRUNED_FOR_TEST", options.recordPrunedForTest ?? 0),
-          JsonBinding.local("EVENTS_REFUSED_FOR_TEST", options.eventsRefusedForTest ?? 0),
-          JsonBinding.local("EVENTS_RETRY_FOR_TEST_MS", options.eventsRetryForTestMs ?? 0),
-          JsonBinding.local("EVENTS_DROPPED_FOR_TEST", options.eventsDroppedForTest ?? 0),
-          JsonBinding.local(
-            "EVENTS_REFUSED_ON_FIRST_BUILD_FOR_TEST",
-            options.eventsRefusedOnFirstBuildForTest ?? 0,
-          ),
-          JsonBinding.local("CLEANUP_FAILING_FOR_TEST", options.cleanupFailingForTest ?? 0),
-          JsonBinding.local(
-            "ALARM_WRITES_FAILING_FOR_TEST_MS",
-            options.alarmWritesFailingForTestMs ?? 0,
-          ),
           JsonBinding.local("APPS_PRIVATE_FETCH", options.egress?.allowPrivateAppFetch === true),
           JsonBinding.local("APPS_ALLOWED_ORIGINS", [...(options.egress?.allowedOrigins ?? [])]),
           JsonBinding.local(
@@ -281,7 +223,7 @@ export const startAppsHost = (options: {
     const send = yield* FetchHttpClient.Fetch;
     const host = makeAppsHost(
       {
-        origin: options.unreachableForTest === true ? "http://127.0.0.1:1" : origin.toString(),
+        origin: origin.toString(),
         secret,
         send: (request) => send(request, { keepalive: false }),
         socket: (url, headers) =>

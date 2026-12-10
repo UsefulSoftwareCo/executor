@@ -175,10 +175,7 @@ export const makeOnboarding = Effect.fn("onboarding.service")(function* (options
       Effect.withSpan("onboarding.create"),
     );
   const setup: typeof Onboarding.Service.setup = () =>
-    Effect.succeed({
-      order: "assistant_first" as const,
-      enrolled: false,
-    }).pipe(Effect.withSpan("onboarding.setup"));
+    Effect.succeed({}).pipe(Effect.withSpan("onboarding.setup"));
   const icon: typeof Onboarding.Service.icon = (userId, owner, key) =>
     Effect.gen(function* () {
       const safeOwner = yield* Schema.decodeUnknownEffect(TeamIconOwner)(owner);

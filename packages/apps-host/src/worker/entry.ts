@@ -145,33 +145,6 @@ export interface Environment {
   readonly DATABASE_BYTES_LIMIT: number;
   readonly RECORDS_BYTES_LIMIT?: number;
   readonly MEASURES_USAGE?: boolean;
-  readonly FAILED_TOUCHES_FOR_TEST?: number;
-  readonly ANSWERS_LOST_FOR_TEST?: number;
-  readonly ANSWERS_EMPTIED_FOR_TEST?: number;
-  readonly CLOSES_LOST_FOR_TEST?: number;
-  readonly ABORT_CALL_FOR_TEST?:
-    | "before-begin"
-    | "after-begin"
-    | "listing-before-begin"
-    | "request-before-begin"
-    | "request-after-answer"
-    | "";
-  readonly ABORT_CALL_TIMES_FOR_TEST?: number;
-  readonly DEPLOY_PAUSE_FOR_TEST_MS?: number;
-  readonly DEPLOY_ANSWER_LOST_FOR_TEST?: number;
-  readonly DEPLOY_REJECTED_FOR_TEST?: number;
-  readonly ALARM_WRITES_FAILING_FOR_TEST_MS?: number;
-  readonly REMOVAL_MARK_FAILING_FOR_TEST?: number;
-  readonly ADMITTED_FAILING_FOR_TEST?: number;
-  readonly DATABASE_FULL_FOR_TEST_MS?: number;
-  readonly INGEST_FAILING_FOR_TEST?: number;
-  readonly BEGIN_FAILING_FOR_TEST?: number;
-  readonly RECORD_PRUNED_FOR_TEST?: number;
-  readonly EVENTS_REFUSED_FOR_TEST?: number;
-  readonly EVENTS_RETRY_FOR_TEST_MS?: number;
-  readonly EVENTS_DROPPED_FOR_TEST?: number;
-  readonly EVENTS_REFUSED_ON_FIRST_BUILD_FOR_TEST?: number;
-  readonly CLEANUP_FAILING_FOR_TEST?: number;
   readonly FIRST_RESPONSE_CEILING_MS: number;
   readonly PUBLIC_FETCH: Fetcher;
   readonly APPS_PRIVATE_FETCH?: boolean;
@@ -193,7 +166,6 @@ interface StartGateStub {
 }
 
 const START_GATE = "starts";
-const ADMITTED_FAILING_HEADER = "x-executor-test-fails-after-admission";
 const START_LEASE_MS = 60_000;
 
 interface Admitted {
@@ -220,8 +192,6 @@ const WAKE_BOOK = "wakes";
 interface AppHostStub {
   describe(app: string, build: string): Promise<Result<AppDescription>>;
   deploy(app: string, build: string, owner: string): Promise<Result<PreparedBuild>>;
-  loseDeployAnswerForTest(): Promise<boolean>;
-  rejectDeployForTest(): Promise<boolean>;
   fetch(request: Request): Promise<Response>;
   remove(): Promise<Result<null>>;
   touch(missed?: { readonly failures: number; readonly error: string }): Promise<void>;
@@ -276,26 +246,11 @@ const vendorBundles = new Map<
   string,
   { readonly files: Readonly<Record<string, string>>; readonly bytes: number }
 >();
-const FAILED_TOUCHES = "failed-touches-for-test";
-const ALARM_WRITES_FAIL_UNTIL = "alarm-writes-fail-until-for-test";
-const ALARM_WRITES_FAIL_FOR_WAKES_AHEAD_MS = 10_000;
-const DATABASE_FULL_UNTIL = "database-full-until-for-test";
-const ANSWERS_LOST = "answers-lost-for-test";
-const ANSWERS_EMPTIED = "answers-emptied-for-test";
-const CLOSES_LOST = "closes-lost-for-test";
-const CALLS_ABORTED = "calls-aborted-for-test";
-const BEGINS_FAILED = "begins-failed-for-test";
-const RECORDS_PRUNED = "records-pruned-for-test";
-const EVENTS_DROPPED_REPORTED = "events-dropped-reported-for-test";
 const ADMISSION_KEEP_MS = 60 * 60_000;
-const EVENTS_REFUSED = "events-refused-for-test";
-const FIRST_BUILD_FOR_TEST = "first-build-for-test";
 const AWAITING_RECORD = "deploy-awaiting-record";
 const AWAITING_RECORD_MS = 10 * 60_000;
 const EVENTS_HELD = "events-held-for-record";
 const DEPLOYING = "deploying";
-const DEPLOY_ANSWERS = "deploy-answers-for-test";
-const DEPLOYS_REJECTED = "deploys-rejected-for-test";
 const DATABASE_AHEAD = "database-ahead";
 const DEPLOY_ALIVE_EVERY_MS = 1_000;
 const DEPLOY_DEAD_AFTER_MS = 3_000;
@@ -1103,11 +1058,6 @@ export class AppHost extends DurableObject<Environment> {
     const generation = this.#generation;
     const superseded = () => this.#hold !== hold || this.#generation !== generation;
     try {
-      if (
-        (this.env.CLEANUP_FAILING_FOR_TEST ?? 0) > 0 &&
-        (this.ctx.storage.kv.get<number>(DATABASE_FULL_UNTIL) ?? 0) > Date.now()
-      )
-        throw new Error("The platform's cleanup was refused, for this test.");
       await this.#call(active, "cleanup()", (entry, db) => entry.cleanup(db), {
         ms: CLEANUP_MS,
         starts: false,
@@ -1190,8 +1140,6 @@ export class AppHost extends DurableObject<Environment> {
   }
 
   async #databaseBytes(): Promise<number | null> {
-    if ((this.ctx.storage.kv.get<number>(DATABASE_FULL_UNTIL) ?? 0) > Date.now())
-      return this.#databaseLimit();
     return this.#database()
       .databaseSize()
       .then(
@@ -1341,37 +1289,32 @@ export class AppHost extends DurableObject<Environment> {
     }
     this.ctx.storage.kv.delete(EVENTS_HELD);
     this.ctx.storage.kv.delete(EVENTS_RETRY);
-    const refusedForTest =
-      this.#countedForTest("tool", EVENTS_REFUSED, this.env.EVENTS_REFUSED_FOR_TEST ?? 0) ||
-      this.#onFirstBuildForTest(build);
-    let unanswered = "the app host refused this hand-over, for this test";
-    const answer = refusedForTest
-      ? undefined
-      : await within(
-          EVENTS_MS,
-          "Recording the app's events",
-          this.env.CONTROL.fetch(`https://control.internal${CapabilityPaths.appEvents(app)}`, {
-            method: "POST",
-            headers: { "content-type": "application/json" },
-            body: JSON.stringify({ events }),
-          }),
-        ).then(
-          async (response) => {
-            if (response.ok)
-              return (await response.json()) as Result<{
-                readonly refused: ReadonlyArray<{
-                  readonly seq: number;
-                  readonly reason: string;
-                }>;
-              }>;
-            unanswered = `it answered HTTP ${response.status}`;
-            return undefined;
-          },
-          (error: unknown) => {
-            unanswered = `the request failed: ${describeError(error)}`;
-            return undefined;
-          },
-        );
+    let unanswered = "";
+    const answer = await within(
+      EVENTS_MS,
+      "Recording the app's events",
+      this.env.CONTROL.fetch(`https://control.internal${CapabilityPaths.appEvents(app)}`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ events }),
+      }),
+    ).then(
+      async (response) => {
+        if (response.ok)
+          return (await response.json()) as Result<{
+            readonly refused: ReadonlyArray<{
+              readonly seq: number;
+              readonly reason: string;
+            }>;
+          }>;
+        unanswered = `it answered HTTP ${response.status}`;
+        return undefined;
+      },
+      (error: unknown) => {
+        unanswered = `the request failed: ${describeError(error)}`;
+        return undefined;
+      },
+    );
     if (answer === undefined || !answer.ok) {
       this.#eventsNotHandedOver(
         events,
@@ -1427,8 +1370,7 @@ export class AppHost extends DurableObject<Environment> {
   #eventsNotHandedOver(events: ReadonlyArray<EmittedEvent>, build: string, why: string) {
     const failures = (this.ctx.storage.kv.get<number>(EVENTS_FAILURES) ?? 0) + 1;
     this.ctx.storage.kv.put(EVENTS_FAILURES, failures);
-    const first = (this.env.EVENTS_RETRY_FOR_TEST_MS ?? 0) || EVENTS_RETRY_MS;
-    const delay = Math.min(EVENTS_RETRY_CEILING_MS, first * 2 ** (failures - 1));
+    const delay = Math.min(EVENTS_RETRY_CEILING_MS, EVENTS_RETRY_MS * 2 ** (failures - 1));
     const oldest = Math.min(...events.map((event) => event.occurredAt));
     const count =
       events.length >= EVENTS_PER_ANSWER ? `at least ${events.length}` : String(events.length);
@@ -1461,19 +1403,7 @@ export class AppHost extends DurableObject<Environment> {
     this.#rearmInBackground();
   }
 
-  #noteDropped(reported: CallReport["eventsDropped"], build: string) {
-    const dropped =
-      reported ??
-      (this.#countedForTest(
-        "tool",
-        EVENTS_DROPPED_REPORTED,
-        (this.env.EVENTS_DROPPED_FOR_TEST ?? 0) > 0 ? 1 : 0,
-      )
-        ? {
-            count: this.env.EVENTS_DROPPED_FOR_TEST ?? 0,
-            oldestAt: Date.now() - EVENT_RETENTION_MS,
-          }
-        : undefined);
+  #noteDropped(dropped: CallReport["eventsDropped"], build: string) {
     if (dropped === undefined || dropped.count === 0) return;
     this.#invocation({
       id: crypto.randomUUID(),
@@ -1503,13 +1433,7 @@ export class AppHost extends DurableObject<Environment> {
     this.#keep((records) => records.invocation(row));
   }
 
-  #ingestsRefusedForTest = 0;
-
   async ingest(batch: TelemetryBatch): Promise<void> {
-    if (this.#ingestsRefusedForTest < (this.env.INGEST_FAILING_FOR_TEST ?? 0)) {
-      this.#ingestsRefusedForTest += 1;
-      throw new Error("The app host refused this telemetry push, for this test.");
-    }
     this.#ingest(batch, (await this.#active())?.build ?? null);
   }
 
@@ -1752,22 +1676,6 @@ export class AppHost extends DurableObject<Environment> {
     return cpuStopOf(describeError(error), this.env.APP_CPU_MS ?? null);
   }
 
-  async rejectDeployForTest(): Promise<boolean> {
-    const rejecting = this.env.DEPLOY_REJECTED_FOR_TEST ?? 0;
-    if (rejecting === 0) return false;
-    const asked = (this.ctx.storage.kv.get<number>(DEPLOYS_REJECTED) ?? 0) + 1;
-    this.ctx.storage.kv.put(DEPLOYS_REJECTED, asked);
-    return asked === rejecting;
-  }
-
-  async loseDeployAnswerForTest(): Promise<boolean> {
-    const losing = this.env.DEPLOY_ANSWER_LOST_FOR_TEST ?? 0;
-    if (losing === 0) return false;
-    const answered = (this.ctx.storage.kv.get<number>(DEPLOY_ANSWERS) ?? 0) + 1;
-    this.ctx.storage.kv.put(DEPLOY_ANSWERS, answered);
-    return answered === losing;
-  }
-
   async closeCall(invocation: string, stop: PlatformStopReport): Promise<boolean> {
     const begun = this.#admitted(invocation) || this.#records().has(invocation);
     if (begun)
@@ -1809,11 +1717,6 @@ export class AppHost extends DurableObject<Environment> {
 
   #begin(row: Invocation): "begun" | "elsewhere" | { readonly unrecorded: string } {
     try {
-      if (
-        row.kind === "request" &&
-        this.#countedForTest("tool", BEGINS_FAILED, this.env.BEGIN_FAILING_FOR_TEST ?? 0)
-      )
-        throw new Error("The call's record could not be written, for this test.");
       return this.ctx.storage.transactionSync(() => {
         if (this.#admitted(row.id)) return false;
         if (!this.#records().begin(row)) return false;
@@ -1831,27 +1734,6 @@ export class AppHost extends DurableObject<Environment> {
       this.#countLost(said);
       return { unrecorded: said };
     }
-  }
-
-  async #abortCallForTest(
-    row: { readonly kind: string; readonly name: string | null },
-    at: "before-begin" | "after-begin" | "after-answer",
-  ) {
-    const setting = this.env.ABORT_CALL_FOR_TEST;
-    const listing = row.kind === "internal" && row.name === "tools/list";
-    const target =
-      setting === "listing-before-begin"
-        ? listing && at === "before-begin"
-        : setting === "request-before-begin"
-          ? row.kind === "request" && at === "before-begin"
-          : setting === "request-after-answer"
-            ? row.kind === "request" && at === "after-answer"
-            : setting === at && row.kind === "tool";
-    if (!target) return;
-    if (!this.#countedForTest("tool", CALLS_ABORTED, this.env.ABORT_CALL_TIMES_FOR_TEST ?? 1))
-      return;
-    await this.ctx.storage.sync();
-    this.ctx.abort(`The test aborted the app host ${at} of this call`);
   }
 
   #orphansClosed = false;
@@ -2030,8 +1912,6 @@ export class AppHost extends DurableObject<Environment> {
     this.#noteDropped(report.eventsDropped, active.build);
     this.#noteStatus(report.status, active.build, options.starts);
     if (report.pagesChanged) this.ctx.waitUntil(this.broadcast("change"));
-    this.#failAlarmWritesForTest(report.nextWakeAt);
-    this.#fillDatabaseForTest(report.nextWakeAt);
     const before = this.ctx.storage.kv.get<number | null>(APP_WAKE) ?? null;
     if (options.from === "wake") {
       if (options.failed !== true)
@@ -2149,11 +2029,9 @@ export class AppHost extends DurableObject<Environment> {
       this.#suspended() && !this.#removed ? Date.now() + suspendedHostRecheck.ms : requested;
     const set = await Effect.runPromise(
       Effect.tryPromise(() =>
-        (this.ctx.storage.kv.get<number>(ALARM_WRITES_FAIL_UNTIL) ?? 0) > Date.now()
-          ? Promise.reject(new Error("The alarm write was refused for this test."))
-          : at === null
-            ? this.ctx.storage.deleteAlarm()
-            : this.ctx.storage.setAlarm(Math.max(at, Date.now() + 5)),
+        at === null
+          ? this.ctx.storage.deleteAlarm()
+          : this.ctx.storage.setAlarm(Math.max(at, Date.now() + 5)),
       ).pipe(
         Effect.retry({ schedule: Schedule.exponential("100 millis"), times: 3 }),
         Effect.result,
@@ -2247,30 +2125,6 @@ export class AppHost extends DurableObject<Environment> {
         : [wake, recheck, events, outbox, heldUntil, this.#deliveryDeadline ?? null]
     ).filter((at): at is number => at !== null);
     return this.#arm(times.length === 0 ? null : Math.min(...times));
-  }
-
-  #fillDatabaseForTest(at: number | null) {
-    const window = this.env.DATABASE_FULL_FOR_TEST_MS ?? 0;
-    if (
-      window === 0 ||
-      at === null ||
-      at - Date.now() < ALARM_WRITES_FAIL_FOR_WAKES_AHEAD_MS ||
-      this.ctx.storage.kv.get<number>(DATABASE_FULL_UNTIL) !== undefined
-    )
-      return;
-    this.ctx.storage.kv.put(DATABASE_FULL_UNTIL, Date.now() + window);
-  }
-
-  #failAlarmWritesForTest(at: number | null) {
-    const window = this.env.ALARM_WRITES_FAILING_FOR_TEST_MS ?? 0;
-    if (
-      window === 0 ||
-      at === null ||
-      at - Date.now() < ALARM_WRITES_FAIL_FOR_WAKES_AHEAD_MS ||
-      this.ctx.storage.kv.get<number>(ALARM_WRITES_FAIL_UNTIL) !== undefined
-    )
-      return;
-    this.ctx.storage.kv.put(ALARM_WRITES_FAIL_UNTIL, Date.now() + window);
   }
 
   #startDelivery(active: Active) {
@@ -2456,25 +2310,6 @@ export class AppHost extends DurableObject<Environment> {
     if (!this.#removed) this.ctx.storage.kv.put(EVENTS_DUE, next);
   }
 
-  #loseAnswerForTest(kind: string) {
-    return this.#countedForTest(kind, ANSWERS_LOST, this.env.ANSWERS_LOST_FOR_TEST ?? 0);
-  }
-
-  #onFirstBuildForTest(build: string) {
-    if ((this.env.EVENTS_REFUSED_ON_FIRST_BUILD_FOR_TEST ?? 0) === 0) return false;
-    const first = this.ctx.storage.kv.get<string>(FIRST_BUILD_FOR_TEST);
-    if (first === undefined) this.ctx.storage.kv.put(FIRST_BUILD_FOR_TEST, build);
-    return (first ?? build) === build;
-  }
-
-  #countedForTest(kind: string, key: string, limit: number) {
-    if (limit === 0 || kind !== "tool") return false;
-    const counted = this.ctx.storage.kv.get<number>(key) ?? 0;
-    if (counted >= limit) return false;
-    this.ctx.storage.kv.put(key, counted + 1);
-    return true;
-  }
-
   #recheckSoon(after = 0) {
     if (this.#removed) return;
     this.ctx.storage.kv.put(RECHECK, Date.now() + after);
@@ -2638,10 +2473,6 @@ export class AppHost extends DurableObject<Environment> {
         errorTag: unknown.length === 0 ? null : "UnknownMigrations",
         errorMessage: unknown.length === 0 ? null : unknownMigrationsMessage(unknown),
       });
-      if (previous !== undefined && (this.env.DEPLOY_PAUSE_FOR_TEST_MS ?? 0) > 0)
-        await new Promise<void>((resolve) =>
-          setTimeout(resolve, this.env.DEPLOY_PAUSE_FOR_TEST_MS),
-        );
       this.ctx.storage.kv.put(AWAITING_RECORD, { build, until: Date.now() + AWAITING_RECORD_MS });
       const active: Active = { app, build, description };
       await this.#setActive(active);
@@ -2862,7 +2693,6 @@ export class AppHost extends DurableObject<Environment> {
           ? { by: String(pinned.by), accounts: pinned.accounts.map(String) }
           : null,
     };
-    await this.#abortCallForTest(call.row, "before-begin");
     const begun = this.#begin({
       ...call.row,
       durationMs: 0,
@@ -2883,7 +2713,6 @@ export class AppHost extends DurableObject<Environment> {
       });
     }
     await this.ctx.storage.sync();
-    await this.#abortCallForTest(call.row, "after-begin");
     this.#calls.add(call);
     const stopped = new AbortController();
     this.#stopping.set(call.row.id, stopped);
@@ -2914,8 +2743,6 @@ export class AppHost extends DurableObject<Environment> {
         console.log(
           `[apps-host app] ${call.row.name} answered 404 from build ${call.row.version}, ${Date.now() - call.row.startedAt} ms after it began`,
         );
-      if (this.#countedForTest(call.row.kind, CLOSES_LOST, this.env.CLOSES_LOST_FOR_TEST ?? 0))
-        return;
       this.#invocation({
         ...call.row,
         ...started,
@@ -2948,11 +2775,6 @@ export class AppHost extends DurableObject<Environment> {
     let response: Response;
     try {
       const admitted = await this.#admit(active.app, active.build);
-      if (
-        (this.env.ADMITTED_FAILING_FOR_TEST ?? 0) > 0 &&
-        request.headers.get(ADMITTED_FAILING_HEADER) === "1"
-      )
-        throw new Error("The call failed after its start was admitted, for this test.");
       const entry = await this.#entry(active.app, active.build);
       const limit = this.#firstResponseLimit(active.description);
       const withDeadline = new Headers(request.headers);
@@ -3011,12 +2833,6 @@ export class AppHost extends DurableObject<Environment> {
         }),
       );
       started = startOf(admitted);
-      if (
-        call.row.kind === "request" &&
-        this.#countedForTest("tool", RECORDS_PRUNED, this.env.RECORD_PRUNED_FOR_TEST ?? 0)
-      )
-        this.#records().forgetForTest(call.row.id);
-      await this.#abortCallForTest(call.row, "after-answer");
     } catch (error) {
       settle(true);
       if (error instanceof FirstResponseTimeout) {
@@ -3105,9 +2921,6 @@ export class AppHost extends DurableObject<Environment> {
     const stoppedWhile = (reason: string | undefined) =>
       `The app was stopped while it was answering (${reason ?? this.#stoppedBecause ?? "it was deployed again or removed"}), so this response is incomplete`;
     const reader = response.body.getReader();
-    const emptied =
-      framed &&
-      this.#countedForTest(call.row.kind, ANSWERS_EMPTIED, this.env.ANSWERS_EMPTIED_FOR_TEST ?? 0);
     let ended = false;
     const end = (
       controller: ReadableStreamDefaultController<Uint8Array>,
@@ -3138,14 +2951,13 @@ export class AppHost extends DurableObject<Environment> {
           if (ended) return;
           if (chunk.done) {
             finish();
-            if (framed && !this.#loseAnswerForTest(call.row.kind))
-              end(controller, { frame: completeFrame() });
+            if (framed) end(controller, { frame: completeFrame() });
             else end(controller, "close");
           } else {
             bytes += chunk.value.byteLength;
             if (call.row.kind === "tool" && peeked.length < TOOL_RESULT_PEEK_BYTES)
               peeked += decoder.decode(chunk.value, { stream: true });
-            if (!emptied) controller.enqueue(framed ? dataFrame(chunk.value) : chunk.value);
+            controller.enqueue(framed ? dataFrame(chunk.value) : chunk.value);
           }
         } catch (thrown) {
           if (ended) return;
@@ -3888,12 +3700,6 @@ export class AppHost extends DurableObject<Environment> {
 
   async touch(missed?: { readonly failures: number; readonly error: string }): Promise<void> {
     if (this.#gone()) return;
-    const failing = this.env.FAILED_TOUCHES_FOR_TEST ?? 0;
-    const failed = this.ctx.storage.kv.get<number>(FAILED_TOUCHES) ?? 0;
-    if (failed < failing) {
-      this.ctx.storage.kv.put(FAILED_TOUCHES, failed + 1);
-      throw new Error(`This touch was made to fail for a test (${failed + 1} of ${failing}).`);
-    }
     await this.ctx.storage.getAlarm();
     if (missed !== undefined)
       this.#invocation({
@@ -3951,8 +3757,6 @@ export class AppHost extends DurableObject<Environment> {
     try {
       const app = (await this.#active())?.app;
       await this.#drain();
-      if ((this.env.REMOVAL_MARK_FAILING_FOR_TEST ?? 0) > 0)
-        throw new Error("The removal could not be recorded, for this test.");
       this.ctx.storage.kv.put(REMOVING, { app: app ?? null, failures: 0 });
       await this.#setActive(undefined);
       await this.ctx.storage.sync();
@@ -4539,16 +4343,7 @@ const routeRequest = async <E extends Environment>(
           readonly build: string;
           readonly owner: string;
         };
-        const object = env.APPS.getByName(route.app);
-        if ((env.DEPLOY_REJECTED_FOR_TEST ?? 0) > 0 && (await object.rejectDeployForTest()))
-          return new Response(
-            JSON.stringify({ error: "The deploy's request was rejected for the test" }),
-            { status: 500 },
-          );
-        const deployed = await object.deploy(route.app, build, owner);
-        if ((env.DEPLOY_ANSWER_LOST_FOR_TEST ?? 0) > 0 && (await object.loseDeployAnswerForTest()))
-          return new Response("The deploy's answer was lost for the test", { status: 502 });
-        return json(deployed);
+        return json(await env.APPS.getByName(route.app).deploy(route.app, build, owner));
       }
       case "running":
         return json(await env.APPS.getByName(route.app).running());

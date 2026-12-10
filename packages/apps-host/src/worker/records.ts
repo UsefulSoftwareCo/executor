@@ -617,10 +617,6 @@ export class Records {
     return true;
   }
 
-  forgetForTest(id: string): void {
-    this.#exec("DELETE FROM records_invocations WHERE id = ?", id);
-  }
-
   has(id: string): boolean {
     return this.#exec("SELECT 1 FROM records_invocations WHERE id = ?", id).toArray().length > 0;
   }

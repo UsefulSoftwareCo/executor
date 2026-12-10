@@ -113,7 +113,6 @@ export const pagesRoutes = (options: {
   readonly settingsChanged: (app: string) => Effect.Effect<void, unknown>;
   readonly access: PagesAccess;
   readonly background: (work: Effect.Effect<void>) => Effect.Effect<void>;
-  readonly recheckAfterMs?: number | undefined;
 }) => {
   const { sql } = options;
 
@@ -147,7 +146,7 @@ export const pagesRoutes = (options: {
       );
     });
 
-  const recheckAfter = options.recheckAfterMs ?? 5 * 60 * 1000;
+  const recheckAfter = 5 * 60 * 1000;
   const stale = (checkedAt: unknown, now: number) =>
     checkedAt === null ||
     checkedAt === undefined ||

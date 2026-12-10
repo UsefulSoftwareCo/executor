@@ -149,20 +149,6 @@ cloud public.cloud_organization_setup  constraint cloud_organization_setup_user_
 cloud public.cloud_organization_setup  index cloud_organization_setup_organization_id_key: CREATE UNIQUE INDEX cloud_organization_setup_organization_id_key ON public.cloud_organization_setup USING btree (organization_id)
 cloud public.cloud_organization_setup  index cloud_organization_setup_pkey: CREATE UNIQUE INDEX cloud_organization_setup_pkey ON public.cloud_organization_setup USING btree (user_id)
 cloud public.cloud_organization_setup  table
-cloud public.cloud_setup_skip_assignment  column assigned_at: timestamp with time zone not null default now()
-cloud public.cloud_setup_skip_assignment  column completed_at: timestamp with time zone
-cloud public.cloud_setup_skip_assignment  column exposed_at: timestamp with time zone
-cloud public.cloud_setup_skip_assignment  column organization_id: text not null
-cloud public.cloud_setup_skip_assignment  column user_id: text not null
-cloud public.cloud_setup_skip_assignment  column variant: text not null
-cloud public.cloud_setup_skip_assignment  constraint cloud_setup_skip_assignment_assigned_at_not_null: NOT NULL assigned_at
-cloud public.cloud_setup_skip_assignment  constraint cloud_setup_skip_assignment_organization_id_not_null: NOT NULL organization_id
-cloud public.cloud_setup_skip_assignment  constraint cloud_setup_skip_assignment_pkey: PRIMARY KEY (user_id)
-cloud public.cloud_setup_skip_assignment  constraint cloud_setup_skip_assignment_user_id_not_null: NOT NULL user_id
-cloud public.cloud_setup_skip_assignment  constraint cloud_setup_skip_assignment_variant_check: CHECK ((variant = ANY (ARRAY['skippable'::text, 'required'::text])))
-cloud public.cloud_setup_skip_assignment  constraint cloud_setup_skip_assignment_variant_not_null: NOT NULL variant
-cloud public.cloud_setup_skip_assignment  index cloud_setup_skip_assignment_pkey: CREATE UNIQUE INDEX cloud_setup_skip_assignment_pkey ON public.cloud_setup_skip_assignment USING btree (user_id)
-cloud public.cloud_setup_skip_assignment  table
 cloud public.cloud_welcome_email  column attempted_at: timestamp with time zone
 cloud public.cloud_welcome_email  column created_at: timestamp with time zone not null default now()
 cloud public.cloud_welcome_email  column sent_at: timestamp with time zone
