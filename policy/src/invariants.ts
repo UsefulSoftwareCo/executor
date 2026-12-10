@@ -1530,6 +1530,13 @@ export const invariants = {
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
+  "mcp-tool-surface-stateless-name-header": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "A stateless 2026-07-28 tools/call that names a per-app router or all-tools direct tool, with Mcp-Method and Mcp-Name equal to its method and name as the transport requires, runs like the same call in a session: the surface's internal rename keeps the Mcp-Name header in step, so the server never rejects its own rewritten request with -32020.",
+    whyNoSurface:
+      "Journeys reach the hosted MCP server through clients that negotiate one protocol version, and the shipped hosts have no apps whose router or direct tools a journey could call.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
   "mcp-tool-surface-follows-grant": {
     file: "packages/mcp/test/tool-surface.test.ts",
     rule: "Two grants sharing one MCP server each see only their own authorized apps in tools/list, InitializeResult.instructions, and tools/call.",

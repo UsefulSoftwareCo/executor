@@ -121,11 +121,17 @@ const clientNameOf = (params: unknown) => {
         named.value.clientInfo?.name);
 };
 
-const withJsonBody = (request: HttpServerRequest.HttpServerRequest, body: string) => {
+const withJsonBody = (
+  request: HttpServerRequest.HttpServerRequest,
+  body: string,
+  toolName: string | undefined,
+) => {
   const headers = new Headers();
   for (const [key, value] of Object.entries(request.headers)) {
     if (key.toLowerCase() !== "content-length" && value !== undefined) headers.set(key, value);
   }
+  // external: a 2026-07-28 tools/call whose Mcp-Name differs from params.name is refused with -32020, https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http.md#server-validation
+  if (toolName !== undefined) headers.set("mcp-name", toolName);
   const url = request.originalUrl.startsWith("http")
     ? request.originalUrl
     : new URL(request.url, "http://mcp.internal").toString();
@@ -572,6 +578,7 @@ export const makeMcp = (options: McpOptions) =>
             };
             let rewrittenBody: unknown = parsed.raw;
             let bodyChanged = false;
+            let callRenamed = false;
             const listCursors = new Map<JsonRpcId, DirectCursor>();
             const rewriteListItem = (item: Readonly<Record<string, unknown>>) => {
               const params = item["params"];
@@ -608,6 +615,7 @@ export const makeMcp = (options: McpOptions) =>
                 if (typeof id === "string" || typeof id === "number")
                   state.hiddenNames.set(id, resolved.name);
                 bodyChanged = true;
+                callRenamed = true;
                 return {
                   ...item,
                   params: {
@@ -628,7 +636,11 @@ export const makeMcp = (options: McpOptions) =>
               else rewrittenBody = yield* rewriteItem(parsed.raw);
             }
             const nextRequest = bodyChanged
-              ? withJsonBody(request, JSON.stringify(rewrittenBody))
+              ? withJsonBody(
+                  request,
+                  JSON.stringify(rewrittenBody),
+                  callRenamed && !parsed.batch ? internalSurfaceTool : undefined,
+                )
               : undefined;
             const discoverIds =
               state.toolMode === "legacy"

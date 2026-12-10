@@ -1,0 +1,11 @@
+diff --git a/packages/mcp/src/implementation/server.ts b/packages/mcp/src/implementation/server.ts
+--- a/packages/mcp/src/implementation/server.ts
++++ b/packages/mcp/src/implementation/server.ts
+@@ -131,7 +131,6 @@
+     if (key.toLowerCase() !== "content-length" && value !== undefined) headers.set(key, value);
+   }
+   // external: a 2026-07-28 tools/call whose Mcp-Name differs from params.name is refused with -32020, https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http.md#server-validation
+-  if (toolName !== undefined) headers.set("mcp-name", toolName);
+   const url = request.originalUrl.startsWith("http")
+     ? request.originalUrl
+     : new URL(request.url, "http://mcp.internal").toString();
