@@ -1,24 +1,7 @@
 import { Clock, Config, Effect } from "effect";
 import type { DataStepJournal } from "../contracts/data-steps.ts";
 import { runDataSteps } from "./data-steps.ts";
-import {
-  storedOAuthClientsStep,
-  storedOAuthClientsStepName,
-  type StoredOAuthClientsHost,
-} from "./stored-oauth-clients.ts";
 import { localOwnersStep, localOwnersStepName, type LocalOwnersHost } from "./local-owners.ts";
-import {
-  oauthClientsByIssuerStep,
-  oauthClientsByIssuerStepName,
-  savedOAuthClientsByIssuerStep,
-  savedOAuthClientsByIssuerStepName,
-  type OAuthClientsByIssuerHost,
-} from "./oauth-clients-by-issuer.ts";
-import {
-  profileAppCopiesStep,
-  profileAppCopiesStepName,
-  type ProfileAppCopiesHost,
-} from "./profile-app-copies.ts";
 import {
   appsHostContractRebuildScope,
   appsHostContractRebuildStep,
@@ -32,11 +15,7 @@ import {
 import type { SqlClient } from "effect/sql";
 import type { DataStep } from "../contracts/data-steps.ts";
 
-export type DataStepHost = StoredOAuthClientsHost &
-  LocalOwnersHost &
-  OAuthClientsByIssuerHost &
-  ProfileAppCopiesHost &
-  AppsHostContractRebuildHost;
+export type DataStepHost = LocalOwnersHost & AppsHostContractRebuildHost;
 
 type ListingHost = Pick<DataStepHost, "appsHostContractRebuild">;
 
@@ -55,11 +34,7 @@ type ListedStep =
     };
 
 const listedSteps: ReadonlyArray<ListedStep> = [
-  { name: storedOAuthClientsStepName, step: storedOAuthClientsStep },
   { name: localOwnersStepName, local: (host, owners) => localOwnersStep(host.executor, owners) },
-  { name: oauthClientsByIssuerStepName, step: oauthClientsByIssuerStep },
-  { name: savedOAuthClientsByIssuerStepName, step: savedOAuthClientsByIssuerStep },
-  { name: profileAppCopiesStepName, step: profileAppCopiesStep },
   {
     name: appsHostContractRebuildStepName,
     step: appsHostContractRebuildStep,

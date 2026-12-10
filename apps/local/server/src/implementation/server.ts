@@ -135,13 +135,7 @@ import { bundledGit, nativeRepositories, systemGit } from "@executor-js/app-sour
 import { feedbackDisabled } from "@executor-js/telemetry/product-analytics";
 import { LocalFeedbackApi } from "../contracts/feedback.ts";
 import { localAnalytics, observeLocalExecutor, scheduleAnalytics } from "./product-analytics.ts";
-import {
-  linkedOperation,
-  localActor,
-  localAppCopies,
-  localResourceLifecycle,
-} from "./app-accounts.ts";
-import { profileAccounts } from "./mcp-auth-profiles.ts";
+import { linkedOperation, localActor, localResourceLifecycle } from "./app-accounts.ts";
 import {
   localAppAddress,
   localNewFormatAccounts,
@@ -265,12 +259,7 @@ export const localApi = (
               onSome: (registry) => ({ npmRegistry: registry }),
             }),
           }).pipe(startupPhase("runtime")),
-          oauth: makeLocalMcpOAuth(
-            config,
-            auth,
-            crypto,
-            profileAccounts.pipe(Effect.provideService(SqlClient.SqlClient, sql)),
-          ),
+          oauth: makeLocalMcpOAuth(config, auth, crypto),
           analytics: localAnalytics({
             directory,
             product: options.product,
@@ -346,7 +335,6 @@ export const localApi = (
       yield* runStartupDataSteps(
         {
           executor,
-          appCopies: localAppCopies(sql, executor),
           ...(appsHostContractRebuild === undefined ? {} : { appsHostContractRebuild }),
           localOwners: {
             owner: localOwner,

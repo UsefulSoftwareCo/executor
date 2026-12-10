@@ -9,7 +9,7 @@ import { UserFacingError } from "@executor-js/utils/user-facing-error";
  * Machine (client credentials) clients are never stored either; they are the account itself and
  * live only on its grant. Who may use a client is the host's decision.
  */
-import { Schema, type Effect } from "effect";
+import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { AuthMethodName, ProviderNotFound } from "./provider.ts";
 import { CredentialsError, HttpUrl, OwnerId, ProviderId, StorageError } from "./shared.ts";
@@ -34,8 +34,7 @@ export const OAuthClient = Schema.Struct({
   owner: OwnerId,
   /**
    * The authorization server the client signs in at. Null only for a client stored before 4.0.12
-   * whose server has not been recorded yet (data step `8_oauth_clients_by_issuer`); such a client
-   * is offered to no sign-in, but its credentials stay its own.
+   * whose server was never recorded; such a client is offered to no sign-in.
    */
   issuer: Schema.NullOr(OAuthClientIssuer),
   /** The service's public client identifier. */
@@ -294,83 +293,3 @@ export const OAuthClientsGroup = HttpApiGroup.make("oauthClients")
       "Remove an OAuth client so no new connection can use it. Accounts already connected with it keep the copy their grant holds and keep renewing, but cannot sign in with its credentials again: a reconnect needs another client.",
     ),
   );
-
-/**
- * Host-only: moving the saved clients of earlier versions, and recording the authorization server
- * of clients stored before 4.0.12, outside the HTTP and Promise facades.
- */
-export const SavedOAuthClientsHost = Symbol("executor.SavedOAuthClients");
-
-/** What moving one saved client did, as a data step reports it. */
-export type SavedClientOutcome =
-  | "moved"
-  | "already_moved"
-  | "duplicate"
-  | "would_move"
-  | "absent"
-  | "no_account"
-  | "machine_client"
-  | "ambiguous_owner"
-  | "unreadable"
-  | "unavailable";
-
-/** One saved client and the owner it moves to, when exactly one owner's accounts hold it. */
-export interface SavedClientItem {
-  readonly id: string;
-  readonly owner: OwnerId | undefined;
-  /**
-   * Why no one owner holds it, for a report to group by, when holders of several owners or
-   * providers do: `ambiguous:owners=<n>,providers=<n>,secret=<yes|no>,source=<...>,`
-   * `resolvable_by_key=<yes|no|several>,provider_ids=<a|b>`.
-   */
-  readonly bucket?: string | undefined;
-  /** Moves the client with `apply`; otherwise reports what moving would do. Never fails. */
-  readonly move: (apply: boolean) => Effect.Effect<SavedClientOutcome>;
-}
-
-/** What moving one saved client to its owner's client for its issuer did. */
-export type SavedClientByIssuerOutcome = SavedClientOutcome | "ambiguous_issuer";
-
-/** One saved client, moved to its owner's client for its authorization server. */
-export interface SavedClientByIssuerItem {
-  readonly id: string;
-  readonly owner: OwnerId | undefined;
-  /** Moves the client with `apply`; otherwise reports what moving would do. Never fails. */
-  readonly move: (apply: boolean) => Effect.Effect<SavedClientByIssuerOutcome>;
-}
-
-/** What recording one pre-4.0.12 stored client's authorization server did. */
-export type ClientIssuerOutcome =
-  | "migrated"
-  | "would_migrate"
-  | "merged"
-  | "would_merge"
-  | "already_migrated"
-  | "absent"
-  | "issuer_unknown"
-  | "access_conflict"
-  | "unreadable"
-  | "unavailable";
-
-/** One stored client without an issuer. */
-export interface ClientIssuerItem {
-  readonly id: string;
-  readonly owner: string;
-  /** Records its issuer with `apply`; otherwise reports what doing so would do. Never fails. */
-  readonly migrate: (apply: boolean) => Effect.Effect<ClientIssuerOutcome>;
-}
-
-/** The saved clients of versions before 4.0.10; see `6_stored_oauth_clients`. */
-export interface SavedOAuthClients {
-  readonly items: Effect.Effect<ReadonlyArray<SavedClientItem>, StorageError | CredentialsError>;
-  /** Stored clients without an issuer; see `8_oauth_clients_by_issuer`. */
-  readonly issuerItems: Effect.Effect<
-    ReadonlyArray<ClientIssuerItem>,
-    StorageError | CredentialsError
-  >;
-  /** The saved clients again, by owner and issuer; see `9_saved_oauth_clients_by_issuer`. */
-  readonly itemsByIssuer: Effect.Effect<
-    ReadonlyArray<SavedClientByIssuerItem>,
-    StorageError | CredentialsError
-  >;
-}

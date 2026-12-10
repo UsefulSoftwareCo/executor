@@ -16,7 +16,6 @@ import type { ExecutorApi } from "./http.ts";
 import type { LegacyVersionEndpoints } from "./apps.ts";
 import { StorageHost, type Credentials } from "./storage.ts";
 import { PrefetchHost } from "./tools.ts";
-import { SavedOAuthClientsHost } from "./oauth-clients.ts";
 import { OwnerMovesHost } from "./owner.ts";
 import type { ExecutorDatabase } from "../implementation/storage.ts";
 import type { AppRuntime } from "../implementation/runtime.ts";
@@ -267,19 +266,6 @@ export interface ResourceLifecycle {
   readonly oauthClientResolving?: (
     client: import("./oauth-clients.ts").OAuthClient,
   ) => Effect.Effect<boolean, StorageError>;
-  /**
-   * Called when clients of one owner that hold the same credentials for one authorization server
-   * become one (data step `8_oauth_clients_by_issuer`): `merged` are removed and `survivor` keeps
-   * their credentials. A product that decides who may use clients lets everyone who could use any
-   * of them use the survivor, and returns false when it cannot, which leaves every one of them as
-   * it was. With `apply` false it only answers whether it could; with `apply` true it records the
-   * survivor's access in the step's transaction, before the merged clients are removed.
-   */
-  readonly oauthClientsMerging?: (input: {
-    readonly survivor: import("./oauth-clients.ts").OAuthClient;
-    readonly merged: ReadonlyArray<import("./oauth-clients.ts").OAuthClient>;
-    readonly apply: boolean;
-  }) => Effect.Effect<boolean, StorageError>;
 }
 
 /** Evaluated declarations and tool listings: where they are kept and how long they are trusted. */
@@ -587,7 +573,6 @@ export type Executor = Omit<
   readonly [RepositoryHost]: RepositoryHost;
   readonly [StorageHost]: StorageHost;
   readonly [PrefetchHost]: PrefetchHost;
-  readonly [SavedOAuthClientsHost]: import("./oauth-clients.ts").SavedOAuthClients;
   readonly [OwnerMovesHost]: import("./owner.ts").OwnerMoves;
   /** Host-only: data step 14's backfill of listings published without their app's icon. */
   readonly [PublicListingIconsHost]: import("./registry.ts").PublicListingIcons;
@@ -616,7 +601,6 @@ export type PromiseExecutor = Promisify<
     | typeof RepositoryHost
     | typeof StorageHost
     | typeof PrefetchHost
-    | typeof SavedOAuthClientsHost
     | typeof OwnerMovesHost
     | typeof PublicListingIconsHost
     | "scheduler"

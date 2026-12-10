@@ -1213,12 +1213,6 @@
 @executor-js/sdk  CheckOAuthSetup  value{1}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  CheckOAuthSetup  value{1}.provider: brand<String, "prv">
 @executor-js/sdk  CheckOAuthSetup  value{1}.redirectUri: optional<String>
-@executor-js/sdk  ClientIssuerItem  interface
-@executor-js/sdk  ClientIssuerItem.id: string
-@executor-js/sdk  ClientIssuerItem.migrate: (apply: boolean) => Effect<ClientIssuerOutcome, never, never>
-@executor-js/sdk  ClientIssuerItem.owner: string
-@executor-js/sdk  ClientIssuerOutcome  type
-@executor-js/sdk  ClientIssuerOutcome  type: "absent" | "access_conflict" | "already_migrated" | "issuer_unknown" | "merged" | "migrated" | "unavailable" | "unreadable" | "would_merge" | "would_migrate"
 @executor-js/sdk  CodeFiles  const, type
 @executor-js/sdk  CodeFiles  type: (typeof CodeFiles)["Type"]
 @executor-js/sdk  CodeFiles  value: NonEmptyArray<typeof SourceTextFile>
@@ -2591,7 +2585,6 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PrefetchHost]: PrefetchHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PublicListingIconsHost]: PublicListingIcons
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[RepositoryHost]: RepositoryHost
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[SavedOAuthClientsHost]: SavedOAuthClients
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[StorageHost]: StorageHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[WebhookSourceHost]: WebhookSourceDispatcher
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[WorkflowHost]: WorkflowHost
@@ -5213,7 +5206,6 @@
 @executor-js/sdk  OAuthOptions.firstPartyClients?: ReadonlyArray<FirstPartyOAuthClient> | undefined
 @executor-js/sdk  OAuthOptions.httpClient: HttpClient
 @executor-js/sdk  OAuthOptions.previousRedirectUris?: ReadonlyArray<string> | undefined
-@executor-js/sdk  OAuthOptions.savedClientCallbacks?: ReadonlyArray<string> | undefined
 @executor-js/sdk  OAuthOptions.statePrefix?: string | undefined
 @executor-js/sdk  OAuthOptions.urlPolicy: typeof defaultUrlPolicy
 @executor-js/sdk  OAuthOwnClientUnavailable  const, type
@@ -6303,10 +6295,6 @@
 @executor-js/sdk  ResourceLifecycle.newFormatAccounts?: NewFormatAccounts | undefined
 @executor-js/sdk  ResourceLifecycle.oauthClientCreated?: (client: OAuthClient) => Effect<void, StorageError, never> | undefined
 @executor-js/sdk  ResourceLifecycle.oauthClientResolving?: (client: OAuthClient) => Effect<boolean, StorageError, never> | undefined
-@executor-js/sdk  ResourceLifecycle.oauthClientsMerging?: (input: {1}) => Effect<boolean, StorageError, never> | undefined
-@executor-js/sdk  ResourceLifecycle.oauthClientsMerging?{1}.apply: boolean
-@executor-js/sdk  ResourceLifecycle.oauthClientsMerging?{1}.merged: ReadonlyArray<OAuthClient>
-@executor-js/sdk  ResourceLifecycle.oauthClientsMerging?{1}.survivor: OAuthClient
 @executor-js/sdk  ResourceLifecycle.removalResolving: (app: {1}, accounts: ReadonlyArray<Pick<Account, "id" | "owner">>, appUses: ReadonlyArray<AppAccountUse>) => Effect<ReadonlySet<string & Brand<"acc">>, StorageError, never>
 @executor-js/sdk  ResourceLifecycle.removalResolving{1}.id: string & Brand<"app">
 @executor-js/sdk  ResourceLifecycle.removalResolving{1}.owner: string & Brand<"OwnerId">
@@ -6787,36 +6775,6 @@
 @executor-js/sdk  RuntimePublicFile.object: string
 @executor-js/sdk  RuntimePublicFile.read: (range?: BlobRange | undefined) => Effect<Stream<Uint8Array<ArrayBufferLike>, RuntimeBuildUnavailable, never>, RuntimeBuildUnavailable, never>
 @executor-js/sdk  RuntimePublicFile.size: number
-@executor-js/sdk  SavedClientByIssuerItem  interface
-@executor-js/sdk  SavedClientByIssuerItem.id: string
-@executor-js/sdk  SavedClientByIssuerItem.move: (apply: boolean) => Effect<SavedClientByIssuerOutcome, never, never>
-@executor-js/sdk  SavedClientByIssuerItem.owner: string & Brand<"OwnerId"> | undefined
-@executor-js/sdk  SavedClientByIssuerOutcome  type
-@executor-js/sdk  SavedClientByIssuerOutcome  type: {1}
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "absent"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "already_moved"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "ambiguous_issuer"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "ambiguous_owner"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "duplicate"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "machine_client"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "moved"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "no_account"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "unavailable"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "unreadable"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "would_move"
-@executor-js/sdk  SavedClientItem  interface
-@executor-js/sdk  SavedClientItem.bucket?: string | undefined
-@executor-js/sdk  SavedClientItem.id: string
-@executor-js/sdk  SavedClientItem.move: (apply: boolean) => Effect<SavedClientOutcome, never, never>
-@executor-js/sdk  SavedClientItem.owner: string & Brand<"OwnerId"> | undefined
-@executor-js/sdk  SavedClientOutcome  type
-@executor-js/sdk  SavedClientOutcome  type: "absent" | "already_moved" | "ambiguous_owner" | "duplicate" | "machine_client" | "moved" | "no_account" | "unavailable" | "unreadable" | "would_move"
-@executor-js/sdk  SavedOAuthClients  interface
-@executor-js/sdk  SavedOAuthClients.issuerItems: Effect<ReadonlyArray<ClientIssuerItem>, CredentialsError | StorageError, never>
-@executor-js/sdk  SavedOAuthClients.items: Effect<ReadonlyArray<SavedClientItem>, CredentialsError | StorageError, never>
-@executor-js/sdk  SavedOAuthClients.itemsByIssuer: Effect<ReadonlyArray<SavedClientByIssuerItem>, CredentialsError | StorageError, never>
-@executor-js/sdk  SavedOAuthClientsHost  const
-@executor-js/sdk  SavedOAuthClientsHost  value: typeof SavedOAuthClientsHost
 @executor-js/sdk  ScheduleApprovalMode  const
 @executor-js/sdk  ScheduleApprovalMode  value: Literals<readonly ["automatic", "browser"]>
 @executor-js/sdk  ScheduleAuthority  interface

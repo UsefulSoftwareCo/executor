@@ -117,7 +117,6 @@ import {
   claimCredentials,
   credentialsDigest,
   credentialsOwner,
-  legacyCredentialsDigest,
   oauthClientIssuer,
   registeredClientKey,
   withdrawCredentials,
@@ -891,14 +890,7 @@ export const makeOAuth = (
   ) =>
     row.issuer !== null
       ? digestOf({ owner: row.owner, issuer: row.issuer }, client)
-      : row.provider !== null
-        ? legacyCredentialsDigest(credentials, {
-            owner: row.owner,
-            provider: row.provider,
-            clientId: client.client_id,
-            secret: client.client_secret,
-          })
-        : Effect.fail(new StorageError());
+      : Effect.fail(new StorageError());
   const registrationCredentials = (client: OAuthRegistration) => ({
     client_id: client.client_id,
     ...(client.token_endpoint_auth_method === "none" || client.client_secret === undefined
@@ -918,18 +910,7 @@ export const makeOAuth = (
         );
         if (elsewhere !== undefined) return unusableHere(elsewhere);
       }
-      const legacy = yield* credentialsOwner(
-        db,
-        yield* legacyCredentialsDigest(credentials, {
-          owner: input.owner,
-          provider: input.provider,
-          clientId: details.client_id,
-          secret: details.client_secret,
-        }),
-      );
-      return legacy === undefined || legacy.kind === "withdrawn" || inScope(legacy.row, input)
-        ? legacy
-        : unusableHere(legacy);
+      return undefined;
     });
 
   const clientAuthorized = (row: unknown) =>
@@ -1184,7 +1165,6 @@ export const makeOAuth = (
       const holder = yield* claimCredentials(db, {
         digest: yield* storedDigestOf(row, details),
         owner: row.owner,
-        provider: row.issuer === null ? row.provider : null,
         client: row.id,
         createdAt: new Date(yield* Clock.currentTimeMillis),
         reclaim: true,

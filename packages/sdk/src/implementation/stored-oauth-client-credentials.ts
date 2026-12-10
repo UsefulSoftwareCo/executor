@@ -21,17 +21,6 @@ export const credentialsDigest = (credentials: Credentials, input: ClientCredent
     ),
   );
 
-export const legacyCredentialsDigest = (
-  credentials: Credentials,
-  input: Omit<ClientCredentials, "issuer"> & { readonly provider: ProviderId },
-) =>
-  credentials.fingerprint(
-    "oauth client credentials",
-    Redacted.make(
-      JSON.stringify([input.owner, input.provider, input.clientId, input.secret ?? null]),
-    ),
-  );
-
 export const credentialsOwner = (store: Query, digest: string) =>
   Effect.gen(function* () {
     const entry = yield* query(() =>

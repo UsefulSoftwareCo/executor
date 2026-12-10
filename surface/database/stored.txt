@@ -47,8 +47,7 @@ executor_oauth_attempts.encrypted  bytea in cloud:cloud, local:executor, self-ho
 executor_oauth_attempts.encrypted  bytes: decoded as OAuthAttemptRecord
 executor_oauth_attempts.encrypted  bytes: decoded as executor_oauth_attempts.encrypted inline schema
 executor_oauth_clients.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
-executor_oauth_clients.encrypted  bytes: decoded as OAuthRegistration
-executor_oauth_clients.encrypted  bytes: decoded as SavedClientSource
+executor_oauth_clients.encrypted  bytes: no decoding schema found on its read path
 executor_oauth_grants.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
 executor_oauth_grants.encrypted  bytes: decoded as OAuthGrant
 executor_package_blobs.bytes  bytea in cloud:cloud
@@ -504,7 +503,7 @@ record  OAuthGrant  value{3}.refreshToken: optional<NonEmptyString>
 record  OAuthGrant  value{3}.rejectionRenewalAt: optional<Number>
 record  OAuthGrant  value{3}.response: $Record<String, Codec<Json, Json, never, never>>
 record  OAuthGrant  value{3}.scopes: optionalKey<$Array<String>>
-record  OAuthRegistration  const, type
+record  OAuthRegistration  declared in packages/sdk/src/contracts/oauth.ts
 record  OAuthRegistration  type: (typeof OAuthRegistration)["Type"]
 record  OAuthRegistration  value: Union<readonly [Struct<{1}>, typeof OAuthConfidentialRegistration]>
 record  OAuthRegistration  value{1}.client_id: NonEmptyString
@@ -606,9 +605,6 @@ record  RetainedVersion  value{1}.id: brand<String, "dpl">
 record  RetainedVersion  value{1}.owner: brand<NonEmptyString, "OwnerId">
 record  RetainedVersion  value{1}.requirements: typeof AppRequirements
 record  RetainedVersion  value{1}.sourceCommit: NullOr<String>
-record  SavedClientSource  const
-record  SavedClientSource  value: Struct<{1}>
-record  SavedClientSource  value{1}.executor_source: optionalKey<Literals<readonly ["registered", "metadata", "manual"]>>
 record  ScheduleSettings  const, type
 record  ScheduleSettings  type: (typeof ScheduleSettings)["Type"]
 record  ScheduleSettings  value: Struct<{1}>

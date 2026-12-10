@@ -221,10 +221,7 @@ export const cloudExecutor = Effect.fn(function* (
               }
             : {}),
           ...(Option.isSome(accountSignIns.callbacks)
-            ? {
-                previousRedirectUris: accountSignIns.callbacks.value.previous,
-                savedClientCallbacks: [accountSignIns.callbacks.value.current],
-              }
+            ? { previousRedirectUris: accountSignIns.callbacks.value.previous }
             : {}),
           statePrefix: accountSignIns.statePrefix,
           firstPartyClients,

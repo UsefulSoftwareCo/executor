@@ -22,9 +22,7 @@ import { makeWebhooks } from "./webhooks.ts";
 import { makeAppData } from "./app-storage.ts";
 import { makeAccountConnections } from "./account-connections.ts";
 import { makeAccounts, storedAccountMetadata } from "./accounts.ts";
-import { makeSavedOAuthClients } from "./saved-oauth-clients.ts";
 import { makeOwnerMoves } from "./owner-moves.ts";
-import { SavedOAuthClientsHost } from "../contracts/oauth-clients.ts";
 import { OwnerMovesHost } from "../contracts/owner.ts";
 import { makeAccountHealth } from "./account-health.ts";
 import { makeApps } from "./apps.ts";
@@ -231,11 +229,6 @@ export const createExecutor = (
         invocation: tools.prefetchInvocation,
         searchable: tools.prefetchSearchable,
       },
-      [SavedOAuthClientsHost]: makeSavedOAuthClients(db, credentials, crypto, options.hooks, [
-        ...(options.oauth?.savedClientCallbacks ?? []),
-        ...(options.oauth?.previousRedirectUris ?? []),
-        new URL("/api/oauth/callback", origin).href,
-      ]),
       [OwnerMovesHost]: makeOwnerMoves(db, credentials),
       [PublicListingIconsHost]: catalog.listingIcons,
       scheduler: schedules.dispatcher,

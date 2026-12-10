@@ -19,7 +19,6 @@ import {
   ApprovalRequestId,
   JsonObject,
   OwnerId,
-  type ProviderId,
   StorageError,
 } from "../contracts/shared.ts";
 import { type Credentials, StoredConnectionTarget } from "../contracts/storage.ts";
@@ -27,11 +26,7 @@ import { StoredState } from "./connection-state.ts";
 import { query, transaction } from "./database.ts";
 import type { Query } from "./database.ts";
 import { StoredClientSecret, storedRegistration } from "./oauth.ts";
-import {
-  credentialsDigest,
-  legacyCredentialsDigest,
-  oauthClientIssuer,
-} from "./stored-oauth-client-credentials.ts";
+import { credentialsDigest, oauthClientIssuer } from "./stored-oauth-client-credentials.ts";
 import { ApprovalPayload } from "./tool-approvals.ts";
 
 type ClientCopy = Pick<
@@ -41,7 +36,6 @@ type ClientCopy = Pick<
 interface CopySource {
   readonly owner: OwnerId;
   readonly issuer: string | null;
-  readonly provider: ProviderId | null;
   readonly copy: ClientCopy;
 }
 const Owned = Schema.Struct({ owner: OwnerId });
@@ -78,17 +72,12 @@ export const makeOwnerMoves = (db: Query, credentials: Credentials): OwnerMoves 
       secret:
         source.copy.token_endpoint_auth_method === "none" ? undefined : source.copy.client_secret,
     };
-    return Effect.all([
-      source.issuer === null
-        ? Effect.succeed(undefined)
-        : credentialsDigest(credentials, { ...client, issuer: source.issuer }),
-      source.provider === null
-        ? Effect.succeed(undefined)
-        : legacyCredentialsDigest(credentials, { ...client, provider: source.provider }),
-    ]).pipe(
-      Effect.map((digests) => digests.filter((digest) => digest !== undefined)),
-      Effect.mapError(() => new StorageError()),
-    );
+    return source.issuer === null
+      ? Effect.succeed([])
+      : credentialsDigest(credentials, { ...client, issuer: source.issuer }).pipe(
+          Effect.map((digest) => [digest]),
+          Effect.mapError(() => new StorageError()),
+        );
   };
 
   const owners = Effect.all(
@@ -175,7 +164,6 @@ export const makeOwnerMoves = (db: Query, credentials: Credentials): OwnerMoves 
             copies.push({
               owner: client.owner,
               issuer: client.issuer,
-              provider: client.provider,
               copy: copy.value,
             });
         }
@@ -211,7 +199,6 @@ export const makeOwnerMoves = (db: Query, credentials: Credentials): OwnerMoves 
             copies.push({
               owner: account.owner,
               issuer: oauthClientIssuer(grant.value.server),
-              provider: account.provider,
               copy: grant.value.client,
             });
         }
@@ -240,7 +227,6 @@ export const makeOwnerMoves = (db: Query, credentials: Credentials): OwnerMoves 
             copies.push({
               owner: attempt.owner,
               issuer: oauthClientIssuer(attempt.server),
-              provider: attempt.provider,
               copy: attempt.client,
             });
         }

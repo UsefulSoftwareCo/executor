@@ -8,7 +8,6 @@ import {
   type DataStepRun,
 } from "@executor-js/app-management/data-steps";
 import { GroupDatabase } from "@executor-js/hosted-server/groups";
-import { hostedAppCopies } from "@executor-js/hosted-server";
 import { Clock, Config, Effect } from "effect";
 import { SqlClient } from "effect/sql";
 import { appliedThrough } from "../contracts/data-steps-through.ts";
@@ -77,7 +76,6 @@ export const cloudDataSteps = Effect.gen(function* () {
     const plane = contractRebuildActive ? appsHostPlane(executor) : undefined;
     const steps = hostDataSteps({
       executor,
-      appCopies: hostedAppCopies(executor),
       ...(plane === undefined
         ? {}
         : {

@@ -51,7 +51,6 @@ import {
   hostedOAuthClientName,
   withDeploySetupWake,
   withExecutorAnalytics,
-  hostedAppCopies,
   pruneToolCallLog,
 } from "@executor-js/hosted-server";
 import { hostedResourceLifecycle } from "@executor-js/hosted-server/resource-lifecycle";
@@ -166,9 +165,6 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
                 clientMetadataRedirectUri: clientMetadata.value.redirectUri,
               }
             : {}),
-          ...(Option.isSome(accountCallback)
-            ? { savedClientCallbacks: [accountCallback.value] }
-            : {}),
           firstPartyClients,
         },
         cache: {
@@ -211,7 +207,6 @@ export const selfHostExecutorServices = <E, R, E1 = never, R1 = never, E2 = neve
       yield* runStartupDataSteps(
         {
           executor,
-          appCopies: hostedAppCopies(executor),
           ...(appsHostContractRebuild === undefined ? {} : { appsHostContractRebuild }),
         },
         "private_hosted",
