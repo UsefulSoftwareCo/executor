@@ -51,8 +51,24 @@ export const ExploreListing = Schema.Struct({
   readme: Schema.optional(ExploreAsset),
   screenshots: Schema.optional(Schema.Array(ExploreScreenshot)),
   catalog: Schema.optional(ExploreCatalogTemplate),
+  previewUrl: Schema.optional(Schema.NullOr(Schema.String)),
 });
 export type ExploreListing = typeof ExploreListing.Type;
+
+export function explorePreviewUrl(
+  listing: ExploreListing,
+  allowedOrigin?: string,
+): string | undefined {
+  const raw = listing.previewUrl;
+  if (raw === undefined || raw === null || !URL.canParse(raw)) return undefined;
+  const url = new URL(raw);
+  if (allowedOrigin !== undefined && URL.canParse(allowedOrigin)) {
+    const allowed = new URL(allowedOrigin);
+    if (url.origin !== allowed.origin) return undefined;
+    return url.protocol === "https:" || url.protocol === "http:" ? url.href : undefined;
+  }
+  return url.protocol === "https:" ? url.href : undefined;
+}
 
 export function formatLabelTitle(label: string): string {
   return label

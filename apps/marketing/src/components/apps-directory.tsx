@@ -10,6 +10,7 @@ import {
 import { ReadmeMarkdown } from "@executor-js/ui/components/readme-markdown";
 import {
   buildInstallPrompt,
+  explorePreviewUrl,
   ExploreListing,
   type ExploreReadError,
   type ExploreScreenshot,
@@ -21,16 +22,19 @@ import {
   publicAppsLocation,
   rankExplorePublications,
 } from "../contracts/public-apps.ts";
+import {
+  PreviewStage,
+  PreviewStageLoader,
+  previewStageSlotClassName,
+} from "./app-preview-stage.tsx";
 
 const communityDomain = ".executor.community";
 function packageParts(name: string) {
   const scope = name.slice(1, name.indexOf("/"));
   const label = name.slice(name.indexOf("/") + 1);
-  const community = scope.endsWith(communityDomain);
   return {
     label,
-    publisher: community ? scope.slice(0, -communityDomain.length) : scope,
-    community,
+    publisher: scope.endsWith(communityDomain) ? scope.slice(0, -communityDomain.length) : scope,
   };
 }
 
@@ -43,19 +47,6 @@ function SearchIcon() {
     >
       <circle cx="9" cy="9" r="5.5" />
       <path d="m13.2 13.2 3.3 3.3" strokeLinecap="round" />
-    </svg>
-  );
-}
-
-function WarningIcon() {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 20 20"
-      className="size-3.5 shrink-0 fill-none stroke-[#f59e0b] stroke-[1.75]"
-    >
-      <path d="M10 3.5 2.5 16.5h15L10 3.5Z" strokeLinejoin="round" />
-      <path d="M10 8.5v3.5M10 14.2v.3" strokeLinecap="round" />
     </svg>
   );
 }
@@ -544,7 +535,7 @@ function ScreenshotShowcase({
     "absolute top-1/2 z-10 -translate-y-1/2 flex size-9 items-center justify-center rounded-full border border-white/15 bg-black/65 text-white shadow-md backdrop-blur-sm transition-all duration-150 hover:bg-black/85 focus-visible:outline-white";
 
   return (
-    <div className="mb-6">
+    <div>
       <div className="group relative">
         <button
           type="button"
@@ -890,30 +881,131 @@ export function PublishedAppLoading() {
   );
 }
 
-function PublicationLoading({ name }: { readonly name?: string }) {
+const stageGap = "mt-[22px] max-sm:mt-[18px]";
+const readmeGap = "mt-[26px]";
+const installButtonSize = "h-9 shrink-0 max-sm:h-11 max-sm:w-full";
+
+function DetailHeader({
+  icon,
+  heading,
+  meta,
+  action,
+  description,
+}: {
+  readonly icon: ReactNode;
+  readonly heading: ReactNode;
+  readonly meta: ReactNode;
+  readonly action: ReactNode;
+  readonly description: ReactNode;
+}) {
   return (
-    <div role="status" aria-label="Loading app">
-      <div className="mb-6 flex h-36 items-center justify-center rounded-2xl border border-rule bg-surface-2 sm:h-40">
-        <Placeholder className="size-16 rounded-2xl" />
-      </div>
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          {name ? (
-            <PublicationHeading name={name} />
-          ) : (
-            <Placeholder className="h-9 w-2/3 max-w-80" />
-          )}
+    <header className="min-w-0">
+      <div className="flex min-w-0 items-center justify-between gap-4 max-sm:flex-col max-sm:items-stretch max-sm:gap-3.5">
+        <div className="flex min-w-0 flex-1 items-center gap-3.5">
+          {icon}
+          <div className="min-w-0 flex-1">
+            <div className="flex h-8 min-w-0 items-center">{heading}</div>
+            <div className="mt-1 flex h-5 min-w-0 items-center">{meta}</div>
+          </div>
         </div>
-        <Placeholder className="h-9 w-40" />
+        {action}
       </div>
-      <div className="mt-4 max-w-2xl space-y-3">
-        <Placeholder className="h-4 w-full" />
-        <Placeholder className="h-4 w-2/3" />
+      {description}
+    </header>
+  );
+}
+
+function HeaderTitle({ children }: { readonly children: string }) {
+  return (
+    <h1
+      title={children}
+      className="truncate text-[28px] font-semibold leading-8 tracking-[-0.025em] text-ink max-sm:text-2xl"
+    >
+      {children}
+    </h1>
+  );
+}
+
+function HeaderMeta({ children }: { readonly children: string }) {
+  return (
+    <p className="truncate text-[13.5px] leading-5 text-ink-3 max-sm:text-[13px]">{children}</p>
+  );
+}
+
+const leadClassName =
+  "mt-4 max-w-[720px] text-[15.5px] leading-[26px] text-ink-2 max-sm:text-[14.5px] max-sm:leading-6";
+
+function LeadDescription({ children }: { readonly children: string }) {
+  return <p className={leadClassName}>{children}</p>;
+}
+
+function PublicationLoading({ name }: { readonly name?: string }) {
+  const parts = name === undefined ? undefined : packageParts(name);
+  return (
+    <div role="status" aria-label="Loading app" data-explore-skeleton className="group/skeleton">
+      <DetailHeader
+        icon={<Placeholder className="size-12 shrink-0 rounded-xl" />}
+        heading={
+          parts === undefined ? (
+            <Placeholder className="h-6 w-48 max-w-full" />
+          ) : (
+            <HeaderTitle>{formatLabelTitle(parts.label)}</HeaderTitle>
+          )
+        }
+        meta={
+          parts === undefined ? (
+            <Placeholder className="h-3.5 w-56 max-w-full" />
+          ) : (
+            <HeaderMeta>{`@${parts.publisher}`}</HeaderMeta>
+          )
+        }
+        action={<Placeholder className={`${installButtonSize} w-[169px] rounded-[9px]`} />}
+        description={
+          <>
+            <div aria-hidden className="mt-4 max-w-[720px] group-data-[lead]/skeleton:hidden">
+              <div className="flex h-[26px] items-center max-sm:h-6">
+                <Placeholder className="h-4 w-full" />
+              </div>
+              <div className="flex h-[26px] items-center max-sm:h-6">
+                <Placeholder className="h-4 w-2/3" />
+              </div>
+            </div>
+            <p
+              data-skeleton-lead
+              className={`${leadClassName} hidden group-data-[lead=text]/skeleton:block`}
+            />
+          </>
+        }
+      />
+      <div
+        aria-hidden
+        className={`${stageGap} ${previewStageSlotClassName} hidden group-data-[stage=preview]/skeleton:block`}
+      >
+        <div className="absolute inset-0 overflow-hidden rounded-2xl border border-rule [contain:layout_paint_size] max-sm:rounded-xl">
+          <PreviewStageLoader />
+        </div>
       </div>
-      <div className="mt-6 border-y border-rule py-3">
-        <Placeholder className="h-4 w-48" />
+      <div
+        aria-hidden
+        className={`${stageGap} hidden group-data-[stage=screenshots]/skeleton:block`}
+      >
+        <div className="overflow-hidden rounded-2xl border border-rule bg-surface-2">
+          <div className="max-h-[580px] w-full [aspect-ratio:var(--shot-ratio,16/10)] motion-safe:animate-pulse" />
+        </div>
+        <div className="mt-3 hidden gap-2.5 pb-1 group-data-[thumbs]/skeleton:flex">
+          {Array.from({ length: 3 }, (_, index) => (
+            <Placeholder key={index} className="h-14 w-24 shrink-0 rounded-lg" />
+          ))}
+        </div>
       </div>
-      <section className="mt-6" aria-label="About this app">
+      <div
+        aria-hidden
+        className="mt-6 border-t border-rule group-data-[readme=none]/skeleton:hidden group-data-[stage=preview]/skeleton:hidden group-data-[stage=screenshots]/skeleton:hidden"
+      />
+      <section
+        className="mt-6 group-data-[readme=none]/skeleton:hidden group-data-[stage=preview]/skeleton:mt-[26px] group-data-[stage=screenshots]/skeleton:mt-[26px]"
+        aria-label="About this app"
+      >
         <PublishedReadmeLoading />
       </section>
       <span className="sr-only">Loading app…</span>
@@ -937,31 +1029,47 @@ function PublishedReadmeLoading() {
   );
 }
 
-function PublicationHeading({
-  name,
-  title,
-  iconSrc,
-}: {
-  readonly name: string;
-  readonly title?: string;
-  readonly iconSrc?: string;
-}) {
-  const { label, publisher } = packageParts(name);
-  const trimmedTitle = title?.trim();
-  const heading =
-    trimmedTitle !== undefined && trimmedTitle !== "" ? trimmedTitle : formatLabelTitle(label);
+function publicationMeta(listing: ExploreListing): string {
+  const { publisher } = packageParts(listing.name);
+  if (listing.catalog !== undefined) return `@${publisher} · Catalog template`;
+  const published = new Date(listing.publishedAt);
+  return [
+    `@${publisher}`,
+    listing.version === "" ? undefined : `v${listing.version}`,
+    Number.isNaN(published.getTime()) ? undefined : `Published ${publishedDate.format(published)}`,
+  ]
+    .filter((part) => part !== undefined)
+    .join(" · ");
+}
+
+function InstallButton({ listing }: { readonly listing: ExploreListing }) {
+  const [label, setLabel] = useState("Install with your agent");
+  const resetTimer = useRef<number | null>(null);
+
+  useEffect(
+    () => () => {
+      if (resetTimer.current !== null) window.clearTimeout(resetTimer.current);
+    },
+    [],
+  );
+
   return (
-    <div className="flex min-w-0 items-center gap-3.5">
-      {iconSrc !== undefined && <AppIconBadge src={iconSrc} title={heading} size="sm" />}
-      <div className="min-w-0">
-        <h1 className="break-words text-[clamp(1.5rem,2.6vw,2rem)] font-semibold leading-tight tracking-tight text-ink">
-          {heading}
-        </h1>
-        <p className="mt-0.5 truncate text-sm text-ink-3" title={name}>
-          @{publisher}
-        </p>
-      </div>
-    </div>
+    <button
+      type="button"
+      className={`${installButtonSize} rounded-[9px] bg-ink px-[15px] text-[13.5px] font-medium text-surface transition-opacity hover:opacity-90`}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(buildInstallPrompt(listing, window.location.origin));
+          setLabel("Copied — paste in your agent");
+          if (resetTimer.current !== null) window.clearTimeout(resetTimer.current);
+          resetTimer.current = window.setTimeout(() => setLabel("Install with your agent"), 2500);
+        } catch {
+          setLabel("Could not copy");
+        }
+      }}
+    >
+      {label}
+    </button>
   );
 }
 
@@ -973,98 +1081,60 @@ function AppPublication({
   readonly pathname: string;
 }) {
   const title = formatPublicationTitle(listing);
-  const { community } = packageParts(listing.name);
-  const [tint, setTint] = useState<string | null>(null);
-  const [promptLabel, setPromptLabel] = useState("Install with your agent");
-  const resetTimer = useRef<number | null>(null);
-  const hasScreenshots = listing.screenshots !== undefined && listing.screenshots.length > 0;
+  const previewUrl = explorePreviewUrl(listing, import.meta.env.PUBLIC_EXECUTOR_API_ORIGIN);
+  const screenshots = listing.screenshots ?? [];
 
   usePageTitle(title, pathname);
 
-  useEffect(
-    () => () => {
-      if (resetTimer.current !== null) window.clearTimeout(resetTimer.current);
-    },
-    [],
-  );
-
-  const buildAgentPrompt = () => buildInstallPrompt(listing, window.location.origin);
-
   return (
-    <>
-      {hasScreenshots ? (
-        <ScreenshotShowcase screenshots={listing.screenshots!} title={title} />
-      ) : (
-        <ColorWashSurface tint={tint} className="mb-6 h-36 rounded-2xl sm:h-40">
-          <AppIconBadge src={listing.icon?.url} title={title} size="lg" onTint={setTint} />
-        </ColorWashSurface>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-4">
-        <div className="min-w-0 flex-1">
-          <PublicationHeading
-            name={listing.name}
-            title={listing.title}
-            {...(hasScreenshots ? { iconSrc: listing.icon?.url ?? "" } : {})}
-          />
+    <div className="min-w-0 [overflow-x:clip]">
+      <DetailHeader
+        icon={<AppIconBadge src={listing.icon?.url} title={title} size="sm" />}
+        heading={<HeaderTitle>{title}</HeaderTitle>}
+        meta={<HeaderMeta>{publicationMeta(listing)}</HeaderMeta>}
+        action={<InstallButton listing={listing} />}
+        description={
+          listing.description !== "" && <LeadDescription>{listing.description}</LeadDescription>
+        }
+      />
+      {previewUrl !== undefined ? (
+        <section className={stageGap} aria-label={`${title} interactive preview`}>
+          <PreviewStage key={previewUrl} src={previewUrl} title={title} />
+        </section>
+      ) : screenshots.length > 0 ? (
+        <div className={stageGap}>
+          <ScreenshotShowcase screenshots={screenshots} title={title} />
         </div>
-        <button
-          type="button"
-          className="shrink-0 rounded-lg bg-ink px-3.5 py-2 text-sm font-medium text-surface transition-opacity hover:opacity-90"
-          onClick={async () => {
-            try {
-              await navigator.clipboard.writeText(buildAgentPrompt());
-              setPromptLabel("Copied — paste in your agent");
-              if (resetTimer.current !== null) window.clearTimeout(resetTimer.current);
-              resetTimer.current = window.setTimeout(
-                () => setPromptLabel("Install with your agent"),
-                2500,
-              );
-            } catch {
-              setPromptLabel("Could not copy");
-            }
-          }}
-        >
-          {promptLabel}
-        </button>
-      </div>
-      {listing.description && (
-        <p className="mt-4 max-w-2xl text-base leading-7 text-ink-2">{listing.description}</p>
+      ) : (
+        listing.readme !== undefined && <div aria-hidden className="mt-6 border-t border-rule" />
       )}
-      <div className="mt-6 flex flex-wrap items-center justify-between gap-3 border-y border-rule py-3 text-xs text-ink-3">
-        <span>
-          {listing.catalog === undefined
-            ? `v${listing.version} · Published ${publishedDate.format(new Date(listing.publishedAt))}`
-            : `Executor catalog template · Updated ${publishedDate.format(new Date(listing.publishedAt))}`}
-        </span>
-        {community && listing.catalog === undefined && (
-          <span
-            role="note"
-            className="inline-flex items-center gap-1.5 rounded-full border border-[#f59e0b]/35 bg-[#f59e0b]/10 px-2.5 py-0.5 text-[11px] font-medium text-ink-2"
-          >
-            <WarningIcon />
-            Not reviewed by Executor · Ask your agent to review before installing
-          </span>
-        )}
-      </div>
-      {listing.readme !== undefined && <LoadedReadme url={listing.readme.url} />}
-    </>
+      {listing.readme !== undefined && (
+        <LoadedReadme
+          url={listing.readme.url}
+          className={previewUrl !== undefined || screenshots.length > 0 ? readmeGap : "mt-6"}
+        />
+      )}
+    </div>
   );
 }
 
-function LoadedReadme({ url }: { readonly url: string }) {
+function LoadedReadme({ url, className }: { readonly url: string; readonly className: string }) {
   const readme = useAtomValue(publicAppReadme(url));
   return (
     <RegistryQuery
       result={readme}
       pending={
-        <section className="mt-6" aria-label="About this app">
+        <section className={className} aria-label="About this app">
           <PublishedReadmeLoading />
         </section>
       }
     >
       {(content) =>
         content.trim() === "" ? null : (
-          <section className="mt-6 text-sm leading-7 text-ink-2" aria-label="About this app">
+          <section
+            className={`${className} text-sm leading-7 text-ink-2`}
+            aria-label="About this app"
+          >
             <div className="max-w-3xl space-y-4 [&_a]:break-words [&_a]:underline [&_a]:decoration-rule-strong [&_a]:underline-offset-2 [&_a:hover]:text-ink [&_blockquote]:border-l-2 [&_blockquote]:border-rule-strong [&_blockquote]:pl-4 [&_blockquote]:text-ink-2 [&_code]:rounded [&_code]:bg-surface-2 [&_code]:px-1.5 [&_code]:py-0.5 [&_code]:font-mono [&_code]:text-[0.85em] [&_code]:text-ink [&_h2]:pt-3 [&_h2]:text-base [&_h2]:font-semibold [&_h2]:tracking-tight [&_h2]:text-ink [&_h3]:pt-2 [&_h3]:text-sm [&_h3]:font-semibold [&_h3]:text-ink [&_h4]:pt-1 [&_h4]:text-sm [&_h4]:font-medium [&_h4]:text-ink [&_hr]:border-rule [&_ol]:list-decimal [&_ol]:space-y-2 [&_ol]:pl-5 [&_strong]:font-medium [&_strong]:text-ink [&_table]:w-full [&_table]:border-collapse [&_table]:text-left [&_table]:text-xs [&_td]:border-b [&_td]:border-rule [&_td]:px-2 [&_td]:py-1.5 [&_th]:border-b [&_th]:border-rule [&_th]:px-2 [&_th]:py-1.5 [&_th]:font-medium [&_th]:text-ink [&_ul]:list-disc [&_ul]:space-y-2 [&_ul]:pl-5">
               <ReadmeMarkdown>{content}</ReadmeMarkdown>
             </div>
