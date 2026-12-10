@@ -493,6 +493,20 @@ function ColorWashSurface({
   );
 }
 
+function CarouselArrowIcon({ direction }: { readonly direction: "prev" | "next" }) {
+  return (
+    <svg viewBox="0 0 16 16" fill="none" aria-hidden="true" className="size-4">
+      <path
+        d={direction === "prev" ? "M10 3.5 5.5 8 10 12.5" : "M6 3.5 10.5 8 6 12.5"}
+        stroke="currentColor"
+        strokeWidth="1.75"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
 function ScreenshotShowcase({
   screenshots,
   title,
@@ -503,6 +517,10 @@ function ScreenshotShowcase({
   const [selected, setSelected] = useState(0);
   const [zoomed, setZoomed] = useState(false);
   const active = screenshots[selected] ?? screenshots[0]!;
+  const hasMultiple = screenshots.length > 1;
+  const showPrev = () =>
+    setSelected((index) => (index - 1 + screenshots.length) % screenshots.length);
+  const showNext = () => setSelected((index) => (index + 1) % screenshots.length);
   const ratio =
     active.aspectRatio !== undefined
       ? `${active.aspectRatio.width} / ${active.aspectRatio.height}`
@@ -512,35 +530,60 @@ function ScreenshotShowcase({
     if (!zoomed) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") setZoomed(false);
-      else if (event.key === "ArrowRight" && screenshots.length > 1)
+      else if (event.key === "ArrowRight" && hasMultiple)
         setSelected((index) => (index + 1) % screenshots.length);
-      else if (event.key === "ArrowLeft" && screenshots.length > 1)
+      else if (event.key === "ArrowLeft" && hasMultiple)
         setSelected((index) => (index - 1 + screenshots.length) % screenshots.length);
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [zoomed, screenshots.length]);
+  }, [zoomed, hasMultiple, screenshots.length]);
+
+  const arrowClassName =
+    "absolute top-1/2 z-10 -translate-y-1/2 flex size-9 items-center justify-center rounded-full border border-white/15 bg-black/65 text-white shadow-md backdrop-blur-sm transition-all duration-150 hover:bg-black/85 focus-visible:outline-white";
 
   return (
     <div className="mb-6">
-      <button
-        type="button"
-        onClick={() => setZoomed(true)}
-        aria-label={active.alt ?? `View ${title} screenshot`}
-        className="group relative block w-full overflow-hidden rounded-2xl border border-rule bg-surface-2 text-left transition-colors hover:border-rule-strong focus-visible:outline-ink"
-      >
-        <div
-          className="flex max-h-[460px] w-full items-center justify-center"
-          style={{ aspectRatio: ratio }}
+      <div className="group relative">
+        <button
+          type="button"
+          onClick={() => setZoomed(true)}
+          aria-label={active.alt ?? `View ${title} screenshot`}
+          className="block w-full overflow-hidden rounded-2xl border border-rule bg-surface-2 text-left transition-colors hover:border-rule-strong focus-visible:outline-ink"
         >
-          <img
-            src={active.url}
-            alt={active.alt ?? `${title} screenshot ${selected + 1}`}
-            className="size-full object-contain"
-          />
-        </div>
-      </button>
-      {screenshots.length > 1 && (
+          <div
+            className="flex max-h-[580px] w-full items-center justify-center"
+            style={{ aspectRatio: ratio }}
+          >
+            <img
+              src={active.url}
+              alt={active.alt ?? `${title} screenshot ${selected + 1}`}
+              className="size-full object-contain"
+            />
+          </div>
+        </button>
+        {hasMultiple && (
+          <>
+            <button
+              type="button"
+              onClick={showPrev}
+              aria-label="Previous screenshot"
+              className={`${arrowClassName} left-3 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-90`}
+            >
+              <CarouselArrowIcon direction="prev" />
+            </button>
+            <button
+              type="button"
+              onClick={showNext}
+              aria-label="Next screenshot"
+              className={`${arrowClassName} right-3 opacity-0 group-hover:opacity-100 group-focus-within:opacity-100 focus-visible:opacity-100 [@media(hover:none)]:opacity-90`}
+            >
+              <CarouselArrowIcon direction="next" />
+            </button>
+          </>
+        )}
+      </div>
+      {hasMultiple && (
         <div
           className="mt-3 flex gap-2.5 overflow-x-auto pb-1"
           role="tablist"
@@ -579,13 +622,33 @@ function ScreenshotShowcase({
         >
           <div
             onClick={(event) => event.stopPropagation()}
-            className="relative max-h-full max-w-6xl"
+            className="group relative max-h-full max-w-6xl"
           >
             <img
               src={active.url}
               alt={active.alt ?? `${title} screenshot ${selected + 1}`}
               className="max-h-[85vh] max-w-full rounded-xl border border-white/15 bg-surface object-contain shadow-2xl"
             />
+            {hasMultiple && (
+              <>
+                <button
+                  type="button"
+                  onClick={showPrev}
+                  aria-label="Previous screenshot"
+                  className={`${arrowClassName} left-3 opacity-85 hover:opacity-100`}
+                >
+                  <CarouselArrowIcon direction="prev" />
+                </button>
+                <button
+                  type="button"
+                  onClick={showNext}
+                  aria-label="Next screenshot"
+                  className={`${arrowClassName} right-3 opacity-85 hover:opacity-100`}
+                >
+                  <CarouselArrowIcon direction="next" />
+                </button>
+              </>
+            )}
             <button
               type="button"
               onClick={() => setZoomed(false)}
