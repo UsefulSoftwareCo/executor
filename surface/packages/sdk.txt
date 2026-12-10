@@ -8894,6 +8894,8 @@
 @executor-js/sdk  packageScope  signature: (name: string) => string
 @executor-js/sdk  parseNamedOrganizations  const
 @executor-js/sdk  parseNamedOrganizations  signature: (raw: string) => Effect<NamedOrganizations, NamedOrganizationsRejected, never>
+@executor-js/sdk  parseRegistryListingSegments  const
+@executor-js/sdk  parseRegistryListingSegments  signature: (rawScope: string, rawLabel: string) => Option<string>
 @executor-js/sdk  processDeclarationLimits  const
 @executor-js/sdk  processDeclarationLimits  value: DeclarationLimits
 @executor-js/sdk  profileAppCopies  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
@@ -8938,6 +8940,8 @@
 @executor-js/sdk  refusedHostApi  signature: (failure: AppFailure | undefined) => boolean
 @executor-js/sdk  refusingNewFormat  const
 @executor-js/sdk  refusingNewFormat  signature: (executor: Executor@packages/sdk/src/contracts/executor.ts, held?: (app: string & Brand<"app">) => Effect<boolean, StorageError, never> | undefined) => Executor@packages/sdk/src/contracts/executor.ts
+@executor-js/sdk  registryListingLookupNames  const
+@executor-js/sdk  registryListingLookupNames  signature: (name: string) => ReadonlyArray<string>
 @executor-js/sdk  registryPublicationPath  const
 @executor-js/sdk  registryPublicationPath  signature: (name: string) => string
 @executor-js/sdk  removalLimits  const

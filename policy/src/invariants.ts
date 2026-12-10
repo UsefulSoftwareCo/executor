@@ -2338,6 +2338,13 @@ export const invariants = {
       "Whether a batch reached the host in an answer or in its own export looks the same in the telemetry a surface shows; only the count of requests the app makes to its host, which no surface reports, tells them apart.",
     imports: ["../../apps-next/src/internal/telemetry.ts"],
   },
+  "cloud-public-listing-routes-resolve-and-canonicalize": {
+    file: "apps/hosted/cloud/test/public-listing.test.ts",
+    rule: "Public listing page URLs (canonical, trailing-slash, short bare-scope, @-prefixed, percent-encoded, mixed-case or custom-domain) and card URLs (canonical, short, @-prefixed, percent-encoded, mixed-case or custom-domain, without trailing slash) resolve through shared revision-1 lookup candidates (expanding bare scopes under executor.community first and falling back to bare, without altering dotted custom domains), reject double-@, embedded-slash and /apps/detail/index.html paths, plan 308 redirects on GET and HEAD for every non-canonical page path preserving query parameters while never redirecting the canonical path, point missing or unavailable fallback URLs at the requested path rather than /apps/detail, and deduplicate GET card prewarms with bounded TTL expiry while never prewarming on HEAD.",
+    whyNoSurface:
+      "The Marketing and AppCards Workers rewrite link-preview metadata and redirects at Cloudflare's edge outside the hosted server; exercising every URL shape, request plan and registry lookup directly proves routing, canonicalization and warm deduplication without standing up Cloudflare's Workers runtime.",
+    imports: ["../src/implementation/public-listing.ts", "@executor-js/sdk/core"],
+  },
 } as const satisfies Readonly<Record<string, Invariant>>;
 
 export type InvariantId = keyof typeof invariants;

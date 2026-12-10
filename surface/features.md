@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 75
-- behaviors: 377
+- behaviors: 379
 - features on `local-web`: 36
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -2213,6 +2213,10 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `read-source` proof: The files match the published commit.
 - behavior `copy-link` works: Copy link copies the address of a published app's page.
 - behavior `copy-link` proof: Opening the copied address shows the same app.
+- behavior `canonical-url` works: Short bare-scope, @-prefixed, mixed-case, and trailing-slash app URLs permanently redirect to the canonical listing address with query parameters preserved, and missing listings advertise the requested address instead of /apps/detail.
+- behavior `canonical-url` proof: GET and HEAD requests redirect non-canonical URLs with 308 to the canonical listing path.
+- behavior `preview-card` works: Published app pages carry per-app Open Graph and Twitter card metadata and serve a 2400x1260 PNG preview card at both canonical and short or @-prefixed og.png paths.
+- behavior `preview-card` proof: Canonical page metadata names the app and links to its versioned og.png card.
 - behavior `unpublished-app` refuses: The page of an unpublished or unknown app says App not found and links back to Apps.
 - behavior `unpublished-app` proof: No source files are shown.
 

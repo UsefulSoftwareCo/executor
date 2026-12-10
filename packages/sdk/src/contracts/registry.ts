@@ -201,6 +201,35 @@ export interface Registry {
 export const registryPublicationPath = (name: string): string =>
   `/apps/${name.slice(1).split("/").map(encodeURIComponent).join("/")}`;
 
+const decodeListingSegment = (segment: string) =>
+  Option.liftThrowable(decodeURIComponent)(segment).pipe(
+    Option.filter((decoded) => !decoded.includes("/")),
+  );
+
+/** Parse a public listing's URL scope and label segments, allowing a single leading `@` and mixed case. */
+export const parseRegistryListingSegments = (
+  rawScope: string,
+  rawLabel: string,
+): Option.Option<PackageName> =>
+  Option.all([decodeListingSegment(rawScope), decodeListingSegment(rawLabel)]).pipe(
+    Option.map(([scope, label]) => {
+      const trimmed = scope.startsWith("@") ? scope.slice(1) : scope;
+      return `@${trimmed.toLowerCase()}/${label.toLowerCase()}`;
+    }),
+    Option.filter(Schema.is(PackageName)),
+  );
+
+/**
+ * Ordered revision-1 package names to query for a parsed listing name: a bare scope checks its
+ * `executor.community` scope first and falls back to the bare name; a dotted scope checks itself.
+ */
+export const registryListingLookupNames = (name: PackageName): ReadonlyArray<PackageName> => {
+  const scope = packageScope(name);
+  if (scope.includes(".")) return [name];
+  const qualified = `@${scope}.${publishingDomain}/${packageLabel(name)}`;
+  return Schema.is(PackageName)(qualified) ? [qualified, name] : [name];
+};
+
 /**
  * One listing with its owner and retained source. The name is the owner's current scope and the
  * listing's label; storage keeps only the label, so an owner's new scope renames every listing.

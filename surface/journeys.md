@@ -14,7 +14,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | `cli`           | 77        | 61             | 13      | 3       |
 | `mcp`           | 25        | 23             | 2       | 0       |
 | `docs`          | 4         | 0              | 0       | 4       |
-| `marketing`     | 7         | 0              | 0       | 7       |
+| `marketing`     | 9         | 0              | 0       | 9       |
 
 ## `local-web`: Local web dashboard
 
@@ -836,6 +836,8 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `install.agent-readable-site/pricing-text` (works): none
 - `install.agent-readable-site/setup-prompt` (works): none
 - `publishing.app-directory/browse` (works): none
+- `publishing.app-directory/canonical-url` (works): none
 - `publishing.app-directory/copy-link` (works): none
+- `publishing.app-directory/preview-card` (works): none
 - `publishing.app-directory/read-source` (works): none
 - `publishing.app-directory/unpublished-app` (refuses): none
