@@ -39,9 +39,9 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `web cloud`      | 36          | 0    | 33           | 0         | 3       |
 | `web docs`       | 105         | 0    | 0            | 0         | 105     |
 | `web local`      | 19          | 0    | 18           | 0         | 1       |
-| `web marketing`  | 19          | 0    | 0            | 0         | 19      |
+| `web marketing`  | 16          | 0    | 0            | 0         | 16      |
 | `web self-host`  | 32          | 0    | 29           | 0         | 3       |
-| all              | 971         | 377  | 299          | 9         | 286     |
+| all              | 968         | 377  | 299          | 9         | 283     |
 
 ## Invariants
 
@@ -1732,9 +1732,6 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `web marketing /about-executor`: neither
 - `web marketing /blog`: neither
 - `web marketing /blog/$`: neither
-- `web marketing /experiments/demo/posthog`: neither
-- `web marketing /experiments/demo/workflows`: neither
-- `web marketing /experiments/demo/workflows-round-one`: neither
 - `web marketing /explore`: neither
 - `web marketing /explore/detail`: neither
 - `web marketing /google-oauth`: neither

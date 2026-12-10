@@ -345,16 +345,6 @@ export const unclaimedEntrypoints: ReadonlyArray<Unclaimed> = [
       "/terms",
     ],
   ),
-  ...unclaimed(
-    "web marketing",
-    "content",
-    "Demonstration pages for experiments, not linked from the site's navigation.",
-    [
-      "/experiments/demo/posthog",
-      "/experiments/demo/workflows",
-      "/experiments/demo/workflows-round-one",
-    ],
-  ),
   ...unclaimed("web docs", "content", "Documentation pages.", [
     "/docs",
     "/docs/account",

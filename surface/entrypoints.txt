@@ -935,9 +935,6 @@ web marketing /404  not a feature, content: The page shown for an address that m
 web marketing /about-executor  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /blog  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /blog/$  not a feature, content: Marketing pages that present Executor with no product behavior.
-web marketing /experiments/demo/posthog  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
-web marketing /experiments/demo/workflows  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
-web marketing /experiments/demo/workflows-round-one  not a feature, content: Demonstration pages for experiments, not linked from the site's navigation.
 web marketing /explore  publishing.app-directory
 web marketing /explore/detail  publishing.app-directory
 web marketing /google-oauth  not a feature, content: Marketing pages that present Executor with no product behavior.
