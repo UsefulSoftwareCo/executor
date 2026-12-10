@@ -1,12 +1,9 @@
 export * from "./contracts/data-steps.ts";
-export * from "./contracts/local-owners.ts";
 export * from "./contracts/apps-host-contract-rebuild.ts";
 export { createDataStepJournal, runDataSteps } from "./implementation/data-steps.ts";
 export type { DataStepRunOptions } from "./implementation/data-steps.ts";
 export type { DataStepHost } from "./implementation/host-data-steps.ts";
 export { expireIdleAgentGrants } from "./implementation/idle-agent-grants.ts";
-export { localOwnersStepName, localOwnersStorage } from "./implementation/local-owners.ts";
-export type { LocalOwnersHost } from "./implementation/local-owners.ts";
 export type { AgentGrantExpiry } from "./implementation/idle-agent-grants.ts";
 export {
   hostDataSteps,

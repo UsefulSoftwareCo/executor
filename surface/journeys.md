@@ -4,7 +4,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 138       | 107            | 25      | 6       |
+| `local-web`     | 136       | 107            | 23      | 6       |
 | `cloud-web`     | 221       | 128            | 88      | 5       |
 | `self-host-web` | 194       | 115            | 74      | 5       |
 | `local-api`     | 27        | 19             | 7       | 1       |
@@ -134,8 +134,6 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `local.open-dashboard/server-down-offers-retry` (fails): journey `open-dashboard.server-down`
 - `local.open-dashboard/unconnected-browser-is-told-how` (refuses): journey `open-dashboard.unconnected`
 - `local.open-dashboard/used-link-is-refused` (refuses): journey `open-dashboard.connect`
-- `local.owner-migration/failed-move-reported` (fails): blocked: needs a Local data directory that holds records of another owner from an earlier version; no current product path creates them, and lab has no seeded data directory
-- `local.owner-migration/waiting-records-explained` (works): blocked: needs a Local data directory that holds records of another owner from an earlier version; no current product path creates them, and lab has no seeded data directory
 - `skills.edit-skills/deploy-fails-after-save` (fails): journey `edit-skills.deploy-fails`
 - `skills.edit-skills/discard` (works): journey `edit-skills.discard`
 - `skills.edit-skills/first-skill` (works): journey `edit-skills.first-skill`

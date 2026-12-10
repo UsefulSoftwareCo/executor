@@ -2581,7 +2581,6 @@
 @executor-js/sdk  Executor.webhooks: object
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  declared in packages/sdk/src/contracts/executor.ts, not exported
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type: Omit<FlatExecutor, "appWorkflowRuns" | "appWorkflows" | "apps" | "publications" | "tools"> & {1}
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[OwnerMovesHost]: OwnerMoves
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PrefetchHost]: PrefetchHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PublicListingIconsHost]: PublicListingIcons
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[RepositoryHost]: RepositoryHost
@@ -5390,33 +5389,6 @@
 @executor-js/sdk  OwnerInputs.remove  declared in packages/sdk/src/contracts/owner.ts
 @executor-js/sdk  OwnerInputs.remove  value: Struct<{1}>
 @executor-js/sdk  OwnerInputs.remove  value{1}.owner: brand<NonEmptyString, "OwnerId">
-@executor-js/sdk  OwnerMove  interface
-@executor-js/sdk  OwnerMove.blocked: ReadonlyArray<OwnerMoveBlocked>
-@executor-js/sdk  OwnerMove.collisions: ReadonlyArray<OwnerMoveCollision>
-@executor-js/sdk  OwnerMove.rows: typeof durationUnits
-@executor-js/sdk  OwnerMove.status: "blocked" | "collision" | "moved" | "would_move"
-@executor-js/sdk  OwnerMoveBlocked  const, type
-@executor-js/sdk  OwnerMoveBlocked  type: (typeof OwnerMoveBlocked)["Type"]
-@executor-js/sdk  OwnerMoveBlocked  value: Struct<{1}>
-@executor-js/sdk  OwnerMoveBlocked  value{1}.id: String
-@executor-js/sdk  OwnerMoveBlocked  value{1}.kind: Literals<readonly ["oauth_client", "oauth_grant", "oauth_sign_in", "tool_approval", "account_connection"]>
-@executor-js/sdk  OwnerMoveBlocked  value{1}.owner: optionalKey<brand<NonEmptyString, "OwnerId">>
-@executor-js/sdk  OwnerMoveCollision  const, type
-@executor-js/sdk  OwnerMoveCollision  type: (typeof OwnerMoveCollision)["Type"]
-@executor-js/sdk  OwnerMoveCollision  value: Struct<{1}>
-@executor-js/sdk  OwnerMoveCollision  value{1}.key: String
-@executor-js/sdk  OwnerMoveCollision  value{1}.kind: Literals<readonly ["app_name", "app_slug", "oauth_client_credentials"]>
-@executor-js/sdk  OwnerMoveCollision  value{1}.records: $Array<Struct<{1}>>
-@executor-js/sdk  OwnerMoveCollision  value{1}.records{1}.id: String
-@executor-js/sdk  OwnerMoveCollision  value{1}.records{1}.owner: brand<NonEmptyString, "OwnerId">
-@executor-js/sdk  OwnerMoves  interface
-@executor-js/sdk  OwnerMoves.move: (input: {1}) => Effect<OwnerMove, StorageError, never>
-@executor-js/sdk  OwnerMoves.move{1}.apply: boolean
-@executor-js/sdk  OwnerMoves.move{1}.from: ReadonlyArray<string & Brand<"OwnerId">>
-@executor-js/sdk  OwnerMoves.move{1}.to: string & Brand<"OwnerId">
-@executor-js/sdk  OwnerMoves.owners: Effect<ReadonlyArray<string & Brand<"OwnerId">>, StorageError, never>
-@executor-js/sdk  OwnerMovesHost  const
-@executor-js/sdk  OwnerMovesHost  value: typeof OwnerMovesHost
 @executor-js/sdk  OwnerRemovable  const, type
 @executor-js/sdk  OwnerRemovable  type: (typeof OwnerRemovable)["Type"]
 @executor-js/sdk  OwnerRemovable  value: Struct<{1}>
@@ -8534,9 +8506,6 @@
 @executor-js/sdk  describedAccounts  value{1}.provider: Column<brand<String, "prv">, false>
 @executor-js/sdk  durableHeadStartMillis  const
 @executor-js/sdk  durableHeadStartMillis  value: 100
-@executor-js/sdk  durationUnits  declared in packages/apps/src/contracts/protocols/1.ts, not exported
-@executor-js/sdk  durationUnits  value: object
-@executor-js/sdk  durationUnits  value[string]: number
 @executor-js/sdk  encodeBase64  const
 @executor-js/sdk  encodeBase64  signature: (bytes: Uint8Array<ArrayBufferLike>) => string
 @executor-js/sdk  entry packages/sdk/src/index.ts
@@ -8915,8 +8884,6 @@
 @executor-js/sdk  removeAllKeys  value: 1000
 @executor-js/sdk  removedPaths  const
 @executor-js/sdk  removedPaths  signature: (previous: Iterable<string, any, any>, files: ReadonlyArray<SourceFile>) => SourceRemovals
-@executor-js/sdk  requestWireRevision  const
-@executor-js/sdk  requestWireRevision  signature: (headers: Readonly<Record<string, string | undefined>>) => number
 @executor-js/sdk  retriedWebhookSources  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
 @executor-js/sdk  retriedWebhookSources  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
 @executor-js/sdk  retriedWebhookSources  value{1}.account: Column<brand<String, "acc">, false>
@@ -9937,10 +9904,6 @@
 @executor-js/sdk  webhookSources  value{1}.reconciledDeployment: Column<NullOr<brand<String, "dpl">>, false>
 @executor-js/sdk  webhookSources  value{1}.revision: Column<Int, false>
 @executor-js/sdk  webhookSources  value{1}.status: Column<String, false>
-@executor-js/sdk  wireRevision  const
-@executor-js/sdk  wireRevision  value: 1
-@executor-js/sdk  wireRevisionHeader  const
-@executor-js/sdk  wireRevisionHeader  value: "executor-wire-revision"
 @executor-js/sdk  withLegacyKeys  declared in packages/utils/src/legacy-keys.ts, not exported
 @executor-js/sdk  withLegacyKeys  extends: decodeTo<S, Codec<LegacyEncoded<S, M>, LegacyEncoded<S, M>, never, never>, never, never>
 @executor-js/sdk  withLegacyKeys  signature: <S extends Struct<Fields>, M extends Mapping<S>>(mapping: M) => (self: S) => withLegacyKeys<S, M>

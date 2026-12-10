@@ -66,9 +66,7 @@ journey(publish, ({ web, hosted }) =>
     const listed = yield* api.appManagement
       .published({ params: { organization: hosted.organization?.id ?? "" } })
       .pipe(Effect.orDie);
-    expect(listed.map((entry) => entry.name)).toEqual([
-      `@${hosted.organization?.slug ?? ""}/greeter`,
-    ]);
+    expect(listed.map((entry) => entry.name)).toEqual([name]);
   }),
 );
 

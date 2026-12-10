@@ -1,20 +1,16 @@
 diff --git a/packages/app-management/src/http.ts b/packages/app-management/src/http.ts
 --- a/packages/app-management/src/http.ts
 +++ b/packages/app-management/src/http.ts
-@@ -634,9 +634,13 @@
-       ),
-     ),
+@@ -616,7 +616,11 @@
+     Effect.map((host) => host.executor.registry),
    );
--  const anyOrigin = HttpRouter.middleware(
+   const anyOrigin = HttpRouter.middleware(
 -    HttpMiddleware.cors({ allowedMethods: ["GET"], maxAge: 86400 }),
--  ).layer;
-+  const anyOrigin = HttpRouter.middleware(
 +    HttpMiddleware.cors({
 +      allowedOrigins: ["https://app.executor.sh"],
 +      allowedMethods: ["GET"],
 +      maxAge: 86400,
 +    }),
-+  ).layer;
+   ).layer;
    const cacheControl = HttpRouter.middleware((httpApp) =>
      Effect.gen(function* () {
-       const request = yield* HttpServerRequest.HttpServerRequest;

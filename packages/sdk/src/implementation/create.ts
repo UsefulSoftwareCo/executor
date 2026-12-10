@@ -22,8 +22,6 @@ import { makeWebhooks } from "./webhooks.ts";
 import { makeAppData } from "./app-storage.ts";
 import { makeAccountConnections } from "./account-connections.ts";
 import { makeAccounts, storedAccountMetadata } from "./accounts.ts";
-import { makeOwnerMoves } from "./owner-moves.ts";
-import { OwnerMovesHost } from "../contracts/owner.ts";
 import { makeAccountHealth } from "./account-health.ts";
 import { makeApps } from "./apps.ts";
 import { makeOwners } from "./owners.ts";
@@ -229,7 +227,6 @@ export const createExecutor = (
         invocation: tools.prefetchInvocation,
         searchable: tools.prefetchSearchable,
       },
-      [OwnerMovesHost]: makeOwnerMoves(db, credentials),
       [PublicListingIconsHost]: catalog.listingIcons,
       scheduler: schedules.dispatcher,
       events,

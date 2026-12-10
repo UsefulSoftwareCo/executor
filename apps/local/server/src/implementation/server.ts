@@ -33,7 +33,6 @@ import {
   expireIdleAgentGrants,
   runStartupDataSteps,
   startupAppsHostContractRebuild,
-  type LocalOwnerMigration,
 } from "@executor-js/app-management/data-steps";
 import { SqlClient } from "effect/sql";
 
@@ -70,7 +69,6 @@ import {
   Layer,
   Option,
   Path,
-  Ref,
   Schema,
   Result,
   Deferred,
@@ -106,7 +104,7 @@ import { localWebhookSetupHandlers } from "./webhook-setup.ts";
 import { DesktopReturnApi } from "../contracts/desktop-return.ts";
 import { makeDesktopReturns } from "./desktop-return.ts";
 import { accountConnectHandlers, connectForApp } from "./account-connections.ts";
-import { localOwner, localOwners } from "./owners.ts";
+import { localOwner } from "./owners.ts";
 import { appUi } from "./app-ui.ts";
 import { appAuthentication, appRequest } from "./app-auth.ts";
 import { appFromHost } from "../contracts/app-ui.ts";
@@ -244,10 +242,6 @@ export const localApi = (
             directory: path.join(directory, "workerd"),
             blobs,
             executor: Deferred.await(ready),
-            legacyDataDirectories: [
-              path.join(directory, "app-data"),
-              path.join(directory, "workflow-engine"),
-            ],
             allowPrivateAppFetch: true,
             encryptionKey: config.encryptionKey,
             ...Option.match(framework, {
@@ -328,7 +322,6 @@ export const localApi = (
       yield* Deferred.succeed(ready, executor);
       const observed = (source: "mcp" | "api" | "dashboard" | "app_ui") =>
         observeLocalExecutor(executor, analytics, source);
-      const ownerMigration = yield* Ref.make<LocalOwnerMigration | null>(null);
       const appsHostContractRebuild = yield* startupAppsHostContractRebuild(
         appsHostPlane(executor),
       );
@@ -336,12 +329,6 @@ export const localApi = (
         {
           executor,
           ...(appsHostContractRebuild === undefined ? {} : { appsHostContractRebuild }),
-          localOwners: {
-            owner: localOwner,
-            kept: localOwners,
-            storage: storage.version,
-            status: (status) => Ref.set(ownerMigration, status),
-          },
         },
         "private_local",
       ).pipe(Effect.provideService(SqlClient.SqlClient, sql), startupPhase("data-steps"));
@@ -608,7 +595,6 @@ export const localApi = (
           catalogFeedUrl: booted.catalogFeedUrl,
           managedApp: managed.app,
           managedAccount: managed.account,
-          ownerMigration: Ref.get(ownerMigration),
           wakeWebhookSources,
           toolCallLog,
           ...(newFormat === undefined

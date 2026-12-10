@@ -411,7 +411,6 @@ http local GET /dashboard/api/mcp-installation  connections.connect-assistant
 http local GET /dashboard/api/mcp/approvals/:requestId  approvals.agent-approvals
 http local GET /dashboard/api/mcp/connections  connections.manage-connections
 http local GET /dashboard/api/overview  accounts.browse-accounts, apps.browse-apps
-http local GET /dashboard/api/owner-migration  local.owner-migration
 http local GET /dashboard/api/scheduled-runs  approvals.scheduled-run-approvals
 http local GET /dashboard/api/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
 http local GET /dashboard/api/tool-calls  activity.tool-calls
@@ -910,7 +909,7 @@ web docs /docs/skills  not a feature, content: Documentation pages.
 web docs /docs/webhooks  not a feature, content: Documentation pages.
 web docs /docs/where-to-run  not a feature, content: Documentation pages.
 web docs /docs/workflows  not a feature, content: Documentation pages.
-web local /  apps.browse-apps, desktop.updates, local.open-dashboard, local.owner-migration
+web local /  apps.browse-apps, desktop.updates, local.open-dashboard
 web local /$  not a feature, content: The page shown for an address that matches nothing.
 web local /account-connect/$connectionId  accounts.connect-from-link
 web local /accounts  accounts.browse-accounts, accounts.manage-account

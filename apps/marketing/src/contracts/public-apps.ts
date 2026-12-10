@@ -1,4 +1,4 @@
-import { PackageName, wireRevision, wireRevisionHeader } from "@executor-js/sdk/core";
+import { PackageName } from "@executor-js/sdk/core";
 import { Data, Effect, Layer, Schema } from "effect";
 import { Atom } from "effect/reactivity";
 import { ExploreListing } from "./explore-listing.ts";
@@ -16,10 +16,7 @@ const fetchExplore = (name?: PackageName) =>
   Effect.gen(function* () {
     const query = name === undefined ? "" : `?name=${encodeURIComponent(name)}`;
     const response = yield* Effect.tryPromise({
-      try: () =>
-        fetch(`${apiOrigin()}/api/registry/explore${query}`, {
-          headers: { [wireRevisionHeader]: String(wireRevision) },
-        }),
+      try: () => fetch(`${apiOrigin()}/api/registry/explore${query}`),
       catch: () => new ExploreReadError({ reason: "unavailable" }),
     });
     if (!response.ok) return yield* new ExploreReadError({ reason: "unavailable" });

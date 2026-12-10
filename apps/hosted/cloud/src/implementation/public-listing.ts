@@ -9,8 +9,6 @@ import {
   publishingDomain,
   registryListingLookupNames,
   registryPublicationPath,
-  wireRevision,
-  wireRevisionHeader,
 } from "@executor-js/sdk/core";
 
 export interface ServiceBinding {
@@ -73,12 +71,7 @@ export const listingDisplay = (listing: ExploreListing) => {
 
 const get = (reader: RegistryReader, path: string) =>
   Effect.tryPromise({
-    try: () =>
-      reader.api.fetch(
-        new Request(new URL(path, reader.origin), {
-          headers: { [wireRevisionHeader]: String(wireRevision) },
-        }),
-      ),
+    try: () => reader.api.fetch(new Request(new URL(path, reader.origin))),
     catch: () => new ListingUnavailable({}),
   });
 

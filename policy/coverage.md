@@ -8,7 +8,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 
 | Area            | Behaviors | both | journey only | test only | neither |
 | --------------- | --------- | ---- | ------------ | --------- | ------- |
-| `local`         | 19        | 1    | 12           | 0         | 6       |
+| `local`         | 17        | 1    | 12           | 0         | 4       |
 | `install`       | 15        | 0    | 2            | 0         | 13      |
 | `sign-in`       | 23        | 0    | 18           | 3         | 2       |
 | `organizations` | 30        | 0    | 21           | 0         | 9       |
@@ -24,7 +24,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `connections`   | 21        | 0    | 16           | 0         | 5       |
 | `activity`      | 8         | 0    | 7            | 0         | 1       |
 | `desktop`       | 33        | 0    | 0            | 0         | 33      |
-| all             | 380       | 10   | 240          | 12        | 118     |
+| all             | 378       | 10   | 240          | 12        | 116     |
 
 ## Entrypoints
 
@@ -32,7 +32,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | ---------------- | ----------- | ---- | ------------ | --------- | ------- |
 | `cli`            | 43          | 2    | 40           | 0         | 1       |
 | `http cloud`     | 260         | 140  | 37           | 6         | 77      |
-| `http local`     | 263         | 102  | 119          | 1         | 41      |
+| `http local`     | 262         | 102  | 119          | 1         | 40      |
 | `http self-host` | 177         | 131  | 19           | 2         | 25      |
 | `ipc`            | 10          | 0    | 0            | 0         | 10      |
 | `mcp`            | 6           | 2    | 4            | 0         | 0       |
@@ -41,7 +41,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `web local`      | 19          | 0    | 18           | 0         | 1       |
 | `web marketing`  | 16          | 0    | 0            | 0         | 16      |
 | `web self-host`  | 32          | 0    | 29           | 0         | 3       |
-| all              | 967         | 377  | 299          | 9         | 282     |
+| all              | 966         | 377  | 299          | 9         | 281     |
 
 ## Invariants
 
@@ -364,8 +364,6 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `local.open-dashboard/server-down-offers-retry` (fails; local-web): journey `open-dashboard.server-down (local-web)`
 - `local.open-dashboard/pair-without-server-is-refused` (refuses; cli): journey `open-dashboard.pair-without-server (cli)`
 - `local.open-dashboard/api-pair` (works; local-api): journey `api-runtime.pair-local (local-api)`; test `local-auth-api.pair-issues-link`
-- `local.owner-migration/waiting-records-explained` (works; local-web): neither
-- `local.owner-migration/failed-move-reported` (fails; local-web): neither
 - `local.rotate-api-key/rotate-then-restart` (works; cli): journey `rotate-api-key.cli (cli)`
 - `local.rotate-api-key/desktop-rotates` (works; desktop): neither
 - `local.rotate-api-key/server-that-will-not-stop` (fails; desktop): neither
@@ -1187,7 +1185,6 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `http local GET /dashboard/api/mcp/approvals/:requestId`: feature journey `agent-approvals.answer-cli`, `agent-approvals.answer-mcp`, `agent-approvals.browser-approve`, `agent-approvals.browser-approve-mcp`, `agent-approvals.browser-decline`, `agent-approvals.cannot-open`, `agent-approvals.client-confirms`, `agent-approvals.resume-refused-cli`, `agent-approvals.resume-refused-mcp`, `api-runtime.resume-local`, `cli-sign-in.browser-approve-cloud`, `hosted-agent-approvals.approve-cloud`, `hosted-agent-approvals.approve-self-host`, `hosted-agent-approvals.decline-cloud`, `hosted-agent-approvals.decline-self-host`, `hosted-agent-approvals.unknown-cloud`, `hosted-agent-approvals.unknown-self-host`
 - `http local GET /dashboard/api/mcp/connections`: feature journey `hosted-authorize-client.revoke-self-host`, `hosted-manage-connections.create-self-host`, `hosted-manage-connections.revoke-self-host`, `hosted-manage-connections.undeployed-self-host`, `manage-connections.create`, `manage-connections.not-deployed`, `manage-connections.revoke`; test `local-mcp-tool-mode.connection-keeps-tool-mode`
 - `http local GET /dashboard/api/overview`: feature journey `api-accounts.list-cloud`, `api-accounts.list-local`, `api-accounts.list-self-host`, `api-apps.list-cloud`, `api-apps.list-local`, `api-apps.list-self-host`, `browse-accounts.list`, `browse-accounts.search`, `browse-apps.cli`, `browse-apps.web`
-- `http local GET /dashboard/api/owner-migration`: neither
 - `http local GET /dashboard/api/scheduled-runs`: feature journey `hosted-scheduled-approvals.decline-cloud`, `hosted-scheduled-approvals.waiting-list-cloud`, `scheduled-run-approvals.approve`, `scheduled-run-approvals.decline`, `scheduled-run-approvals.waiting-list`
 - `http local GET /dashboard/api/scheduled-runs/:run/approval`: feature journey `hosted-scheduled-approvals.decline-cloud`, `hosted-scheduled-approvals.waiting-list-cloud`, `scheduled-run-approvals.approve`, `scheduled-run-approvals.decline`, `scheduled-run-approvals.waiting-list`
 - `http local GET /dashboard/api/tool-calls`: feature journey `api-runtime.activity-cloud`, `api-runtime.activity-self-host`, `hosted-activity.empty-cloud`, `hosted-activity.empty-self-host`, `hosted-activity.filter-cloud`, `hosted-activity.filter-self-host`, `hosted-activity.load-more-cloud`, `hosted-activity.load-more-self-host`, `hosted-activity.statuses-cloud`, `hosted-activity.statuses-self-host`, `local-activity.empty`, `local-activity.filter`, `local-activity.load-more`, `local-activity.statuses`

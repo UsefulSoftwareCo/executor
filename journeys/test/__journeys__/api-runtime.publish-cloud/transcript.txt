@@ -71,7 +71,13 @@
     "gitPath": "/git/<organization>/greeter.git",
     "gitUrl": "http://<loopback>/git/<organization>/greeter.git",
     "canEdit": true,
-    "publication": null
+    "publication": {
+      "status": "ready",
+      "manifest": {
+        "name": "@<team-slug>.executor.community/greeter",
+        "description": "Greets people"
+      }
+    }
   }
 
 → POST /api/organizations/<organization>/apps/<id:1>/publication
@@ -81,18 +87,18 @@
   }
 ← 200
   {
-    "name": "@<team-slug>/greeter",
+    "name": "@<team-slug>.executor.community/greeter",
     "commit": "<id:3>",
     "description": "Greets people",
     "publishedAt": "<time>"
   }
 
-→ GET /api/organizations/<organization>/app-publications?name=%40<team-slug>%2Fgreeter
+→ GET /api/organizations/<organization>/app-publications?name=%40<team-slug>.executor.community%2Fgreeter
   authorization: Bearer <this organization's token>
 ← 200
   [
     {
-      "name": "@<team-slug>/greeter",
+      "name": "@<team-slug>.executor.community/greeter",
       "commit": "<id:3>",
       "description": "Greets people",
       "publishedAt": "<time>"
@@ -104,7 +110,7 @@
 ← 200
   [
     {
-      "name": "@<team-slug>/greeter",
+      "name": "@<team-slug>.executor.community/greeter",
       "commit": "<id:3>",
       "description": "Greets people",
       "publishedAt": "<time>"

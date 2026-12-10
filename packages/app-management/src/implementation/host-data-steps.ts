@@ -1,7 +1,6 @@
 import { Clock, Config, Effect } from "effect";
 import type { DataStepJournal } from "../contracts/data-steps.ts";
 import { runDataSteps } from "./data-steps.ts";
-import { localOwnersStep, localOwnersStepName, type LocalOwnersHost } from "./local-owners.ts";
 import {
   appsHostContractRebuildScope,
   appsHostContractRebuildStep,
@@ -15,26 +14,17 @@ import {
 import type { SqlClient } from "effect/sql";
 import type { DataStep } from "../contracts/data-steps.ts";
 
-export type DataStepHost = LocalOwnersHost & AppsHostContractRebuildHost;
+export type DataStepHost = AppsHostContractRebuildHost;
 
 type ListingHost = Pick<DataStepHost, "appsHostContractRebuild">;
 
-type ListedStep =
-  | {
-      readonly name: string;
-      readonly step: (host: DataStepHost, name: string) => DataStep<SqlClient.SqlClient>;
-      readonly listed?: (host: ListingHost) => boolean;
-    }
-  | {
-      readonly name: string;
-      readonly local: (
-        host: DataStepHost,
-        owners: NonNullable<LocalOwnersHost["localOwners"]>,
-      ) => DataStep<SqlClient.SqlClient>;
-    };
+interface ListedStep {
+  readonly name: string;
+  readonly step: (host: DataStepHost, name: string) => DataStep<SqlClient.SqlClient>;
+  readonly listed?: (host: ListingHost) => boolean;
+}
 
 const listedSteps: ReadonlyArray<ListedStep> = [
-  { name: localOwnersStepName, local: (host, owners) => localOwnersStep(host.executor, owners) },
   {
     name: appsHostContractRebuildStepName,
     step: appsHostContractRebuildStep,
@@ -42,27 +32,14 @@ const listedSteps: ReadonlyArray<ListedStep> = [
   },
 ];
 
-export const hostDataSteps = (host: DataStepHost): ReadonlyArray<DataStep<SqlClient.SqlClient>> =>
-  listedSteps.flatMap((listed) =>
-    "step" in listed
-      ? listed.listed === undefined || listed.listed(host)
-        ? [listed.step(host, listed.name)]
-        : []
-      : host.localOwners === undefined
-        ? []
-        : [listed.local(host, host.localOwners)],
-  );
+const listedFor = (host: ListingHost) =>
+  listedSteps.filter((listed) => listed.listed === undefined || listed.listed(host));
 
-export const hostDataStepNames = (host: ListingHost & Pick<DataStepHost, "localOwners">) =>
-  listedSteps.flatMap((listed) =>
-    "step" in listed
-      ? listed.listed === undefined || listed.listed(host)
-        ? [listed.name]
-        : []
-      : host.localOwners !== undefined
-        ? [listed.name]
-        : [],
-  );
+export const hostDataSteps = (host: DataStepHost): ReadonlyArray<DataStep<SqlClient.SqlClient>> =>
+  listedFor(host).map((listed) => listed.step(host, listed.name));
+
+export const hostDataStepNames = (host: ListingHost) =>
+  listedFor(host).map((listed) => listed.name);
 
 export const startupAppsHostContractRebuild = (
   plane: AppsHostContractPlane | undefined,
@@ -80,10 +57,7 @@ export const startupDataStepMode = Config.Literals(["report", "apply"], "EXECUTO
 
 const backgroundStepNames: ReadonlySet<string> = new Set([appsHostContractRebuildStepName]);
 
-export const runStartupDataSteps = <Journal extends DataStepJournal>(
-  host: DataStepHost & (Journal extends "private_local" ? Required<LocalOwnersHost> : unknown),
-  journal: Journal,
-) =>
+export const runStartupDataSteps = (host: DataStepHost, journal: DataStepJournal) =>
   Effect.gen(function* () {
     const mode = yield* startupDataStepMode;
     const report = `startup-${yield* Clock.currentTimeMillis}`;

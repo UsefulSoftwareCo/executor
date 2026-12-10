@@ -67,7 +67,15 @@
     "gitPath": "/git/<organization>/greeter.git",
     "gitUrl": "http://<loopback>/git/<organization>/greeter.git",
     "canEdit": true,
-    "publication": null
+    "publication": {
+      "status": "blocked",
+      "issue": {
+        "_tag": "PublicationIssue",
+        "reason": "unscoped-name",
+        "name": "greeter"
+      },
+      "suggestedName": "@<team-slug>.executor.community/greeter"
+    }
   }
 
 → POST /api/organizations/<organization>/apps/<id:1>/deploy
@@ -140,7 +148,15 @@
     "gitPath": "/git/<organization>/greeter.git",
     "gitUrl": "http://<loopback>/git/<organization>/greeter.git",
     "canEdit": true,
-    "publication": null
+    "publication": {
+      "status": "blocked",
+      "issue": {
+        "_tag": "PublicationIssue",
+        "reason": "unscoped-name",
+        "name": "greeter"
+      },
+      "suggestedName": "@<team-slug>.executor.community/greeter"
+    }
   }
 
 → POST /api/organizations/<organization>/apps/<id:1>/commits

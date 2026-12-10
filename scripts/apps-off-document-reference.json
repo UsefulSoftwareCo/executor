@@ -8,7 +8,8 @@
         "DeclaredAccounts_1": "the optional accounts field",
         "AccountCheckRefusedEncoded": "the 422 AccountCheckRefused, raised only by the app's check of a new-format target (packages/apps-host/src/node/accounts.ts:186, checkOnce), reached through packages/sdk/src/implementation/connection-state.ts:87 before a connection saves and through packages/apps-host/src/node/check-saved.ts before a saved account links to a new-format app, which is how the link routes name it",
         "NewFormatAppsOffEncoded": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
-        "PackageRegistryErrorEncoded": "the 400 PackageRegistryError the signed package version operations answer"
+        "PackageRegistryErrorEncoded": "the 400 PackageRegistryError the signed package version operations answer",
+        "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name"
       },
       "operations": [
         "delete /dashboard/api/apps/{app}/accounts/app/{requirement}/{account}",
@@ -90,7 +91,8 @@
         "ToolCallFailedWithReference": "the optional stopped field, the new-format platform's stop reasons (the same kind of addition as accounts and hostDeployment)",
         "AccountCheckRefusedEncoded": "the 422 AccountCheckRefused, raised only by the app's check of a new-format target (packages/apps-host/src/node/accounts.ts:186, checkOnce), reached through packages/sdk/src/implementation/connection-state.ts:87 before a connection saves and through packages/apps-host/src/node/check-saved.ts before a saved account links to a new-format app, which is how the link routes name it",
         "NewFormatAppsOffEncoded": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
-        "PackageRegistryErrorEncoded": "the 400 PackageRegistryError the signed package version operations answer"
+        "PackageRegistryErrorEncoded": "the 400 PackageRegistryError the signed package version operations answer",
+        "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name"
       },
       "operations": [
         "delete /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
@@ -183,7 +185,8 @@
         "ToolCallFailedEncoded": "the optional stopped field, the new-format platform's stop reasons (the same kind of addition as accounts and hostDeployment)",
         "ToolCallFailedWithReference": "the optional stopped field, the new-format platform's stop reasons (the same kind of addition as accounts and hostDeployment)",
         "AccountCheckRefusedEncoded": "the 422 AccountCheckRefused, raised only by the app's check of a new-format target (packages/apps-host/src/node/accounts.ts:186, checkOnce), reached through packages/sdk/src/implementation/connection-state.ts:87 before a connection saves and through packages/apps-host/src/node/check-saved.ts before a saved account links to a new-format app, which is how the link routes name it",
-        "PackageRegistryErrorEncoded": "the 400 PackageRegistryError the signed package version operations answer"
+        "PackageRegistryErrorEncoded": "the 400 PackageRegistryError the signed package version operations answer",
+        "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name"
       },
       "operations": [
         "delete /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
@@ -1055,7 +1058,7 @@
         "get /api/apps/{app}/history": "7008c52cce3583610ad467b695cd8226d3e9871fbeca384187f90c7e5103de0c",
         "get /api/app-publications": "b01884abcc7509efcc7942d37bf31e7f587d4429128718341d0a696d742e20e3",
         "get /api/app-publications/published": "a531bbab6c07fcc54f2290628ad669cf832e4c697dc849bb4cd27f871f902cac",
-        "post /api/app-publications/unpublish": "af6af33be2a677376b57ddcb50a6c3b081b2acac0d6c43c78370505826f8e3c0",
+        "post /api/app-publications/unpublish": "83e5b29074c258327835489dbe1035244959d15735dcaeba22fa54d836136b7c",
         "get /api/framework/release": "0d69d3c77efde145697a5dcaf48beec0dfad349d47d7f1c68da037004569dfc2",
         "get /api/framework/search": "7b88996e67ee4c6fecf8ce3752456a9b920e87f320481dd36279325e573e79d3",
         "get /api/framework/describe": "6992b81b93e993c3d6c99a56e3586007b6cc4b68e0ffc2a76c3afeb969ab6f4b",
@@ -1076,7 +1079,6 @@
         "MarkdownUnavailableEncoded": "b842f2b0c39ce960b3f12b81c7fe7d0465d92ff48d36da2193d322795e8b5eb5",
         "SourceUnavailableEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
         "SourceLimitEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
-        "FullListingNameRequiredEncoded": "ac4ff2156c11e4e97c317bbc99fc43f4908aaa6675309839301b5a926639bf02",
         "RegistryErrorEncoded": "ae560c0feac6e68cdaac705c83b3f654464a7f646336643e88ce042391833694",
         "SourcePathConflictEncoded": "eaf488e53d5a2c7549a7a7085f426e54da973cc5ac5d27d048d7af3ca0a40399",
         "SourcePathNotUnicodeEncoded": "b9baadf6f3c6e251d4ee2a960c9e76b95c4636a4c8a2eff62a077b45109cc5d5",
@@ -1268,7 +1270,7 @@
         "get /api/organizations/{organization}/apps/{app}/history": "ce8554e9d3ff3cc7bd8763a04e7a70dfa8dec0e12def0ecdbfca3934562907ef",
         "get /api/organizations/{organization}/app-publications": "34b3799b016926250b342397ac4e63e8d3e0e10a5766ad217cdce104706c0228",
         "get /api/organizations/{organization}/app-publications/published": "3b67f4a31f898ca172be063b80770dec64c6587de635dc52c9262548d0856894",
-        "post /api/organizations/{organization}/app-publications/unpublish": "6ff8c16cf92f4d06722ef465c486be9226ed18008d0f0d29a3155ec2a4ffe70d",
+        "post /api/organizations/{organization}/app-publications/unpublish": "2c6ff6bdd9ae50261aa07a447810792ab742b4e39b6532995b7e5a381e52eefa",
         "get /api/organizations/{organization}/framework/release": "8450b45ac8f7660023e741ee5c2ae837f542b08f5a279f977bc472298ea8da0d",
         "get /api/organizations/{organization}/framework/search": "44e4ffe237b5feb36c72200c673227fafd7066013f74f17d4940f82ad4687b75",
         "get /api/organizations/{organization}/framework/describe": "e96493c6186e28004443a2ce69867b85fa9efe98c26866fb3202d0f2e47b7a22",
@@ -1295,7 +1297,6 @@
         "MarkdownUnavailableEncoded": "b842f2b0c39ce960b3f12b81c7fe7d0465d92ff48d36da2193d322795e8b5eb5",
         "SourceUnavailableEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
         "SourceLimitEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
-        "FullListingNameRequiredEncoded": "ac4ff2156c11e4e97c317bbc99fc43f4908aaa6675309839301b5a926639bf02",
         "RegistryErrorEncoded": "ae560c0feac6e68cdaac705c83b3f654464a7f646336643e88ce042391833694",
         "SourcePathConflictEncoded": "eaf488e53d5a2c7549a7a7085f426e54da973cc5ac5d27d048d7af3ca0a40399",
         "SourcePathNotUnicodeEncoded": "b9baadf6f3c6e251d4ee2a960c9e76b95c4636a4c8a2eff62a077b45109cc5d5",
@@ -1540,7 +1541,7 @@
         "get /api/organizations/{organization}/apps/{app}/history": "ce8554e9d3ff3cc7bd8763a04e7a70dfa8dec0e12def0ecdbfca3934562907ef",
         "get /api/organizations/{organization}/app-publications": "34b3799b016926250b342397ac4e63e8d3e0e10a5766ad217cdce104706c0228",
         "get /api/organizations/{organization}/app-publications/published": "3b67f4a31f898ca172be063b80770dec64c6587de635dc52c9262548d0856894",
-        "post /api/organizations/{organization}/app-publications/unpublish": "6ff8c16cf92f4d06722ef465c486be9226ed18008d0f0d29a3155ec2a4ffe70d",
+        "post /api/organizations/{organization}/app-publications/unpublish": "2c6ff6bdd9ae50261aa07a447810792ab742b4e39b6532995b7e5a381e52eefa",
         "get /api/organizations/{organization}/framework/release": "8450b45ac8f7660023e741ee5c2ae837f542b08f5a279f977bc472298ea8da0d",
         "get /api/organizations/{organization}/framework/search": "44e4ffe237b5feb36c72200c673227fafd7066013f74f17d4940f82ad4687b75",
         "get /api/organizations/{organization}/framework/describe": "e96493c6186e28004443a2ce69867b85fa9efe98c26866fb3202d0f2e47b7a22",
@@ -1589,7 +1590,6 @@
         "MarkdownUnavailableEncoded": "b842f2b0c39ce960b3f12b81c7fe7d0465d92ff48d36da2193d322795e8b5eb5",
         "SourceUnavailableEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
         "SourceLimitEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
-        "FullListingNameRequiredEncoded": "ac4ff2156c11e4e97c317bbc99fc43f4908aaa6675309839301b5a926639bf02",
         "RegistryErrorEncoded": "ae560c0feac6e68cdaac705c83b3f654464a7f646336643e88ce042391833694",
         "SourcePathConflictEncoded": "eaf488e53d5a2c7549a7a7085f426e54da973cc5ac5d27d048d7af3ca0a40399",
         "SourcePathNotUnicodeEncoded": "b9baadf6f3c6e251d4ee2a960c9e76b95c4636a4c8a2eff62a077b45109cc5d5",
