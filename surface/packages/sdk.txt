@@ -5812,6 +5812,9 @@
 @executor-js/sdk  PublicationsGroup  value{1}|"status"{1}.publishing: Boolean
 @executor-js/sdk  PublicationsGroup  value{1}|"unpublish": HttpApiEndpoint<"unpublish", "POST", "/v1/publications/removals", never, never, toCodecJson<typeof PublicationInputs.unpublish>, never, toCodecJson<Struct<{1}>>, toCodecJson<typeof RegistryError>, never, never>
 @executor-js/sdk  PublicationsGroup  value{1}|"unpublish"{1}.name: String
+@executor-js/sdk  PublisherHandle  const, type
+@executor-js/sdk  PublisherHandle  type: (typeof PublisherHandle)["Type"]
+@executor-js/sdk  PublisherHandle  value: String
 @executor-js/sdk  PublishingManifest  const, type
 @executor-js/sdk  PublishingManifest  type: (typeof PublishingManifest)["Type"]
 @executor-js/sdk  PublishingManifest  value: Struct<{1}>
@@ -8836,6 +8839,8 @@
 @executor-js/sdk  parseNamedOrganizations  signature: (raw: string) => Effect<NamedOrganizations, NamedOrganizationsRejected, never>
 @executor-js/sdk  parseRegistryListingSegments  const
 @executor-js/sdk  parseRegistryListingSegments  signature: (rawScope: string, rawLabel: string) => Option<string>
+@executor-js/sdk  parseRegistryPublisherSegment  const
+@executor-js/sdk  parseRegistryPublisherSegment  signature: (raw: string) => Option<string>
 @executor-js/sdk  processDeclarationLimits  const
 @executor-js/sdk  processDeclarationLimits  value: DeclarationLimits
 @executor-js/sdk  profileAppCopies  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
@@ -8884,6 +8889,8 @@
 @executor-js/sdk  registryListingLookupNames  signature: (name: string) => ReadonlyArray<string>
 @executor-js/sdk  registryPublicationPath  const
 @executor-js/sdk  registryPublicationPath  signature: (name: string) => string
+@executor-js/sdk  registryPublisherPath  const
+@executor-js/sdk  registryPublisherPath  signature: (handle: string) => string
 @executor-js/sdk  removalLimits  const
 @executor-js/sdk  removalLimits  value.bytes: number
 @executor-js/sdk  removalLimits  value.paths: 100

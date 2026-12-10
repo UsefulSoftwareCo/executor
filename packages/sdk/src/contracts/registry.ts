@@ -240,6 +240,28 @@ export const registryListingLookupNames = (name: PackageName): ReadonlyArray<Pac
   return Schema.is(PackageName)(qualified) ? [qualified, name] : [name];
 };
 
+/** A publisher's handle: the scope its listings are named under, such as `acme.executor.community` or `acme.dev`. */
+export const PublisherHandle = Schema.String.check(
+  Schema.isPattern(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/u),
+  Schema.isMaxLength(120),
+);
+export type PublisherHandle = typeof PublisherHandle.Type;
+
+/** A publisher's profile has one stable URL listing everything published under its handle. */
+export const registryPublisherPath = (handle: string): string =>
+  `/explore/${encodeURIComponent(handle)}`;
+
+/**
+ * Parse a publisher profile's URL segment, allowing a single leading `@` and mixed case; a bare
+ * slug names its `executor.community` handle and a dotted one names itself.
+ */
+export const parseRegistryPublisherSegment = (raw: string): Option.Option<PublisherHandle> =>
+  decodeListingSegment(raw).pipe(
+    Option.map((segment) => (segment.startsWith("@") ? segment.slice(1) : segment).toLowerCase()),
+    Option.map((handle) => (handle.includes(".") ? handle : `${handle}.${publishingDomain}`)),
+    Option.filter(Schema.is(PublisherHandle)),
+  );
+
 /**
  * One listing with its owner and retained source. The name is the owner's current scope and the
  * listing's label; storage keeps only the label, so an owner's new scope renames every listing.

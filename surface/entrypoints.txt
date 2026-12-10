@@ -958,6 +958,7 @@ web marketing /blog  not a feature, content: Marketing pages that present Execut
 web marketing /blog/$  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /explore  publishing.app-directory
 web marketing /explore/detail  publishing.app-directory
+web marketing /explore/profile  publishing.app-directory
 web marketing /google-oauth  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /google-workspace  not a feature, content: Marketing pages that present Executor with no product behavior.
 web marketing /index.md  install.agent-readable-site

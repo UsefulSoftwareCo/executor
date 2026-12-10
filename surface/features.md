@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 379
+- behaviors: 381
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -35,7 +35,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - claimed Cloud web routes: 36
 - claimed self-host web routes: 32
 - claimed docs routes: 2
-- claimed marketing routes: 6
+- claimed marketing routes: 7
 - claimed local HTTP endpoints: 221
 - claimed Cloud HTTP endpoints: 199
 - claimed self-host HTTP endpoints: 151
@@ -2184,9 +2184,10 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - title: App directory
 - summary: Browse and search published apps on the public website and view each app's overview.
 - surfaces: `marketing`
-- reach `marketing` 1: Website › Explore › Search apps… › A published app at /explore/scope/name › About this app
+- reach `marketing` 1: Website › Explore › Search apps… › A published app at /explore/scope/name › About this app › A publisher's profile at /explore/handle
 - reach `marketing` 1 web-route: `/explore`
 - reach `marketing` 1 web-route: `/explore/detail`
+- reach `marketing` 1 web-route: `/explore/profile`
 - reach `marketing` 1 http: `GET /api/registry/apps`
 - reach `marketing` 1 http: `GET /api/registry/catalog-readme`
 - reach `marketing` 1 http: `GET /api/registry/file`
@@ -2201,6 +2202,10 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `canonical-url` proof: GET and HEAD requests redirect non-canonical URLs with 308 to the canonical listing path.
 - behavior `preview-card` works: Published app pages carry per-app Open Graph and Twitter card metadata and serve a 2400x1260 PNG preview card at both canonical and short or @-prefixed og.png paths.
 - behavior `preview-card` proof: Canonical page metadata names the app and links to its versioned og.png card.
+- behavior `publisher-profile` works: /explore/<handle> shows a publisher's avatar, @handle, count of published apps and every app published under that handle in Explore's order, with Search apps for publishers of more than 12; each app page's @handle links to it, and short, @-prefixed, mixed-case and legacy /apps profile URLs redirect to it.
+- behavior `publisher-profile` proof: The profile page's head names @handle — Executor Explore and links to its og.png card, and its first page of apps arrives with the page.
+- behavior `unknown-publisher` refuses: The profile of a handle with no published apps answers 404 and says Publisher not found with a link back to Explore.
+- behavior `unknown-publisher` proof: No apps are listed.
 - behavior `unpublished-app` refuses: The page of an unpublished or unknown app says App not found and links back to Explore.
 - behavior `unpublished-app` proof: No source files are shown.
 

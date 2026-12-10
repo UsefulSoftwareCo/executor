@@ -1,7 +1,11 @@
 import {
   PackageName,
+  PublisherHandle,
   packageLabel,
+  packageScope,
   parseRegistryListingSegments,
+  parseRegistryPublisherSegment,
+  publishingDomain,
   registryPublicationPath,
 } from "@executor-js/sdk/core";
 import { Option, Schema } from "effect";
@@ -152,8 +156,8 @@ export function exploreTier(listing: ExploreListing): number {
 
 const titleOrder = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 
-type RankedListing = {
-  readonly listing: ExploreListing;
+type RankedListing<L extends ExploreListing = ExploreListing> = {
+  readonly listing: L;
   readonly title: string;
   readonly tier: number;
   readonly popular: number;
@@ -178,15 +182,15 @@ const searchMatch = (listing: ExploreListing, title: string, needle: string) => 
     : undefined;
 };
 
-export function rankExplorePublications(
-  listings: ReadonlyArray<ExploreListing>,
+export function rankExplorePublications<L extends ExploreListing>(
+  listings: ReadonlyArray<L>,
   query: string,
 ): {
-  readonly featured: ReadonlyArray<ExploreListing>;
-  readonly rest: ReadonlyArray<ExploreListing>;
+  readonly featured: ReadonlyArray<L>;
+  readonly rest: ReadonlyArray<L>;
 } {
   const needle = query.trim().toLowerCase();
-  const ranked = listings.flatMap((listing): ReadonlyArray<RankedListing> => {
+  const ranked = listings.flatMap((listing): ReadonlyArray<RankedListing<L>> => {
     const title = formatPublicationTitle(listing);
     const match = needle === "" ? 0 : searchMatch(listing, title, needle);
     if (match === undefined) return [];
@@ -218,11 +222,72 @@ export function buildInstallPrompt(listing: ExploreListing, siteOrigin: string):
   return `Install the Executor app ${title} (${listing.name}@${listing.version}) from ${url}. Review it first before installing or connecting any accounts.`;
 }
 
+export const explorePageSize = 33;
+
+export const publisherSearchThreshold = 12;
+
+export const ExploreProfileBootstrap = Schema.Struct({
+  handle: PublisherHandle,
+  count: Schema.Int,
+  listings: Schema.Array(ExploreListing),
+});
+export type ExploreProfileBootstrap = typeof ExploreProfileBootstrap.Type;
+
+export const officialPublisherHandle = "executor.sh";
+
+export const catalogPublisherHandle = `executor.${publishingDomain}`;
+
+export type PublisherKind = "official" | "catalog" | "community" | "domain";
+
+export function publisherDisplay(handle: string): {
+  readonly name: string;
+  readonly kind: PublisherKind;
+} {
+  const suffix = `.${publishingDomain}`;
+  if (handle === officialPublisherHandle) return { name: handle, kind: "official" };
+  if (handle === catalogPublisherHandle) return { name: handle, kind: "catalog" };
+  if (handle.endsWith(suffix)) return { name: handle, kind: "community" };
+  return { name: handle, kind: "domain" };
+}
+
+export function publisherListings<L extends ExploreListing>(
+  listings: ReadonlyArray<L>,
+  handle: string,
+): ReadonlyArray<L> {
+  return listings.filter((listing) => packageScope(listing.name) === handle);
+}
+
+export function rankPublisherListings<L extends ExploreListing>(
+  listings: ReadonlyArray<L>,
+  handle: string,
+  query: string,
+): ReadonlyArray<L> {
+  const { featured, rest } = rankExplorePublications(publisherListings(listings, handle), query);
+  return [...featured, ...rest];
+}
+
+export function publisherCountLabel(handle: string, count: number): string {
+  const noun = publisherDisplay(handle).kind === "catalog" ? "catalog template" : "published app";
+  return `${count.toLocaleString("en-US")} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+const reservedExploreSegments = new Set(["detail", "profile", "index.html"]);
+
+export function publisherRouteSegment(segment: string): Option.Option<PublisherHandle> {
+  return Option.liftThrowable(decodeURIComponent)(segment).pipe(
+    Option.filter(
+      (decoded) => !decoded.includes("/") && !reservedExploreSegments.has(decoded.toLowerCase()),
+    ),
+    Option.flatMap(() => parseRegistryPublisherSegment(segment)),
+  );
+}
+
 export function publicAppsLocation(
   pathname: string,
 ):
   | { readonly kind: "directory" }
   | { readonly kind: "app"; readonly name: PackageName }
+  | { readonly kind: "publisher"; readonly handle: PublisherHandle }
   | { readonly kind: "invalid" } {
   if (
     pathname === "/explore" ||
@@ -231,6 +296,13 @@ export function publicAppsLocation(
     pathname === "/apps/"
   )
     return { kind: "directory" };
+  const single = /^\/(?:explore|apps)\/([^/]+)\/?$/.exec(pathname)?.[1];
+  if (single !== undefined) {
+    const handle = publisherRouteSegment(single);
+    return Option.isSome(handle)
+      ? { kind: "publisher", handle: handle.value }
+      : { kind: "invalid" };
+  }
   if (pathname === "/explore/detail/index.html" || pathname === "/apps/detail/index.html")
     return { kind: "invalid" };
   const match = /^\/(?:explore|apps)\/([^/]+)\/([^/]+)\/?$/.exec(pathname);

@@ -133,6 +133,7 @@ export type ExploreListing = typeof ExploreListing.Type;
 
 export const ExploreQuery = Schema.Struct({
   name: Schema.optional(Schema.String.check(Schema.isMaxLength(256))),
+  handle: Schema.optional(Schema.String.check(Schema.isMaxLength(256))),
 });
 export type ExploreQuery = typeof ExploreQuery.Type;
 

@@ -1,17 +1,31 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type MouseEvent,
+  type ReactNode,
+  type RefObject,
+} from "react";
 import { RegistryProvider, useAtomValue } from "@effect/atom-react";
 import { Cause, Option, Schema } from "effect";
 import { AsyncResult } from "effect/reactivity";
 import {
   type PackageName,
+  type PublisherHandle,
+  packageScope,
   registryListingLookupNames,
   registryPublicationPath,
+  registryPublisherPath,
 } from "@executor-js/sdk/core";
 import { ReadmeMarkdown } from "@executor-js/ui/components/readme-markdown";
 import {
   buildInstallPrompt,
+  explorePageSize,
   explorePreviewUrl,
   ExploreListing,
+  ExploreProfileBootstrap,
   type ExploreReadError,
   type ExploreScreenshot,
   formatLabelTitle,
@@ -20,7 +34,12 @@ import {
   publicApp,
   publicAppReadme,
   publicAppsLocation,
+  publicPublisher,
+  publisherCountLabel,
+  publisherDisplay,
+  publisherSearchThreshold,
   rankExplorePublications,
+  rankPublisherListings,
 } from "../contracts/public-apps.ts";
 import {
   PreviewStage,
@@ -32,10 +51,36 @@ const communityDomain = ".executor.community";
 function packageParts(name: string) {
   const scope = name.slice(1, name.indexOf("/"));
   const label = name.slice(name.indexOf("/") + 1);
-  return {
-    label,
-    publisher: scope.endsWith(communityDomain) ? scope.slice(0, -communityDomain.length) : scope,
-  };
+  return { label, publisher: scope };
+}
+
+function HandleLabel({
+  handle,
+  at = false,
+  suffixClassName = "opacity-50",
+}: {
+  readonly handle: string;
+  readonly at?: boolean;
+  readonly suffixClassName?: string;
+}) {
+  const prefix = at ? "@" : "";
+  if (handle.endsWith(communityDomain)) {
+    const short = handle.slice(0, -communityDomain.length);
+    return (
+      <>
+        {prefix}
+        {short}
+        <wbr />
+        <span className={suffixClassName}>{communityDomain}</span>
+      </>
+    );
+  }
+  return (
+    <>
+      {prefix}
+      {handle}
+    </>
+  );
 }
 
 function SearchIcon() {
@@ -113,8 +158,6 @@ const publishedDate = new Intl.DateTimeFormat("en-US", {
   year: "numeric",
 });
 
-const explorePageSize = 33;
-
 function readBootstrappedListing(
   candidates: ReadonlyArray<PackageName>,
 ): ExploreListing | undefined {
@@ -125,6 +168,20 @@ function readBootstrappedListing(
     const parsed: unknown = JSON.parse(script.textContent);
     const decoded = Schema.decodeUnknownOption(ExploreListing)(parsed);
     if (Option.isSome(decoded) && candidates.includes(decoded.value.name)) return decoded.value;
+  } catch {
+    return undefined;
+  }
+  return undefined;
+}
+
+function readBootstrappedProfile(handle: PublisherHandle): ExploreProfileBootstrap | undefined {
+  if (typeof document === "undefined") return undefined;
+  const script = document.getElementById("__executor_profile__");
+  if (script === null || script.textContent === null || script.textContent === "") return undefined;
+  try {
+    const parsed: unknown = JSON.parse(script.textContent);
+    const decoded = Schema.decodeUnknownOption(ExploreProfileBootstrap)(parsed);
+    if (Option.isSome(decoded) && decoded.value.handle === handle) return decoded.value;
   } catch {
     return undefined;
   }
@@ -172,14 +229,20 @@ function RegistryQuery<A>({
   );
 }
 
-function ReadFailure({ cause }: { readonly cause: Cause.Cause<ExploreReadError> }) {
+function ReadFailure({
+  cause,
+  unavailable = "The published app could not be loaded. Try again.",
+}: {
+  readonly cause: Cause.Cause<ExploreReadError>;
+  readonly unavailable?: string;
+}) {
   const error = Option.getOrUndefined(Cause.findErrorOption(cause));
   return (
     <div role="alert" className="mb-6 rounded-lg border border-rule p-5 text-sm leading-6">
       <p>
         {error?.reason === "not-found"
           ? "This app is no longer published. Existing copies are unchanged."
-          : "The published app could not be loaded. Try again."}
+          : unavailable}
       </p>
       <button
         type="button"
@@ -197,13 +260,48 @@ export default function AppsDirectory() {
   const [search, setSearch] = useState("");
   const [visibleCount, setVisibleCount] = useState(explorePageSize);
   const [visited, setVisited] = useState<Readonly<Record<string, ExploreListing>>>({});
+  const [publisherViews, setPublisherViews] = useState<
+    Readonly<Record<string, { readonly search: string; readonly visibleCount: number }>>
+  >({});
+  const pendingScroll = useRef<number | null>(null);
 
   useEffect(() => {
-    const onPopState = () => {
+    const onPopState = (event: PopStateEvent) => {
+      const state: unknown = event.state;
+      pendingScroll.current =
+        typeof state === "object" &&
+        state !== null &&
+        "scrollY" in state &&
+        typeof state.scrollY === "number"
+          ? state.scrollY
+          : null;
       setPathname(window.location.pathname);
     };
     window.addEventListener("popstate", onPopState);
     return () => window.removeEventListener("popstate", onPopState);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (pendingScroll.current === null) return;
+    window.scrollTo({ top: pendingScroll.current, behavior: "instant" });
+    pendingScroll.current = null;
+  }, [pathname]);
+
+  const handlePublisherSearch = useCallback((handle: string, value: string) => {
+    setPublisherViews((current) => ({
+      ...current,
+      [handle]: { search: value, visibleCount: explorePageSize },
+    }));
+  }, []);
+
+  const handlePublisherLoadMore = useCallback((handle: string) => {
+    setPublisherViews((current) => {
+      const view = current[handle] ?? { search: "", visibleCount: explorePageSize };
+      return {
+        ...current,
+        [handle]: { ...view, visibleCount: view.visibleCount + explorePageSize },
+      };
+    });
   }, []);
 
   const handleSearch = useCallback((value: string) => {
@@ -243,7 +341,10 @@ export default function AppsDirectory() {
         current[listing.name] === listing ? current : { ...current, [listing.name]: listing },
       );
     }
-    if (window.location.pathname !== href) window.history.pushState(null, "", href);
+    if (window.location.pathname !== href) {
+      window.history.replaceState({ scrollY: window.scrollY }, "");
+      window.history.pushState(null, "", href);
+    }
     setPathname(href);
     window.scrollTo({ top: 0, behavior: "instant" });
   }, []);
@@ -257,6 +358,15 @@ export default function AppsDirectory() {
           visibleCount={visibleCount}
           onSearch={handleSearch}
           onLoadMore={handleLoadMore}
+          onNavigate={navigate}
+        />
+      ) : location.kind === "publisher" ? (
+        <PublisherPage
+          key={location.handle}
+          handle={location.handle}
+          view={publisherViews[location.handle] ?? { search: "", visibleCount: explorePageSize }}
+          onSearch={handlePublisherSearch}
+          onLoadMore={handlePublisherLoadMore}
           onNavigate={navigate}
         />
       ) : location.kind === "app" ? (
@@ -289,18 +399,9 @@ export default function AppsDirectory() {
   );
 }
 
-function DirectoryFrame({
-  search = "",
-  onSearch,
-  children,
-}: {
-  readonly search?: string;
-  readonly onSearch?: (value: string) => void;
-  readonly children: ReactNode;
-}) {
-  const inputRef = useRef<HTMLInputElement>(null);
+function useSlashFocus(inputRef: RefObject<HTMLInputElement | null>, enabled: boolean) {
   useEffect(() => {
-    if (onSearch === undefined) return;
+    if (!enabled) return;
     const onKeyDown = (event: KeyboardEvent) => {
       if (
         event.key !== "/" ||
@@ -317,8 +418,58 @@ function DirectoryFrame({
     };
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
-  }, [onSearch]);
+  }, [enabled, inputRef]);
+}
 
+function SearchField({
+  search,
+  onSearch,
+  label,
+  placeholder,
+}: {
+  readonly search: string;
+  readonly onSearch?: (value: string) => void;
+  readonly label: string;
+  readonly placeholder: string;
+}) {
+  const inputRef = useRef<HTMLInputElement>(null);
+  useSlashFocus(inputRef, onSearch !== undefined);
+  return (
+    <label className="relative flex items-center text-ink-3">
+      <span className="sr-only">{label}</span>
+      <span className="pointer-events-none absolute left-3">
+        <SearchIcon />
+      </span>
+      <input
+        ref={inputRef}
+        type="search"
+        value={search}
+        onChange={(event) => onSearch?.(event.target.value)}
+        disabled={onSearch === undefined}
+        placeholder={placeholder}
+        className="w-full rounded-lg border border-rule bg-surface py-2 pl-9 pr-9 text-sm text-ink placeholder:text-ink-3 transition-colors focus:border-rule-strong focus-visible:outline-ink"
+      />
+      {search === "" && (
+        <kbd
+          aria-hidden
+          className="pointer-events-none absolute right-2.5 hidden rounded border border-rule bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] leading-none text-ink-3 sm:inline-block"
+        >
+          /
+        </kbd>
+      )}
+    </label>
+  );
+}
+
+function DirectoryFrame({
+  search = "",
+  onSearch,
+  children,
+}: {
+  readonly search?: string;
+  readonly onSearch?: (value: string) => void;
+  readonly children: ReactNode;
+}) {
   return (
     <div>
       <header className="mb-8">
@@ -329,29 +480,12 @@ function DirectoryFrame({
           Discover open-source apps built for Executor and make your own copy.
         </p>
         <div className="mt-6 max-w-md">
-          <label className="relative flex items-center text-ink-3">
-            <span className="sr-only">Search apps</span>
-            <span className="pointer-events-none absolute left-3">
-              <SearchIcon />
-            </span>
-            <input
-              ref={inputRef}
-              type="search"
-              value={search}
-              onChange={(event) => onSearch?.(event.target.value)}
-              disabled={onSearch === undefined}
-              placeholder="Search apps…"
-              className="w-full rounded-lg border border-rule bg-surface py-2 pl-9 pr-9 text-sm text-ink placeholder:text-ink-3 transition-colors focus:border-rule-strong focus-visible:outline-ink"
-            />
-            {search === "" && (
-              <kbd
-                aria-hidden
-                className="pointer-events-none absolute right-2.5 hidden rounded border border-rule bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] leading-none text-ink-3 sm:inline-block"
-              >
-                /
-              </kbd>
-            )}
-          </label>
+          <SearchField
+            search={search}
+            onSearch={onSearch}
+            label="Search apps"
+            placeholder="Search apps…"
+          />
         </div>
       </header>
       <section aria-label="Explore apps">{children}</section>
@@ -365,13 +499,13 @@ function Placeholder({ className }: { readonly className: string }) {
   );
 }
 
-function DirectoryCardsLoading() {
+function DirectoryCardsLoading({ count = explorePageSize }: { readonly count?: number }) {
   return (
     <div role="status" aria-label="Loading apps">
       <span className="sr-only">Loading apps…</span>
       <div aria-hidden className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-        {Array.from({ length: explorePageSize }, (_, index) => (
-          <div key={index}>
+        {Array.from({ length: count }, (_, index) => (
+          <div key={index} data-skeleton-card>
             <div className="flex aspect-[16/10] items-center justify-center rounded-xl border border-rule bg-surface-2">
               <Placeholder className="size-14 rounded-2xl" />
             </div>
@@ -658,9 +792,11 @@ function ScreenshotShowcase({
 function ExploreCard({
   listing,
   onNavigate,
+  showPublisher = true,
 }: {
   readonly listing: ExploreListing;
   readonly onNavigate: (href: string, listing?: ExploreListing) => void;
+  readonly showPublisher?: boolean;
 }) {
   const [tint, setTint] = useState<string | null>(null);
   const title = formatPublicationTitle(listing);
@@ -689,7 +825,11 @@ function ExploreCard({
       <div className="mt-2.5 px-0.5">
         <div className="flex h-5 items-baseline justify-between gap-2">
           <h2 className="truncate text-[14px] font-medium leading-5 text-ink">{title}</h2>
-          <span className="shrink-0 truncate text-[13px] leading-5 text-ink-3">@{publisher}</span>
+          {showPublisher && (
+            <span className="shrink-0 truncate text-[13px] leading-5 text-ink-3">
+              <HandleLabel handle={publisher} />
+            </span>
+          )}
         </div>
         <p className="mt-0.5 h-5 truncate text-[13px] leading-5 text-ink-2">
           {listing.description || "\u00a0"}
@@ -759,34 +899,336 @@ function Directory({
       <RegistryQuery result={result} pending={<DirectoryCardsLoading />}>
         {(listings) => {
           const { featured, rest } = rankExplorePublications(listings, search);
-          const ordered = [...featured, ...rest];
-          const visible = ordered.slice(0, visibleCount);
-          const remaining = ordered.length - visible.length;
-          return ordered.length === 0 ? (
-            <p className="flex min-h-40 items-center justify-center rounded-xl border border-rule p-8 text-center text-sm text-ink-2">
-              {listings.length === 0
-                ? "No apps have been published yet."
-                : "No matching apps. Try another search."}
-            </p>
-          ) : (
-            <>
-              <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-                {visible.map((listing) => (
-                  <ExploreCard key={listing.name} listing={listing} onNavigate={onNavigate} />
-                ))}
-              </div>
-              {remaining > 0 && (
-                <InfiniteScrollSentinel
-                  loadedCount={visible.length}
-                  remaining={remaining}
-                  onLoadMore={onLoadMore}
-                />
-              )}
-            </>
+          return (
+            <ExploreGrid
+              ordered={[...featured, ...rest]}
+              visibleCount={visibleCount}
+              empty={
+                listings.length === 0
+                  ? "No apps have been published yet."
+                  : "No matching apps. Try another search."
+              }
+              onLoadMore={onLoadMore}
+              onNavigate={onNavigate}
+            />
           );
         }}
       </RegistryQuery>
     </DirectoryFrame>
+  );
+}
+
+function ExploreGrid({
+  ordered,
+  visibleCount,
+  empty,
+  showPublisher = true,
+  onLoadMore,
+  onNavigate,
+}: {
+  readonly ordered: ReadonlyArray<ExploreListing>;
+  readonly visibleCount: number;
+  readonly empty: string;
+  readonly showPublisher?: boolean;
+  readonly onLoadMore?: () => void;
+  readonly onNavigate: (href: string, listing?: ExploreListing) => void;
+}) {
+  const visible = ordered.slice(0, visibleCount);
+  const remaining = ordered.length - visible.length;
+  return ordered.length === 0 ? (
+    <p className="flex min-h-40 items-center justify-center rounded-xl border border-rule p-8 text-center text-sm text-ink-2">
+      {empty}
+    </p>
+  ) : (
+    <>
+      <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
+        {visible.map((listing) => (
+          <ExploreCard
+            key={listing.name}
+            listing={listing}
+            onNavigate={onNavigate}
+            showPublisher={showPublisher}
+          />
+        ))}
+      </div>
+      {remaining > 0 && onLoadMore !== undefined && (
+        <InfiniteScrollSentinel
+          loadedCount={visible.length}
+          remaining={remaining}
+          onLoadMore={onLoadMore}
+        />
+      )}
+    </>
+  );
+}
+
+function PublisherAvatar({ handle }: { readonly handle: string }) {
+  const { name, kind } = publisherDisplay(handle);
+  if (kind === "official" || kind === "catalog")
+    return (
+      <span className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl border border-rule bg-white shadow-[0_6px_16px_rgba(0,0,0,0.08)] max-sm:size-11">
+        <img
+          src="/favicon-192.png"
+          alt=""
+          width={30}
+          height={30}
+          className="size-[30px] max-sm:size-7"
+        />
+      </span>
+    );
+  return (
+    <span
+      aria-hidden
+      className="inline-flex size-12 shrink-0 items-center justify-center rounded-xl bg-ink text-lg font-semibold text-surface shadow-[0_6px_16px_rgba(0,0,0,0.08)] max-sm:size-11 max-sm:text-base"
+    >
+      {(Array.from(name)[0] ?? "?").toUpperCase()}
+    </span>
+  );
+}
+
+function CopyDidButton({ did }: { readonly did: string }) {
+  const [copied, setCopied] = useState(false);
+  useEffect(() => {
+    if (!copied) return;
+    const timer = window.setTimeout(() => setCopied(false), 2000);
+    return () => window.clearTimeout(timer);
+  }, [copied]);
+  return (
+    <button
+      type="button"
+      title={did}
+      onClick={async () => {
+        try {
+          await navigator.clipboard.writeText(did);
+          setCopied(true);
+        } catch {
+          setCopied(false);
+        }
+      }}
+      className="shrink-0 rounded text-ink-3 underline decoration-rule-strong underline-offset-2 transition-colors hover:text-ink focus-visible:outline-ink"
+    >
+      {copied ? "DID copied" : "Copy DID"}
+    </button>
+  );
+}
+
+const publisherMetaRow =
+  "mt-1 flex h-5 min-w-0 items-center gap-1.5 whitespace-nowrap text-[13.5px] leading-5 text-ink-3 max-sm:mt-0.5 max-sm:text-[13px]";
+
+const publisherHeading =
+  "min-w-0 text-[26px] font-semibold leading-8 tracking-[-0.025em] text-ink [overflow-wrap:anywhere] max-sm:text-[20px] max-sm:leading-[1.3]";
+
+const publisherSuffix = "font-normal text-[0.78em] tracking-[-0.015em] text-ink-3";
+
+function PublisherHeader({
+  handle,
+  meta,
+}: {
+  readonly handle: string;
+  readonly meta?: { readonly count: number; readonly did: string | undefined };
+}) {
+  const { kind } = publisherDisplay(handle);
+  return (
+    <header className="flex min-w-0 items-center gap-3.5 max-sm:items-start max-sm:gap-3">
+      <PublisherAvatar handle={handle} />
+      <div className="min-w-0 flex-1">
+        <h1 title={handle} className={publisherHeading}>
+          <HandleLabel handle={handle} at suffixClassName={publisherSuffix} />
+        </h1>
+        <div className={publisherMetaRow}>
+          {meta === undefined ? (
+            <Placeholder className="h-3.5 w-32" />
+          ) : (
+            <>
+              <span>{publisherCountLabel(handle, meta.count)}</span>
+              {meta.did !== undefined && kind !== "catalog" && (
+                <>
+                  <span aria-hidden>·</span>
+                  <CopyDidButton did={meta.did} />
+                </>
+              )}
+            </>
+          )}
+        </div>
+      </div>
+    </header>
+  );
+}
+
+const publisherGridGap = "mt-8 max-sm:mt-6";
+
+function PublisherSearch({
+  handle,
+  search,
+  onSearch,
+}: {
+  readonly handle: string;
+  readonly search: string;
+  readonly onSearch?: (value: string) => void;
+}) {
+  const { name } = publisherDisplay(handle);
+  return (
+    <div className={`${publisherGridGap} max-w-md`}>
+      <SearchField
+        search={search}
+        onSearch={onSearch}
+        label={`Search @${name}'s apps`}
+        placeholder="Search apps…"
+      />
+    </div>
+  );
+}
+
+function PublisherLoading({ handle }: { readonly handle?: string }) {
+  return (
+    <div data-profile-skeleton className="group/profile">
+      {handle === undefined ? (
+        <header className="flex min-w-0 items-center gap-3.5 max-sm:items-start max-sm:gap-3">
+          <Placeholder className="size-12 shrink-0 rounded-xl max-sm:size-11" />
+          <div className="min-w-0 flex-1">
+            <span
+              data-skeleton-heading
+              className={`${publisherHeading} hidden group-data-[heading]/profile:block`}
+            />
+            <div className="flex h-8 items-center max-sm:h-[26px] group-data-[heading]/profile:hidden">
+              <Placeholder className="h-6 w-48 max-w-full" />
+            </div>
+            <div className={publisherMetaRow}>
+              <Placeholder className="h-3.5 w-32" />
+            </div>
+          </div>
+        </header>
+      ) : (
+        <PublisherHeader handle={handle} />
+      )}
+      <div
+        aria-hidden
+        className={`${publisherGridGap} max-w-md group-data-[search=none]/profile:hidden`}
+      >
+        <Placeholder className="h-[38px] w-full rounded-lg" />
+      </div>
+      <div className={publisherGridGap}>
+        <DirectoryCardsLoading count={handle === undefined ? explorePageSize : 6} />
+      </div>
+    </div>
+  );
+}
+
+export function PublisherProfileLoading() {
+  return (
+    <>
+      <BackToExplore />
+      <PublisherLoading />
+    </>
+  );
+}
+
+function PublisherPage({
+  handle,
+  view,
+  onSearch,
+  onLoadMore,
+  onNavigate,
+}: {
+  readonly handle: PublisherHandle;
+  readonly view: { readonly search: string; readonly visibleCount: number };
+  readonly onSearch: (handle: string, value: string) => void;
+  readonly onLoadMore: (handle: string) => void;
+  readonly onNavigate: (href: string, listing?: ExploreListing) => void;
+}) {
+  const [bootstrap] = useState(() => readBootstrappedProfile(handle));
+  const result = useAtomValue(publicPublisher(handle));
+  const data = AsyncResult.value(result);
+  const fetched = Option.isSome(data) ? data.value : undefined;
+  const listings =
+    fetched !== undefined && fetched.length === 0 && (bootstrap?.count ?? 0) > 0
+      ? undefined
+      : fetched;
+  const count = listings?.length ?? bootstrap?.count;
+  const { name } = publisherDisplay(handle);
+  const path = registryPublisherPath(handle);
+  const search = listings === undefined ? "" : view.search;
+  const handleSearch = useCallback((value: string) => onSearch(handle, value), [handle, onSearch]);
+  const handleLoadMore = useCallback(() => onLoadMore(handle), [handle, onLoadMore]);
+
+  useEffect(() => {
+    document.title = `@${name} — Executor Explore`;
+    const canonical = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    if (canonical !== null) {
+      const url = new URL(canonical.href);
+      url.pathname = path;
+      canonical.href = url.href;
+    }
+  }, [name, path]);
+
+  const failure = AsyncResult.isFailure(result) && (
+    <ReadFailure
+      cause={result.cause}
+      unavailable={`@${name}'s apps could not be loaded. Try again.`}
+    />
+  );
+
+  if (count === undefined)
+    return (
+      <>
+        <BackToExplore onNavigate={onNavigate} />
+        {failure}
+        {!AsyncResult.isFailure(result) && <PublisherLoading handle={handle} />}
+      </>
+    );
+
+  if (count === 0)
+    return (
+      <>
+        <BackToExplore onNavigate={onNavigate} />
+        {failure}
+        <h1 className="text-2xl font-semibold">Publisher not found</h1>
+        <p className="mt-3 text-sm leading-6 text-ink-2">
+          No apps are published under @{name}. They may have been removed or moved to another
+          handle.
+        </p>
+        <a
+          href="/explore"
+          onClick={(event) => {
+            if (!isPlainLeftClick(event)) return;
+            event.preventDefault();
+            onNavigate("/explore");
+          }}
+          className="mt-4 inline-block text-sm underline underline-offset-4"
+        >
+          Browse Explore
+        </a>
+      </>
+    );
+
+  const ordered =
+    listings !== undefined
+      ? rankPublisherListings(listings, handle, search)
+      : (bootstrap?.listings ?? []);
+  const did = (listings ?? bootstrap?.listings)?.[0]?.did;
+  return (
+    <>
+      <BackToExplore onNavigate={onNavigate} />
+      {failure}
+      <PublisherHeader handle={handle} meta={{ count, did }} />
+      {count > publisherSearchThreshold && (
+        <PublisherSearch
+          handle={handle}
+          search={search}
+          onSearch={listings === undefined ? undefined : handleSearch}
+        />
+      )}
+      <section aria-label={`Apps by @${name}`} className={publisherGridGap}>
+        <ExploreGrid
+          ordered={ordered}
+          visibleCount={view.visibleCount}
+          empty="No matching apps. Try another search."
+          showPublisher={false}
+          onLoadMore={listings === undefined ? undefined : handleLoadMore}
+          onNavigate={onNavigate}
+        />
+      </section>
+    </>
   );
 }
 
@@ -837,7 +1279,7 @@ function AppPage({
       <BackToExplore onNavigate={onNavigate} />
       {AsyncResult.isFailure(result) && <ReadFailure cause={result.cause} />}
       {listing !== undefined ? (
-        <AppPublication listing={listing} pathname={pathname} />
+        <AppPublication listing={listing} pathname={pathname} onNavigate={onNavigate} />
       ) : Option.isSome(data) ? (
         <>
           <h1 className="text-2xl font-semibold">This app is not published</h1>
@@ -926,7 +1368,7 @@ function HeaderTitle({ children }: { readonly children: string }) {
   );
 }
 
-function HeaderMeta({ children }: { readonly children: string }) {
+function HeaderMeta({ children }: { readonly children: ReactNode }) {
   return (
     <p className="truncate text-[13.5px] leading-5 text-ink-3 max-sm:text-[13px]">{children}</p>
   );
@@ -956,7 +1398,9 @@ function PublicationLoading({ name }: { readonly name?: string }) {
           parts === undefined ? (
             <Placeholder className="h-3.5 w-56 max-w-full" />
           ) : (
-            <HeaderMeta>{`@${parts.publisher}`}</HeaderMeta>
+            <HeaderMeta>
+              <HandleLabel handle={parts.publisher} at />
+            </HeaderMeta>
           )
         }
         action={<Placeholder className={`${installButtonSize} w-[169px] rounded-[9px]`} />}
@@ -1029,17 +1473,41 @@ function PublishedReadmeLoading() {
   );
 }
 
-function publicationMeta(listing: ExploreListing): string {
+function PublicationMeta({
+  listing,
+  onNavigate,
+}: {
+  readonly listing: ExploreListing;
+  readonly onNavigate: (href: string, listing?: ExploreListing) => void;
+}) {
   const { publisher } = packageParts(listing.name);
-  if (listing.catalog !== undefined) return `@${publisher} · Catalog template`;
+  const href = registryPublisherPath(packageScope(listing.name));
   const published = new Date(listing.publishedAt);
-  return [
-    `@${publisher}`,
-    listing.version === "" ? undefined : `v${listing.version}`,
-    Number.isNaN(published.getTime()) ? undefined : `Published ${publishedDate.format(published)}`,
-  ]
-    .filter((part) => part !== undefined)
-    .join(" · ");
+  const details =
+    listing.catalog !== undefined
+      ? ["Catalog template"]
+      : [
+          listing.version === "" ? undefined : `v${listing.version}`,
+          Number.isNaN(published.getTime())
+            ? undefined
+            : `Published ${publishedDate.format(published)}`,
+        ].filter((part) => part !== undefined);
+  return (
+    <p className="truncate text-[13.5px] leading-5 text-ink-3 max-sm:text-[13px]">
+      <a
+        href={href}
+        onClick={(event) => {
+          if (!isPlainLeftClick(event)) return;
+          event.preventDefault();
+          onNavigate(href);
+        }}
+        className="text-ink-2 underline-offset-2 transition-colors hover:text-ink hover:underline focus-visible:outline-ink"
+      >
+        <HandleLabel handle={publisher} at />
+      </a>
+      {details.map((part) => ` · ${part}`).join("")}
+    </p>
+  );
 }
 
 function InstallButton({ listing }: { readonly listing: ExploreListing }) {
@@ -1076,9 +1544,11 @@ function InstallButton({ listing }: { readonly listing: ExploreListing }) {
 function AppPublication({
   listing,
   pathname,
+  onNavigate,
 }: {
   readonly listing: ExploreListing;
   readonly pathname: string;
+  readonly onNavigate: (href: string, listing?: ExploreListing) => void;
 }) {
   const title = formatPublicationTitle(listing);
   const previewUrl = explorePreviewUrl(listing, import.meta.env.PUBLIC_EXECUTOR_API_ORIGIN);
@@ -1091,7 +1561,7 @@ function AppPublication({
       <DetailHeader
         icon={<AppIconBadge src={listing.icon?.url} title={title} size="sm" />}
         heading={<HeaderTitle>{title}</HeaderTitle>}
-        meta={<HeaderMeta>{publicationMeta(listing)}</HeaderMeta>}
+        meta={<PublicationMeta listing={listing} onNavigate={onNavigate} />}
         action={<InstallButton listing={listing} />}
         description={
           listing.description !== "" && <LeadDescription>{listing.description}</LeadDescription>

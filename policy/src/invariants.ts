@@ -2055,6 +2055,22 @@ export const invariants = {
       "effect/http",
     ],
   },
+  "explore-handle-lists-publisher": {
+    file: "packages/app-atproto/test/explore-catalog.test.ts",
+    rule: "The registry's explore answer for a handle, given as a full handle, a bare executor.community slug or an @-prefixed mixed-case spelling, lists exactly the merged Explore listings named under that handle as a 60-second public cacheable answer: catalog templates once each under the catalog's handle, a template replaced by a published app of its name or dropped when its declared package is published elsewhere, and nothing for an unknown or malformed handle.",
+    whyNoSurface:
+      "Cloud reads the catalog feed only from its deployed catalog origin, so no hosted surface under test lists templates beside published apps; serving the registry's routes over a stand-in feed proves the filter, the normalization and the deduplication directly.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/explore-catalog.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
   "explore-ranking-flagship-community-then-templates": {
     file: "apps/marketing/test/explore-listing.test.ts",
     rule: "Without a search, Explore orders listings by tier whatever order they arrive in: Executor's own apps with screenshots, then its other apps (each newest first), then featured community apps, then popular catalog templates in their curated order, then unfeatured community apps, then the remaining catalog templates by title; the first four tiers are the featured part.",
@@ -2082,6 +2098,32 @@ export const invariants = {
     whyNoSurface:
       "The Marketing and AppCards Workers plan listing pages and cards at Cloudflare's edge outside the hosted server, and the journeys' Cloud lists no catalog templates; planning pages and cards over a stand-in registry reader proves templates render like published apps.",
     imports: ["../src/implementation/public-listing.ts", "@executor-js/sdk/core", "effect/http"],
+  },
+  "explore-publisher-routes-parse": {
+    file: "apps/marketing/test/explore-listing.test.ts",
+    rule: "A single-segment /explore or legacy /apps path, with or without a trailing slash, names a publisher: a dotted segment names that handle or custom domain and a bare slug names its executor.community handle, each in any letter case and with a single literal or percent-encoded @; the directory paths stay the directory, two-segment paths stay listings, and the reserved detail, profile and index.html segments and double-@, embedded-slash, malformed-encoding or malformed-domain segments name no publisher.",
+    whyNoSurface:
+      "Explore resolves its location in the visitor's browser from the address alone, and the journeys' Cloud publishes under one handle, so no surface reaches every spelling and reserved segment.",
+    imports: ["../src/contracts/explore-listing.ts"],
+  },
+  "explore-publisher-listings-ranked": {
+    file: "apps/marketing/test/explore-listing.test.ts",
+    rule: "A publisher's profile lists exactly the listings named under its handle in Explore's tier order and search order whatever order they arrive in, lists a published app under the catalog's handle beside its catalog templates, lists nothing for a handle with no listings or for a parent domain, names Executor's handles official and catalog and others community or domain publishers, and counts published apps or, for the catalog, catalog templates in grouped English numerals.",
+    whyNoSurface:
+      "The profile's order is computed in the visitor's browser from the registry's list; the journeys' Cloud lists no catalog templates and only a few published apps, so no surface shows a publisher's order across tiers.",
+    imports: ["../src/contracts/explore-listing.ts"],
+  },
+  "cloud-public-listing-publisher-profiles-render": {
+    file: "apps/hosted/cloud/test/public-listing.test.ts",
+    rule: "Publisher profile pages and og.png cards under /explore or legacy /apps resolve from a full handle, custom domain, or short, @-prefixed, percent-encoded or mixed-case slug, while /explore itself, the reserved detail, profile and index.html segments and listing paths are never profiles; every non-canonical page path 308-redirects on GET and HEAD to /explore/<handle> with its query and without reading the registry; the canonical page reads only that handle's listings, ignoring any other listing the registry answers, and carries @<handle> — Executor Explore, a description naming its count and top apps, its canonical URL, an og.png card versioned by its listings' names and CIDs, and a bootstrap of its count and first page of ranked listings; a handle with no listings answers 404 with an empty bootstrap and no card; an unavailable registry serves the page without its head; and cards are forwarded to the AppCards Worker.",
+    whyNoSurface:
+      "The Marketing and AppCards Workers plan profile pages and cards at Cloudflare's edge outside the hosted server; planning and dispatching every URL shape over a stand-in registry reader proves routing, canonicalization, metadata and the 404 without standing up Cloudflare's Workers runtime.",
+    imports: [
+      "../src/implementation/public-listing.ts",
+      "@executor-js/marketing/explore-listing",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
   },
 } as const satisfies Readonly<Record<string, Invariant>>;
 

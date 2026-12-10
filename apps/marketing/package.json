@@ -7,7 +7,8 @@
     "./site-origin": "./src/content/site-origin.ts",
     "./site-visitor": "./src/content/site-visitor.ts",
     "./error-reporting": "./src/error-reporting.ts",
-    "./script-assets": "./src/script-assets.ts"
+    "./script-assets": "./src/script-assets.ts",
+    "./explore-listing": "./src/contracts/explore-listing.ts"
   },
   "scripts": {
     "build": "astro build",

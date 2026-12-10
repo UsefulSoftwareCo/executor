@@ -1,7 +1,7 @@
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { PackageName } from "@executor-js/sdk/core";
+import { PackageName, packageScope, parseRegistryPublisherSegment } from "@executor-js/sdk/core";
 import {
   bundleMimeType,
   Collection,
@@ -58,26 +58,38 @@ export const packageRegistryApi = HttpApi.make("package-registry").add(
 
 const registry = Effect.flatten(PackageRegistryHost);
 
-const explore = (name: string | undefined) =>
+const exploreNamed = (name: string) =>
   Effect.gen(function* () {
     const service = yield* registry;
     const catalog = yield* Effect.serviceOption(ExploreCatalog);
-    if (Option.isNone(catalog)) return yield* service.explore(name);
-    if (name === undefined) {
-      const [published, templates] = yield* Effect.all(
-        [service.explore(), catalog.value.listings],
-        { concurrency: 2 },
-      );
-      return withCatalogListings(published, templates);
-    }
     const published = yield* service.explore(name);
-    if (published.length > 0) return published;
+    if (Option.isNone(catalog) || published.length > 0) return published;
     const template = catalogListingNamed(yield* catalog.value.listings, name);
     if (template === undefined) return published;
     const declared =
       template.declared === template.listing.name ? [] : yield* service.explore(template.declared);
     return declared.length > 0 ? declared : [template.listing];
   });
+
+const exploreAll = Effect.gen(function* () {
+  const service = yield* registry;
+  const catalog = yield* Effect.serviceOption(ExploreCatalog);
+  if (Option.isNone(catalog)) return yield* service.explore();
+  const [published, templates] = yield* Effect.all([service.explore(), catalog.value.listings], {
+    concurrency: 2,
+  });
+  return withCatalogListings(published, templates);
+});
+
+const explore = (query: ExploreQuery) => {
+  if (query.name !== undefined) return exploreNamed(query.name);
+  if (query.handle === undefined) return exploreAll;
+  const handle = parseRegistryPublisherSegment(query.handle);
+  if (Option.isNone(handle)) return Effect.succeed<ReadonlyArray<ExploreListing>>([]);
+  return Effect.map(exploreAll, (listings) =>
+    listings.filter((listing) => packageScope(listing.name) === handle.value),
+  );
+};
 
 const searchParams = Effect.map(
   HttpServerRequest.HttpServerRequest,
@@ -342,7 +354,11 @@ const revalidateMiddleware = HttpRouter.middleware((httpApp) =>
     if (request.method !== "GET" || response.status !== 200) return response;
     const url = new URL(request.url, "http://executor.invalid");
     const pathname = url.pathname;
-    if (pathname === "/api/registry/explore" && !url.searchParams.has("name"))
+    if (
+      pathname === "/api/registry/explore" &&
+      !url.searchParams.has("name") &&
+      !url.searchParams.has("handle")
+    )
       return HttpServerResponse.setHeader(
         response,
         "cache-control",
@@ -373,7 +389,7 @@ export const packageRegistryRoutes = Layer.mergeAll(
           .handle("package", ({ query }) =>
             Effect.flatMap(registry, (service) => service.packageView(query.name, null)),
           )
-          .handle("explore", ({ query }) => explore(query.name)),
+          .handle("explore", ({ query }) => explore(query)),
       ),
     ),
   ),

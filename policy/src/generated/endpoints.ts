@@ -947,6 +947,7 @@ export const endpointIds = [
   "web marketing /blog/$",
   "web marketing /explore",
   "web marketing /explore/detail",
+  "web marketing /explore/profile",
   "web marketing /google-oauth",
   "web marketing /google-workspace",
   "web marketing /index.md",
