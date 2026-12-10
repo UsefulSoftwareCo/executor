@@ -1,5 +1,3 @@
-import { Schema } from "effect";
-
 const MiB = 1024 * 1024;
 
 export interface FileLimits {
@@ -51,16 +49,6 @@ export interface MemberListLimits {
   readonly bytesPerDeployment: number;
   readonly membersPerDeployment: number;
 }
-
-export const MemberListLimitsJson = Schema.fromJsonString(
-  Schema.Struct({
-    toolsPerList: Schema.Int,
-    bytesPerList: Schema.Int,
-    listsPerDeployment: Schema.Int,
-    bytesPerDeployment: Schema.Int,
-    membersPerDeployment: Schema.Int,
-  }),
-);
 
 export const defaultMemberListLimits: MemberListLimits = {
   toolsPerList: 10_000,

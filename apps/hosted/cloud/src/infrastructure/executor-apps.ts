@@ -42,7 +42,6 @@ import { backgroundWait, CurrentRequest, ownTelemetryScope } from "./served-requ
 import { TelemetryDrainScope, TelemetryWaitReport } from "@executor-js/telemetry";
 import { cloudEncryptionKey } from "./secrets.ts";
 import { cloudOrigin, cloudResourceOrigins, productionStage, stageName } from "./stage.ts";
-import { cloudEmulators } from "./emulators.ts";
 import { missingFirstPartyGitHubClient } from "./first-party-oauth-settings.ts";
 import { cloudAccountSignIns } from "../implementation/oauth-proxy-settings.ts";
 import { cloudClientMetadata } from "./client-metadata.ts";
@@ -55,9 +54,7 @@ export const cloudEgress = Effect.gen(function* () {
 });
 
 const cloudFirstPartyOAuthClients = Effect.gen(function* () {
-  const emulated = Option.isSome(yield* cloudEmulators);
   const clients = yield* firstPartyOAuthClients({
-    testDefinitions: emulated,
     registrations: "executor",
   });
   const production = Option.getOrUndefined(yield* stageName) === productionStage;

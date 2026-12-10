@@ -111,31 +111,6 @@ export interface Doorbell {
   readonly check?: CredentialCheck;
 }
 
-export const losingUnlinkRingsForTest = (
-  doorbell: Doorbell,
-  sql: SqlClient.SqlClient,
-  count: number,
-): Doorbell => {
-  let lost = 0;
-  return {
-    ...doorbell,
-    ring: (app, events) =>
-      Effect.gen(function* () {
-        if (lost < count) {
-          const pending = yield* sql`select 1 from apps_host_account_events
-            where app = ${app} and kind = 'unlinking' and state = 'pending' limit 1`.pipe(
-            Effect.orElseSucceed(() => []),
-          );
-          if (pending.length > 0) {
-            lost += 1;
-            return;
-          }
-        }
-        yield* doorbell.ring(app, events);
-      }),
-  };
-};
-
 const ownedBy = (sql: SqlClient.SqlClient, owners: ReadonlyArray<string> | undefined) =>
   owners === undefined
     ? sql``

@@ -621,24 +621,6 @@ func serve(mode string) error {
 		appWorkerIdle = strconv.Itoa(number)
 	}
 	config = bytes.ReplaceAll(config, []byte("@@APP_WORKER_IDLE_SECONDS@@"), []byte(appWorkerIdle))
-	appsHostIdleGap := "null"
-	if value := values["EXECUTOR_TEST_APPS_HOST_IDLE_GAP_MS"]; values["EXECUTOR_ENVIRONMENT"] == "e2e" && value != "" {
-		number, err := strconv.Atoi(value)
-		if err != nil || number < 0 {
-			return errors.New("EXECUTOR_TEST_APPS_HOST_IDLE_GAP_MS must be a non-negative integer")
-		}
-		appsHostIdleGap = strconv.Itoa(number)
-	}
-	config = bytes.ReplaceAll(config, []byte("@@APPS_HOST_IDLE_GAP_MS@@"), []byte(appsHostIdleGap))
-	appsHostIdleHold := "null"
-	if value := values["EXECUTOR_TEST_APPS_HOST_IDLE_HOLD_MS"]; values["EXECUTOR_ENVIRONMENT"] == "e2e" && value != "" {
-		number, err := strconv.Atoi(value)
-		if err != nil || number < 0 {
-			return errors.New("EXECUTOR_TEST_APPS_HOST_IDLE_HOLD_MS must be a non-negative integer")
-		}
-		appsHostIdleHold = strconv.Itoa(number)
-	}
-	config = bytes.ReplaceAll(config, []byte("@@APPS_HOST_IDLE_HOLD_MS@@"), []byte(appsHostIdleHold))
 	stall, err := readStallSettings(values)
 	if err != nil {
 		return err
@@ -655,11 +637,8 @@ func serve(mode string) error {
 	}
 	config = bytes.ReplaceAll(config, []byte("@@NPM_REGISTRY@@"), []byte(strconv.Quote(registry)))
 	if appsPlatform {
-		// The vendor sets this release ships; an e2e run may name another directory to stand in for another release.
+		// The vendor sets this release ships.
 		shipped := filepath.Join(runtime, "apps-host-shipped", "vendor")
-		if values["EXECUTOR_ENVIRONMENT"] == "e2e" && values["EXECUTOR_TEST_APPS_HOST_SHIPPED_VENDOR"] != "" {
-			shipped = values["EXECUTOR_TEST_APPS_HOST_SHIPPED_VENDOR"]
-		}
 		if err := os.MkdirAll(shipped, 0o755); err != nil && !exists(shipped) {
 			return err
 		}

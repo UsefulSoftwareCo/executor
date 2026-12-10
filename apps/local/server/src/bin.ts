@@ -1,5 +1,4 @@
 #!/usr/bin/env node
-import "./implementation/e2e-process.ts";
 import {
   describeAppFailure,
   encodeAppFailure,

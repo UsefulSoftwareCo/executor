@@ -35,7 +35,6 @@ EXECUTOR_TOOL_LISTING_RENEW_SECONDS  read through Effect Config
 EXECUTOR_URL_ALLOW_HTTP_ORIGINS  read through Effect Config
 EXECUTOR_URL_ALLOW_LOOPBACK_HTTP  read through Effect Config
 EXECUTOR_WEBHOOK_ORIGIN  read through Effect Config
-EXECUTOR_WORKER_BUNDLE  read through Effect Config
 NODE_ENV  read through Effect Config
 OTEL_EXPORTER_OTLP_ENDPOINT  read through Effect Config
 OTEL_EXPORTER_OTLP_LOGS_ENDPOINT  read through Effect Config

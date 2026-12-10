@@ -1,4 +1,4 @@
-import { Clock, Config, Effect, Option } from "effect";
+import { Clock, Config, Effect } from "effect";
 import type { DataStepJournal } from "../contracts/data-steps.ts";
 import { runDataSteps } from "./data-steps.ts";
 import { frameworkPinCatchUpRelease, frameworkPinRelease } from "../contracts/framework-pin.ts";
@@ -144,15 +144,9 @@ export const startupCatalogCopyRebuild = Effect.gen(function* () {
   const scope = yield* Config.String("EXECUTOR_CATALOG_COPY_REBUILD_SCOPE").pipe(
     Config.withDefault("all"),
   );
-  const environment = yield* Config.String("EXECUTOR_ENVIRONMENT").pipe(Config.withDefault(""));
-  const pace =
-    environment === "e2e"
-      ? yield* Config.Int("EXECUTOR_TEST_CATALOG_COPY_REBUILD_PACE").pipe(Config.option)
-      : Option.none();
   return {
     scope: yield* catalogCopyRebuildScope(scope),
     passes: 3,
-    ...(Option.isSome(pace) ? { pace: pace.value } : {}),
   };
 });
 
