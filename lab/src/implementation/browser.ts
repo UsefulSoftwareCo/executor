@@ -148,7 +148,7 @@ footer{display:flex;gap:18px;padding:8px 12px;white-space:nowrap}
 b{color:#7dd3fc}
 </style></head><body>
 <img src="data:image/png;base64,${image.toString("base64")}">
-<footer><span>commit <b>${escape(stamp.commit.slice(0, 12))}</b> (${stamp.side === "before" ? "base" : "head"}${stamp.dirty ? ", with uncommitted changes" : ""})</span><span>behavior <b>${escape(behavior)}</b></span><span>${escape(stamp.journey)} · ${escape(checkpoint)}</span></footer>
+<footer><span>commit <b>${escape(stamp.commit.slice(0, 12))}</b>${stamp.dirty ? " (with uncommitted changes)" : ""}</span><span>behavior <b>${escape(behavior)}</b></span><span>${escape(stamp.journey)} · ${escape(checkpoint)}</span></footer>
 </body></html>`;
 
 export const launchBrowser = Effect.acquireRelease(

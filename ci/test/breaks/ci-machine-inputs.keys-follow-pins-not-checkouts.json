@@ -1,4 +1,4 @@
 {
   "fails": "assertion",
-  "why": "A key that includes where the checkout sits gives the base checkout of a pull request's before side a different collector key from the one a base run saved, so those machines build the collector again on every first run."
+  "why": "A key that includes where the checkout sits gives two checkouts with the same pins different collector keys, so a machine whose checkout sits elsewhere builds the collector again instead of finding the one already saved."
 }

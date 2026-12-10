@@ -3,7 +3,6 @@ import { property, tests } from "@executor-js/lab";
 import { Effect, Schema } from "effect";
 import {
   StepId,
-  type AdmissionResult,
   type GateReport,
   type JourneySideRun,
   type StepResult,
@@ -85,38 +84,22 @@ const step = (
   ...(blocking ? {} : { blocking: false }),
 });
 
-const admission = (file: string, state: AdmissionResult["state"]): AdmissionResult => ({
-  kind: "tests",
-  file,
-  key: "k",
-  state,
-  units: 12,
-  done: state === "pending" ? 3 : 12,
-  ranHere: 0,
-  runningLater: 0,
-  failedRuns: state === "failed" ? 1 : 0,
-  reproduce: `bun run test:admission ${file}`,
-  ...(state === "failed" ? { detail: "cell 2 part 0: expected 1 to be 2" } : {}),
-});
-
 const journeyRun = (
-  side: "after" | "before",
   shard: number,
   failing: number,
   passing: number,
   unrun = 0,
 ): JourneySideRun => ({
-  side,
+  side: "after",
   shard,
-  commit: side === "after" ? asked : base,
+  commit: asked,
   files: ["journeys/test/sample.journey.ts"],
   isolation: "namespace",
   buildMs: 1,
   runMs: 1,
-  overlays: [],
   outcomes: [
     ...Array.from({ length: failing }, (_, position) => ({
-      journey: `sample.broken-${side}-${position}`,
+      journey: `sample.broken-${shard}-${position}`,
       file: "journeys/test/sample.journey.ts",
       status: "failed" as const,
       durationMs: 1,
@@ -125,7 +108,7 @@ const journeyRun = (
       detail: "the tree differed\nRecorded (-) against this run (+)",
     })),
     ...Array.from({ length: unrun }, (_, position) => ({
-      journey: `sample.unrun-${side}-${shard}-${position}`,
+      journey: `sample.unrun-${shard}-${position}`,
       file: "journeys/test/sample.journey.ts",
       status: "not-run" as const,
       durationMs: 0,
@@ -133,7 +116,7 @@ const journeyRun = (
       detail: "the journey left no result",
     })),
     ...Array.from({ length: passing }, (_, position) => ({
-      journey: `sample.fine-${side}-${position}`,
+      journey: `sample.fine-${shard}-${position}`,
       file: "journeys/test/sample.journey.ts",
       status: "passed" as const,
       durationMs: 1,
@@ -148,10 +131,7 @@ type ReportShape = {
   readonly nonBlockingFailures: number;
   readonly testFailures: number;
   readonly headJourneyFailures: number;
-  readonly baseJourneyFailures: number;
   readonly passingJourneys: number;
-  readonly failedAdmissions: number;
-  readonly pendingAdmissions: number;
   readonly notRunJourneys?: number;
   readonly marker?: string;
   readonly head?: string;
@@ -164,10 +144,7 @@ const emptyShape: ReportShape = {
   nonBlockingFailures: 0,
   testFailures: 0,
   headJourneyFailures: 0,
-  baseJourneyFailures: 0,
   passingJourneys: 0,
-  failedAdmissions: 0,
-  pendingAdmissions: 0,
 };
 
 const reportOf = (shape: ReportShape, verdict: "pass" | "fail"): GateReport => ({
@@ -202,14 +179,14 @@ const reportOf = (shape: ReportShape, verdict: "pass" | "fail"): GateReport => (
       step(`check-${position}`, shape.marker ?? `check ${position}`, "failed"),
     ),
     ...Array.from({ length: shape.nonBlockingFailures }, (_, position) =>
-      step(`journeys-before-${position}`, `journeys on base, machine ${position}`, "failed", false),
+      step(`advisory-${position}`, `advisory ${position}`, "failed", false),
     ),
     ...(shape.testFailures > 0 ? [step("test", "test", "failed")] : []),
     ...(shape.headJourneyFailures > 0
-      ? [step("journeys-after-0", "journeys on head, machine 0", "failed")]
+      ? [step("journeys-after-0", "journeys, machine 0", "failed")]
       : []),
     ...((shape.notRunJourneys ?? 0) > 0
-      ? [step("journeys-after-1", "journeys on head, machine 1", "failed")]
+      ? [step("journeys-after-1", "journeys, machine 1", "failed")]
       : []),
   ],
   tests: {
@@ -229,19 +206,9 @@ const reportOf = (shape: ReportShape, verdict: "pass" | "fail"): GateReport => (
     })),
     replay: "LAB_SEED=9 bun run test",
   },
-  admissions: [
-    admission("lab/test/admitted.test.ts", "admitted"),
-    ...Array.from({ length: shape.failedAdmissions }, (_, position) =>
-      admission(`lab/test/flaky-${position}.test.ts`, "failed"),
-    ),
-    ...Array.from({ length: shape.pendingAdmissions }, (_, position) =>
-      admission(`lab/test/new-${position}.test.ts`, "pending"),
-    ),
-  ],
   journeys: [
-    journeyRun("after", 0, shape.headJourneyFailures, shape.passingJourneys),
-    journeyRun("after", 1, 0, 0, shape.notRunJourneys ?? 0),
-    journeyRun("before", 0, shape.baseJourneyFailures, shape.passingJourneys),
+    journeyRun(0, shape.headJourneyFailures, shape.passingJourneys),
+    journeyRun(1, 0, 0, shape.notRunJourneys ?? 0),
   ],
   proofCode: { touched: false, paths: [] },
   verdict,
@@ -479,7 +446,6 @@ tests(declarations, {
               isolation: "loopback-only namespace",
               buildMs: 1,
               runMs: 1,
-              overlays: [],
               outcomes: [
                 {
                   journey: "j.web",
@@ -753,7 +719,6 @@ tests(declarations, {
       artifact: index(3),
       failingSteps: count(3),
       failedTests: count(2),
-      pending: count(4),
       unreadable: Schema.Boolean,
       annotated: Schema.Boolean,
       runCancelled: Schema.Boolean,
@@ -764,7 +729,6 @@ tests(declarations, {
       artifact,
       failingSteps,
       failedTests,
-      pending,
       unreadable,
       annotated,
       runCancelled,
@@ -776,7 +740,6 @@ tests(declarations, {
           ...emptyShape,
           blockingFailures: failingSteps,
           testFailures: failedTests,
-          pendingAdmissions: pending,
         };
         const stored =
           variant === "pass-stored" ||
@@ -840,9 +803,7 @@ tests(declarations, {
                   : readable
                     ? causes > 0
                       ? "fail"
-                      : pending > 0
-                        ? "admission-pending"
-                        : "no-verdict"
+                      : "no-verdict"
                     : annotated
                       ? "fail"
                       : "no-verdict";
@@ -858,10 +819,7 @@ tests(declarations, {
       testFailures: count(4),
       headJourneyFailures: count(4),
       notRunJourneys: count(40),
-      baseJourneyFailures: count(5),
       passingJourneys: count(300),
-      failedAdmissions: count(3),
-      pendingAdmissions: count(60),
     },
     (shape) =>
       Effect.sync(() => {
@@ -869,9 +827,8 @@ tests(declarations, {
           shape.blockingFailures +
           shape.testFailures +
           shape.headJourneyFailures +
-          (shape.notRunJourneys > 0 ? 1 : 0) +
-          shape.failedAdmissions;
-        const failing = expectedCauses > 0 || shape.pendingAdmissions > 0;
+          (shape.notRunJourneys > 0 ? 1 : 0);
+        const failing = expectedCauses > 0;
         const completedMs = startedMs + 200_000;
         const facts: VerdictFacts = {
           ...noFacts(asked, pullNumber),
@@ -891,9 +848,6 @@ tests(declarations, {
         expect(lines.filter((line) => line.startsWith("… and")).length).toBe(
           expectedCauses > causesShown ? 1 : 0,
         );
-        expect(lines.filter((line) => line.startsWith("… awaiting")).length).toBe(
-          shape.pendingAdmissions > 0 ? 1 : 0,
-        );
         for (const line of lines.filter((candidate) => candidate.includes("reproduce: ")))
           expect(line).not.toContain(",");
         if (!failing) {
@@ -909,15 +863,13 @@ tests(declarations, {
       annotationCauses: count(2),
       noVerdict: Schema.Boolean,
       reportCauses: count(3),
-      pending: count(3),
       pushed: Schema.Boolean,
     },
-    ({ manifest, artifact, annotationCauses, noVerdict, reportCauses, pending, pushed }) =>
+    ({ manifest, artifact, annotationCauses, noVerdict, reportCauses, pushed }) =>
       Effect.sync(() => {
         const shape = {
           ...emptyShape,
           blockingFailures: reportCauses,
-          pendingAdmissions: pending,
           ...(pushed ? { pushedAt: isoOf(startedMs - 200_000) } : {}),
         };
         const completedMs = startedMs + 100_000;
@@ -965,8 +917,7 @@ tests(declarations, {
           expect(verdict.exitCode).toBe(verdictExitCodes["no-verdict"]);
           expect(verdict.next).toContain("tell the owner");
         }
-        if (readable && reportCauses === 0 && pending === 0)
-          expect(verdict.outcome).toBe("no-verdict");
+        if (readable && reportCauses === 0) expect(verdict.outcome).toBe("no-verdict");
         if (readable) expect(verdict.timeline?.startsFrom).toBe(pushed ? "push" : "run-created");
       }),
   ),

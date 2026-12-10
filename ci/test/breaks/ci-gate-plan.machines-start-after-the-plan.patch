@@ -1,8 +1,8 @@
 diff --git a/ci/src/implementation/gate/machine-costs.ts b/ci/src/implementation/gate/machine-costs.ts
 --- a/ci/src/implementation/gate/machine-costs.ts
 +++ b/ci/src/implementation/gate/machine-costs.ts
-@@ -39,9 +39,7 @@
-   costs[pool]?.[side] ?? defaultMachineCosts[pool][side];
+@@ -34,9 +34,7 @@ export const machineCostOf = (costs: MachineCosts, pool: JourneyPool) =>
+   costs[pool]?.after ?? defaultMachineCosts[pool].after;
  
  export const machineStartMs = (cost: MachineCost, plannedAtMs: number | undefined) =>
 -  plannedAtMs !== undefined && cost.pickupMs !== undefined

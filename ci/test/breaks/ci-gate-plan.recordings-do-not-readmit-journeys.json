@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "If recordings under journeys/test/__journeys__/ are hashed into journeySliceKeys, re-recording a journey or bumping a product version that updates aria snapshots forces 60x journey admission runs for unchanged journey code."
-}

@@ -1,9 +1,9 @@
 diff --git a/ci/src/implementation/gate/journeys.ts b/ci/src/implementation/gate/journeys.ts
 --- a/ci/src/implementation/gate/journeys.ts
 +++ b/ci/src/implementation/gate/journeys.ts
-@@ -457,8 +457,7 @@
+@@ -282,8 +282,7 @@
      input.buildCode !== 0 ||
-     counted.length > 0 ||
+     failing.length > 0 ||
      offNetwork !== undefined ||
 -    run.productFailed !== undefined ||
 -    died.length > 0;

@@ -1,7 +1,7 @@
 import { appendFileSync, readFileSync } from "node:fs";
 import type { BaseRule } from "./forge.ts";
 
-export type RunKind = "pull-request" | "rehearsal" | "mainline" | "branch" | "scheduled";
+export type RunKind = "pull-request" | "rehearsal" | "mainline" | "branch";
 
 export type GithubEnvironment = {
   readonly repository: string;
@@ -42,11 +42,9 @@ export const readGithubEnvironment = (env: NodeJS.ProcessEnv = process.env): Git
   const kind: RunKind =
     pullRequest !== undefined
       ? "pull-request"
-      : event === "schedule" || event === "workflow_dispatch"
-        ? "scheduled"
-        : event === "push" && branch === defaultBranch
-          ? "mainline"
-          : "branch";
+      : event === "push" && branch === defaultBranch
+        ? "mainline"
+        : "branch";
   const base: BaseRule =
     event === "pull_request"
       ? { kind: "merge-commit" }

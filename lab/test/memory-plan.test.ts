@@ -2,12 +2,7 @@ import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
 import { Effect, Schema } from "effect";
 import { runtimeStorageNeeds } from "../src/contracts/memory-storage.ts";
-import {
-  measuredNeeds,
-  memoryPlan,
-  unitMemoryPlan,
-  withinShare,
-} from "../src/implementation/memory-plan.ts";
+import { measuredNeeds, memoryPlan } from "../src/implementation/memory-plan.ts";
 import declarations from "./memory-plan.verifies.ts";
 
 const kind = Schema.Literals(["local", "cloud", "self-host"]);
@@ -57,38 +52,6 @@ tests(declarations, {
         } else {
           expect(plan.message).toContain(`(--workers ${fitting})`);
           expect(expectedNeed(fitting + 1, kinds)).toBeGreaterThan(availableMb);
-        }
-      }),
-  ),
-  "plans-a-unit-once": property(
-    {
-      workers: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 9 })),
-      journeys: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 60 })),
-      kinds: Schema.Array(kind).check(Schema.isBetweenLength(1, 3)),
-      parallel: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 6 })),
-      availableMb: Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 70000 })),
-      shareMb: Schema.Int.check(Schema.isBetween({ minimum: 1000, maximum: 40000 })),
-    },
-    ({ workers, journeys, kinds, parallel, availableMb, shareMb }) =>
-      Effect.sync(() => {
-        const run = { workers, journeys, kinds };
-        const each = expectedNeed(Math.min(workers, journeys), kinds);
-        const unit = unitMemoryPlan(measuredNeeds, { run, parallel, availableMb });
-        expect(unit.shareMb).toBe(each);
-        expect(unit.fits).toBe(parallel * each <= availableMb);
-        expect(unit.mostParallel).toBe(Math.floor(availableMb / each));
-        if (!unit.fits) {
-          expect(unit.message).toContain(
-            `${parallel} runs side by side need about ${gb(parallel * each)}`,
-          );
-          expect(unit.message).toContain(`this machine has ${gb(availableMb)} available`);
-        }
-        const own = withinShare(measuredNeeds, run, shareMb);
-        expect(own.fits).toBe(each <= shareMb);
-        if (!own.fits) {
-          expect(own.message).toContain(`planned with a share of ${gb(shareMb)}`);
-          expect(own.message).toContain(`about ${gb(each)} of memory`);
-          expect(own.message).not.toContain("This machine has");
         }
       }),
   ),

@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "A unit planned as if it were one run lets runs that do not fit side by side start together, and the kernel kills a browser or a product in one of them."
-}

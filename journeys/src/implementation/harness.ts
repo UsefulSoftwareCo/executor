@@ -49,8 +49,7 @@ import {
   openApi,
   openBrowser,
   openCli,
-  sides,
-  type Side,
+  evidenceSubdirectory,
   startLocal,
 } from "@executor-js/lab";
 import {
@@ -163,7 +162,6 @@ const recordedBodies = (path: string) =>
 const settings = Effect.gen(function* () {
   return {
     evidence: yield* Config.String("JOURNEY_EVIDENCE_DIR"),
-    side: yield* Config.Literals(sides, "JOURNEY_SIDE").pipe(Config.withDefault<Side>("after")),
     product: yield* Config.String("JOURNEY_PRODUCT").pipe(Config.withDefault(repository)),
     commit: yield* Config.String("JOURNEY_COMMIT"),
     dirty: yield* Config.Boolean("JOURNEY_DIRTY").pipe(Config.withDefault(false)),
@@ -216,7 +214,6 @@ export interface JourneyContext<J extends Journey> {
     ? ApiDriver
     : undefined;
   readonly normaliser: Normaliser;
-  readonly side: Side;
 }
 
 const changedLines = (expected: string, received: string) =>
@@ -260,7 +257,7 @@ const run = <J extends Journey>(
     const fs = yield* FileSystem.FileSystem;
     const path = yield* Path.Path;
     const config = yield* settings;
-    const directory = path.join(config.evidence, config.side, declaration.id);
+    const directory = path.join(config.evidence, evidenceSubdirectory, declaration.id);
     yield* fs.remove(directory, { recursive: true, force: true });
     yield* fs.makeDirectory(directory, { recursive: true });
     const started = yield* Clock.currentTimeMillis;
@@ -269,7 +266,6 @@ const run = <J extends Journey>(
     let failedAt: { at: string; kind: "tree" | "transcript" } | undefined;
     let networkChanged: Effect.Effect<ReadonlyArray<string>> = Effect.succeed([]);
     let recordingEnds: Effect.Effect<void> = Effect.void;
-    const asserting = config.side === "after";
     let paths: Record<string, string> = { [directory]: "<journey>" };
     let normaliser = makeNormaliser({ t0: undefined, paths });
     const masking = (more: Readonly<Record<string, string>>) => {
@@ -675,7 +671,12 @@ const run = <J extends Journey>(
       });
       let loggedIn = false;
       const file = `journeys/test/${declaration.id.split(".")[0]}.journey.ts`;
-      const claim = path.join(config.evidence, config.side, "hosted", "cli-sign-in-cloud.txt");
+      const claim = path.join(
+        config.evidence,
+        evidenceSubdirectory,
+        "hosted",
+        "cli-sign-in-cloud.txt",
+      );
       const signs = (args: ReadonlyArray<string>) =>
         args[0] !== "login"
           ? Effect.void
@@ -709,7 +710,6 @@ const run = <J extends Journey>(
       const stamp = {
         commit: config.commit,
         dirty: config.dirty,
-        side: config.side,
         journey: declaration.id,
       };
       const web =
@@ -747,18 +747,17 @@ const run = <J extends Journey>(
                     return yield* Effect.die(
                       new Error(`${declaration.id} checkpoint ${id} ${unordered.join("; ")}`),
                     );
-                  if (asserting)
-                    yield* Effect.promise(() =>
-                      expect(`${shown.tree}\n`).toMatchFileSnapshot(
-                        recorded(declaration.id, `${id}.aria.yml`),
-                      ),
-                    ).pipe(
-                      Effect.tapDefect(() =>
-                        Effect.sync(() => {
-                          failedAt = { at: id, kind: "tree" };
-                        }),
-                      ),
-                    );
+                  yield* Effect.promise(() =>
+                    expect(`${shown.tree}\n`).toMatchFileSnapshot(
+                      recorded(declaration.id, `${id}.aria.yml`),
+                    ),
+                  ).pipe(
+                    Effect.tapDefect(() =>
+                      Effect.sync(() => {
+                        failedAt = { at: id, kind: "tree" };
+                      }),
+                    ),
+                  );
                   return shown.tree;
                 });
               return { ...driver, checkpoint } satisfies JourneyWeb<J>;
@@ -849,16 +848,15 @@ const run = <J extends Journey>(
         deliveries,
         api,
         normaliser,
-        side: config.side,
       } as unknown as JourneyContext<J>);
       const declared = declaration.checkpoints.map((entry) => entry.id);
-      if (asserting && declared.join(" ") !== captured.join(" "))
+      if (declared.join(" ") !== captured.join(" "))
         return yield* Effect.die(
           new Error(
             `${declaration.id} declares checkpoints [${declared.join(", ")}] but reached [${captured.join(", ")}]`,
           ),
         );
-      if (asserting && !isWebSurface(declaration.surface)) {
+      if (!isWebSurface(declaration.surface)) {
         const transcript = yield* (api ?? mcp ?? cli).transcript;
         yield* Effect.promise(() =>
           expect(transcript).toMatchFileSnapshot(
@@ -901,7 +899,6 @@ const run = <J extends Journey>(
           if (Exit.isSuccess(exit) && verdict.status === "failed") noVerdict = verdict.detail;
           const result: JourneyResult = {
             journey: declaration.id,
-            side: config.side,
             commit: config.commit,
             ...verdict,
             ...(changed.length === 0 ? {} : { abortedForNetworkChange: changed.length }),

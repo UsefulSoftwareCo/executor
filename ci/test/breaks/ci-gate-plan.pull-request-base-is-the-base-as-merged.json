@@ -1,4 +1,4 @@
 {
   "fails": "assertion",
-  "why": "If a pull request is compared with the point its branch was cut from, everything its base gained since is counted as its change: another pull request's harness change queues its admissions here, and the proof page shows other people's changes as this one's."
+  "why": "If a pull request is compared with the point its branch was cut from, everything its base gained since is counted as its change: another pull request's harness change plans every journey here, and the proof page shows other people's changes as this one's."
 }

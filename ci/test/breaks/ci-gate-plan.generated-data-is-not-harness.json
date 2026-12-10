@@ -1,4 +1,4 @@
 {
   "fails": "assertion",
-  "why": "If the generated list of behavior ids counts as journey harness, adding one behavior to the feature map plans every journey and queues a pooled harness check of a thousand units for a change no journey runs."
+  "why": "If the generated list of behavior ids counts as journey harness, adding one behavior to the feature map plans every journey for a change no journey runs."
 }

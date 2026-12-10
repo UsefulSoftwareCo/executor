@@ -185,7 +185,7 @@ const GateReportFacts = Schema.Struct({
       Schema.Struct({
         side: Schema.String,
         commit: Schema.String,
-        overlays: Schema.Array(Schema.String),
+        overlays: Schema.optionalKey(Schema.Array(Schema.String)),
         isolation: Schema.String,
         outcomes: Schema.Array(
           Schema.Struct({
@@ -314,7 +314,7 @@ const gateReportAdapted = (source: StoredSource): Adapted | string => {
         ? [
             {
               check: `journey ${outcome.journey}`,
-              input: `product ${short(side.commit)}${side.overlays.length > 0 ? ` with ${side.overlays.map(short).join(", ")}` : ""}, journey code from tree ${short(report.tree)}, ${side.isolation}`,
+              input: `product ${short(side.commit)}${(side.overlays ?? []).length > 0 ? ` with ${(side.overlays ?? []).map(short).join(", ")}` : ""}, journey code from tree ${short(report.tree)}, ${side.isolation}`,
               outcome: outcome.status,
               at,
               run: runLink,

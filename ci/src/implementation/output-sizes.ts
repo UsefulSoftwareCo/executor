@@ -4,7 +4,12 @@ import { join } from "node:path";
 import { Schema } from "effect";
 import type { Journey } from "../../../journeys/src/contracts/journey.ts";
 import type { GatePlan, GateReport } from "../contracts/gate.ts";
-import { journeyFileOf } from "../contracts/gate-paths.ts";
+import {
+  evidenceBudgetBytes,
+  journeyFileOf,
+  journeyMaxShards,
+  journeyPools,
+} from "../contracts/gate-paths.ts";
 import { boundedReportOf, outputLimits, type OutputLimit } from "../contracts/output-limits.ts";
 import { EvidencePlanJson } from "../contracts/proof-evidence.ts";
 import {
@@ -20,13 +25,6 @@ import {
   type ProofManifest,
 } from "../contracts/proof-manifest.ts";
 import { assembleJourneyEvidence, manifestPlanOf } from "./gate/journey-evidence.ts";
-import { admissionMatrixOf, journeyBatchLimit } from "./gate/plan.ts";
-import {
-  admissionUnitsLater,
-  admissionUnitsNow,
-  evidenceBudgetBytes,
-} from "../contracts/gate-paths.ts";
-import type { AdmissionUnit } from "../contracts/gate.ts";
 import { manifestGateOf, renderMarkdown } from "./gate/report.ts";
 import { notStoredLocation, proofStatus, renderProofComment } from "./proof-comment.ts";
 
@@ -100,33 +98,17 @@ const worstReport = (journeys: ReadonlyArray<Journey>, plan: GatePlan): GateRepo
       })),
       breaches: Array.from({ length: 200 }, (_, index) => long(`breach ${index}`)),
     },
-    admissions: journeys.map((journey) => ({
-      kind: "journeys",
-      file: journeyFileOf(journey.id),
-      journey: journey.id,
-      key: hash,
-      state: "pending",
-      units: 6,
-      done: 0,
-      ranHere: 0,
-      runningLater: 6,
-      failedRuns: 0,
-      reproduce: long("bun run ci gate admission"),
-      detail: long("detail"),
-    })),
     journeys: Array.from({ length: 128 }, (_, index) => ({
-      side: index % 2 === 0 ? "after" : "before",
+      side: "after",
       commit,
       shard: index,
       outcomes: journeys.map((journey) => ({ journey: journey.id, status: "failed" })),
       buildMs: 1,
       runMs: 1,
       isolation: long("isolation"),
-      overlays: [],
     })),
     proofCode: plan.proofCode,
     verdict: "fail",
-    counts: { waitedForAdmission: false, because: long("because") },
   }) as unknown as GateReport;
 
 const filesOf = (
@@ -218,24 +200,11 @@ export const worstCaseManifest = (journeys: ReadonlyArray<Journey>): ProofManife
   }
 };
 
-const worstUnits = (
-  journeys: ReadonlyArray<Journey>,
-  count: number,
-): ReadonlyArray<AdmissionUnit> => {
-  const longest = journeys.toSorted((left, right) => right.id.length - left.id.length);
-  const members = longest.slice(0, journeyBatchLimit);
-  return Array.from({ length: count }, (_, index) => ({
-    kind: "journeys",
-    file: [...new Set(members.map((journey) => journeyFileOf(journey.id)))].join(","),
-    key: hash,
-    cell: 5,
-    part: index,
-    runs: 50,
-    estimatedMs: 240_000,
-    cacheKey: `gate-adm-v2-journeys-${hash.slice(0, 40)}-c5-p${index}`,
-    journeys: members.map((journey) => ({ journey: journey.id, key: hash })),
-  }));
-};
+const mostJourneyMachines = journeyMaxShards * Object.keys(journeyPools).length;
+
+const worstJourneyShards = JSON.stringify(
+  Array.from({ length: mostJourneyMachines }, (_, index) => ({ index, pool: "self-host" })),
+);
 
 export const worstCaseOutputs = (journeys: ReadonlyArray<Journey>): ReadonlyArray<OutputSize> => {
   const manifest = worstCaseManifest(journeys);
@@ -264,19 +233,15 @@ export const worstCaseOutputs = (journeys: ReadonlyArray<Journey>): ReadonlyArra
     { ...outputLimits.jobSummaryBytes, size: Buffer.byteLength(renderMarkdown(report)) },
     {
       ...outputLimits.jobOutputBytes,
-      output: "the plan job's admission-later output",
-      size: Buffer.byteLength(admissionMatrixOf(worstUnits(journeys, admissionUnitsLater))),
-    },
-    {
-      ...outputLimits.jobOutputBytes,
-      output: "the plan job's admission-now output",
-      size: Buffer.byteLength(admissionMatrixOf(worstUnits(journeys, admissionUnitsNow))),
+      output: "the plan job's journey-shards output",
+      size: Buffer.byteLength(worstJourneyShards),
     },
     {
       ...outputLimits.matrixJobs,
-      output: "the admission-later matrix",
-      size: admissionUnitsLater,
-      cappedBy: "admissionUnitsLater, a constant the plan never exceeds whatever the suite holds",
+      output: "the journeys matrix",
+      size: mostJourneyMachines,
+      cappedBy:
+        "journeyMaxShards machines in each journey pool, constants the plan never exceeds whatever the suite holds",
     },
   ];
 };
