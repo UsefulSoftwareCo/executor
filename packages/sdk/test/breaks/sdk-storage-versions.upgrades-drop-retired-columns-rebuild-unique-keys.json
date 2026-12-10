@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If 4.0.20 runs only the generated table changes, an upgraded database keeps the nine retired columns and the run and webhook unique keys that still include installation, because FumaDB does not drop columns it no longer declares."
+}

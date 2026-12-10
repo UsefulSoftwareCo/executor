@@ -1037,9 +1037,23 @@ export const invariants = {
   },
   "storage-drops-legacy-tables-and-keeps-retired-columns": {
     file: "packages/sdk/test/storage-versions.test.ts",
-    rule: "Storage migrated to the latest version, whether created fresh or upgraded through the real history from any shipped version, has no executor_installations, executor_profile_app_copies or executor_oauth_clients table and none of the installation, tool search profile or stored OAuth client provider indexes; an upgraded database still has the nine retired installation, profile and provider columns, a fresh one has none, and the current storage reads and writes stored OAuth clients and selects the affected tables on both.",
+    rule: "Storage migrated to 4.0.19, whether created fresh at 4.0.19 or upgraded through the real history from any shipped version, has no executor_installations, executor_profile_app_copies or executor_oauth_clients table and none of the installation, tool search profile or stored OAuth client provider indexes; an upgraded database still has the nine retired installation, profile and provider columns, a fresh one has none, and the 4.0.19 storage reads and writes stored OAuth clients and selects the affected tables on both.",
     whyNoSurface:
       "No code reads the dropped tables or indexes, and the retired columns are nullable and written by nothing, so a database that kept or lost them behaves the same on every surface; only the database's own catalog shows them, and keeping the columns matters only to servers still running the previous release during a rollout.",
+    imports: [
+      "../src/contracts/oauth.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/storage-migrations.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+      "fumadb-effect/sql",
+    ],
+  },
+  "storage-drops-retired-columns-and-rebuilds-unique-keys": {
+    file: "packages/sdk/test/storage-versions.test.ts",
+    rule: "Storage migrated to the latest version, whether created fresh, created fresh at 4.0.19 or upgraded through the real history from any shipped version, has none of the nine retired installation, profile and provider columns and none of the legacy tables or their indexes, and has the workflow run scope key and webhook context key as unique indexes over app, actor and key without installation; where only the installation kept rows apart, the row without an installation, then an active webhook, then the newest row keeps its key and every other renames its key to its first 95 characters, a colon and the md5 of its id, keeping its status; both the 4.0.19 and the latest storage read and write stored OAuth clients and select the affected tables.",
+    whyNoSurface:
+      "The retired columns are written by nothing and the old unique keys only add installation, which is always empty for rows written since 4.0.13, so a database that kept them behaves the same on every surface; only the database's own catalog shows them, and the rows only installation kept apart come from profiles no release can create any more.",
     imports: [
       "../src/contracts/oauth.ts",
       "../src/contracts/shared.ts",

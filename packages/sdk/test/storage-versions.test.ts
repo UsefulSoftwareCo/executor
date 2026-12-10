@@ -7,6 +7,7 @@ import { pgliteLayer } from "fumadb-effect/pglite";
 import { column, idColumn, schema, table, type AnySchema } from "fumadb-effect/schema";
 import {
   IndexOnlyVersionChangesTables,
+  currentIndexes,
   executorDatabase,
   indexOnlyVersion,
   storageSchemas,
@@ -123,6 +124,127 @@ const migrateToShipped = (start: (typeof shippedVersions)[number]) =>
     expect(Option.getOrUndefined(yield* migrator.version)).toBe(start);
   });
 
+const upgradeTo = (target: (typeof shippedVersions)[number]) =>
+  Effect.gen(function* () {
+    const migrator = yield* executorDatabase.client(sqlAdapter({ provider: "postgresql" }))
+      .createMigrator;
+    const reached = shippedIndex(Option.getOrElse(yield* migrator.version, () => target));
+    for (const _ of shippedVersions.slice(reached + 1, shippedIndex(target) + 1))
+      yield* (yield* migrator.up()).execute;
+    expect(Option.getOrUndefined(yield* migrator.version)).toBe(target);
+  });
+
+const freshAt4019 = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const migrator = yield* executorDatabase.client(sqlAdapter({ provider: "postgresql" }))
+    .createMigrator;
+  yield* (yield* migrator.migrateTo("4.0.19")).execute;
+  for (const statement of currentIndexes) yield* sql.unsafe(statement).unprepared;
+});
+
+const ormAt4019 = () =>
+  executorDatabase.client(sqlAdapter({ provider: "postgresql" })).orm("4.0.19");
+
+const storedOAuthClientsRoundTrip = (
+  db: Omit<ReturnType<typeof ormAt4019>, "schema">,
+  suffix: string,
+) =>
+  Effect.gen(function* () {
+    const owner = OwnerId.make("organization:fixture");
+    const client = OAuthClientId.make(`oac_fixture_${suffix}`);
+    const createdAt = new Date(0);
+    yield* db.create("storedOAuthClients", {
+      id: client,
+      owner,
+      issuer: "https://issuer.example",
+      clientId: "fixture-client",
+      source: "manual",
+      hasSecret: false,
+      automaticKey: null,
+      confirmed: false,
+      encrypted: new Uint8Array([1]),
+      createdAt,
+    });
+    yield* db.create("storedOAuthClientCredentials", {
+      id: `fixture-digest-${suffix}`,
+      owner,
+      client,
+      withdrawal: null,
+      createdAt,
+    });
+    expect(
+      yield* db.findFirst("storedOAuthClients", { where: (b) => b("id", "=", client) }),
+    ).toMatchObject({ owner, issuer: "https://issuer.example" });
+    expect(
+      yield* db.findFirst("storedOAuthClientCredentials", {
+        where: (b) => b("id", "=", `fixture-digest-${suffix}`),
+      }),
+    ).toMatchObject({ owner, client });
+  });
+
+const scopeKey = "executor_workflow_runs_scope_key";
+const contextKey = "executor_webhooks_context_key";
+const cleanUniqueIndexes = [
+  "CREATE UNIQUE INDEX executor_webhooks_context_key ON executor_webhooks USING btree (app, COALESCE(actor, ''::character varying), subscription_key) WHERE ((status)::text <> 'stopped'::text)",
+  "CREATE UNIQUE INDEX executor_workflow_runs_scope_key ON executor_workflow_runs USING btree (app, COALESCE(actor, ''::character varying), scope, start_key)",
+];
+const uniqueKeyIndexes = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  const rows = yield* sql<{ readonly definition: string }>`
+    SELECT indexdef AS definition FROM pg_indexes
+      WHERE ${sql.in("indexname", [scopeKey, contextKey])} ORDER BY indexname`;
+  return rows.map((row) => row.definition.replace(/ ON \w+\./, " ON "));
+});
+
+const longKey = (name: string) => `${name}-`.padEnd(128, "k");
+const runKey = longKey("fixture-start");
+const hookKey = longKey("fixture-hook");
+const collidingRuns = [
+  { id: "run_kept", installation: null, scope: "user", createdAt: 1 },
+  { id: "run_newer", installation: "ins_b", scope: "user", createdAt: 3 },
+  { id: "run_older", installation: "ins_c", scope: "user", createdAt: 2 },
+  { id: "run_other_scope", installation: "ins_b", scope: "app", createdAt: 4 },
+] as const;
+const collidingHooks = [
+  { id: "whk_kept", installation: "ins_b", status: "active", createdAt: 2 },
+  { id: "whk_older", installation: "ins_c", status: "active", createdAt: 1 },
+  { id: "whk_stopping", installation: "ins_a", status: "stopping", createdAt: 3 },
+  { id: "whk_stopped", installation: "ins_d", status: "stopped", createdAt: 4 },
+] as const;
+const keptKeys = new Set(["run_kept", "run_other_scope", "whk_kept", "whk_stopped"]);
+
+const insertCollisions = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  for (const run of collidingRuns)
+    yield* sql`INSERT INTO executor_workflow_runs (id, app, installation, owner, start_key,
+        deployment, name, accounts, status, failure, encrypted, created_at, actor, scope)
+      VALUES (${run.id}, 'app_fixture', ${run.installation}, 'organization:fixture', ${runKey},
+        'dpl_fixture', 'fixture', '{}', 'completed', NULL, decode('01', 'hex'),
+        to_timestamp(${run.createdAt}), 'user:fixture', ${run.scope})`;
+  for (const hook of collidingHooks)
+    yield* sql`INSERT INTO executor_webhooks (id, app, installation, owner, subscription_key,
+        deployment, name, source_account, callback_url, accounts, status, revision, lease_until,
+        failure, encrypted, created_at, actor)
+      VALUES (${hook.id}, 'app_fixture', ${hook.installation}, 'organization:fixture', ${hookKey},
+        'dpl_fixture', 'fixture', 'acc_fixture', 'https://callback.example', '{}', ${hook.status},
+        'rev', to_timestamp(0), NULL, decode('01', 'hex'), to_timestamp(${hook.createdAt}),
+        'user:fixture')`;
+});
+
+const collisionKeys = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  return yield* sql<{
+    readonly id: string;
+    readonly key: string;
+    readonly status: string;
+    readonly hash: string;
+  }>`
+    SELECT id, start_key AS key, status, md5(id) AS hash FROM executor_workflow_runs
+    UNION ALL SELECT id, subscription_key, status, md5(id) FROM executor_webhooks`;
+});
+const byId = (a: { readonly id: string }, b: { readonly id: string }) =>
+  a.id < b.id ? -1 : a.id > b.id ? 1 : 0;
+
 const step = Schema.Struct({
   kind: Schema.Literals(["table change", "index-only", "index-only over other tables"]),
   shift: Schema.Literals([1, 2]),
@@ -206,53 +328,23 @@ tests(declarations, {
     { start: Schema.Literals(["fresh", ...shippedVersions]) },
     ({ start }) =>
       Effect.gen(function* () {
-        if (start !== "fresh") {
+        if (start === "fresh") yield* freshAt4019;
+        else {
           yield* migrateToShipped(start);
           expect(yield* legacyCatalog).toEqual({
             tables: presentAt(start, legacyTableSince),
             indexes: presentAt(start, unusedIndexSince),
             columns: presentAt(start, retiredColumnSince),
           });
+          yield* upgradeTo("4.0.19");
         }
-        const storage = yield* makeExecutorStorage({ provider: "postgresql" });
-        yield* storage.migrate;
-        expect(yield* storage.version).toBe(storageSchemas.at(-1)?.version);
         expect(yield* legacyCatalog).toEqual({
           tables: [],
           indexes: [],
           columns: start === "fresh" ? [] : retiredColumns.toSorted(),
         });
-        const db = storage.orm("4.0.19");
-        const owner = OwnerId.make("organization:fixture");
-        const client = OAuthClientId.make("oac_fixture");
-        const createdAt = new Date(0);
-        yield* db.create("storedOAuthClients", {
-          id: client,
-          owner,
-          issuer: "https://issuer.example",
-          clientId: "fixture-client",
-          source: "manual",
-          hasSecret: false,
-          automaticKey: null,
-          confirmed: false,
-          encrypted: new Uint8Array([1]),
-          createdAt,
-        });
-        yield* db.create("storedOAuthClientCredentials", {
-          id: "fixture-digest",
-          owner,
-          client,
-          withdrawal: null,
-          createdAt,
-        });
-        expect(
-          yield* db.findFirst("storedOAuthClients", { where: (b) => b("id", "=", client) }),
-        ).toMatchObject({ owner, issuer: "https://issuer.example" });
-        expect(
-          yield* db.findFirst("storedOAuthClientCredentials", {
-            where: (b) => b("id", "=", "fixture-digest"),
-          }),
-        ).toMatchObject({ owner, client });
+        const db = ormAt4019();
+        yield* storedOAuthClientsRoundTrip(db, "4019");
         for (const name of [
           "workflowRuns",
           "webhooks",
@@ -263,5 +355,67 @@ tests(declarations, {
           expect(yield* db.findMany(name, {})).toEqual([]);
       }).pipe(Effect.provide(pgliteLayer())),
     { runs: 6, regressions: { production: { start: "4.0.18" }, fresh: { start: "fresh" } } },
+  ),
+  "upgrades-drop-retired-columns-rebuild-unique-keys": property(
+    {
+      start: Schema.Literals(["fresh", "fresh 4.0.19", ...shippedVersions]),
+      collide: Schema.Boolean,
+    },
+    ({ start, collide }) =>
+      Effect.gen(function* () {
+        const upgraded = start !== "fresh" && start !== "fresh 4.0.19";
+        if (start === "fresh 4.0.19") yield* freshAt4019;
+        else if (upgraded) yield* migrateToShipped(start);
+        if (upgraded && collide) {
+          if (shippedIndex(start) < shippedIndex("4.0.18")) yield* upgradeTo("4.0.18");
+          yield* insertCollisions;
+        }
+        const storage = yield* makeExecutorStorage({ provider: "postgresql" });
+        yield* storage.migrate;
+        expect(yield* storage.version).toBe(storageSchemas.at(-1)?.version);
+        expect(yield* legacyCatalog).toEqual({ tables: [], indexes: [], columns: [] });
+        expect(yield* uniqueKeyIndexes).toEqual(cleanUniqueIndexes);
+        const stored = (yield* collisionKeys).toSorted(byId);
+        const hashes = new Map(stored.map((row) => [row.id, row.hash]));
+        expect(stored.map(({ hash: _hash, ...row }) => row)).toEqual(
+          upgraded && collide
+            ? [...collidingHooks, ...collidingRuns]
+                .map((row) => {
+                  const key = row.id.startsWith("whk_") ? hookKey : runKey;
+                  return {
+                    id: row.id,
+                    key: keptKeys.has(row.id)
+                      ? key
+                      : `${key.slice(0, 95)}:${hashes.get(row.id) ?? ""}`,
+                    status: "status" in row ? row.status : "completed",
+                  };
+                })
+                .toSorted(byId)
+            : [],
+        );
+        const previous = ormAt4019();
+        yield* storedOAuthClientsRoundTrip(previous, "4019");
+        yield* storedOAuthClientsRoundTrip(storage.orm("4.0.20"), "4020");
+        const seeded = upgraded && collide;
+        for (const db of [previous, storage.orm("4.0.20")]) {
+          expect(yield* db.findMany("workflowRuns", {})).toHaveLength(
+            seeded ? collidingRuns.length : 0,
+          );
+          expect(yield* db.findMany("webhooks", {})).toHaveLength(
+            seeded ? collidingHooks.length : 0,
+          );
+          for (const name of ["schedules", "scheduledRuns", "toolSearchListings"] as const)
+            expect(yield* db.findMany(name, {})).toEqual([]);
+        }
+      }).pipe(Effect.provide(pgliteLayer())),
+    {
+      runs: 8,
+      regressions: {
+        production: { start: "4.0.19", collide: true },
+        preSplit: { start: "4.0.18", collide: true },
+        freshAt4019: { start: "fresh 4.0.19", collide: false },
+        fresh: { start: "fresh", collide: false },
+      },
+    },
   ),
 });
