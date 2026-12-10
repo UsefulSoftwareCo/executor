@@ -1,11 +1,11 @@
 diff --git a/apps/hosted/cloud/src/implementation/onboarding.ts b/apps/hosted/cloud/src/implementation/onboarding.ts
-index 36bf393c15..d58683223c 100644
+index 23029f4831..57ab9cf9d7 100644
 --- a/apps/hosted/cloud/src/implementation/onboarding.ts
 +++ b/apps/hosted/cloud/src/implementation/onboarding.ts
-@@ -157,7 +157,7 @@ export const makeOnboarding = Effect.fn("onboarding.service")(function* (options
+@@ -150,7 +150,7 @@ export const makeOnboarding = Effect.fn("onboarding.service")(function* (options
              if (state.invitation !== null)
-               return found({ status: "invitation", invitation: state.invitation });
-             if (state.provisioned) return found({ status: "ready", organizations: [] });
+               return { status: "invitation" as const, invitation: state.invitation };
+             if (state.provisioned) return { status: "ready" as const, organizations: [] };
 -            const base = teamSlug(details.name);
 +            const base = teamSlug(`team ${details.name}`);
              for (let attempt = 0; attempt < 5; attempt++) {

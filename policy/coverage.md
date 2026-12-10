@@ -31,7 +31,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | Scope            | Entrypoints | both | journey only | test only | neither |
 | ---------------- | ----------- | ---- | ------------ | --------- | ------- |
 | `cli`            | 43          | 2    | 40           | 0         | 1       |
-| `http cloud`     | 261         | 140  | 37           | 6         | 78      |
+| `http cloud`     | 260         | 140  | 37           | 6         | 77      |
 | `http local`     | 263         | 102  | 119          | 1         | 41      |
 | `http self-host` | 177         | 131  | 19           | 2         | 25      |
 | `ipc`            | 10          | 0    | 0            | 0         | 10      |
@@ -41,7 +41,7 @@ A behavior counts for a journey when a journey proves it, and for a test when an
 | `web local`      | 19          | 0    | 18           | 0         | 1       |
 | `web marketing`  | 16          | 0    | 0            | 0         | 16      |
 | `web self-host`  | 32          | 0    | 29           | 0         | 3       |
-| all              | 968         | 377  | 299          | 9         | 283     |
+| all              | 967         | 377  | 299          | 9         | 282     |
 
 ## Invariants
 
@@ -958,7 +958,6 @@ The green result stands on 8 known defects. A test answers each one's smallest c
 - `http cloud GET /api/organizations/:organization/resources`: feature journey `hosted-app-access.everyone-cloud`, `hosted-app-access.everyone-self-host`, `hosted-app-access.groups-cloud`, `hosted-app-access.groups-self-host`, `hosted-app-access.no-groups-cloud`, `hosted-app-access.no-groups-self-host`; test `hosted-api-conformance.declared-responses-only`
 - `http cloud GET /api/organizations/:organization/scheduled-runs`: feature journey `hosted-scheduled-approvals.decline-cloud`, `hosted-scheduled-approvals.waiting-list-cloud`, `scheduled-run-approvals.approve`, `scheduled-run-approvals.decline`, `scheduled-run-approvals.waiting-list`; test `hosted-api-conformance.declared-responses-only`
 - `http cloud GET /api/organizations/:organization/scheduled-runs/:run/approval`: feature journey `hosted-scheduled-approvals.decline-cloud`, `hosted-scheduled-approvals.waiting-list-cloud`, `scheduled-run-approvals.approve`, `scheduled-run-approvals.decline`, `scheduled-run-approvals.waiting-list`; test `hosted-api-conformance.declared-responses-only`
-- `http cloud GET /api/organizations/:organization/setup`: neither
 - `http cloud GET /api/organizations/:organization/tool-calls`: feature journey `api-runtime.activity-cloud`, `api-runtime.activity-self-host`, `hosted-activity.empty-cloud`, `hosted-activity.empty-self-host`, `hosted-activity.filter-cloud`, `hosted-activity.filter-self-host`, `hosted-activity.load-more-cloud`, `hosted-activity.load-more-self-host`, `hosted-activity.statuses-cloud`, `hosted-activity.statuses-self-host`, `local-activity.empty`, `local-activity.filter`, `local-activity.load-more`, `local-activity.statuses`; test `hosted-api-conformance.declared-responses-only`
 - `http cloud GET /api/organizations/:organization/tool-calls/filters`: feature journey `api-runtime.activity-cloud`, `api-runtime.activity-self-host`, `hosted-activity.empty-cloud`, `hosted-activity.empty-self-host`, `hosted-activity.filter-cloud`, `hosted-activity.filter-self-host`, `hosted-activity.load-more-cloud`, `hosted-activity.load-more-self-host`, `hosted-activity.statuses-cloud`, `hosted-activity.statuses-self-host`, `local-activity.empty`, `local-activity.filter`, `local-activity.load-more`, `local-activity.statuses`; test `hosted-api-conformance.declared-responses-only`
 - `http cloud GET /api/organizations/:organization/webhook-setup/:app/:subscription`: feature journey `hosted-webhook-setup.cancel-cloud`, `hosted-webhook-setup.cancel-self-host`, `hosted-webhook-setup.finish-cloud`, `hosted-webhook-setup.finish-self-host`, `hosted-webhook-setup.invalid-cloud`, `hosted-webhook-setup.invalid-self-host`, `webhook-setup.cancel`, `webhook-setup.finish`, `webhook-setup.invalid`; test `hosted-api-conformance.declared-responses-only`

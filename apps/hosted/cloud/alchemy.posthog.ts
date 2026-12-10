@@ -14,7 +14,6 @@ import {
   PostHogInsight,
   postHogReportProviders,
 } from "./src/infrastructure/posthog-reports.ts";
-import { retiredExperimentProviders } from "./src/infrastructure/posthog-experiment.ts";
 import { stackState } from "./src/infrastructure/state.ts";
 import { usageReports } from "./src/infrastructure/usage-reports.ts";
 import { cloudHosts } from "./src/infrastructure/stage.ts";
@@ -23,12 +22,7 @@ export default Alchemy.Stack(
   "executor-next-posthog",
   {
     providers: postHogProviderCredentials(
-      Layer.mergeAll(
-        postHogProjectProvider(),
-        postHogReportProviders(),
-        retiredExperimentProviders(),
-        RandomProvider(),
-      ),
+      Layer.mergeAll(postHogProjectProvider(), postHogReportProviders(), RandomProvider()),
     ),
     state: stackState,
   },

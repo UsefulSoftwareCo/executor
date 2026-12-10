@@ -37,7 +37,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - claimed docs routes: 2
 - claimed marketing routes: 6
 - claimed local HTTP endpoints: 222
-- claimed Cloud HTTP endpoints: 200
+- claimed Cloud HTTP endpoints: 199
 - claimed self-host HTTP endpoints: 151
 - claimed CLI commands: 42
 - claimed MCP tools: 6
@@ -2025,7 +2025,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - surfaces: `cloud-web`, `self-host-web`
 - reach `cloud-web` 1: After creating a team › Setup
 - reach `cloud-web` 1 web-route: `/org/$organizationSlug/setup`
-- reach `cloud-web` 1 http: `GET /api/organizations/:organization/setup`
 - reach `cloud-web` 2: Setup › Connect your assistant › Add the MCP server › Send your first prompt
 - reach `cloud-web` 2 web-route: `/org/$organizationSlug/setup/assistant`
 - reach `cloud-web` 2 http: `GET /api/organizations/:organization/mcp-connections`

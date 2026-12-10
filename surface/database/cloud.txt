@@ -127,12 +127,8 @@ cloud public.cloud_organization_removal_start  constraint cloud_organization_rem
 cloud public.cloud_organization_removal_start  constraint cloud_organization_removal_start_started_at_not_null: NOT NULL started_at
 cloud public.cloud_organization_removal_start  index cloud_organization_removal_start_pkey: CREATE UNIQUE INDEX cloud_organization_removal_start_pkey ON public.cloud_organization_removal_start USING btree (organization_id)
 cloud public.cloud_organization_removal_start  table
-cloud public.cloud_organization_setup  column applied: boolean not null default false
-cloud public.cloud_organization_setup  column domain: text
 cloud public.cloud_organization_setup  column organization_id: text not null
 cloud public.cloud_organization_setup  column user_id: text not null
-cloud public.cloud_organization_setup  constraint cloud_organization_setup_applied_not_null: NOT NULL applied
-cloud public.cloud_organization_setup  constraint cloud_organization_setup_domain_fkey: FOREIGN KEY (domain) REFERENCES cloud_company_profile(domain)
 cloud public.cloud_organization_setup  constraint cloud_organization_setup_organization_id_fkey: FOREIGN KEY (organization_id) REFERENCES organization(id) ON DELETE CASCADE
 cloud public.cloud_organization_setup  constraint cloud_organization_setup_organization_id_key: UNIQUE (organization_id)
 cloud public.cloud_organization_setup  constraint cloud_organization_setup_organization_id_not_null: NOT NULL organization_id

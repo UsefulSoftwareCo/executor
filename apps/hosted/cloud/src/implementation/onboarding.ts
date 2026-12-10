@@ -18,7 +18,6 @@ import {
   Onboarding,
   OnboardingUnavailable,
   CreateTeam,
-  type OnboardingCreated,
   TeamIconNotFound,
 } from "../contracts/onboarding.ts";
 import { makeOnboardingStore } from "./onboarding-store.ts";
@@ -140,18 +139,17 @@ export const makeOnboarding = Effect.fn("onboarding.service")(function* (options
           ? yield* saveIcon(userId, selected.logo)
           : selected.logo,
       };
-      const { entry: confirmed, created } = yield* store
+      return yield* store
         .transaction(
           Effect.gen(function* () {
-            const found = (entry: typeof OnboardingCreated.Type) => ({ entry, created: undefined });
             const user = yield* store.lockUser(userId);
             if (!user?.emailVerified) return yield* new OnboardingUnavailable();
             const state = yield* store.state(userId, user.email);
             if (state.organizations.length > 0)
-              return found({ status: "ready", organizations: state.organizations });
+              return { status: "ready" as const, organizations: state.organizations };
             if (state.invitation !== null)
-              return found({ status: "invitation", invitation: state.invitation });
-            if (state.provisioned) return found({ status: "ready", organizations: [] });
+              return { status: "invitation" as const, invitation: state.invitation };
+            if (state.provisioned) return { status: "ready" as const, organizations: [] };
             const base = teamSlug(details.name);
             for (let attempt = 0; attempt < 5; attempt++) {
               const slug =
@@ -159,23 +157,16 @@ export const makeOnboarding = Effect.fn("onboarding.service")(function* (options
                   ? base
                   : `${base}-${yield* Effect.sync(() => crypto.randomUUID().slice(0, 6))}`;
               const organizations = yield* store.create(userId, details, slug);
-              const [team] = organizations;
-              if (organizations.length === 1 && team !== undefined)
-                return { entry: { status: "ready" as const, organizations }, created: team.id };
+              if (organizations.length === 1) return { status: "ready" as const, organizations };
             }
             return yield* new OnboardingUnavailable();
           }),
         )
         .pipe(recoverSetupConnection);
-      if (created === undefined || selected.next !== "setup" || confirmed.status !== "ready")
-        return confirmed;
-      return { ...confirmed, setup: yield* setup(userId, created) };
     }).pipe(
       Effect.mapError(() => new OnboardingUnavailable()),
       Effect.withSpan("onboarding.create"),
     );
-  const setup: typeof Onboarding.Service.setup = () =>
-    Effect.succeed({}).pipe(Effect.withSpan("onboarding.setup"));
   const icon: typeof Onboarding.Service.icon = (userId, owner, key) =>
     Effect.gen(function* () {
       const safeOwner = yield* Schema.decodeUnknownEffect(TeamIconOwner)(owner);
@@ -192,5 +183,5 @@ export const makeOnboarding = Effect.fn("onboarding.service")(function* (options
         Schema.is(TeamIconNotFound)(error) ? error : new OnboardingUnavailable(),
       ),
     );
-  return Onboarding.of({ prepare, create, setup, icon });
+  return Onboarding.of({ prepare, create, icon });
 });

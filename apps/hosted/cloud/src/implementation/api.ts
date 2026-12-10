@@ -1,5 +1,5 @@
 import { billingHandlers } from "./billing.ts";
-import { onboardingHandlers, setupHandlers } from "./onboarding-handlers.ts";
+import { onboardingHandlers } from "./onboarding-handlers.ts";
 import { organizationRemovalHandlers } from "./organization-removal.ts";
 import { userRemovalHandlers } from "./user-removal.ts";
 import {
@@ -25,7 +25,6 @@ export const cloudApi = (document: LazyHostedApiDocument, build: string) =>
         Layer.mergeAll(
           billingHandlers,
           onboardingHandlers,
-          setupHandlers,
           organizationRemovalHandlers,
           userRemovalHandlers,
         ).pipe(Layer.provide(requestRejections)),

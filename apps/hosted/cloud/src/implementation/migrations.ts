@@ -247,6 +247,13 @@ export const migrateDropOrganizationSetupEditTriggers = Effect.gen(function* () 
   );
 }).pipe(Effect.mapError(migrationFailed("product")));
 
+export const migrateDropOrganizationSetupDomainAndApplied = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`alter table cloud_organization_setup
+    drop column if exists domain,
+    drop column if exists applied`;
+}).pipe(Effect.mapError(migrationFailed("product")));
+
 export const cloudMigrations = Effect.gen(function* () {
   yield* migrateProductSteps("private_cloud_migrations", {
     "1_baseline": migrateOnboarding.pipe(Effect.andThen(migrateWelcomeEmails)),
@@ -276,6 +283,7 @@ export const cloudMigrations = Effect.gen(function* () {
     "21_drop_setup_skip_assignments": migrateDropSetupSkipAssignments,
     "22_drop_v1_session_handoff": migrateDropV1SessionHandoffs,
     "23_drop_org_setup_edit_triggers": migrateDropOrganizationSetupEditTriggers,
+    "24_drop_org_setup_domain_and_applied": migrateDropOrganizationSetupDomainAndApplied,
   });
 });
 

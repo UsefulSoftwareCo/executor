@@ -224,7 +224,7 @@ function TeamForm({
               });
               return;
             }
-            const result = await create({ name: name.trim(), logo: icon.logo, next: "setup" });
+            const result = await create({ name: name.trim(), logo: icon.logo });
             reportBrowserUsage({
               area: "onboarding",
               action: "create_team",

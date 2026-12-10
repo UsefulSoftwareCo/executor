@@ -185,7 +185,6 @@ http cloud GET /api/organizations/:organization/removal  organizations.delete-or
 http cloud GET /api/organizations/:organization/resources  apps.app-access
 http cloud GET /api/organizations/:organization/scheduled-runs  approvals.scheduled-run-approvals
 http cloud GET /api/organizations/:organization/scheduled-runs/:run/approval  approvals.scheduled-run-approvals
-http cloud GET /api/organizations/:organization/setup  organizations.setup
 http cloud GET /api/organizations/:organization/tool-calls  activity.tool-calls
 http cloud GET /api/organizations/:organization/tool-calls/filters  activity.tool-calls
 http cloud GET /api/organizations/:organization/webhook-setup/:app/:subscription  automation.webhook-setup
