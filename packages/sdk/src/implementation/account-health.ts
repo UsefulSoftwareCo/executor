@@ -1,4 +1,4 @@
-import { Clock, Effect, Match, Option, Redacted, Result, Schema } from "effect";
+import { Clock, Context, Effect, Match, Option, Redacted, Result, Schema } from "effect";
 import type { HostApi } from "../contracts/executor.ts";
 import { versionHostApi } from "./declarations.ts";
 import {
@@ -40,6 +40,13 @@ type ListApps = (input: {
   readonly ids?: readonly AppId[];
 }) => Effect.Effect<readonly App[], StorageError>;
 type HealthAccount = Pick<StoredAccount, "id" | "provider" | "credentialGeneration">;
+export interface AccountHealthReadAhead {
+  readonly apps?: readonly App[];
+}
+export const AccountHealthReadAhead = Context.Reference<AccountHealthReadAhead | undefined>(
+  "executor/AccountHealthReadAhead",
+  { defaultValue: () => undefined },
+);
 type CheckRow = {
   readonly account: string;
   readonly app: string;
@@ -135,8 +142,24 @@ export const makeAccountHealth = (
       } satisfies AccountHealth;
     });
 
+  const readApps = (ids: readonly AppId[]) =>
+    Effect.gen(function* () {
+      if (ids.length === 0) return [] as readonly App[];
+      const ahead = yield* AccountHealthReadAhead;
+      const known = ahead?.apps;
+      if (known === undefined) return yield* listApps({ ids });
+      const byId = new Map(known.map((app) => [app.id, app]));
+      const missing = ids.filter((id) => !byId.has(id));
+      if (missing.length > 0)
+        for (const app of yield* listApps({ ids: missing })) byId.set(app.id, app);
+      return ids.flatMap((id) => {
+        const app = byId.get(id);
+        return app === undefined ? [] : [app];
+      });
+    });
+
   const report = <E>(
-    account: Effect.Effect<StoredAccount, E>,
+    account: Effect.Effect<HealthAccount, E>,
     id: AccountId,
     ids: readonly AppId[],
   ) =>
@@ -144,7 +167,7 @@ export const makeAccountHealth = (
       const [stored, [apps, rows]] = yield* inOrder(
         account,
         inOrder(
-          ids.length === 0 ? Effect.succeed<readonly App[]>([]) : listApps({ ids }),
+          readApps(ids),
           query(() => db.findMany("accountChecks", { where: (b) => b("account", "=", id) })),
         ),
       );
@@ -165,7 +188,7 @@ export const makeAccountHealth = (
       const linked = [...new Set(input.links.map((link) => link.app))];
       const [rows, apps] = yield* inOrder(
         query(() => db.findMany("accountChecks", { where: (b) => b("account", "in", ids) })),
-        linked.length === 0 ? Effect.succeed<readonly App[]>([]) : listApps({ ids: linked }),
+        readApps(linked),
       );
       return yield* Effect.forEach(accounts, (account) =>
         project(
@@ -337,7 +360,9 @@ export const makeAccountHealth = (
           concurrency: 4,
           discard: true,
         });
-        return yield* report(Effect.succeed(account), account.id, input.apps);
+        return yield* report(Effect.succeed(account), account.id, input.apps).pipe(
+          Effect.provideService(AccountHealthReadAhead, { apps }),
+        );
       }).pipe(Effect.withSpan("sdk.accounts.check")),
   };
 };

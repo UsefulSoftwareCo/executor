@@ -42,6 +42,31 @@ index 0a1055d9afbb5fb5ba62be470390010b78d3ffbf..0878ea27595f771769193b9018be8993
  		registerImageEnv: (className, tag, env) => {
  			const alias = generateImageTag(className);
  			return Effect.acquireRelease(Effect.sync(() => {
+diff --git a/dist/core/node/Runtime.mjs b/dist/core/node/Runtime.mjs
+index 69fc918e0a3e48ae4b31239858260b1db9b38bdc..37da53209b832ffaccd6e9dc75860679b06d217f 100644
+--- a/dist/core/node/Runtime.mjs
++++ b/dist/core/node/Runtime.mjs
+@@ -145,7 +145,8 @@ const RuntimeLive = Layer.effect(Runtime, Effect.gen(function* () {
+ 			onOutput: worker.logging?.onOutput,
+ 			onExit: (exit) => {
+ 				Queue.offerUnsafe(exits, exit);
+-			}
++			},
++			onStarted: worker.onProcess
+ 		});
+ 		const parentScope = yield* Effect.scope;
+ 		let processScope = yield* Scope.fork(parentScope);
+@@ -168,7 +169,9 @@ const RuntimeLive = Layer.effect(Runtime, Effect.gen(function* () {
+ 				processScope = yield* Scope.fork(parentScope);
+ 				const restarted = yield* startProcess(ports).pipe(Effect.result);
+ 				if (Result.isFailure(restarted)) {
+-					yield* Effect.logError(`The Workers runtime for "${worker.name}" could not be restarted: ${restarted.failure.message}`);
++					const failed = restarted.failure;
++					const detail = "detail" in failed ? failed.detail : void 0;
++					yield* Effect.logError(`The Workers runtime for "${worker.name}" could not be restarted (exit code ${detail?.exitCode ?? null}, signal ${detail?.signal ?? null}): ${failed.message}${detail?.stderr ? `\n${detail.stderr}` : ""}`);
+ 					return;
+ 				}
+ 				worker.onRestart?.(exit);
 diff --git a/dist/core/node/RuntimeServices.d.mts b/dist/core/node/RuntimeServices.d.mts
 index 4305e7a6120b96c2244cc3c2da8e6782e8d09624..81458753ad962f60b3ebf31341fd70835b4fdf49 100644
 --- a/dist/core/node/RuntimeServices.d.mts
@@ -58,10 +83,23 @@ index 4305e7a6120b96c2244cc3c2da8e6782e8d09624..81458753ad962f60b3ebf31341fd7083
  //# sourceMappingURL=RuntimeServices.d.mts.map
 \ No newline at end of file
 diff --git a/dist/core/node/RuntimeServices.mjs b/dist/core/node/RuntimeServices.mjs
-index e4adc917fd63538d16df461f454ca182cbc7aae7..5909c3190ee42f0b1fc1e962d7160b11db569651 100644
+index e4adc917fd63538d16df461f454ca182cbc7aae7..b4a3cda6ebc6cd27c5d7044f5655907ca8d87733 100644
 --- a/dist/core/node/RuntimeServices.mjs
 +++ b/dist/core/node/RuntimeServices.mjs
-@@ -39,7 +39,8 @@ const layerLocalBindings = () => Layer.mergeAll(AnalyticsEngineLive, AssetsLive,
+@@ -19,6 +19,7 @@ import { DispatchNamespaceLive } from "./bindings/dispatch-namespace/DispatchNam
+ import { HyperdriveLive } from "./bindings/hyperdrive/Hyperdrive.mjs";
+ import { ImagesLive } from "./bindings/images/Images.mjs";
+ import { KvNamespaceLive } from "./bindings/kv-namespace/KvNamespace.mjs";
++import { LocalArtifactsLive } from "./bindings/artifacts/LocalArtifacts.mjs";
+ import { QueueLive } from "./bindings/queue/Queue.mjs";
+ import { R2BucketLive } from "./bindings/r2-bucket/R2Bucket.mjs";
+ import { RateLimitLive } from "./bindings/rate-limit/RateLimit.mjs";
+@@ -35,11 +36,12 @@ import * as Layer from "effect/Layer";
+ const layerRemoteBindings = ({ accountId }) => RemoteBindingsLive.pipe(Layer.provide(layer$1(Effect.isEffect(accountId) ? accountId : Effect.succeed(accountId))), Layer.provide(layer));
+ const layerStorage = (config) => config ? layerDisk(config.directory) : layerTemp();
+ const layerLoopback = () => Layer.provide(LoopbackLive, LoopbackServerLive);
+-const layerLocalBindings = () => Layer.mergeAll(AnalyticsEngineLive, AssetsLive, BrowserLive, CacheLive, D1Live, DispatchNamespaceLive, HyperdriveLive, ImagesLive, KvNamespaceLive, QueueLive, R2BucketLive, RateLimitLive, SecretsStoreLive, SendEmailLive, StreamLive, WorkflowsLive);
++const layerLocalBindings = () => Layer.mergeAll(AnalyticsEngineLive, AssetsLive, BrowserLive, CacheLive, D1Live, DispatchNamespaceLive, HyperdriveLive, ImagesLive, KvNamespaceLive, LocalArtifactsLive, QueueLive, R2BucketLive, RateLimitLive, SecretsStoreLive, SendEmailLive, StreamLive, WorkflowsLive);
  const layerProxy = () => WorkerProxyLive;
  const layerRegistry = () => RegistryProxyLive.pipe(Layer.provide(RegistryLive));
  const layerRuntime = (config) => RuntimeLive.pipe(Layer.provideMerge(layerLocalBindings()), Layer.provideMerge(layerRemoteBindings(config.api)), Layer.provideMerge(WorkerProxyLive), Layer.provide(GlobalsLive), Layer.provideMerge(layerLoopback()), Layer.provide(layerStorage(config.storage)), Layer.provide(InternetLive), Layer.provideMerge(layerRegistry()), Layer.provide(PathsLive), Layer.provide(DockerLive), Layer.provide(WorkerdLive));
@@ -72,6 +110,299 @@ index e4adc917fd63538d16df461f454ca182cbc7aae7..5909c3190ee42f0b1fc1e962d7160b11
  
  //# sourceMappingURL=RuntimeServices.mjs.map
 \ No newline at end of file
+diff --git a/dist/core/node/bindings/Artifacts.mjs b/dist/core/node/bindings/Artifacts.mjs
+index 1aaf0a1d09d61525161f73d67a4ebdb22e039eaa..06432050146dd8a75a3f92cf28859ff05fa3750f 100644
+--- a/dist/core/node/bindings/Artifacts.mjs
++++ b/dist/core/node/bindings/Artifacts.mjs
+@@ -1,7 +1,12 @@
+ import { __exportAll } from "../_virtual/_rolldown/runtime.mjs";
+ import { makeRemoteBinding } from "../remote-bindings/RemoteBindings.mjs";
++import { enabled, local } from "./artifacts/LocalArtifacts.mjs";
+ //#region src/core/bindings/Artifacts.ts
+-var Artifacts_exports = /* @__PURE__ */ __exportAll({ remote: () => remote });
++var Artifacts_exports = /* @__PURE__ */ __exportAll({
++	enabled: () => enabled,
++	local: () => local,
++	remote: () => remote
++});
+ const remote = (binding, namespace) => makeRemoteBinding({
+ 	name: binding,
+ 	type: "artifacts",
+@@ -11,6 +16,6 @@ const remote = (binding, namespace) => makeRemoteBinding({
+ 	service
+ }));
+ //#endregion
+-export { Artifacts_exports, remote };
++export { Artifacts_exports, enabled, local, remote };
+ 
+ //# sourceMappingURL=Artifacts.mjs.map
+\ No newline at end of file
+diff --git a/dist/core/node/bindings/artifacts/LocalArtifacts.mjs b/dist/core/node/bindings/artifacts/LocalArtifacts.mjs
+new file mode 100644
+index 0000000000000000000000000000000000000000..30f0b1f283265b552530c74a01b648c515870795
+--- /dev/null
++++ b/dist/core/node/bindings/artifacts/LocalArtifacts.mjs
+@@ -0,0 +1,243 @@
++//#region src/core/bindings/artifacts/LocalArtifacts.ts
++import * as NodeCrypto from "node:crypto";
++import * as NodeHttp from "node:http";
++import * as NodeThreads from "node:worker_threads";
++import * as Effect from "effect/Effect";
++import * as FileSystem from "effect/FileSystem";
++import * as Layer from "effect/Layer";
++import * as Path from "effect/Path";
++import * as Storage from "../../globals/Storage.mjs";
++import { DEFAULT_COMPATIBILITY_DATE } from "../../internal/constants.mjs";
++import * as Plugin from "../../Plugin.mjs";
++import { PluginContext } from "../../PluginContext.mjs";
++import { ConfigError } from "../../RuntimeError.shared.mjs";
++export const IMPLEMENTATION_VARIABLE = "ALCHEMY_LOCAL_ARTIFACTS";
++export const enabled = () => (process.env[IMPLEMENTATION_VARIABLE] ?? "") !== "";
++const ENTRYPOINT = "LocalArtifactsNamespace";
++const OBJECT_CLASS = "LocalArtifactsNamespaceObject";
++const WRAPPED_BINDING_MODULE = "artifacts:local-binding";
++const ROUTER_SERVICE = "artifacts:outbound";
++const GATEWAY_SERVICE = "artifacts:gateway";
++const NAMESPACE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
++const routerModule = `
++const artifactsHost = /^[^.]+\\.artifacts\\.cloudflare\\.net$/;
++export default {
++  fetch(request, env) {
++    const url = new URL(request.url);
++    if (!artifactsHost.test(url.hostname) || !url.pathname.startsWith("/git/"))
++      return fetch(request);
++    return env.GATEWAY.fetch(
++      new Request("http://local-artifacts" + url.pathname + url.search, request),
++    );
++  },
++};
++`;
++const namespaceId = (namespace) => NodeCrypto.createHash("sha256").update(namespace).digest("hex").slice(0, 32);
++const serviceName = (namespace) => `artifacts-${namespaceId(namespace)}`;
++const socketName = (namespace) => `${serviceName(namespace)}-git`;
++const startSidecar = (script, root) => new Promise((resolve, reject) => {
++  const thread = new NodeThreads.Worker(script, { workerData: { root } });
++  const exited = new Promise((done) => thread.once("exit", () => done()));
++  thread.once("error", reject);
++  thread.once("exit", (code) => reject(new Error(`Local Artifacts Git backend exited during startup (${code})`)));
++  thread.once("message", (message) => {
++    if ("error" in message) {
++      reject(new Error(`Local Artifacts Git backend failed to start: ${message.error}`));
++      return;
++    }
++    resolve({
++      address: message.address,
++      secret: message.secret,
++      close: () => {
++        thread.postMessage("close");
++        return exited;
++      }
++    });
++  });
++});
++const configError = (message, hint, cause) => new ConfigError({ subtag: "LocalArtifacts", message, hint, cause });
++
++export class LocalArtifacts extends Plugin.Service()("cloudflare-runtime/plugin/LocalArtifacts") {
++}
++const disabled = LocalArtifacts.of({
++  api: {
++    register: () => Effect.fail(configError("Local Artifacts are not enabled.", `Set ${IMPLEMENTATION_VARIABLE} to the directory of a Miniflare 5 package that includes local Artifacts.`))
++  }
++});
++export const LocalArtifactsLive = Layer.effect(LocalArtifacts, Effect.gen(function* () {
++  const implementation = process.env[IMPLEMENTATION_VARIABLE] ?? "";
++  if (implementation === "")
++    return disabled;
++  const fs = yield* FileSystem.FileSystem;
++  const path = yield* Path.Path;
++  const storage = yield* Storage.Storage;
++  const storagePath = "disk" in storage ? storage.disk?.path : undefined;
++  if (storagePath === undefined)
++    return yield* configError("Local Artifacts need a disk-backed Storage service.");
++  const source = (file) => path.join(implementation, "dist", "src", file);
++  const read = (file) => fs.readFileString(source(file)).pipe(Effect.mapError((cause) => configError(`Cannot read ${source(file)}.`, `${IMPLEMENTATION_VARIABLE} must name a Miniflare 5 package (5.20261104.0-beta or later).`, cause)));
++  const bindingWorker = yield* read("workers/artifacts/binding.worker.js");
++  const wrappedBinding = yield* read("workers/artifacts/wrapped-binding.worker.js");
++  const sidecarScript = source("plugins/artifacts/git-sidecar.js");
++  yield* read("plugins/artifacts/git-sidecar.js");
++  const persistRoot = path.join(storagePath, "artifacts");
++  const ports = new Map;
++  const owners = new Map;
++  const sidecars = new Map;
++  yield* Effect.addFinalizer(() => Effect.promise(() => Promise.allSettled([...sidecars.values()].map((sidecar) => sidecar.then((started) => started.close())))));
++  const gateway = yield* Effect.acquireRelease(Effect.callback((resume) => {
++    const server = NodeHttp.createServer((request, response) => {
++      const match = /^\/git\/([^/]+)\//.exec(request.url ?? "");
++      const port = match === null ? undefined : ports.get(decodeURIComponent(match[1]));
++      if (port === undefined) {
++        response.writeHead(404, { "content-type": "text/plain" });
++        response.end("Unknown local Artifacts namespace");
++        return;
++      }
++      const upstream = NodeHttp.request({
++        host: "127.0.0.1",
++        port,
++        method: request.method,
++        path: request.url,
++        headers: request.headers
++      }, (answer) => {
++        response.writeHead(answer.statusCode ?? 502, answer.headers);
++        answer.pipe(response);
++      });
++      upstream.on("error", () => {
++        if (!response.headersSent)
++          response.writeHead(502);
++        response.end();
++      });
++      request.pipe(upstream);
++    });
++    server.once("error", (cause) => resume(Effect.fail(configError("Cannot start the local Artifacts gateway.", undefined, cause))));
++    server.listen(0, "127.0.0.1", () => resume(Effect.succeed(server)));
++  }), (server) => Effect.callback((resume) => {
++    server.closeAllConnections();
++    server.close(() => resume(Effect.void));
++  }));
++  const address = gateway.address();
++  if (address === null || typeof address === "string")
++    return yield* configError("The local Artifacts gateway has no port.");
++  const origin = `http://127.0.0.1:${address.port}`;
++  const sidecar = (namespace) => Effect.tryPromise({
++    try: () => {
++      const root = path.join(persistRoot, namespaceId(namespace), "git");
++      const existing = sidecars.get(root);
++      if (existing !== undefined)
++        return existing;
++      const started = startSidecar(sidecarScript, root);
++      sidecars.set(root, started);
++      started.catch(() => sidecars.delete(root));
++      return started;
++    },
++    catch: (cause) => configError(`Cannot start the local Artifacts Git backend for namespace "${namespace}".`, "Local Artifacts need Git 2.32 or newer on PATH.", cause)
++  });
++  const namespaceServices = (namespace) => Effect.gen(function* () {
++    const metadata = path.join(persistRoot, namespaceId(namespace), "metadata");
++    yield* fs.makeDirectory(metadata, { recursive: true }).pipe(Effect.mapError((cause) => configError(`Cannot create ${metadata}.`, "Ensure the storage directory is writable.", cause)));
++    const backend = yield* sidecar(namespace);
++    const name = serviceName(namespace);
++    const services = [
++      { name: `${name}-storage`, disk: { path: metadata, writable: true } },
++      {
++        name: `${name}-backend`,
++        external: {
++          address: backend.address,
++          http: {
++            injectRequestHeaders: [{ name: "X-Local-Artifacts-Backend", value: backend.secret }]
++          }
++        }
++      },
++      {
++        name,
++        worker: {
++          compatibilityDate: "2026-09-03",
++          modules: [{ name: "binding.worker.js", esModule: bindingWorker }],
++          bindings: [
++            { name: "config", json: JSON.stringify({ namespace, origin }) },
++            {
++              name: "localArtifactsNamespace",
++              durableObjectNamespace: { className: OBJECT_CLASS }
++            },
++            { name: "gitBackend", service: { name: `${name}-backend` } }
++          ],
++          durableObjectNamespaces: [
++            { className: OBJECT_CLASS, uniqueKey: namespaceId(namespace) }
++          ],
++          durableObjectStorage: { localDisk: `${name}-storage` }
++        }
++      }
++    ];
++    const socket = {
++      name: socketName(namespace),
++      address: "127.0.0.1:0",
++      http: {},
++      service: { name, entrypoint: ENTRYPOINT }
++    };
++    return { services, socket };
++  });
++  const router = [
++    {
++      name: ROUTER_SERVICE,
++      worker: {
++        compatibilityDate: DEFAULT_COMPATIBILITY_DATE,
++        compatibilityFlags: ["connect_pass_through"],
++        modules: [{ name: "artifacts/outbound.worker.js", esModule: routerModule }],
++        bindings: [{ name: "GATEWAY", service: { name: GATEWAY_SERVICE } }]
++      }
++    },
++    { name: GATEWAY_SERVICE, external: { address: `127.0.0.1:${address.port}`, http: {} } }
++  ];
++  const userWorker = { globalOutbound: { name: ROUTER_SERVICE } };
++  return LocalArtifacts.of(Effect.gen(function* () {
++    const { worker } = yield* PluginContext;
++    const hosted = new Set;
++    return {
++      defer: Effect.suspend(() => Effect.forEach([...hosted], namespaceServices).pipe(Effect.map((namespaces) => ({
++        services: [...router, ...namespaces.flatMap((entry) => entry.services)],
++        sockets: namespaces.map((entry) => entry.socket),
++        extensions: namespaces.length === 0 ? [] : [
++          {
++            modules: [
++              {
++                name: WRAPPED_BINDING_MODULE,
++                esModule: wrappedBinding,
++                internal: true
++              }
++            ]
++          }
++        ],
++        userWorker
++      })))),
++      start: (started) => Effect.sync(() => {
++        for (const namespace of hosted) {
++          const port = started[socketName(namespace)];
++          if (port !== undefined)
++            ports.set(namespace, port);
++        }
++      }),
++      api: {
++        register: (namespace) => Effect.gen(function* () {
++          if (!NAMESPACE_PATTERN.test(namespace))
++            return yield* configError(`Invalid local Artifacts namespace: ${namespace}`);
++          const owner = owners.get(namespace);
++          if (owner !== undefined && owner !== worker.name)
++            return yield* configError(`Local Artifacts namespace "${namespace}" is already bound by Worker "${owner}".`, "Bind each local Artifacts namespace in one Worker and reach it from others through that Worker.");
++          owners.set(namespace, worker.name);
++          hosted.add(namespace);
++          return serviceName(namespace);
++        })
++      }
++    };
++  }));
++}));
++export const local = (binding, namespace) => Plugin.use(LocalArtifacts, (plugin) => plugin.api.register(namespace)).pipe(Effect.map((name) => ({
++  name: binding,
++  wrapped: {
++    moduleName: WRAPPED_BINDING_MODULE,
++    innerBindings: [{ name: "namespace", service: { name, entrypoint: ENTRYPOINT } }]
++  }
++})));
++//#endregion
+diff --git a/dist/core/node/RuntimeWorker.d.mts b/dist/core/node/RuntimeWorker.d.mts
+index 29e69d68432f9bed8a812a61800ed76bd0c0d5e4..a99f0fa7c3bd25e410e77c831a26b765b07598a5 100644
+--- a/dist/core/node/RuntimeWorker.d.mts
++++ b/dist/core/node/RuntimeWorker.d.mts
+@@ -96,6 +96,12 @@ interface RuntimeWorker<B extends BindingHooks = BindingHooks> {
+    * with backoff between attempts. A failed replacement stops recovery.
+    */
+   readonly onRestart?: (exit: WorkerdExit) => void;
++  /**
++   * Called each time a `workerd` process for this worker has started, with
++   * a way to stop it as if it had exited on its own, so it is replaced on the
++   * same ports and `onRestart` is called, within the same restart limit.
++   */
++  readonly onProcess?: (process: { readonly stop: () => void }) => void;
+   readonly unsafe?: Partial<Worker>;
+ }
+ interface WorkerdLogging {
 diff --git a/dist/core/node/bindings/workflows/Workflows.mjs b/dist/core/node/bindings/workflows/Workflows.mjs
 index 873eb4b9eb5b3673552c09f882f71daf0ab98b8c..f329b358b4852185ce191c05701923ca922d0551 100644
 --- a/dist/core/node/bindings/workflows/Workflows.mjs
@@ -482,11 +813,50 @@ index beb1f94bcbba212a524df23f9dae4062820da9be..cfb0075b80b77e1f90eaba7e39994185
  		}
  		yield* Effect.never;
  	});
+diff --git a/dist/core/node/workerd/Workerd.d.mts b/dist/core/node/workerd/Workerd.d.mts
+index 5896af072ba016d5b61d2dd3ca769f44cfff0386..ecf9bb71003fb8bc8f753c14817f47fb1a53a6c3 100644
+--- a/dist/core/node/workerd/Workerd.d.mts
++++ b/dist/core/node/workerd/Workerd.d.mts
+@@ -36,6 +36,11 @@ interface ServeOptions {
+    * closes and the process is killed on purpose.
+    */
+   readonly onExit?: (exit: WorkerdExit) => void;
++  /**
++   * Called once the process has started, with a way to stop it as if it had
++   * exited on its own: `onExit` is called, so a supervisor replaces it.
++   */
++  readonly onStarted?: (process: { readonly stop: () => void }) => void;
+ }
+ declare const Workerd_base: Context.ServiceClass<Workerd, "cloudflare-runtime/workerd/Workerd", {
+   readonly compatibilityDate: string;
 diff --git a/dist/core/node/workerd/Workerd.mjs b/dist/core/node/workerd/Workerd.mjs
-index 3c74fb382403ee1a908216dfd7915c97e27725c7..c48e1561f42961dbeffd9616e798c4b7f8bb9ea6 100644
+index 3c74fb382403ee1a908216dfd7915c97e27725c7..b20690a8637dc998a711935fba7f6e70127749e3 100644
 --- a/dist/core/node/workerd/Workerd.mjs
 +++ b/dist/core/node/workerd/Workerd.mjs
-@@ -145,7 +145,8 @@ const makeBun = () => make((command, args, config, configuredAddresses) => Effec
+@@ -71,9 +71,13 @@ const make = (spawn) => Workerd.of({
+ 			"-"
+ 		], Buffer.from(serializeConfig(config)), configuredAddresses);
+ 		let killed = false;
+-		yield* Effect.addFinalizer(() => Effect.sync(() => {
++		yield* Effect.addFinalizer(() => Effect.suspend(() => {
+ 			killed = true;
+ 			handle.kill();
++			return handle.exited().pipe(Effect.asVoid, Effect.timeoutOrElse({
++				duration: "5 seconds",
++				orElse: () => Effect.logWarning("workerd was stopped but had not exited 5 s later; its files may still be open")
++			}), Effect.ignore);
+ 		}));
+ 		if (handle.configure) yield* handle.configure();
+ 		const count = (config.sockets?.length ?? 0) + (typeof args?.["debug-port"] !== "undefined" ? 1 : 0) + (typeof args?.["inspector-addr"] !== "undefined" ? 1 : 0);
+@@ -83,6 +87,7 @@ const make = (spawn) => Workerd.of({
+ 		if (onExit) yield* handle.exited().pipe(Effect.map((exit) => {
+ 			if (!killed) onExit(exit);
+ 		}), Effect.forkScoped);
++		options?.onStarted?.({ stop: () => handle.kill() });
+ 		const ports = {};
+ 		for (const message of control) if (message.event === "listen") ports[message.socket] = message.port;
+ 		return ports;
+@@ -145,7 +150,8 @@ const makeBun = () => make((command, args, config, configuredAddresses) => Effec
  		"pipe",
  		"pipe"
  	],
@@ -496,7 +866,7 @@ index 3c74fb382403ee1a908216dfd7915c97e27725c7..c48e1561f42961dbeffd9616e798c4b7
  })).pipe(Effect.map((child) => {
  	const stdout = makeStreamPump(child.stdout, (chunk) => {
  		process.stdout.write(chunk);
-@@ -203,7 +204,8 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
+@@ -203,7 +209,8 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
  				"pipe",
  				"pipe"
  			],
@@ -506,6 +876,42 @@ index 3c74fb382403ee1a908216dfd7915c97e27725c7..c48e1561f42961dbeffd9616e798c4b7
  		}),
  		catch: (error) => new SystemError({
  			subtag: "WorkerdSpawn",
+@@ -282,13 +289,18 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
+ 			const onError = () => {
+ 				resume(classifyWorkerdError(stderr || "Node child process stderr is empty.", child.exitCode, child.signalCode, configuredAddresses));
+ 			};
++			const onEnd = () => {
++				if (child.exitCode !== null || child.signalCode !== null) onError();
++				else child.once("exit", onError);
++			};
+ 			child.stderr.on("data", onData);
+-			child.stderr.on("end", onError);
++			child.stderr.on("end", onEnd);
+ 			child.stderr.on("error", onError);
+ 			return Effect.sync(() => {
+ 				child.stderr?.off("data", onData);
+-				child.stderr?.off("end", onError);
++				child.stderr?.off("end", onEnd);
+ 				child.stderr?.off("error", onError);
++				child.off("exit", onError);
+ 			});
+ 		}),
+ 		pipe: (sink) => {
+@@ -311,6 +323,14 @@ const makeNode = () => make((command, args, config, configuredAddresses) => {
+ 			}));
+ 		},
+ 		exited: () => Effect.callback((resume) => {
++			if (child.exitCode !== null || child.signalCode !== null) {
++				resume(Effect.succeed({
++					exitCode: child.exitCode,
++					signal: child.signalCode,
++					stderr: stderrTail.read()
++				}));
++				return;
++			}
+ 			const onClose = (exitCode, signal) => {
+ 				resume(Effect.succeed({
+ 					exitCode,
 diff --git a/dist/core/workers/bindings/workflows/binding.worker.mjs b/dist/core/workers/bindings/workflows/binding.worker.mjs
 index 9bbe4bf38f7da2d553cb2d006dc4bafab21e726d..adb318093c33026343ae49b58772c0494eb041b0 100644
 --- a/dist/core/workers/bindings/workflows/binding.worker.mjs
@@ -612,11 +1018,61 @@ index 1d42bc36816f0c9bb1ee24b0f363e0c453f19bdb..3f87198c69b1908e2b23b9809a4f533d
        registerImageEnv: (className, tag, env) => {
          const alias = generateImageTag(className);
          return Effect.acquireRelease(
+diff --git a/src/core/Runtime.ts b/src/core/Runtime.ts
+index e336cd7cf335dd4124d3cf92aa604969ef28f323..0b44108650c2f5b0e15cab591bdcdb4c53b4ceb6 100644
+--- a/src/core/Runtime.ts
++++ b/src/core/Runtime.ts
+@@ -281,6 +281,7 @@ export const RuntimeLive = Layer.effect(
+               onExit: (exit) => {
+                 Queue.offerUnsafe(exits, exit);
+               },
++              onStarted: worker.onProcess,
+             },
+           );
+         const parentScope = yield* Effect.scope;
+@@ -323,8 +324,12 @@ export const RuntimeLive = Layer.effect(
+             processScope = yield* Scope.fork(parentScope);
+             const restarted = yield* startProcess(ports).pipe(Effect.result);
+             if (Result.isFailure(restarted)) {
++              const failed = restarted.failure;
++              const detail = ("detail" in failed ? failed.detail : undefined) as
++                | { exitCode?: number | null; signal?: string | null; stderr?: string }
++                | undefined;
+               yield* Effect.logError(
+-                `The Workers runtime for "${worker.name}" could not be restarted: ${restarted.failure.message}`,
++                `The Workers runtime for "${worker.name}" could not be restarted (exit code ${detail?.exitCode ?? null}, signal ${detail?.signal ?? null}): ${failed.message}${detail?.stderr ? `\n${detail.stderr}` : ""}`,
+               );
+               return;
+             }
 diff --git a/src/core/RuntimeServices.ts b/src/core/RuntimeServices.ts
-index 9993a17a3a2be6b561ede2cb731a224772a8f712..38e0069a79ed6fd10fb64d27ddde2163e579ac2d 100644
+index 9993a17a3a2be6b561ede2cb731a224772a8f712..79c0431acb8d2f158d5440fb1806ee60176c9d69 100644
 --- a/src/core/RuntimeServices.ts
 +++ b/src/core/RuntimeServices.ts
-@@ -128,3 +128,18 @@ export const layerRuntime = (config: RuntimeConfig) =>
+@@ -18,6 +18,7 @@ import {
+   Stream,
+   Workflows,
+ } from "./bindings/index.ts";
++import * as LocalArtifacts from "./bindings/artifacts/LocalArtifacts.ts";
+ import * as Docker from "./Docker.ts";
+ import {
+   Globals,
+@@ -77,6 +78,7 @@ export const layerLocalBindings = () =>
+     Hyperdrive.HyperdriveLive,
+     Images.ImagesLive,
+     KvNamespace.KvNamespaceLive,
++    LocalArtifacts.LocalArtifactsLive,
+     Queue.QueueLive,
+     R2Bucket.R2BucketLive,
+     RateLimit.RateLimitLive,
+@@ -96,6 +98,7 @@ export type BindingServices =
+   | Hyperdrive.Hyperdrive
+   | Images.Images
+   | KvNamespace.KvNamespace
++  | LocalArtifacts.LocalArtifacts
+   | Loopback.Loopback
+   | Queue.Queue
+   | R2Bucket.R2Bucket
+@@ -128,3 +131,18 @@ export const layerRuntime = (config: RuntimeConfig) =>
      Layer.provide(Docker.DockerLive),
      Layer.provide(Workerd.WorkerdLive),
    );
@@ -635,6 +1091,403 @@ index 9993a17a3a2be6b561ede2cb731a224772a8f712..38e0069a79ed6fd10fb64d27ddde2163
 +    Layer.provide(Docker.DockerLive),
 +    Layer.provide(Workerd.WorkerdLive),
 +  );
+diff --git a/src/core/bindings/Artifacts.ts b/src/core/bindings/Artifacts.ts
+index 113a18aa570bdabcf5e6549182438f0d993af5e2..7a5395b7ae4efa459dee7414f41bc76be7aa2c58 100644
+--- a/src/core/bindings/Artifacts.ts
++++ b/src/core/bindings/Artifacts.ts
+@@ -1,4 +1,5 @@
+ import { makeRemoteBinding } from "../remote-bindings/RemoteBindings.ts";
++export { enabled, local } from "./artifacts/LocalArtifacts.ts";
+ 
+ export const remote = (binding: string, namespace: string) =>
+   makeRemoteBinding(
+diff --git a/src/core/bindings/artifacts/LocalArtifacts.ts b/src/core/bindings/artifacts/LocalArtifacts.ts
+new file mode 100644
+index 0000000000000000000000000000000000000000..cbf4e22a8f82b2d8c187384196f44abc7460c103
+--- /dev/null
++++ b/src/core/bindings/artifacts/LocalArtifacts.ts
+@@ -0,0 +1,364 @@
++/**
++ * Local Artifacts namespaces, run by Cloudflare's own simulator from Miniflare
++ * 5 (`miniflare@>=5.20261104.0-beta`): its namespace Worker and Durable Object
++ * (`binding.worker.js`), the binding wrapper (`wrapped-binding.worker.js`) and
++ * the Git backend (`git-sidecar.js`, `git http-backend` over a loopback port).
++ * The files are read from the Miniflare package named by
++ * `ALCHEMY_LOCAL_ARTIFACTS`; without it, Artifacts bindings stay remote.
++ *
++ * Differences from Miniflare's wiring, which serves one dev process:
++ *
++ * - Each Worker runs in its own workerd process here, but Git clients in any
++ *   Worker address a repository by its Cloudflare remote
++ *   (`https://<account>.artifacts.cloudflare.net/git/<namespace>/<repo>.git`).
++ *   Every Worker's global outbound is a small router that sends those
++ *   requests to one loopback gateway in this process; everything else, and
++ *   every `connect()`, passes straight through (`connect_pass_through`).
++ * - The gateway forwards `/git/<namespace>/...` to the Git socket of the
++ *   workerd process that hosts the namespace. That socket's port is
++ *   recorded each time the process starts, so restarts keep working.
++ * - A namespace is hosted by the first Worker that binds it. A second Worker
++ *   binding the same namespace is refused: two processes would share one
++ *   Durable Object store.
++ * - Repository events are not routed to Workflows.
++ */
++import * as NodeCrypto from "node:crypto";
++import * as NodeHttp from "node:http";
++import * as NodeThreads from "node:worker_threads";
++import * as Effect from "effect/Effect";
++import * as FileSystem from "effect/FileSystem";
++import * as Layer from "effect/Layer";
++import * as Path from "effect/Path";
++import * as Storage from "../../globals/Storage.ts";
++import { DEFAULT_COMPATIBILITY_DATE } from "../../internal/constants.ts";
++import * as Plugin from "../../Plugin.ts";
++import type { BindingHook } from "../../PluginContext.ts";
++import { PluginContext } from "../../PluginContext.ts";
++import { ConfigError } from "../../RuntimeError.shared.ts";
++import type * as WorkerdConfig from "../../workerd/Config.ts";
++
++export const IMPLEMENTATION_VARIABLE = "ALCHEMY_LOCAL_ARTIFACTS";
++
++export const enabled = () => (process.env[IMPLEMENTATION_VARIABLE] ?? "") !== "";
++
++const ENTRYPOINT = "LocalArtifactsNamespace";
++const OBJECT_CLASS = "LocalArtifactsNamespaceObject";
++const WRAPPED_BINDING_MODULE = "artifacts:local-binding";
++const ROUTER_SERVICE = "artifacts:outbound";
++const GATEWAY_SERVICE = "artifacts:gateway";
++const NAMESPACE_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$/;
++
++const routerModule = `
++const artifactsHost = /^[^.]+\\.artifacts\\.cloudflare\\.net$/;
++export default {
++  fetch(request, env) {
++    const url = new URL(request.url);
++    if (!artifactsHost.test(url.hostname) || !url.pathname.startsWith("/git/"))
++      return fetch(request);
++    return env.GATEWAY.fetch(
++      new Request("http://local-artifacts" + url.pathname + url.search, request),
++    );
++  },
++};
++`;
++
++const namespaceId = (namespace: string) =>
++  NodeCrypto.createHash("sha256").update(namespace).digest("hex").slice(0, 32);
++const serviceName = (namespace: string) => `artifacts-${namespaceId(namespace)}`;
++const socketName = (namespace: string) => `${serviceName(namespace)}-git`;
++
++interface Sidecar {
++  readonly address: string;
++  readonly secret: string;
++  readonly close: () => Promise<void>;
++}
++
++const startSidecar = (script: string, root: string) =>
++  new Promise<Sidecar>((resolve, reject) => {
++    const thread = new NodeThreads.Worker(script, { workerData: { root } });
++    const exited = new Promise<void>((done) => thread.once("exit", () => done()));
++    thread.once("error", reject);
++    thread.once("exit", (code) =>
++      reject(new Error(`Local Artifacts Git backend exited during startup (${code})`)),
++    );
++    thread.once("message", (message: { address: string; secret: string } | { error: string }) => {
++      if ("error" in message) {
++        reject(new Error(`Local Artifacts Git backend failed to start: ${message.error}`));
++        return;
++      }
++      resolve({
++        address: message.address,
++        secret: message.secret,
++        close: () => {
++          thread.postMessage("close");
++          return exited;
++        },
++      });
++    });
++  });
++
++const configError = (message: string, hint?: string, cause?: unknown) =>
++  new ConfigError({ subtag: "LocalArtifacts", message, hint, cause });
++
++export class LocalArtifacts extends Plugin.Service<
++  LocalArtifacts,
++  {
++    readonly register: (namespace: string) => Effect.Effect<string, ConfigError>;
++  }
++>()("cloudflare-runtime/plugin/LocalArtifacts") {}
++
++const disabled = LocalArtifacts.of({
++  api: {
++    register: () =>
++      Effect.fail(
++        configError(
++          "Local Artifacts are not enabled.",
++          `Set ${IMPLEMENTATION_VARIABLE} to the directory of a Miniflare 5 package that includes local Artifacts.`,
++        ),
++      ),
++  },
++});
++
++export const LocalArtifactsLive = Layer.effect(
++  LocalArtifacts,
++  Effect.gen(function* () {
++    const implementation = process.env[IMPLEMENTATION_VARIABLE] ?? "";
++    if (implementation === "") return disabled;
++    const fs = yield* FileSystem.FileSystem;
++    const path = yield* Path.Path;
++    const storage = yield* Storage.Storage;
++    const storagePath = "disk" in storage ? storage.disk?.path : undefined;
++    if (storagePath === undefined)
++      return yield* configError("Local Artifacts need a disk-backed Storage service.");
++    const source = (file: string) => path.join(implementation, "dist", "src", file);
++    const read = (file: string) =>
++      fs
++        .readFileString(source(file))
++        .pipe(
++          Effect.mapError((cause) =>
++            configError(
++              `Cannot read ${source(file)}.`,
++              `${IMPLEMENTATION_VARIABLE} must name a Miniflare 5 package (5.20261104.0-beta or later).`,
++              cause,
++            ),
++          ),
++        );
++    const bindingWorker = yield* read("workers/artifacts/binding.worker.js");
++    const wrappedBinding = yield* read("workers/artifacts/wrapped-binding.worker.js");
++    const sidecarScript = source("plugins/artifacts/git-sidecar.js");
++    yield* read("plugins/artifacts/git-sidecar.js");
++    const persistRoot = path.join(storagePath, "artifacts");
++
++    const ports = new Map<string, number>();
++    const owners = new Map<string, string>();
++    const sidecars = new Map<string, Promise<Sidecar>>();
++    yield* Effect.addFinalizer(() =>
++      Effect.promise(() =>
++        Promise.allSettled(
++          [...sidecars.values()].map((sidecar) => sidecar.then((started) => started.close())),
++        ),
++      ),
++    );
++
++    const gateway = yield* Effect.acquireRelease(
++      Effect.callback<NodeHttp.Server, ConfigError>((resume) => {
++        const server = NodeHttp.createServer((request, response) => {
++          const match = /^\/git\/([^/]+)\//.exec(request.url ?? "");
++          const port = match === null ? undefined : ports.get(decodeURIComponent(match[1]!));
++          if (port === undefined) {
++            response.writeHead(404, { "content-type": "text/plain" });
++            response.end("Unknown local Artifacts namespace");
++            return;
++          }
++          const upstream = NodeHttp.request(
++            {
++              host: "127.0.0.1",
++              port,
++              method: request.method,
++              path: request.url,
++              headers: request.headers,
++            },
++            (answer) => {
++              response.writeHead(answer.statusCode ?? 502, answer.headers);
++              answer.pipe(response);
++            },
++          );
++          upstream.on("error", () => {
++            if (!response.headersSent) response.writeHead(502);
++            response.end();
++          });
++          request.pipe(upstream);
++        });
++        server.once("error", (cause) =>
++          resume(Effect.fail(configError("Cannot start the local Artifacts gateway.", undefined, cause))),
++        );
++        server.listen(0, "127.0.0.1", () => resume(Effect.succeed(server)));
++      }),
++      (server) =>
++        Effect.callback<void>((resume) => {
++          server.closeAllConnections();
++          server.close(() => resume(Effect.void));
++        }),
++    );
++    const address = gateway.address();
++    if (address === null || typeof address === "string")
++      return yield* configError("The local Artifacts gateway has no port.");
++    const origin = `http://127.0.0.1:${address.port}`;
++
++    const sidecar = (namespace: string) =>
++      Effect.tryPromise({
++        try: () => {
++          const root = path.join(persistRoot, namespaceId(namespace), "git");
++          const existing = sidecars.get(root);
++          if (existing !== undefined) return existing;
++          const started = startSidecar(sidecarScript, root);
++          sidecars.set(root, started);
++          started.catch(() => sidecars.delete(root));
++          return started;
++        },
++        catch: (cause) =>
++          configError(
++            `Cannot start the local Artifacts Git backend for namespace "${namespace}".`,
++            "Local Artifacts need Git 2.32 or newer on PATH.",
++            cause,
++          ),
++      });
++
++    const namespaceServices = (namespace: string) =>
++      Effect.gen(function* () {
++        const metadata = path.join(persistRoot, namespaceId(namespace), "metadata");
++        yield* fs
++          .makeDirectory(metadata, { recursive: true })
++          .pipe(
++            Effect.mapError((cause) =>
++              configError(`Cannot create ${metadata}.`, "Ensure the storage directory is writable.", cause),
++            ),
++          );
++        const backend = yield* sidecar(namespace);
++        const name = serviceName(namespace);
++        const services: Array<WorkerdConfig.Service> = [
++          { name: `${name}-storage`, disk: { path: metadata, writable: true } },
++          {
++            name: `${name}-backend`,
++            external: {
++              address: backend.address,
++              http: {
++                injectRequestHeaders: [{ name: "X-Local-Artifacts-Backend", value: backend.secret }],
++              },
++            },
++          },
++          {
++            name,
++            worker: {
++              compatibilityDate: "2026-09-03",
++              modules: [{ name: "binding.worker.js", esModule: bindingWorker }],
++              bindings: [
++                { name: "config", json: JSON.stringify({ namespace, origin }) },
++                {
++                  name: "localArtifactsNamespace",
++                  durableObjectNamespace: { className: OBJECT_CLASS },
++                },
++                { name: "gitBackend", service: { name: `${name}-backend` } },
++              ],
++              durableObjectNamespaces: [
++                { className: OBJECT_CLASS, uniqueKey: namespaceId(namespace) },
++              ],
++              durableObjectStorage: { localDisk: `${name}-storage` },
++            },
++          },
++        ];
++        const socket: WorkerdConfig.Socket = {
++          name: socketName(namespace),
++          address: "127.0.0.1:0",
++          http: {},
++          service: { name, entrypoint: ENTRYPOINT },
++        };
++        return { services, socket };
++      });
++
++    const router: Array<WorkerdConfig.Service> = [
++      {
++        name: ROUTER_SERVICE,
++        worker: {
++          compatibilityDate: DEFAULT_COMPATIBILITY_DATE,
++          compatibilityFlags: ["connect_pass_through"],
++          modules: [{ name: "artifacts/outbound.worker.js", esModule: routerModule }],
++          bindings: [{ name: "GATEWAY", service: { name: GATEWAY_SERVICE } }],
++        },
++      },
++      { name: GATEWAY_SERVICE, external: { address: `127.0.0.1:${address.port}`, http: {} } },
++    ];
++    const userWorker = { globalOutbound: { name: ROUTER_SERVICE } };
++
++    return LocalArtifacts.of(
++      Effect.gen(function* () {
++        const { worker } = yield* PluginContext;
++        const hosted = new Set<string>();
++        return {
++          defer: Effect.suspend(() =>
++            Effect.forEach([...hosted], namespaceServices).pipe(
++              Effect.map((namespaces) => ({
++                services: [...router, ...namespaces.flatMap((entry) => entry.services)],
++                sockets: namespaces.map((entry) => entry.socket),
++                extensions:
++                  namespaces.length === 0
++                    ? []
++                    : [
++                        {
++                          modules: [
++                            {
++                              name: WRAPPED_BINDING_MODULE,
++                              esModule: wrappedBinding,
++                              internal: true,
++                            },
++                          ],
++                        },
++                      ],
++                userWorker,
++              })),
++            ),
++          ),
++          start: (started) =>
++            Effect.sync(() => {
++              for (const namespace of hosted) {
++                const port = started[socketName(namespace)];
++                if (port !== undefined) ports.set(namespace, port);
++              }
++            }),
++          api: {
++            register: (namespace) =>
++              Effect.gen(function* () {
++                if (!NAMESPACE_PATTERN.test(namespace))
++                  return yield* configError(`Invalid local Artifacts namespace: ${namespace}`);
++                const owner = owners.get(namespace);
++                if (owner !== undefined && owner !== worker.name)
++                  return yield* configError(
++                    `Local Artifacts namespace "${namespace}" is already bound by Worker "${owner}".`,
++                    "Bind each local Artifacts namespace in one Worker and reach it from others through that Worker.",
++                  );
++                owners.set(namespace, worker.name);
++                hosted.add(namespace);
++                return serviceName(namespace);
++              }),
++          },
++        };
++      }),
++    );
++  }),
++);
++
++export const local = (
++  binding: string,
++  namespace: string,
++): BindingHook<LocalArtifacts> =>
++  Plugin.use(LocalArtifacts, (plugin) => plugin.api.register(namespace)).pipe(
++    Effect.map(
++      (name): WorkerdConfig.Worker_Binding => ({
++        name: binding,
++        wrapped: {
++          moduleName: WRAPPED_BINDING_MODULE,
++          innerBindings: [{ name: "namespace", service: { name, entrypoint: ENTRYPOINT } }],
++        },
++      }),
++    ),
++  );
+diff --git a/src/core/RuntimeWorker.ts b/src/core/RuntimeWorker.ts
+index 7d2129f228cbbec01f989c530142d13f237d49b9..0969f79ff524d45ea124d0a422f827306940e132 100644
+--- a/src/core/RuntimeWorker.ts
++++ b/src/core/RuntimeWorker.ts
+@@ -96,6 +96,12 @@ export interface RuntimeWorker<B extends BindingHooks = BindingHooks> {
+    * with backoff between attempts. A failed replacement stops recovery.
+    */
+   readonly onRestart?: (exit: WorkerdExit) => void;
++  /**
++   * Called each time a `workerd` process for this worker has started, with
++   * a way to stop it as if it had exited on its own, so it is replaced on the
++   * same ports and `onRestart` is called, within the same restart limit.
++   */
++  readonly onProcess?: (process: { readonly stop: () => void }) => void;
+   readonly unsafe?: Partial<WorkerdConfig.Worker>;
+ }
+ 
 diff --git a/src/core/bindings/workflows/Workflows.ts b/src/core/bindings/workflows/Workflows.ts
 index 0e5d93a1e1fa9888eb99a14046700dea6d8c41fc..e319db77152f7d8c2954e257d79652ca344b46a8 100644
 --- a/src/core/bindings/workflows/Workflows.ts
@@ -1165,10 +2018,30 @@ index 763f6b8b2414eb5caf19c2d64f7599a4f4b55b46..9716a72601a42568d39e4a924574092c
      // From here the socket does the talking; the client closing ends the
      // fiber (see `accept`), and the finalizers destroy both ends.
 diff --git a/src/core/workerd/Workerd.ts b/src/core/workerd/Workerd.ts
-index 065c7171802d3a22028f6d07280ea59144e11072..491b61ca3cf3aa264e4471e2b88dc6ff724ce01f 100644
+index 065c7171802d3a22028f6d07280ea59144e11072..f6ce582375caa566920ea8fcbb3fea47da6e7323 100644
 --- a/src/core/workerd/Workerd.ts
 +++ b/src/core/workerd/Workerd.ts
-@@ -294,6 +294,8 @@ const makeBun = () =>
+@@ -42,6 +42,11 @@ export interface ServeOptions {
+    * closes and the process is killed on purpose.
+    */
+   readonly onExit?: (exit: WorkerdExit) => void;
++  /**
++   * Called once the process has started, with a way to stop it as if it had
++   * exited on its own: `onExit` is called, so a supervisor replaces it.
++   */
++  readonly onStarted?: (process: { readonly stop: () => void }) => void;
+ }
+ 
+ /** How much trailing stderr output is kept for {@link WorkerdExit}. */
+@@ -213,6 +218,7 @@ const make = (
+             Effect.forkScoped,
+           );
+         }
++        options?.onStarted?.({ stop: () => handle.kill() });
+         const ports: WorkerdPorts = {};
+         for (const message of control) {
+           if (message.event === "listen") {
+@@ -294,6 +300,8 @@ const makeBun = () =>
          env: externalEnv(),
          stdio: [config, "pipe", "pipe", "pipe"],
          killSignal: "SIGKILL",
@@ -1177,7 +2050,7 @@ index 065c7171802d3a22028f6d07280ea59144e11072..491b61ca3cf3aa264e4471e2b88dc6ff
        }),
      ).pipe(
        Effect.map((child) => {
-@@ -387,6 +389,9 @@ const makeNode = () =>
+@@ -387,6 +395,9 @@ const makeNode = () =>
            env: externalEnv(),
            stdio: ["pipe", "pipe", "pipe", "pipe"],
            killSignal: "SIGKILL",
@@ -1187,6 +2060,47 @@ index 065c7171802d3a22028f6d07280ea59144e11072..491b61ca3cf3aa264e4471e2b88dc6ff
          }),
        catch: (error) =>
          new SystemError({
+@@ -504,13 +515,21 @@ const makeNode = () =>
+                 ),
+               );
+             };
++            // stderr can end before Node records the exit; classify once the
++            // process has exited, as the Bun spawner does, so the exit code
++            // and signal in the error are the real ones.
++            const onEnd = () => {
++              if (child.exitCode !== null || child.signalCode !== null) onError();
++              else child.once("exit", onError);
++            };
+             child.stderr.on("data", onData);
+-            child.stderr.on("end", onError);
++            child.stderr.on("end", onEnd);
+             child.stderr.on("error", onError);
+             return Effect.sync(() => {
+               child.stderr?.off("data", onData);
+-              child.stderr?.off("end", onError);
++              child.stderr?.off("end", onEnd);
+               child.stderr?.off("error", onError);
++              child.off("exit", onError);
+             });
+           }),
+         pipe: (sink) => {
+@@ -540,6 +559,16 @@ const makeNode = () =>
+         },
+         exited: () =>
+           Effect.callback<WorkerdExit>((resume) => {
++            if (child.exitCode !== null || child.signalCode !== null) {
++              resume(
++                Effect.succeed({
++                  exitCode: child.exitCode,
++                  signal: child.signalCode,
++                  stderr: stderrTail.read(),
++                }),
++              );
++              return;
++            }
+             const onClose = (
+               exitCode: number | null,
+               signal: NodeJS.Signals | null,
 diff --git a/src/internal/workflows-shared/context.ts b/src/internal/workflows-shared/context.ts
 index f59744211f92960f3be05ef4097dd44996fb7be0..7df77b0b22d239fa37ab073d86b48731cb2862b3 100644
 --- a/src/internal/workflows-shared/context.ts

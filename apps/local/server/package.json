@@ -6,14 +6,16 @@
   },
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
     "./app-management": "./src/contracts/app-management.ts",
     "./contracts": "./src/contracts/dashboard.ts",
     "./account-connections": "./src/contracts/account-connections.ts",
     "./webhook-setup": "./src/contracts/webhook-setup.ts",
     "./auth": "./src/contracts/auth.ts",
+    "./management": "./src/contracts/management.ts",
     "./node": "./src/node.ts",
-    "./app-ui": "./src/contracts/app-ui.ts"
+    "./app-ui": "./src/contracts/app-ui.ts",
+    "./records": "./src/contracts/records.ts",
+    "./app-pages": "./src/contracts/app-pages.ts"
   },
   "scripts": {
     "start": "bun run ../../../packages/apps/scripts/build.mjs && node src/main.ts"
@@ -25,6 +27,7 @@
     "@executor-js/app-management": "workspace:*",
     "@executor-js/app-source": "workspace:*",
     "@executor-js/app-templates": "workspace:*",
+    "@executor-js/apps-host": "workspace:*",
     "@executor-js/catalog": "workspace:*",
     "@executor-js/dashboard-start": "workspace:*",
     "@executor-js/local-web": "workspace:*",
@@ -41,9 +44,8 @@
     "proper-lockfile": "4.1.2"
   },
   "devDependencies": {
-    "@modelcontextprotocol/sdk": "1.32.1",
+    "@executor-js/lab": "workspace:*",
     "@types/proper-lockfile": "4.1.4",
-    "graphql": "16.11.0",
     "vite": "npm:@voidzero-dev/vite-plus-core@0.3.3"
   }
 }

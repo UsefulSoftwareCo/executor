@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "The working source leaves out every file under skills/."
+}

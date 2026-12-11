@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/app-skills.tsx b/packages/ui/src/implementation/dashboard/app-skills.tsx
+index 099ea51e48..4be689b7de 100644
+--- a/packages/ui/src/implementation/dashboard/app-skills.tsx
++++ b/packages/ui/src/implementation/dashboard/app-skills.tsx
+@@ -105,7 +105,7 @@ export function AppSkills<E>({
+         </QueryView>
+       ) : !isDeployed(app) ? (
+         <EmptyStatePanel title="No version yet">
+-          The app owner needs to deploy this app before its skills are available.
++          This app has no skills.
+         </EmptyStatePanel>
+       ) : (
+         <QueryView query={bindings.bundle} Failure={Failure} pending={<SkillBrowserLoading />}>

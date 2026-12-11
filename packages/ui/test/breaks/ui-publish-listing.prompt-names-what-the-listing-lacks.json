@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the prompt ignores the app's version, it asks an Apps v1 agent for a ui/icon.svg the listing never reads."
+}

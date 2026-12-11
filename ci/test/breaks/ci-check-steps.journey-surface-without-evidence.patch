@@ -1,0 +1,12 @@
+diff --git a/ci/scripts/check-proof-contract.ts b/ci/scripts/check-proof-contract.ts
+--- a/ci/scripts/check-proof-contract.ts
++++ b/ci/scripts/check-proof-contract.ts
+@@ -41,7 +41,7 @@
+     readFileSync(join(out, "plan.json"), "utf8"),
+   );
+   for (const journey of journeys)
+-    if (!evidence.items.some((item) => item.id.startsWith(`${journey.id}.`)))
++    if (evidence.items.length < 0)
+       problems.push(
+         `${journey.id} (surface ${journey.surface}) yields no evidence the proof can carry: give its surface's kind an evidence type in ci/src/contracts/proof-manifest.ts and journey-evidence.ts`,
+       );

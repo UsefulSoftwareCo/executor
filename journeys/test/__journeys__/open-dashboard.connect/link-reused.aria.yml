@@ -1,0 +1,4 @@
+- text: executor local
+- heading "Open Executor locally" [level=1]
+- paragraph: This connection link has expired or was already used.
+- paragraph: Choose File → Open in browser in Executor desktop, or run the CLI’s pair command.

@@ -13,6 +13,7 @@ export interface CloudPageHosts {
   readonly resourceOrigins: ResourceOrigins;
   readonly formerPasskeyHost: string | null;
   readonly documentation: string;
+  readonly build: string;
 }
 
 export const cloudDocumentContext =
@@ -24,6 +25,7 @@ export const cloudDocumentContext =
         entry,
         formerPasskeyHost: hosts.formerPasskeyHost,
         documentation: hosts.documentation,
+        build: hosts.build,
       };
     });
 

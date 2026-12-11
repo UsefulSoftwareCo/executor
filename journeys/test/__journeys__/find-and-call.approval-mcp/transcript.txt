@@ -1,0 +1,44 @@
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/call call
+  {
+    "calls": [
+      {
+        "path": "tools.notebook.record",
+        "input": {
+          "message": "Water the plants"
+        }
+      }
+    ]
+  }
+← ok
+  {
+    "status": "approval-required",
+    "requestId": "<id:6>",
+    "invocation": {
+      "app": "<id:1>",
+      "owner": "local",
+      "version": "<id:3>",
+      "deployment": "<id:3>",
+      "tool": "record",
+      "kind": "mutation",
+      "input": {
+        "message": "Water the plants"
+      },
+      "accounts": {
+        "app": {},
+        "user": {}
+      }
+    },
+    "elicitation": {
+      "mode": "form",
+      "message": "Approve record?\n\nArguments:\n{\n  \"message\": \"Water the plants\"\n}",
+      "requestedSchema": {
+        "type": "object",
+        "properties": {}
+      }
+    },
+    "expiresAt": "<time>"
+  }
+

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without reserving Explore's own segments, /explore/detail, /explore/profile and /explore/index.html are read as publisher profiles."
+}

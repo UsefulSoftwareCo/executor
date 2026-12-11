@@ -1,7 +1,5 @@
 import { usePreload } from "@executor-js/ui/dashboard/context";
-import { AppResources } from "./app-resources.tsx";
 import { AppAccounts } from "./app-accounts.tsx";
-import { AppSkills } from "@executor-js/ui/dashboard/app-skills";
 import {
   AppOverviewEntries,
   AppWorkflowPreview,
@@ -20,18 +18,27 @@ import {
   type AccountSummary,
   type AppView,
 } from "@executor-js/ui/contracts/dashboard";
-import { AppSchedules, AppSchedulesLoading } from "@executor-js/ui/dashboard/schedules";
+import { AppSchedulesLoading } from "@executor-js/ui/dashboard/schedules";
 import { scheduleBindings } from "../../contracts/schedules.ts";
 import { sessionAtom } from "../../contracts/auth.ts";
+import { membersAtom } from "../../contracts/organization.ts";
 import { AppDetailLoading, OverviewCardLoading } from "@executor-js/ui/dashboard/app-loading";
 import { Exit, Option, Schema } from "effect";
-import { AsyncResult } from "effect/reactivity";
+import { Atom, AsyncResult } from "effect/reactivity";
 import { HostedFailure, useDashboardAtoms } from "../components/dashboard-bindings.tsx";
 import { dashboardAtoms } from "../../contracts/dashboard-bindings.ts";
 import { useAtomSet, useAtomValue } from "@effect/atom-react";
-import { AppId, type App } from "@executor-js/sdk";
+import {
+  AccountConnectionId,
+  AppId,
+  hasDeclaredAccounts,
+  type App,
+  activeId,
+  isNewFormat,
+} from "@executor-js/sdk";
 import { Link, useBlocker, useNavigate } from "@tanstack/react-router";
-import { useState, type ReactNode } from "react";
+import { lazy, useState, type ReactNode } from "react";
+import { SplitViewBoundary } from "@executor-js/dashboard-start/split-views";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { ArrowLeft02Icon } from "@hugeicons/core-free-icons";
 import { Button } from "@executor-js/ui/components/button";
@@ -49,7 +56,38 @@ import { RenameApp } from "@executor-js/ui/dashboard/rename-app";
 import { CopyApp } from "@executor-js/ui/dashboard/copy-app";
 import { PublishApp } from "@executor-js/ui/dashboard/publish-app";
 import { AppSettings } from "@executor-js/ui/dashboard/app-settings";
-import { AppDetailLayout } from "@executor-js/ui/dashboard/app-detail";
+import { AppDetailLayout, newFormatSections } from "@executor-js/ui/dashboard/app-detail";
+import type { RunDetailView } from "@executor-js/ui/dashboard/app-runs";
+import { WorkflowRunsLoading } from "@executor-js/ui/dashboard/app-browser-loading";
+import { AppSetupNotice } from "@executor-js/ui/dashboard/app-setup-notice";
+import type { ComponentType } from "react";
+import type { FailureProps } from "@executor-js/ui/contracts/dashboard";
+import type { OrganizationReference } from "@executor-js/hosted-server/organization";
+import {
+  appHostFactsAtom,
+  hostedCallsAtom,
+  hostedCancelRunAtom,
+  hostedRerunRunAtom,
+  hostedRunAtom,
+  hostedRunsAtom,
+  hostedTraceAtom,
+  runControlKeys,
+  appPageKeys,
+  hostedAppAccountsAtom,
+  hostedAppSettingsAtom,
+  hostedCheckAccountAtom,
+  hostedRetryHookAtom,
+  hostedCheckSettingAtom,
+  hostedConnectAccountAtom,
+  hostedLinkAccountAtom,
+  hostedSetSettingAtom,
+  hostedUnlinkAccountAtom,
+} from "../../contracts/apps-host.ts";
+import {
+  AppHostAccounts,
+  AppHostOverviewAccounts,
+} from "@executor-js/ui/dashboard/app-host-accounts";
+import { AppHostSettings } from "@executor-js/ui/dashboard/app-host-settings";
 import {
   AppOverview,
   AppOverviewAccounts,
@@ -66,10 +104,50 @@ import {
   removeAppAtom,
   renameAppAtom,
 } from "../../contracts/apps.ts";
-import { type OrganizationPageReads, useOrganizationRoute } from "../components/organization.tsx";
+import {
+  type OrganizationPageReads,
+  useOrganization,
+  useOrganizationRoute,
+} from "../components/organization.tsx";
 import { AppTools } from "./app-tools.tsx";
-import { AppSource, AppVersions } from "./app-source.tsx";
 import { AppDesktopSettings } from "./app-sign-in.tsx";
+import { useSettled, useSettling } from "@executor-js/ui/hooks/settle";
+
+function TabLoading({ children }: { readonly children: ReactNode }) {
+  useSettling(true);
+  return <>{children}</>;
+}
+
+const AppResources = lazy(() =>
+  import("./app-resources.tsx").then((module) => ({ default: module.AppResources })),
+);
+const AppSkills = lazy(() =>
+  import("@executor-js/ui/dashboard/app-skills").then((module) => ({
+    default: module.AppSkills<HostedError>,
+  })),
+);
+const AppSchedules = lazy(() =>
+  import("@executor-js/ui/dashboard/schedules").then((module) => ({
+    default: module.AppSchedules<HostedError>,
+  })),
+);
+const AppRuns = lazy(() =>
+  import("@executor-js/ui/dashboard/app-runs").then((module) => ({ default: module.AppRuns })),
+);
+const AppRunsPreview = lazy(() =>
+  import("@executor-js/ui/dashboard/app-runs").then((module) => ({
+    default: module.AppRunsPreview,
+  })),
+);
+const AppCalls = lazy(() =>
+  import("@executor-js/ui/dashboard/app-calls").then((module) => ({ default: module.AppCalls })),
+);
+const AppSource = lazy(() =>
+  import("./app-source.tsx").then((module) => ({ default: module.AppSource })),
+);
+const AppVersions = lazy(() =>
+  import("./app-source.tsx").then((module) => ({ default: module.AppVersions })),
+);
 
 export const appDetailPageReads: OrganizationPageReads = (organization, params) =>
   Option.match(Schema.decodeUnknownOption(AppId)(params.appId), {
@@ -85,6 +163,66 @@ export const appDetailPageReads: OrganizationPageReads = (organization, params) 
 
 const appWideViews: ReadonlySet<AppView> = new Set(["settings", "versions", "source", "history"]);
 
+const noLinks = Atom.make(AsyncResult.success<ReadonlyArray<AppAccountLink>>([]));
+
+const todaysFormat = Atom.make(
+  AsyncResult.success({
+    format: "today" as const,
+    deployedAt: null,
+    needsSetup: null,
+    databaseFull: null,
+  }),
+);
+
+const RecordsFailure = HostedFailure as unknown as ComponentType<FailureProps<unknown>>;
+
+const runControlRefused =
+  "Only the app creator and organization admins can cancel a run or run it again.";
+
+function HostedRunActions({
+  organization,
+  app,
+  run,
+  canManage,
+}: {
+  readonly organization: OrganizationReference;
+  readonly app: AppId;
+  readonly run: RunDetailView;
+  readonly canManage: boolean;
+}) {
+  const cancel = useSettled(useAtomSet(hostedCancelRunAtom, { mode: "promise" }));
+  const rerun = useSettled(useAtomSet(hostedRerunRunAtom, { mode: "promise" }));
+  if (run.actions.length === 0) return null;
+  const params = {
+    params: { organization, app, run: run.run },
+    reactivityKeys: runControlKeys(app),
+  };
+  return (
+    <div className="flex gap-2">
+      {run.actions.includes("cancel") && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabledReason={canManage ? undefined : runControlRefused}
+          onClick={() => void cancel(params)}
+        >
+          Cancel run
+        </Button>
+      )}
+      {run.actions.includes("rerun") && (
+        <Button
+          variant="outline"
+          size="sm"
+          disabledReason={canManage ? undefined : runControlRefused}
+          onClick={() => void rerun(params)}
+        >
+          Run again
+        </Button>
+      )}
+    </div>
+  );
+}
+
 const withSummaries = (
   links: readonly AppAccountLink[],
   summaries: readonly AccountSummary[],
@@ -99,12 +237,141 @@ const withSummaries = (
     },
   }));
 
+function HostedNewFormatAccounts({
+  app,
+  canManage,
+  manageReason,
+}: {
+  readonly app: AppId;
+  readonly canManage: boolean;
+  readonly manageReason: string;
+}) {
+  const { slug: organizationSlug } = useOrganizationRoute();
+  const navigate = useNavigate();
+  const connect = useSettled(useAtomSet(hostedConnectAccountAtom, { mode: "promise" }));
+  const link = useSettled(useAtomSet(hostedLinkAccountAtom, { mode: "promise" }));
+  const unlink = useSettled(useAtomSet(hostedUnlinkAccountAtom, { mode: "promise" }));
+  const check = useSettled(useAtomSet(hostedCheckAccountAtom, { mode: "promise" }));
+  const retryHook = useSettled(useAtomSet(hostedRetryHookAtom, { mode: "promise" }));
+  const keys = appPageKeys(app);
+  return (
+    <AppHostAccounts
+      accounts={hostedAppAccountsAtom(app)}
+      Failure={RecordsFailure}
+      canManage={canManage}
+      manageReason={manageReason}
+      actions={{
+        connect: (name) =>
+          void connect({ params: { app, name }, reactivityKeys: keys }).then((started) =>
+            navigate({
+              to: "/org/$organizationSlug/connections/$connectionId",
+              params: {
+                organizationSlug,
+                connectionId: AccountConnectionId.make(started.connection),
+              },
+            }),
+          ),
+        link: (name, account) =>
+          link({ params: { app, name }, payload: { account }, reactivityKeys: keys }),
+        unlink: (name, userId, account) =>
+          unlink({
+            params: { app, name },
+            query: {
+              ...(userId === undefined ? {} : { userId }),
+              ...(account === undefined ? {} : { account }),
+            },
+            reactivityKeys: keys,
+          }),
+        check: (name, account) =>
+          check({ params: { app, name }, payload: { account }, reactivityKeys: keys }),
+        retryHook: (event) => retryHook({ params: { app, event }, reactivityKeys: keys }),
+      }}
+    />
+  );
+}
+
+function HostedNewFormatSettings({
+  app,
+  canManage,
+  manageReason,
+}: {
+  readonly app: AppId;
+  readonly canManage: boolean;
+  readonly manageReason: string;
+}) {
+  const save = useSettled(useAtomSet(hostedSetSettingAtom, { mode: "promise" }));
+  const check = useSettled(useAtomSet(hostedCheckSettingAtom, { mode: "promise" }));
+  const keys = appPageKeys(app);
+  return (
+    <AppHostSettings
+      settings={hostedAppSettingsAtom(app)}
+      Failure={RecordsFailure}
+      canManage={canManage}
+      manageReason={manageReason}
+      actions={{
+        save: (name, value) =>
+          save({ params: { app, name }, payload: { value }, reactivityKeys: keys }),
+        check: (name) =>
+          check({ params: { app, name }, reactivityKeys: keys }).then((answer) =>
+            answer.ok ? answer.value : { status: "failed", message: "The app could not be asked." },
+          ),
+      }}
+    />
+  );
+}
+
+function HostedAppRuns({
+  organization,
+  app,
+  canManage,
+}: {
+  readonly organization: OrganizationReference;
+  readonly app: AppId;
+  readonly canManage: boolean;
+}) {
+  const { organization: organizationId } = useOrganization();
+  const members = useAtomValue(membersAtom(organizationId));
+  const [caller, setCaller] = useState<string>();
+  const [forUser, setForUser] = useState<string>();
+  const known = AsyncResult.isSuccess(members) ? members.value.members : [];
+  const names = new Map(
+    known.map((member) => [member.userId, member.user.name || member.user.email]),
+  );
+  return (
+    <AppRuns
+      runs={hostedRunsAtom({ organization, app, caller, forUser })}
+      detail={(run) => hostedRunAtom({ organization, app, run })}
+      actions={(run) => (
+        <HostedRunActions organization={organization} app={app} run={run} canManage={canManage} />
+      )}
+      Failure={RecordsFailure}
+      people={{
+        nameOf: (user) => names.get(user),
+        ...(canManage
+          ? {
+              choices: known.map((member) => ({
+                id: member.userId,
+                name: member.user.name || member.user.email,
+              })),
+              selected: caller,
+              choose: setCaller,
+              selectedFor: forUser,
+              chooseFor: setForUser,
+            }
+          : {}),
+      }}
+    />
+  );
+}
+
 export function AppDetailPage({
   appId,
   view,
   tool,
   openApp,
+  appsHost = false,
 }: {
+  readonly appsHost?: boolean;
   readonly appId: AppId;
   readonly view?: AppView | undefined;
   readonly tool?: string | undefined;
@@ -126,12 +393,25 @@ export function AppDetailPage({
     : Option.isSome(inventory.data)
       ? inventory.data.value.apps.find((item) => item.id === appId)
       : undefined;
-  const selectedView = view ?? (tool === undefined ? "overview" : "tools");
-  const appLinks = useQuery(appLinksAtom({ organization, app: appId }));
-  const userLinks = useQuery(userLinksAtom({ organization, app: appId }));
+  const requestedView = view ?? (tool === undefined ? "overview" : "tools");
+  const linksHere = !(Option.isSome(query.data) && isNewFormat(query.data.value));
+  const appLinks = useQuery(linksHere ? appLinksAtom({ organization, app: appId }) : noLinks);
+  const userLinks = useQuery(linksHere ? userLinksAtom({ organization, app: appId }) : noLinks);
   const session = useAtomValue(sessionAtom);
   const userId = AsyncResult.isSuccess(session) ? session.value?.user.id : undefined;
   const authority = useQuery(appAccessAtom({ organization, app: appId }));
+  const newFormat =
+    Option.isSome(query.data) &&
+    (hasDeclaredAccounts(query.data.value) || isNewFormat(query.data.value));
+  const facts = useQuery(
+    appsHost && newFormat ? appHostFactsAtom({ organization, app: appId }) : todaysFormat,
+  );
+  const nextFormat = Option.isSome(facts.data) && facts.data.value.format === "next";
+  const selectedView =
+    nextFormat || (requestedView !== "runs" && requestedView !== "calls")
+      ? requestedView
+      : "overview";
+  const needsSetup = Option.isSome(facts.data) ? facts.data.value.needsSetup : null;
   const access = Option.getOrUndefined(authority.data);
   const canManage = access?.canManage === true,
     canUse = access?.canUse === true;
@@ -183,6 +463,7 @@ export function AppDetailPage({
       key={appId}
       app={app}
       view={selectedView}
+      {...(nextFormat ? { shown: newFormatSections } : {})}
       canInspectSource={canManage}
       sourceDisabledReason={sourceReason}
       back={
@@ -201,7 +482,8 @@ export function AppDetailPage({
         ) : (
           <>
             {canUse && openApp?.(app)}
-            {canManage && (role === "owner" || role === "admin") ? (
+            {app.copiedFrom?.name === "@executor.sh/executor" ? null : canManage &&
+              (role === "owner" || role === "admin") ? (
               <PublishApp app={app} atoms={appManagement(organization)} Failure={HostedFailure} />
             ) : (
               <Button
@@ -222,252 +504,318 @@ export function AppDetailPage({
         )
       }
     >
-      {appWideViews.has(selectedView) || !canUse ? (
-        <QueryResult
-          result={allResults({ access: authority.result, current: query.result })}
-          Failure={HostedFailure}
-          retry={() => {
-            authority.refresh();
-            query.refresh();
-          }}
-          pending={pending}
-        >
-          {({ current }) => {
-            if (selectedView === "settings")
-              return (
-                <AppSettings
-                  app={current}
-                  copyAction={
-                    canManage ? (
-                      <CopyApp
-                        key={current.id}
-                        Failure={HostedFailure}
-                        app={current}
-                        atoms={appManagement(organization)}
-                        onApp={(get, saved) => acknowledgeApp(get, organization, saved)}
-                        onCopied={(copy) =>
-                          navigate({
-                            to: "/org/$organizationSlug/apps/$appId",
-                            params: { organizationSlug, appId: copy.id },
-                            search: { view: "source" },
-                          })
-                        }
-                      />
-                    ) : (
-                      <Button variant="outline" size="sm" disabledReason={manageReason}>
-                        Make a copy
-                      </Button>
-                    )
-                  }
-                  renameAction={
-                    canManage ? (
-                      <AppRename app={current} />
-                    ) : (
-                      <Button variant="outline" size="sm" disabledReason={manageReason}>
-                        Rename
-                      </Button>
-                    )
-                  }
-                  deleteAction={
-                    canManage ? (
-                      <DeleteApp app={current} />
-                    ) : (
-                      <Button variant="destructive" size="sm" disabledReason={manageReason}>
-                        Delete app
-                      </Button>
-                    )
-                  }
-                >
-                  <section className="rounded-lg border p-5">
-                    <AppAccessSettings app={current.id} />
-                  </section>
-                  {canUse && <AppDesktopSettings app={current} />}
-                </AppSettings>
-              );
-            if (
-              selectedView === "source" ||
-              selectedView === "history" ||
-              selectedView === "versions"
-            )
-              return !canManage ? (
-                <p className="p-5 text-sm text-muted-foreground">
-                  The app creator and organization admins can inspect app source.
-                </p>
-              ) : selectedView === "versions" ? (
-                <AppVersions key={current.id} app={current} />
-              ) : (
-                <AppSource key={current.id} app={current} view={selectedView} />
-              );
-            return (
-              <p className="p-5 text-sm text-muted-foreground">
-                This app is not shared with you. You can manage its settings.
-              </p>
-            );
-          }}
-        </QueryResult>
-      ) : (
-        <QueryResult
-          result={allResults({
-            access: authority.result,
-            current: query.result,
-            inventory: inventory.result,
-            appRows: appLinks.result,
-            userRows: userLinks.result,
-          })}
-          Failure={HostedFailure}
-          retry={() => {
-            authority.refresh();
-            query.refresh();
-            inventory.refresh();
-            appLinks.refresh();
-            userLinks.refresh();
-          }}
-          pending={pending}
-        >
-          {({ current, inventory, appRows, userRows }) => {
-            const linked = {
-              app: withSummaries(appRows, inventory.accounts),
-              user: withSummaries(userRows, inventory.accounts),
-            };
-            const requirements = requirementAccounts(current, linked);
-            const ready = missingRequirements(requirements).length === 0;
-            const version = current.activeVersion ?? undefined;
-            const gate = (children: ReactNode) =>
-              ready
-                ? children
-                : missing(
-                    missingRequirements(requirements).some(
-                      (entry) => entry.requirement.scope === "app",
-                    ),
-                  );
-            if (selectedView === "skills")
-              return gate(
-                <AppSkills
-                  canEdit={canManage}
-                  app={current}
-                  bindings={appBrowserBindings(organization, current)}
-                  Failure={HostedFailure}
-                  editing={
-                    canManage
-                      ? {
-                          atoms: appManagement(organization),
-                          onDirty: setSkillDirty,
-                          onApp: (get, saved) => acknowledgeApp(get, organization, saved),
-                        }
-                      : undefined
-                  }
-                />,
-              );
-            if (selectedView === "tools")
-              return gate(<AppTools app={current} requirements={requirements} selected={tool} />);
-            if (selectedView === "workflows")
-              return gate(<AppResources app={current} view="workflows" />);
-            if (selectedView === "webhooks") return <AppResources app={current} view="webhooks" />;
-            if (selectedView === "schedules") {
-              return userId === undefined ? (
-                <AppSchedulesLoading />
-              ) : (
-                <AppSchedules
-                  app={current}
-                  canEdit={canManage}
-                  actor={userId}
-                  bindings={scheduleBindings({ organization, app: current.id }, true, canManage)}
-                  Failure={HostedFailure}
-                />
-              );
-            }
-            const previewEmpty = (
-              <p className="py-5 text-sm text-muted-foreground">
-                Link an account in Accounts to load this preview.
-              </p>
-            );
-            if (selectedView === "overview")
-              return (
-                <AppOverview
-                  app={current}
-                  entries={
-                    <AppOverviewEntries
-                      app={current}
-                      bindings={appBrowserBindings(organization, current)}
-                      workflows={
-                        <AppWorkflowPreview
-                          empty={previewEmpty}
+      {needsSetup !== null && (
+        <AppSetupNotice message={needsSetup.message} settings={needsSetup.settings} />
+      )}
+      <SplitViewBoundary view={selectedView} fallback={<TabLoading>{pending}</TabLoading>}>
+        {appWideViews.has(selectedView) || !canUse ? (
+          <QueryResult
+            result={allResults({ access: authority.result, current: query.result })}
+            Failure={HostedFailure}
+            retry={() => {
+              authority.refresh();
+              query.refresh();
+            }}
+            pending={pending}
+          >
+            {({ current }) => {
+              if (selectedView === "settings")
+                return (
+                  <AppSettings
+                    app={current}
+                    copyAction={
+                      nextFormat ? (
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabledReason="Copying an app built with apps 2 or later is not supported yet."
+                        >
+                          Make a copy
+                        </Button>
+                      ) : canManage ? (
+                        <CopyApp
+                          key={current.id}
                           Failure={HostedFailure}
-                          sources={
-                            ready
-                              ? [
-                                  {
-                                    key: String(version),
-                                    query: appBrowserBindings(organization, current).workflows,
-                                  },
-                                ]
-                              : []
+                          app={current}
+                          atoms={appManagement(organization)}
+                          onApp={(get, saved) => acknowledgeApp(get, organization, saved)}
+                          onCopied={(copy) =>
+                            navigate({
+                              to: "/org/$organizationSlug/apps/$appId",
+                              params: { organizationSlug, appId: copy.id },
+                              search: { view: "source" },
+                            })
                           }
                         />
-                      }
-                      Failure={HostedFailure}
-                    />
-                  }
-                  accounts={<AppOverviewAccounts app={current} requirements={requirements} />}
-                  tools={
-                    <AppOverviewTools
-                      app={current}
-                      Failure={HostedFailure}
-                      empty={previewEmpty}
-                      accountsNeeded={
-                        emptyManyRequirements(requirements).length === requirements.length &&
-                        requirements.length > 0
-                      }
-                      sources={
-                        ready
-                          ? [
-                              {
-                                key: String(version),
-                                query: toolsAtom({ organization, app: current.id, version }),
-                              },
-                            ]
-                          : []
-                      }
-                    />
-                  }
-                  sourceDisabledReason={sourceReason}
-                  source={
-                    canManage ? (
-                      <QueryView
-                        query={appManagement(organization).authoring(current.id)}
-                        Failure={HostedFailure}
-                        pending={<OverviewCardLoading label="Loading source preview" />}
-                      >
-                        {(source) => <AppOverviewSource source={source} />}
-                      </QueryView>
-                    ) : (
-                      <p className="py-5 text-sm text-muted-foreground">Source is restricted.</p>
-                    )
-                  }
-                />
+                      ) : (
+                        <Button variant="outline" size="sm" disabledReason={manageReason}>
+                          Make a copy
+                        </Button>
+                      )
+                    }
+                    renameAction={
+                      canManage ? (
+                        <AppRename app={current} />
+                      ) : (
+                        <Button variant="outline" size="sm" disabledReason={manageReason}>
+                          Rename
+                        </Button>
+                      )
+                    }
+                    deleteAction={
+                      canManage ? (
+                        <DeleteApp app={current} />
+                      ) : (
+                        <Button variant="destructive" size="sm" disabledReason={manageReason}>
+                          Delete app
+                        </Button>
+                      )
+                    }
+                  >
+                    <section className="rounded-lg border p-5">
+                      <AppAccessSettings app={current.id} />
+                    </section>
+                    {nextFormat && (
+                      <HostedNewFormatSettings
+                        app={current.id}
+                        canManage={canManage}
+                        manageReason={manageReason ?? ""}
+                      />
+                    )}
+                    {canUse && <AppDesktopSettings app={current} />}
+                  </AppSettings>
+                );
+              if (
+                selectedView === "source" ||
+                selectedView === "history" ||
+                selectedView === "versions"
+              )
+                return !canManage ? (
+                  <p className="p-5 text-sm text-muted-foreground">
+                    The app creator and organization admins can inspect app source.
+                  </p>
+                ) : selectedView === "versions" ? (
+                  <AppVersions key={current.id} app={current} />
+                ) : (
+                  <AppSource key={current.id} app={current} view={selectedView} />
+                );
+              return (
+                <p className="p-5 text-sm text-muted-foreground">
+                  This app is not shared with you. You can manage its settings.
+                </p>
               );
-            return (
-              <div className="max-w-3xl space-y-4 p-5 max-[740px]:p-4">
-                <AppAccounts
-                  app={current}
-                  appLinks={linked.app}
-                  userLinks={linked.user}
-                  canManage={canManage}
-                  accounts={inventory.accounts}
-                  redirectUri={inventory.accountSetup.redirectUri}
-                />
-              </div>
-            );
-          }}
-        </QueryResult>
-      )}
+            }}
+          </QueryResult>
+        ) : (
+          <QueryResult
+            result={allResults({
+              access: authority.result,
+              current: query.result,
+              inventory: inventory.result,
+              appRows: appLinks.result,
+              userRows: userLinks.result,
+            })}
+            Failure={HostedFailure}
+            retry={() => {
+              authority.refresh();
+              query.refresh();
+              inventory.refresh();
+              appLinks.refresh();
+              userLinks.refresh();
+            }}
+            pending={pending}
+          >
+            {({ current, inventory, appRows, userRows }) => {
+              const linked = {
+                app: withSummaries(appRows, inventory.accounts),
+                user: withSummaries(userRows, inventory.accounts),
+              };
+              const requirements = requirementAccounts(current, linked);
+              const ready = missingRequirements(requirements).length === 0;
+              const version = activeId(current) ?? undefined;
+              const gate = (children: ReactNode) =>
+                ready
+                  ? children
+                  : missing(
+                      missingRequirements(requirements).some(
+                        (entry) => entry.requirement.scope === "app",
+                      ),
+                    );
+              if (selectedView === "skills")
+                return gate(
+                  <AppSkills
+                    canEdit={canManage}
+                    app={current}
+                    bindings={appBrowserBindings(organization, current)}
+                    Failure={HostedFailure}
+                    editing={
+                      canManage
+                        ? {
+                            atoms: appManagement(organization),
+                            onDirty: setSkillDirty,
+                            onApp: (get, saved) => acknowledgeApp(get, organization, saved),
+                          }
+                        : undefined
+                    }
+                  />,
+                );
+              if (selectedView === "tools")
+                return gate(<AppTools app={current} requirements={requirements} selected={tool} />);
+              if (selectedView === "runs")
+                return (
+                  <HostedAppRuns
+                    organization={organization}
+                    app={current.id}
+                    canManage={canManage}
+                  />
+                );
+              if (selectedView === "calls")
+                return (
+                  <AppCalls
+                    calls={hostedCallsAtom({ organization, app: current.id })}
+                    trace={(trace) => hostedTraceAtom({ organization, app: current.id, trace })}
+                    Failure={RecordsFailure}
+                  />
+                );
+              if (selectedView === "workflows")
+                return gate(<AppResources app={current} view="workflows" />);
+              if (selectedView === "webhooks")
+                return <AppResources app={current} view="webhooks" />;
+              if (selectedView === "schedules") {
+                return userId === undefined ? (
+                  <AppSchedulesLoading />
+                ) : (
+                  <AppSchedules
+                    app={current}
+                    canEdit={canManage}
+                    actor={userId}
+                    bindings={scheduleBindings({ organization, app: current.id }, true, canManage)}
+                    Failure={HostedFailure}
+                  />
+                );
+              }
+              const previewEmpty = (
+                <p className="py-5 text-sm text-muted-foreground">
+                  Link an account in Accounts to load this preview.
+                </p>
+              );
+              if (selectedView === "overview")
+                return (
+                  <AppOverview
+                    app={current}
+                    entries={
+                      <AppOverviewEntries
+                        app={current}
+                        bindings={appBrowserBindings(organization, current)}
+                        {...(nextFormat ? { workflowsView: "runs" as const } : {})}
+                        workflows={
+                          nextFormat ? (
+                            <SplitViewBoundary view="runs" fallback={<WorkflowRunsLoading />}>
+                              <AppRunsPreview
+                                runs={hostedRunsAtom({ organization, app: current.id })}
+                                Failure={RecordsFailure}
+                              />
+                            </SplitViewBoundary>
+                          ) : (
+                            <AppWorkflowPreview
+                              empty={previewEmpty}
+                              Failure={HostedFailure}
+                              sources={
+                                ready
+                                  ? [
+                                      {
+                                        key: String(version),
+                                        query: appBrowserBindings(organization, current).workflows,
+                                      },
+                                    ]
+                                  : []
+                              }
+                            />
+                          )
+                        }
+                        Failure={HostedFailure}
+                      />
+                    }
+                    accounts={
+                      nextFormat ? (
+                        <AppHostOverviewAccounts
+                          accounts={hostedAppAccountsAtom(current.id)}
+                          Failure={RecordsFailure}
+                        />
+                      ) : (
+                        <AppOverviewAccounts app={current} requirements={requirements} />
+                      )
+                    }
+                    tools={
+                      <AppOverviewTools
+                        app={current}
+                        Failure={HostedFailure}
+                        empty={previewEmpty}
+                        accountsNeeded={
+                          emptyManyRequirements(requirements).length === requirements.length &&
+                          requirements.length > 0
+                        }
+                        sources={
+                          ready
+                            ? [
+                                {
+                                  key: String(version),
+                                  query: toolsAtom({ organization, app: current.id, version }),
+                                },
+                              ]
+                            : []
+                        }
+                      />
+                    }
+                    sourceDisabledReason={sourceReason}
+                    source={
+                      canManage ? (
+                        <QueryView
+                          query={appManagement(organization).authoring(current.id)}
+                          Failure={HostedFailure}
+                          pending={<OverviewCardLoading label="Loading source preview" />}
+                        >
+                          {(source) => <AppOverviewSource source={source} />}
+                        </QueryView>
+                      ) : (
+                        <p className="py-5 text-sm text-muted-foreground">Source is restricted.</p>
+                      )
+                    }
+                  />
+                );
+              if (nextFormat)
+                return (
+                  <HostedNewFormatAccounts
+                    app={current.id}
+                    canManage={canManage}
+                    manageReason={manageReason ?? ""}
+                  />
+                );
+              return (
+                <div className="max-w-3xl space-y-4 p-5 max-[740px]:p-4">
+                  <AppAccounts
+                    app={current}
+                    appLinks={linked.app}
+                    userLinks={linked.user}
+                    canManage={canManage}
+                    accounts={inventory.accounts}
+                    redirectUri={inventory.accountSetup.redirectUri}
+                  />
+                </div>
+              );
+            }}
+          </QueryResult>
+        )}
+      </SplitViewBoundary>
     </AppDetailLayout>
   );
 }
 
 function DeleteApp({ app }: { readonly app: App }) {
   const { organization, slug: organizationSlug } = useOrganizationRoute();
-  const remove = useAtomSet(removeAppAtom({ organization, app: app.id }), { mode: "promiseExit" });
+  const remove = useSettled(
+    useAtomSet(removeAppAtom({ organization, app: app.id }), { mode: "promiseExit" }),
+  );
   const navigate = useNavigate();
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
@@ -492,6 +840,9 @@ function DeleteApp({ app }: { readonly app: App }) {
         <DialogDescription>
           This permanently removes the app and its saved data. Connected accounts and copies
           installed by others are kept.
+          {isNewFormat(app)
+            ? " It is removed at once; its files and data are cleaned up shortly after."
+            : ""}
         </DialogDescription>
         {error && (
           <p role="alert" className="text-sm text-destructive">
@@ -526,6 +877,8 @@ function DeleteApp({ app }: { readonly app: App }) {
 
 function AppRename({ app }: { readonly app: App }) {
   const { organization } = useOrganizationRoute();
-  const rename = useAtomSet(renameAppAtom({ organization, app: app.id }), { mode: "promiseExit" });
+  const rename = useSettled(
+    useAtomSet(renameAppAtom({ organization, app: app.id }), { mode: "promiseExit" }),
+  );
   return <RenameApp<HostedError> app={app} Failure={HostedFailure} rename={rename} />;
 }

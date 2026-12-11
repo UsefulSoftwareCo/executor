@@ -4,6 +4,7 @@ import { createAuthMiddleware } from "better-auth/api";
 import { Clock, Effect, Exit, Option, Schema } from "effect";
 import { HttpServerRequest, type HttpServerResponse } from "effect/http";
 import type { RefreshRejection } from "@executor-js/hosted-server";
+import { clientFamilyOfName, type NamedClientFamily } from "./client-family.ts";
 
 const KnownError = Schema.Literals([
   "access_denied",
@@ -219,24 +220,13 @@ const registrationOutcome = (response: HttpServerResponse.HttpServerResponse) =>
   return { error, rejection: Option.getOrElse(field, () => "other" as const) };
 };
 
-const clientFamilies = [
-  ["executor-cli", /\bexecutor cli\b/iu],
-  ["claude-code", /\bclaude[ -]?code\b/iu],
-  ["claude-desktop", /\bclaude desktop\b/iu],
-  ["claude-ai", /\bclaude(?:\.?ai)?\b/iu],
-  ["codex", /\bcodex\b/iu],
-  ["chatgpt", /\bchatgpt\b/iu],
-  ["cursor", /\bcursor\b/iu],
-  ["vscode", /\b(?:visual studio code|vs ?code)\b/iu],
-  ["windsurf", /\b(?:windsurf|codeium)\b/iu],
-] as const;
 const clientCallbacks = [
   ["claude-ai", /^https:\/\/(?:claude\.ai|claude\.com)\//iu],
   ["chatgpt", /^https:\/\/(?:chatgpt\.com|chat\.openai\.com)\//iu],
   ["cursor", /^cursor:/iu],
   ["vscode", /^(?:https:\/\/(?:insiders\.)?vscode\.dev\/redirect|vscode(?:-insiders)?:)/iu],
 ] as const;
-type ClientFamily = (typeof clientFamilies)[number][0] | "other" | "unknown";
+type ClientFamily = NamedClientFamily | "unknown";
 const RegisteredClient = Schema.Struct({
   name: Schema.optionalKey(Schema.NullOr(Schema.String)),
   softwareId: Schema.optionalKey(Schema.NullOr(Schema.String)),
@@ -248,8 +238,8 @@ const clientFamily = (row: unknown): ClientFamily => {
   const { name, softwareId, redirectUris } = client.value;
   for (const text of [name, softwareId]) {
     if (!text) continue;
-    const found = clientFamilies.find(([, pattern]) => pattern.test(text));
-    if (found !== undefined) return found[0];
+    const found = clientFamilyOfName(text);
+    if (found !== "other") return found;
   }
   const callback = clientCallbacks.find(([, pattern]) =>
     (redirectUris ?? []).some((uri) => pattern.test(uri)),

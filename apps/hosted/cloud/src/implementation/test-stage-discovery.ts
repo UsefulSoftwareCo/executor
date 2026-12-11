@@ -21,9 +21,7 @@ const Page = Schema.Struct({
 export const discoverTestStages = Effect.gen(function* () {
   const account = yield* Config.NonEmptyString("CLOUDFLARE_ACCOUNT_ID");
   const token = yield* Config.Redacted("CLOUDFLARE_API_TOKEN");
-  const api = yield* Config.String("TEST_STAGE_CLOUDFLARE_API").pipe(
-    Config.withDefault("https://api.cloudflare.com"),
-  );
+  const api = "https://api.cloudflare.com";
   const http = (yield* HttpClient.HttpClient).pipe(HttpClient.filterStatusOk);
   const stages = new Map<string, number>();
   let page = 1;

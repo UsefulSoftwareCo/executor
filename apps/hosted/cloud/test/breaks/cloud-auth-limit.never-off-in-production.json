@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the switch applies to every test stage, a deployed preview stage can run with the sign-in limit off."
+}

@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/scoreboard.ts b/ci/src/contracts/scoreboard.ts
+index 79b1a66b0d..76ec9bcaf7 100644
+--- a/ci/src/contracts/scoreboard.ts
++++ b/ci/src/contracts/scoreboard.ts
+@@ -163,7 +163,7 @@ export const percentile = (values: ReadonlyArray<number>, fraction: number) => {
+   const position = (sorted.length - 1) * fraction;
+   const below = Math.floor(position);
+   const above = Math.ceil(position);
+-  return sorted[below]! + (sorted[above]! - sorted[below]!) * (position - below);
++  return sorted[above]!;
+ };
+ 
+ const durationRequirementOf = (id: DurationRequirementId) =>

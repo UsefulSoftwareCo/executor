@@ -12,6 +12,8 @@ import {
   ToolsIcon,
   PackageIcon,
   Settings05Icon,
+  Activity01Icon,
+  ActivityIcon,
 } from "@hugeicons/core-free-icons";
 import { DisabledTooltip } from "../components/disabled-tooltip.tsx";
 import { Skeleton } from "../components/skeleton.tsx";
@@ -33,8 +35,20 @@ const sections = [
   { view: "source", label: "Source" },
   { view: "versions", label: "Versions" },
   { view: "settings", label: "Settings" },
-] as const;
-const sectionIcon = (view: (typeof sections)[number]["view"]) => {
+] as const satisfies readonly { readonly view: AppView; readonly label: string }[];
+type Section = { readonly view: AppView; readonly label: string };
+export const newFormatSections: readonly Section[] = [
+  { view: "overview", label: "Overview" },
+  { view: "accounts", label: "Accounts" },
+  { view: "tools", label: "Tools" },
+  { view: "skills", label: "Skills" },
+  { view: "runs", label: "Runs" },
+  { view: "calls", label: "Calls" },
+  { view: "source", label: "Source" },
+  { view: "versions", label: "Versions" },
+  { view: "settings", label: "Settings" },
+];
+const sectionIcon = (view: AppView) => {
   switch (view) {
     case "overview":
       return GridViewIcon;
@@ -56,6 +70,12 @@ const sectionIcon = (view: (typeof sections)[number]["view"]) => {
       return PackageIcon;
     case "settings":
       return Settings05Icon;
+    case "runs":
+      return ActivityIcon;
+    case "calls":
+      return Activity01Icon;
+    case "history":
+      return SourceCodeIcon;
   }
 };
 const contentClasses = {
@@ -71,6 +91,8 @@ const contentClasses = {
   source: "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
   history: "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
   versions: "flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden",
+  runs: "min-h-0 min-w-0 flex-1 overflow-auto",
+  calls: "min-h-0 min-w-0 flex-1 overflow-auto",
 } as const;
 
 export function AppDetailLayout({
@@ -81,7 +103,9 @@ export function AppDetailLayout({
   back,
   actions,
   children,
+  shown = sections,
 }: {
+  readonly shown?: readonly Section[];
   readonly app: App | undefined;
   readonly view: AppView;
   readonly canInspectSource: boolean;
@@ -141,7 +165,7 @@ export function AppDetailLayout({
           aria-label="App navigation"
           className="-mb-px flex gap-1 overflow-x-auto px-7 max-[740px]:px-4"
         >
-          {sections.map((section) => {
+          {shown.map((section) => {
             const classes = cn(
               "relative flex min-h-11 shrink-0 items-center gap-2 rounded-t-lg border border-transparent px-4 text-[13px] text-muted-foreground transition-colors hover:bg-muted/30 hover:text-foreground focus-visible:outline-ring focus-visible:-outline-offset-4 max-[740px]:px-3",
               (view === section.view || (view === "history" && section.view === "source")) &&

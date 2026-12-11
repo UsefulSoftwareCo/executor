@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If pins are ignored, every pinned file such as the public root certificate refuses every commit, and bun run remote cannot run at all."
+}

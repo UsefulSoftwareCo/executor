@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "whoami prints the MCP address as the host."
+}

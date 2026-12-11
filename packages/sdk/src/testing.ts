@@ -92,4 +92,5 @@ export const memoryRegistry = (): Registry => ({
   snapshot: () => Effect.fail(new RegistryError({ reason: "not-found" })),
   file: () => Effect.fail(new RegistryError({ reason: "not-found" })),
   files: () => Effect.fail(new RegistryError({ reason: "not-found" })),
+  icon: () => Effect.fail(new RegistryError({ reason: "not-found" })),
 });

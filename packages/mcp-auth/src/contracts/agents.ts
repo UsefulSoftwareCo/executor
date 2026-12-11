@@ -1,7 +1,7 @@
 import { ApiError } from "@executor-js/utils/api-error";
 import { Schema } from "effect";
 import { ConnectionName } from "./connection.ts";
-import { ApprovalMode, ConnectionId, GrantId } from "./grant.ts";
+import { ApprovalMode, ConnectionId, GrantId, ToolMode } from "./grant.ts";
 
 export const ConnectedAgentAccess = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("all") }),
@@ -24,6 +24,7 @@ export const ConnectedAgent = Schema.Struct({
   lastActiveAt: Schema.NullOr(Schema.String),
   access: ConnectedAgentAccess,
   mode: Schema.optionalKey(ApprovalMode),
+  toolMode: Schema.optionalKey(ToolMode),
 });
 export type ConnectedAgent = typeof ConnectedAgent.Type;
 

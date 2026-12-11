@@ -8,6 +8,7 @@ import {
   Effect,
   ErrorReporter,
   Exit,
+  Fiber,
   Match,
   Option,
   Redacted,
@@ -15,6 +16,15 @@ import {
   Schema,
 } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
+import { appCacheNamespace } from "../contracts/host-api.ts";
+import {
+  CacheHintBook,
+  CachePrefetchCalls,
+  CachePrefetcher,
+  InFlightCachePrefetch,
+  cacheHintKey,
+  type CachePrefetchCall,
+} from "../contracts/cache-prefetch.ts";
 import { recordedCause } from "@executor-js/telemetry/recorded-failure";
 import {
   type WorkflowHostControls,
@@ -96,6 +106,7 @@ import {
   type ToolSummary,
   InvocationPrefetch,
   InvocationSelection,
+  RecordApprovalKind,
   ToolCallKindObserved,
   type PrefetchedInvocation,
   type PrefetchHost,
@@ -914,6 +925,7 @@ export const makeTools = (
             refreshStale: false,
             followChanges: false,
             resolved: context,
+            authorized: true,
           })
           .pipe(
             Effect.map((listing) => listing.items.find((tool) => tool.name === name)),
@@ -1439,12 +1451,28 @@ export const makeTools = (
         const parsed = yield* Schema.decodeUnknownEffect(ToolInputs.call)(input).pipe(
           Effect.mapError(() => new RequestInvalid()),
         );
-        const args = yield* Schema.encodeEffect(Schema.fromJsonString(Json))(
-          parsed.input === undefined ? {} : parsed.input,
-        ).pipe(
-          Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(Json))),
-          Effect.mapError(() => new RequestInvalid()),
-        );
+        const args = yield* Effect.try({
+          try: () => {
+            const raw = JSON.stringify(parsed.input === undefined ? {} : parsed.input);
+            if (raw === undefined) throw new Error("non-json");
+            return JSON.parse(raw) as Json;
+          },
+          catch: () => new RequestInvalid(),
+        });
+        const hintKey = cacheHintKey(parsed.app, parsed.accounts, parsed.tool);
+        const hintBook = yield* CacheHintBook;
+        const prefetcher = yield* CachePrefetcher;
+        const existingPrefetch = yield* InFlightCachePrefetch;
+        const remembered = existingPrefetch === undefined ? hintBook?.recall(hintKey) : undefined;
+        const prefetching =
+          existingPrefetch ??
+          (prefetcher === undefined || remembered === undefined
+            ? undefined
+            : yield* Effect.forkChild(
+                prefetcher
+                  .prefetch(parsed.app, remembered.namespace, remembered)
+                  .pipe(Effect.withSpan("sdk.cache.prefetch")),
+              ));
         const { ahead, state } = yield* Effect.gen(function* () {
           const ahead = yield* readAhead(parsed);
           const state = yield* snapshot(db, parsed, ahead?.reads);
@@ -1469,28 +1497,78 @@ export const makeTools = (
         const appCode = appEntries(() => {
           enteredApp = true;
         });
-        const named = parsed.kind;
+        let named = parsed.kind;
         const read = yield* readOf(state, parsed.tool, named);
         const declaredRead = yield* declaredReadOf(state, parsed.tool, named);
+        const database = ownsDatabase(state.version.requirements);
         return yield* Effect.gen(function* () {
-          const kind = yield* kindOf(state, context, parsed.tool, named);
-          if (kind !== undefined) (yield* ToolCallKindObserved)?.(kind);
+          const observeKind = yield* ToolCallKindObserved;
+          const kind = database ? yield* kindOf(state, context, parsed.tool, named) : named;
+          if (kind !== undefined) {
+            observeKind?.(kind);
+          }
+          const kindFiber =
+            !database && named === undefined && observeKind !== undefined
+              ? yield* Effect.forkChild(
+                  kindOf(state, context, parsed.tool, undefined).pipe(
+                    Effect.tap((foundKind) =>
+                      foundKind === undefined
+                        ? Effect.void
+                        : Effect.sync(() => observeKind(foundKind)),
+                    ),
+                    Effect.ignore,
+                  ),
+                )
+              : undefined;
           let toolError = false;
+          const hostApi = listings.hostApi(state.version);
+          const namespace = appCacheNamespace(state.version.build, hostApi);
+          const prefetchedEntry =
+            prefetching === undefined
+              ? undefined
+              : yield* Fiber.await(prefetching).pipe(
+                  Effect.timeoutOption("25 millis"),
+                  Effect.map((waited) =>
+                    Option.isSome(waited) && Exit.isSuccess(waited.value)
+                      ? waited.value.value
+                      : undefined,
+                  ),
+                );
+          let prefetchUnused = prefetchedEntry !== undefined;
+          const prefetchCall = (): CachePrefetchCall | undefined => {
+            if (hintBook === undefined) return undefined;
+            const prefetched = prefetchUnused ? prefetchedEntry : undefined;
+            prefetchUnused = false;
+            const usable =
+              prefetched !== undefined &&
+              prefetched.app === state.app.id &&
+              prefetched.namespace === namespace
+                ? prefetched
+                : undefined;
+            return {
+              ...(usable === undefined ? {} : { prefetch: usable }),
+              onCacheAcquireHint: (hint) => hintBook.remember(hintKey, { ...hint, namespace }),
+            };
+          };
           const execute = (context: InvocationContext) =>
             Effect.suspend(() => {
               toolError = false;
-              return runtime.call({
-                app: state.app.id,
-                ...(workflows === undefined ? {} : { workflowControls: workflows(state) }),
-                build: state.version.build,
-                hostApi: listings.hostApi(state.version),
-                database: ownsDatabase(state.version.requirements),
-                ...context,
-                tool: parsed.tool,
-                ...(kind === undefined ? {} : { kind }),
-                input: args,
-                ...(options?.elicitation === undefined ? {} : { elicitation: options.elicitation }),
-              });
+              return runtime
+                .call({
+                  app: state.app.id,
+                  ...(workflows === undefined ? {} : { workflowControls: workflows(state) }),
+                  build: state.version.build,
+                  hostApi,
+                  database,
+                  ...context,
+                  tool: parsed.tool,
+                  ...(kind === undefined ? {} : { kind }),
+                  input: args,
+                  ...(options?.elicitation === undefined
+                    ? {}
+                    : { elicitation: options.elicitation }),
+                })
+                .pipe(Effect.provideService(CachePrefetchCalls, prefetchCall()));
             }).pipe(
               Effect.provideService(ToolResultObservation, {
                 failed: () => {
@@ -1499,13 +1577,27 @@ export const makeTools = (
               }),
               Effect.result,
             );
-          const { result, renewal } = yield* executeRenewing(state, context, read, execute);
+          const { result, renewal } = yield* executeRenewing(state, context, read, execute).pipe(
+            Effect.ensuring(
+              kindFiber === undefined
+                ? Effect.void
+                : Fiber.await(kindFiber).pipe(Effect.timeoutOption("50 millis"), Effect.asVoid),
+            ),
+          );
           if (
             Result.isSuccess(result) ||
             (result.failure._tag !== "HostToolNotFound" &&
               result.failure._tag !== "HostOperationNotFound")
           )
             yield* Effect.annotateCurrentSpan("executor.tool.name", parsed.tool);
+          if (
+            Result.isFailure(result) &&
+            Schema.is(HostToolApprovalRequired)(result.failure) &&
+            named === undefined &&
+            (yield* RecordApprovalKind)
+          ) {
+            named = kind ?? (yield* kindOf(state, context, parsed.tool, undefined));
+          }
           if (Result.isSuccess(result)) {
             if (toolError)
               yield* Effect.annotateCurrentSpan({

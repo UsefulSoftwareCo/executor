@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With executor/no-product-branch-flag off, shared packages and views can reintroduce isCloud branching flags."
+}

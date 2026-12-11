@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a sign-in records the connection's own tool mode, the grant stops following the connection and keeps the old mode after the connection's owner changes it."
+}

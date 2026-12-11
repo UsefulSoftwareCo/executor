@@ -1,3 +1,4 @@
+import { settles } from "@executor-js/ui/hooks/settle";
 import {
   dashboardHttpClient,
   hydrated,
@@ -10,7 +11,7 @@ export const mcpInstallationAtom = DashboardClient.query(
   "dashboard",
   "mcpInstallation",
   hydrated({}),
-);
+).pipe(settles);
 
 import { Effect, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
@@ -55,10 +56,12 @@ const json = <A>(request: HttpClientRequest.HttpClientRequest, schema: Schema.De
   );
 const LocalMcpClient = Schema.Struct({ client_name: Schema.optionalKey(Schema.String) });
 export const localMcpClientAtom = Atom.family((id: string) =>
-  BrowserAtoms.atom(
-    json(
-      HttpClientRequest.get(`/api/auth/oauth2/public-client?client_id=${encodeURIComponent(id)}`),
-      LocalMcpClient,
+  settles(
+    BrowserAtoms.atom(
+      json(
+        HttpClientRequest.get(`/api/auth/oauth2/public-client?client_id=${encodeURIComponent(id)}`),
+        LocalMcpClient,
+      ),
     ),
   ).pipe(
     hydratedResult({

@@ -1,0 +1,11 @@
+diff --git a/packages/app-management/src/implementation/apps-host-contract-rebuild.ts b/packages/app-management/src/implementation/apps-host-contract-rebuild.ts
+--- a/packages/app-management/src/implementation/apps-host-contract-rebuild.ts
++++ b/packages/app-management/src/implementation/apps-host-contract-rebuild.ts
+@@ -72,7 +72,6 @@
+     const { plane, scope } = settings;
+     const active = yield* plane.active(listed.app);
+     if (active === undefined) return "undeployed" as const;
+-    if (onTarget(active)) return "current" as const;
+     if (mode === "apply") {
+       if (!(scope.all || scope.owners.has(active.owner) || scope.apps.has(active.app)))
+         return "out-of-scope" as const;

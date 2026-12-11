@@ -1,0 +1,42 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/executor/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/executor/apps
+    - link "Connections":
+      - /url: /org/executor/connect
+    - link "Accounts":
+      - /url: /org/executor/accounts
+    - link "Approvals":
+      - /url: /org/executor/approvals
+    - link "Groups":
+      - /url: /org/executor/groups
+    - link "Activity":
+      - /url: /org/executor/activity
+    - link "Settings":
+      - /url: /org/executor/organization
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - 'button "Organization: Lab"': Lab
+  - 'button "Account: Lab Administrator"': Lab Administrator
+- main:
+  - heading "Connections" [level=1]
+  - paragraph: Each connection gives an agent its own MCP URL that reaches only the apps you pick.
+  - link "New connection":
+    - /url: /org/executor/connect/new
+  - list "Connections":
+    - listitem "Full access":
+      - text: Full access Default
+      - list:
+        - listitem: Notebook
+      - button "Connect"
+  - region "Connected agents":
+    - heading "Connected agents" [level=2]
+    - paragraph: No agent is connected. Agents that sign in with the MCP URL appear here.

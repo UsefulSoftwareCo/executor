@@ -1,0 +1,4 @@
+{
+  "fails": "not-deployed",
+  "why": "When the deploy after a save fails, the editor no longer offers Retry deploy."
+}

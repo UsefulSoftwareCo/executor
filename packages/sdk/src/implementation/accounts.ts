@@ -1,6 +1,6 @@
 import { AccountWorkflowsActive } from "../contracts/account.ts";
 import { AccountWebhookDependent, AccountWebhooksActive } from "../contracts/account.ts";
-import { Clock, Effect, Redacted, Schema } from "effect";
+import { Clock, Data, Effect, Redacted, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import {
   Account,
@@ -29,6 +29,10 @@ const fingerprint = (bytes: Uint8Array) =>
     ).join(""),
   );
 
+class GuardsAsked extends Data.TaggedError("GuardsAsked") {}
+
+class NewFormatLinked extends Data.TaggedError("NewFormatLinked") {}
+
 export const storedAccount = (db: Query, account: AccountId, owner?: OwnerId) =>
   Effect.gen(function* () {
     const row = yield* query(() =>
@@ -39,6 +43,21 @@ export const storedAccount = (db: Query, account: AccountId, owner?: OwnerId) =>
     );
     if (row === null) return yield* Effect.fail(new AccountNotFound({ account }));
     return yield* Schema.decodeUnknownEffect(StoredAccount)(row).pipe(
+      Effect.mapError(() => new StorageError()),
+    );
+  });
+
+export const storedAccountMetadata = (db: Query, account: AccountId, owner?: OwnerId) =>
+  Effect.gen(function* () {
+    const row = yield* query(() =>
+      db.findFirst("accounts", {
+        select: ["id", "provider", "method", "label", "description", "owner", "createdAt"],
+        where: (b) =>
+          b.and(b("id", "=", account), owner === undefined ? true : b("owner", "=", owner)),
+      }),
+    );
+    if (row === null) return yield* Effect.fail(new AccountNotFound({ account }));
+    return yield* Schema.decodeUnknownEffect(Account)(row).pipe(
       Effect.mapError(() => new StorageError()),
     );
   });
@@ -99,6 +118,11 @@ export const defaultLabel = (tx: Query, owner: OwnerId, provider: ProviderId) =>
 
 export const ownedAccount = (db: Query, input: Parameters<Executor["accounts"]["get"]>[0]) =>
   storedAccount(db, input.account, input.owner);
+
+export const ownedAccountMetadata = (
+  db: Query,
+  input: Parameters<Executor["accounts"]["get"]>[0],
+) => storedAccountMetadata(db, input.account, input.owner);
 
 export const lockedAccount = (tx: Query, input: Parameters<Executor["accounts"]["get"]>[0]) =>
   Effect.gen(function* () {
@@ -164,15 +188,10 @@ export const makeAccounts = (
       );
     }).pipe(Effect.withSpan("sdk.accounts.add")),
   get: (input: Parameters<Executor["accounts"]["get"]>[0]) =>
-    Effect.gen(function* () {
-      const row = yield* ownedAccount(db, input);
-      return yield* Schema.decodeUnknownEffect(Account)(row).pipe(
-        Effect.mapError(() => new StorageError()),
-      );
-    }).pipe(Effect.withSpan("sdk.accounts.get")),
+    ownedAccountMetadata(db, input).pipe(Effect.withSpan("sdk.accounts.get")),
   provider: (input: Parameters<Executor["accounts"]["provider"]>[0]) =>
     Effect.gen(function* () {
-      const account = yield* ownedAccount(db, input);
+      const account = yield* ownedAccountMetadata(db, input);
       const row = yield* query(() =>
         db.findFirst("providers", { where: (b) => b("id", "=", account.provider) }),
       );
@@ -229,69 +248,121 @@ export const makeAccounts = (
     ).pipe(Effect.withSpan("sdk.accounts.replaceCredentials")),
   remove: (input: Parameters<Executor["accounts"]["remove"]>[0]) =>
     Effect.gen(function* () {
-      const removed = yield* transaction(db, (tx) =>
-        Effect.gen(function* () {
-          const row = yield* query(() =>
-            tx.findFirst("accounts", {
-              where: (b) =>
-                b.and(
-                  b("id", "=", input.account),
-                  input.owner === undefined ? true : b("owner", "=", input.owner),
-                ),
-            }),
+      const unlinking = lifecycle?.newFormatAccounts?.accountRemoving;
+      const linked = lifecycle?.newFormatAccounts?.accountLinked;
+      const unlinkFirst = Effect.gen(function* () {
+        if (unlinking === undefined) return;
+        const owned = yield* storedAccount(db, input.account, input.owner).pipe(
+          Effect.catchTag("AccountNotFound", () => Effect.succeed(undefined)),
+        );
+        if (owned !== undefined) {
+          const dependents = yield* webhookDependents(db, owned.id);
+          if (dependents.length > 0)
+            return yield* new AccountWebhooksActive({
+              account: owned.id,
+              dependents: { visible: dependents, hidden: 0 },
+            });
+          const workflow = yield* query(() =>
+            db.findFirst("workflowAccounts", { where: (b) => b("account", "=", owned.id) }),
           );
-          if (row !== null) {
-            yield* query(() =>
-              tx.updateMany("accounts", {
-                where: (b) => b("id", "=", row.id),
-                set: { createdAt: row.createdAt },
+          if (workflow !== null) return yield* new AccountWorkflowsActive({ account: owned.id });
+          if (lifecycle) {
+            const account = yield* Schema.decodeUnknownEffect(Account)(owned).pipe(
+              Effect.mapError(() => new StorageError()),
+            );
+            yield* transaction(db, () =>
+              Effect.andThen(lifecycle.accountRemoving(account), Effect.fail(new GuardsAsked())),
+            ).pipe(Effect.catchTag("GuardsAsked", () => Effect.void));
+          }
+          yield* unlinking(owned.id).pipe(
+            Effect.catchTag("StorageError", () =>
+              Effect.logWarning("New-format apps could not unlink an account before its removal"),
+            ),
+          );
+        }
+      });
+      const askLinked = unlinking !== undefined && linked !== undefined;
+      if (unlinking !== undefined && !askLinked) yield* unlinkFirst;
+      const removal = (checkLinked: boolean) =>
+        transaction(db, (tx) =>
+          Effect.gen(function* () {
+            const row = yield* query(() =>
+              tx.findFirst("accounts", {
+                where: (b) =>
+                  b.and(
+                    b("id", "=", input.account),
+                    input.owner === undefined ? true : b("owner", "=", input.owner),
+                  ),
               }),
             );
-            const dependents = yield* webhookDependents(tx, row.id);
-            if (dependents.length > 0)
-              return yield* new AccountWebhooksActive({
-                account: row.id,
-                dependents: { visible: dependents, hidden: 0 },
-              });
-            const workflow = yield* query(() =>
-              tx.findFirst("workflowAccounts", { where: (b) => b("account", "=", row.id) }),
-            );
-            if (workflow !== null) return yield* new AccountWorkflowsActive({ account: row.id });
-            if (lifecycle) {
-              const account = yield* Schema.decodeUnknownEffect(Account)(row).pipe(
-                Effect.mapError(() => new StorageError()),
+            if (row !== null) {
+              yield* query(() =>
+                tx.updateMany("accounts", {
+                  where: (b) => b("id", "=", row.id),
+                  set: { createdAt: row.createdAt },
+                }),
               );
-              yield* lifecycle.accountRemoving(account);
-            }
-            yield* query(() =>
-              tx.deleteMany("webhookSources", { where: (b) => b("account", "=", input.account) }),
-            );
-            yield* query(() =>
-              tx.deleteMany("webhookAccounts", { where: (b) => b("account", "=", input.account) }),
-            );
-            const grant = yield* query(() =>
-              tx.findFirst("oauthGrants", { where: (b) => b("id", "=", input.account) }),
-            );
-            yield* query(() =>
-              tx.deleteMany("oauthGrants", { where: (b) => b("id", "=", input.account) }),
-            );
-            yield* query(() =>
-              tx.deleteMany("accountChecks", { where: (b) => b("account", "=", input.account) }),
-            );
-            yield* query(() =>
-              tx.deleteMany("accounts", { where: (b) => b("id", "=", input.account) }),
-            );
-            return grant === null
-              ? undefined
-              : {
+              if (checkLinked && linked !== undefined && (yield* linked(row.id)))
+                return yield* new NewFormatLinked();
+              const dependents = yield* webhookDependents(tx, row.id);
+              if (dependents.length > 0)
+                return yield* new AccountWebhooksActive({
                   account: row.id,
-                  owner: row.owner,
-                  provider: row.provider,
-                  encrypted: grant.encrypted,
-                };
-          }
-          return undefined;
-        }),
+                  dependents: { visible: dependents, hidden: 0 },
+                });
+              const workflow = yield* query(() =>
+                tx.findFirst("workflowAccounts", { where: (b) => b("account", "=", row.id) }),
+              );
+              if (workflow !== null) return yield* new AccountWorkflowsActive({ account: row.id });
+              if (lifecycle) {
+                const account = yield* Schema.decodeUnknownEffect(Account)(row).pipe(
+                  Effect.mapError(() => new StorageError()),
+                );
+                yield* lifecycle.accountRemoving(account);
+              }
+              yield* query(() =>
+                tx.deleteMany("webhookSources", { where: (b) => b("account", "=", input.account) }),
+              );
+              yield* query(() =>
+                tx.deleteMany("webhookAccounts", {
+                  where: (b) => b("account", "=", input.account),
+                }),
+              );
+              const grant = yield* query(() =>
+                tx.findFirst("oauthGrants", { where: (b) => b("id", "=", input.account) }),
+              );
+              yield* query(() =>
+                tx.deleteMany("oauthGrants", { where: (b) => b("id", "=", input.account) }),
+              );
+              yield* query(() =>
+                tx.deleteMany("accountChecks", { where: (b) => b("account", "=", input.account) }),
+              );
+              yield* query(() =>
+                tx.deleteMany("accounts", { where: (b) => b("id", "=", input.account) }),
+              );
+              return grant === null
+                ? undefined
+                : {
+                    account: row.id,
+                    owner: row.owner,
+                    provider: row.provider,
+                    encrypted: grant.encrypted,
+                  };
+            }
+            return undefined;
+          }),
+        );
+      const removed = yield* removal(askLinked).pipe(
+        Effect.catchTag("NewFormatLinked", () =>
+          Effect.andThen(
+            unlinkFirst,
+            removal(false).pipe(
+              Effect.catchTag("NewFormatLinked", () =>
+                Effect.die(new Error("A removal that skips the link check cannot find links")),
+              ),
+            ),
+          ),
+        ),
       );
       if (removed !== undefined && revokeRemoved !== undefined) yield* revokeRemoved(removed);
       return { account: input.account };

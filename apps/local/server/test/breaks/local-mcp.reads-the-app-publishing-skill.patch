@@ -1,0 +1,11 @@
+diff --git a/packages/app-templates/executor/skills/app-publishing/SKILL.md b/packages/app-templates/executor/skills/app-publishing/SKILL.md
+index 5515d8e339..60ff7dfbba 100644
+--- a/packages/app-templates/executor/skills/app-publishing/SKILL.md
++++ b/packages/app-templates/executor/skills/app-publishing/SKILL.md
+@@ -1,5 +1,5 @@
+ ---
+-name: app-publishing
++name: listing-publishing
+ description: Get an app ready for Explore and publish it. Package name, description, title and version, icon, README, screenshots, an interactive preview, a privacy check, and deploy, verify and publish, for Apps v1 and Apps v2.
+ ---
+ 

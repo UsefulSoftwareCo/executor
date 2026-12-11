@@ -1,8 +1,14 @@
 import { Config, Effect, FileSystem, Option, Path, Redacted, Schema } from "effect";
 import { Flag } from "effect/cli";
 import { hostedExecutorOrigin } from "@executor-js/sdk/core";
-import { LoginFailed, ToolsSignInRequired } from "../client-error.ts";
-import { RegistryOrigin, mcpResource, rememberedHost, toolsSession } from "./node-auth.ts";
+import { HostRequestFailed, LoginFailed, ToolsSignInRequired } from "../client-error.ts";
+import {
+  RegistryOrigin,
+  forgetSession,
+  mcpResource,
+  rememberedHost,
+  toolsSession,
+} from "./node-auth.ts";
 
 export interface LocalServer {
   readonly url: string;
@@ -28,7 +34,24 @@ export interface ToolsTarget<E = never> {
   readonly url: string;
   readonly token: Effect.Effect<Redacted.Redacted<string>, E>;
   readonly local: boolean;
+  readonly refresh?: Effect.Effect<void>;
 }
+
+const localServers = new Map<string, LocalServer>();
+const localServerKey = "local";
+
+const cachedLocalServer = <E, R>(localServer: Effect.Effect<LocalServer, E, R>) => {
+  const cached = localServers.get(localServerKey);
+  return cached === undefined
+    ? localServer.pipe(
+        Effect.tap((server) =>
+          Effect.sync(() => {
+            localServers.set(localServerKey, server);
+          }),
+        ),
+      )
+    : Effect.succeed(cached);
+};
 
 export const toolsTarget = <E, R>(
   flag: Option.Option<string>,
@@ -36,22 +59,29 @@ export const toolsTarget = <E, R>(
   options: { readonly fresh: boolean },
 ) =>
   Effect.gen(function* () {
-    const target = (resolved: ToolsTarget<E | ToolsSignInRequired>) => resolved;
+    const target = (resolved: ToolsTarget<E | ToolsSignInRequired | HostRequestFailed>) => resolved;
     const host = yield* namedHost(flag);
     if (Option.isNone(host)) {
       if (localServer === undefined) return yield* new ToolsSignInRequired({});
-      const local = yield* localServer;
+      const local = yield* cachedLocalServer(localServer);
       const services = yield* Effect.context<R>();
       return target({
         host: local.url,
         url: `${local.url}/mcp`,
         token: options.fresh
-          ? localServer.pipe(
+          ? cachedLocalServer(localServer).pipe(
               Effect.map(({ token }) => token),
               Effect.provideContext(services),
             )
           : Effect.succeed(local.token),
         local: true,
+        ...(options.fresh
+          ? {
+              refresh: Effect.sync(() => {
+                localServers.delete(localServerKey);
+              }),
+            }
+          : {}),
       });
     }
     const origin = host.value;
@@ -74,7 +104,8 @@ export const toolsTarget = <E, R>(
         token: Effect.succeed(key.value),
         local: false,
       });
-    const signedIn = () => new ToolsSignInRequired({ host: origin });
+    const signedIn = (error: Effect.Error<ReturnType<typeof toolsSession>>) =>
+      Schema.is(HostRequestFailed)(error) ? error : new ToolsSignInRequired({ host: origin });
     const session = yield* toolsSession(origin).pipe(Effect.mapError(signedIn));
     const services = yield* Effect.context<FileSystem.FileSystem | Path.Path>();
     return target({
@@ -86,5 +117,6 @@ export const toolsTarget = <E, R>(
         Effect.provideContext(services),
       ),
       local: false,
+      refresh: forgetSession(origin),
     });
   });

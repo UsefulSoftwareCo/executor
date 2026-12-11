@@ -1,0 +1,45 @@
+$ executor service start
+stdout:
+  http://<loopback>
+stderr:
+  Starting background Executor...
+  EXECUTOR_KEY_STORAGE=file; keys saved to <journey>/instance/data/keys.json
+exit 0
+
+$ executor service set port <port>
+(<port> stands for a free port the journey chose)
+exit 0
+
+$ executor service status
+stdout:
+  stopped
+exit 0
+
+$ executor service get port
+(<port> stands for a free port the journey chose)
+stdout:
+  <port>
+exit 0
+
+$ executor service start
+(<port> stands for a free port the journey chose)
+stdout:
+  http://<loopback>
+stderr:
+  Starting background Executor...
+exit 0
+
+$ executor service unset port
+(<port> stands for a free port the journey chose)
+exit 0
+
+$ executor service status
+stdout:
+  stopped
+exit 0
+
+$ executor service get
+stdout:
+  {}
+exit 0
+

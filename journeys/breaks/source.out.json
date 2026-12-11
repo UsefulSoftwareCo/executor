@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "executor apps source --out writes binary files as text, corrupting them."
+}

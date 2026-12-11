@@ -1,0 +1,4 @@
+{
+  "fails": "rejected",
+  "why": "Rejected credentials are reported as an unreachable service."
+}

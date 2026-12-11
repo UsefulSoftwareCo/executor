@@ -1,0 +1,13 @@
+diff --git a/packages/app-atproto/src/implementation/explore-catalog.ts b/packages/app-atproto/src/implementation/explore-catalog.ts
+index 967023008a..a3c51c0e5e 100644
+--- a/packages/app-atproto/src/implementation/explore-catalog.ts
++++ b/packages/app-atproto/src/implementation/explore-catalog.ts
+@@ -223,7 +223,7 @@ export const makeExploreCatalog = (options: {
+         Effect.mapError(() => new ExploreCatalogUnavailable()),
+       );
+       const found = files.find(
+-        (file) => file.path.toLowerCase() === "readme.md" && file.encoding !== "base64",
++        (file) => file.path.toLowerCase().endsWith("readme.md") && file.encoding !== "base64",
+       );
+       return Option.some(found?.content ?? "");
+     }).pipe(Effect.withSpan("registry.explore.catalog_readme"));

@@ -1,0 +1,4 @@
+{
+  "fails": "declined",
+  "why": "Declining at the service is reported as an unexplained authorization error instead of saying the sign-in was cancelled and to try again."
+}

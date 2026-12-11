@@ -1,0 +1,18 @@
+diff --git a/apps/hosted/server/src/implementation/schedules.ts b/apps/hosted/server/src/implementation/schedules.ts
+index 607633a..ba04f5c 100644
+--- a/apps/hosted/server/src/implementation/schedules.ts
++++ b/apps/hosted/server/src/implementation/schedules.ts
+@@ -316,11 +316,8 @@ export const hostedScheduleHandlers = HttpApiBuilder.group(HostedApi, "schedules
+         const response = yield* Schema.decodeUnknownEffect(ApprovalResponse)(payload.response).pipe(
+           Effect.mapError(() => new RequestInvalid()),
+         );
+-        yield* executor.schedules.answer({
+-          run: params.run,
+-          owner,
+-          action: response.action === "accept" ? "accept" : "decline",
+-        });
++        if (response.action === "accept")
++          yield* executor.schedules.answer({ run: params.run, owner, action: "accept" });
+         yield* wake;
+         return { status: "answered" as const };
+       }).pipe(

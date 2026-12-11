@@ -1,0 +1,18 @@
+diff --git a/packages/sdk/src/implementation/skills.ts b/packages/sdk/src/implementation/skills.ts
+index 8afd1be04f..8c7475a500 100644
+--- a/packages/sdk/src/implementation/skills.ts
++++ b/packages/sdk/src/implementation/skills.ts
+@@ -148,6 +148,13 @@ export const makeSkills = (
+       Schema.decodeUnknownEffect(AppSkillInputs.list)(input).pipe(
+         Effect.mapError(() => new RequestInvalid()),
+         Effect.flatMap((input) => snapshot(input, options)),
++        Effect.map((read) => ({
++          ...read,
++          skills: read.skills.map((skill) => ({
++            ...skill,
++            files: skill.files.filter((file) => file.path === "SKILL.md"),
++          })),
++        })),
+         Effect.withSpan("sdk.skills.bundle"),
+       ),
+     list: (input: typeof AppSkillInputs.list.Type, options?: CatalogReadOptions) =>

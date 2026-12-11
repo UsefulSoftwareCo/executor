@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/implementation/public-listing.ts b/apps/hosted/cloud/src/implementation/public-listing.ts
+--- a/apps/hosted/cloud/src/implementation/public-listing.ts
++++ b/apps/hosted/cloud/src/implementation/public-listing.ts
+@@ -299,7 +299,7 @@
+     const listings = found.value;
+     return {
+       kind: "profile",
+-      status: listings.length === 0 ? 404 : 200,
++      status: 200,
+       meta: publisherPageMeta(input.handle, listings, input.url),
+       bootstrap: publisherBootstrap(input.handle, listings),
+     } as const;

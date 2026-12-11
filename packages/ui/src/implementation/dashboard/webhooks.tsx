@@ -15,6 +15,7 @@ import type { FailureProps, Query } from "../../contracts/dashboard.ts";
 import { QueryView } from "./context.tsx";
 import { Button } from "../components/button.tsx";
 import { Textarea } from "../components/textarea.tsx";
+import { useSettled, useSettling } from "../hooks/settle.ts";
 
 type SourceUpdate<E> = Atom.AtomResultFn<typeof ConfigureWebhookSource.Type, WebhookSource, E>;
 export function AppWebhooks<E>({
@@ -71,6 +72,7 @@ function WebhookRow<E>({
 }) {
   const run = useAtomSet(retry),
     result = useAtomValue(retry);
+  useSettling(result.waiting);
   return (
     <div className="space-y-2 py-3">
       <div className="flex flex-wrap items-center justify-between gap-3 text-sm">
@@ -141,7 +143,7 @@ function WebhookConfiguration<E>({
   const [config, setConfig] = useState(() => JSON.stringify(source.config, null, 2));
   const [invalid, setInvalid] = useState(false);
   const [open, setOpen] = useState(() => source.failure === "configuration");
-  const save = useAtomSet(update, { mode: "promiseExit" }),
+  const save = useSettled(useAtomSet(update, { mode: "promiseExit" })),
     result = useAtomValue(update);
   return (
     <details

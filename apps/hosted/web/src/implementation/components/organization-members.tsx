@@ -14,6 +14,7 @@ import {
 import { Input } from "@executor-js/ui/components/input";
 import { copyText } from "@executor-js/ui/lib/clipboard";
 import { Skeleton } from "@executor-js/ui/components/skeleton";
+import { useSettled, useSettling } from "@executor-js/ui/hooks/settle";
 import {
   Select,
   SelectContent,
@@ -87,15 +88,24 @@ export function OrganizationMembers({
   const members = useAtomValue(membersAtom(organization.organization));
   const retry = useAtomRefresh(membersAtom(organization.organization));
   const session = useAtomValue(sessionAtom);
+  useSettling(AsyncResult.isInitial(members) || AsyncResult.isInitial(session));
   const userId = AsyncResult.isSuccess(session) ? session.value?.user.id : undefined;
-  const invite = useAtomSet(inviteAtom(organization.organization), { mode: "promiseExit" });
-  const remove = useAtomSet(removeMemberAtom(organization.organization), { mode: "promiseExit" });
-  const revoke = useAtomSet(revokeInvitationAtom(organization.organization), {
-    mode: "promiseExit",
-  });
-  const changeRole = useAtomSet(updateMemberRoleAtom(organization.organization), {
-    mode: "promiseExit",
-  });
+  const invite = useSettled(
+    useAtomSet(inviteAtom(organization.organization), { mode: "promiseExit" }),
+  );
+  const remove = useSettled(
+    useAtomSet(removeMemberAtom(organization.organization), { mode: "promiseExit" }),
+  );
+  const revoke = useSettled(
+    useAtomSet(revokeInvitationAtom(organization.organization), {
+      mode: "promiseExit",
+    }),
+  );
+  const changeRole = useSettled(
+    useAtomSet(updateMemberRoleAtom(organization.organization), {
+      mode: "promiseExit",
+    }),
+  );
   const inviting = useAtomValue(inviteAtom(organization.organization));
   const removing = useAtomValue(removeMemberAtom(organization.organization));
   const revoking = useAtomValue(revokeInvitationAtom(organization.organization));
@@ -344,7 +354,6 @@ export function OrganizationMembers({
                               <div className="membership-person-name flex flex-wrap items-center gap-[6px_8px]">
                                 {invitation ? (
                                   <span className="membership-invitation-status py-[2px] px-[6px] border border-border rounded-[4px] text-muted-foreground text-[11px]">
-                                    {/* oxlint-disable-next-line react/purity -- expiry is compared against the render time */}
                                     {new Date(invitation.expiresAt).getTime() <= Date.now()
                                       ? "Expired invite"
                                       : "Invited"}

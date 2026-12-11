@@ -1,5 +1,6 @@
 import { hostedAppCapabilities } from "@executor-js/hosted-server/app-management";
 import { AppGitOrigins, AppManagementHost } from "@executor-js/app-management";
+import { PackageRegistryError, PackageRegistryHost } from "@executor-js/app-atproto";
 import {
   ScheduledAuthority,
   makeScheduledAuthority,
@@ -19,6 +20,7 @@ import { makeExecutionMemo } from "alchemy/Runtime/ExecutionMemo";
 import { RuntimeContext } from "alchemy";
 import type * as Cloudflare from "alchemy/Cloudflare";
 import { Effect, Layer } from "effect";
+import { makeAtprotoRegistryStorage } from "../implementation/atproto-registry-storage.ts";
 import { AppDomainDatabase } from "../implementation/app-domain-records.ts";
 import { RemovedOrganizations } from "../implementation/organization-removal.ts";
 import { UiFailed } from "apps/ui/contracts";
@@ -27,6 +29,7 @@ import { cloudMarkdownReader } from "./markdown-reader.ts";
 import { cloudProductServices } from "./product-services.ts";
 import { cloudAppSources } from "./source.ts";
 import { cloudHosts } from "./stage.ts";
+import { buildCloudPackageRegistry, cloudPackageRegistry } from "./package-registry.ts";
 import type { AppDataSupervisor } from "./app-data.ts";
 
 export const cloudProduct = Effect.fn(function* (
@@ -37,6 +40,13 @@ export const cloudProduct = Effect.fn(function* (
     databases,
     yield* cloudAppSources(tokens),
     yield* cloudMarkdownReader,
+    ({ services, git, origin, secret, egress }) =>
+      buildCloudPackageRegistry({ origin, secret, egress }).pipe(
+        Effect.provideContext(services),
+        Effect.map((packageRegistry) => ({
+          storage: makeAtprotoRegistryStorage(packageRegistry, git),
+        })),
+      ),
   );
   const hosts = yield* cloudHosts.pipe(Effect.orDie);
   const apiOrigin = hosts.resourceOrigins.api[0];
@@ -67,6 +77,13 @@ export const cloudProduct = Effect.fn(function* (
       Effect.withSpan("runtime.cloud.defaults.initialize"),
     ),
   );
+  const packageRegistry = yield* cloudPackageRegistry((work) =>
+    withDatabase(work).pipe(
+      Effect.catchTag("StorageError", () =>
+        Effect.fail(new PackageRegistryError({ reason: "storage" })),
+      ),
+    ),
+  );
   const removals = makeOrganizationRemovals(
     sql.pipe(Effect.mapError(() => new OrganizationRemovalUnavailable())),
   );
@@ -82,6 +99,10 @@ export const cloudProduct = Effect.fn(function* (
       }).pipe(Effect.provide(RuntimeContext.phantom)),
     ),
     Layer.succeed(AppGitOrigins, () => hosts.gitOrigins),
+    Layer.succeed(
+      PackageRegistryHost,
+      packageRegistry.pipe(Effect.provide(RuntimeContext.phantom)),
+    ),
     Layer.succeed(ScheduledAuthority, (target) =>
       scheduleAuthority.pipe(
         Effect.flatMap((authority) => authority(target)),

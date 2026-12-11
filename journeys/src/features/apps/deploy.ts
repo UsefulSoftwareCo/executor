@@ -1,0 +1,143 @@
+import type { Feature } from "../../contracts/feature.ts";
+import {
+  cli,
+  hostedApi,
+  http,
+  orgApi,
+  orgRoute,
+  reach,
+  route,
+} from "../../implementation/build.ts";
+
+export const feature: Feature = {
+  id: "apps.deploy",
+  title: "Deploy and versions",
+  summary:
+    "Build a saved commit into a new version and make it the app's active version, see past versions, and switch back to one.",
+  reaches: [
+    reach(
+      "local-web",
+      ["An app", "Source", "Deploy latest"],
+      [route("/apps/$appId"), http("POST", "/api/apps/:app/deploy")],
+    ),
+    reach(
+      "local-web",
+      ["An app", "Versions"],
+      [route("/apps/$appId"), http("GET", "/dashboard/api/apps/:app")],
+    ),
+    reach(
+      "cloud-web",
+      ["An app", "Source", "Deploy latest"],
+      [orgRoute("/apps/$appId"), orgApi("POST", "/apps/:app/deploy")],
+    ),
+    reach(
+      "self-host-web",
+      ["An app", "Source", "Deploy latest"],
+      [orgRoute("/apps/$appId"), orgApi("POST", "/apps/:app/deploy")],
+    ),
+    reach(
+      "cloud-web",
+      ["An app", "Versions", "Activate version"],
+      [
+        orgRoute("/apps/$appId"),
+        orgApi("GET", "/apps/:app/versions"),
+        orgApi("POST", "/apps/:app/activate"),
+      ],
+    ),
+    reach(
+      "self-host-web",
+      ["An app", "Versions", "Activate version"],
+      [
+        orgRoute("/apps/$appId"),
+        orgApi("GET", "/apps/:app/versions"),
+        orgApi("POST", "/apps/:app/activate"),
+      ],
+    ),
+    reach(
+      "cli",
+      ["Run executor apps deploy --app with --commit, or with --files and --message"],
+      [cli("executor apps deploy")],
+    ),
+    reach(
+      "local-api",
+      ["Call the local HTTP API with the server's API key"],
+      [
+        http("POST", "/v1/apps/deploy"),
+        http("POST", "/v1/apps/:app/activate"),
+        http("GET", "/v1/apps/:app/deployment"),
+        http("GET", "/v1/apps/:app/deployments"),
+        http("GET", "/v1/apps/:app/version"),
+        http("GET", "/v1/apps/:app/versions"),
+      ],
+    ),
+    ...hostedApi(
+      ["Call the organization's HTTP API with a token"],
+      [
+        orgApi("GET", "/apps/:app/versions"),
+        orgApi("POST", "/apps/:app/activate"),
+        orgApi("POST", "/apps/deploy"),
+        orgApi("GET", "/apps/:app/deployments"),
+        orgApi("GET", "/apps/:app/deployments/:version/display/file"),
+        orgApi("GET", "/apps/:app/versions/:version/display/file"),
+      ],
+    ),
+    reach(
+      "local-web",
+      ["An app", "Versions", "A version"],
+      [
+        http("GET", "/dashboard/api/apps/:app/versions/:version"),
+        http("GET", "/dashboard/api/apps/:app/versions/:version/display"),
+        http("GET", "/dashboard/api/apps/:app/versions/:version/display/file"),
+      ],
+    ),
+  ],
+  behaviors: [
+    {
+      id: "deploy-latest",
+      outcome: "works",
+      observed: "Deploy latest builds the newest saved commit and makes it the active version.",
+      proof: "Versions lists the new version as active, and the Tools tab reflects the new code.",
+      surfaces: ["local-web", "cloud-web", "self-host-web", "cli"],
+    },
+    {
+      id: "deploy-files-from-cli",
+      outcome: "works",
+      observed:
+        "executor apps deploy --files saves a source directory on top of the working source and deploys it.",
+      proof:
+        "History shows a commit with the given message, and that commit is the active version.",
+      surfaces: ["cli"],
+    },
+    {
+      id: "failed-build-keeps-version",
+      outcome: "fails",
+      observed: "A build that fails reports the failing stage, file and line.",
+      proof: "The previously active version stays active and its tools keep working.",
+      surfaces: ["local-web", "cloud-web", "self-host-web", "cli"],
+    },
+    {
+      id: "activate-older-version",
+      outcome: "works",
+      observed:
+        "Activate version on an older version makes it the running code; stored app data is kept.",
+      proof: "Versions marks that version active, and the app's data is unchanged.",
+      surfaces: ["cloud-web", "self-host-web"],
+    },
+    {
+      id: "not-deployed-marker",
+      outcome: "works",
+      observed:
+        "When the working source has commits newer than the active version, Source says Not deployed.",
+      proof: "After Deploy latest the marker is gone.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "api-deploy",
+      outcome: "works",
+      observed:
+        "Deploying through the API builds the source into a new version and makes it active.",
+      proof: "The app's active version is the new one.",
+      surfaces: ["local-api", "cloud-api", "self-host-api"],
+    },
+  ],
+};

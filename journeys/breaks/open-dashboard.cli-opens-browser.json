@@ -1,0 +1,4 @@
+{
+  "fails": "opened",
+  "why": "executor opens the dashboard's address without the connection token, so the browser is not connected."
+}

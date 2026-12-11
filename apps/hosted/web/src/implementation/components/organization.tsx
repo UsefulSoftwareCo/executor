@@ -31,7 +31,16 @@ import {
   DropdownMenuTrigger,
 } from "@executor-js/ui/components/dropdown-menu";
 import { Avatar, AvatarFallback, AvatarImage } from "@executor-js/ui/components/avatar";
-import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
+import { useHeldWhileSplitViewsDraw } from "@executor-js/dashboard-start/split-views";
 import {
   accessAtom,
   organizationPresentation,
@@ -53,6 +62,7 @@ import {
 } from "./organization-form.tsx";
 import { OrganizationSwitcherSkeleton } from "./dashboard-frame.tsx";
 import { HostedEntry, DashboardEntryPending, OrganizationLookupError } from "./entry.tsx";
+import { useSettled, leaveDocument, useDrawnInsteadOfRoute } from "@executor-js/ui/hooks/settle";
 
 const OrganizationContext = createContext<
   | (OrganizationAccess & {
@@ -87,6 +97,7 @@ export function OrganizationContent({
   readonly pending: ReactNode;
 }) {
   const route = useOrganizationRoute();
+  useDrawnInsteadOfRoute(route.unavailable);
   return route.unavailable ? (
     <section className="p-6">
       <EmptyState
@@ -159,7 +170,7 @@ export function CreateOrganization({
   readonly onCreated?: (organization: OrganizationSummary) => void | Promise<void>;
   readonly children: ReactNode;
 }) {
-  const create = useAtomSet(createOrganizationAtom, { mode: "promiseExit" });
+  const create = useSettled(useAtomSet(createOrganizationAtom, { mode: "promiseExit" }));
   const state = useAtomValue(createOrganizationAtom);
   const [error, setError] = useState<string | null>(null);
   const [name, setName] = useState("");
@@ -356,13 +367,15 @@ export function OrganizationBoundary({
       const nextReference = OrganizationSlug.make(canonicalSlug);
       const previousTarget = registry.get(organizationTargetAtom(nextReference));
       if (previousTarget !== undefined && previousTarget !== target) {
-        window.location.replace(
-          location.pathname.replace(
-            `/org/${encodeURIComponent(slug)}`,
-            `/org/${encodeURIComponent(canonicalSlug)}`,
-          ) +
-            location.searchStr +
-            (location.hash ? `#${location.hash}` : ""),
+        leaveDocument((here) =>
+          here.replace(
+            location.pathname.replace(
+              `/org/${encodeURIComponent(slug)}`,
+              `/org/${encodeURIComponent(canonicalSlug)}`,
+            ) +
+              location.searchStr +
+              (location.hash ? `#${location.hash}` : ""),
+          ),
         );
         return;
       }
@@ -388,34 +401,61 @@ export function OrganizationBoundary({
     rejectedResume,
   ]);
   const checked = AsyncResult.isFailure(access) ? undefined : snapshot;
-  const details =
-    organization !== undefined && checked !== undefined
-      ? {
-          ...checked,
-          checking: !AsyncResult.isSuccess(access),
-          name: organization.name,
-          slug: organization.slug,
-          logo: organization.logo ?? null,
-        }
-      : null;
-  if (rejectedResume) return <DashboardEntryPending />;
-  return (
-    <OrganizationRouteContext
-      value={{
+  const checking = !AsyncResult.isSuccess(access);
+  const identity = `${reference} ${location.href}`;
+  const details = useHeldWhileSplitViewsDraw(
+    identity,
+    useMemo(
+      () =>
+        organization !== undefined && checked !== undefined
+          ? {
+              ...checked,
+              checking,
+              name: organization.name,
+              slug: organization.slug,
+              logo: organization.logo ?? null,
+            }
+          : null,
+      [organization, checked, checking],
+    ),
+  );
+  const metadataFailed = AsyncResult.isFailure(access) || AsyncResult.isFailure(organizations);
+  const role = checked?.role;
+  const name = organization?.name;
+  const route = useHeldWhileSplitViewsDraw(
+    identity,
+    useMemo(
+      () => ({
         organization: reference,
         slug,
-        role: checked?.role,
+        role,
         id: routeId,
-        name: organization?.name,
+        name,
         unavailable,
         released,
-        metadataFailed: AsyncResult.isFailure(access) || AsyncResult.isFailure(organizations),
+        metadataFailed,
         retry: () => {
           refreshAccess();
           refreshOrganizations();
         },
-      }}
-    >
+      }),
+      [
+        reference,
+        slug,
+        role,
+        routeId,
+        name,
+        unavailable,
+        released,
+        metadataFailed,
+        refreshAccess,
+        refreshOrganizations,
+      ],
+    ),
+  );
+  if (rejectedResume) return <DashboardEntryPending />;
+  return (
+    <OrganizationRouteContext value={route}>
       <OrganizationContext value={details}>
         <HostedDashboard>{children}</HostedDashboard>
       </OrganizationContext>
@@ -590,7 +630,9 @@ export function OrganizationSwitcher({ allowCreate = true }: { readonly allowCre
                     organizationTargetAtom(OrganizationSlug.make(item.slug)),
                   );
                   if (previous !== undefined && previous !== item.id) {
-                    window.location.assign(`/org/${encodeURIComponent(item.slug)}/apps`);
+                    leaveDocument((here) =>
+                      here.assign(`/org/${encodeURIComponent(item.slug)}/apps`),
+                    );
                     return;
                   }
                   registry.set(organizationTargetAtom(OrganizationSlug.make(item.slug)), item.id);

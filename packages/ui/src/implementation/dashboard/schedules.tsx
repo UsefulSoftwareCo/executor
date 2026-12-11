@@ -11,6 +11,7 @@ import {
   type AppSchedule,
   type App,
   type ScheduleSettings,
+  isDeployed,
 } from "@executor-js/sdk";
 import { useState, type ComponentType, type ReactNode } from "react";
 import type { FailureProps } from "../../contracts/dashboard.ts";
@@ -30,6 +31,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "../components/select.tsx";
+import { useSettled } from "../hooks/settle.ts";
 
 type Declaration = {
   readonly name: string;
@@ -61,7 +63,7 @@ export function AppSchedules<E>({
   readonly Failure: ComponentType<FailureProps<NoInfer<E>>>;
 }) {
   const { AppLink } = useDashboard();
-  if (app.activeVersion === null)
+  if (!isDeployed(app))
     return (
       <SchedulesLayout>
         <EmptyState
@@ -439,7 +441,7 @@ function ScheduleActions<E>({
   readonly actions: ScheduleCopyControls<E> | undefined;
   readonly Failure: ComponentType<FailureProps<NoInfer<E>>>;
 }) {
-  const enable = useAtomSet(configure.configure, { mode: "promiseExit" });
+  const enable = useSettled(useAtomSet(configure.configure, { mode: "promiseExit" }));
   const enabling = useAtomValue(configure.configure).waiting;
   const [approvalMode, setApprovalMode] = useState<ApprovalMode>(copy?.approvalMode ?? "automatic");
   const [error, setError] = useState<Cause.Cause<E>>();
@@ -514,9 +516,9 @@ function CopyActions<E>({
   readonly act: (result: Promise<Exit.Exit<unknown, E>>) => Promise<void>;
   readonly children: ReactNode;
 }) {
-  const update = useAtomSet(actions.update, { mode: "promiseExit" });
-  const run = useAtomSet(actions.runNow, { mode: "promiseExit" });
-  const remove = useAtomSet(actions.remove, { mode: "promiseExit" });
+  const update = useSettled(useAtomSet(actions.update, { mode: "promiseExit" }));
+  const run = useSettled(useAtomSet(actions.runNow, { mode: "promiseExit" }));
+  const remove = useSettled(useAtomSet(actions.remove, { mode: "promiseExit" }));
   const updating = useAtomValue(actions.update).waiting,
     starting = useAtomValue(actions.runNow).waiting,
     removing = useAtomValue(actions.remove).waiting;

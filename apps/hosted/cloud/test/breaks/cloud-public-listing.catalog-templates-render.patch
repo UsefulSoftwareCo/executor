@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/implementation/public-listing.ts b/apps/hosted/cloud/src/implementation/public-listing.ts
+index b80fe28755..5870b90ee1 100644
+--- a/apps/hosted/cloud/src/implementation/public-listing.ts
++++ b/apps/hosted/cloud/src/implementation/public-listing.ts
+@@ -121,7 +121,7 @@ const catalogIconUrl = (listing: ExploreListing) => {
+   if (icon === undefined || source === undefined) return undefined;
+   if (!URL.canParse(icon) || !URL.canParse(source)) return undefined;
+   const url = new URL(icon);
+-  return url.protocol === "https:" && url.origin === new URL(source).origin ? url.href : undefined;
++  return url.href;
+ };
+ 
+ const readCatalogIcon = (url: string, mimeType: string) =>

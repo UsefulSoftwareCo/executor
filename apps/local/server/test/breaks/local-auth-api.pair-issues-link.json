@@ -1,0 +1,4 @@
+{
+  "fails": "snapshot",
+  "why": "A dashboard link that lives ten minutes instead of five changes the expiry the pair endpoint returns."
+}

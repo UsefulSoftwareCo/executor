@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a recording the change adds is held to an earlier one that never existed, every new journey whose base lacks the behavior fails the gate as an unplanned change."
+}

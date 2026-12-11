@@ -1,0 +1,463 @@
+# The 16 typed endpoints of the webhooks API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+DELETE /v1/apps/:app/webhook-sources/:account  200 Success
+DELETE /v1/apps/:app/webhook-sources/:account  200 application/json.account: string (pattern "^acc_", minLength 3)
+DELETE /v1/apps/:app/webhook-sources/:account  200 application/json.actor: string (minLength 1) | null
+DELETE /v1/apps/:app/webhook-sources/:account  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+DELETE /v1/apps/:app/webhook-sources/:account  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+DELETE /v1/apps/:app/webhook-sources/:account  200 application/json.config: object
+DELETE /v1/apps/:app/webhook-sources/:account  200 application/json.createdAt: string
+DELETE /v1/apps/:app/webhook-sources/:account  200 application/json.failure: "accounts" | "configuration" | "registration" | "cleanup" | "deployment" | null
+DELETE /v1/apps/:app/webhook-sources/:account  200 application/json.id: string (minLength 1)
+DELETE /v1/apps/:app/webhook-sources/:account  200 application/json.owner: string (minLength 1)
+DELETE /v1/apps/:app/webhook-sources/:account  200 application/json.reconciledDeployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+DELETE /v1/apps/:app/webhook-sources/:account  200 application/json.reconciledVersion?: string (pattern "^dpl_[\\s\\S]+$") | null
+DELETE /v1/apps/:app/webhook-sources/:account  200 application/json.revision: integer (minimum -9007199254740991, maximum 9007199254740991)
+DELETE /v1/apps/:app/webhook-sources/:account  200 application/json.status: "pending" | "ready" | "needs-setup" | "failed" | "removing"
+DELETE /v1/apps/:app/webhook-sources/:account  200 application/json: closed object
+DELETE /v1/apps/:app/webhook-sources/:account  api middleware executor/RequestRejection
+DELETE /v1/apps/:app/webhook-sources/:account  description: Unlink a webhook source. Its managed subscriptions are removed in the background; the source is deleted once they are stopped.
+DELETE /v1/apps/:app/webhook-sources/:account  endpoint webhooks.unlink
+DELETE /v1/apps/:app/webhook-sources/:account  error 400: AccountChoiceUnsupported | RequestInvalid
+DELETE /v1/apps/:app/webhook-sources/:account  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+DELETE /v1/apps/:app/webhook-sources/:account  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+DELETE /v1/apps/:app/webhook-sources/:account  error 422: AccountSelectionInvalid | WebhookFailed
+DELETE /v1/apps/:app/webhook-sources/:account  error 500: CredentialsError | StorageError
+DELETE /v1/apps/:app/webhook-sources/:account  error 502: AppProviderFailed | OAuthRenewalFailed
+DELETE /v1/apps/:app/webhook-sources/:account  path account: string (pattern "^acc_", minLength 3)
+DELETE /v1/apps/:app/webhook-sources/:account  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+DELETE /v1/apps/:app/webhook-sources/:account  path app: string (pattern "^app_[\\s\\S]+$")
+DELETE /v1/apps/:app/webhooks/:subscription  200 Success
+DELETE /v1/apps/:app/webhooks/:subscription  200 application/json.actor: string (minLength 1) | null
+DELETE /v1/apps/:app/webhooks/:subscription  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+DELETE /v1/apps/:app/webhooks/:subscription  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+DELETE /v1/apps/:app/webhooks/:subscription  200 application/json.callbackUrl: string
+DELETE /v1/apps/:app/webhooks/:subscription  200 application/json.createdAt: string
+DELETE /v1/apps/:app/webhooks/:subscription  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+DELETE /v1/apps/:app/webhooks/:subscription  200 application/json.failure: "register" | "unregister" | null
+DELETE /v1/apps/:app/webhooks/:subscription  200 application/json.id: string (pattern "^whk_[\\s\\S]+$")
+DELETE /v1/apps/:app/webhooks/:subscription  200 application/json.key: string (minLength 1)
+DELETE /v1/apps/:app/webhooks/:subscription  200 application/json.name: string (minLength 1)
+DELETE /v1/apps/:app/webhooks/:subscription  200 application/json.owner: string (minLength 1)
+DELETE /v1/apps/:app/webhooks/:subscription  200 application/json.sourceAccount: string (pattern "^acc_", minLength 3)
+DELETE /v1/apps/:app/webhooks/:subscription  200 application/json.status: "pending" | "setup-required" | "active" | "stopping" | "disabled" | "stopped"
+DELETE /v1/apps/:app/webhooks/:subscription  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+DELETE /v1/apps/:app/webhooks/:subscription  200 application/json: closed object
+DELETE /v1/apps/:app/webhooks/:subscription  api middleware executor/RequestRejection
+DELETE /v1/apps/:app/webhooks/:subscription  description: Stop new deliveries and remove the provider registration. Manual registrations require external removal and confirmation. Cleanup failures remain visible and can be reconciled.
+DELETE /v1/apps/:app/webhooks/:subscription  endpoint webhooks.remove
+DELETE /v1/apps/:app/webhooks/:subscription  error 400: AccountChoiceUnsupported | RequestInvalid
+DELETE /v1/apps/:app/webhooks/:subscription  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+DELETE /v1/apps/:app/webhooks/:subscription  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+DELETE /v1/apps/:app/webhooks/:subscription  error 422: AccountSelectionInvalid | WebhookFailed
+DELETE /v1/apps/:app/webhooks/:subscription  error 500: CredentialsError | StorageError
+DELETE /v1/apps/:app/webhooks/:subscription  error 502: AppProviderFailed | OAuthRenewalFailed
+DELETE /v1/apps/:app/webhooks/:subscription  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+DELETE /v1/apps/:app/webhooks/:subscription  path app: string (pattern "^app_[\\s\\S]+$")
+DELETE /v1/apps/:app/webhooks/:subscription  path subscription: string (pattern "^whk_[\\s\\S]+$")
+GET /dashboard/api/apps/:app/webhook-sources  200 Success
+GET /dashboard/api/apps/:app/webhook-sources  200 application/json: Array<closed object>
+GET /dashboard/api/apps/:app/webhook-sources  200 application/json[].account: string (pattern "^acc_", minLength 3)
+GET /dashboard/api/apps/:app/webhook-sources  200 application/json[].actor: string (minLength 1) | null
+GET /dashboard/api/apps/:app/webhook-sources  200 application/json[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/apps/:app/webhook-sources  200 application/json[].app: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/apps/:app/webhook-sources  200 application/json[].config: object
+GET /dashboard/api/apps/:app/webhook-sources  200 application/json[].createdAt: string
+GET /dashboard/api/apps/:app/webhook-sources  200 application/json[].failure: "accounts" | "configuration" | "registration" | "cleanup" | "deployment" | null
+GET /dashboard/api/apps/:app/webhook-sources  200 application/json[].id: string (minLength 1)
+GET /dashboard/api/apps/:app/webhook-sources  200 application/json[].label: string
+GET /dashboard/api/apps/:app/webhook-sources  200 application/json[].owner: string (minLength 1)
+GET /dashboard/api/apps/:app/webhook-sources  200 application/json[].reconciledDeployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+GET /dashboard/api/apps/:app/webhook-sources  200 application/json[].reconciledVersion?: string (pattern "^dpl_[\\s\\S]+$") | null
+GET /dashboard/api/apps/:app/webhook-sources  200 application/json[].revision: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /dashboard/api/apps/:app/webhook-sources  200 application/json[].status: "pending" | "ready" | "needs-setup" | "failed" | "removing"
+GET /dashboard/api/apps/:app/webhook-sources  200 application/json[]: closed object
+GET /dashboard/api/apps/:app/webhook-sources  api middleware DashboardAccess
+GET /dashboard/api/apps/:app/webhook-sources  api middleware executor/RequestRejection
+GET /dashboard/api/apps/:app/webhook-sources  endpoint webhooks.sources
+GET /dashboard/api/apps/:app/webhook-sources  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /dashboard/api/apps/:app/webhook-sources  error 401: DashboardUnauthorized
+GET /dashboard/api/apps/:app/webhook-sources  error 403: DashboardForbidden
+GET /dashboard/api/apps/:app/webhook-sources  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+GET /dashboard/api/apps/:app/webhook-sources  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+GET /dashboard/api/apps/:app/webhook-sources  error 422: AccountSelectionInvalid | WebhookFailed
+GET /dashboard/api/apps/:app/webhook-sources  error 500: CredentialsError | StorageError
+GET /dashboard/api/apps/:app/webhook-sources  error 502: AppProviderFailed | OAuthRenewalFailed
+GET /dashboard/api/apps/:app/webhook-sources  error 503: AuthStorageError
+GET /dashboard/api/apps/:app/webhook-sources  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/apps/:app/webhook-sources  path app: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/apps/:app/webhooks  200 Success
+GET /dashboard/api/apps/:app/webhooks  200 application/json: Array<closed object>
+GET /dashboard/api/apps/:app/webhooks  200 application/json[].actor: string (minLength 1) | null
+GET /dashboard/api/apps/:app/webhooks  200 application/json[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/apps/:app/webhooks  200 application/json[].app: string (pattern "^app_[\\s\\S]+$")
+GET /dashboard/api/apps/:app/webhooks  200 application/json[].callbackUrl: string
+GET /dashboard/api/apps/:app/webhooks  200 application/json[].createdAt: string
+GET /dashboard/api/apps/:app/webhooks  200 application/json[].deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /dashboard/api/apps/:app/webhooks  200 application/json[].failure: "register" | "unregister" | null
+GET /dashboard/api/apps/:app/webhooks  200 application/json[].id: string (pattern "^whk_[\\s\\S]+$")
+GET /dashboard/api/apps/:app/webhooks  200 application/json[].key: string (minLength 1)
+GET /dashboard/api/apps/:app/webhooks  200 application/json[].name: string (minLength 1)
+GET /dashboard/api/apps/:app/webhooks  200 application/json[].owner: string (minLength 1)
+GET /dashboard/api/apps/:app/webhooks  200 application/json[].sourceAccount: string (pattern "^acc_", minLength 3)
+GET /dashboard/api/apps/:app/webhooks  200 application/json[].status: "pending" | "setup-required" | "active" | "stopping" | "disabled" | "stopped"
+GET /dashboard/api/apps/:app/webhooks  200 application/json[].version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /dashboard/api/apps/:app/webhooks  200 application/json[]: closed object
+GET /dashboard/api/apps/:app/webhooks  api middleware DashboardAccess
+GET /dashboard/api/apps/:app/webhooks  api middleware executor/RequestRejection
+GET /dashboard/api/apps/:app/webhooks  endpoint webhooks.list
+GET /dashboard/api/apps/:app/webhooks  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /dashboard/api/apps/:app/webhooks  error 401: DashboardUnauthorized
+GET /dashboard/api/apps/:app/webhooks  error 403: DashboardForbidden
+GET /dashboard/api/apps/:app/webhooks  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+GET /dashboard/api/apps/:app/webhooks  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+GET /dashboard/api/apps/:app/webhooks  error 422: AccountSelectionInvalid | WebhookFailed
+GET /dashboard/api/apps/:app/webhooks  error 500: CredentialsError | StorageError
+GET /dashboard/api/apps/:app/webhooks  error 502: AppProviderFailed | OAuthRenewalFailed
+GET /dashboard/api/apps/:app/webhooks  error 503: AuthStorageError
+GET /dashboard/api/apps/:app/webhooks  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /dashboard/api/apps/:app/webhooks  path app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/webhook-definitions  200 Success
+GET /v1/apps/:app/webhook-definitions  200 application/json: Array<closed object>
+GET /v1/apps/:app/webhook-definitions  200 application/json[].account: string (minLength 1)
+GET /v1/apps/:app/webhook-definitions  200 application/json[].configSchema: object
+GET /v1/apps/:app/webhook-definitions  200 application/json[].name: string (minLength 1)
+GET /v1/apps/:app/webhook-definitions  200 application/json[].setup?.instructions: string (minLength 1)
+GET /v1/apps/:app/webhook-definitions  200 application/json[].setup?.signingSecret: "executor" | "provider"
+GET /v1/apps/:app/webhook-definitions  200 application/json[].setup?.stateSchema: object
+GET /v1/apps/:app/webhook-definitions  200 application/json[].setup?: closed object
+GET /v1/apps/:app/webhook-definitions  200 application/json[]: closed object
+GET /v1/apps/:app/webhook-definitions  api middleware executor/RequestRejection
+GET /v1/apps/:app/webhook-definitions  description: List app webhook definitions and configuration schemas.
+GET /v1/apps/:app/webhook-definitions  endpoint webhooks.definitions
+GET /v1/apps/:app/webhook-definitions  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /v1/apps/:app/webhook-definitions  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+GET /v1/apps/:app/webhook-definitions  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+GET /v1/apps/:app/webhook-definitions  error 422: AccountSelectionInvalid | WebhookFailed
+GET /v1/apps/:app/webhook-definitions  error 500: CredentialsError | StorageError
+GET /v1/apps/:app/webhook-definitions  error 502: AppProviderFailed | OAuthRenewalFailed
+GET /v1/apps/:app/webhook-definitions  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/webhook-definitions  path app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/webhook-definitions  query accounts?: string
+GET /v1/apps/:app/webhook-sources  200 Success
+GET /v1/apps/:app/webhook-sources  200 application/json: Array<closed object>
+GET /v1/apps/:app/webhook-sources  200 application/json[].account: string (pattern "^acc_", minLength 3)
+GET /v1/apps/:app/webhook-sources  200 application/json[].actor: string (minLength 1) | null
+GET /v1/apps/:app/webhook-sources  200 application/json[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/webhook-sources  200 application/json[].app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/webhook-sources  200 application/json[].config: object
+GET /v1/apps/:app/webhook-sources  200 application/json[].createdAt: string
+GET /v1/apps/:app/webhook-sources  200 application/json[].failure: "accounts" | "configuration" | "registration" | "cleanup" | "deployment" | null
+GET /v1/apps/:app/webhook-sources  200 application/json[].id: string (minLength 1)
+GET /v1/apps/:app/webhook-sources  200 application/json[].label: string
+GET /v1/apps/:app/webhook-sources  200 application/json[].owner: string (minLength 1)
+GET /v1/apps/:app/webhook-sources  200 application/json[].reconciledDeployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+GET /v1/apps/:app/webhook-sources  200 application/json[].reconciledVersion?: string (pattern "^dpl_[\\s\\S]+$") | null
+GET /v1/apps/:app/webhook-sources  200 application/json[].revision: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /v1/apps/:app/webhook-sources  200 application/json[].status: "pending" | "ready" | "needs-setup" | "failed" | "removing"
+GET /v1/apps/:app/webhook-sources  200 application/json[]: closed object
+GET /v1/apps/:app/webhook-sources  api middleware executor/RequestRejection
+GET /v1/apps/:app/webhook-sources  description: List the accounts linked to an app as webhook sources.
+GET /v1/apps/:app/webhook-sources  endpoint webhooks.sources
+GET /v1/apps/:app/webhook-sources  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /v1/apps/:app/webhook-sources  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+GET /v1/apps/:app/webhook-sources  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+GET /v1/apps/:app/webhook-sources  error 422: AccountSelectionInvalid | WebhookFailed
+GET /v1/apps/:app/webhook-sources  error 500: CredentialsError | StorageError
+GET /v1/apps/:app/webhook-sources  error 502: AppProviderFailed | OAuthRenewalFailed
+GET /v1/apps/:app/webhook-sources  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/webhook-sources  path app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/webhooks  200 Success
+GET /v1/apps/:app/webhooks  200 application/json: Array<closed object>
+GET /v1/apps/:app/webhooks  200 application/json[].actor: string (minLength 1) | null
+GET /v1/apps/:app/webhooks  200 application/json[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/webhooks  200 application/json[].app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/webhooks  200 application/json[].callbackUrl: string
+GET /v1/apps/:app/webhooks  200 application/json[].createdAt: string
+GET /v1/apps/:app/webhooks  200 application/json[].deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/apps/:app/webhooks  200 application/json[].failure: "register" | "unregister" | null
+GET /v1/apps/:app/webhooks  200 application/json[].id: string (pattern "^whk_[\\s\\S]+$")
+GET /v1/apps/:app/webhooks  200 application/json[].key: string (minLength 1)
+GET /v1/apps/:app/webhooks  200 application/json[].name: string (minLength 1)
+GET /v1/apps/:app/webhooks  200 application/json[].owner: string (minLength 1)
+GET /v1/apps/:app/webhooks  200 application/json[].sourceAccount: string (pattern "^acc_", minLength 3)
+GET /v1/apps/:app/webhooks  200 application/json[].status: "pending" | "setup-required" | "active" | "stopping" | "disabled" | "stopped"
+GET /v1/apps/:app/webhooks  200 application/json[].version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/apps/:app/webhooks  200 application/json[]: closed object
+GET /v1/apps/:app/webhooks  api middleware executor/RequestRejection
+GET /v1/apps/:app/webhooks  description: List saved webhook subscriptions, lifecycle status and safe failure stage.
+GET /v1/apps/:app/webhooks  endpoint webhooks.list
+GET /v1/apps/:app/webhooks  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /v1/apps/:app/webhooks  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+GET /v1/apps/:app/webhooks  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+GET /v1/apps/:app/webhooks  error 422: AccountSelectionInvalid | WebhookFailed
+GET /v1/apps/:app/webhooks  error 500: CredentialsError | StorageError
+GET /v1/apps/:app/webhooks  error 502: AppProviderFailed | OAuthRenewalFailed
+GET /v1/apps/:app/webhooks  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/webhooks  path app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/webhooks/:subscription  200 Success
+GET /v1/apps/:app/webhooks/:subscription  200 application/json.actor: string (minLength 1) | null
+GET /v1/apps/:app/webhooks/:subscription  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/webhooks/:subscription  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/webhooks/:subscription  200 application/json.callbackUrl: string
+GET /v1/apps/:app/webhooks/:subscription  200 application/json.createdAt: string
+GET /v1/apps/:app/webhooks/:subscription  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/apps/:app/webhooks/:subscription  200 application/json.failure: "register" | "unregister" | null
+GET /v1/apps/:app/webhooks/:subscription  200 application/json.id: string (pattern "^whk_[\\s\\S]+$")
+GET /v1/apps/:app/webhooks/:subscription  200 application/json.key: string (minLength 1)
+GET /v1/apps/:app/webhooks/:subscription  200 application/json.name: string (minLength 1)
+GET /v1/apps/:app/webhooks/:subscription  200 application/json.owner: string (minLength 1)
+GET /v1/apps/:app/webhooks/:subscription  200 application/json.sourceAccount: string (pattern "^acc_", minLength 3)
+GET /v1/apps/:app/webhooks/:subscription  200 application/json.status: "pending" | "setup-required" | "active" | "stopping" | "disabled" | "stopped"
+GET /v1/apps/:app/webhooks/:subscription  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/apps/:app/webhooks/:subscription  200 application/json: closed object
+GET /v1/apps/:app/webhooks/:subscription  api middleware executor/RequestRejection
+GET /v1/apps/:app/webhooks/:subscription  description: Read webhook subscription status without secrets.
+GET /v1/apps/:app/webhooks/:subscription  endpoint webhooks.get
+GET /v1/apps/:app/webhooks/:subscription  error 400: AccountChoiceUnsupported | RequestInvalid
+GET /v1/apps/:app/webhooks/:subscription  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+GET /v1/apps/:app/webhooks/:subscription  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+GET /v1/apps/:app/webhooks/:subscription  error 422: AccountSelectionInvalid | WebhookFailed
+GET /v1/apps/:app/webhooks/:subscription  error 500: CredentialsError | StorageError
+GET /v1/apps/:app/webhooks/:subscription  error 502: AppProviderFailed | OAuthRenewalFailed
+GET /v1/apps/:app/webhooks/:subscription  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/webhooks/:subscription  path app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/webhooks/:subscription  path subscription: string (pattern "^whk_[\\s\\S]+$")
+PATCH /v1/apps/:app/webhook-sources/:account  200 Success
+PATCH /v1/apps/:app/webhook-sources/:account  200 application/json.account: string (pattern "^acc_", minLength 3)
+PATCH /v1/apps/:app/webhook-sources/:account  200 application/json.actor: string (minLength 1) | null
+PATCH /v1/apps/:app/webhook-sources/:account  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PATCH /v1/apps/:app/webhook-sources/:account  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+PATCH /v1/apps/:app/webhook-sources/:account  200 application/json.config: object
+PATCH /v1/apps/:app/webhook-sources/:account  200 application/json.createdAt: string
+PATCH /v1/apps/:app/webhook-sources/:account  200 application/json.failure: "accounts" | "configuration" | "registration" | "cleanup" | "deployment" | null
+PATCH /v1/apps/:app/webhook-sources/:account  200 application/json.id: string (minLength 1)
+PATCH /v1/apps/:app/webhook-sources/:account  200 application/json.owner: string (minLength 1)
+PATCH /v1/apps/:app/webhook-sources/:account  200 application/json.reconciledDeployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+PATCH /v1/apps/:app/webhook-sources/:account  200 application/json.reconciledVersion?: string (pattern "^dpl_[\\s\\S]+$") | null
+PATCH /v1/apps/:app/webhook-sources/:account  200 application/json.revision: integer (minimum -9007199254740991, maximum 9007199254740991)
+PATCH /v1/apps/:app/webhook-sources/:account  200 application/json.status: "pending" | "ready" | "needs-setup" | "failed" | "removing"
+PATCH /v1/apps/:app/webhook-sources/:account  200 application/json: closed object
+PATCH /v1/apps/:app/webhook-sources/:account  api middleware executor/RequestRejection
+PATCH /v1/apps/:app/webhook-sources/:account  body application/json.config: object
+PATCH /v1/apps/:app/webhook-sources/:account  body application/json.expected.actor: string (minLength 1) | null
+PATCH /v1/apps/:app/webhook-sources/:account  body application/json.expected.id: string (minLength 1)
+PATCH /v1/apps/:app/webhook-sources/:account  body application/json.expected.revision: integer (minimum -9007199254740991, maximum 9007199254740991)
+PATCH /v1/apps/:app/webhook-sources/:account  body application/json.expected: closed object
+PATCH /v1/apps/:app/webhook-sources/:account  body application/json: closed object
+PATCH /v1/apps/:app/webhook-sources/:account  description: Change a webhook source's configuration, keeping its actor. expected names the source and revision the caller read; a source changed since, being removed or replaced fails with WebhookConflict. Registration runs in the background.
+PATCH /v1/apps/:app/webhook-sources/:account  endpoint webhooks.configureSource
+PATCH /v1/apps/:app/webhook-sources/:account  error 400: AccountChoiceUnsupported | RequestInvalid
+PATCH /v1/apps/:app/webhook-sources/:account  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+PATCH /v1/apps/:app/webhook-sources/:account  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+PATCH /v1/apps/:app/webhook-sources/:account  error 422: AccountSelectionInvalid | WebhookFailed
+PATCH /v1/apps/:app/webhook-sources/:account  error 500: CredentialsError | StorageError
+PATCH /v1/apps/:app/webhook-sources/:account  error 502: AppProviderFailed | OAuthRenewalFailed
+PATCH /v1/apps/:app/webhook-sources/:account  path account: string (pattern "^acc_", minLength 3)
+PATCH /v1/apps/:app/webhook-sources/:account  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PATCH /v1/apps/:app/webhook-sources/:account  path app: string (pattern "^app_[\\s\\S]+$")
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  200 Success
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  200 application/json.actor: string (minLength 1) | null
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  200 application/json.callbackUrl: string
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  200 application/json.createdAt: string
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  200 application/json.failure: "register" | "unregister" | null
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  200 application/json.id: string (pattern "^whk_[\\s\\S]+$")
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  200 application/json.key: string (minLength 1)
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  200 application/json.name: string (minLength 1)
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  200 application/json.owner: string (minLength 1)
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  200 application/json.sourceAccount: string (pattern "^acc_", minLength 3)
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  200 application/json.status: "pending" | "setup-required" | "active" | "stopping" | "disabled" | "stopped"
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  200 application/json: closed object
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  api middleware DashboardAccess
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  api middleware executor/RequestRejection
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  endpoint webhooks.reconcile
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  error 400: AccountChoiceUnsupported | RequestInvalid
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  error 401: DashboardUnauthorized
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  error 403: DashboardForbidden
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  error 422: AccountSelectionInvalid | WebhookFailed
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  error 500: CredentialsError | StorageError
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  error 502: AppProviderFailed | OAuthRenewalFailed
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  error 503: AuthStorageError
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  path app: string (pattern "^app_[\\s\\S]+$")
+POST /dashboard/api/apps/:app/webhooks/:subscription/reconcile  path subscription: string (pattern "^whk_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks  200 Success
+POST /v1/apps/:app/webhooks  200 application/json.actor: string (minLength 1) | null
+POST /v1/apps/:app/webhooks  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/apps/:app/webhooks  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks  200 application/json.callbackUrl: string
+POST /v1/apps/:app/webhooks  200 application/json.createdAt: string
+POST /v1/apps/:app/webhooks  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks  200 application/json.failure: "register" | "unregister" | null
+POST /v1/apps/:app/webhooks  200 application/json.id: string (pattern "^whk_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks  200 application/json.key: string (minLength 1)
+POST /v1/apps/:app/webhooks  200 application/json.name: string (minLength 1)
+POST /v1/apps/:app/webhooks  200 application/json.owner: string (minLength 1)
+POST /v1/apps/:app/webhooks  200 application/json.sourceAccount: string (pattern "^acc_", minLength 3)
+POST /v1/apps/:app/webhooks  200 application/json.status: "pending" | "setup-required" | "active" | "stopping" | "disabled" | "stopped"
+POST /v1/apps/:app/webhooks  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks  200 application/json: closed object
+POST /v1/apps/:app/webhooks  api middleware executor/RequestRejection
+POST /v1/apps/:app/webhooks  body application/json.actor: string (minLength 1)
+POST /v1/apps/:app/webhooks  body application/json.config: unknown
+POST /v1/apps/:app/webhooks  body application/json.key: string (minLength 1, maxLength 128)
+POST /v1/apps/:app/webhooks  body application/json.name: string (minLength 1)
+POST /v1/apps/:app/webhooks  body application/json.sourceAccount: string (pattern "^acc_", minLength 3)
+POST /v1/apps/:app/webhooks  body application/json: closed object
+POST /v1/apps/:app/webhooks  description: Register a webhook with a stable key for one source account. The actor is the subject whose access each callback is checked against; the app's other requirements use the actor's linked accounts. Config follows the definition schema. Check status in the result; setup-required needs the product browser setup link.
+POST /v1/apps/:app/webhooks  endpoint webhooks.create
+POST /v1/apps/:app/webhooks  error 400: AccountChoiceUnsupported | RequestInvalid
+POST /v1/apps/:app/webhooks  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+POST /v1/apps/:app/webhooks  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+POST /v1/apps/:app/webhooks  error 422: AccountSelectionInvalid | WebhookFailed
+POST /v1/apps/:app/webhooks  error 500: CredentialsError | StorageError
+POST /v1/apps/:app/webhooks  error 502: AppProviderFailed | OAuthRenewalFailed
+POST /v1/apps/:app/webhooks  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/apps/:app/webhooks  path app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  200 Success
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  200 application/json.actor: string (minLength 1) | null
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  200 application/json.callbackUrl: string
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  200 application/json.createdAt: string
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  200 application/json.failure: "register" | "unregister" | null
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  200 application/json.id: string (pattern "^whk_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  200 application/json.key: string (minLength 1)
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  200 application/json.name: string (minLength 1)
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  200 application/json.owner: string (minLength 1)
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  200 application/json.sourceAccount: string (pattern "^acc_", minLength 3)
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  200 application/json.status: "pending" | "setup-required" | "active" | "stopping" | "disabled" | "stopped"
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  200 application/json: closed object
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  api middleware executor/RequestRejection
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  description: Confirm cleanup after removing the webhook at its provider. Executor cannot verify external deletion. Disable the subscription first.
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  endpoint webhooks.confirmRemoval
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  error 400: AccountChoiceUnsupported | RequestInvalid
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  error 422: AccountSelectionInvalid | WebhookFailed
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  error 500: CredentialsError | StorageError
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  error 502: AppProviderFailed | OAuthRenewalFailed
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  path app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks/:subscription/confirm-removal  path subscription: string (pattern "^whk_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks/:subscription/deliver  200 Success
+POST /v1/apps/:app/webhooks/:subscription/deliver  200 application/json.body: string (maxLength 1398104)
+POST /v1/apps/:app/webhooks/:subscription/deliver  200 application/json.headers: Record<string, string>
+POST /v1/apps/:app/webhooks/:subscription/deliver  200 application/json.status: integer (minimum 200, maximum 599)
+POST /v1/apps/:app/webhooks/:subscription/deliver  200 application/json: closed object
+POST /v1/apps/:app/webhooks/:subscription/deliver  api middleware executor/RequestRejection
+POST /v1/apps/:app/webhooks/:subscription/deliver  body application/json.request.body: string (maxLength 1398104)
+POST /v1/apps/:app/webhooks/:subscription/deliver  body application/json.request.headers: Record<string, string>
+POST /v1/apps/:app/webhooks/:subscription/deliver  body application/json.request.method: "GET" | "POST" | "PUT" | "PATCH" | "DELETE" | "HEAD" | "OPTIONS"
+POST /v1/apps/:app/webhooks/:subscription/deliver  body application/json.request.url: string
+POST /v1/apps/:app/webhooks/:subscription/deliver  body application/json.request: closed object
+POST /v1/apps/:app/webhooks/:subscription/deliver  body application/json: closed object
+POST /v1/apps/:app/webhooks/:subscription/deliver  endpoint webhooks.deliver
+POST /v1/apps/:app/webhooks/:subscription/deliver  error 400: AccountChoiceUnsupported | RequestInvalid
+POST /v1/apps/:app/webhooks/:subscription/deliver  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+POST /v1/apps/:app/webhooks/:subscription/deliver  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+POST /v1/apps/:app/webhooks/:subscription/deliver  error 422: AccountSelectionInvalid | WebhookFailed
+POST /v1/apps/:app/webhooks/:subscription/deliver  error 500: CredentialsError | StorageError
+POST /v1/apps/:app/webhooks/:subscription/deliver  error 502: AppProviderFailed | OAuthRenewalFailed
+POST /v1/apps/:app/webhooks/:subscription/deliver  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/apps/:app/webhooks/:subscription/deliver  path app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks/:subscription/deliver  path subscription: string (pattern "^whk_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks/:subscription/reconcile  200 Success
+POST /v1/apps/:app/webhooks/:subscription/reconcile  200 application/json.actor: string (minLength 1) | null
+POST /v1/apps/:app/webhooks/:subscription/reconcile  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/apps/:app/webhooks/:subscription/reconcile  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks/:subscription/reconcile  200 application/json.callbackUrl: string
+POST /v1/apps/:app/webhooks/:subscription/reconcile  200 application/json.createdAt: string
+POST /v1/apps/:app/webhooks/:subscription/reconcile  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks/:subscription/reconcile  200 application/json.failure: "register" | "unregister" | null
+POST /v1/apps/:app/webhooks/:subscription/reconcile  200 application/json.id: string (pattern "^whk_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks/:subscription/reconcile  200 application/json.key: string (minLength 1)
+POST /v1/apps/:app/webhooks/:subscription/reconcile  200 application/json.name: string (minLength 1)
+POST /v1/apps/:app/webhooks/:subscription/reconcile  200 application/json.owner: string (minLength 1)
+POST /v1/apps/:app/webhooks/:subscription/reconcile  200 application/json.sourceAccount: string (pattern "^acc_", minLength 3)
+POST /v1/apps/:app/webhooks/:subscription/reconcile  200 application/json.status: "pending" | "setup-required" | "active" | "stopping" | "disabled" | "stopped"
+POST /v1/apps/:app/webhooks/:subscription/reconcile  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks/:subscription/reconcile  200 application/json: closed object
+POST /v1/apps/:app/webhooks/:subscription/reconcile  api middleware executor/RequestRejection
+POST /v1/apps/:app/webhooks/:subscription/reconcile  description: Retry interrupted or failed registration or cleanup using its saved identity. Does not replay deliveries.
+POST /v1/apps/:app/webhooks/:subscription/reconcile  endpoint webhooks.reconcile
+POST /v1/apps/:app/webhooks/:subscription/reconcile  error 400: AccountChoiceUnsupported | RequestInvalid
+POST /v1/apps/:app/webhooks/:subscription/reconcile  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+POST /v1/apps/:app/webhooks/:subscription/reconcile  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+POST /v1/apps/:app/webhooks/:subscription/reconcile  error 422: AccountSelectionInvalid | WebhookFailed
+POST /v1/apps/:app/webhooks/:subscription/reconcile  error 500: CredentialsError | StorageError
+POST /v1/apps/:app/webhooks/:subscription/reconcile  error 502: AppProviderFailed | OAuthRenewalFailed
+POST /v1/apps/:app/webhooks/:subscription/reconcile  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /v1/apps/:app/webhooks/:subscription/reconcile  path app: string (pattern "^app_[\\s\\S]+$")
+POST /v1/apps/:app/webhooks/:subscription/reconcile  path subscription: string (pattern "^whk_[\\s\\S]+$")
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  200 Success
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  200 application/json.account: string (pattern "^acc_", minLength 3)
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  200 application/json.actor: string (minLength 1) | null
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  200 application/json.config: object
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  200 application/json.createdAt: string
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  200 application/json.failure: "accounts" | "configuration" | "registration" | "cleanup" | "deployment" | null
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  200 application/json.id: string (minLength 1)
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  200 application/json.owner: string (minLength 1)
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  200 application/json.reconciledDeployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  200 application/json.reconciledVersion?: string (pattern "^dpl_[\\s\\S]+$") | null
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  200 application/json.revision: integer (minimum -9007199254740991, maximum 9007199254740991)
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  200 application/json.status: "pending" | "ready" | "needs-setup" | "failed" | "removing"
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  200 application/json: closed object
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  api middleware DashboardAccess
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  api middleware executor/RequestRejection
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  body application/json.config: object
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  body application/json: closed object
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  endpoint webhooks.configureSource
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  error 400: AccountChoiceUnsupported | RequestInvalid
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  error 401: DashboardUnauthorized
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  error 403: DashboardForbidden
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  error 422: AccountSelectionInvalid | WebhookFailed
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  error 500: CredentialsError | StorageError
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  error 502: AppProviderFailed | OAuthRenewalFailed
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  error 503: AuthStorageError
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  path account: string (pattern "^acc_", minLength 3)
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PUT /dashboard/api/apps/:app/webhook-sources/:account/config  path app: string (pattern "^app_[\\s\\S]+$")
+PUT /v1/apps/:app/webhook-sources/:account  200 Success
+PUT /v1/apps/:app/webhook-sources/:account  200 application/json.account: string (pattern "^acc_", minLength 3)
+PUT /v1/apps/:app/webhook-sources/:account  200 application/json.actor: string (minLength 1) | null
+PUT /v1/apps/:app/webhook-sources/:account  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PUT /v1/apps/:app/webhook-sources/:account  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+PUT /v1/apps/:app/webhook-sources/:account  200 application/json.config: object
+PUT /v1/apps/:app/webhook-sources/:account  200 application/json.createdAt: string
+PUT /v1/apps/:app/webhook-sources/:account  200 application/json.failure: "accounts" | "configuration" | "registration" | "cleanup" | "deployment" | null
+PUT /v1/apps/:app/webhook-sources/:account  200 application/json.id: string (minLength 1)
+PUT /v1/apps/:app/webhook-sources/:account  200 application/json.owner: string (minLength 1)
+PUT /v1/apps/:app/webhook-sources/:account  200 application/json.reconciledDeployment?: string (pattern "^dpl_[\\s\\S]+$") | null
+PUT /v1/apps/:app/webhook-sources/:account  200 application/json.reconciledVersion?: string (pattern "^dpl_[\\s\\S]+$") | null
+PUT /v1/apps/:app/webhook-sources/:account  200 application/json.revision: integer (minimum -9007199254740991, maximum 9007199254740991)
+PUT /v1/apps/:app/webhook-sources/:account  200 application/json.status: "pending" | "ready" | "needs-setup" | "failed" | "removing"
+PUT /v1/apps/:app/webhook-sources/:account  200 application/json: closed object
+PUT /v1/apps/:app/webhook-sources/:account  api middleware executor/RequestRejection
+PUT /v1/apps/:app/webhook-sources/:account  body application/json.actor?: string (minLength 1) | null
+PUT /v1/apps/:app/webhook-sources/:account  body application/json.config?: object | null
+PUT /v1/apps/:app/webhook-sources/:account  body application/json: closed object
+PUT /v1/apps/:app/webhook-sources/:account  description: Link an account to an app as a webhook source, or update its actor and configuration. Registration runs in the background; read sources for its status.
+PUT /v1/apps/:app/webhook-sources/:account  endpoint webhooks.link
+PUT /v1/apps/:app/webhook-sources/:account  error 400: AccountChoiceUnsupported | RequestInvalid
+PUT /v1/apps/:app/webhook-sources/:account  error 404: AccountNotFound | AppNotFound | VersionNotFound | WebhookNotFound
+PUT /v1/apps/:app/webhook-sources/:account  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | WebhookConflict
+PUT /v1/apps/:app/webhook-sources/:account  error 422: AccountSelectionInvalid | WebhookFailed
+PUT /v1/apps/:app/webhook-sources/:account  error 500: CredentialsError | StorageError
+PUT /v1/apps/:app/webhook-sources/:account  error 502: AppProviderFailed | OAuthRenewalFailed
+PUT /v1/apps/:app/webhook-sources/:account  path account: string (pattern "^acc_", minLength 3)
+PUT /v1/apps/:app/webhook-sources/:account  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PUT /v1/apps/:app/webhook-sources/:account  path app: string (pattern "^app_[\\s\\S]+$")

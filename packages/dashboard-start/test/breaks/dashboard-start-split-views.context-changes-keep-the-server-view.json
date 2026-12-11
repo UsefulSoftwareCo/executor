@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A context above the split view takes its new value in the urgent render, so a change before the view's code loads makes React draw the view again from scratch, and the details element the person opened is replaced by a closed one."
+}

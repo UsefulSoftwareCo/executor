@@ -1,3 +1,4 @@
+import { activeId } from "@executor-js/sdk";
 import { EmptyStatePanel } from "@executor-js/ui/dashboard/empty-state";
 import { AppVersionsLoading } from "@executor-js/ui/dashboard/app-loading";
 import { AppWorkspace } from "@executor-js/ui/dashboard/app-workspace";
@@ -28,11 +29,12 @@ import {
 import type { HostedError } from "../../contracts/errors.ts";
 import { HostedFailure } from "../components/dashboard-bindings.tsx";
 import { useOrganizationRoute } from "../components/organization.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export function AppVersions({ app }: { readonly app: App }) {
   const { organization } = useOrganizationRoute();
   const [selected, setSelected] = useState<VersionId>();
-  const version = selected ?? app.activeVersion;
+  const version = selected ?? activeId(app);
   if (version === null)
     return (
       <EmptyStatePanel title="No versions yet">
@@ -57,7 +59,7 @@ export function AppVersions({ app }: { readonly app: App }) {
             file={(version, path) => sourceFileAtom({ organization, app: app.id, version, path })}
             Failure={HostedFailure}
             actions={
-              version !== app.activeVersion && (
+              version !== activeId(app) && (
                 <ActivateVersion key={version} app={app} version={version} />
               )
             }
@@ -80,9 +82,11 @@ function ActivateVersion({ app, version }: { readonly app: App; readonly version
   const { organization } = useOrganizationRoute();
   const registry = useContext(RegistryContext);
   const source = useAtomValue(sourceAtom({ organization, app: app.id, version }));
-  const activate = useAtomSet(activateAppAtom({ organization, app: app.id }), {
-    mode: "promiseExit",
-  });
+  const activate = useSettled(
+    useAtomSet(activateAppAtom({ organization, app: app.id }), {
+      mode: "promiseExit",
+    }),
+  );
   const [expected, setExpected] = useState<VersionId | null>();
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Cause.Cause<HostedError>>();
@@ -97,7 +101,7 @@ function ActivateVersion({ app, version }: { readonly app: App; readonly version
         variant="outline"
         disabled={!AsyncResult.isSuccess(source)}
         onClick={() => {
-          setExpected(app.activeVersion);
+          setExpected(activeId(app));
           setError(undefined);
         }}
       >
@@ -165,6 +169,7 @@ export function AppSource({
 }) {
   const { organization } = useOrganizationRoute();
   const atoms = appManagement(organization);
+  const active = activeId(app);
   return (
     <AppWorkspace
       Failure={HostedFailure}
@@ -177,9 +182,7 @@ export function AppSource({
       }}
       view={view}
       live={
-        app.activeVersion === null
-          ? undefined
-          : sourceAtom({ organization, app: app.id, version: app.activeVersion })
+        active === null ? undefined : sourceAtom({ organization, app: app.id, version: active })
       }
     />
   );

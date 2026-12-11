@@ -80,37 +80,6 @@ MCP clients can then use that browser for local consent.
   directory and its one background server:
   `~/.executor/v2/cli` when packaged, and `bun run executor`'s `.local/dev/local`
   in development. `EXECUTOR_DESKTOP_DATA_DIR` chooses another directory.
-- Desktops before the background service kept their own data in
-  `<user data>/data` (`.local/dev/desktop` in development). The first launch
-  moves it into the shared directory once, before any server uses it. The port
-  follows the desktop's data: its saved port, or 4312 when it saved none. The
-  CLI's other `service.json` settings are carried over, except the `env`
-  variables tied to the CLI's own data (`EXECUTOR_PORT`, `EXECUTOR_KEY_STORAGE`,
-  `EXECUTOR_API_KEY` and `EXECUTOR_ENCRYPTION_KEY`) and `disabled`: the desktop
-  always runs the background server, which `executor` would otherwise find
-  holding the data. They are read just before the copy moves into place, so a
-  move resumed on a later launch uses the settings the CLI has then. Whatever
-  was in the shared directory moves to `backups/cli-data-<time>` beside it, with
-  its original `service.json`. When that held the CLI's data, or the move
-  changed the CLI's port or left settings out, a notice names the folder and
-  those settings once the window first shows the dashboard or the recovery page. The shared
-  directory ends with mode `0700`, whatever the old directory's was. Until it has
-  been answered, the notice is kept with the move's record in `migration.json`,
-  so a launch that ends first shows it next time. Only an old
-  directory with a database moves; one without, as after a first start that
-  failed, is left where it is and the shared directory is not touched. Both
-  directories stay locked, as a server locks them, from before the copy until
-  the renames are done, so no server starts in either meanwhile. Each lock
-  records the desktop as its owner, so servers treat it as held while the
-  desktop runs and take it over at once if the desktop crashed. A lock lost
-  before its directory moved stops the copy, no rename runs without its lock,
-  and the move rolls back as after any failure. The window opens
-  first and says the data is moving while it does; its menu then has none of the
-  app's own actions, which need the data. Quitting meanwhile, or closing the
-  window, ends the app once the move is done.
-  A directory chosen with `EXECUTOR_DESKTOP_DATA_DIR` only takes over an old one
-  chosen with `EXECUTOR_DESKTOP_LEGACY_DATA_DIR`. If the move fails, nothing is
-  deleted, no server starts and the recovery page explains what to fix.
 - The Electron user-data directory (`.local/desktop-shell/` in development) holds
   Chromium's profile and, when packaged, `runtime/<version>-<build>/`: the bundled
   server runtime copied out of the app once per build. The server runs from that
@@ -238,25 +207,10 @@ directory.
 **Help → Show diagnostics folder** opens the directory holding the desktop,
 server and collector logs.
 
-## Recovery scenarios
+## Tests
 
-`e2e/tests/desktop-recovery.spec.ts` drives the desktop against real background
-servers: sharing one with the CLI, staying stopped after `executor service stop`
-and joining the server the CLI starts next, replacing a crashed one, the recovery
-page, reset and the data migration. Each scenario uses its own temporary data
-directory and port, runs the CLI on the same directory, and stops every server it
-left. A failed scenario keeps a screenshot of each desktop window and the
-desktop's and its servers' logs in a `failed-<time>-<pid>` folder under
-`EXECUTOR_E2E_DESKTOP_SCREENSHOTS` (`.local/desktop-recovery` by default). The
-release workflow runs it against each packaged desktop, whose CLI is the
-runtime it staged. Locally, build the entry and run it, under `xvfb-run -a` on
-Linux; set `EXECUTOR_E2E_DESKTOP_EXECUTABLE` to test a packaged app:
-
-```sh
-bun run apps:build && bun run e2e:apps && bun run telemetry:build && bun run web:build
-node apps/local/desktop/scripts/build.mjs
-bunx vitest run --config e2e/desktop-recovery.config.ts
-```
+No journey or test drives the desktop app yet: the `desktop` surface is blocked until the journeys
+have a desktop driver (see `surface/journeys.md`).
 
 ## Installed apps
 
@@ -421,9 +375,6 @@ wait. It reads `GET {server}/.well-known/executor` without cookies, then:
 A link to an app that is already installed opens it. Otherwise the app opens once the install
 dialog is accepted. Modals are script-free pages whose buttons navigate to `executor-prompt:`.
 
-`e2e/tests/desktop-apps.spec.ts` covers local links with the recovery scenarios; the hosted cases
-are in `e2e/tests/desktop-servers.spec.ts`.
-
 ## Accounts
 
 Beside this computer's Executor, the desktop holds any number of accounts on hosted Executor
@@ -551,17 +502,7 @@ storage. If the apps cannot all be removed the record stays and the removal says
 installs kept for a hosted account (`self-host-…` or `cloud-…`) that `servers.json` no longer
 holds are removed, unless `servers.json` is unreadable.
 
-`e2e/tests/desktop-servers.spec.ts` covers this against a self-hosted server it starts beside the
-desktop, two teams on one server against a small Cloud-shaped server (self-host holds one
-organization), and discovery against a small fake server. The `e2e-desktop-servers` job of `checks.yml`
-runs it when a file `e2e/desktop-servers-inputs.ts` lists changes: once with no credential store,
-and once with a GNOME keyring unlocked on a private D-Bus session. It needs `bun run e2e:prepare`
-and the built desktop entry:
-
-````sh
-node apps/local/desktop/scripts/build.mjs
-xvfb-run -a bun run e2e:desktop-servers
-``` Where a notification server answers, a granted notification must be
+Where a notification server answers, a granted notification must be
 shown; a Linux session without one, such as Xvfb, records the granted case as unverified.
 
 ## Settings and diagnostics
@@ -589,23 +530,6 @@ retained builds, the browser profile and the telemetry collector's store are nev
 redacted at the source; the export additionally masks bearer values, `pair`/`token`/`code`/`state`
 URL parameters, 64-digit hex runs and credential-named JSON fields.
 
-## References
-
-The background service follows OpenCode's desktop (`packages/desktop/src/main/service/`,
-MIT): stage the bundled CLI outside the app, then start or join the service with the
-bundled version winning on launch.
-
-Reviewed `pingdotgg/t3code` at `93e04160` (2026-09-18). The ignored checkout is
-`.reference/t3code-desktop/`. The main references are:
-
-- `apps/desktop/src/window/DesktopWindow.ts`: sandboxed window and native lifecycle.
-- `apps/desktop/vite.config.ts`: bundled CommonJS main entry with Electron external.
-- `apps/web/vite.config.ts` and `apps/web/vite/tailwind.ts`: bundled development,
-  entry warmup, and Tailwind hooks for Rolldown.
-- `apps/desktop/scripts/electron-launcher.mjs`: a branded development bundle with
-  framework-relative symlinks preserved and local code signing.
-- `scripts/build-desktop-artifact.ts`: reference for the later release pipeline.
-
 Executor keeps its existing same-origin HTTP/cookie protocol. Ordinary dashboard
 operations use no preload or IPC bridge; only installing apps does. Distribution builds,
 notarization, updates, and platform-specific release artifacts remain separate
@@ -615,15 +539,11 @@ from this workspace launcher. Windows and Linux have not been verified.
 
 The background server runs the telemetry collector and persists traces and logs under the
 data directory's `diagnostics/`. The Electron parent records startup, connections,
-recovery and renderer messages in `executor-desktop.jsonl` beside them. See
-[telemetry](../../../notes/telemetry.md#frontend-lifetime-and-local-diagnostics)
-for retention, query URLs, and the JSONL files an agent can inspect.
+recovery and renderer messages in `executor-desktop.jsonl` beside them.
 
 ## Packaged preview
 
-Build the CLI runtime with `bun run release:cli`, then run `bun run release:desktop`; both
-build the version recorded in `apps/cli/package.json`. Add `--dir` to build an unpacked
-application for inspection. Output lives in `.local/releases/`.
+Build release previews through `bun run ci release` (see [RELEASING.md](../../../RELEASING.md)). Output lives in `.local/releases/`.
 
 The preview is named **Executor Preview**, with a separate app ID and persistent
 Electron user-data directory. It contains the server, dashboard, framework,
@@ -642,6 +562,8 @@ Windows and Linux builds, and signed macOS builds, include the channel feed in
 points to the download page. See [desktop update channels](../../../RELEASING.md#desktop-update-channels).
 
 On first launch the background server creates its keys in the OS credential store,
-or `keys.json` where there is none. See
-[first launch](../../../notes/installable-releases.md#first-launch-os-credential-store-then-key-file).
-````
+or `keys.json` where there is none.
+
+```
+
+```

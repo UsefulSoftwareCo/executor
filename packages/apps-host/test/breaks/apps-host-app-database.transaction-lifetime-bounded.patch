@@ -1,0 +1,12 @@
+diff --git a/packages/apps-host/src/worker/app-database.ts b/packages/apps-host/src/worker/app-database.ts
+--- a/packages/apps-host/src/worker/app-database.ts
++++ b/packages/apps-host/src/worker/app-database.ts
+@@ -218,7 +218,7 @@ class HostFeeder extends RpcTarget implements SqlTxnFeeder {
+     this.#upstream = upstream;
+     this.#idleMs = idleMs;
+     this.#lifetimeMs = lifetimeMs;
+-    this.#endsAt = Date.now() + lifetimeMs;
++    this.#endsAt = Number.POSITIVE_INFINITY;
+     this.#kill = new Promise<never>((_, reject) => {
+       this.#rejectKill = reject;
+     });

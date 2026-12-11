@@ -1,3 +1,4 @@
+import { existsSync } from "node:fs";
 import { definePlugin, defineRule, type ESTree } from "@oxlint/plugins";
 
 const hoistedToModule = (node: ESTree.Node) => {
@@ -680,6 +681,104 @@ const noSyncStdioWrite = defineRule({
   }),
 });
 
+const isImportMetaUrl = (node: ESTree.Node | undefined) =>
+  node !== undefined &&
+  node.type === "MemberExpression" &&
+  !node.computed &&
+  node.object.type === "MetaProperty" &&
+  node.property.type === "Identifier" &&
+  node.property.name === "url";
+
+const noFileUrlPathname = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description: "Turn a module's file URL into a path with fileURLToPath, never by hand.",
+    },
+    messages: {
+      pathname:
+        "A file URL's pathname is /C:/... on Windows, so a path made from it cannot be opened there; the app host once failed every deploy on Windows this way. Use fileURLToPath (node:url) or Path.fromFileUrl.",
+      template:
+        "A module's URL compared with `file://${path}` never matches on Windows (backslashes, a drive letter) or when the path needs escaping. Compare with pathToFileURL(path).href (node:url).",
+    },
+  },
+  create: (context) => {
+    const source = context.sourceCode;
+
+    const constInit = (node: ESTree.Node & { readonly name: string }) => {
+      for (
+        let scope: ReturnType<typeof source.getScope> | null = source.getScope(node);
+        scope;
+        scope = scope.upper
+      ) {
+        const variable = scope.set.get(node.name);
+        if (variable === undefined || variable.defs.length === 0) continue;
+        const [definition, ...others] = variable.defs;
+        if (definition === undefined || others.length > 0 || definition.type !== "Variable")
+          return undefined;
+        const declarator = definition.node;
+        const declaration = definition.parent;
+        if (
+          declarator.type !== "VariableDeclarator" ||
+          declaration?.type !== "VariableDeclaration" ||
+          declaration.kind !== "const" ||
+          declarator.id.type !== "Identifier" ||
+          declarator.init === null
+        )
+          return undefined;
+        return declarator.init;
+      }
+      return undefined;
+    };
+
+    const isFileUrl = (node: ESTree.Node, depth = 0): boolean => {
+      if (depth > aliasDepth) return false;
+      if (
+        node.type === "ParenthesizedExpression" ||
+        node.type === "TSNonNullExpression" ||
+        node.type === "TSAsExpression" ||
+        node.type === "TSSatisfiesExpression"
+      )
+        return isFileUrl(node.expression, depth);
+      if (isImportMetaUrl(node)) return true;
+      if (node.type === "NewExpression")
+        return (
+          node.callee.type === "Identifier" &&
+          node.callee.name === "URL" &&
+          node.arguments.some((argument) => isImportMetaUrl(argument as ESTree.Node))
+        );
+      if (node.type !== "Identifier") return false;
+      const init = constInit(node);
+      return init !== undefined && isFileUrl(init, depth + 1);
+    };
+
+    return {
+      MemberExpression(node) {
+        if (
+          node.computed ||
+          node.property.type !== "Identifier" ||
+          node.property.name !== "pathname"
+        )
+          return;
+        if (isFileUrl(node.object)) context.report({ node, messageId: "pathname" });
+      },
+      BinaryExpression(node) {
+        const fileTemplate = (side: ESTree.Node) =>
+          side.type === "TemplateLiteral" &&
+          side.expressions.length > 0 &&
+          side.quasis[0]?.value.raw === "file://";
+        const left = node.left as ESTree.Node;
+        const right = node.right as ESTree.Node;
+        if (
+          (isImportMetaUrl(left) && fileTemplate(right)) ||
+          (isImportMetaUrl(right) && fileTemplate(left))
+        )
+          context.report({ node, messageId: "template" });
+      },
+    };
+  },
+});
+
 const commentDirectivePattern =
   /^\s*(?:oxlint-(?:disable|enable)|eslint-(?:disable|enable)|@ts-(?:expect-error|ignore|nocheck|check)|prettier-ignore|oxfmt-ignore|biome-ignore|deno-lint-ignore|v8 ignore|c8 ignore|istanbul ignore|@__PURE__|@__NO_SIDE_EFFECTS__|\/ <reference|@jsx)/;
 
@@ -769,6 +868,987 @@ const noComments = defineRule({
   },
 });
 
+const memberPath = (node: ESTree.Node): string | undefined => {
+  if (node.type === "Identifier") return node.name;
+  if (node.type === "ThisExpression") return "this";
+  if (node.type === "CallExpression") return memberPath(node.callee);
+  if (node.type === "MemberExpression") {
+    const object = memberPath(node.object);
+    if (object === undefined) return undefined;
+    if (!node.computed && node.property.type === "Identifier")
+      return `${object}.${node.property.name}`;
+    if (
+      node.computed &&
+      node.property.type === "Literal" &&
+      typeof node.property.value === "string"
+    )
+      return `${object}.${node.property.value}`;
+  }
+  return undefined;
+};
+
+const lastSegments = (path: string, count: number) => path.split(".").slice(-count).join(".");
+
+const banned = (
+  table: ReadonlyArray<readonly [RegExp, string]>,
+  path: string | undefined,
+): string | undefined =>
+  path === undefined ? undefined : table.find(([pattern]) => pattern.test(path))?.[1];
+
+const settleAdvice =
+  "Wait on a settle signal instead: host.clock.advance for time, host.clock.fork to start work that waits on the clock, host.background.run for background jobs, or an explicit completion the product exposes.";
+
+const waitingCalls: ReadonlyArray<readonly [RegExp, string]> = [
+  [
+    /^(?:globalThis\.|window\.)?(?:setTimeout|setInterval|setImmediate)$/,
+    `Timers wait on wall-clock time. ${settleAdvice}`,
+  ],
+  [
+    /^(?:timers\.|timersPromises\.)?(?:setTimeout|setInterval|scheduler\.wait)$/,
+    `Timers wait on wall-clock time. ${settleAdvice}`,
+  ],
+  [
+    /(?:^|\.)Effect\.(?:sleep|delay)$/,
+    `Effect.sleep and Effect.delay wait in a test. ${settleAdvice}`,
+  ],
+  [
+    /(?:^|\.)TestClock\.(?:adjust|setTime)$/,
+    "TestClock.adjust skips the barrier that waits for sleeps to register. Use host.clock.advance.",
+  ],
+  [
+    /^vi\.(?:useFakeTimers|advanceTimersByTime|advanceTimersToNextTimer|runAllTimers|runOnlyPendingTimers|setSystemTime)$/,
+    "Fake timers are a second clock. Use the controlled clock: host.clock.advance.",
+  ],
+  [
+    /^vi\.(?:waitFor|waitUntil)$/,
+    `Polling until a condition holds is a timing assertion. ${settleAdvice}`,
+  ],
+  [/^expect\.poll$/, `expect.poll retries an assertion until a deadline. ${settleAdvice}`],
+  [
+    /(?:^|\.)Effect\.(?:repeat|repeatOrElse|schedule|scheduleFrom)$/,
+    `Repeating until something changes is polling. ${settleAdvice}`,
+  ],
+  [
+    /(?:^|\.)Effect\.(?:fork|forkChild|forkDaemon|forkDetach|forkScoped|forkIn|runFork)$/,
+    "A raw fork lets the clock advance before the forked request starts. Use host.clock.fork, which returns once the work has sent its request.",
+  ],
+  [
+    /(?:^|\.)waitForTimeout$/,
+    "page.waitForTimeout is a fixed wait. Wait for the state itself with a web-first assertion after the settled revision, or advance page.clock.",
+  ],
+  [
+    /(?:^|\.)waitForFunction$/,
+    "waitForFunction polls a predicate in the page. Wait for the page's settle marks (web.settled, or a checkpoint) and then for the state itself with a locator.",
+  ],
+  [
+    /(?:^|\.)waitForLoadState$/,
+    "waitForLoadState waits on network activity, which never settles with live queries or MCP streams. Wait for data-hydrated and the settled revision instead.",
+  ],
+  [
+    /(?:^|\.)waitForNetworkIdle$/,
+    "Network idle never settles with live queries or MCP streams. Wait for the settled revision instead.",
+  ],
+];
+
+const noTestWaiting = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description: "Tests never sleep, poll, or wait on wall-clock time or network idleness.",
+    },
+    messages: {
+      waiting: "{{advice}}",
+      networkIdle:
+        "'networkidle' never settles with live queries or MCP streams. Wait for data-hydrated and the settled revision instead.",
+      polling: `A loop that awaits until something changes is polling. ${settleAdvice}`,
+    },
+  },
+  create: (context) => ({
+    CallExpression(node) {
+      const advice = banned(waitingCalls, memberPath(node.callee));
+      if (advice !== undefined)
+        context.report({ node: node.callee, messageId: "waiting", data: { advice } });
+    },
+    Literal(node) {
+      if (node.value === "networkidle") context.report({ node, messageId: "networkIdle" });
+    },
+    "WhileStatement, DoWhileStatement, ForStatement"(node: ESTree.Node) {
+      if (
+        node.type !== "WhileStatement" &&
+        node.type !== "DoWhileStatement" &&
+        node.type !== "ForStatement"
+      )
+        return;
+      const text = context.sourceCode.getText(node.body);
+      if (/\bawait\b|\byield\*/.test(text)) context.report({ node, messageId: "polling" });
+    },
+  }),
+});
+
+const wallClockCalls: ReadonlyArray<readonly [RegExp, string]> = [
+  [
+    /^Date\.now$/,
+    "Date.now reads the wall clock. Read host.clock.now, and assert on normalised times.",
+  ],
+  [
+    /^performance\.now$/,
+    "performance.now reads the wall clock. Tests never measure elapsed time; assert on settled state.",
+  ],
+  [
+    /^process\.hrtime(?:\.bigint)?$/,
+    "process.hrtime reads the wall clock. Tests never measure elapsed time; assert on settled state.",
+  ],
+  [
+    /^Math\.random$/,
+    'Math.random is unseeded. Derive values from the printed run seed (inject("labSeed")) or a fixed seed.',
+  ],
+  [
+    /^(?:globalThis\.)?crypto\.(?:randomUUID|getRandomValues)$/,
+    "Random ids differ every run. Use fixed values, or let the product mint ids and assert on normalised output.",
+  ],
+  [
+    /(?:^|\.)Clock\.currentTimeMillis$/,
+    "Read time through host.clock.now so the test and the host share one clock.",
+  ],
+];
+
+const noTestWallClock = defineRule({
+  meta: {
+    type: "problem",
+    docs: { description: "Tests read time and randomness only from the harness." },
+    messages: {
+      wallClock: "{{advice}}",
+      newDate:
+        "new Date() reads the wall clock. Read host.clock.now, and assert on normalised times.",
+    },
+  },
+  create: (context) => ({
+    CallExpression(node) {
+      const advice = banned(wallClockCalls, memberPath(node.callee));
+      if (advice !== undefined)
+        context.report({ node: node.callee, messageId: "wallClock", data: { advice } });
+    },
+    NewExpression(node) {
+      if (
+        node.callee.type === "Identifier" &&
+        node.callee.name === "Date" &&
+        node.arguments.length === 0
+      )
+        context.report({ node, messageId: "newDate" });
+    },
+  }),
+});
+
+const testRunners =
+  /^(?:it|test|describe|suite|bench)(?:\.(?:effect|scoped|live|scopedLive|layer|prop|each|concurrent|sequential|serial|parallel|for))*$/;
+const timeoutOrRetryCalls: ReadonlyArray<readonly [RegExp, string]> = [
+  [
+    /(?:^|\.)Effect\.(?:timeout|timeoutOption|timeoutOrElse|timeoutFail|timeoutTo)$/,
+    "A timeout in a test turns slowness into a different result. Hangs are caught by the runner's hang detector; assert on settled state.",
+  ],
+  [
+    /(?:^|\.)Effect\.(?:retry|retryOrElse)$/,
+    "Retries hide flakiness. A test that needs a retry has a race; fix the race.",
+  ],
+  [
+    /^vi\.setConfig$/,
+    "Per-test runner settings (timeouts, retries) are fixed in vitest.config.ts.",
+  ],
+  [
+    /^(?:test|it)\.setTimeout$|^this\.timeout$/,
+    "Per-test timeouts are not allowed. Hangs are caught by the runner's hang detector.",
+  ],
+  [
+    /(?:^|\.)describe\.configure$/,
+    "Per-suite retries and timeouts are not allowed; they are fixed in the runner configuration.",
+  ],
+];
+
+const noTestTimeoutOrRetry = defineRule({
+  meta: {
+    type: "problem",
+    docs: { description: "Tests carry no per-test timeouts and no retries." },
+    messages: {
+      banned: "{{advice}}",
+      option:
+        "A per-test {{name}} option is not allowed. Timeouts only detect hangs and live in vitest.config.ts; retries are never allowed because they hide races.",
+      numberTimeout:
+        "A numeric timeout argument is a per-test timeout. Hangs are caught by the runner's hang detector; remove it.",
+    },
+  },
+  create: (context) => ({
+    CallExpression(node) {
+      const path = memberPath(node.callee);
+      const advice = banned(timeoutOrRetryCalls, path);
+      if (advice !== undefined)
+        return context.report({ node: node.callee, messageId: "banned", data: { advice } });
+      if (path === undefined || !testRunners.test(path)) return;
+      for (const argument of node.arguments) {
+        if (argument.type === "Literal" && typeof argument.value === "number")
+          context.report({ node: argument, messageId: "numberTimeout" });
+        if (argument.type !== "ObjectExpression") continue;
+        for (const property of argument.properties)
+          if (
+            property.type === "Property" &&
+            property.key.type === "Identifier" &&
+            ["timeout", "repeats"].includes(property.key.name)
+          )
+            context.report({
+              node: property,
+              messageId: "option",
+              data: { name: property.key.name },
+            });
+      }
+    },
+    Property(node) {
+      if (
+        node.key.type === "Identifier" &&
+        ["retry", "retries"].includes(node.key.name) &&
+        !(node.value.type === "Literal" && node.value.value === 0)
+      )
+        context.report({ node, messageId: "option", data: { name: node.key.name } });
+    },
+  }),
+});
+
+const skipOrFocus =
+  /^(?:(?:it|test|describe|suite|bench)(?:\.[A-Za-z]+)*\.(?:skip|only|todo|skipIf|runIf|fixme|fails|fail)|xit|xtest|xdescribe|fit|fdescribe)$/;
+
+const noSkippedOrFocusedTests = defineRule({
+  meta: {
+    type: "problem",
+    docs: { description: "Committed tests are never skipped, focused, conditional, or todo." },
+    messages: {
+      skipOrFocus:
+        "{{name}} changes which tests run. Every committed test runs on every run: delete a test that no longer guards behavior, and fix a failing one.",
+    },
+  },
+  create: (context) => ({
+    MemberExpression(node) {
+      if (node.parent?.type === "MemberExpression" && node.parent.object === node) return;
+      const path = memberPath(node);
+      if (path !== undefined && skipOrFocus.test(path))
+        context.report({ node, messageId: "skipOrFocus", data: { name: path } });
+    },
+    Identifier(node) {
+      if (
+        skipOrFocus.test(node.name) &&
+        node.parent?.type === "CallExpression" &&
+        node.parent.callee === node
+      )
+        context.report({ node, messageId: "skipOrFocus", data: { name: node.name } });
+    },
+  }),
+});
+
+const noPixelAssertions = defineRule({
+  meta: {
+    type: "problem",
+    docs: { description: "Tests assert on structure, never on pixels." },
+    messages: {
+      pixels:
+        "{{name}} compares pixels, which differ across fonts, GPUs and hosts. Assert on an ARIA snapshot or normalised data, and attach screenshots as evidence only.",
+    },
+  },
+  create: (context) => ({
+    CallExpression(node) {
+      const path = memberPath(node.callee);
+      if (path === undefined) return;
+      const name = lastSegments(path, 1);
+      if (["toHaveScreenshot", "toMatchScreenshot", "toMatchImageSnapshot"].includes(name))
+        context.report({ node: node.callee, messageId: "pixels", data: { name } });
+    },
+  }),
+});
+
+const journeyOwnedImports: Readonly<Record<string, string>> = {
+  playwright:
+    "Journeys drive the browser through the harness's web driver, which owns the context, the settle wait and the evidence.",
+  "playwright-core":
+    "Journeys drive the browser through the harness's web driver, which owns the context, the settle wait and the evidence.",
+  "@playwright/test":
+    "Journeys run under bun run journeys, never the Playwright test runner, so there are no retries, projects or fixtures to configure.",
+};
+
+const harnessDrivers = new Set([
+  "startLocal",
+  "launchBrowser",
+  "openBrowser",
+  "openCli",
+  "openAgent",
+]);
+
+const journeyThroughHarness = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Journeys get their instance and drivers from journey(), so each belongs to one journey and leaves evidence.",
+    },
+    messages: {
+      imported: "{{advice}}",
+      driver:
+        "{{name}} would start an instance or driver this journey does not own. Take local, web, cli and mcp from the journey() body instead.",
+      registered:
+        "Declare a journey with journey(declaration, body) from journeys/src/implementation/harness.ts; {{name}} would run without its declaration, isolation and evidence.",
+      screenshot:
+        "Screenshots are taken at a declared checkpoint, stamped and kept as evidence, and never compared. Call web.checkpoint instead.",
+      budget:
+        "A per-step {{name}} makes a slow host fail a correct journey, or retries one that is wrong. The drivers' hang detection is the only time limit.",
+    },
+  },
+  create: (context) => ({
+    Property(node) {
+      if (node.key.type === "Identifier" && ["timeout", "retries", "retry"].includes(node.key.name))
+        context.report({ node, messageId: "budget", data: { name: node.key.name } });
+    },
+    ImportDeclaration(node) {
+      const source = String(node.source.value);
+      const advice = journeyOwnedImports[source];
+      if (advice !== undefined) context.report({ node, messageId: "imported", data: { advice } });
+      if (source !== "@executor-js/lab") return;
+      for (const specifier of node.specifiers)
+        if (
+          specifier.type === "ImportSpecifier" &&
+          specifier.imported.type === "Identifier" &&
+          harnessDrivers.has(specifier.imported.name)
+        )
+          context.report({
+            node: specifier,
+            messageId: "driver",
+            data: { name: specifier.imported.name },
+          });
+    },
+    CallExpression(node) {
+      const path = memberPath(node.callee);
+      if (path === undefined) return;
+      if (/^(?:it|test|describe)(?:\.\w+)?$/.test(path))
+        context.report({ node: node.callee, messageId: "registered", data: { name: path } });
+      if (lastSegments(path, 1) === "screenshot")
+        context.report({ node: node.callee, messageId: "screenshot" });
+    },
+  }),
+});
+
+const freshConnectionsAdvice =
+  "A harness client that keeps connections alive can send a request after an idle period on a connection the server is closing, and be reset (lab/src/implementation/fresh-connections.ts).";
+
+const objectHasProperty = (node: ESTree.Node | undefined, name: string, value?: unknown) =>
+  node !== undefined &&
+  node.type === "ObjectExpression" &&
+  node.properties.some(
+    (property) =>
+      (property.type === "Property" &&
+        property.key.type === "Identifier" &&
+        property.key.name === name &&
+        (value === undefined ||
+          (property.value.type === "Literal" && property.value.value === value))) ||
+      (property.type === "SpreadElement" &&
+        property.argument.type === "Identifier" &&
+        property.argument.name === name),
+  );
+
+const everyBranchHas = (node: ESTree.Node | undefined, name: string): boolean =>
+  node !== undefined &&
+  (node.type === "ConditionalExpression"
+    ? everyBranchHas(node.consequent, name) && everyBranchHas(node.alternate, name)
+    : objectHasProperty(node, name));
+
+const nodeHttpModules = new Set(["node:http", "node:https", "http", "https"]);
+
+const nodeHttpCall = (path: string, bound: ReadonlySet<string>) =>
+  bound.has(path) ||
+  (/\.(?:request|get)$/u.test(path) && bound.has(path.replace(/(?:request|get)$/u, "")));
+
+const objectSpreads = (node: ESTree.Node | undefined, name: string) =>
+  node !== undefined &&
+  node.type === "ObjectExpression" &&
+  node.properties.some(
+    (property) =>
+      property.type === "Property" &&
+      property.value.type === "ObjectExpression" &&
+      objectHasProperty(property.value, name),
+  );
+
+const harnessRequestsOnFreshConnections = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "The harness's own HTTP clients send every request on a connection of its own, through lab's fresh-connection helper.",
+    },
+    messages: {
+      fetch: "{{name}} uses fetch's shared keep-alive pool. Call freshConnectionFetch. {{why}}",
+      layer:
+        "FetchHttpClient.layer uses fetch's shared keep-alive pool. Provide freshConnectionHttpClient. {{why}}",
+      transport:
+        "This MCP transport would use fetch's shared keep-alive pool. Pass fetch: freshConnectionFetch. {{why}}",
+      node: "{{name}} without agent: false reuses Node's keep-alive global agent. Pass agent: false. {{why}}",
+      route:
+        "route.fetch reuses Playwright's keep-alive connections. Pass stylesheetFetch(request), or headers that spread freshConnectionHeaders. {{why}}",
+      client:
+        "{{name}} builds an HTTP client outside lab's fresh-connection helper. Use freshConnectionFetch or freshConnectionHttpClient. {{why}}",
+    },
+  },
+  create: (context) => {
+    const nodeHttp = new Set<string>();
+    return {
+      ImportDeclaration(node) {
+        const source = String(node.source.value);
+        if (nodeHttpModules.has(source))
+          for (const specifier of node.specifiers) {
+            if (specifier.type !== "ImportSpecifier") nodeHttp.add(`${specifier.local.name}.`);
+            else if (
+              specifier.imported.type === "Identifier" &&
+              ["request", "get"].includes(specifier.imported.name)
+            )
+              nodeHttp.add(specifier.local.name);
+          }
+        if (source === "undici" || source === "@effect/platform-node/NodeHttpClient")
+          context.report({
+            node,
+            messageId: "client",
+            data: { name: source, why: freshConnectionsAdvice },
+          });
+      },
+      MemberExpression(node) {
+        if (memberPath(node) === "FetchHttpClient.layer")
+          context.report({ node, messageId: "layer", data: { why: freshConnectionsAdvice } });
+      },
+      NewExpression(node) {
+        const path = memberPath(node.callee);
+        if (
+          (path === "StreamableHTTPClientTransport" || path === "SSEClientTransport") &&
+          !everyBranchHas(node.arguments[1], "fetch")
+        )
+          context.report({ node, messageId: "transport", data: { why: freshConnectionsAdvice } });
+      },
+      CallExpression(node) {
+        const path = memberPath(node.callee);
+        if (path === "fetch" || path === "globalThis.fetch")
+          context.report({
+            node: node.callee,
+            messageId: "fetch",
+            data: { name: path, why: freshConnectionsAdvice },
+          });
+        if (
+          path !== undefined &&
+          nodeHttpCall(path, nodeHttp) &&
+          !node.arguments.some((argument) => objectHasProperty(argument, "agent", false))
+        )
+          context.report({
+            node: node.callee,
+            messageId: "node",
+            data: { name: path, why: freshConnectionsAdvice },
+          });
+        if (
+          path === "route.fetch" &&
+          !objectSpreads(node.arguments[0], "freshConnectionHeaders") &&
+          !(
+            node.arguments[0]?.type === "CallExpression" &&
+            memberPath(node.arguments[0].callee) === "stylesheetFetch"
+          )
+        )
+          context.report({
+            node: node.callee,
+            messageId: "route",
+            data: { why: freshConnectionsAdvice },
+          });
+      },
+    };
+  },
+});
+
+const infrastructureFile = /^(.*\/src\/)infrastructure\/(.+)$/u;
+
+const oneNamePerLayer = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description: "A deployed host's infrastructure/ and implementation/ never share a filename.",
+    },
+    messages: {
+      shared:
+        "src/implementation/{{name}} exists too. A file in infrastructure/ provisions or binds what one in implementation/ does, and a shared name makes every import ambiguous to a reader; name this one after what it provisions.",
+    },
+  },
+  create: (context) => ({
+    Program(node) {
+      const match = infrastructureFile.exec(context.filename.split("\\").join("/"));
+      if (match !== null && existsSync(`${match[1]}implementation/${match[2]}`))
+        context.report({ node, messageId: "shared", data: { name: match[2] ?? "" } });
+    },
+  }),
+});
+
+const loadingAdvice =
+  "A page reads as settled only while nothing it waits for is in flight, so a journey would read it mid-load (packages/ui/src/implementation/hooks/settle.ts).";
+
+const streamPath = (node: ESTree.Node | undefined): boolean => {
+  if (node === undefined || node.type !== "CallExpression") return false;
+  const path = memberPath(node.callee);
+  if (path?.startsWith("Stream.")) return true;
+  return (
+    node.callee.type === "MemberExpression" &&
+    !node.callee.computed &&
+    node.callee.property.type === "Identifier" &&
+    node.callee.property.name === "pipe" &&
+    streamPath(node.callee.object)
+  );
+};
+
+const effectValue = (node: ESTree.Node | null | undefined): boolean => {
+  if (node === null || node === undefined) return false;
+  if (node.type !== "CallExpression") return false;
+  if (node.callee.type === "Identifier") return true;
+  const path = memberPath(node.callee);
+  if (path?.startsWith("Effect.") || path?.startsWith("get.result")) return true;
+  return (
+    node.callee.type === "MemberExpression" &&
+    !node.callee.computed &&
+    node.callee.property.type === "Identifier" &&
+    node.callee.property.name === "pipe" &&
+    effectValue(node.callee.object)
+  );
+};
+
+const returnsEffect = (node: ESTree.Node | undefined): boolean => {
+  if (node === undefined) return false;
+  if (node.type !== "ArrowFunctionExpression" && node.type !== "FunctionExpression")
+    return effectValue(node);
+  if (node.body === null) return false;
+  if (node.body.type !== "BlockStatement") return effectValue(node.body);
+  const returned: Array<ESTree.Node | null | undefined> = [];
+  const visit = (statement: ESTree.Node) => {
+    if (statement.type === "ReturnStatement") returned.push(statement.argument);
+    else if (statement.type === "IfStatement") {
+      visit(statement.consequent);
+      if (statement.alternate) visit(statement.alternate);
+    } else if (statement.type === "BlockStatement") statement.body.forEach(visit);
+  };
+  node.body.body.forEach(visit);
+  return returned.some(effectValue);
+};
+
+const loadingKind = (node: ESTree.CallExpression) => {
+  const path = memberPath(node.callee);
+  if (path === undefined) return undefined;
+  if (path.endsWith("Client.query")) return "query";
+  if (path === "BrowserAtoms.atom" || path === "runtime.atom" || path.endsWith(".runtime.atom"))
+    return streamPath(node.arguments[0]) ? undefined : "fetch";
+  if (path === "Atom.make" && returnsEffect(node.arguments[0])) return "effect";
+  return undefined;
+};
+
+const throughSettles = (start: ESTree.Node) => {
+  let node = start;
+  for (;;) {
+    const parent = node.parent;
+    if (parent === null || parent === undefined) return false;
+    if (parent.type === "CallExpression" && parent.arguments.includes(node as never)) {
+      if (memberPath(parent.callee) === "settles") return true;
+      node = parent;
+      continue;
+    }
+    if (
+      parent.type === "MemberExpression" &&
+      parent.object === node &&
+      parent.parent?.type === "CallExpression" &&
+      parent.parent.callee === parent
+    ) {
+      const call = parent.parent;
+      if (
+        !parent.computed &&
+        parent.property.type === "Identifier" &&
+        parent.property.name === "pipe" &&
+        call.arguments.some(
+          (argument) => argument.type === "Identifier" && argument.name === "settles",
+        )
+      )
+        return true;
+      node = call;
+      continue;
+    }
+    return false;
+  }
+};
+
+const promiseMode = (node: ESTree.Node | undefined) =>
+  node !== undefined &&
+  node.type === "ObjectExpression" &&
+  node.properties.some(
+    (property) =>
+      property.type === "Property" &&
+      property.key.type === "Identifier" &&
+      property.key.name === "mode" &&
+      property.value.type === "Literal" &&
+      (property.value.value === "promise" || property.value.value === "promiseExit"),
+  );
+
+const loadingCountsAsSettling = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Every atom that loads in a dashboard passes through settles where it is made, every mutation called as a promise through useSettled, every Effect run as a promise through runSettled, and every navigation that leaves the document through leaveDocument.",
+    },
+    messages: {
+      query:
+        "{{name}} makes a query that does not pass through settles. Add settles to its pipe. {{why}}",
+      fetch:
+        "{{name}} makes an atom from a browser fetch that does not pass through settles. Wrap it in settles. {{why}}",
+      effect:
+        "Atom.make from an Effect makes a loading atom that does not pass through settles. Wrap it in settles. {{why}}",
+      mutation:
+        "useAtomSet in promise mode is not counted as settling until it and what follows have finished. Wrap it in useSettled. {{why}}",
+      run: "{{name}} runs work the page waits on without counting it as settling until it finishes. Call runSettled. {{why}}",
+      leave:
+        "{{name}} leaves the document without counting it as settling until it unloads. Call leaveDocument((here) => here.{{verb}}(...)). {{why}}",
+    },
+  },
+  create: (context) => ({
+    CallExpression(node) {
+      const kind = loadingKind(node);
+      if (kind !== undefined && !throughSettles(node))
+        context.report({
+          node: node.callee,
+          messageId: kind,
+          data: { name: memberPath(node.callee) ?? "This call", why: loadingAdvice },
+        });
+      const run = memberPath(node.callee);
+      if (run === "Effect.runPromise" || run === "Effect.runPromiseExit")
+        context.report({
+          node: node.callee,
+          messageId: "run",
+          data: { name: run, why: loadingAdvice },
+        });
+      const leaving = memberPath(node.callee) ?? "";
+      const verb = /^(?:window\.)?location\.(assign|replace|reload)$/u.exec(leaving)?.[1];
+      if (verb !== undefined)
+        context.report({
+          node: node.callee,
+          messageId: "leave",
+          data: { name: leaving, verb, why: loadingAdvice },
+        });
+      if (
+        memberPath(node.callee) === "useAtomSet" &&
+        promiseMode(node.arguments[1]) &&
+        !(
+          node.parent?.type === "CallExpression" &&
+          memberPath(node.parent.callee) === "useSettled" &&
+          node.parent.arguments.includes(node as never)
+        )
+      )
+        context.report({ node: node.callee, messageId: "mutation", data: { why: loadingAdvice } });
+    },
+  }),
+});
+
+const browserOpenings = new Set(["newContext", "newPage", "launchPersistentContext"]);
+
+const openedFromContext = (node: ESTree.MemberExpression) =>
+  node.property.type === "Identifier" &&
+  node.property.name === "newPage" &&
+  /context$/iu.test(memberPath(node.object) ?? "");
+
+const labBrowserAsPerson = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "The lab opens every browser context and page through person-browser.ts, which gives it the running browser's own user agent with HeadlessChrome replaced by Chrome.",
+    },
+    messages: {
+      opening:
+        "{{name}} opens a browser context or page outside person-browser.ts, so it presents as HeadlessChrome and the product's server serves it the crawler's document. Call openPersonContext or openPersonPage, or open the page from a context they made.",
+    },
+  },
+  create: (context) => ({
+    CallExpression(node) {
+      const callee = node.callee;
+      if (
+        callee.type === "MemberExpression" &&
+        callee.property.type === "Identifier" &&
+        browserOpenings.has(callee.property.name) &&
+        !openedFromContext(callee)
+      )
+        context.report({
+          node: callee,
+          messageId: "opening",
+          data: { name: memberPath(callee) ?? callee.property.name },
+        });
+    },
+  }),
+});
+
+const productBranchFlags = new Set(["isCloud", "isSelfHost", "isLocal"]);
+
+const noProductBranchFlag = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Keep product branch flags (isCloud, isSelfHost, isLocal) out of shared packages and views.",
+    },
+    messages: {
+      flag: "Shared packages and views must not branch on {{name}}. Pass product-specific slots, callbacks, or components from the host instead.",
+    },
+  },
+  create: (context) => ({
+    Identifier(node) {
+      if (!productBranchFlags.has(node.name)) return;
+      if (node.parent?.type === "Property" && node.parent.shorthand && node.parent.value === node)
+        return;
+      context.report({ node, messageId: "flag", data: { name: node.name } });
+    },
+    JSXIdentifier(node) {
+      if (productBranchFlags.has(node.name))
+        context.report({ node, messageId: "flag", data: { name: node.name } });
+    },
+  }),
+});
+
+const sdkPromiseConstructors = new Set([
+  "createExecutor",
+  "createRemoteExecutor",
+  "createAppRuntime",
+]);
+
+const noSdkPromiseImport = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Import Effect-native SDK constructors from @executor-js/sdk/core inside product code instead of the Promise facade.",
+    },
+    messages: {
+      promiseFacade:
+        "{{name}} from @executor-js/sdk is the external Promise facade. Internal Effect code must import {{name}} from @executor-js/sdk/core.",
+    },
+  },
+  create: (context) => ({
+    ImportDeclaration(node) {
+      if (node.importKind === "type" || node.source.value !== "@executor-js/sdk") return;
+      for (const specifier of node.specifiers) {
+        if (specifier.type !== "ImportSpecifier" || specifier.importKind === "type") continue;
+        const imported =
+          specifier.imported.type === "Identifier"
+            ? specifier.imported.name
+            : String(specifier.imported.value);
+        if (sdkPromiseConstructors.has(imported))
+          context.report({ node: specifier, messageId: "promiseFacade", data: { name: imported } });
+      }
+    },
+  }),
+});
+
+const fetchLayerConstructors = new Set(["Layer.succeed", "Layer.sync", "Layer.effect"]);
+const layerMerges = new Set(["Layer.merge", "Layer.mergeAll"]);
+
+const isFunctionNode = (node: ESTree.Node) =>
+  node.type === "ArrowFunctionExpression" ||
+  node.type === "FunctionDeclaration" ||
+  node.type === "FunctionExpression";
+
+const statementsOf = (node: ESTree.Node) =>
+  node.type === "Program" || node.type === "BlockStatement" || node.type === "StaticBlock"
+    ? node.body
+    : undefined;
+
+const declaredIn = (statement: ESTree.Node) =>
+  statement.type === "ExportNamedDeclaration" || statement.type === "ExportDefaultDeclaration"
+    ? statement.declaration
+    : statement;
+
+const bindingOf = (name: string, from: ESTree.Node) => {
+  for (let scope = from.parent; scope !== null; scope = scope.parent) {
+    if (
+      isFunctionNode(scope) &&
+      (scope as ESTree.Function).params.some(
+        (param) => param.type === "Identifier" && param.name === name,
+      )
+    )
+      return undefined;
+    const body = statementsOf(scope);
+    if (body === undefined) continue;
+    for (const statement of body) {
+      const declaration = declaredIn(statement);
+      if (declaration?.type !== "VariableDeclaration" || declaration.kind !== "const") continue;
+      for (const declarator of declaration.declarations)
+        if (
+          declarator.id.type === "Identifier" &&
+          declarator.id.name === name &&
+          declarator.init !== null &&
+          declarator.init !== undefined
+        )
+          return declarator.init;
+    }
+  }
+  return undefined;
+};
+
+const typeWrappers = new Set([
+  "ParenthesizedExpression",
+  "TSAsExpression",
+  "TSSatisfiesExpression",
+  "TSNonNullExpression",
+  "TSTypeAssertion",
+]);
+
+const unwrapped = (node: ESTree.Node): ESTree.Node => {
+  let current = node;
+  while (typeWrappers.has(current.type))
+    current = (current as ESTree.Node & { readonly expression: ESTree.Node }).expression;
+  return current;
+};
+
+const resolved = (node: ESTree.Node): ESTree.Node => {
+  let current = unwrapped(node);
+  for (let step = 0; step < 8 && current.type === "Identifier"; step++) {
+    const bound = bindingOf(current.name, current);
+    if (bound === undefined) break;
+    current = unwrapped(bound);
+  }
+  return current;
+};
+
+const isCustomFetchLayer = (node: ESTree.CallExpression) =>
+  fetchLayerConstructors.has(memberPath(node.callee) ?? "") &&
+  node.arguments[0] !== undefined &&
+  memberPath(unwrapped(node.arguments[0])) === "FetchHttpClient.Fetch";
+
+const carriesCustomFetch = (node: ESTree.Node | null | undefined, depth = 0): boolean => {
+  if (node === null || node === undefined || depth > 8) return false;
+  const value = resolved(node);
+  if (value.type === "ArrayExpression")
+    return value.elements.some((element) => carriesCustomFetch(element, depth + 1));
+  if (value.type !== "CallExpression") return false;
+  if (isCustomFetchLayer(value)) return true;
+  if (layerMerges.has(memberPath(value.callee) ?? ""))
+    return value.arguments.some((argument) => carriesCustomFetch(argument, depth + 1));
+  return value.callee.type === "CallExpression" && carriesCustomFetch(value.callee, depth + 1);
+};
+
+const isFreshLayer = (node: ESTree.Node | undefined, depth = 0): boolean => {
+  if (node === undefined || depth > 8) return false;
+  const value = resolved(node);
+  return (
+    value.type === "CallExpression" &&
+    (memberPath(value.callee) === "Layer.fresh" ||
+      (memberPath(value.callee) === "Layer.provide" &&
+        value.arguments.length === 1 &&
+        isFreshLayer(value.arguments[0], depth + 1)))
+  );
+};
+
+type DeclaredVariables = (node: ESTree.Node) => ReadonlyArray<{
+  readonly name: string;
+  readonly references: ReadonlyArray<{ readonly identifier: ESTree.Node; isRead(): boolean }>;
+}>;
+
+const withinFreshLayer = (node: ESTree.Node, declared: DeclaredVariables, depth = 0): boolean => {
+  let child = node;
+  for (let parent = node.parent; parent !== null; child = parent, parent = parent.parent) {
+    if (parent.type === "VariableDeclarator" && parent.init === child)
+      return depth < 8 && onlyBuiltFresh(parent, declared, depth + 1);
+    if (isFunctionNode(parent) || parent.type.endsWith("Statement") || parent.type === "Program")
+      return false;
+    if (
+      parent.type === "CallExpression" &&
+      memberPath(parent.callee) === "Layer.fresh" &&
+      parent.arguments.includes(child as ESTree.Expression)
+    )
+      return true;
+  }
+  return false;
+};
+
+const onlyBuiltFresh = (
+  declarator: ESTree.VariableDeclarator,
+  declared: DeclaredVariables,
+  depth: number,
+) => {
+  const declaration = declarator.parent;
+  if (
+    declarator.id.type !== "Identifier" ||
+    declaration?.type !== "VariableDeclaration" ||
+    declaration.kind !== "const" ||
+    declaration.parent?.type === "ExportNamedDeclaration"
+  )
+    return false;
+  const name = declarator.id.name;
+  const reads = (declared(declarator).find((variable) => variable.name === name)?.references ?? [])
+    .filter((reference) => reference.identifier !== declarator.id && reference.isRead())
+    .map((reference) => reference.identifier);
+  return reads.length > 0 && reads.every((read) => withinFreshLayer(read, declared, depth));
+};
+
+const providedInto = (provide: ESTree.CallExpression, provider: ESTree.Node) => {
+  if (provide.arguments.length >= 2)
+    return provide.arguments[1] === provider ? provide.arguments[0] : undefined;
+  const parent = provide.parent;
+  if (parent?.type !== "CallExpression") return undefined;
+  if (parent.callee === provide) return parent.arguments[0];
+  if (
+    parent.callee.type === "MemberExpression" &&
+    !parent.callee.computed &&
+    parent.callee.property.type === "Identifier" &&
+    parent.callee.property.name === "pipe"
+  ) {
+    const step = parent.arguments.indexOf(provide);
+    if (step === 0) return parent.callee.object;
+    if (step > 0) return parent.arguments[step - 1];
+  }
+  return undefined;
+};
+
+const customFetchBuildsAFreshClient = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "A FetchHttpClient.Fetch given to a layer reaches the fetch client only when that client is built with Layer.fresh.",
+    },
+    messages: {
+      memoized:
+        "This fetch reaches only the layers built here, and FetchHttpClient.layer is built once per memo map: in a runtime that already built it, requests ignore this fetch and go through the one it was built with. Provide it into Layer.fresh(FetchHttpClient.layer), or give the client its fetch explicitly per request.",
+    },
+  },
+  create: (context) => ({
+    CallExpression(node) {
+      if (node.callee.type !== "MemberExpression" || memberPath(node.callee) !== "Layer.provide")
+        return;
+      const provider = node.arguments.length >= 2 ? node.arguments[1] : node.arguments[0];
+      if (provider === undefined || !carriesCustomFetch(provider)) return;
+      const declared: DeclaredVariables = (declarator) =>
+        context.sourceCode.getDeclaredVariables(declarator);
+      if (isFreshLayer(providedInto(node, provider)) || withinFreshLayer(node, declared)) return;
+      context.report({ node: provider, messageId: "memoized" });
+    },
+  }),
+});
+
+const noEffectInAuthorApps = defineRule({
+  meta: {
+    type: "problem",
+    docs: {
+      description:
+        "Keep authored example apps on apps constructors without importing Effect directly.",
+    },
+    messages: {
+      effectImport:
+        "Author example apps declare schemas, providers, and tools with apps constructors instead of importing {{source}}.",
+    },
+  },
+  create: (context) => ({
+    ImportDeclaration(node) {
+      const source = String(node.source.value);
+      if (source === "effect" || source.startsWith("effect/") || source.startsWith("@effect/"))
+        context.report({ node, messageId: "effectImport", data: { source } });
+    },
+  }),
+});
+
 export default definePlugin({
   meta: { name: "executor" },
   rules: {
@@ -782,5 +1862,20 @@ export default definePlugin({
     "no-secure-context-api": noSecureContextApi,
     "no-sync-stdio-write": noSyncStdioWrite,
     "no-comments": noComments,
+    "no-test-waiting": noTestWaiting,
+    "no-test-wall-clock": noTestWallClock,
+    "no-test-timeout-or-retry": noTestTimeoutOrRetry,
+    "no-skipped-or-focused-tests": noSkippedOrFocusedTests,
+    "no-pixel-assertions": noPixelAssertions,
+    "journey-through-harness": journeyThroughHarness,
+    "loading-counts-as-settling": loadingCountsAsSettling,
+    "one-name-per-layer": oneNamePerLayer,
+    "harness-requests-on-fresh-connections": harnessRequestsOnFreshConnections,
+    "lab-browser-as-person": labBrowserAsPerson,
+    "no-file-url-pathname": noFileUrlPathname,
+    "no-product-branch-flag": noProductBranchFlag,
+    "no-sdk-promise-import": noSdkPromiseImport,
+    "no-effect-in-author-apps": noEffectInAuthorApps,
+    "custom-fetch-builds-a-fresh-client": customFetchBuildsAFreshClient,
   },
 });

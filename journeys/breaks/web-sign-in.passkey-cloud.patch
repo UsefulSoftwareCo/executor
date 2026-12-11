@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/web/src/contracts/auth.ts b/apps/hosted/cloud/web/src/contracts/auth.ts
+index f35f5e6a43..0119be2b2b 100644
+--- a/apps/hosted/cloud/web/src/contracts/auth.ts
++++ b/apps/hosted/cloud/web/src/contracts/auth.ts
+@@ -55,7 +55,7 @@ export const formerPasskeyHostAtom = Atom.make<string | null>(null).pipe(
+ export const passkeySignInAtom = BrowserAtoms.fn((redirect: string) =>
+   authRequest((options) => cloudAuthClient.signIn.passkey({}, options)).pipe(
+     Effect.withSpan("ui.auth.signIn"),
+-    Effect.tap(() => Effect.sync(() => finishCloudSignIn(redirect))),
++    Effect.tap(() => Effect.sync(() => finishCloudSignIn("/account/profile"))),
+     Effect.asVoid,
+   ),
+ );

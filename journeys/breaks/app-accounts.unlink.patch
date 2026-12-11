@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/app-accounts.tsx b/packages/ui/src/implementation/dashboard/app-accounts.tsx
+index 5aa7cb665f..c61c8b211f 100644
+--- a/packages/ui/src/implementation/dashboard/app-accounts.tsx
++++ b/packages/ui/src/implementation/dashboard/app-accounts.tsx
+@@ -206,7 +206,7 @@ function DeleteUnusedAccount<E, A>({
+         </div>
+         <DialogDescription>
+           Accounts are saved separately from apps, so any app can reuse them. Unlinking an account
+-          from an app keeps it saved. No app uses this account now.
++          from an app deletes it.
+         </DialogDescription>
+         <p className="text-sm text-muted-foreground">
+           Delete it if you no longer need it.{" "}

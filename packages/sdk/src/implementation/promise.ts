@@ -170,6 +170,7 @@ export const promiseExecutor = (executor: Executor): PromiseExecutor => {
       list: (input = {}) => run(RegistryInputs.list, input, executor.registry.list),
       snapshot: (input) => run(RegistryInputs.snapshot, input, executor.registry.snapshot),
       file: (input) => run(RegistryInputs.file, input, executor.registry.file),
+      icon: (input) => run(RegistryInputs.icon, input, executor.registry.icon),
     },
     webhookSetup: {
       read: (input) => run(WebhookTarget, input, executor.webhookSetup.read),

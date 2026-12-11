@@ -5,18 +5,26 @@ import {
   type ConnectionApp,
 } from "@executor-js/mcp-auth/connections";
 import { mcpResource } from "@executor-js/mcp-auth";
-import type { App, Executor, OwnerId } from "@executor-js/sdk/core";
+import { appsHostAgentAccounts } from "@executor-js/apps-host/portable";
+import {
+  NewFormatAppAccounts,
+  accountNeeds,
+  hasDeclaredAccounts,
+  type App,
+  type Executor,
+  type OwnerId,
+} from "@executor-js/sdk/core";
 import { Effect } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { HostedApi } from "../contracts/api.ts";
 import { CurrentUserId } from "../contracts/auth.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
-import { McpAuthentication } from "../contracts/mcp.ts";
+import { McpAuthentication, McpOAuthServer } from "../contracts/mcp.ts";
 import { CurrentOrganization, OrganizationForbidden } from "../contracts/organization.ts";
 import { ScheduleWakeup } from "../contracts/schedules.ts";
 import { checkAccounts, currentOwner, usableApp } from "./access.ts";
 import { addLink, linkedAccounts, lockedChange } from "./app-accounts.ts";
-import { policyDatabase, requireAccountOwnerAs } from "./resource-policy.ts";
+import { policyDatabase, requireAccountOwner, requireAccountOwnerAs } from "./resource-policy.ts";
 import { audited } from "./security-audit.ts";
 
 const owner = Effect.gen(function* () {
@@ -41,6 +49,58 @@ const resolveApp = (
         OrganizationForbidden: () => Effect.fail(invalid("app")),
       }),
     );
+    if (hasDeclaredAccounts(app)) {
+      const links = appsHostAgentAccounts(executor);
+      if (links === undefined) {
+        if (input.runsAs.some((target) => target.kind !== "app"))
+          return yield* new NewFormatAppAccounts({ app: app.id });
+        return input;
+      }
+      const needs = accountNeeds(app).filter((need) => need.scope === "user");
+      yield* Effect.forEach(input.runsAs, (target) =>
+        Effect.gen(function* () {
+          if (target.kind === "app") return;
+          const account = yield* executor.accounts
+            .get({ owner: organizationOwner, account: target.id })
+            .pipe(Effect.catchTag("AccountNotFound", () => Effect.fail(invalid("account"))));
+          const matching = needs.filter((need) => need.provider === account.provider);
+          if (matching.length === 0) return yield* invalid("account");
+          yield* checkAccounts(organizationOwner, { account: account.id }).pipe(
+            Effect.catchTags({
+              OrganizationForbidden: () => Effect.fail(invalid("account")),
+              AccountNotFound: () => Effect.fail(invalid("account")),
+            }),
+          );
+          yield* requireAccountOwner(account.id).pipe(
+            Effect.catchTag("OrganizationForbidden", () => Effect.fail(invalid("account"))),
+          );
+          yield* Effect.forEach(matching, (need) =>
+            Effect.gen(function* () {
+              const current = yield* links.links({
+                app: app.id,
+                owner: { kind: "user", userId },
+                requirement: need.name,
+              });
+              if (current.some((link) => link.account === account.id)) return;
+              yield* links
+                .link({
+                  app: { id: app.id, owner: app.owner },
+                  requirement: need.name,
+                  account: account.id,
+                  subject: userId,
+                })
+                .pipe(
+                  Effect.catchTags({
+                    AccountCheckRefused: () => Effect.fail(invalid("account")),
+                    AccountConnectionRefused: () => Effect.fail(invalid("account")),
+                  }),
+                );
+            }),
+          );
+        }),
+      );
+      return input;
+    }
     const requirements = Object.entries(app.requirements.accounts)
       .filter(([, requirement]) => requirement.scope === "user")
       .map(([slot, requirement]) => ({ slot, ...requirement }));
@@ -113,13 +173,14 @@ export const hostedMcpConnectionHandlers = HttpApiBuilder.group(
   (handlers) =>
     Effect.gen(function* () {
       const auth = yield* McpAuthentication;
+      const { connections } = yield* McpOAuthServer;
       const view = (connection: Connection) => ({
         ...connection,
         url: mcpResource(auth.resourceOrigins.mcp[0], { mode: "model", connection: connection.id }),
       });
       return handlers
         .handle("list", () =>
-          Effect.flatMap(owner, (current) => auth.connections.list(current)).pipe(
+          Effect.flatMap(owner, (current) => connections.list(current)).pipe(
             Effect.map((connections) => connections.map(view)),
           ),
         )
@@ -127,44 +188,40 @@ export const hostedMcpConnectionHandlers = HttpApiBuilder.group(
           Effect.gen(function* () {
             const policy = yield* resolvePolicy(payload.apps);
             return view(
-              yield* auth.connections.create(yield* owner, {
+              yield* connections.create(yield* owner, {
                 id: payload.id,
                 name: payload.name,
                 policy,
+                ...(payload.toolMode === undefined ? {} : { toolMode: payload.toolMode }),
               }),
             );
           }),
         )
         .handle("update", ({ params, payload }) =>
           Effect.gen(function* () {
-            const existing = yield* auth.connections.list(yield* owner);
+            const existing = yield* connections.list(yield* owner);
             if (!existing.some((connection) => connection.id === params.connection))
               return yield* new ConnectionNotFound({ connection: params.connection });
             const policy = yield* resolvePolicy(payload.apps);
             return view(
-              yield* auth.connections.update(yield* owner, {
+              yield* connections.update(yield* owner, {
                 id: params.connection,
                 name: payload.name,
                 policy,
+                ...(payload.toolMode === undefined ? {} : { toolMode: payload.toolMode }),
               }),
             );
           }),
         )
         .handle("revoke", ({ params }) =>
-          Effect.flatMap(owner, (current) =>
-            auth.connections.revoke(current, params.connection),
-          ).pipe(
+          Effect.flatMap(owner, (current) => connections.revoke(current, params.connection)).pipe(
             audited("mcp_connection.revoke", { kind: "mcp_connection", id: (revoked) => revoked }),
             Effect.asVoid,
           ),
         )
-        .handle("agents", () =>
-          Effect.flatMap(owner, (current) => auth.connections.agents(current)),
-        )
+        .handle("agents", () => Effect.flatMap(owner, (current) => connections.agents(current)))
         .handle("revokeAgent", ({ params }) =>
-          Effect.flatMap(owner, (current) =>
-            auth.connections.revokeAgent(current, params.agent),
-          ).pipe(
+          Effect.flatMap(owner, (current) => connections.revokeAgent(current, params.agent)).pipe(
             audited("mcp_agent.revoke", { kind: "mcp_agent", id: (revoked) => revoked }),
             Effect.asVoid,
           ),

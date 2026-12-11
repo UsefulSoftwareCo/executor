@@ -1,0 +1,13 @@
+diff --git a/packages/app-atproto/src/implementation/registry.ts b/packages/app-atproto/src/implementation/registry.ts
+index 48b19cde51..97482506e8 100644
+--- a/packages/app-atproto/src/implementation/registry.ts
++++ b/packages/app-atproto/src/implementation/registry.ts
+@@ -631,7 +631,7 @@ export const makePackageRegistry = (options: PackageRegistryOptions) => {
+           error.reason === "invalid-response" ? Effect.succeed(null) : Effect.fail(error),
+         ),
+       );
+-      if (served !== identity.did)
++      if (served === null)
+         return yield* fail("handle-mismatch", {
+           expectedDid: identity.did,
+           ...(served === null ? {} : { actualDid: served }),

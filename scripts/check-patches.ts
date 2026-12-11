@@ -1,19 +1,7 @@
 import { execFile } from "node:child_process";
-import {
-  existsSync,
-  lstatSync,
-  mkdirSync,
-  mkdtempSync,
-  readFileSync,
-  readdirSync,
-  realpathSync,
-  rmSync,
-  writeFileSync,
-} from "node:fs";
-import { homedir, tmpdir } from "node:os";
+import { existsSync, lstatSync, readFileSync, readdirSync, realpathSync } from "node:fs";
+import { homedir } from "node:os";
 import { dirname, join, relative as relative_ } from "node:path";
-import { fileURLToPath } from "node:url";
-import { fixtures, type Fixture } from "./check-patches-fixtures.ts";
 
 const { GIT_DIR: _dir, GIT_WORK_TREE: _tree, ...inherited } = process.env;
 
@@ -211,24 +199,34 @@ const reachableStoreFolders = async (root: string, store: string) => {
 
 const reachable = new Map<string, Promise<Set<string>>>();
 
-const notAppliedHint = async (
+const storeFolderOf = (copy: string, name: string) =>
+  dirname(dirname(name.includes("/") ? dirname(copy) : copy));
+
+const linkedCopies = async <Copy extends { readonly directory: string }>(
   root: string,
   store: string,
+  name: string,
+  installed: ReadonlyArray<Copy>,
+) => {
+  if (installed.length < 2) return installed;
+  let reached = reachable.get(root);
+  if (reached === undefined) reachable.set(root, (reached = reachableStoreFolders(root, store)));
+  const folders = await reached;
+  const linked = installed.filter((copy) =>
+    folders.has(relative_(store, storeFolderOf(copy.directory, name))),
+  );
+  return linked.length === 0 ? installed : linked;
+};
+
+const notAppliedHint = async (
+  root: string,
   copy: string,
-  others: ReadonlyArray<string>,
   name: string,
   version: string,
   patch: string,
 ) => {
-  const folder = dirname(dirname(name.includes("/") ? dirname(copy) : copy));
-  const relative = relative_(root, folder);
+  const relative = relative_(root, storeFolderOf(copy, name));
   const relink = `rm -rf '${relative}' && bun install`;
-  if (others.length > 0) {
-    let reached = reachable.get(root);
-    if (reached === undefined) reachable.set(root, (reached = reachableStoreFolders(root, store)));
-    if (!(await reached).has(relative_(store, folder)))
-      return `. This workspace has ${others.length + 1} store folders for ${name}@${version}, and following links from its node_modules never reaches this one: it is left over from an earlier install, and nothing uses it. Repair: rm -rf '${relative}'`;
-  }
   const manifest = lstatSync(join(copy, "package.json"));
   if (manifest.nlink < 2) return "";
   const cache = process.env.BUN_INSTALL_CACHE_DIR ?? join(homedir(), ".bun", "install", "cache");
@@ -264,118 +262,74 @@ const copies = (store: string, name: string) => {
     .filter((copy) => copy.name === name);
 };
 
-const checkPatch = async (
-  root: string,
-  store: string,
-  selector: string,
-  patch: string,
-): Promise<ReadonlyArray<string>> => {
+const checkPatch = async (root: string, store: string, selector: string, patch: string) => {
   const at = selector.lastIndexOf("@");
   const name = selector.slice(0, at);
   const version = selector.slice(at + 1);
-  if (at <= 0 || version === "") return [`${selector}: not a name@version selector`];
+  const only = (problem: string) => ({ problems: [problem], leftOver: 0 });
+  if (at <= 0 || version === "") return only(`${selector}: not a name@version selector`);
   const file = join(root, patch);
-  if (!existsSync(file)) return [`${selector}: ${patch} does not exist`];
+  if (!existsSync(file)) return only(`${selector}: ${patch} does not exist`);
   const refusal = await refused(store, file);
-  if (refusal !== undefined) return [`${selector}: ${patch}: ${refusal}`];
+  if (refusal !== undefined) return only(`${selector}: ${patch}: ${refusal}`);
   const installed = copies(store, name);
   const matching = installed.filter((copy) => copy.version === version);
   if (matching.length === 0) {
     const versions = [...new Set(installed.map((copy) => copy.version))].sort();
-    return [
+    return only(
       `${selector}: no installed copy has this version (installed: ${versions.join(", ") || "none"}). Bun skipped ${patch}; move the selector and the patch to the installed version, or remove both.`,
-    ];
+    );
   }
+  const judged = await linkedCopies(root, store, name, matching);
   const problems = await Promise.all(
-    matching.map(async (copy) => {
+    judged.map(async (copy) => {
       const problem = await notApplied(copy.directory, file);
       return problem === undefined
         ? []
         : [
             `${selector}: ${problem} in ${copy.directory.slice(root.length)}${
               problem.startsWith("not applied")
-                ? await notAppliedHint(
-                    root,
-                    store,
-                    copy.directory,
-                    matching.filter((other) => other !== copy).map((other) => other.directory),
-                    name,
-                    version,
-                    file,
-                  )
+                ? await notAppliedHint(root, copy.directory, name, version, file)
                 : ""
             }`,
           ];
     }),
   );
-  return problems.flat();
+  return { problems: problems.flat(), leftOver: matching.length - judged.length };
 };
 
 const check = async (root: string) => {
   const store = join(root, "node_modules", ".bun");
   if (!existsSync(store))
-    return { checked: 0, problems: [`No Bun isolated store at ${store}. Run \`bun install\`.`] };
+    return {
+      checked: 0,
+      leftOver: 0,
+      problems: [`No Bun isolated store at ${store}. Run \`bun install\`.`],
+    };
   const manifest = JSON.parse(readFileSync(join(root, "package.json"), "utf8")) as {
     patchedDependencies?: Record<string, string>;
   };
   const selectors = Object.entries(manifest.patchedDependencies ?? {});
-  const problems = await Promise.all(
+  const results = await Promise.all(
     selectors.map(([selector, patch]) => checkPatch(root, store, selector, patch)),
   );
-  return { checked: selectors.length, problems: problems.flat() };
+  return {
+    checked: selectors.length,
+    leftOver: results.reduce((sum, result) => sum + result.leftOver, 0),
+    problems: results.flatMap((result) => result.problems),
+  };
 };
 
-const build = (fixture: Fixture) => {
-  const root = mkdtempSync(join(tmpdir(), "patch-fixture-"));
-  writeFileSync(
-    join(root, "package.json"),
-    JSON.stringify({ patchedDependencies: { [fixture.selector ?? "fixture@1.0.0"]: "fix.patch" } }),
-  );
-  writeFileSync(join(root, "fix.patch"), fixture.patch);
-  mkdirSync(join(root, "node_modules", ".bun"), { recursive: true });
-  for (const [entry, files] of Object.entries(fixture.installed)) {
-    const directory = join(root, "node_modules", ".bun", entry, "node_modules", "fixture");
-    const version = entry.slice("fixture@".length).split("_")[0];
-    mkdirSync(directory, { recursive: true });
-    writeFileSync(join(directory, "package.json"), JSON.stringify({ name: "fixture", version }));
-    for (const [path, content] of Object.entries(files)) {
-      mkdirSync(dirname(join(directory, path)), { recursive: true });
-      writeFileSync(join(directory, path), content);
-    }
-  }
-  return root;
-};
-
-const wrong = await Promise.all(
-  fixtures.map(async (fixture) => {
-    const root = build(fixture);
-    try {
-      const { problems } = await check(root);
-      return fixture.applied === (problems.length === 0)
-        ? []
-        : [
-            `${fixture.name}: expected ${fixture.applied ? "accepted" : "rejected"}, got ${problems.length === 0 ? "accepted" : problems.join("; ")}`,
-          ];
-    } finally {
-      rmSync(root, { recursive: true, force: true });
-    }
-  }),
-);
-if (wrong.flat().length > 0) {
-  console.error(
-    "The patch check is wrong about these fixtures (scripts/check-patches-fixtures.ts):",
-  );
-  for (const problem of wrong.flat()) console.error(`  ${problem}`);
-  process.exit(1);
-}
-
-const { checked, problems } = await check(fileURLToPath(new URL("..", import.meta.url)));
+const { checked, leftOver, problems } = await check(process.cwd());
 if (problems.length > 0) {
   console.error("Dependency patches that are not in node_modules:");
   for (const problem of problems) console.error(`  ${problem}`);
   process.exit(1);
 }
-const rejected = fixtures.filter((fixture) => !fixture.applied).length;
 console.log(
-  `All ${checked} dependency patches are applied (the check rejects ${rejected} broken fixtures and accepts ${fixtures.length - rejected}).`,
+  `All ${checked} dependency patches are applied.${
+    leftOver === 0
+      ? ""
+      : ` Not judged: ${leftOver} ${leftOver === 1 ? "copy" : "copies"} left over from an earlier install, which no node_modules links to.`
+  }`,
 );

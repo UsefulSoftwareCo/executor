@@ -1,0 +1,34 @@
+# The 2 typed endpoints of the organizationRemoval API group declared by Executor Cloud.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+DELETE /api/organizations/:organization  200 Success
+DELETE /api/organizations/:organization  200 application/json.accounts: integer (minimum -9007199254740991, maximum 9007199254740991)
+DELETE /api/organizations/:organization  200 application/json.apps: integer (minimum -9007199254740991, maximum 9007199254740991)
+DELETE /api/organizations/:organization  200 application/json.organization: string (minLength 1)
+DELETE /api/organizations/:organization  200 application/json: closed object
+DELETE /api/organizations/:organization  api middleware executor/RequestRejection
+DELETE /api/organizations/:organization  api middleware hosted/RequireOrganization
+DELETE /api/organizations/:organization  description: Delete an organization with every app, account, credential, version and MCP grant it owns. Requires the owner role and a browser session; API keys and OAuth tokens are refused. The request refuses while a workflow or a pinned account is still in flight; otherwise the organization becomes unreachable immediately and a durable workflow completes the erasure.
+DELETE /api/organizations/:organization  endpoint organizationRemoval.remove
+DELETE /api/organizations/:organization  error 400: RequestInvalid
+DELETE /api/organizations/:organization  error 401: Unauthorized
+DELETE /api/organizations/:organization  error 403: Forbidden | OrganizationForbidden
+DELETE /api/organizations/:organization  error 409: AccountWorkflowsActive | AppWorkflowsActive
+DELETE /api/organizations/:organization  error 500: StorageError
+DELETE /api/organizations/:organization  error 503: AuthenticationUnavailable | OrganizationRemovalUnavailable
+DELETE /api/organizations/:organization  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/removal  200 Success
+GET /api/organizations/:organization/removal  200 application/json.accounts: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/removal  200 application/json.apps: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/removal  200 application/json.organization: string (minLength 1)
+GET /api/organizations/:organization/removal  200 application/json: closed object
+GET /api/organizations/:organization/removal  api middleware executor/RequestRejection
+GET /api/organizations/:organization/removal  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/removal  description: Count everything organization removal will delete, including private resources. Requires the owner role. Returns counts without exposing resource names or credentials.
+GET /api/organizations/:organization/removal  endpoint organizationRemoval.preview
+GET /api/organizations/:organization/removal  error 400: RequestInvalid
+GET /api/organizations/:organization/removal  error 401: Unauthorized
+GET /api/organizations/:organization/removal  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/removal  error 500: StorageError
+GET /api/organizations/:organization/removal  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/removal  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)

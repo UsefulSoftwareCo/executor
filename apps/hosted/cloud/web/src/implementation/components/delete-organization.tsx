@@ -30,6 +30,7 @@ import {
   organizationRemovalError,
   organizationRemovalPreviewAtom,
 } from "../../contracts/organization-removal.ts";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 const count = (value: number, noun: string) => `${value} ${noun}${value === 1 ? "" : "s"}`;
 const removalDescription = "Everything this organization owns is deleted with it.";
@@ -45,9 +46,11 @@ function RemovalCounts({ organization }: { readonly organization: OrganizationId
 export function DeleteOrganization() {
   const organization = useOrganization();
   const navigate = useNavigate();
-  const remove = useAtomSet(deleteOrganizationAtom(organization.organization), {
-    mode: "promiseExit",
-  });
+  const remove = useSettled(
+    useAtomSet(deleteOrganizationAtom(organization.organization), {
+      mode: "promiseExit",
+    }),
+  );
   const state = useAtomValue(deleteOrganizationAtom(organization.organization));
   const organizations = useAtomValue(organizationsAtom);
   const session = useAtomValue(sessionAtom);

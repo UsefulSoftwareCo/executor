@@ -242,17 +242,25 @@ export const hostedScheduleHandlers = HttpApiBuilder.group(HostedApi, "schedules
         const runs = yield* executor.schedules.runs({ ...query, owner });
         const actors = new Map(
           query.pending
-            ? yield* Effect.forEach([...new Set(runs.map((run) => run.app))], (app) =>
-                scheduleActors(executor, owner, app).pipe(
-                  Effect.map((byId) => [app, byId] as const),
-                  Effect.catchTag("AppNotFound", () => Effect.succeed([app, new Map()] as const)),
-                ),
+            ? yield* Effect.forEach(
+                [...new Set(runs.map((run) => run.app))],
+                (app) =>
+                  scheduleActors(executor, owner, app).pipe(
+                    Effect.map((byId) => [app, byId] as const),
+                    Effect.catchTag("AppNotFound", () => Effect.succeed([app, new Map()] as const)),
+                  ),
+                { concurrency: 4 },
               )
             : [],
         );
         const caller = yield* CurrentUserId;
         const usable = perApp((app) => usableApp(executor, owner, app));
         const manages = perApp((app) => requireAppAccess(app, "manage"));
+        yield* Effect.forEach(
+          [...new Set(runs.map((run) => run.app))],
+          (app) => usable(app).pipe(Effect.result, Effect.asVoid),
+          { concurrency: 4, discard: true },
+        );
         return yield* Effect.filter(runs, (run) =>
           Effect.gen(function* () {
             yield* usable(run.app);

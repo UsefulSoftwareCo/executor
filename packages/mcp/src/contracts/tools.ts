@@ -17,6 +17,7 @@ import {
   type InteractionRecords,
 } from "./execute.ts";
 import { SkillsTool, type SkillDocument } from "./skills.ts";
+import type { ToolMode } from "./tool-mode.ts";
 
 export const McpToolkit = Toolkit.make(
   SkillsTool,
@@ -50,10 +51,12 @@ export interface McpOptions {
   readonly browser?: BrowserDelivery;
   readonly caller: Effect.Effect<string>;
   readonly mode: Effect.Effect<ElicitationMode>;
+  readonly toolMode?: Effect.Effect<ToolMode>;
   readonly instructions: string;
   readonly limits: McpLimits;
   readonly annotateSkillRead: (document: typeof SkillDocument.Type) => Effect.Effect<void>;
   readonly sessions?: (mode: ElicitationMode) => McpServer.SessionStore;
   readonly maxSessions?: number;
   readonly interactions?: InteractionRecords;
+  readonly partition?: Effect.Effect<string>;
 }

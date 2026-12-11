@@ -1,0 +1,72 @@
+{
+  "api": {
+    "bytes": 5475170,
+    "staticBytes": 3934049,
+    "why": "Signed packages: redirect-checked DID fetches, organization liveness and purge, owner-serialized package writes, app-bound publishing and private bundle URLs"
+  },
+  "api-apps": {
+    "bytes": 5815893,
+    "staticBytes": 4273655,
+    "why": "Apps V2 twin of the API Worker, serving the organisations named for new-format apps"
+  },
+  "app-cards": {
+    "bytes": 713080,
+    "staticBytes": 290403,
+    "why": "Draws the preview card image for a public app page"
+  },
+  "app-data": {
+    "bytes": 675393,
+    "staticBytes": 675393,
+    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+  },
+  "app-pages": {
+    "bytes": 2540669,
+    "staticBytes": 2181029,
+    "why": "Cumulative growth from MCP Tools connection mode on main plus signed package support"
+  },
+  "app-pages-apps": {
+    "bytes": 2542760,
+    "staticBytes": 2182919,
+    "why": "Apps V2 twin of app-pages, serving app pages for the organisations named for new-format apps"
+  },
+  "authoring": {
+    "bytes": 888562,
+    "staticBytes": 888562,
+    "why": "Serves authoring reference including the new-format framework reference (executor-authoring-apps.json), measured as production deploys it"
+  },
+  "compiler": {
+    "bytes": 1578832,
+    "staticBytes": 1578832,
+    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+  },
+  "dashboard": {
+    "bytes": 3861264,
+    "staticBytes": 395123,
+    "why": "Apps V2's dashboard pages (accounts, settings, runs and calls of a new-format app), shipped off by default behind EXECUTOR_APPS_PLATFORM"
+  },
+  "edge": {
+    "bytes": 257893,
+    "staticBytes": 257893,
+    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+  },
+  "formatter": {
+    "bytes": 1960669,
+    "staticBytes": 441516,
+    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+  },
+  "marketing": {
+    "bytes": 263255,
+    "staticBytes": 263255,
+    "why": "Size when sizes began to be recorded in the repository; no growth allowed since."
+  },
+  "mcp-server": {
+    "bytes": 2472441,
+    "staticBytes": 2352421,
+    "why": "Removed in-worker Better Auth, Kysely, @better-auth/api-key, and better-auth/api from mcp-server by delegating browser-grant checks to Api RPC"
+  },
+  "mcp-server-apps": {
+    "bytes": 2730896,
+    "staticBytes": 2592287,
+    "why": "Removed in-worker Better Auth, Kysely, @better-auth/api-key, and better-auth/api from mcp-server-apps by delegating browser-grant checks to Api RPC"
+  }
+}

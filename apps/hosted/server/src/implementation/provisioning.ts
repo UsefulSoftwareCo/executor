@@ -167,12 +167,14 @@ export const provisionTeam = (id: string, requireVerifiedEmail: boolean) =>
       : Effect.die(new Error("Claimed a job of another kind")),
   );
 
+const drainBatch = 20;
+
 export const drainProvisioning = (services: ProvisioningServices) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const jobs = yield* sql`select id from hosted_provisioning where
     (status = 'queued' and available_at <= now()) or (status = 'running' and updated_at < now() - interval '10 minutes')
-    order by available_at, case when kind = 'team' then 0 else 1 end limit 20`.pipe(
+    order by available_at, case when kind = 'team' then 0 else 1 end limit ${drainBatch}`.pipe(
       Effect.flatMap(
         Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id: Schema.String }))),
       ),
@@ -190,6 +192,8 @@ export const drainProvisioning = (services: ProvisioningServices) =>
           }),
         ),
       );
+    const moreMayBeDue = jobs.length === drainBatch;
+    return moreMayBeDue;
   }).pipe(Effect.mapError(() => new ProvisioningFailed()));
 
 export const teamAppPending = (organization: OrganizationId, appInstalled: boolean) =>

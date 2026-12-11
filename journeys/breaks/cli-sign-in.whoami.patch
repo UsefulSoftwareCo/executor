@@ -1,0 +1,13 @@
+diff --git a/packages/app-management/src/tools-cli.ts b/packages/app-management/src/tools-cli.ts
+index 555c7a02c8..9b4048b9b6 100644
+--- a/packages/app-management/src/tools-cli.ts
++++ b/packages/app-management/src/tools-cli.ts
+@@ -155,7 +155,7 @@ export const toolCommands = <E, R>(
+           const { printJson, whoami } = yield* toolsClient;
+           const known = yield* whoami(target);
+           yield* printJson({
+-            host: target.host,
++            host: target.url,
+             mcp: target.url,
+             ...Schema.encodeSync(McpWhoami)(known),
+           });

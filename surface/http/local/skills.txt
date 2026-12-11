@@ -1,0 +1,112 @@
+# The 3 typed endpoints of the skills API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /v1/apps/:app/skill-bundle  200 Success
+GET /v1/apps/:app/skill-bundle  200 application/json.app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/skill-bundle  200 application/json.app.id: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/skill-bundle  200 application/json.app.name: string
+GET /v1/apps/:app/skill-bundle  200 application/json.app.slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+GET /v1/apps/:app/skill-bundle  200 application/json.app: closed object
+GET /v1/apps/:app/skill-bundle  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/apps/:app/skill-bundle  200 application/json.revision: string (pattern "^[a-f0-9]{64}$")
+GET /v1/apps/:app/skill-bundle  200 application/json.skills: Array<closed object>
+GET /v1/apps/:app/skill-bundle  200 application/json.skills[].allowed-tools?: string
+GET /v1/apps/:app/skill-bundle  200 application/json.skills[].compatibility?: string
+GET /v1/apps/:app/skill-bundle  200 application/json.skills[].description: string
+GET /v1/apps/:app/skill-bundle  200 application/json.skills[].files: Array<closed object>
+GET /v1/apps/:app/skill-bundle  200 application/json.skills[].files[].content: string
+GET /v1/apps/:app/skill-bundle  200 application/json.skills[].files[].path: string (minLength 1)
+GET /v1/apps/:app/skill-bundle  200 application/json.skills[].files[]: closed object
+GET /v1/apps/:app/skill-bundle  200 application/json.skills[].license?: string
+GET /v1/apps/:app/skill-bundle  200 application/json.skills[].metadata?: Record<string, string>
+GET /v1/apps/:app/skill-bundle  200 application/json.skills[].name: string (minLength 1)
+GET /v1/apps/:app/skill-bundle  200 application/json.skills[]: closed object
+GET /v1/apps/:app/skill-bundle  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/apps/:app/skill-bundle  200 application/json: closed object
+GET /v1/apps/:app/skill-bundle  api middleware executor/RequestRejection
+GET /v1/apps/:app/skill-bundle  description: Read every skill and its text references from one evaluation of the selected version.
+GET /v1/apps/:app/skill-bundle  endpoint skills.bundle
+GET /v1/apps/:app/skill-bundle  error 400: AccountChoiceUnsupported | RequestInvalid | SkillDefinitionInvalid
+GET /v1/apps/:app/skill-bundle  error 404: AccountNotFound | AppNotFound | VersionNotFound
+GET /v1/apps/:app/skill-bundle  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | SkillRevisionChanged
+GET /v1/apps/:app/skill-bundle  error 422: AccountSelectionInvalid
+GET /v1/apps/:app/skill-bundle  error 500: CredentialsError | StorageError
+GET /v1/apps/:app/skill-bundle  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /v1/apps/:app/skill-bundle  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/skill-bundle  path app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/skill-bundle  query accounts?: string
+GET /v1/apps/:app/skill-bundle  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/apps/:app/skill-bundle  query owner?: string (minLength 1)
+GET /v1/apps/:app/skill-bundle  query revision?: string (pattern "^[a-f0-9]{64}$")
+GET /v1/apps/:app/skill-bundle  query version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/apps/:app/skills  200 Success
+GET /v1/apps/:app/skills  200 application/json.app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/skills  200 application/json.app.id: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/skills  200 application/json.app.name: string
+GET /v1/apps/:app/skills  200 application/json.app.slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+GET /v1/apps/:app/skills  200 application/json.app: closed object
+GET /v1/apps/:app/skills  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/apps/:app/skills  200 application/json.revision: string (pattern "^[a-f0-9]{64}$")
+GET /v1/apps/:app/skills  200 application/json.skills: Array<closed object>
+GET /v1/apps/:app/skills  200 application/json.skills[].allowed-tools?: string
+GET /v1/apps/:app/skills  200 application/json.skills[].compatibility?: string
+GET /v1/apps/:app/skills  200 application/json.skills[].description: string
+GET /v1/apps/:app/skills  200 application/json.skills[].license?: string
+GET /v1/apps/:app/skills  200 application/json.skills[].metadata?: Record<string, string>
+GET /v1/apps/:app/skills  200 application/json.skills[].name: string (minLength 1)
+GET /v1/apps/:app/skills  200 application/json.skills[]: closed object
+GET /v1/apps/:app/skills  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/apps/:app/skills  200 application/json: closed object
+GET /v1/apps/:app/skills  api middleware executor/RequestRejection
+GET /v1/apps/:app/skills  description: List this app's skill metadata using the chosen accounts. The response identifies its version.
+GET /v1/apps/:app/skills  endpoint skills.list
+GET /v1/apps/:app/skills  error 400: AccountChoiceUnsupported | RequestInvalid | SkillDefinitionInvalid
+GET /v1/apps/:app/skills  error 404: AccountNotFound | AppNotFound | VersionNotFound
+GET /v1/apps/:app/skills  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | SkillRevisionChanged
+GET /v1/apps/:app/skills  error 422: AccountSelectionInvalid
+GET /v1/apps/:app/skills  error 500: CredentialsError | StorageError
+GET /v1/apps/:app/skills  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /v1/apps/:app/skills  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/skills  path app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/skills  query accounts?: string
+GET /v1/apps/:app/skills  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/apps/:app/skills  query owner?: string (minLength 1)
+GET /v1/apps/:app/skills  query revision?: string (pattern "^[a-f0-9]{64}$")
+GET /v1/apps/:app/skills  query version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/apps/:app/skills/:name  200 Success
+GET /v1/apps/:app/skills/:name  200 application/json.allowed-tools?: string
+GET /v1/apps/:app/skills/:name  200 application/json.app.id description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/skills/:name  200 application/json.app.id: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/skills/:name  200 application/json.app.name: string
+GET /v1/apps/:app/skills/:name  200 application/json.app.slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
+GET /v1/apps/:app/skills/:name  200 application/json.app: closed object
+GET /v1/apps/:app/skills/:name  200 application/json.compatibility?: string
+GET /v1/apps/:app/skills/:name  200 application/json.content: string
+GET /v1/apps/:app/skills/:name  200 application/json.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/apps/:app/skills/:name  200 application/json.description: string
+GET /v1/apps/:app/skills/:name  200 application/json.file: string
+GET /v1/apps/:app/skills/:name  200 application/json.files: Array<string>
+GET /v1/apps/:app/skills/:name  200 application/json.license?: string
+GET /v1/apps/:app/skills/:name  200 application/json.metadata?: Record<string, string>
+GET /v1/apps/:app/skills/:name  200 application/json.name: string (minLength 1)
+GET /v1/apps/:app/skills/:name  200 application/json.revision: string (pattern "^[a-f0-9]{64}$")
+GET /v1/apps/:app/skills/:name  200 application/json.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/apps/:app/skills/:name  200 application/json: closed object
+GET /v1/apps/:app/skills/:name  api middleware executor/RequestRejection
+GET /v1/apps/:app/skills/:name  description: Read SKILL.md or a listed file within the skill. Pass the returned version and revision, and the same accounts, when reading references to reject changed content. Files are text; they are never executed.
+GET /v1/apps/:app/skills/:name  endpoint skills.read
+GET /v1/apps/:app/skills/:name  error 400: AccountChoiceUnsupported | RequestInvalid | SkillDefinitionInvalid
+GET /v1/apps/:app/skills/:name  error 404: AccountNotFound | AppNotFound | AppSkillNotFound | VersionNotFound
+GET /v1/apps/:app/skills/:name  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | SkillRevisionChanged
+GET /v1/apps/:app/skills/:name  error 422: AccountSelectionInvalid
+GET /v1/apps/:app/skills/:name  error 500: CredentialsError | StorageError
+GET /v1/apps/:app/skills/:name  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /v1/apps/:app/skills/:name  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /v1/apps/:app/skills/:name  path app: string (pattern "^app_[\\s\\S]+$")
+GET /v1/apps/:app/skills/:name  path name: string (minLength 1)
+GET /v1/apps/:app/skills/:name  query accounts?: string
+GET /v1/apps/:app/skills/:name  query deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /v1/apps/:app/skills/:name  query file?: string
+GET /v1/apps/:app/skills/:name  query owner?: string (minLength 1)
+GET /v1/apps/:app/skills/:name  query revision?: string (pattern "^[a-f0-9]{64}$")
+GET /v1/apps/:app/skills/:name  query version?: string (pattern "^dpl_[\\s\\S]+$")

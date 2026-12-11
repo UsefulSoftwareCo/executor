@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/proof-reading.ts b/ci/src/contracts/proof-reading.ts
+index 90a25efb07..3fb3064d50 100644
+--- a/ci/src/contracts/proof-reading.ts
++++ b/ci/src/contracts/proof-reading.ts
+@@ -252,7 +252,7 @@ export const readProof = (input: {
+           .map((journey) => journey.journey)
+           .join(", ")} failed or moved where the plan expected it to stay`,
+       };
+-    if (journeys.some((journey) => journey.passed) || provenTests.length > 0)
++    if (journeys.some((journey) => journey.passed))
+       return { ...claim, journeys, tests, state: "proven", why: "" };
+     const testsNote = input.tests.listed
+       ? tests.length > 0

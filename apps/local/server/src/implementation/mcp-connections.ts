@@ -6,7 +6,7 @@ import {
   type ConnectionApp,
 } from "@executor-js/mcp-auth/connections";
 import { mcpResource } from "@executor-js/mcp-auth";
-import type { Executor } from "@executor-js/sdk/core";
+import { NewFormatAppAccounts, hasDeclaredAccounts, type Executor } from "@executor-js/sdk/core";
 import { Effect, Schema } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { DashboardApi } from "../contracts/dashboard.ts";
@@ -14,14 +14,33 @@ import { AuthStorageError } from "../contracts/auth.ts";
 import type { LocalMcpOAuth } from "./mcp-oauth.ts";
 import type { SqlClient } from "effect/sql";
 import { linkedAccounts } from "./app-accounts.ts";
+import { newFormatLinks } from "./new-format-app-accounts.ts";
+import { appsHostAppView, appsHostPlane } from "@executor-js/apps-host";
 
 const resolveApp = (sql: SqlClient.SqlClient, executor: Executor, input: ConnectionApp) =>
   Effect.gen(function* () {
     const invalid = (reason: ConnectionAccessInvalid["reason"]) =>
       new ConnectionAccessInvalid({ app: input.app, reason });
-    const app = yield* executor.apps
+    const view = appsHostPlane(executor) === undefined ? executor : appsHostAppView(executor);
+    const app = yield* view.apps
       .get({ app: input.app })
       .pipe(Effect.catchTag("AppNotFound", () => Effect.fail(invalid("app"))));
+    if (hasDeclaredAccounts(app)) {
+      if (!input.runsAs.some((target) => target.kind !== "app")) return input;
+      const pinned = new Set(
+        (yield* newFormatLinks(executor, app.id, "user").pipe(
+          Effect.catchTag("StorageError", () =>
+            Effect.fail(new NewFormatAppAccounts({ app: app.id })),
+          ),
+        )).map((link) => link.account.id as string),
+      );
+      yield* Effect.forEach(input.runsAs, (target) =>
+        target.kind === "account" && !pinned.has(target.id)
+          ? Effect.fail(invalid("account"))
+          : Effect.void,
+      );
+      return input;
+    }
     const needsAccount = Object.values(app.requirements.accounts).some(
       (requirement) => requirement.scope === "user",
     );
@@ -81,7 +100,12 @@ export const localMcpConnectionHandlers = (
         Effect.gen(function* () {
           const policy = yield* resolve(payload.apps);
           const saved = yield* oauth.connections
-            .create({ id: payload.id, name: payload.name, policy })
+            .create({
+              id: payload.id,
+              name: payload.name,
+              policy,
+              ...(payload.toolMode === undefined ? {} : { toolMode: payload.toolMode }),
+            })
             .pipe(
               Effect.mapError((status) =>
                 status === 409
@@ -98,7 +122,12 @@ export const localMcpConnectionHandlers = (
             return yield* new ConnectionNotFound({ connection: params.connection });
           const policy = yield* resolve(payload.apps);
           const saved = yield* oauth.connections
-            .update({ id: params.connection, name: payload.name, policy })
+            .update({
+              id: params.connection,
+              name: payload.name,
+              policy,
+              ...(payload.toolMode === undefined ? {} : { toolMode: payload.toolMode }),
+            })
             .pipe(
               Effect.mapError((status) =>
                 status === 404

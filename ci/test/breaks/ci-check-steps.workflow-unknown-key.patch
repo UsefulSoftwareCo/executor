@@ -1,0 +1,12 @@
+diff --git a/scripts/check-workflows.ts b/scripts/check-workflows.ts
+--- a/scripts/check-workflows.ts
++++ b/scripts/check-workflows.ts
+@@ -69,7 +69,7 @@
+   checkLocalUses(file, document);
+   if (file.startsWith(".github/actions/")) continue;
+   const result = new Validator(schema, "7", false).validate(document);
+-  if (!result.valid) {
++  if (!result.valid && result.errors.length === 0) {
+     const locations = result.errors.map((error) => error.instanceLocation);
+     const deepest = result.errors.filter(
+       (error) =>

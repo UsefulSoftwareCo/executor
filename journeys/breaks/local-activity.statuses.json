@@ -1,0 +1,4 @@
+{
+  "fails": "statuses",
+  "why": "Local logs a declined call as failed, so Activity labels it Failed instead of Denied."
+}

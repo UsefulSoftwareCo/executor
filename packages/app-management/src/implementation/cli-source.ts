@@ -7,7 +7,10 @@ import {
   encodeBase64,
   gitBlobId,
   inlineBytes,
-  isPublicSourcePath,
+  appsMajorOfManifest,
+  builtPageSourcePrefix,
+  isNewFormatMajor,
+  isServedAsIsPath,
   publicFileLimits,
   publicSourcePrefix,
   removedPaths,
@@ -16,6 +19,9 @@ import {
 } from "@executor-js/sdk/core";
 import { pushTree, type PushFile } from "@executor-js/app-source/git-client";
 import { SourceRejected } from "../client-error.ts";
+import { formatBytes, formatCount, ignoredSource } from "./format.ts";
+
+export { formatBytes, formatCount, ignoredSource };
 
 export interface LocalFile {
   readonly path: string;
@@ -24,14 +30,6 @@ export interface LocalFile {
   readonly read: Effect.Effect<Uint8Array, SourceError>;
 }
 
-export const ignoredSource = [".git", "node_modules", ".DS_Store"];
-export const formatBytes = (bytes: number) =>
-  bytes >= 1024 * 1024
-    ? `${Number((bytes / (1024 * 1024)).toFixed(1))} MiB`
-    : bytes >= 1024
-      ? `${Number((bytes / 1024).toFixed(1))} KiB`
-      : `${bytes} bytes`;
-export const formatCount = (count: number) => count.toLocaleString("en-US");
 const namedPaths = 20;
 const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
 const decodeText = (bytes: Uint8Array) =>
@@ -42,9 +40,9 @@ const largest = (files: ReadonlyArray<{ readonly path: string; readonly size: nu
 const listed = (files: ReadonlyArray<{ readonly path: string; readonly size: number }>) =>
   files.map((file) => `${file.path} (${formatBytes(file.size)})`).join(", ");
 
-const withinLimits = (files: ReadonlyArray<{ readonly path: string; readonly size: number }>) => {
-  const code = files.filter((file) => !isPublicSourcePath(file.path));
-  const served = files.filter((file) => isPublicSourcePath(file.path));
+const todaysLimits = (files: ReadonlyArray<{ readonly path: string; readonly size: number }>) => {
+  const code = files.filter((file) => !isServedAsIsPath(false, file.path));
+  const served = files.filter((file) => isServedAsIsPath(false, file.path));
   const fail = (reason: "files" | "bytes", detail: string, paths: ReadonlyArray<string>) =>
     Effect.fail(new SourceRejected({ reason, detail, paths: [...paths] }));
   if (code.length > sourceLimits.files)
@@ -83,6 +81,54 @@ const withinLimits = (files: ReadonlyArray<{ readonly path: string; readonly siz
   return Effect.void;
 };
 
+const newFormatLimits = (
+  files: ReadonlyArray<{ readonly path: string; readonly size: number }>,
+) => {
+  const code = files.filter((file) => !isServedAsIsPath(true, file.path));
+  const served = files.filter((file) => isServedAsIsPath(true, file.path));
+  const fail = (reason: "files" | "bytes", detail: string, paths: ReadonlyArray<string>) =>
+    Effect.fail(new SourceRejected({ reason, detail, paths: [...paths] }));
+  if (code.length > sourceLimits.files)
+    return fail(
+      "files",
+      `The source has ${formatCount(code.length)} files; Executor accepts at most ${formatCount(sourceLimits.files)}. That limit counts code, every file outside ${publicSourcePrefix} and ${builtPageSourcePrefix}; files under those have their own. The CLI already skips ${ignoredSource.join(", ")}; remove generated or unneeded files, or move files the page serves as they are into ${publicSourcePrefix}.`,
+      [],
+    );
+  const codeBytes = code.reduce((sum, file) => sum + file.size, 0);
+  if (codeBytes > sourceLimits.bytes)
+    return fail(
+      "bytes",
+      `The code outside ${publicSourcePrefix} and ${builtPageSourcePrefix} holds ${formatBytes(codeBytes)} (${formatCount(codeBytes)} bytes); Executor accepts at most ${formatBytes(sourceLimits.bytes)} (${formatCount(sourceLimits.bytes)} bytes). The largest files: ${listed(largest(code))}. Files the page serves as they are belong in ${publicSourcePrefix}, which has its own limits.`,
+      largest(code).map((file) => file.path),
+    );
+  if (served.length > publicFileLimits.files)
+    return fail(
+      "files",
+      `The source has ${formatCount(served.length)} files under ${publicSourcePrefix} and ${builtPageSourcePrefix}; Executor accepts at most ${formatCount(publicFileLimits.files)}.`,
+      [],
+    );
+  const oversized = served.filter((file) => file.size > publicFileLimits.fileBytes);
+  if (oversized.length > 0)
+    return fail(
+      "bytes",
+      `${formatCount(oversized.length)} ${oversized.length === 1 ? "file is" : "files are"} larger than ${formatCount(publicFileLimits.fileBytes)} bytes, the most one file under ${publicSourcePrefix} or ${builtPageSourcePrefix} may hold: ${listed(oversized.slice(0, namedPaths))}.`,
+      oversized.slice(0, namedPaths).map((file) => file.path),
+    );
+  const servedBytes = served.reduce((sum, file) => sum + file.size, 0);
+  if (servedBytes > publicFileLimits.bytes)
+    return fail(
+      "bytes",
+      `The files under ${publicSourcePrefix} and ${builtPageSourcePrefix} hold ${formatBytes(servedBytes)}; Executor accepts at most ${formatCount(publicFileLimits.bytes)} bytes. The largest files: ${listed(largest(served))}.`,
+      largest(served).map((file) => file.path),
+    );
+  return Effect.void;
+};
+
+export const withinLimits = (
+  newFormat: boolean,
+  files: ReadonlyArray<{ readonly path: string; readonly size: number }>,
+) => (newFormat ? newFormatLimits(files) : todaysLimits(files));
+
 const invalid = (detail: string) => new SourceRejected({ reason: "invalid", detail, paths: [] });
 
 const checkPaths = (files: ReadonlyArray<{ readonly path: string }>) =>
@@ -96,10 +142,10 @@ const checkPaths = (files: ReadonlyArray<{ readonly path: string }>) =>
       return yield* invalid("The files are not a valid app source: expected a root index.ts.");
   });
 
-const binaryCode = (files: ReadonlyArray<LocalFile>) =>
+const binaryCode = (newFormat: boolean, files: ReadonlyArray<LocalFile>) =>
   Effect.gen(function* () {
     const binary = files.filter(
-      (file) => !isPublicSourcePath(file.path) && file.text === undefined,
+      (file) => !isServedAsIsPath(newFormat, file.path) && file.text === undefined,
     );
     if (binary.length > 0)
       return yield* new SourceRejected({
@@ -109,7 +155,11 @@ const binaryCode = (files: ReadonlyArray<LocalFile>) =>
           .map((file) => file.path)
           .join(
             ", ",
-          )}${binary.length > namedPaths ? `, and ${formatCount(binary.length - namedPaths)} more` : ""}. Only files under ${publicSourcePrefix} may be binary: move files the page serves as they are there.`,
+          )}${binary.length > namedPaths ? `, and ${formatCount(binary.length - namedPaths)} more` : ""}${
+          newFormat
+            ? `. Only files under ${publicSourcePrefix} (served as they are) and ${builtPageSourcePrefix} (a page built before the deploy) may be binary: move files the page serves as they are into ${publicSourcePrefix}.`
+            : `. Only files under ${publicSourcePrefix} may be binary: move files the page serves as they are there.`
+        }`,
         paths: binary.slice(0, namedPaths).map((file) => file.path),
       });
   });
@@ -142,16 +192,31 @@ export const readSource = (location: string) =>
           read: Effect.succeed(bytes),
         });
       }
-      yield* withinLimits(files);
+      const newFormat = isNewFormatSource(files);
+      yield* withinLimits(newFormat, files);
       yield* checkPaths(files);
-      yield* binaryCode(files);
+      yield* binaryCode(newFormat, files);
       return files as ReadonlyArray<LocalFile>;
     }
+    const manifestPath = path.join(location, "package.json");
+    const manifestBytes = yield* fs.stat(manifestPath).pipe(
+      Effect.flatMap((info) =>
+        info.type === "File" && Number(info.size) <= sourceLimits.bytes
+          ? Effect.map(fs.readFile(manifestPath), Option.some)
+          : Effect.succeed(Option.none<Uint8Array>()),
+      ),
+      Effect.orElseSucceed(() => Option.none<Uint8Array>()),
+    );
+    const manifestText = Option.isSome(manifestBytes)
+      ? Option.getOrUndefined(yield* decodeText(manifestBytes.value))
+      : undefined;
+    const newFormat = isNewFormatMajor(appsMajorOfManifest(manifestText));
+    const refusesLinks = newFormat;
     const walk = (
       relative: ReadonlyArray<string>,
     ): Effect.Effect<
       ReadonlyArray<{ path: string; location: string; size: number }>,
-      PlatformError
+      PlatformError | SourceRejected
     > =>
       Effect.gen(function* () {
         const directory = path.join(location, ...relative);
@@ -162,6 +227,12 @@ export const readSource = (location: string) =>
           Effect.gen(function* () {
             const segments = [...relative, entry];
             const file = path.join(directory, entry);
+            if (refusesLinks && Option.isSome(yield* Effect.option(fs.readLink(file))))
+              return yield* new SourceRejected({
+                reason: "invalid",
+                detail: `${segments.join("/")} is a symbolic link, and the CLI does not follow links. Copy what it points to into the app's directory, or remove the link.`,
+                paths: [segments.join("/")],
+              });
             const info = yield* fs.stat(file);
             if (info.type === "Directory") return yield* walk(segments);
             if (info.type !== "File") return [];
@@ -171,19 +242,23 @@ export const readSource = (location: string) =>
         return nested.flat();
       });
     const found = yield* walk([]);
-    yield* withinLimits(found);
+    yield* withinLimits(newFormat, found);
     yield* checkPaths(found);
     const files: ReadonlyArray<LocalFile> = yield* Effect.forEach(found, (file) =>
       Effect.gen(function* () {
         const read = fs
           .readFile(file.location)
           .pipe(Effect.mapError(() => new SourceError({ reason: "storage" })));
-        if (isPublicSourcePath(file.path)) return { path: file.path, size: file.size, read };
-        const text = yield* decodeText(yield* fs.readFile(file.location));
+        if (isServedAsIsPath(newFormat, file.path))
+          return { path: file.path, size: file.size, read };
+        const text =
+          file.path === "package.json" && Option.isSome(manifestBytes)
+            ? Option.fromUndefinedOr(manifestText)
+            : yield* decodeText(yield* fs.readFile(file.location));
         return { path: file.path, size: file.size, text: Option.getOrUndefined(text), read };
       }),
     );
-    yield* binaryCode(files);
+    yield* binaryCode(newFormat, files);
     return files;
   });
 
@@ -210,8 +285,13 @@ export const requestFiles = (files: ReadonlyArray<LocalFile>) =>
     ),
   );
 
-export const codeOnly = (files: ReadonlyArray<LocalFile>) =>
-  files.filter((file) => !isPublicSourcePath(file.path));
+export const isNewFormatSource = (files: ReadonlyArray<Pick<LocalFile, "path" | "text">>) =>
+  isNewFormatMajor(appsMajorOfManifest(files.find((file) => file.path === "package.json")?.text));
+
+export const codeOnly = (files: ReadonlyArray<LocalFile>) => {
+  const newFormat = isNewFormatSource(files);
+  return files.filter((file) => !isServedAsIsPath(newFormat, file.path));
+};
 
 export const pushSource = (input: {
   readonly url: string;

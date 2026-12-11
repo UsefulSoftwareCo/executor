@@ -1,0 +1,21 @@
+- main:
+  - status
+- dialog "Create from an MCP server":
+  - heading "Create from an MCP server" [level=2]
+  - paragraph: Turn a remote MCP server into an app by its URL.
+  - group:
+    - text: App name
+    - textbox "App name":
+      - /placeholder: My app
+      - text: Broken
+    - text: MCP server URL
+    - textbox "MCP server URL":
+      - /placeholder: https://example.com/mcp
+      - text: ftp://files.example.com/mcp
+    - text: Executor checks whether this server needs no sign-in or supports OAuth.
+  - alert: Use an HTTP or HTTPS URL without credentials, query parameters, or fragments.
+  - button "Add app"
+  - paragraph:
+    - text: OpenAPI spec, API key or another service?
+    - button "Start from scratch"
+  - button "Close"

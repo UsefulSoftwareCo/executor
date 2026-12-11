@@ -1,0 +1,4 @@
+{
+  "fails": "browser-approvals",
+  "why": "Choosing Browser approvals keeps the schedule on Skip approvals."
+}

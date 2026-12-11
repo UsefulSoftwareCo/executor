@@ -3,6 +3,7 @@ import { WebhookSetupPage as SharedPage } from "@executor-js/ui/dashboard/webhoo
 import type { AppId, WebhookId } from "@executor-js/sdk";
 import { localWebhookSetupAtoms } from "../../contracts/webhook-setup.ts";
 import { Failure } from "../components/common.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 export function WebhookSetupPage({
   appId,
   subscriptionId,
@@ -11,9 +12,9 @@ export function WebhookSetupPage({
   readonly subscriptionId: WebhookId;
 }) {
   const atoms = localWebhookSetupAtoms(appId, subscriptionId);
-  const complete = useAtomSet(atoms.complete, { mode: "promiseExit" });
-  const remove = useAtomSet(atoms.remove, { mode: "promiseExit" });
-  const confirmRemoval = useAtomSet(atoms.confirmRemoval, { mode: "promiseExit" });
+  const complete = useSettled(useAtomSet(atoms.complete, { mode: "promiseExit" }));
+  const remove = useSettled(useAtomSet(atoms.remove, { mode: "promiseExit" }));
+  const confirmRemoval = useSettled(useAtomSet(atoms.confirmRemoval, { mode: "promiseExit" }));
   return (
     <SharedPage
       result={useAtomValue(atoms.details)}

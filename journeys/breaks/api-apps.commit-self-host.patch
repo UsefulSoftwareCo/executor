@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/git-sources.ts b/packages/sdk/src/implementation/git-sources.ts
+index c8c5f1239a..031ed60fc0 100644
+--- a/packages/sdk/src/implementation/git-sources.ts
++++ b/packages/sdk/src/implementation/git-sources.ts
+@@ -29,7 +29,7 @@ export const gitSourceStorage = (repositories: RepositoryBackend): AppSourceStor
+       const { commit, removed } = yield* repositories.commit({
+         id: input.code,
+         branch: "main",
+-        expected: input.expected,
++        expected: null,
+         files: input.files,
+         message: input.message,
+       });

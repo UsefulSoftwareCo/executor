@@ -166,6 +166,10 @@ export const resumeUnavailableMessage = (reason: ResumeUnavailableReason): strin
       return `Executor has no retained record of this request for this caller, so it cannot say whether it was issued or what became of it. It may belong to another user, grant, scoped connection or approval mode, or the ID may be mistyped. A record can also be missing after Executor restarted, after it pruned old requests, or when its storage was unavailable. pending lists this caller's open requests. In model mode, a new MCP session on the same grant can still answer its requests. ${check}`;
   }
 };
+export const lostProgramMessage = (origin: "call" | "calls" | "execute"): string =>
+  origin === "call"
+    ? "Executor restarted while this call waited for an answer, and the call could not be sent again. Nothing after the question ran. Check current state with a safe read before calling the tool again."
+    : `Executor restarted while this ${origin === "execute" ? "execute program" : "call with several calls"} waited for an answer, so the ${origin === "execute" ? "program was lost" : "other calls' results were lost"}: nothing after the question ran, and Executor will not run it again. Calls that finished before the question may have made changes. Check current state with a safe read, then start a new ${origin === "execute" ? "execute" : "call"} only for what is still needed.`;
 export const OpenInteraction = Schema.Struct({
   requestId: InteractionId,
   status: Schema.Literals(["approval-required", "input-required"]),
@@ -212,9 +216,17 @@ export const McpErrorResponse = Schema.Struct({
   reference: Schema.optionalKey(FailureReference),
 });
 export type McpErrorResponse = typeof McpErrorResponse.Type;
+const TrustedJson = Schema.declare((value: unknown): value is Schema.Json => value !== undefined, {
+  toJsonSchema: () => ({}),
+});
+
 export const ExecuteResult = Schema.Struct({
   execution: Schema.Union([
-    Schema.Struct({ ...CodeMode.Success.fields, toolCalls: Schema.Array(McpToolCall) }),
+    Schema.Struct({
+      ...CodeMode.Success.fields,
+      value: TrustedJson,
+      toolCalls: Schema.Array(McpToolCall),
+    }),
     Schema.Struct({
       ...CodeMode.Failure.fields,
       error: Schema.Struct({

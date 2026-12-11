@@ -1,4 +1,5 @@
 import { useRef, useState } from "react";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { useAtomValue } from "@effect/atom-react";
 import { Effect, Option, Schema } from "effect";
 import { HttpClient } from "effect/http";
@@ -24,18 +25,20 @@ type Update = NonNullable<typeof UpdateStatus.Type.update>;
 
 const updateAtom = Atom.family((organization: string) =>
   browserOnly(
-    BrowserAtoms.atom(
-      Effect.gen(function* () {
-        const client = yield* HttpClient.HttpClient;
-        const response = yield* client.get(
-          `/api/self-host/update?organization=${encodeURIComponent(organization)}`,
-        );
-        if (response.status !== 200) return Option.none<Update>();
-        const status = yield* Schema.decodeUnknownEffect(UpdateStatus)(yield* response.json);
-        return Option.fromNullOr(status.update);
-      }).pipe(
-        Effect.orElseSucceed(() => Option.none<Update>()),
-        Effect.provide(dashboardHttpClient),
+    settles(
+      BrowserAtoms.atom(
+        Effect.gen(function* () {
+          const client = yield* HttpClient.HttpClient;
+          const response = yield* client.get(
+            `/api/self-host/update?organization=${encodeURIComponent(organization)}`,
+          );
+          if (response.status !== 200) return Option.none<Update>();
+          const status = yield* Schema.decodeUnknownEffect(UpdateStatus)(yield* response.json);
+          return Option.fromNullOr(status.update);
+        }).pipe(
+          Effect.orElseSucceed(() => Option.none<Update>()),
+          Effect.provide(dashboardHttpClient),
+        ),
       ),
     ),
   ),

@@ -1,0 +1,172 @@
+# The 4 typed endpoints of the oauthClients API group served by the self-hosted server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+DELETE /api/organizations/:organization/oauth-clients/:client  200 Success
+DELETE /api/organizations/:organization/oauth-clients/:client  200 application/json.client: string (minLength 1)
+DELETE /api/organizations/:organization/oauth-clients/:client  200 application/json: closed object
+DELETE /api/organizations/:organization/oauth-clients/:client  api middleware executor/RequestRejection
+DELETE /api/organizations/:organization/oauth-clients/:client  api middleware hosted/RequireOrganization
+DELETE /api/organizations/:organization/oauth-clients/:client  description: Remove an OAuth client so no new connection can use it. Accounts already connected with it keep working, but a reconnect needs another client: the removed client's details are withdrawn.
+DELETE /api/organizations/:organization/oauth-clients/:client  endpoint oauthClients.remove
+DELETE /api/organizations/:organization/oauth-clients/:client  error 400: RequestInvalid
+DELETE /api/organizations/:organization/oauth-clients/:client  error 401: Unauthorized
+DELETE /api/organizations/:organization/oauth-clients/:client  error 403: Forbidden | OrganizationForbidden
+DELETE /api/organizations/:organization/oauth-clients/:client  error 404: OAuthClientNotFound | ProviderNotFound
+DELETE /api/organizations/:organization/oauth-clients/:client  error 409: AccessConflict | OAuthClientExists | OAuthClientNotEditable
+DELETE /api/organizations/:organization/oauth-clients/:client  error 422: OAuthClientsUnsupported
+DELETE /api/organizations/:organization/oauth-clients/:client  error 500: CredentialsError | StorageError
+DELETE /api/organizations/:organization/oauth-clients/:client  error 503: AuthenticationUnavailable
+DELETE /api/organizations/:organization/oauth-clients/:client  path client: string (minLength 1)
+DELETE /api/organizations/:organization/oauth-clients/:client  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/oauth-clients  200 Success
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients: Array<closed object>
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].access.audience: closed object | closed object | closed object
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].access.audience|1.kind: "private"
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].access.audience|1: closed object
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].access.audience|2.kind: "everyone"
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].access.audience|2: closed object
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].access.audience|3.groups: Array<string (minLength 1)> (maxItems 1000)
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].access.audience|3.kind: "groups"
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].access.audience|3: closed object
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].access.canManage: boolean
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].access.canUse: boolean
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].access.client: string (minLength 1)
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].access.creator: string | null
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].access.revision: string (minLength 1)
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].access: closed object
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].client.clientId: string (minLength 1)
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].client.createdAt: string
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].client.hasSecret: boolean
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].client.id: string (minLength 1)
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].client.issuer: string | null
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].client.owner: string (minLength 1)
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].client.source: "registered" | "metadata" | "manual"
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[].client: closed object
+GET /api/organizations/:organization/oauth-clients  200 application/json.clients[]: closed object
+GET /api/organizations/:organization/oauth-clients  200 application/json.redirectUri: string
+GET /api/organizations/:organization/oauth-clients  200 application/json.services: Array<closed object>
+GET /api/organizations/:organization/oauth-clients  200 application/json.services[].issuer: string
+GET /api/organizations/:organization/oauth-clients  200 application/json.services[].providers: [closed object, ...closed object] (minItems 1)
+GET /api/organizations/:organization/oauth-clients  200 application/json.services[].providers[0].id: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/oauth-clients  200 application/json.services[].providers[0].name: string (minLength 1)
+GET /api/organizations/:organization/oauth-clients  200 application/json.services[].providers[0]: closed object
+GET /api/organizations/:organization/oauth-clients  200 application/json.services[].providers[].id: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/oauth-clients  200 application/json.services[].providers[].name: string (minLength 1)
+GET /api/organizations/:organization/oauth-clients  200 application/json.services[].providers[]: closed object
+GET /api/organizations/:organization/oauth-clients  200 application/json.services[]: closed object
+GET /api/organizations/:organization/oauth-clients  200 application/json.unresolved: Array<closed object>
+GET /api/organizations/:organization/oauth-clients  200 application/json.unresolved[].id: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/oauth-clients  200 application/json.unresolved[].name: string (minLength 1)
+GET /api/organizations/:organization/oauth-clients  200 application/json.unresolved[]: closed object
+GET /api/organizations/:organization/oauth-clients  200 application/json: closed object
+GET /api/organizations/:organization/oauth-clients  api middleware executor/RequestRejection
+GET /api/organizations/:organization/oauth-clients  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/oauth-clients  endpoint oauthClients.list
+GET /api/organizations/:organization/oauth-clients  error 400: RequestInvalid
+GET /api/organizations/:organization/oauth-clients  error 401: Unauthorized
+GET /api/organizations/:organization/oauth-clients  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/oauth-clients  error 404: OAuthClientNotFound | ProviderNotFound
+GET /api/organizations/:organization/oauth-clients  error 409: AccessConflict | OAuthClientExists | OAuthClientNotEditable
+GET /api/organizations/:organization/oauth-clients  error 422: OAuthClientsUnsupported
+GET /api/organizations/:organization/oauth-clients  error 500: CredentialsError | StorageError
+GET /api/organizations/:organization/oauth-clients  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/oauth-clients  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+PATCH /api/organizations/:organization/oauth-clients/:client  200 Success
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.access.audience: closed object | closed object | closed object
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.access.audience|1.kind: "private"
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.access.audience|1: closed object
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.access.audience|2.kind: "everyone"
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.access.audience|2: closed object
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.access.audience|3.groups: Array<string (minLength 1)> (maxItems 1000)
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.access.audience|3.kind: "groups"
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.access.audience|3: closed object
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.access.canManage: boolean
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.access.canUse: boolean
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.access.client: string (minLength 1)
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.access.creator: string | null
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.access.revision: string (minLength 1)
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.access: closed object
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.client.clientId: string (minLength 1)
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.client.createdAt: string
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.client.hasSecret: boolean
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.client.id: string (minLength 1)
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.client.issuer: string | null
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.client.owner: string (minLength 1)
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.client.source: "registered" | "metadata" | "manual"
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json.client: closed object
+PATCH /api/organizations/:organization/oauth-clients/:client  200 application/json: closed object
+PATCH /api/organizations/:organization/oauth-clients/:client  api middleware executor/RequestRejection
+PATCH /api/organizations/:organization/oauth-clients/:client  api middleware hosted/RequireOrganization
+PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.audience?: closed object | closed object | closed object | null
+PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.audience?|1.kind: "private"
+PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.audience?|1: closed object
+PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.audience?|2.kind: "everyone"
+PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.audience?|2: closed object
+PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.audience?|3.groups: Array<string (minLength 1)> (maxItems 1000)
+PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.audience?|3.kind: "groups"
+PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.audience?|3: closed object
+PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.clientId?: string (minLength 1) | null
+PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.clientSecret?: string (minLength 1) | null
+PATCH /api/organizations/:organization/oauth-clients/:client  body application/json.revision: string (minLength 1)
+PATCH /api/organizations/:organization/oauth-clients/:client  body application/json: closed object
+PATCH /api/organizations/:organization/oauth-clients/:client  description: Edit a registered client's ID, secret and audience together, in one transaction, from the access revision the edit started with. Omitted fields keep their current values, and the secret is never returned. New connections use the change; accounts already connected keep the client their grant holds, and reconnect with its current details under its audience. Administrators only. Automatic clients fail with OAuthClientNotEditable; details another client holds or held fail with OAuthClientExists.
+PATCH /api/organizations/:organization/oauth-clients/:client  endpoint oauthClients.update
+PATCH /api/organizations/:organization/oauth-clients/:client  error 400: RequestInvalid
+PATCH /api/organizations/:organization/oauth-clients/:client  error 401: Unauthorized
+PATCH /api/organizations/:organization/oauth-clients/:client  error 403: Forbidden | OrganizationForbidden
+PATCH /api/organizations/:organization/oauth-clients/:client  error 404: OAuthClientNotFound | ProviderNotFound
+PATCH /api/organizations/:organization/oauth-clients/:client  error 409: AccessConflict | OAuthClientExists | OAuthClientNotEditable
+PATCH /api/organizations/:organization/oauth-clients/:client  error 422: OAuthClientsUnsupported
+PATCH /api/organizations/:organization/oauth-clients/:client  error 500: CredentialsError | StorageError
+PATCH /api/organizations/:organization/oauth-clients/:client  error 503: AuthenticationUnavailable
+PATCH /api/organizations/:organization/oauth-clients/:client  path client: string (minLength 1)
+PATCH /api/organizations/:organization/oauth-clients/:client  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+POST /api/organizations/:organization/oauth-clients  200 Success
+POST /api/organizations/:organization/oauth-clients  200 application/json.access.audience: closed object | closed object | closed object
+POST /api/organizations/:organization/oauth-clients  200 application/json.access.audience|1.kind: "private"
+POST /api/organizations/:organization/oauth-clients  200 application/json.access.audience|1: closed object
+POST /api/organizations/:organization/oauth-clients  200 application/json.access.audience|2.kind: "everyone"
+POST /api/organizations/:organization/oauth-clients  200 application/json.access.audience|2: closed object
+POST /api/organizations/:organization/oauth-clients  200 application/json.access.audience|3.groups: Array<string (minLength 1)> (maxItems 1000)
+POST /api/organizations/:organization/oauth-clients  200 application/json.access.audience|3.kind: "groups"
+POST /api/organizations/:organization/oauth-clients  200 application/json.access.audience|3: closed object
+POST /api/organizations/:organization/oauth-clients  200 application/json.access.canManage: boolean
+POST /api/organizations/:organization/oauth-clients  200 application/json.access.canUse: boolean
+POST /api/organizations/:organization/oauth-clients  200 application/json.access.client: string (minLength 1)
+POST /api/organizations/:organization/oauth-clients  200 application/json.access.creator: string | null
+POST /api/organizations/:organization/oauth-clients  200 application/json.access.revision: string (minLength 1)
+POST /api/organizations/:organization/oauth-clients  200 application/json.access: closed object
+POST /api/organizations/:organization/oauth-clients  200 application/json.client.clientId: string (minLength 1)
+POST /api/organizations/:organization/oauth-clients  200 application/json.client.createdAt: string
+POST /api/organizations/:organization/oauth-clients  200 application/json.client.hasSecret: boolean
+POST /api/organizations/:organization/oauth-clients  200 application/json.client.id: string (minLength 1)
+POST /api/organizations/:organization/oauth-clients  200 application/json.client.issuer: string | null
+POST /api/organizations/:organization/oauth-clients  200 application/json.client.owner: string (minLength 1)
+POST /api/organizations/:organization/oauth-clients  200 application/json.client.source: "registered" | "metadata" | "manual"
+POST /api/organizations/:organization/oauth-clients  200 application/json.client: closed object
+POST /api/organizations/:organization/oauth-clients  200 application/json: closed object
+POST /api/organizations/:organization/oauth-clients  api middleware executor/RequestRejection
+POST /api/organizations/:organization/oauth-clients  api middleware hosted/RequireOrganization
+POST /api/organizations/:organization/oauth-clients  body application/json.audience?: closed object | closed object | closed object | null
+POST /api/organizations/:organization/oauth-clients  body application/json.audience?|1.kind: "private"
+POST /api/organizations/:organization/oauth-clients  body application/json.audience?|1: closed object
+POST /api/organizations/:organization/oauth-clients  body application/json.audience?|2.kind: "everyone"
+POST /api/organizations/:organization/oauth-clients  body application/json.audience?|2: closed object
+POST /api/organizations/:organization/oauth-clients  body application/json.audience?|3.groups: Array<string (minLength 1)> (maxItems 1000)
+POST /api/organizations/:organization/oauth-clients  body application/json.audience?|3.kind: "groups"
+POST /api/organizations/:organization/oauth-clients  body application/json.audience?|3: closed object
+POST /api/organizations/:organization/oauth-clients  body application/json.clientId: string (minLength 1)
+POST /api/organizations/:organization/oauth-clients  body application/json.clientSecret?: string (minLength 1) | null
+POST /api/organizations/:organization/oauth-clients  body application/json.issuer: string
+POST /api/organizations/:organization/oauth-clients  body application/json: closed object
+POST /api/organizations/:organization/oauth-clients  description: Register an OAuth client from the service's developer settings for one authorization server (`issuer`), with the audience that may sign in with it (everyone in the organization by default). Every app of the organization that signs in at that server offers it. Administrators only. The client and its audience are recorded together. The secret is never returned. Details another client of the organization holds, or held before an edit, fail with OAuthClientExists.
+POST /api/organizations/:organization/oauth-clients  endpoint oauthClients.register
+POST /api/organizations/:organization/oauth-clients  error 400: RequestInvalid
+POST /api/organizations/:organization/oauth-clients  error 401: Unauthorized
+POST /api/organizations/:organization/oauth-clients  error 403: Forbidden | OrganizationForbidden
+POST /api/organizations/:organization/oauth-clients  error 404: OAuthClientNotFound | ProviderNotFound
+POST /api/organizations/:organization/oauth-clients  error 409: AccessConflict | OAuthClientExists | OAuthClientNotEditable
+POST /api/organizations/:organization/oauth-clients  error 422: OAuthClientsUnsupported
+POST /api/organizations/:organization/oauth-clients  error 500: CredentialsError | StorageError
+POST /api/organizations/:organization/oauth-clients  error 503: AuthenticationUnavailable
+POST /api/organizations/:organization/oauth-clients  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)

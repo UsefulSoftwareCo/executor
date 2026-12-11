@@ -6,6 +6,7 @@ import {
   HostedExecutor,
   OrganizationBilling,
   OrganizationIcons,
+  OrganizationPackages,
   OrganizationId,
   OrganizationRemovalFailed,
   OrganizationRemovals,
@@ -13,6 +14,7 @@ import {
   removeOrganizationDurably,
   type OrganizationRemovalStepRunner,
 } from "@executor-js/hosted-server";
+import { PackageRegistryHost } from "@executor-js/app-atproto";
 import { Billing } from "../contracts/billing.ts";
 import { cloudSentry } from "../implementation/error-reporting.ts";
 import { EventCleanup, sqlCancellation } from "./event-cleanup.ts";
@@ -54,7 +56,12 @@ export class OrganizationRemoval extends Cloudflare.Workflow<OrganizationRemoval
   Effect.gen(function* () {
     const reportErrors = yield* cloudSentry;
     const services = yield* Effect.context<
-      HostedExecutor | OrganizationIcons | OrganizationRemovals | SessionAuthentication | Billing
+      | HostedExecutor
+      | OrganizationIcons
+      | OrganizationRemovals
+      | SessionAuthentication
+      | Billing
+      | PackageRegistryHost
     >().pipe(
       Effect.map(
         Context.pick(
@@ -63,6 +70,7 @@ export class OrganizationRemoval extends Cloudflare.Workflow<OrganizationRemoval
           OrganizationRemovals,
           SessionAuthentication,
           Billing,
+          PackageRegistryHost,
         ),
       ),
     );
@@ -70,12 +78,17 @@ export class OrganizationRemoval extends Cloudflare.Workflow<OrganizationRemoval
     const cancellation = OrganizationBilling.of({
       cancel: (organization: OrganizationId) => billing.cancel(organization),
     });
+    const registry = Context.get(services, PackageRegistryHost);
+    const packages = OrganizationPackages.of({
+      remove: (owner) => Effect.flatMap(registry, (opened) => opened.removeOwner(owner)),
+    });
     return (input: { organization: string }) =>
       Effect.suspend(() => {
         const organization = OrganizationId.make(input.organization);
         return removeOrganizationDurably(organization, runner(organization)).pipe(
           Effect.provide(services),
           Effect.provideService(OrganizationBilling, cancellation),
+          Effect.provideService(OrganizationPackages, packages),
           reportErrors,
           Effect.orDie,
         );

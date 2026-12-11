@@ -1,4 +1,5 @@
 import { Layer } from "effect";
+import { shownApp } from "./shown-app.ts";
 import { HttpApiBuilder } from "effect/http-api";
 import { ExecutorApi } from "../contracts/http.ts";
 import type { Executor } from "../contracts/executor.ts";
@@ -97,7 +98,7 @@ export const executorHandlers = (executor: Executor) =>
         .handle("commit", ({ params, payload }) => executor.apps.commit({ ...params, ...payload }))
         .handle("copy", ({ payload }) => executor.apps.copy(payload))
         .handle("deploy", ({ payload }) => executor.apps.deploy(payload))
-        .handle("get", ({ params, query }) => executor.apps.get({ ...params, ...query }))
+        .handle("get", ({ params, query }) => shownApp(executor, { ...params, ...query }))
         .handle("list", ({ query }) => executor.apps.list(query))
         .handle("checkCredentials", ({ params, query, payload }) =>
           executor.apps.checkCredentials({ ...params, ...query, ...payload }),
@@ -135,7 +136,8 @@ export const executorHandlers = (executor: Executor) =>
       handlers
         .handle("list", ({ query }) => executor.registry.list(query))
         .handle("snapshot", ({ query }) => executor.registry.snapshot(query))
-        .handle("file", ({ query }) => executor.registry.file(query)),
+        .handle("file", ({ query }) => executor.registry.file(query))
+        .handle("icon", ({ query }) => executor.registry.icon(query)),
     ),
     HttpApiBuilder.group(ExecutorApi, "owners", (handlers) =>
       handlers

@@ -8,7 +8,7 @@ import { gitSourceStorage } from "./git-sources.ts";
 import { makeRegistry } from "./registry.ts";
 import { remoteRegistry } from "./remote-registry.ts";
 import { aesGcmCredentials } from "./credentials.ts";
-import { hostedExecutorOrigin } from "../contracts/registry.ts";
+import { PublicListingIconsHost, hostedExecutorOrigin } from "../contracts/registry.ts";
 import { defaultToolListingPolicy } from "../contracts/declarations.ts";
 import { storedApp } from "./apps.ts";
 import { initializeAppRepository, recoverAppRepositories } from "./initial-source.ts";
@@ -21,12 +21,7 @@ import { AppId, CredentialsError, NotImplemented, StorageError } from "../contra
 import { makeWebhooks } from "./webhooks.ts";
 import { makeAppData } from "./app-storage.ts";
 import { makeAccountConnections } from "./account-connections.ts";
-import { makeAccounts, storedAccount } from "./accounts.ts";
-import { makeSavedOAuthClients } from "./saved-oauth-clients.ts";
-import { makeOwnerMoves } from "./owner-moves.ts";
-import { SavedOAuthClientsHost } from "../contracts/oauth-clients.ts";
-import { OwnerMovesHost } from "../contracts/owner.ts";
-import { UnremovableWebhooksHost } from "../contracts/webhooks.ts";
+import { makeAccounts, storedAccountMetadata } from "./accounts.ts";
 import { makeAccountHealth } from "./account-health.ts";
 import { makeApps } from "./apps.ts";
 import { makeOwners } from "./owners.ts";
@@ -232,13 +227,7 @@ export const createExecutor = (
         invocation: tools.prefetchInvocation,
         searchable: tools.prefetchSearchable,
       },
-      [SavedOAuthClientsHost]: makeSavedOAuthClients(db, credentials, crypto, options.hooks, [
-        ...(options.oauth?.savedClientCallbacks ?? []),
-        ...(options.oauth?.previousRedirectUris ?? []),
-        new URL("/api/oauth/callback", origin).href,
-      ]),
-      [OwnerMovesHost]: makeOwnerMoves(db, credentials),
-      [UnremovableWebhooksHost]: webhooks.unremovable,
+      [PublicListingIconsHost]: catalog.listingIcons,
       scheduler: schedules.dispatcher,
       events,
       schedules: schedules.operations,
@@ -246,12 +235,13 @@ export const createExecutor = (
         ...accountOperations,
         ...accountHealth,
         revocation: (input) =>
-          storedAccount(db, input.account, input.owner).pipe(
+          storedAccountMetadata(db, input.account, input.owner).pipe(
             Effect.flatMap((account) => oauth.revocation(account.id)),
             Effect.withSpan("sdk.accounts.revocation"),
           ),
       },
       managedAccounts: { add, replaceCredentials },
+      brokeredAccounts: oauth.brokeredAccounts,
       accountConnections: {
         ...connections,
         ...oauth.connections,
@@ -266,6 +256,14 @@ export const createExecutor = (
         deploy: (input) =>
           apps
             .deploy(input)
+            .pipe(
+              Effect.tap(({ app, version }) =>
+                app.activeVersion === version.id ? activated(app.id) : Effect.void,
+              ),
+            ),
+        deployChecked: (input, beforeWrite) =>
+          apps
+            .deployChecked(input, beforeWrite)
             .pipe(
               Effect.tap(({ app, version }) =>
                 app.activeVersion === version.id ? activated(app.id) : Effect.void,

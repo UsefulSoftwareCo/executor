@@ -33,6 +33,7 @@ import { groupsAtom, saveGroupAtom, removeGroupAtom } from "../../contracts/grou
 import { appError, type HostedError } from "../../contracts/errors.ts";
 import { GroupConflict } from "@executor-js/hosted-server/groups";
 import { Alert, AlertTitle, AlertDescription } from "@executor-js/ui/components/alert";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export const groupsPageReads: OrganizationPageReads = (organization, params) => [
   groupsAtom(organization),
@@ -70,7 +71,7 @@ function GroupContent({
   const [edit, setEdit] = useState<Group | "new" | null>(null);
   const [removing, setRemoving] = useState<Group | null>(null);
   const [removeError, setRemoveError] = useState<Cause.Cause<HostedError>>();
-  const remove = useAtomSet(removeGroupAtom(organization), { mode: "promiseExit" });
+  const remove = useSettled(useAtomSet(removeGroupAtom(organization), { mode: "promiseExit" }));
   const deletion = useAtomValue(removeGroupAtom(organization));
   const mutation = useAtomValue(saveGroupAtom(organization));
   const admin = data.canManage && (role === "admin" || role === "owner");
@@ -339,7 +340,7 @@ function GroupEditor({
   const latest = useAtomValue(groupsAtom(organization));
   const refresh = useAtomRefresh(groupsAtom(organization));
   const [search, setSearch] = useState("");
-  const save = useAtomSet(saveGroupAtom(organization), { mode: "promiseExit" });
+  const save = useSettled(useAtomSet(saveGroupAtom(organization), { mode: "promiseExit" }));
   const id = useId();
   const element = useRef<HTMLFormElement>(null);
   const focusFailure = useRef(false);

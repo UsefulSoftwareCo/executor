@@ -1,0 +1,45 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/executor/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/executor/apps
+    - link "Connections":
+      - /url: /org/executor/connect
+    - link "Accounts":
+      - /url: /org/executor/accounts
+    - link "Approvals":
+      - /url: /org/executor/approvals
+    - link "Groups":
+      - /url: /org/executor/groups
+    - link "Activity":
+      - /url: /org/executor/activity
+    - link "Settings":
+      - /url: /org/executor/organization
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - 'button "Organization: Lab"': Lab
+  - 'button "Account: Lab Administrator"': Lab Administrator
+- main:
+  - heading "Set up webhook" [level=1]
+  - paragraph: In the repository's settings, add a webhook with the Callback URL and the signing secret.
+  - text: Callback URL
+  - code: http://<loopback>/api/webhooks/<id:1>/<id:2>
+  - button "Copy callback url": Copy
+  - text: Signing secret
+  - code: ••••••••••••••••
+  - button "Show"
+  - button "Copy signing secret": Copy
+  - text: Setup details (JSON)
+  - textbox "Setup details (JSON) Enter valid JSON.": "{\"events\": ["
+  - alert: Enter valid JSON.
+  - checkbox "I added this webhook in the provider." [checked]
+  - text: I added this webhook in the provider.
+  - button "Finish setup" [disabled]
+  - button "Cancel setup"

@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/contracts/publish-listing.ts b/packages/ui/src/contracts/publish-listing.ts
+--- a/packages/ui/src/contracts/publish-listing.ts
++++ b/packages/ui/src/contracts/publish-listing.ts
+@@ -146,7 +146,7 @@ export const listingPrompt = (input: {
+     .filter(Boolean)
+     .join(" and ");
+   const task =
+-    todo.length === 0
++    todo.length < 0
+       ? `Its listing already has ${[present.slice(0, -1).join(", "), present.at(-1)].filter(Boolean).join(" and ")}. Review ${reviewSummary} so they are accurate, current and free of personal or customer data, and improve anything that is stale or unclear.`
+       : `Missing or worth improving:\n${todo.map((line) => `- ${line}`).join("\n")}`;
+   return `${intro}

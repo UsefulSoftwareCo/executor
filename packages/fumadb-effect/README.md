@@ -17,7 +17,7 @@ The source was imported from `fumadb-effect` revision
 attribution are retained in [LICENSE](LICENSE).
 
 - `src/contracts/`: schemas, errors, query and migration contracts.
-- `src/implementation/`: database factory, SQL adapter, migration engine and CLI.
+- `src/implementation/`: database factory, SQL adapter and migration engine.
 - `src/index.ts` and sibling entry points: public package exports.
 - [Playground](../../playground/fumadb-effect/): consumer and library examples.
 
@@ -139,24 +139,6 @@ Table and column names can be overridden with `ChatDB.names({ messages: { sql: "
 
 The migrator diffs schema versions (`mode: "from-schema"`, default) or introspects the database (`mode: "from-database"`). It supports creating and dropping tables, foreign keys, and unique constraints, and renaming tables and adding, updating, renaming, and dropping columns. On SQLite, column updates recreate the table and copy the data. Each migration runs in one transaction. `result.sql` renders the same migration as a script.
 
-## CLI
-
-`fumadb-effect/cli` builds an `effect/cli` command tree with `migrate:up`, `migrate:down`, `migrate:to [version]` (alias `migrate`), and `generate [version] --output <path>`.
-
-```ts
-// scripts/chat.ts (consumer side)
-import { NodeRuntime, NodeServices } from "@effect/platform-node";
-import { Effect } from "effect";
-import { makeCli } from "fumadb-effect/cli";
-import { client, Database } from "./lib/chat";
-
-const cli = makeCli({ db: client, command: "chat", version: "1.0.0" });
-
-cli.run().pipe(Effect.provide(Database), Effect.provide(NodeServices.layer), NodeRuntime.runMain);
-```
-
-Run it with `node scripts/chat.ts migrate:to latest`. Without a version, `migrate:to` prompts for one.
-
 ## Errors
 
 Every failure is a typed value in the error channel:
@@ -174,13 +156,9 @@ From the repository root:
 
 ```sh
 bun install
-bun run --cwd packages/fumadb-effect typecheck
-FUMADB_TEST_PROVIDERS=sqlite bun run --cwd packages/fumadb-effect test
+bun run typecheck
+bun run test packages/fumadb-effect
 ```
-
-For the full provider suite, start the package's Docker databases with
-`bun run --cwd packages/fumadb-effect db:up`, then run its tests without
-`FUMADB_TEST_PROVIDERS`. Use a separate `FUMADB_TEST_DATABASE` for concurrent runs.
 
 ## Differences from fumadb
 

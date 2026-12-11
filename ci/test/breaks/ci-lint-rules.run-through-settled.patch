@@ -1,0 +1,13 @@
+diff --git a/scripts/oxlint-plugin.ts b/scripts/oxlint-plugin.ts
+index 2ca7d8d3b9..589e726a76 100644
+--- a/scripts/oxlint-plugin.ts
++++ b/scripts/oxlint-plugin.ts
+@@ -1418,7 +1418,7 @@ const loadingCountsAsSettling = defineRule({
+           data: { name: memberPath(node.callee) ?? "This call", why: loadingAdvice },
+         });
+       const run = memberPath(node.callee);
+-      if (run === "Effect.runPromise" || run === "Effect.runPromiseExit")
++      if (run === "Effect.runPromise" && run === "Effect.runPromiseExit")
+         context.report({
+           node: node.callee,
+           messageId: "run",

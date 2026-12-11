@@ -1,0 +1,4 @@
+{
+  "fails": "ended",
+  "why": "A sign-in that has already finished is completed again, so returning from it connects a second account instead of saying it has ended."
+}

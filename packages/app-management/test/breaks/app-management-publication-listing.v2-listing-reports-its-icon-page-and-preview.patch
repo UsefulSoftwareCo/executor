@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/contracts/registry.ts b/packages/sdk/src/contracts/registry.ts
+--- a/packages/sdk/src/contracts/registry.ts
++++ b/packages/sdk/src/contracts/registry.ts
+@@ -418,7 +418,7 @@ export const publicationListing = (
+     screenshots,
+     ...(skills.length === 0 ? {} : { skills }),
+     page,
+     preview:
+-      page &&
++      true &&
+       previewFile !== undefined &&
+       isTextFile(previewFile) &&
+       previewFile.content.trim() !== "",

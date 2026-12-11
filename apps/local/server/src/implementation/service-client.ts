@@ -113,7 +113,6 @@ const probe = (registration: ServiceRegistration) =>
     Effect.timeout(timing.request),
     Effect.catchTag("TimeoutError", () => Effect.succeed(silent(true))),
     Effect.catchTag("HttpClientError", () => Effect.succeed(silent(false))),
-    Effect.provide(NodeHttpClient.layerNodeHttp),
   );
 
 export const registered = (directory: string) =>
@@ -132,7 +131,7 @@ export const registered = (directory: string) =>
     return status === undefined
       ? Option.none()
       : Option.some({ ...running(registration.value), status });
-  });
+  }).pipe(Effect.provide(NodeHttpClient.layerNodeHttp));
 
 export const discover = (directory: string, options: { readonly version?: string } = {}) =>
   registered(directory).pipe(
@@ -169,11 +168,7 @@ const requestStop = (registration: ServiceRegistration) =>
     HttpClientRequest.post(`${registration.url}${serviceStopPath}`).pipe(
       HttpClientRequest.bearerToken(Redacted.make(registration.password)),
     ),
-  ).pipe(
-    Effect.timeout(timing.request),
-    Effect.ignore,
-    Effect.provide(NodeHttpClient.layerNodeHttp),
-  );
+  ).pipe(Effect.timeout(timing.request), Effect.ignore);
 
 const terminate = (directory: string, registration: ServiceRegistration) =>
   Effect.gen(function* () {
@@ -208,7 +203,7 @@ export const stop = (directory: string) =>
   Effect.gen(function* () {
     const registration = yield* readRegistration(directory);
     if (Option.isSome(registration)) yield* terminate(directory, registration.value);
-  });
+  }).pipe(Effect.provide(NodeHttpClient.layerNodeHttp));
 
 const nodeOptions = (execArgv: ReadonlyArray<string>) =>
   execArgv.flatMap((option, index) => {
@@ -529,6 +524,7 @@ export const ensure = (
           yield* Effect.sync(() => pool.dismiss(server));
         }),
       ),
+      Effect.provide(NodeHttpClient.layerNodeHttp),
     );
     if (Option.isNone(found))
       return yield* pool.failure() ?? new ServiceFailed({ reason: "start-timeout", detail: "" });

@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/release-rules.ts b/ci/src/contracts/release-rules.ts
+index b5d534f..19102cc 100644
+--- a/ci/src/contracts/release-rules.ts
++++ b/ci/src/contracts/release-rules.ts
+@@ -53,7 +53,7 @@ export const channelMove = (current: string | undefined, version: string): Chann
+   return order === 0 ? "same" : order > 0 ? "back" : "forward";
+ };
+ 
+-export const channelMayMove = (move: ChannelMove) => move === "forward" || move === "same";
++export const channelMayMove = (move: ChannelMove) => move !== "unordered";
+ 
+ export const publishedThings = ["public source", "release assets", "image by version"] as const;
+ export type PublishedThing = (typeof publishedThings)[number];

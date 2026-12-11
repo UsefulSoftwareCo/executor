@@ -1,5 +1,8 @@
-import { makeRegistryStorage } from "@executor-js/app-registry";
-import { organizationPublishers } from "./publishers.ts";
+import { migratePackageBlobMimeType, migratePackageRepository } from "@executor-js/app-atproto/sql";
+import {
+  appsHostTablesAllowed,
+  refuseAppsPlatformOffWithApps,
+} from "../infrastructure/apps-platform-setting.ts";
 import { PgClient, PgTypes } from "@effect/sql-pg";
 import {
   migrateHostedDatabase,
@@ -8,6 +11,8 @@ import {
 } from "@executor-js/hosted-server/migrations";
 import { Effect } from "effect";
 import { SqlClient } from "effect/sql";
+import { migrateAppsHost } from "@executor-js/apps-host/storage-migrations";
+import { guardAppsSettingsKey } from "../infrastructure/apps-settings-key.ts";
 import { cloudAuthSetup } from "./auth-provisioning.ts";
 import { migrateAppDomainRecords } from "./app-domain-records.ts";
 import { migrateV1CapturedApiKeys } from "./v1-captured-api-keys.ts";
@@ -205,40 +210,103 @@ export const migrateSetupSkipAssignments = Effect.gen(function* () {
   )`;
 }).pipe(Effect.mapError(migrationFailed("product")));
 
-export const migrateCloudDatabase = Effect.scoped(
-  Effect.gen(function* () {
-    const setup = yield* cloudAuthSetup;
-    const types = PgTypes.makeRegistry();
-    types.register(2205, {
-      decode: (bytes) => PgTypes.decode(bytes, PgTypes.OID.oid, 1),
-      encode: (value) => PgTypes.encode(value, PgTypes.OID.oid),
-    });
-    const cloudMigrations = Effect.gen(function* () {
-      const registry = yield* makeRegistryStorage(yield* organizationPublishers);
-      yield* registry.migrate.pipe(Effect.mapError(migrationFailed("product")));
-      yield* migrateProductSteps("private_cloud_migrations", {
-        "1_baseline": migrateOnboarding.pipe(Effect.andThen(migrateWelcomeEmails)),
-        "2_billing_seats": migrateBillingSeats,
-        "3_app_domain_records": migrateAppDomainRecords,
-        "4_organization_removal_starts": migrateOrganizationRemovalStarts,
-        "5_v1_import_map": migrateV1ImportMap,
-        "6_setup_assignments": migrateSetupAssignments,
-        "7_v1_import_orgs": migrateV1ImportOrgs,
-        "8_v1_session_handoffs": migrateV1SessionHandoffs,
-        "9_v1_import_allowed": migrateV1ImportAllowed,
-        "10_setup_skip_assignments": migrateSetupSkipAssignments,
-        "11_v1_import_billing": migrateV1ImportBilling,
-        "12_v1_import_displacement": migrateV1ImportDisplacement,
-        "13_v1_import_into": migrateV1ImportInto,
-        "14_v1_import_into_integrations": migrateV1ImportIntoIntegrations,
-        "15_v1_legacy_urls": migrateV1LegacyUrls,
-        "16_v1_captured_api_keys": migrateV1CapturedApiKeys,
+export const migrateDropLegacyPublicListings = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`drop table if exists executor_public_listings`;
+  yield* sql`drop table if exists private_executor_public_apps_settings`;
+}).pipe(Effect.mapError(migrationFailed("product")));
+
+export const migrateDropDeadV1ImportAndSetupTables = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`drop table if exists private_v1_import_org`;
+  yield* sql`drop table if exists private_v1_import_allowed`;
+  yield* sql`drop table if exists cloud_setup_assignment`;
+}).pipe(Effect.mapError(migrationFailed("product")));
+
+export const migrateDropSetupSkipAssignments = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`drop table if exists cloud_setup_skip_assignment`;
+}).pipe(Effect.mapError(migrationFailed("product")));
+
+export const migrateDropV1SessionHandoffs = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`drop table if exists private_v1_session_handoff`;
+}).pipe(Effect.mapError(migrationFailed("product")));
+
+export const migrateDropOrganizationSetupEditTriggers = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      yield* sql`drop trigger if exists cloud_organization_name_edit on public.organization`;
+      yield* sql`drop trigger if exists cloud_organization_logo_edit on public.organization`;
+      yield* sql`drop function if exists cloud_mark_organization_edit()`;
+      yield* sql`alter table cloud_organization_setup
+        drop column if exists name_edited,
+        drop column if exists logo_edited`;
+    }),
+  );
+}).pipe(Effect.mapError(migrationFailed("product")));
+
+export const migrateDropOrganizationSetupDomainAndApplied = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`alter table cloud_organization_setup
+    drop column if exists domain,
+    drop column if exists applied`;
+}).pipe(Effect.mapError(migrationFailed("product")));
+
+export const cloudMigrations = Effect.gen(function* () {
+  yield* migrateProductSteps("private_cloud_migrations", {
+    "1_baseline": migrateOnboarding.pipe(Effect.andThen(migrateWelcomeEmails)),
+    "2_billing_seats": migrateBillingSeats,
+    "3_app_domain_records": migrateAppDomainRecords,
+    "4_organization_removal_starts": migrateOrganizationRemovalStarts,
+    "5_v1_import_map": migrateV1ImportMap,
+    "6_setup_assignments": migrateSetupAssignments,
+    "7_v1_import_orgs": migrateV1ImportOrgs,
+    "8_v1_session_handoffs": migrateV1SessionHandoffs,
+    "9_v1_import_allowed": migrateV1ImportAllowed,
+    "10_setup_skip_assignments": migrateSetupSkipAssignments,
+    "11_v1_import_billing": migrateV1ImportBilling,
+    "12_v1_import_displacement": migrateV1ImportDisplacement,
+    "13_v1_import_into": migrateV1ImportInto,
+    "14_v1_import_into_integrations": migrateV1ImportIntoIntegrations,
+    "15_v1_legacy_urls": migrateV1LegacyUrls,
+    "16_v1_captured_api_keys": migrateV1CapturedApiKeys,
+    "17_package_registry": migratePackageRepository.pipe(
+      Effect.mapError(migrationFailed("product")),
+    ),
+    "18_package_blob_mime_type": migratePackageBlobMimeType.pipe(
+      Effect.mapError(migrationFailed("product")),
+    ),
+    "19_drop_legacy_public_listings": migrateDropLegacyPublicListings,
+    "20_drop_dead_v1_import_and_setup_tables": migrateDropDeadV1ImportAndSetupTables,
+    "21_drop_setup_skip_assignments": migrateDropSetupSkipAssignments,
+    "22_drop_v1_session_handoff": migrateDropV1SessionHandoffs,
+    "23_drop_org_setup_edit_triggers": migrateDropOrganizationSetupEditTriggers,
+    "24_drop_org_setup_domain_and_applied": migrateDropOrganizationSetupDomainAndApplied,
+  });
+});
+
+export const migrateCloudDatabaseFor = (place: { readonly development: boolean }) =>
+  Effect.scoped(
+    Effect.gen(function* () {
+      const appsPlatform = yield* appsHostTablesAllowed(place);
+      const setup = yield* cloudAuthSetup;
+      const types = PgTypes.makeRegistry();
+      types.register(2205, {
+        decode: (bytes) => PgTypes.decode(bytes, PgTypes.OID.oid, 1),
+        encode: (value) => PgTypes.encode(value, PgTypes.OID.oid),
       });
-    });
-    yield* migrateHostedDatabase(setup.options, cloudMigrations).pipe(
-      Effect.provide(PgClient.layer({ url: setup.url, maxConnections: 1, types })),
-    );
-    yield* setup.provision;
-    yield* Effect.log("Hosted Postgres schemas are current");
-  }),
-);
+      yield* refuseAppsPlatformOffWithApps.pipe(
+        Effect.andThen(migrateHostedDatabase(setup.options, cloudMigrations)),
+        Effect.andThen(
+          appsPlatform ? migrateAppsHost.pipe(Effect.andThen(guardAppsSettingsKey)) : Effect.void,
+        ),
+        Effect.provide(PgClient.layer({ url: setup.url, maxConnections: 1, types })),
+      );
+      yield* setup.provision;
+      yield* Effect.log("Hosted Postgres schemas are current");
+    }),
+  );
+
+export const migrateCloudDatabase = migrateCloudDatabaseFor({ development: false });

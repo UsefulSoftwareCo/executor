@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "The organization's tool-call listing drops the newest call, so a call just made through the API or over MCP is not listed."
+}

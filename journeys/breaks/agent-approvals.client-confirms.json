@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "A program in native mode no longer asks the client to confirm its call, so it writes the note without any confirmation."
+}

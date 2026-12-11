@@ -111,5 +111,14 @@ export const withExecutorAnalytics = (executor: Executor): Executor => ({
           }),
         ),
       ),
+    deployChecked: (input, beforeWrite) =>
+      executor.apps.deployChecked(input, beforeWrite).pipe(
+        Effect.tap((result) =>
+          recordUsage("app_deployed", {
+            app_id: result.app.id,
+            version_id: result.version.id,
+          }),
+        ),
+      ),
   },
 });

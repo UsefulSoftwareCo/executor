@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/web/src/contracts/schedules.ts b/apps/hosted/web/src/contracts/schedules.ts
+index d0851f9..3874927 100644
+--- a/apps/hosted/web/src/contracts/schedules.ts
++++ b/apps/hosted/web/src/contracts/schedules.ts
+@@ -158,7 +158,7 @@ export const pendingApprovalsAtom = Atom.family((organization: OrganizationRefer
+           run,
+           app: {
+             id: run.app,
+-            name: inventory.apps.find((app) => app.id === run.app)?.name ?? "App unavailable",
++            name: "App unavailable",
+           },
+         }));
+       }),

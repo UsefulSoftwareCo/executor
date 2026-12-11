@@ -1,0 +1,4 @@
+{
+  "fails": "refused",
+  "why": "A blank team name is sent to the server instead of being refused beside the field."
+}

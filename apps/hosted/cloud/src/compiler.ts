@@ -12,6 +12,13 @@ import {
 } from "./infrastructure/telemetry.ts";
 import { AppCompiler } from "./infrastructure/compiler.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
+import { identityBindings } from "./infrastructure/release.ts";
+import {
+  appsFrameworkAssets,
+  appsVersionBinding,
+  workerCode,
+} from "./infrastructure/deploy-bundles.ts";
+import { workerIdentity } from "./implementation/worker-identity.ts";
 
 const FrameworkAssets = Schema.declare(
   (value): value is { readonly fetch: (request: Request) => Promise<Response> } =>
@@ -22,23 +29,26 @@ const FrameworkFiles = Schema.Record(Schema.String, Schema.String);
 export default AppCompiler.make(
   Effect.gen(function* () {
     if (globalThis.__ALCHEMY_RUNTIME__) return { main: import.meta.url };
-    const framework = yield* Config.String("EXECUTOR_APPS_FRAMEWORK").pipe(Config.option);
+    const framework = yield* appsFrameworkAssets;
     return {
-      main: import.meta.url,
+      ...(yield* workerCode("AppCompiler", import.meta.url, workerBuild("compiler"))),
       ...(yield* cloudObservability),
       workersDev: false,
-      build: workerBuild("compiler"),
       compatibility: { date: "2026-09-08", flags: ["nodejs_compat", "no_brotli_content_encoding"] },
-      env: yield* telemetryBindings,
-      ...(Option.isSome(framework) ? { assets: { directory: framework.value } } : {}),
+      env: {
+        ...(yield* telemetryBindings("AppCompiler")),
+        ...(yield* identityBindings("AppCompiler")),
+        ...(Option.isSome(framework) ? { [appsVersionBinding]: framework.value.version } : {}),
+      },
+      ...(Option.isSome(framework) ? { assets: { directory: framework.value.directory } } : {}),
     };
   }),
   Effect.gen(function* () {
     const registry = Option.getOrUndefined(
       yield* Config.String("EXECUTOR_NPM_REGISTRY").pipe(Config.option),
     );
-    const version = yield* Config.String("EXECUTOR_APPS_VERSION").pipe(Config.option);
     const env = yield* WorkerEnvironment;
+    const version = Schema.decodeUnknownOption(Schema.NonEmptyString)(env[appsVersionBinding]);
     const read = Effect.gen(function* () {
       const assets = yield* Schema.decodeUnknownEffect(FrameworkAssets)(env.ASSETS);
       const response = yield* Effect.tryPromise(() =>
@@ -67,7 +77,9 @@ export default AppCompiler.make(
       ...(registry === undefined ? {} : { registry }),
       ...(Option.isSome(version) ? { apps: { version: version.value, files } } : {}),
     };
+    const identity = yield* workerIdentity;
     return AppCompiler.of({
+      build: () => Effect.succeed(identity),
       compile: (files, publicPaths, headers) =>
         Schema.decodeUnknownEffect(
           Schema.Struct({ files: CodeFiles, publicPaths: Schema.Array(Schema.String) }),

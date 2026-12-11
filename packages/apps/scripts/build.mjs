@@ -1,6 +1,7 @@
 import { build } from "esbuild";
 import ts from "typescript-5";
 import { generateFrameworkReference } from "./reference.mjs";
+import { publishInto, scratchBeside } from "./publish-build.ts";
 import { frameworkProtocol } from "../src/contracts/protocol-version.ts";
 import { readFile, writeFile, mkdir, rm, readdir, copyFile, realpath } from "node:fs/promises";
 import { dirname, join, relative, resolve, sep } from "node:path";
@@ -8,7 +9,9 @@ import { fileURLToPath } from "node:url";
 
 const root = fileURLToPath(new URL("../", import.meta.url));
 const packages = resolve(root, "..");
-const out = join(root, "dist");
+const target = join(root, "dist");
+const scratch = await scratchBeside(target);
+const out = scratch.built;
 const packagesPrefix = packages.split("\\").join("/") + "/";
 const manifest = JSON.parse(await readFile(join(root, "package.json"), "utf8"));
 const entries = Object.fromEntries(
@@ -16,7 +19,6 @@ const entries = Object.fromEntries(
     .filter(([key]) => !key.endsWith(".json"))
     .map(([key, source]) => [key === "." ? "index" : key.slice(2), join(root, source)]),
 );
-await rm(out, { recursive: true, force: true });
 await mkdir(out, { recursive: true });
 
 const loaded = (metafile, names, directory) => {
@@ -242,4 +244,6 @@ await writeFile(
 );
 await copyFile(join(root, "README.md"), join(out, "README.md"));
 await copyFile(join(root, "scripts/check-publish.mjs"), join(out, "check-publish.mjs"));
-console.log(`Built ${manifest.name}@${manifest.version} in ${out}`);
+await publishInto(out, target);
+await scratch.remove();
+console.log(`Built ${manifest.name}@${manifest.version} in ${target}`);

@@ -39,6 +39,7 @@ import {
   AuthorizationServer,
   DashboardSession,
   DesktopAccount,
+  endpointsOnAuthOrigin,
   desktopClientName,
   HostedIdentity,
   desktopScope,
@@ -228,16 +229,7 @@ const discover = (entered: string, origins: ServerOrigins) =>
       },
       offered(entered),
     );
-    const endpoints = [
-      metadata.authorization_endpoint,
-      metadata.token_endpoint,
-      metadata.registration_endpoint,
-      ...(metadata.revocation_endpoint === undefined ? [] : [metadata.revocation_endpoint]),
-    ];
-    if (
-      metadata.issuer !== advertised ||
-      endpoints.some((endpoint) => URL.parse(endpoint)?.origin !== origins.dashboard)
-    )
+    if (metadata.issuer !== advertised || !endpointsOnAuthOrigin(metadata, origins))
       return yield* refused(elsewhere(entered));
     return { resource: protectedResource.resource, api: origins.api, metadata };
   });

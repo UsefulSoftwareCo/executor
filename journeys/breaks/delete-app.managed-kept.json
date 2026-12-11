@@ -1,0 +1,4 @@
+{
+  "fails": "managed",
+  "why": "The app Executor manages offers Delete app like any other app."
+}

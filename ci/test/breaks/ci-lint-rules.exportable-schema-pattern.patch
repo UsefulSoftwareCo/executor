@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index a3540706e8..2623b28bc3 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -6,7 +6,7 @@
+     "typescript/no-explicit-any": "error",
+     // Effect.gen bodies without a yield are valid Effect code.
+     "require-yield": "off",
+-    "executor/exportable-schema-pattern": "error",
++    "executor/exportable-schema-pattern": "off",
+     "executor/no-comments": "error",
+     "executor/no-file-url-pathname": "error",
+     "no-restricted-imports": [

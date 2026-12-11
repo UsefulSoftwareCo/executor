@@ -19,7 +19,6 @@ import {
   HttpServerRequest,
   HttpServerResponse,
 } from "effect/http";
-import { evaluateFlags, FeatureFlags } from "./feature-flags.ts";
 
 const Settings = Schema.Struct({
   token: Schema.String,
@@ -36,7 +35,6 @@ type EventName =
   | "cloud_signup_completed"
   | "cloud_login_completed"
   | "analytics_events_dropped"
-  | "$feature_flag_called"
   | "$identify"
   | McpFunnelEvent;
 export type McpFunnelEvent = "mcp_client_initialized" | "mcp_tools_listed";
@@ -92,27 +90,6 @@ export const clearSiteVisitorOnSignOut =
         Effect.orDie,
       );
     });
-
-export const recordFlagExposure = (exposure: {
-  readonly userId: string;
-  readonly organizationId: string;
-  readonly flag: string;
-  readonly variant: string;
-}) =>
-  Effect.flatMap(Analytics, (analytics) =>
-    Effect.sync(() =>
-      analytics.add({
-        event: "$feature_flag_called",
-        distinct_id: exposure.userId,
-        timestamp: new Date().toISOString(),
-        properties: {
-          $feature_flag: exposure.flag,
-          $feature_flag_response: exposure.variant,
-          organization_id: exposure.organizationId,
-        },
-      }),
-    ),
-  );
 
 export const recordCloudLogin = (userId: string) =>
   Effect.flatMap(Analytics, (analytics) =>
@@ -241,9 +218,6 @@ export const withProductAnalytics = <A, E, R>(
     return yield* handler.pipe(
       Effect.provideService(Analytics, {
         add,
-      }),
-      Effect.provideService(FeatureFlags, {
-        evaluate: (keys, distinctId) => evaluateFlags(config, keys, distinctId),
       }),
       Effect.provideService(ProductAnalytics, {
         enabled: true,

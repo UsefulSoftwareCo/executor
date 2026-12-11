@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index c964a98708..822f33cb18 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -25,7 +25,7 @@
+         ],
+       },
+     ],
+-    "executor/custom-fetch-builds-a-fresh-client": "error",
++    "executor/custom-fetch-builds-a-fresh-client": "off",
+   },
+   "overrides": [
+     {

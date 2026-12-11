@@ -665,3 +665,51 @@ export const version4017Tables = {
 export const eventSelectionIndexes = [
   "CREATE INDEX IF NOT EXISTS executor_event_subscriptions_owner_selection ON executor_event_subscriptions (owner, status) WHERE app IS NULL",
 ] as const;
+
+const { appRecords: _appRecords, ...withoutAppRecords } = version4017Tables;
+
+export const version4018Tables = withoutAppRecords;
+
+const {
+  oauthClients: _oauthClients,
+  profiles: _profiles,
+  profileAppCopies: _profileAppCopies,
+  ...withoutLegacyTables
+} = version4018Tables;
+const {
+  profile: _runProfile,
+  profileRevision: _runProfileRevision,
+  ...unprofiledRunColumns
+} = version4018Tables.workflowRuns.columns;
+const {
+  profile: _webhookProfile,
+  profileRevision: _webhookProfileRevision,
+  ...unprofiledWebhookColumns
+} = version4018Tables.webhooks.columns;
+const { profile: _scheduleProfile, ...unprofiledScheduleColumns } =
+  version4018Tables.schedules.columns;
+const { profile: _scheduledRunProfile, ...unprofiledScheduledRunColumns } =
+  version4018Tables.scheduledRuns.columns;
+const { profile: _listingProfile, ...unprofiledListingColumns } =
+  version4018Tables.toolSearchListings.columns;
+const { provider: _clientProvider, ...issuerClientColumns } =
+  version4018Tables.storedOAuthClients.columns;
+const { provider: _credentialsProvider, ...issuerCredentialsColumns } =
+  version4018Tables.storedOAuthClientCredentials.columns;
+
+export const version4019Tables = {
+  ...withoutLegacyTables,
+  workflowRuns: table("executor_workflow_runs", unprofiledRunColumns),
+  webhooks: table("executor_webhooks", unprofiledWebhookColumns),
+  schedules: table("executor_schedules", unprofiledScheduleColumns),
+  scheduledRuns: table("executor_scheduled_runs", unprofiledScheduledRunColumns),
+  toolSearchListings: table("executor_tool_search_listings", unprofiledListingColumns),
+  storedOAuthClients: table("executor_stored_oauth_clients", issuerClientColumns),
+  storedOAuthClientCredentials: table(
+    "executor_stored_oauth_client_credentials",
+    issuerCredentialsColumns,
+  ),
+};
+
+export const version4019ScopedRunKeyIndex =
+  "CREATE UNIQUE INDEX IF NOT EXISTS executor_workflow_runs_scope_key ON executor_workflow_runs (app, COALESCE(actor, ''), scope, start_key)";

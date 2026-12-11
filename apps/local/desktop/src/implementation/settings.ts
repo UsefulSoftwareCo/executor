@@ -2,7 +2,7 @@ import { createServer } from "node:net";
 import { BrowserWindow, session } from "electron";
 import { Effect, FileSystem, Option, Path, Schema } from "effect";
 import { readSettings, writeSettings } from "../../../server/src/implementation/service-files.ts";
-import { DesktopPort, LegacyDesktopSettings, SettingsFailed } from "../contracts/desktop.ts";
+import { DesktopPort, SettingsFailed } from "../contracts/desktop.ts";
 
 export type PortSource =
   | { readonly kind: "environment"; readonly port: string }
@@ -28,26 +28,6 @@ const savePort = (platform: string, directory: string, port: number) =>
   readSettings(directory).pipe(
     Effect.flatMap((settings) => writeSettings(platform, directory, { ...settings, port })),
     Effect.mapError(() => new SettingsFailed()),
-  );
-
-export const legacyPort = (directory: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    const path = yield* Path.Path;
-    const file = path.join(directory, "desktop.json");
-    if (!(yield* fs.exists(file))) return undefined;
-    const settings = yield* fs
-      .readFileString(file)
-      .pipe(
-        Effect.flatMap(Schema.decodeUnknownEffect(Schema.fromJsonString(LegacyDesktopSettings))),
-      );
-    return settings.port;
-  }).pipe(
-    Effect.catch(() =>
-      Effect.logWarning("The old desktop.json is unreadable; its port is not carried over").pipe(
-        Effect.as(undefined),
-      ),
-    ),
   );
 
 const portAvailable = (port: number) =>

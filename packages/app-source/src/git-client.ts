@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import * as os from "node:os";
 import * as nodePath from "node:path";
-import { Effect, Schema, type Stream } from "effect";
+import { Effect, type Stream } from "effect";
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
 import * as Git from "isomorphic-git";
 import http from "isomorphic-git/http/web";
@@ -16,8 +16,10 @@ import {
   type PushReport,
   type RefUpdate,
 } from "./implementation/git-pack.ts";
+import { GitPushRefused } from "./git-errors.ts";
 
 export { objectId, packBlobBytes } from "./implementation/git-pack.ts";
+export { GitPushRefused } from "./git-errors.ts";
 
 export interface PushFile {
   readonly path: string;
@@ -25,11 +27,6 @@ export interface PushFile {
   readonly size: number;
   readonly read: Effect.Effect<Uint8Array, SourceError>;
 }
-
-export class GitPushRefused extends Schema.TaggedError<GitPushRefused>()("GitPushRefused", {
-  reason: Schema.Literals(["conflict", "refused", "transport"]),
-  detail: Schema.String,
-}) {}
 
 const send =
   (url: string, authorization: string) =>

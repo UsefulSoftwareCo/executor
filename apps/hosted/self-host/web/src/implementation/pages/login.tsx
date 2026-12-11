@@ -20,6 +20,7 @@ import {
 import { ssoRefusalExplanation } from "../../contracts/sso.ts";
 import { productTitle, useDocumentTitle } from "@executor-js/ui/hooks/document-title";
 import { SelfHostLoginPending } from "../components/login-pending.tsx";
+import { useSettled } from "@executor-js/ui/hooks/settle";
 
 export function SelfHostLoginPage({ redirect, error: callbackError }: LoginProps) {
   useDocumentTitle(productTitle("Sign in"));
@@ -28,7 +29,7 @@ export function SelfHostLoginPage({ redirect, error: callbackError }: LoginProps
   const session = useAtomValue(sessionAtom);
   const refreshSession = useAtomRefresh(sessionAtom);
   const pending = useAtomValue(selfHostSignInAtom);
-  const submit = useAtomSet(selfHostSignInAtom, { mode: "promiseExit" });
+  const submit = useSettled(useAtomSet(selfHostSignInAtom, { mode: "promiseExit" }));
   const [error, setError] = useState<string | null>(null);
   const [joining, setJoining] = useState(false);
   const [submittedKind, setSubmittedKind] = useState<SelfHostSignIn["kind"] | null>(null);

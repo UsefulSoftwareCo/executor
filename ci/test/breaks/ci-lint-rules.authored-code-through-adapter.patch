@@ -1,0 +1,13 @@
+diff --git a/.oxlintrc.jsonc b/.oxlintrc.jsonc
+index a3540706e8..e9aff3e49f 100644
+--- a/.oxlintrc.jsonc
++++ b/.oxlintrc.jsonc
+@@ -124,7 +124,7 @@
+         "packages/utils/src/recorded-message.ts",
+         "packages/apps-next/src/internal/openapi/copied/**",
+       ],
+-      "rules": { "executor/authored-code-through-adapter": "error" },
++      "rules": { "executor/authored-code-through-adapter": "off" },
+     },
+     {
+       // The adapter itself, and modules that run only in the browser, outside any invocation.

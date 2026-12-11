@@ -1,0 +1,15 @@
+diff --git a/packages/sdk/src/contracts/registry.ts b/packages/sdk/src/contracts/registry.ts
+--- a/packages/sdk/src/contracts/registry.ts
++++ b/packages/sdk/src/contracts/registry.ts
+@@ -234,10 +234,7 @@
+  * `executor.community` scope first and falls back to the bare name; a dotted scope checks itself.
+  */
+ export const registryListingLookupNames = (name: PackageName): ReadonlyArray<PackageName> => {
+-  const scope = packageScope(name);
+-  if (scope.includes(".")) return [name];
+-  const qualified = `@${scope}.${publishingDomain}/${packageLabel(name)}`;
+-  return Schema.is(PackageName)(qualified) ? [qualified, name] : [name];
++  return [name];
+ };
+ 
+ /** A publisher's handle: the scope its listings are named under, such as `acme.executor.community` or `acme.dev`. */

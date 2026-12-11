@@ -1,10 +1,5 @@
 import { WorkflowHost, type WorkflowRuntime } from "./workflow-runtime.ts";
-import {
-  UnremovableWebhooksHost,
-  WebhookSourceHost,
-  type UnremovableWebhooks,
-  type WebhookSourceDispatcher,
-} from "./webhooks.ts";
+import { WebhookSourceHost, type WebhookSourceDispatcher } from "./webhooks.ts";
 /** The shared Executor interface and remote client options; projected from ExecutorApi. */
 import {
   Context,
@@ -21,8 +16,6 @@ import type { ExecutorApi } from "./http.ts";
 import type { LegacyVersionEndpoints } from "./apps.ts";
 import { StorageHost, type Credentials } from "./storage.ts";
 import { PrefetchHost } from "./tools.ts";
-import { SavedOAuthClientsHost } from "./oauth-clients.ts";
-import { OwnerMovesHost } from "./owner.ts";
 import type { ExecutorDatabase } from "../implementation/storage.ts";
 import type { AppRuntime } from "../implementation/runtime.ts";
 import type { OAuthOptions } from "./oauth.ts";
@@ -36,7 +29,10 @@ import type {
   ToolSearchPage,
   ToolSearchUnavailable,
 } from "./tools.ts";
-import type { AccountScope, App, AppRequirements } from "./apps.ts";
+import type { AccountScope, App, AppRequirements, PlainApp } from "./apps.ts";
+
+/** The app a host-only checked operation read, as `beforeWrite` sees it. */
+export type AppBeforeWrite = Pick<App, "id" | "owner" | "name" | "activeVersion">;
 import type {
   AppVersionChanged,
   BuildMemoryExceeded,
@@ -61,7 +57,11 @@ import type {
 import type { BlobStorage } from "./blobs.ts";
 import type { MarkdownReader, MarkdownUnavailable } from "./markdown.ts";
 import { RepositoryHost, type RepositoryBackend, type SourceFiles } from "./source.ts";
-import type { RegistryOptions } from "./registry.ts";
+import {
+  PublicListingIconsHost,
+  type PublicListingIcons,
+  type RegistryOptions,
+} from "./registry.ts";
 import type { CatalogReadOptions } from "./declarations.ts";
 
 /**
@@ -225,6 +225,11 @@ export interface ResourceLifecycle {
     void,
     StorageError | AccountConnectionTargetChanged | AccountConnectionRefused
   >;
+  /**
+   * Where the links of new-format apps live (see `NewFormatAccounts`). Unset, every app is of the
+   * old format and nothing changes.
+   */
+  readonly newFormatAccounts?: import("./new-format-accounts.ts").NewFormatAccounts;
   /** Called once for a newly saved account, including secrets and OAuth completion. */
   readonly accountCreated: (account: Account) => Effect.Effect<void, StorageError>;
   /** Called after active-work checks, before deleting credentials in the same transaction. */
@@ -264,19 +269,6 @@ export interface ResourceLifecycle {
   readonly oauthClientResolving?: (
     client: import("./oauth-clients.ts").OAuthClient,
   ) => Effect.Effect<boolean, StorageError>;
-  /**
-   * Called when clients of one owner that hold the same credentials for one authorization server
-   * become one (data step `8_oauth_clients_by_issuer`): `merged` are removed and `survivor` keeps
-   * their credentials. A product that decides who may use clients lets everyone who could use any
-   * of them use the survivor, and returns false when it cannot, which leaves every one of them as
-   * it was. With `apply` false it only answers whether it could; with `apply` true it records the
-   * survivor's access in the step's transaction, before the merged clients are removed.
-   */
-  readonly oauthClientsMerging?: (input: {
-    readonly survivor: import("./oauth-clients.ts").OAuthClient;
-    readonly merged: ReadonlyArray<import("./oauth-clients.ts").OAuthClient>;
-    readonly apply: boolean;
-  }) => Effect.Effect<boolean, StorageError>;
 }
 
 /** Evaluated declarations and tool listings: where they are kept and how long they are trusted. */
@@ -439,7 +431,24 @@ type FlatExecutor = {
 };
 
 /** App-related namespaces remain beneath apps, including workflow execution management. */
-export type Executor = Omit<FlatExecutor, "apps" | "appWorkflows" | "appWorkflowRuns" | "tools"> & {
+export type Executor = Omit<
+  FlatExecutor,
+  "apps" | "appWorkflows" | "appWorkflowRuns" | "tools" | "publications"
+> & {
+  readonly publications: FlatExecutor["publications"] & {
+    /**
+     * Host-only: `publish`, calling `beforeWrite` with the app it read before it reads or retains
+     * any source. A failure of `beforeWrite` publishes nothing and fails with that error.
+     */
+    readonly publishChecked: <E>(
+      input: Parameters<FlatExecutor["publications"]["publish"]>[0],
+      beforeWrite: (app: AppBeforeWrite) => Effect.Effect<void, E>,
+      options?: { readonly resolvePreview?: PublicListingIcons["resolvePreview"] },
+    ) => Effect.Effect<
+      Effect.Success<ReturnType<FlatExecutor["publications"]["publish"]>>,
+      Effect.Error<ReturnType<FlatExecutor["publications"]["publish"]>> | E
+    >;
+  };
   readonly tools: FlatExecutor["tools"] & {
     /**
      * Host-only: read a pending request and its issuer, so the host that issued it can show the
@@ -469,7 +478,11 @@ export type Executor = Omit<FlatExecutor, "apps" | "appWorkflows" | "appWorkflow
      */
     readonly search: (input: ToolSearchInput) => Effect.Effect<ToolSearchPage, StorageError>;
   };
-  readonly apps: Omit<FlatExecutor["apps"], (typeof LegacyVersionEndpoints)[number]> & {
+  readonly apps: Omit<FlatExecutor["apps"], (typeof LegacyVersionEndpoints)[number] | "get"> & {
+    /** One app as today's path reads it, which never names an app host's deployment. */
+    readonly get: (
+      input: Parameters<FlatExecutor["apps"]["get"]>[0],
+    ) => Effect.Effect<PlainApp, Effect.Error<ReturnType<FlatExecutor["apps"]["get"]>>>;
     readonly workflows: FlatExecutor["appWorkflows"];
     readonly workflowRuns: FlatExecutor["appWorkflowRuns"];
     /**
@@ -503,6 +516,43 @@ export type Executor = Omit<FlatExecutor, "apps" | "appWorkflows" | "appWorkflow
       Effect.Error<ReturnType<FlatExecutor["apps"]["deploy"]>> | AppVersionChanged | BuildUnanswered
     >;
     /**
+     * Host-only: `deploy` to an existing app, calling `beforeWrite` with the app the deploy read
+     * under its lock and the files it is about to build, before it reserves its order, builds or
+     * writes anything. A failure of `beforeWrite` fails the deploy with that error and changes
+     * nothing. For a host
+     * that decides from the app's stored state without reading the app a second time.
+     */
+    readonly deployChecked: <E>(
+      input: Parameters<FlatExecutor["apps"]["deploy"]>[0] & { readonly app: AppId },
+      beforeWrite: (app: AppBeforeWrite, files: SourceFiles) => Effect.Effect<void, E>,
+    ) => Effect.Effect<
+      Effect.Success<ReturnType<FlatExecutor["apps"]["deploy"]>>,
+      Effect.Error<ReturnType<FlatExecutor["apps"]["deploy"]>> | E
+    >;
+    /**
+     * Host-only: `remove`, calling `beforeWrite` with the app it read in its transaction before it
+     * deletes anything. A failure of `beforeWrite` rolls the removal back and fails with that error.
+     */
+    readonly removeChecked: <E>(
+      input: Parameters<FlatExecutor["apps"]["remove"]>[0],
+      beforeWrite: (app: AppBeforeWrite) => Effect.Effect<void, E>,
+    ) => Effect.Effect<
+      Effect.Success<ReturnType<FlatExecutor["apps"]["remove"]>>,
+      Effect.Error<ReturnType<FlatExecutor["apps"]["remove"]>> | E
+    >;
+    /**
+     * Host-only: `copy`, calling `beforeWrite` with the app it copies from when `from` names one,
+     * as it read it, before it creates the copy. A failure of `beforeWrite` creates nothing and
+     * fails with that error.
+     */
+    readonly copyChecked: <E>(
+      input: Parameters<FlatExecutor["apps"]["copy"]>[0],
+      beforeWrite: (app: AppBeforeWrite) => Effect.Effect<void, E>,
+    ) => Effect.Effect<
+      Effect.Success<ReturnType<FlatExecutor["apps"]["copy"]>>,
+      Effect.Error<ReturnType<FlatExecutor["apps"]["copy"]>> | E
+    >;
+    /**
      * Host-only: compile source files as `deploy` would and return the requirements they declare,
      * writing nothing: no app, version or source is saved, and the build is neither retained nor
      * cached. For checks that must not create anything. Fails
@@ -527,10 +577,8 @@ export type Executor = Omit<FlatExecutor, "apps" | "appWorkflows" | "appWorkflow
   readonly [RepositoryHost]: RepositoryHost;
   readonly [StorageHost]: StorageHost;
   readonly [PrefetchHost]: PrefetchHost;
-  readonly [SavedOAuthClientsHost]: import("./oauth-clients.ts").SavedOAuthClients;
-  readonly [OwnerMovesHost]: import("./owner.ts").OwnerMoves;
-  /** Host-only: data step 11's repair of registrations no removal can finish. */
-  readonly [UnremovableWebhooksHost]: UnremovableWebhooks;
+  /** Host-only: data step 14's backfill of listings published without their app's icon. */
+  readonly [PublicListingIconsHost]: import("./registry.ts").PublicListingIcons;
   readonly scheduler: import("./scheduler.ts").ScheduleDispatcher;
   /** Host-only: products authorize every event operation before calling it. */
   readonly events: import("./events.ts").ExecutorEvents;
@@ -539,6 +587,8 @@ export type Executor = Omit<FlatExecutor, "apps" | "appWorkflows" | "appWorkflow
    * access. Everyone else saves credentials through an app's connection request.
    */
   readonly managedAccounts: import("./account.ts").ManagedAccounts;
+  /** Host-only: credentials for new-format apps, checked against their own links. */
+  readonly brokeredAccounts: import("./new-format-accounts.ts").BrokeredAccounts;
 };
 
 type Promisify<T> = T extends (...args: infer Args) => Effect.Effect<infer A, infer _E, never>
@@ -554,16 +604,20 @@ export type PromiseExecutor = Promisify<
     | typeof RepositoryHost
     | typeof StorageHost
     | typeof PrefetchHost
-    | typeof SavedOAuthClientsHost
-    | typeof OwnerMovesHost
-    | typeof UnremovableWebhooksHost
+    | typeof PublicListingIconsHost
     | "scheduler"
     | "events"
     | "managedAccounts"
+    | "brokeredAccounts"
     | "tools"
     | "apps"
+    | "publications"
   > & {
     readonly tools: Omit<Executor["tools"], "approval" | "searchable" | "search">;
-    readonly apps: Omit<Executor["apps"], "copyAs" | "build" | "deployReplacing">;
+    readonly publications: Omit<Executor["publications"], "publishChecked">;
+    readonly apps: Omit<
+      Executor["apps"],
+      "copyAs" | "build" | "deployReplacing" | "deployChecked" | "removeChecked" | "copyChecked"
+    >;
   }
 >;

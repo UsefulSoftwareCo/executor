@@ -1,0 +1,12 @@
+diff --git a/ci/src/contracts/verdict.ts b/ci/src/contracts/verdict.ts
+--- a/ci/src/contracts/verdict.ts
++++ b/ci/src/contracts/verdict.ts
+@@ -804,7 +804,7 @@
+     notes.push(
+       `the gate job gave no verdict, yet the proof job read the same results and stored a report whose verdict is ${storedGate.verdict}; the gate job is the required result`,
+     );
+-  if (noVerdict !== undefined && noVerdict.title === noVerdictTitles.notRun)
++  if (noVerdict !== undefined && noVerdict.title === noVerdictTitles.unreadable.repeat(2))
+     return make("no-verdict", withTimeline, {
+       headline: `NO VERDICT for ${short(asked)}: ${clip(notRunSummaryOf(noVerdict.message), 200)}; nothing was judged`,
+       notes: [...notes, clip(noVerdict.message, 1000)],

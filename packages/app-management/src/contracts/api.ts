@@ -1,11 +1,11 @@
 import { withLegacyKeys } from "@executor-js/utils/legacy-keys";
+import { NewFormatDeployFacts } from "@executor-js/sdk/core";
 import {
   SourceDisplayEntries,
   SourceDisplayFile,
   SourceDisplayFileQuery,
 } from "./source-display.ts";
 import { ApiError } from "@executor-js/utils/api-error";
-import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { Context, Schema } from "effect";
 import {
   AppNameTaken,
@@ -19,6 +19,8 @@ import {
   VersionBuildFailed,
   BuildMemoryExceeded,
   MarkdownUnavailable,
+  AppHostUnavailable,
+  DeployLimitReached,
   CommittedSource,
   sourceErrors,
   SourceSnapshot,
@@ -27,6 +29,18 @@ import {
   RegistryError,
   RequestRejection,
 } from "@executor-js/sdk/core";
+import {
+  BundleQuery,
+  ClaimDomainPayload,
+  LabelPayload,
+  PackageRegistryError,
+  PackageView,
+  PublisherIdentityView,
+  PublishVersionPayload,
+  ResolvedVersion,
+  ResolveQuery,
+} from "@executor-js/app-atproto/contracts";
+import { HttpApiSchema } from "effect/http-api";
 export * from "./framework.ts";
 
 export const AppAccessDenied = ApiError.define({
@@ -43,22 +57,6 @@ export const AppAccessDenied = ApiError.define({
       : "This caller may not perform this app operation, or cannot access this app.",
 });
 export type AppAccessDenied = typeof AppAccessDenied.Type;
-export const FullListingNameRequired = UserFacingError.define({
-  tag: "FullListingNameRequired",
-  status: 400,
-  fields: { name: PackageName, fullName: PackageName },
-  recorded: () =>
-    "A client without a wire revision asked to remove a public listing by its short name.",
-  presentation: ({ name, fullName }) => ({
-    title: "Remove this listing by its full name",
-    description: `${name} is the short form of a public listing's name. It selects whichever listing holds that name when the request arrives, which may not be the one that was listed, so nothing was removed.`,
-    recovery: {
-      action: `Remove ${fullName} instead. Releases up to 2.0.0-beta.15 cannot send that name: install the current release first with npm i -g executor@beta --include=optional.`,
-      instructions: `The request stated no executor-wire-revision header, so the host lists public packages to this client by short names such as ${name} and removes none by them. Run executor apps unpublish --package ${fullName}. If the CLI rejects that name, update it first with npm i -g executor@beta --include=optional. API callers send executor-wire-revision: 1.`,
-    },
-  }),
-});
-export type FullListingNameRequired = typeof FullListingNameRequired.Type;
 export const appOperationErrors = [
   StorageError,
   ...sourceErrors,
@@ -75,8 +73,11 @@ export const appOperationErrors = [
   VersionBuildFailed,
   BuildMemoryExceeded,
   MarkdownUnavailable,
+  AppHostUnavailable,
+  DeployLimitReached,
 ] as const;
 export const AppOperationError = Schema.Union(appOperationErrors);
+export const packageOperationErrors = [...appOperationErrors, PackageRegistryError] as const;
 const authoringFields = {
   namespace: Schema.NullOr(Schema.String),
   gitPath: Schema.String,
@@ -226,13 +227,15 @@ export const appManagementApi = <I extends HttpApiMiddleware.AnyId, S>(
             Schema.Struct({ files: SourceFiles, commit: Schema.optional(Schema.Never) }),
             Schema.Struct({ commit: SourceCommit, files: Schema.optional(Schema.Never) }),
           ]),
-          success: Schema.Struct({ app: DeployedApp, version: VersionMetadata }).pipe(
-            withLegacyKeys({ version: "deployment" }),
-          ),
+          success: Schema.Struct({
+            app: DeployedApp,
+            version: VersionMetadata,
+            ...NewFormatDeployFacts,
+          }).pipe(withLegacyKeys({ version: "deployment" })),
           error: appOperationErrors,
         }).annotate(
           OpenApi.Description,
-          "Deploy complete files or an immutable Git commit without changing the working branch. App identity, data, and compatible account selections are retained. Returns the app and the new version's metadata; the files are not echoed.",
+          `Deploy complete files or an immutable Git commit without changing the working branch. App identity, data, and compatible account selections are retained. Returns the app and the new version's metadata; the files are not echoed.`,
         ),
         HttpApiEndpoint.post("copy", "/apps/copies", {
           params: tenant,
@@ -260,6 +263,75 @@ export const appManagementApi = <I extends HttpApiMiddleware.AnyId, S>(
           OpenApi.Description,
           "Publish this Git commit as the current public app listing. package.json supplies a name under the organization's current scope, such as @acme.executor.community/notes, and an optional description. Installs own their source copies; existing copies do not update. Git history, accounts, and app data stay private.",
         ),
+        HttpApiEndpoint.post("publishVersion", "/apps/:app/package-versions", {
+          params: app,
+          payload: PublishVersionPayload,
+          success: ResolvedVersion,
+          error: packageOperationErrors,
+        }).annotate(
+          OpenApi.Description,
+          "Publish this Git commit as an immutable, signed package version. package.json supplies the name under one of the organization's handles, such as @acme.executor.community/notes or, after claiming a custom domain, @rhys.dev/notes, and a semantic version. The source is packed into a content-addressed bundle and signed with the organization's DID key; publishing the same version with different contents is refused. Private packages are only visible to this organization.",
+        ),
+        HttpApiEndpoint.post("labelPackageVersion", "/app-packages/labels", {
+          params: tenant,
+          payload: LabelPayload,
+          success: ResolvedVersion,
+          error: packageOperationErrors,
+        }).annotate(
+          OpenApi.Description,
+          "Add a signed label to one of this organization's package versions: yanked (never chosen for new installs, still fetchable when pinned by DID and integrity), deprecated, or advisory. negate: true withdraws a label. Labels are added, never deleted.",
+        ),
+        HttpApiEndpoint.get("publisher", "/app-packages/publisher", {
+          params: tenant,
+          success: PublisherIdentityView,
+          error: packageOperationErrors,
+        }).annotate(
+          OpenApi.Description,
+          "Read this organization's permanent publisher DID and the handles its packages are published under: its executor.community handle and, once verified, its custom domain. didDocumentUrl is the DID document; a custom domain proves control by serving did as text/plain at https://<domain>/.well-known/atproto-did.",
+        ),
+        HttpApiEndpoint.post("claimPublisherDomain", "/app-packages/publisher/domain", {
+          params: tenant,
+          payload: ClaimDomainPayload,
+          success: PublisherIdentityView,
+          error: packageOperationErrors,
+        }).annotate(
+          OpenApi.Description,
+          "Claim a domain, such as rhys.dev or apps.rhys.dev, as this organization's custom handle, so packages can be published as @<domain>/<name>. Executor fetches https://<domain>/.well-known/atproto-did now and claims the domain only if it serves this organization's DID; otherwise it refuses with handle-mismatch, naming the expected DID and any other DID the domain serves (such as a Bluesky account's, in which case use a subdomain). Names under the domain keep resolving only while the domain serves the DID. Organization admins only.",
+        ),
+        HttpApiEndpoint.delete("removePublisherDomain", "/app-packages/publisher/domain", {
+          params: tenant,
+          success: PublisherIdentityView,
+          error: packageOperationErrors,
+        }).annotate(
+          OpenApi.Description,
+          "Remove this organization's custom domain. Its DID document stops naming the domain and nothing new can be published under it; versions already published stay under the organization's DID and keep resolving when pinned by DID and integrity. Organization admins only.",
+        ),
+        HttpApiEndpoint.get("packages", "/app-packages", {
+          params: tenant,
+          success: Schema.Array(PackageView),
+          error: packageOperationErrors,
+        }).annotate(
+          OpenApi.Description,
+          "List this organization's signed packages, private ones included, with every version and its labels.",
+        ),
+        HttpApiEndpoint.get("resolvePackage", "/app-packages/resolve", {
+          params: tenant,
+          query: ResolveQuery,
+          success: ResolvedVersion,
+          error: packageOperationErrors,
+        }).annotate(
+          OpenApi.Description,
+          "Resolve and verify a package version as this organization, which also sees its own private packages. version takes an exact version or a ^, ~ or >= range; yanked versions are skipped unless pinned by did and integrity.",
+        ),
+        HttpApiEndpoint.get("packageBundle", "/app-packages/bundle", {
+          params: tenant,
+          query: BundleQuery,
+          success: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
+          error: packageOperationErrors,
+        }).annotate(
+          OpenApi.Description,
+          "Download a package version's content-addressed bundle by its DID and CID, private packages of this organization included.",
+        ),
         HttpApiEndpoint.get("history", "/apps/:app/history", {
           params: app,
           success: Schema.Array(GitCommit),
@@ -283,7 +355,7 @@ export const appManagementApi = <I extends HttpApiMiddleware.AnyId, S>(
           params: tenant,
           payload: Schema.Struct({ package: PackageName }),
           success: Schema.Struct({ name: PackageName }),
-          error: [...appOperationErrors, FullListingNameRequired],
+          error: appOperationErrors,
         }).annotate(
           OpenApi.Description,
           "Remove a public listing. Existing installed copies remain independent and usable.",

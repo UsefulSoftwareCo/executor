@@ -1,7 +1,7 @@
 # Local dashboard
 
 A browser view of configured apps, account metadata, retained source,
-and live tool catalogs. The local server serves `dist/` after `bun run build`.
+and live tool catalogs. The local server serves `dist/` after `bun run web:build`.
 The CLI opens a one-use pairing link. `src/contracts/connection.ts` exchanges
 it through a typed Effect Atom client before dashboard reads begin. The server
 sets an HttpOnly session cookie; the reusable API key never enters browser
@@ -45,6 +45,6 @@ bun run dev # From the repository root
 Development uses Vite middleware inside the local server at
 `http://127.0.0.1:4312`. React Fast Refresh and CSS updates arrive over a
 loopback HMR socket on port 24678. The browser uses the same origin for assets,
-authenticated APIs, pairing and OAuth callbacks. `bun run web:dev` is an alias.
+authenticated APIs, pairing and OAuth callbacks.
 Stop the built preview before starting dev mode on the same port. UI changes
 hot reload; server changes need a restart. Production still serves `dist/`.

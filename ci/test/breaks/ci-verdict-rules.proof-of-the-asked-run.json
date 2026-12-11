@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a stored proof found to be the other run's were not skipped, the tool would keep reading it and never reach the asked run's proof."
+}

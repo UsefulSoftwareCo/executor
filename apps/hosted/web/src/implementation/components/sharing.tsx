@@ -290,24 +290,3 @@ export function SharingEditor(props: SharingProps) {
     </form>
   );
 }
-export function SharingSummary({
-  value,
-  groups,
-}: {
-  readonly value: typeof AppAudience.Type;
-  readonly groups: readonly Group[];
-}) {
-  return (
-    <p className="text-sm text-muted-foreground">
-      {value.kind === "everyone"
-        ? "Everyone in the organization"
-        : value.kind === "private"
-          ? "Private to the app creator"
-          : value.groups.length
-            ? value.groups
-                .map((id) => groups.find((group) => group.id === id)?.name ?? "Unavailable group")
-                .join(", ")
-            : "No groups have access."}
-    </p>
-  );
-}

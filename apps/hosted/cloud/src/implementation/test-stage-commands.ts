@@ -1,4 +1,5 @@
-import { createHash } from "node:crypto";
+import { randomBytes } from "node:crypto";
+import { appsSettingsKeySetting } from "../infrastructure/apps-settings-key.ts";
 import {
   Clock,
   Config,
@@ -14,11 +15,20 @@ import {
 } from "effect";
 import { Argument, Command, Flag } from "effect/cli";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import {
+  appsPlatformRequested,
+  appsPlatformSetting,
+} from "../infrastructure/apps-platform-setting.ts";
+import { productionSocialCallbackOrigin } from "../infrastructure/deploy-settings.ts";
 import { testStagePrefix } from "../infrastructure/stage.ts";
+import { packAppsFramework } from "../infrastructure/apps-framework.ts";
+import { appsVersionBinding } from "../infrastructure/deploy-bundles.ts";
 import {
   canDeployTestStage,
+  deployEvictionDecision,
+  evictionStillValid,
   isTestStageDue,
-  stagesToEvict,
+  oneLine,
   testStageLimit,
   TestStageLease,
   testStageDeployMilliseconds,
@@ -26,7 +36,6 @@ import {
   TestStageFailed,
   TestStageSlug,
 } from "../contracts/test-stage-lifetime.ts";
-import { ReleaseRefusal, releaseRefusalReport } from "../contracts/release-guard.ts";
 import { withStageAdmin } from "./test-stage-inventory.ts";
 import { discoverTestStages } from "./test-stage-discovery.ts";
 import { accountLimits, accountUsage, capacityCheck } from "./test-stage-capacity.ts";
@@ -46,6 +55,17 @@ const slug = Argument.String("slug").pipe(Argument.withSchema(TestStageSlug));
 const owner = Flag.String("owner").pipe(Flag.withSchema(Schema.NonEmptyString), Flag.optional);
 const json = Flag.Boolean("json").pipe(Flag.withDefault(false));
 const failure = (message: string) => new TestStageFailed({ message });
+const newFormatPlatformResources: ReadonlyArray<string> = [
+  "AppsBuilder",
+  "AppsCapabilities",
+  "AppsControl",
+  "AppsFiles",
+  "AppsHost",
+  "AppsHostAuth",
+  "AppsOutbound",
+  "AppsPlatform",
+  "AppsSettingsKey",
+];
 const revision = Effect.gen(function* () {
   const spawner = yield* ChildProcessSpawner.ChildProcessSpawner;
   return yield* spawner.string(ChildProcess.make("git", ["rev-parse", "HEAD"])).pipe(
@@ -89,23 +109,14 @@ const runChildReading = (command: ChildProcess.Command) =>
     );
     return { code: Number(code), lines: [...out, ...err] };
   }).pipe(Effect.scoped);
-const deployNewStage = (command: ChildProcess.Command, report: string) =>
+const deployNewStage = (command: ChildProcess.Command) =>
   Effect.gen(function* () {
-    const stopped = (code: number) =>
-      Effect.gen(function* () {
-        const refusal = yield* releaseRefusal(report);
-        return yield* Option.isSome(refusal)
-          ? refusal.value
-          : failure(`The child command exited with status ${code}.`);
-      });
+    const stopped = (code: number) => failure(`The child command exited with status ${code}.`);
     const first = yield* runChildReading(command);
     if (first.code === 0) return;
     const signature = retrySignature(first.lines);
-    if (signature === undefined || Option.isSome(yield* releaseRefusal(report)))
-      return yield* stopped(first.code);
-    const wait = yield* Config.Duration("TEST_STAGE_DEPLOY_RETRY_WAIT").pipe(
-      Config.withDefault(Duration.seconds(60)),
-    );
+    if (signature === undefined) return yield* stopped(first.code);
+    const wait = Duration.seconds(60);
     yield* Console.log(
       `Retrying the deploy once (${signature.name}): its first attempt failed only because ${signature.description}; waiting ${Duration.format(wait)} first.`,
     );
@@ -113,57 +124,48 @@ const deployNewStage = (command: ChildProcess.Command, report: string) =>
     const second = yield* runChildReading(command);
     if (second.code !== 0) return yield* stopped(second.code);
   });
-const releaseRefusal = (report: string) =>
-  Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem;
-    if (!(yield* fs.exists(report))) return Option.none();
-    return Option.some(
-      yield* Schema.decodeUnknownEffect(ReleaseRefusal)(yield* fs.readFileString(report)),
-    );
-  });
-const PackedApps = Schema.fromJsonString(Schema.Struct({ version: Schema.NonEmptyString }));
 const stageAppsFramework = Effect.gen(function* () {
-  const fs = yield* FileSystem.FileSystem;
   const path = yield* Path.Path;
   const root = yield* path.fromFileUrl(new URL("../../../../..", import.meta.url));
-  for (const script of ["apps:build", "e2e:apps"])
-    yield* runChild(
-      ChildProcess.make("bun", ["run", script], {
-        cwd: root,
-        extendEnv: true,
-        stdout: "inherit",
-        stderr: "inherit",
-      }),
-    );
-  const packed = path.join(root, ".local/test-runtime/apps.tgz");
-  const unpacked = yield* fs.makeTempDirectoryScoped();
-  yield* runChild(ChildProcess.make("tar", ["-xzf", packed, "-C", unpacked]));
-  const packageRoot = path.join(unpacked, "package");
-  const files: Record<string, string> = {};
-  for (const entry of yield* fs.readDirectory(packageRoot, { recursive: true })) {
-    const file = path.join(packageRoot, entry);
-    if ((yield* fs.stat(file)).type === "File")
-      files[entry.split(path.sep).join("/")] = yield* fs.readFileString(file);
-  }
-  const { version } = yield* Schema.decodeUnknownEffect(PackedApps)(files["package.json"]);
-  const content = JSON.stringify(files);
-  const digest = createHash("sha256").update(content).digest("hex").slice(0, 16);
-  const directory = path.join(root, ".local/stage-apps", `apps-${version}-${digest}`);
-  yield* fs.makeDirectory(directory, { recursive: true });
-  yield* fs.writeFileString(path.join(directory, "framework.json"), content);
-  yield* Console.log(`Apps on this stage that declare apps@${version} use this checkout's build.`);
-  return { EXECUTOR_APPS_FRAMEWORK: directory, EXECUTOR_APPS_VERSION: version };
-}).pipe(Effect.scoped);
+  yield* runChild(
+    ChildProcess.make("bun", ["run", "apps:build"], {
+      cwd: root,
+      extendEnv: true,
+      stdout: "inherit",
+      stderr: "inherit",
+    }),
+  );
+  const staging = path.join(root, ".local/stage-apps/next");
+  const framework = yield* packAppsFramework(root, staging);
+  const directory = path.join(
+    root,
+    ".local/stage-apps",
+    `apps-${framework.version}-${framework.digest.slice(0, 16)}`,
+  );
+  const fs = yield* FileSystem.FileSystem;
+  yield* fs.remove(directory, { recursive: true, force: true });
+  yield* fs.rename(staging, directory);
+  yield* Console.log(
+    `Apps on this stage that declare apps@${framework.version} use this checkout's build.`,
+  );
+  return { EXECUTOR_APPS_FRAMEWORK: directory, [appsVersionBinding]: framework.version };
+});
 interface DestroyOptions {
   readonly automatic: boolean;
   readonly expectedOwner: Option.Option<string>;
   readonly byName: boolean;
+  readonly evicting?: TestStageLease;
 }
 const destroy = (stageSlug: string, options: DestroyOptions) =>
   withStageAdmin((admin) =>
     Effect.gen(function* () {
       yield* admin.lock(stageSlug);
       const lease = yield* admin.get(stageSlug);
+      const chosen = options.evicting;
+      if (chosen !== undefined && !evictionStillValid(chosen, lease))
+        return yield* failure(
+          `test-${stageSlug}'s registry record changed since eviction chose it: its creation time, owner, database or retention differs, or it is no longer evictable. Nothing was torn down.`,
+        );
       if (
         options.automatic &&
         (lease === undefined || !isTestStageDue(lease, yield* Clock.currentTimeMillis))
@@ -227,14 +229,12 @@ const destroy = (stageSlug: string, options: DestroyOptions) =>
       yield* admin.remove(stageSlug);
     }),
   );
-const oneLine = (text: string) => text.replaceAll(/[\r\n]+/gu, " ");
 const annotation = (text: string) =>
   text.replaceAll("%", "%25").replaceAll("\r", "%0D").replaceAll("\n", "%0A");
 const withoutIds = (text: string) =>
   text.replaceAll(/\/(accounts|zones|projects)\/[^/\s]+/gu, "/$1/…");
-const reportEvictionFailure = (stage: TestStageLease, reason: string, total: number) =>
+const warnNotEvicted = (message: string) =>
   Effect.gen(function* () {
-    const message = `Could not evict ${stage.slug} (${stage.owner}): ${reason.replace(/\.?$/u, ".")} Its record remains, so a later destroy retries it, and this deploy continues with ${total} test stages, over the limit of ${testStageLimit}.`;
     const line = oneLine(withoutIds(message));
     yield* Console.error(line);
     const actions = yield* Config.String("GITHUB_ACTIONS").pipe(Config.withDefault(""));
@@ -248,6 +248,14 @@ const reportEvictionFailure = (stage: TestStageLease, reason: string, total: num
         .writeFileString(summary, `- **Test stage not evicted:** ${line}\n`, { flag: "a" })
         .pipe(Effect.ignore);
   });
+const reportEvictionFailure = (
+  stage: TestStageLease,
+  reason: string,
+  after: ReadonlyArray<TestStageLease>,
+) =>
+  warnNotEvicted(
+    `Could not evict ${stage.slug} (${stage.owner}): ${reason.replace(/\.?$/u, ".")} ${after.some((lease) => lease.slug === stage.slug) ? "Its record remains, so a later destroy retries it. " : ""}With ${after.length} test stages registered now, this deploy is projected to make ${after.length + 1}${after.length + 1 > testStageLimit ? `, over the limit of ${testStageLimit}` : ""}, before any further eviction or quota check.`,
+  );
 const operation = (name: "deploy" | "plan") =>
   Command.make(
     name,
@@ -261,13 +269,32 @@ const operation = (name: "deploy" | "plan") =>
       noInput: Flag.Boolean("no-input").pipe(Flag.withDefault(false)),
       yes: Flag.Boolean("yes").pipe(Flag.withDefault(false)),
       ...(name === "deploy"
-        ? { noEvict: Flag.Boolean("no-evict").pipe(Flag.withDefault(false)) }
+        ? {
+            noEvict: Flag.Boolean("no-evict").pipe(Flag.withDefault(false)),
+            dropNewFormatApps: Flag.Boolean("drop-new-format-apps").pipe(Flag.withDefault(false)),
+          }
         : {}),
     },
     (input) =>
       withStageAdmin((admin) =>
         Effect.gen(function* () {
           yield* admin.lock(input.slug);
+          if (
+            name === "deploy" &&
+            !("dropNewFormatApps" in input && input.dropNewFormatApps === true) &&
+            !(yield* appsPlatformRequested.pipe(
+              Effect.mapError((rejected) => failure(rejected.message)),
+            ))
+          ) {
+            const records = yield* stageRecords(input.slug);
+            const held = records.fqns
+              .filter((fqn) => newFormatPlatformResources.includes(fqn))
+              .toSorted();
+            if (held.length > 0)
+              return yield* failure(
+                `test-${input.slug} holds new-format apps' platform (${held.join(", ")}): their databases, files, builds and the key their settings are encrypted under. Deploying it with ${appsPlatformSetting} off would delete all of that, so nothing was planned, reserved, deployed or destroyed. Deploy it with ${appsPlatformSetting}=true to keep them, or pass --drop-new-format-apps to delete them.`,
+              );
+          }
           if ((yield* admin.get(input.slug)) === undefined) {
             const existing = (yield* discoverTestStages).find((stage) => stage.slug === input.slug);
             if (existing !== undefined) yield* admin.observe(existing);
@@ -291,12 +318,24 @@ const operation = (name: "deploy" | "plan") =>
             return yield* failure(
               "A preview's database and retention cannot change on redeploy. Use a new slug.",
             );
-          const evictions =
-            existing === undefined ? stagesToEvict(yield* admin.list, input.slug) : [];
-          if ("noEvict" in input && input.noEvict === true && evictions.length > 0)
-            return yield* failure(
-              `Deploying ${input.slug} would evict ${evictions.length} test stage${evictions.length === 1 ? "" : "s"} to stay within ${testStageLimit}: ${evictions.map((stage) => `${stage.slug} (${oneLine(stage.owner)})`).join(", ")}. --no-evict refuses it, so nothing was reserved, deployed or destroyed. Destroy test stages you own, then deploy again.`,
-            );
+          const appsPlatform = yield* appsPlatformRequested.pipe(
+            Effect.mapError((rejected) => failure(rejected.message)),
+          );
+          const decision = deployEvictionDecision({
+            name,
+            slug: input.slug,
+            owner: metadata.owner,
+            existing,
+            leases: existing === undefined ? yield* admin.list : [],
+            noEvict: "noEvict" in input && input.noEvict === true,
+            ...(appsPlatform
+              ? {
+                  evictionRefusedBy: `A deploy with ${appsPlatformSetting} on never evicts another stage`,
+                }
+              : {}),
+          });
+          if ("refusal" in decision) return yield* failure(decision.refusal);
+          const { evictions, announcements, warning } = decision;
           const usage = existing === undefined ? yield* accountUsage : undefined;
           const limits = yield* accountLimits;
           const capacity =
@@ -312,15 +351,14 @@ const operation = (name: "deploy" | "plan") =>
           if (capacity?.warning !== undefined) yield* Console.error(capacity.warning);
           const evicted: string[] = [];
           if (existing === undefined)
-            for (const stage of evictions) {
-              yield* Console.log(
-                `${name === "deploy" ? "Evicting" : "Deploying will evict"} the oldest test stage, ${stage.slug} (${oneLine(stage.owner)}), to stay within ${testStageLimit}.`,
-              );
+            for (const [index, stage] of evictions.entries()) {
+              yield* Console.log(announcements[index]!);
               if (name !== "deploy") continue;
               const outcome = yield* destroy(stage.slug, {
                 automatic: false,
                 expectedOwner: Option.none(),
                 byName: false,
+                evicting: stage,
               }).pipe(Effect.result);
               if (Result.isSuccess(outcome)) {
                 evicted.push(stage.slug);
@@ -331,7 +369,7 @@ const operation = (name: "deploy" | "plan") =>
                   Schema.is(TestStageFailed)(outcome.failure)
                     ? outcome.failure.message
                     : "its teardown failed",
-                  (yield* admin.list).length + 1,
+                  yield* admin.list,
                 );
             }
           if (name === "deploy" && usage !== undefined && evicted.length < evictions.length) {
@@ -340,6 +378,7 @@ const operation = (name: "deploy" | "plan") =>
             if (again.warning !== undefined && capacity?.warning === undefined)
               yield* Console.error(again.warning);
           }
+          if (warning !== undefined) yield* warnNotEvicted(warning);
           const lease =
             name === "deploy"
               ? yield* admin.reserve(metadata)
@@ -364,7 +403,16 @@ const operation = (name: "deploy" | "plan") =>
             TEST_STAGE_TELEMETRY: input.telemetry,
             TEST_STAGE_EXPIRES_AT:
               lease.expiresAt === null ? "" : String(Math.floor(lease.expiresAt)),
+            OAUTH_PROXY_PRODUCTION_URL: productionSocialCallbackOrigin,
+            ...(process.env.EXECUTOR_APPS_PLATFORM === "true" &&
+            (process.env[appsSettingsKeySetting] ?? "") === ""
+              ? { [appsSettingsKeySetting]: randomBytes(32).toString("hex") }
+              : {}),
           };
+          if (name === "deploy" && appsSettingsKeySetting in env)
+            yield* Console.log(
+              `Made a new ${appsSettingsKeySetting} for this deploy. A later deploy of this stage with a different key is refused while any app setting is stored, so pass the same key to redeploy a stage that keeps app settings.`,
+            );
           yield* Console.log(
             lease.expiresAt === null
               ? `Retained ${lease.database} preview. Background work: ${metadata.background}. Destroy it explicitly when finished.`
@@ -382,16 +430,24 @@ const operation = (name: "deploy" | "plan") =>
               );
             const apps = name === "deploy" ? yield* stageAppsFramework : {};
             const path = yield* Path.Path;
-            const report = path.join(
-              yield* (yield* FileSystem.FileSystem).makeTempDirectoryScoped(),
-              "release-refusal.json",
-            );
             const alchemy = (output: "inherit" | "pipe") =>
               ChildProcess.make(
                 "alchemy",
-                [name, ...(input.noInput ? ["--no-input"] : []), ...(input.yes ? ["--yes"] : [])],
+                [
+                  name,
+                  ...(input.noInput ? ["--no-input"] : []),
+                  ...(input.yes && name === "deploy" ? ["--yes"] : []),
+                ],
                 {
-                  env: { ...env, ...apps, [releaseRefusalReport]: report },
+                  env: {
+                    ...env,
+                    ...apps,
+                    ...(process.env.EXECUTOR_APPS_PLATFORM === "true"
+                      ? {
+                          NODE_OPTIONS: `--import=${path.resolve("scripts/apps-platform-loader.mjs")}`,
+                        }
+                      : {}),
+                  },
                   extendEnv: true,
                   stdin: "inherit",
                   stdout: output,
@@ -399,16 +455,8 @@ const operation = (name: "deploy" | "plan") =>
                 },
               );
             if (name === "deploy" && existing === undefined && process.stdout.isTTY !== true)
-              yield* deployNewStage(alchemy("pipe"), report);
-            else
-              yield* runChild(alchemy("inherit")).pipe(
-                Effect.catchTag("TestStageFailed", (failed) =>
-                  Effect.gen(function* () {
-                    const refusal = yield* releaseRefusal(report);
-                    return yield* Option.isSome(refusal) ? refusal.value : failed;
-                  }),
-                ),
-              );
+              yield* deployNewStage(alchemy("pipe"));
+            else yield* runChild(alchemy("inherit"));
           }).pipe(Effect.scoped, Effect.timeout(testStageDeployMilliseconds));
           if (name === "deploy") {
             const domain = yield* Config.String("TEST_STAGE_DOMAIN").pipe(

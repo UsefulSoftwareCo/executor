@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/scoreboard/adapters.ts b/ci/src/implementation/scoreboard/adapters.ts
+--- a/ci/src/implementation/scoreboard/adapters.ts
++++ b/ci/src/implementation/scoreboard/adapters.ts
+@@ -361,7 +361,7 @@
+     ),
+   ];
+   const candidates: Array<Candidate> =
+-    timeline === undefined || run.attempt !== 1 || report.noVerdict !== undefined
++    timeline === undefined || run.attempt !== 1
+       ? []
+       : [
+           {

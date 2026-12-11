@@ -1,0 +1,13 @@
+diff --git a/packages/dashboard-start/src/implementation/split-views.ts b/packages/dashboard-start/src/implementation/split-views.ts
+index 3452fef325..539a558b0d 100644
+--- a/packages/dashboard-start/src/implementation/split-views.ts
++++ b/packages/dashboard-start/src/implementation/split-views.ts
+@@ -134,7 +134,7 @@ export function SplitViewBoundary({
+   fallback,
+   children,
+ }: Inputs & { readonly view: string }) {
+-  return createElement(ViewBoundary, { key: view, fallback }, children);
++  return createElement(ViewBoundary, { fallback }, children);
+ }
+ 
+ export const useHeldWhileSplitViewsDraw = <A>(identity: string, value: A): A =>

@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/agent-setup.tsx b/packages/ui/src/implementation/dashboard/agent-setup.tsx
+index 24db2a602a..e80e455de2 100644
+--- a/packages/ui/src/implementation/dashboard/agent-setup.tsx
++++ b/packages/ui/src/implementation/dashboard/agent-setup.tsx
+@@ -8,7 +8,7 @@ export const newAppPrompt = (description: string, endpoint?: string) =>
+       ? "Ask me what the app should do."
+       : `What it should do: ${description.trim()}`,
+     "",
+-    "Start with the Executor app's executor skill, then follow its app-authoring skill. Ask me anything you need, including which accounts it uses, then write and deploy the app and help me connect my accounts.",
++    "Ask me anything you need, including which accounts it uses, then write and deploy the app and help me connect my accounts.",
+     ...(endpoint === undefined
+       ? []
+       : [

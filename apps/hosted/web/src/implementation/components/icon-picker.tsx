@@ -1,5 +1,6 @@
 import { DisabledTooltip } from "@executor-js/ui/components/disabled-tooltip";
-import { useRef } from "react";
+import { useRef, useState } from "react";
+import { useSettling } from "@executor-js/ui/hooks/settle";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Upload01Icon, Cancel01Icon } from "@hugeicons/core-free-icons";
 import { Avatar, AvatarFallback, AvatarImage } from "@executor-js/ui/components/avatar";
@@ -22,6 +23,8 @@ export function IconPicker({
   readonly onRemove: () => void;
 }) {
   const picker = useRef<HTMLInputElement>(null);
+  const [shown, setShown] = useState<{ readonly src: string; readonly done: boolean }>();
+  useSettling(preview !== null && !(shown?.src === preview && shown.done));
   return (
     <div className="group/icon-control relative w-fit shrink-0">
       <DisabledTooltip reason={disabledReason}>
@@ -34,7 +37,14 @@ export function IconPicker({
           onClick={() => picker.current?.click()}
         >
           <Avatar className="size-11 rounded-[10px] transition-opacity duration-120 group-hover/icon:opacity-0 group-focus-visible/icon:opacity-0">
-            <AvatarImage src={preview ?? undefined} alt="" />
+            <AvatarImage
+              src={preview ?? undefined}
+              alt=""
+              onLoadingStatusChange={(status) => {
+                if (preview !== null)
+                  setShown({ src: preview, done: status === "loaded" || status === "error" });
+              }}
+            />
             <AvatarFallback>{name.slice(0, 1).toUpperCase()}</AvatarFallback>
           </Avatar>
           <span

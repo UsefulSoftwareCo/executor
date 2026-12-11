@@ -1,0 +1,12 @@
+diff --git a/ci/src/contracts/memory-plan.ts b/ci/src/contracts/memory-plan.ts
+--- a/ci/src/contracts/memory-plan.ts
++++ b/ci/src/contracts/memory-plan.ts
+@@ -53,7 +53,7 @@
+   Math.ceil(
+     (needs.baseMb +
+       workers * perWorker(needs, kinds) +
+-      hosted(kinds).reduce((sum, product) => sum + needs.productMb[product], 0)) *
++      0) *
+       needs.headroom,
+   );
+ 

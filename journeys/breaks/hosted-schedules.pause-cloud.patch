@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/schedules.tsx b/packages/ui/src/implementation/dashboard/schedules.tsx
+index a48df03538..86bd5e9d2a 100644
+--- a/packages/ui/src/implementation/dashboard/schedules.tsx
++++ b/packages/ui/src/implementation/dashboard/schedules.tsx
+@@ -279,7 +279,7 @@ const copyState = (copy: ScheduleSettings | undefined) =>
+           ? "Waiting for reconnect"
+           : copy.enabled
+             ? "Enabled"
+-            : "Paused";
++            : "Run active";
+ 
+ function DeclarationRow<E>({
+   app,

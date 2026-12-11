@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A key that includes where the checkout sits gives two checkouts with the same pins different collector keys, so a machine whose checkout sits elsewhere builds the collector again instead of finding the one already saved."
+}

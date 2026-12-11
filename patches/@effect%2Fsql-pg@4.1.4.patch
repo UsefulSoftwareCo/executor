@@ -53,7 +53,7 @@ index 96e36fb525acde450151fbbe90b8bd39ab6d3f89..55dca47a3e1bfa677edd58a5fa178486
   * Creates a scoped PostgreSQL client backed by one connection.
   *
 diff --git a/dist/PgConnection.d.ts b/dist/PgConnection.d.ts
-index 25c6fbe0c019cc0c5cd8160a517c6162c86214ea..1fd839230545d312f7dd5e811ffb32e58abe06d9 100644
+index 25c6fbe0c019cc0c5cd8160a517c6162c86214ea..25baf57c3fd957b22151db956af2508af0f81fae 100644
 --- a/dist/PgConnection.d.ts
 +++ b/dist/PgConnection.d.ts
 @@ -1,6 +1,7 @@
@@ -79,7 +79,7 @@ index 25c6fbe0c019cc0c5cd8160a517c6162c86214ea..1fd839230545d312f7dd5e811ffb32e5
      /**
       * Overrides `startupParameters.application_name`, the URL's `application_name`,
       * and the default `"@effect/sql-pg"`, in that order.
-@@ -230,6 +238,46 @@ export interface PgConnection {
+@@ -230,6 +238,50 @@ export interface PgConnection {
   * @since 4.0.0
   */
  export declare const PgConnection: Context.Service<PgConnection, PgConnection>;
@@ -98,7 +98,11 @@ index 25c6fbe0c019cc0c5cd8160a517c6162c86214ea..1fd839230545d312f7dd5e811ffb32e5
 + *   connection never stays inside the transaction. If `BEGIN` fails, every
 + *   statement after it fails with that error rather than running outside the
 + *   snapshot. A statement that fails inside the transaction aborts it, so every
-+ *   later one fails too.
++ *   later one fails too, with its error.
++ * - `BEGIN`, the statements inside and `COMMIT` share one `Sync`, the one
++ *   `COMMIT` carries, so through a proxy that forwards each `Sync` as its own
++ *   round trip (Hyperdrive) the whole snapshot answers in one. When an error
++ *   leaves the transaction open, a `ROLLBACK` goes out before anything else.
 + * - A leaf's later statements, statements in a transaction, streams, and
 + *   clients without multiplexing run as usual.
 + * - The batch holds its lease until its last statement answers. If it cannot
@@ -126,7 +130,7 @@ index 25c6fbe0c019cc0c5cd8160a517c6162c86214ea..1fd839230545d312f7dd5e811ffb32e5
  /**
   * Connects and authenticates a single PostgreSQL session.
   *
-@@ -240,7 +288,12 @@ export declare const PgConnection: Context.Service<PgConnection, PgConnection>;
+@@ -240,7 +292,12 @@ export declare const PgConnection: Context.Service<PgConnection, PgConnection>;
   * resolves when the backend sends `ReadyForQuery`. Closing the scope sends
   * `Terminate`, ends the socket, and destroys the transport (a custom `stream`
   * included) once the message has flushed, or after one second if the flush
@@ -140,7 +144,7 @@ index 25c6fbe0c019cc0c5cd8160a517c6162c86214ea..1fd839230545d312f7dd5e811ffb32e5
   *
   * Use `sslmode=require` or explicit `ssl: true` to require encryption.
   * Unix sockets and custom streams should set `ssl.servername` explicitly.
-@@ -250,4 +303,17 @@ export declare const PgConnection: Context.Service<PgConnection, PgConnection>;
+@@ -250,4 +307,17 @@ export declare const PgConnection: Context.Service<PgConnection, PgConnection>;
   * @since 4.0.0
   */
  export declare const make: (options: Config) => Effect.Effect<PgConnection, SqlError, Scope.Scope>;
@@ -160,7 +164,7 @@ index 25c6fbe0c019cc0c5cd8160a517c6162c86214ea..1fd839230545d312f7dd5e811ffb32e5
  //# sourceMappingURL=PgConnection.d.ts.map
 \ No newline at end of file
 diff --git a/dist/PgConnection.js b/dist/PgConnection.js
-index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd25a1d56c 100644
+index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..17b0613509680688081150fd5e55ef90699f3400 100644
 --- a/dist/PgConnection.js
 +++ b/dist/PgConnection.js
 @@ -2,8 +2,11 @@ import * as Cause from "effect/Cause";
@@ -175,7 +179,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
  import * as Queue from "effect/Queue";
  import * as EffectResult from "effect/Result";
  import * as Scheduler from "effect/Scheduler";
-@@ -47,6 +50,215 @@ const preparedCacheFor = config => {
+@@ -47,6 +50,219 @@ const preparedCacheFor = config => {
   * @since 4.0.0
   */
  export const PgConnection = /*#__PURE__*/Context.Service("@effect/sql-pg/PgConnection");
@@ -279,7 +283,11 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
 + *   connection never stays inside the transaction. If `BEGIN` fails, every
 + *   statement after it fails with that error rather than running outside the
 + *   snapshot. A statement that fails inside the transaction aborts it, so every
-+ *   later one fails too.
++ *   later one fails too, with its error.
++ * - `BEGIN`, the statements inside and `COMMIT` share one `Sync`, the one
++ *   `COMMIT` carries, so through a proxy that forwards each `Sync` as its own
++ *   round trip (Hyperdrive) the whole snapshot answers in one. When an error
++ *   leaves the transaction open, a `ROLLBACK` goes out before anything else.
 + * - A leaf's later statements, statements in a transaction, streams, and
 + *   clients without multiplexing run as usual.
 + * - The batch holds its lease until its last statement answers. If it cannot
@@ -391,7 +399,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
  /**
   * Connects and authenticates a single PostgreSQL session.
   *
-@@ -57,7 +269,12 @@ export const PgConnection = /*#__PURE__*/Context.Service("@effect/sql-pg/PgConne
+@@ -57,7 +273,12 @@ export const PgConnection = /*#__PURE__*/Context.Service("@effect/sql-pg/PgConne
   * resolves when the backend sends `ReadyForQuery`. Closing the scope sends
   * `Terminate`, ends the socket, and destroys the transport (a custom `stream`
   * included) once the message has flushed, or after one second if the flush
@@ -405,7 +413,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
   *
   * Use `sslmode=require` or explicit `ssl: true` to require encryption.
   * Unix sockets and custom streams should set `ssl.servername` explicitly.
-@@ -66,22 +283,49 @@ export const PgConnection = /*#__PURE__*/Context.Service("@effect/sql-pg/PgConne
+@@ -66,22 +287,49 @@ export const PgConnection = /*#__PURE__*/Context.Service("@effect/sql-pg/PgConne
   * @category constructors
   * @since 4.0.0
   */
@@ -468,7 +476,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
  const abortDrainTimeoutMillis = 5000;
  const abortDrainGraceMillis = 10;
  /** PostgreSQL `query_canceled` SQLSTATE. */
-@@ -115,6 +359,7 @@ class PgConnectionImpl {
+@@ -115,6 +363,7 @@ class PgConnectionImpl {
    cancelPending = false;
    /** Reported by the latest `ReadyForQuery`. */
    transactionStatus = "I";
@@ -476,7 +484,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
    channels = /*#__PURE__*/new Map();
    retireHooks = /*#__PURE__*/new Set();
    /** Queued but not yet written; drained into `pipelineInFlight` on flush. */
-@@ -123,7 +368,20 @@ class PgConnectionImpl {
+@@ -123,7 +372,20 @@ class PgConnectionImpl {
    pipelineInFlight = [];
    pipelineHead = 0;
    pipelineFlushScheduled = false;
@@ -497,7 +505,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
    [internalsKey];
    constructor(config, resolved, session, registry) {
      this.config = config;
-@@ -137,7 +395,25 @@ class PgConnectionImpl {
+@@ -137,7 +399,25 @@ class PgConnectionImpl {
      this[internalsKey] = {
        base: this,
        deadError: () => this.deadWith,
@@ -524,7 +532,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
      };
      session.parser.onFieldError = this.onFieldError;
      session.socket.on("data", this.onData);
-@@ -145,6 +421,7 @@ class PgConnectionImpl {
+@@ -145,6 +425,7 @@ class PgConnectionImpl {
      session.socket.on("close", this.onSocketClose);
    }
    onData = chunk => {
@@ -532,7 +540,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
      try {
        this.session.parser.pushEach(chunk, this.dispatch);
      } catch (cause) {
-@@ -223,6 +500,7 @@ class PgConnectionImpl {
+@@ -223,6 +504,7 @@ class PgConnectionImpl {
      }
    }
    retire() {
@@ -540,7 +548,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
      if (this.closed) return;
      for (const hook of this.retireHooks) hook();
    }
-@@ -295,7 +573,20 @@ class PgConnectionImpl {
+@@ -295,7 +577,20 @@ class PgConnectionImpl {
    };
    pipelineDepth = () => this.pipelineInFlight.length - this.pipelineHead;
    pipelineIsIdle = () => this.pipelineDepth() === 0 && this.pipelinePending.length === 0;
@@ -561,7 +569,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
      if (!this.pipelineIsIdle()) return;
      this.consumer = undefined;
      this.session.parser.readField = undefined;
-@@ -323,11 +614,16 @@ class PgConnectionImpl {
+@@ -323,19 +618,27 @@ class PgConnectionImpl {
        this.pipelineInFlight.length = 0;
        this.pipelineHead = 0;
      }
@@ -578,16 +586,30 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
      let capacity = maxPipelineDepth - this.pipelineDepth();
      if (capacity <= 0) return;
      const wasEmpty = this.pipelineDepth() === 0;
-@@ -344,6 +640,8 @@ class PgConnectionImpl {
+     const batch = [];
+     let index = 0;
+-    while (capacity > 0 && index < this.pipelinePending.length) {
++    let open = false;
++    // The backend answers nothing of a `Sync` group before its `Sync`, so a group goes out whole,
++    // past the depth limit if it must, and abandoned or not.
++    while (index < this.pipelinePending.length && (capacity > 0 || open)) {
+       const entry = this.pipelinePending[index++];
+-      if (entry.abandoned) {
++      if (entry.abandoned && entry.unsynced !== true && entry.closesTransaction !== true) {
+         if (entry.plan.parses && entry.plan.prepared !== undefined) {
+           entry.plan.prepared.parsing = false;
+         }
+@@ -344,6 +647,9 @@ class PgConnectionImpl {
        batch.push(entry);
        this.pipelineInFlight.push(entry);
        capacity--;
++      open = entry.unsynced === true;
 +      // A batch's `COMMIT` ends the write; what was queued after it waits for its answer.
 +      if (entry.closesTransaction === true) break;
      }
      this.pipelinePending.splice(0, index);
      if (batch.length === 0) {
-@@ -352,25 +650,112 @@ class PgConnectionImpl {
+@@ -352,25 +658,112 @@ class PgConnectionImpl {
      }
      if (wasEmpty) this.session.parser.readField = batch[0].machine.readField;
      const frame = batch.length === 1 ? batch[0].plan.frame : concat(batch.map(entry => entry.plan.frame));
@@ -701,7 +723,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
      let plan;
      try {
        plan = this.encodeQuery(sql, params, cache);
-@@ -387,21 +772,23 @@ class PgConnectionImpl {
+@@ -387,21 +780,23 @@ class PgConnectionImpl {
        abandoned: false
      };
      this.pipelinePending.push(entry);
@@ -730,7 +752,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
    /**
     * Runs one cycle. A reused statement the backend has since dropped, or whose
     * plan no longer matches its columns, is parsed again on a second attempt;
-@@ -461,6 +848,84 @@ class PgConnectionImpl {
+@@ -461,6 +856,156 @@ class PgConnectionImpl {
      const cache = prepare ? this.prepared : undefined;
      return this.multiplex ? this.pipelineCycle(sql, params, wantRows, cache) : this.owner.withPermit(this.cycleOwned(sql, params, wantRows, cache));
    };
@@ -761,42 +783,69 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
 +  }));
 +  pipelineBatchUnsafe = (outside, inside, begin, use) => {
 +    const entries = [];
-+    let began;
-+    const enqueue = (sql, params, wantRows, deferred, gated, onDone) => {
++    const enqueue = (sql, params, wantRows, deferred, group, closes) => {
 +      if (this.deadWith !== undefined) {
 +        Deferred.doneUnsafe(deferred, Effect.fail(this.deadWith));
 +        return false;
 +      }
-+      let plan;
++      let encoded;
 +      try {
-+        plan = this.encodeQuery(sql, params, undefined);
++        encoded = this.encodeQuery(sql, params, undefined);
 +      } catch (cause) {
 +        Deferred.doneUnsafe(deferred, Effect.fail(queryError(cause, "PgConnection: Failed to encode query")));
 +        return false;
 +      }
++      // The unnamed path ends every frame with `Sync`; a statement inside a group leaves it to `COMMIT`.
++      const plan = group === undefined ? encoded : {
++        ...encoded,
++        frame: encoded.frame.subarray(0, encoded.frame.length - syncMessage.length)
++      };
 +      let entry;
 +      const machine = new QueryMachine(this, plan, wantRows, result => {
-+        onDone?.(result);
-+        // A statement behind a failed BEGIN would run outside the snapshot.
-+        this.finishPipelineEntry(entry, gated && began !== undefined && Exit.isExit(began) && Exit.isFailure(began) ? began : result);
-+      });
-+      entry = {
++        // The `ReadyForQuery` after `COMMIT` reports where the connection is left: still inside the
++        // transaction when an error made the backend skip `COMMIT`.
++        if (closes !== undefined && this.transactionStatus !== "I") this.queueRollback();
++        this.finishPipelineEntry(entry, result);
++        if (group !== undefined && group.failure !== undefined) this.skipGroup(group);
++      }, group);
++      entry = group === undefined ? {
 +        plan,
 +        deferred,
 +        machine,
 +        abandoned: false,
 +        write: undefined
++      } : {
++        plan,
++        deferred,
++        machine,
++        abandoned: false,
++        write: undefined,
++        unsynced: true
 +      };
++      if (closes !== undefined) {
++        entry.closesTransaction = true;
++        closes.closer = entry;
++      }
++      group?.members.push(entry);
 +      this.pipelinePending.push(entry);
 +      entries.push(entry);
 +      markSent(use, sql);
 +      return true;
 +    };
-+    for (const item of outside) enqueue(item.sql, item.params, item.wantRows, item.deferred, false);
-+    const wrap = begin !== undefined && inside.length > 0;
-+    if (wrap && !enqueue(`BEGIN ${begin}`, emptyParams, false, Deferred.makeUnsafe(), false, result => {
-+      began = result;
-+    })) {
++    for (const item of outside) enqueue(item.sql, item.params, item.wantRows, item.deferred);
++    if (begin === undefined || inside.length === 0) {
++      for (const item of inside) enqueue(item.sql, item.params, item.wantRows, item.deferred);
++      this.consumer = this.pipelineConsumer;
++      this.schedulePipelineFlush();
++      return entries;
++    }
++    const group = {
++      members: [],
++      closer: undefined,
++      failure: undefined,
++      skipped: false
++    };
++    if (!enqueue(`BEGIN ${begin}`, emptyParams, false, Deferred.makeUnsafe(), group)) {
 +      for (const item of inside) {
 +        Deferred.doneUnsafe(item.deferred, Effect.fail(this.deadWith ?? queryError(new Error("BEGIN could not be queued"), "PgConnection: BEGIN could not be queued")));
 +      }
@@ -804,18 +853,127 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
 +      this.schedulePipelineFlush();
 +      return entries;
 +    }
-+    for (const item of inside) enqueue(item.sql, item.params, item.wantRows, item.deferred, wrap);
-+    if (wrap && enqueue("COMMIT", emptyParams, false, Deferred.makeUnsafe(), false)) {
-+      entries[entries.length - 1].closesTransaction = true;
++    for (const item of inside) enqueue(item.sql, item.params, item.wantRows, item.deferred, group);
++    if (!enqueue("COMMIT", emptyParams, false, Deferred.makeUnsafe(), undefined, group)) {
++      // A group without its `Sync` would never be answered.
++      this.fatal(connectionQueryError(new Error("COMMIT could not be queued"), "PgConnection: COMMIT could not be queued"));
 +    }
 +    this.consumer = this.pipelineConsumer;
 +    this.schedulePipelineFlush();
 +    return entries;
 +  };
++  /**
++   * Fails what the backend skipped after an error in a `Sync` group: the group's later statements
++   * at once, since nothing of theirs is coming, and its `COMMIT` with the `ReadyForQuery` that the
++   * group's `Sync` still brings.
++   */
++  skipGroup = group => {
++    if (group.skipped || group.failure === undefined) return;
++    group.skipped = true;
++    for (const member of group.members) member.machine.skip(group.failure);
++    group.closer?.machine.skip(group.failure);
++  };
++  /**
++   * Ends a transaction a `Sync` group left open, before anything queued behind it: a statement run
++   * in an aborted transaction would fail, and a pool must never take the connection back inside one
++   * (behind PgBouncer it would stay pinned to its server connection). Nobody awaits it; a hold
++   * settles it before giving the connection back. If the connection is still in a transaction
++   * afterwards, it is closed as broken.
++   */
++  queueRollback = () => {
++    let plan;
++    try {
++      plan = this.encodeQuery("ROLLBACK", emptyParams, undefined);
++    } catch (cause) {
++      return this.fatal(queryError(cause, "PgConnection: Failed to encode ROLLBACK"));
++    }
++    let entry;
++    const machine = new QueryMachine(this, plan, false, result => {
++      this.finishPipelineEntry(entry, result);
++      if (this.transactionStatus !== "I") {
++        this.fatal(connectionQueryError(new Error("ROLLBACK left the connection in a transaction"), "PgConnection: ROLLBACK left the connection in a transaction"));
++      }
++    });
++    entry = {
++      plan,
++      deferred: Deferred.makeUnsafe(),
++      machine,
++      abandoned: false,
++      write: undefined,
++      closesTransaction: true
++    };
++    this.pipelinePending.unshift(entry);
++    this.consumer = this.pipelineConsumer;
++    this.schedulePipelineFlush();
++  };
    query = (sql, params, prepare = true) => Effect.map(this.run(sql, params ?? emptyParams, true, prepare), takeResult);
    queryValues = (sql, params, prepare = true) => Effect.map(this.run(sql, params ?? emptyParams, false, prepare), takeValues);
    stream = (sql, params) => streamRows(this, this.pin, sql, params ?? emptyParams);
-@@ -1132,8 +1597,15 @@ const drainAborted = (conn, timeoutMessage, abort) => {
+@@ -613,6 +1158,11 @@ const concat = chunks => {
+ };
+ const emptyParams = [];
+ const takeResult = output => output.result;
++const syncMessage = /*#__PURE__*/PgProtocol.encodeSync();
++const readyInTransaction = {
++  _tag: "ReadyForQuery",
++  status: "T"
++};
+ const takeValues = output => output.values;
+ /**
+  * The tail of every extended-query frame. `Describe` names the unnamed portal,
+@@ -927,10 +1477,13 @@ class QueryMachine {
+   done = false;
+   aborted = false;
+   drainDone;
+-  constructor(conn, plan, wantRows, finish) {
++  /** Set when the statement is framed without its own `Sync`, as part of this group. */
++  group;
++  constructor(conn, plan, wantRows, finish, group) {
+     this.conn = conn;
+     this.plan = plan;
+     this.finish = finish;
++    this.group = group;
+     this.rows = wantRows ? [] : undefined;
+     this.values = wantRows ? undefined : [];
+     this.closes = plan.closes;
+@@ -976,7 +1529,36 @@ class QueryMachine {
+     // The rest of the result is discarded, so skip decoding it.
+     this.conn.session.parser.readField = undefined;
+   }
++  /**
++   * Ends a statement the backend skipped after an earlier error in its `Sync` group. One without
++   * its own `Sync` ends at once: no message of it is coming. The one carrying the group's `Sync`
++   * still gets its `ReadyForQuery`, and ends with it.
++   */
++  skip(failure) {
++    if (this.done) return;
++    this.failure = failure;
++    this.phase = "error";
++    if (this.group !== undefined) this.complete(Effect.fail(failure));
++  }
+   onMessage(message) {
++    const group = this.group;
++    if (group === undefined || this.aborted) return this.onCycleMessage(message);
++    if (message._tag === "ReadyForQuery") {
++      return this.failDesync("Unexpected ReadyForQuery before the Sync that closes the group");
++    }
++    if (message._tag === "ErrorResponse" && group.failure === undefined) {
++      group.failure = new SqlError({
++        reason: classifyFields(message.fields, "PgConnection: Query failed", "query")
++      });
++    }
++    this.onCycleMessage(message);
++    if (this.done || this.conn.deadWith !== undefined) return;
++    // Without its own `Sync`, the statement ends where its result does, as a `ReadyForQuery` would end it.
++    if (message._tag === "CommandComplete" || message._tag === "EmptyQueryResponse" || message._tag === "ErrorResponse") {
++      this.onCycleMessage(readyInTransaction);
++    }
++  }
++  onCycleMessage(message) {
+     if (this.aborted) {
+       if (message._tag === "ReadyForQuery") {
+         this.done = true;
+@@ -1132,8 +1714,15 @@ const drainAborted = (conn, timeoutMessage, abort) => {
    const cancelAndDrain = Effect.andThen(conn.cancel, Deferred.await(drained));
    return Effect.andThen(Effect.raceFirst(Deferred.await(drained), grace), Effect.suspend(() => Deferred.isDoneUnsafe(drained) ? Effect.void : cancelAndDrain));
  };
@@ -833,7 +991,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
    if (conn.deadWith !== undefined) {
      resume(Effect.fail(conn.deadWith));
      return;
-@@ -1142,12 +1614,32 @@ const runQuery = (conn, plan, wantRows) => Effect.callback(resume => {
+@@ -1142,12 +1731,32 @@ const runQuery = (conn, plan, wantRows) => Effect.callback(resume => {
      conn.consumer = undefined;
      resume(effect);
    });
@@ -868,7 +1026,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
    } catch (cause) {
      conn.fatal(connectionQueryError(cause, "PgConnection: Failed to write query"));
    }
-@@ -1525,33 +2017,43 @@ const sendCancelRequest = (config, session) => Effect.callback(resume => {
+@@ -1525,33 +2134,43 @@ const sendCancelRequest = (config, session) => Effect.callback(resume => {
    if (config.stream !== undefined) begin();else socket.once("connect", begin);
    return Effect.sync(finish);
  });
@@ -918,7 +1076,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
    const onError = cause => failConnect(cause, "PgConnection: Failed to connect");
    const onClose = () => failConnect(new Error("Connection closed unexpectedly"), "PgConnection: Connection closed during startup");
    const password = () => {
-@@ -1649,7 +2151,7 @@ const connect = (config, resolvedPassword) => Effect.callback(resume => {
+@@ -1649,7 +2268,7 @@ const connect = (config, resolvedPassword) => Effect.callback(resume => {
          secretKey = message.secret;
          return;
        case "ErrorResponse":
@@ -927,7 +1085,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
        case "ReadyForQuery":
          if (scram !== undefined) {
            return failAuth(new Error("The server completed authentication without proving its identity"), "PgConnection: SCRAM exchange did not complete");
-@@ -1708,7 +2210,7 @@ const connect = (config, resolvedPassword) => Effect.callback(resume => {
+@@ -1708,7 +2327,7 @@ const connect = (config, resolvedPassword) => Effect.callback(resume => {
        if (messages.length !== 1 || message._tag !== "ErrorResponse") {
          return failConnect(new Error("Expected one ErrorResponse after SSLRequest"), "PgConnection: Invalid SSLRequest response");
        }
@@ -936,7 +1094,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
      }
      socket.off("data", onSslResponse);
      if (chunk.length !== 1) {
-@@ -1759,12 +2261,10 @@ const connect = (config, resolvedPassword) => Effect.callback(resume => {
+@@ -1759,12 +2378,10 @@ const connect = (config, resolvedPassword) => Effect.callback(resume => {
        })
      });
    } catch (cause) {
@@ -953,7 +1111,7 @@ index 791d1cf5b0014993f13fda641d3c7a0be8e4dfda..fdea9a6c014d1de38b0f7c760d4524bd
      })));
      return;
    }
-@@ -1773,7 +2273,10 @@ const connect = (config, resolvedPassword) => Effect.callback(resume => {
+@@ -1773,7 +2390,10 @@ const connect = (config, resolvedPassword) => Effect.callback(resume => {
    if (config.stream !== undefined) {
      begin();
    } else {
@@ -1448,7 +1606,7 @@ index 0892ccb889bf3a03b13490e4c5680a1b6989e9b6..501ca57b1e4f2c1bf9f5079ae37e9567
  /**
   * Creates a scoped PostgreSQL client backed by one connection.
 diff --git a/src/PgConnection.ts b/src/PgConnection.ts
-index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1de04083e7 100644
+index c0740bc46059cf1e21c2783a04cc48000fc7906e..717930e9ac190fd15e4bbbb1a1ff491920d41c16 100644
 --- a/src/PgConnection.ts
 +++ b/src/PgConnection.ts
 @@ -14,9 +14,11 @@ import * as Cause from "effect/Cause"
@@ -1486,7 +1644,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
    /**
     * Overrides `startupParameters.application_name`, the URL's `application_name`,
     * and the default `"@effect/sql-pg"`, in that order.
-@@ -292,6 +302,311 @@ export interface PgConnection {
+@@ -292,6 +302,315 @@ export interface PgConnection {
   */
  export const PgConnection = Context.Service<PgConnection>("@effect/sql-pg/PgConnection")
  
@@ -1660,7 +1818,11 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
 + *   connection never stays inside the transaction. If `BEGIN` fails, every
 + *   statement after it fails with that error rather than running outside the
 + *   snapshot. A statement that fails inside the transaction aborts it, so every
-+ *   later one fails too.
++ *   later one fails too, with its error.
++ * - `BEGIN`, the statements inside and `COMMIT` share one `Sync`, the one
++ *   `COMMIT` carries, so through a proxy that forwards each `Sync` as its own
++ *   round trip (Hyperdrive) the whole snapshot answers in one. When an error
++ *   leaves the transaction open, a `ROLLBACK` goes out before anything else.
 + * - A leaf's later statements, statements in a transaction, streams, and
 + *   clients without multiplexing run as usual.
 + * - The batch holds its lease until its last statement answers. If it cannot
@@ -1798,7 +1960,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
  /**
   * Connects and authenticates a single PostgreSQL session.
   *
-@@ -302,7 +617,12 @@ export const PgConnection = Context.Service<PgConnection>("@effect/sql-pg/PgConn
+@@ -302,7 +621,12 @@ export const PgConnection = Context.Service<PgConnection>("@effect/sql-pg/PgConn
   * resolves when the backend sends `ReadyForQuery`. Closing the scope sends
   * `Terminate`, ends the socket, and destroys the transport (a custom `stream`
   * included) once the message has flushed, or after one second if the flush
@@ -1812,7 +1974,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
   *
   * Use `sslmode=require` or explicit `ssl: true` to require encryption.
   * Unix sockets and custom streams should set `ssl.servername` explicitly.
-@@ -312,30 +632,53 @@ export const PgConnection = Context.Service<PgConnection>("@effect/sql-pg/PgConn
+@@ -312,30 +636,53 @@ export const PgConnection = Context.Service<PgConnection>("@effect/sql-pg/PgConn
   * @since 4.0.0
   */
  export const make = (options: Config): Effect.Effect<PgConnection, SqlError, Scope.Scope> =>
@@ -1890,7 +2052,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
  
  interface Session {
    readonly socket: Duplex
-@@ -363,8 +706,22 @@ interface PipelineEntry {
+@@ -363,8 +710,42 @@ interface PipelineEntry {
    readonly deferred: Deferred.Deferred<QueryOutput, SqlError>
    readonly machine: QueryMachine
    abandoned: boolean
@@ -1898,8 +2060,28 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
 +  write?: number | undefined
 +  /** A {@link pipelined} batch's `COMMIT`: nothing is written behind it until it answers. */
 +  closesTransaction?: boolean | undefined
++  /** Framed without `Sync`: it shares the `Sync` of the `COMMIT` that closes its {@link SyncGroup}. */
++  unsynced?: boolean | undefined
  }
  
++/**
++ * A {@link pipelined} snapshot framed under one `Sync`: `BEGIN` and every statement inside carry
++ * none, and `COMMIT` carries the only one. Through Hyperdrive every `Sync` is a round trip to the
++ * origin, so the whole snapshot answers in one instead of one per statement. Once the backend
++ * reports an error it skips every message up to that `Sync`, so the statements after the failed one
++ * fail with its error; the `ReadyForQuery` after `COMMIT` then reports the transaction as failed,
++ * and a `ROLLBACK` goes out before any other statement.
++ */
++interface SyncGroup {
++  readonly members: Array<PipelineEntry>
++  closer: PipelineEntry | undefined
++  failure: SqlError | undefined
++  skipped: boolean
++}
++
++const syncMessage: Uint8Array = PgProtocol.encodeSync()
++const readyInTransaction: PgProtocol.ReadyForQuery = { _tag: "ReadyForQuery", status: "T" }
++
 +/**
 + * How long a pool waits, after its holder gave a connection back, for statements written on it that
 + * nobody abandoned (in practice a batch's read-only `COMMIT`, which nobody awaits) before it cancels
@@ -1913,7 +2095,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
  const abortDrainTimeoutMillis = 5000
  const abortDrainGraceMillis = 10
  /** PostgreSQL `query_canceled` SQLSTATE. */
-@@ -399,6 +756,7 @@ class PgConnectionImpl implements PgConnection {
+@@ -399,6 +780,7 @@ class PgConnectionImpl implements PgConnection {
    cancelPending = false
    /** Reported by the latest `ReadyForQuery`. */
    transactionStatus: PgProtocol.TransactionStatus = "I"
@@ -1921,7 +2103,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
    readonly channels = new Map<string, Set<Queue.Queue<Notification, SqlError>>>()
    readonly retireHooks = new Set<() => void>()
    /** Queued but not yet written; drained into `pipelineInFlight` on flush. */
-@@ -407,7 +765,20 @@ class PgConnectionImpl implements PgConnection {
+@@ -407,7 +789,20 @@ class PgConnectionImpl implements PgConnection {
    readonly pipelineInFlight: Array<PipelineEntry> = []
    pipelineHead = 0
    pipelineFlushScheduled = false
@@ -1942,7 +2124,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
    readonly [internalsKey]: ConnectionInternals
  
    constructor(config: Config, resolved: ResolvedConfig, session: Session, registry: PgTypes.Registry | undefined) {
-@@ -422,7 +793,25 @@ class PgConnectionImpl implements PgConnection {
+@@ -422,7 +817,25 @@ class PgConnectionImpl implements PgConnection {
      this[internalsKey] = {
        base: this,
        deadError: () => this.deadWith,
@@ -1969,7 +2151,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
      }
      session.parser.onFieldError = this.onFieldError
      session.socket.on("data", this.onData)
-@@ -431,6 +820,7 @@ class PgConnectionImpl implements PgConnection {
+@@ -431,6 +844,7 @@ class PgConnectionImpl implements PgConnection {
    }
  
    private readonly onData = (chunk: Uint8Array): void => {
@@ -1977,7 +2159,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
      try {
        this.session.parser.pushEach(chunk, this.dispatch)
      } catch (cause) {
-@@ -527,6 +917,7 @@ class PgConnectionImpl implements PgConnection {
+@@ -527,6 +941,7 @@ class PgConnectionImpl implements PgConnection {
    }
  
    private retire(): void {
@@ -1985,7 +2167,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
      if (this.closed) return
      for (const hook of this.retireHooks) hook()
    }
-@@ -618,7 +1009,22 @@ class PgConnectionImpl implements PgConnection {
+@@ -618,7 +1033,22 @@ class PgConnectionImpl implements PgConnection {
  
    private readonly pipelineIsIdle = (): boolean => this.pipelineDepth() === 0 && this.pipelinePending.length === 0
  
@@ -2008,7 +2190,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
      if (!this.pipelineIsIdle()) return
      this.consumer = undefined
      this.session.parser.readField = undefined
-@@ -654,12 +1060,17 @@ class PgConnectionImpl implements PgConnection {
+@@ -654,20 +1084,28 @@ class PgConnectionImpl implements PgConnection {
        this.pipelineInFlight.length = 0
        this.pipelineHead = 0
      }
@@ -2026,16 +2208,30 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
      let capacity = maxPipelineDepth - this.pipelineDepth()
      if (capacity <= 0) return
      const wasEmpty = this.pipelineDepth() === 0
-@@ -676,6 +1087,8 @@ class PgConnectionImpl implements PgConnection {
+     const batch: Array<PipelineEntry> = []
+     let index = 0
+-    while (capacity > 0 && index < this.pipelinePending.length) {
++    let open = false
++    // The backend answers nothing of a `Sync` group before its `Sync`, so a group goes out whole,
++    // past the depth limit if it must, and abandoned or not.
++    while (index < this.pipelinePending.length && (capacity > 0 || open)) {
+       const entry = this.pipelinePending[index++]
+-      if (entry.abandoned) {
++      if (entry.abandoned && entry.unsynced !== true && entry.closesTransaction !== true) {
+         if (entry.plan.parses && entry.plan.prepared !== undefined) {
+           entry.plan.prepared.parsing = false
+         }
+@@ -676,6 +1114,9 @@ class PgConnectionImpl implements PgConnection {
        batch.push(entry)
        this.pipelineInFlight.push(entry)
        capacity--
++      open = entry.unsynced === true
 +      // A batch's `COMMIT` ends the write; what was queued after it waits for its answer.
 +      if (entry.closesTransaction === true) break
      }
      this.pipelinePending.splice(0, index)
      if (batch.length === 0) {
-@@ -686,13 +1099,24 @@ class PgConnectionImpl implements PgConnection {
+@@ -686,13 +1127,24 @@ class PgConnectionImpl implements PgConnection {
      const frame = batch.length === 1
        ? batch[0].plan.frame
        : concat(batch.map((entry) => entry.plan.frame))
@@ -2060,7 +2256,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
    private readonly schedulePipelineFlush = (): void => {
      if (this.pipelineFlushScheduled || this.pipelineDepth() >= maxPipelineDepth) return
      this.pipelineFlushScheduled = true
-@@ -700,6 +1124,128 @@ class PgConnectionImpl implements PgConnection {
+@@ -700,6 +1152,128 @@ class PgConnectionImpl implements PgConnection {
      queueMicrotask(this.flushPipeline)
    }
  
@@ -2189,7 +2385,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
    /**
     * One cycle on a multiplexed connection. The `owner` permit is only taken to
     * queue the statement, so a pin still orders against submissions without
-@@ -710,10 +1256,24 @@ class PgConnectionImpl implements PgConnection {
+@@ -710,10 +1284,24 @@ class PgConnectionImpl implements PgConnection {
      params: ReadonlyArray<unknown>,
      wantRows: boolean,
      cache: PreparedCache | undefined
@@ -2214,7 +2410,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
          let plan: Plan
          try {
            plan = this.encodeQuery(sql, params, cache)
-@@ -725,20 +1285,17 @@ class PgConnectionImpl implements PgConnection {
+@@ -725,20 +1313,17 @@ class PgConnectionImpl implements PgConnection {
          const machine = new QueryMachine(this, plan, wantRows, (result) => this.finishPipelineEntry(entry, result))
          entry = { plan, deferred, machine, abandoned: false }
          this.pipelinePending.push(entry)
@@ -2238,7 +2434,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
        }
      )
  
-@@ -751,7 +1308,11 @@ class PgConnectionImpl implements PgConnection {
+@@ -751,7 +1336,11 @@ class PgConnectionImpl implements PgConnection {
      params: ReadonlyArray<unknown>,
      wantRows: boolean,
      cache: PreparedCache | undefined
@@ -2251,7 +2447,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
  
    /**
     * Runs one cycle. A reused statement the backend has since dropped, or whose
-@@ -846,6 +1407,109 @@ class PgConnectionImpl implements PgConnection {
+@@ -846,6 +1435,164 @@ class PgConnectionImpl implements PgConnection {
        : this.owner.withPermit(this.cycleOwned(sql, params, wantRows, cache))
    }
  
@@ -2294,49 +2490,59 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
 +    use: LeaseUse | undefined
 +  ): ReadonlyArray<PipelineEntry> => {
 +    const entries: Array<PipelineEntry> = []
-+    let began: Effect.Effect<QueryOutput, SqlError> | undefined
 +    const enqueue = (
 +      sql: string,
 +      params: ReadonlyArray<unknown>,
 +      wantRows: boolean,
 +      deferred: Deferred.Deferred<QueryOutput, SqlError>,
-+      gated: boolean,
-+      onDone?: (result: Effect.Effect<QueryOutput, SqlError>) => void
++      group?: SyncGroup | undefined,
++      closes?: SyncGroup | undefined
 +    ): boolean => {
 +      if (this.deadWith !== undefined) {
 +        Deferred.doneUnsafe(deferred, Effect.fail(this.deadWith))
 +        return false
 +      }
-+      let plan: Plan
++      let encoded: Plan
 +      try {
-+        plan = this.encodeQuery(sql, params, undefined)
++        encoded = this.encodeQuery(sql, params, undefined)
 +      } catch (cause) {
 +        Deferred.doneUnsafe(deferred, Effect.fail(queryError(cause, "PgConnection: Failed to encode query")))
 +        return false
 +      }
++      // The unnamed path ends every frame with `Sync`; a statement inside a group leaves it to `COMMIT`.
++      const plan: Plan = group === undefined
++        ? encoded
++        : { ...encoded, frame: encoded.frame.subarray(0, encoded.frame.length - syncMessage.length) }
 +      let entry: PipelineEntry
 +      const machine = new QueryMachine(this, plan, wantRows, (result) => {
-+        onDone?.(result)
-+        // A statement behind a failed BEGIN would run outside the snapshot.
-+        this.finishPipelineEntry(
-+          entry,
-+          gated && began !== undefined && Exit.isExit(began) && Exit.isFailure(began) ? began : result
-+        )
-+      })
-+      entry = { plan, deferred, machine, abandoned: false, write: undefined }
++        // The `ReadyForQuery` after `COMMIT` reports where the connection is left: still inside the
++        // transaction when an error made the backend skip `COMMIT`.
++        if (closes !== undefined && this.transactionStatus !== "I") this.queueRollback()
++        this.finishPipelineEntry(entry, result)
++        if (group !== undefined && group.failure !== undefined) this.skipGroup(group)
++      }, group)
++      entry = group === undefined
++        ? { plan, deferred, machine, abandoned: false, write: undefined }
++        : { plan, deferred, machine, abandoned: false, write: undefined, unsynced: true }
++      if (closes !== undefined) {
++        entry.closesTransaction = true
++        closes.closer = entry
++      }
++      group?.members.push(entry)
 +      this.pipelinePending.push(entry)
 +      entries.push(entry)
 +      markSent(use, sql)
 +      return true
 +    }
-+    for (const item of outside) enqueue(item.sql, item.params, item.wantRows, item.deferred, false)
-+    const wrap = begin !== undefined && inside.length > 0
-+    if (
-+      wrap &&
-+      !enqueue(`BEGIN ${begin}`, emptyParams, false, Deferred.makeUnsafe(), false, (result) => {
-+        began = result
-+      })
-+    ) {
++    for (const item of outside) enqueue(item.sql, item.params, item.wantRows, item.deferred)
++    if (begin === undefined || inside.length === 0) {
++      for (const item of inside) enqueue(item.sql, item.params, item.wantRows, item.deferred)
++      this.consumer = this.pipelineConsumer
++      this.schedulePipelineFlush()
++      return entries
++    }
++    const group: SyncGroup = { members: [], closer: undefined, failure: undefined, skipped: false }
++    if (!enqueue(`BEGIN ${begin}`, emptyParams, false, Deferred.makeUnsafe(), group)) {
 +      for (const item of inside) {
 +        Deferred.doneUnsafe(
 +          item.deferred,
@@ -2349,19 +2555,127 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
 +      this.schedulePipelineFlush()
 +      return entries
 +    }
-+    for (const item of inside) enqueue(item.sql, item.params, item.wantRows, item.deferred, wrap)
-+    if (wrap && enqueue("COMMIT", emptyParams, false, Deferred.makeUnsafe(), false)) {
-+      entries[entries.length - 1].closesTransaction = true
++    for (const item of inside) enqueue(item.sql, item.params, item.wantRows, item.deferred, group)
++    if (!enqueue("COMMIT", emptyParams, false, Deferred.makeUnsafe(), undefined, group)) {
++      // A group without its `Sync` would never be answered.
++      this.fatal(connectionQueryError(new Error("COMMIT could not be queued"), "PgConnection: COMMIT could not be queued"))
 +    }
 +    this.consumer = this.pipelineConsumer
 +    this.schedulePipelineFlush()
 +    return entries
 +  }
 +
++  /**
++   * Fails what the backend skipped after an error in a `Sync` group: the group's later statements
++   * at once, since nothing of theirs is coming, and its `COMMIT` with the `ReadyForQuery` that the
++   * group's `Sync` still brings.
++   */
++  private readonly skipGroup = (group: SyncGroup): void => {
++    if (group.skipped || group.failure === undefined) return
++    group.skipped = true
++    for (const member of group.members) member.machine.skip(group.failure)
++    group.closer?.machine.skip(group.failure)
++  }
++
++  /**
++   * Ends a transaction a `Sync` group left open, before anything queued behind it: a statement run
++   * in an aborted transaction would fail, and a pool must never take the connection back inside one
++   * (behind PgBouncer it would stay pinned to its server connection). Nobody awaits it; a hold
++   * settles it before giving the connection back. If the connection is still in a transaction
++   * afterwards, it is closed as broken.
++   */
++  private readonly queueRollback = (): void => {
++    let plan: Plan
++    try {
++      plan = this.encodeQuery("ROLLBACK", emptyParams, undefined)
++    } catch (cause) {
++      return this.fatal(queryError(cause, "PgConnection: Failed to encode ROLLBACK"))
++    }
++    let entry: PipelineEntry
++    const machine = new QueryMachine(this, plan, false, (result) => {
++      this.finishPipelineEntry(entry, result)
++      if (this.transactionStatus !== "I") {
++        this.fatal(
++          connectionQueryError(
++            new Error("ROLLBACK left the connection in a transaction"),
++            "PgConnection: ROLLBACK left the connection in a transaction"
++          )
++        )
++      }
++    })
++    entry = { plan, deferred: Deferred.makeUnsafe(), machine, abandoned: false, write: undefined, closesTransaction: true }
++    this.pipelinePending.unshift(entry)
++    this.consumer = this.pipelineConsumer
++    this.schedulePipelineFlush()
++  }
++
    readonly query = (sql: string, params?: ReadonlyArray<unknown>, prepare = true): Effect.Effect<Result, SqlError> =>
      Effect.map(this.run(sql, params ?? emptyParams, true, prepare), takeResult)
  
-@@ -1648,11 +2312,26 @@ const drainAborted = (
+@@ -1420,16 +2167,20 @@ class QueryMachine implements Consumer {
+   private done = false
+   private aborted = false
+   private drainDone: (() => void) | undefined
++  /** Set when the statement is framed without its own `Sync`, as part of this group. */
++  private readonly group: SyncGroup | undefined
+ 
+   constructor(
+     conn: PgConnectionImpl,
+     plan: Plan,
+     wantRows: boolean,
+-    finish: (effect: Effect.Effect<QueryOutput, SqlError>) => void
++    finish: (effect: Effect.Effect<QueryOutput, SqlError>) => void,
++    group?: SyncGroup | undefined
+   ) {
+     this.conn = conn
+     this.plan = plan
+     this.finish = finish
++    this.group = group
+     this.rows = wantRows ? [] : undefined
+     this.values = wantRows ? undefined : []
+     this.closes = plan.closes
+@@ -1483,7 +2234,40 @@ class QueryMachine implements Consumer {
+     this.conn.session.parser.readField = undefined
+   }
+ 
++  /**
++   * Ends a statement the backend skipped after an earlier error in its `Sync` group. One without
++   * its own `Sync` ends at once: no message of it is coming. The one carrying the group's `Sync`
++   * still gets its `ReadyForQuery`, and ends with it.
++   */
++  skip(failure: SqlError): void {
++    if (this.done) return
++    this.failure = failure
++    this.phase = "error"
++    if (this.group !== undefined) this.complete(Effect.fail(failure))
++  }
++
+   onMessage(message: PgProtocol.BackendMessage<unknown>): void {
++    const group = this.group
++    if (group === undefined || this.aborted) return this.onCycleMessage(message)
++    if (message._tag === "ReadyForQuery") {
++      return this.failDesync("Unexpected ReadyForQuery before the Sync that closes the group")
++    }
++    if (message._tag === "ErrorResponse" && group.failure === undefined) {
++      group.failure = new SqlError({
++        reason: classifyFields(message.fields, "PgConnection: Query failed", "query")
++      })
++    }
++    this.onCycleMessage(message)
++    if (this.done || this.conn.deadWith !== undefined) return
++    // Without its own `Sync`, the statement ends where its result does, as a `ReadyForQuery` would end it.
++    if (
++      message._tag === "CommandComplete" || message._tag === "EmptyQueryResponse" || message._tag === "ErrorResponse"
++    ) {
++      this.onCycleMessage(readyInTransaction)
++    }
++  }
++
++  private onCycleMessage(message: PgProtocol.BackendMessage<unknown>): void {
+     if (this.aborted) {
+       if (message._tag === "ReadyForQuery") {
+         this.done = true
+@@ -1648,11 +2432,26 @@ const drainAborted = (
    )
  }
  
@@ -2389,7 +2703,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
  ): Effect.Effect<QueryOutput, SqlError> =>
    Effect.callback<QueryOutput, SqlError>((resume) => {
      if (conn.deadWith !== undefined) {
-@@ -1663,12 +2342,32 @@ const runQuery = (
+@@ -1663,12 +2462,32 @@ const runQuery = (
        conn.consumer = undefined
        resume(effect)
      })
@@ -2424,7 +2738,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
      } catch (cause) {
        conn.fatal(connectionQueryError(cause, "PgConnection: Failed to write query"))
      }
-@@ -2109,10 +2808,34 @@ const sendCancelRequest = (config: ResolvedConfig, session: Session): Effect.Eff
+@@ -2109,10 +2928,34 @@ const sendCancelRequest = (config: ResolvedConfig, session: Session): Effect.Eff
      return Effect.sync(finish)
    })
  
@@ -2459,7 +2773,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
      let encrypted = false
      let parser: PgProtocol.Parser<unknown> | undefined
      let sslErrorParser: PgProtocol.Parser | undefined
-@@ -2120,16 +2843,21 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
+@@ -2120,16 +2963,21 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
      let processId = 0
      let secretKey = 0
  
@@ -2485,7 +2799,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
  
      const onError = (cause: Error) => failConnect(cause, "PgConnection: Failed to connect")
      const onClose = () =>
-@@ -2222,7 +2950,7 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
+@@ -2222,7 +3070,7 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
            secretKey = message.secret
            return
          case "ErrorResponse":
@@ -2494,7 +2808,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
          case "ReadyForQuery":
            if (scram !== undefined) {
              return failAuth(
-@@ -2283,7 +3011,7 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
+@@ -2283,7 +3131,7 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
              "PgConnection: Invalid SSLRequest response"
            )
          }
@@ -2503,7 +2817,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
        }
        socket.off("data", onSslResponse)
        if (chunk.length !== 1) {
-@@ -2337,10 +3065,9 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
+@@ -2337,10 +3185,9 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
            ...(config.keepAlive !== undefined && { keepAlive: true, keepAliveInitialDelay: config.keepAlive })
          })
      } catch (cause) {
@@ -2517,7 +2831,7 @@ index c0740bc46059cf1e21c2783a04cc48000fc7906e..cee1cbae48ba029d04dfc2f35c216b1d
        ))
        return
      }
-@@ -2349,7 +3076,10 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
+@@ -2349,7 +3196,10 @@ const connect = (config: ResolvedConfig, resolvedPassword: string | undefined):
      if (config.stream !== undefined) {
        begin()
      } else {

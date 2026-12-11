@@ -10,7 +10,6 @@
   },
   "dependencies": {
     "@better-auth/core": "1.7.20",
-    "@effect/platform-browser": "4.1.4",
     "@effect/platform-bun": "4.1.4",
     "@effect/platform-node": "4.1.4",
     "@effect/sql-pglite": "4.1.4",
@@ -18,6 +17,7 @@
     "@executor-js/app-management": "workspace:*",
     "@executor-js/app-source": "workspace:*",
     "@executor-js/app-templates": "workspace:*",
+    "@executor-js/apps-host": "workspace:*",
     "@executor-js/dashboard-start": "workspace:*",
     "@executor-js/hosted-self-host-web": "workspace:*",
     "@executor-js/hosted-server": "workspace:*",
@@ -37,9 +37,7 @@
   },
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260729.1",
-    "@executor-js/authorization": "workspace:*",
     "@executor-js/catalog": "workspace:*",
-    "@modelcontextprotocol/sdk": "1.32.1",
     "@types/proper-lockfile": "4.1.4",
     "esbuild": "0.28.2"
   }

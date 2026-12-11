@@ -1,7 +1,9 @@
 /// <reference types="vite/client" />
-import { HeadContent, Scripts } from "@tanstack/react-router";
+import { HeadContent, Scripts, useRouter } from "@tanstack/react-router";
+import { useLayoutEffect } from "react";
 import type { ReactNode } from "react";
 import { DisplayFormatSync } from "@executor-js/ui/hooks/display-format";
+import { markSettling, SettleMarks } from "@executor-js/ui/hooks/settle";
 import type {} from "../contracts/build.ts";
 import { documentBuild } from "./document-build.ts";
 import { BuildChangeNotice } from "./build-change-notice.tsx";
@@ -42,14 +44,35 @@ hold(form, event.submitter);
 });
 })();`;
 
-export function DashboardDocument({ children }: { readonly children: ReactNode }) {
+function RouteSettles() {
+  const router = useRouter();
+  useLayoutEffect(() => {
+    const key = {};
+    const begin = router.subscribe("onBeforeNavigate", () => markSettling(key, true));
+    const end = router.subscribe("onRendered", () => markSettling(key, false));
+    return () => {
+      begin();
+      end();
+      markSettling(key, false);
+    };
+  }, [router]);
+  return null;
+}
+
+export function DashboardDocument({
+  children,
+  build = documentBuild(),
+}: {
+  readonly children: ReactNode;
+  readonly build?: string | undefined;
+}) {
   return (
     <html lang="en" data-dashboard="">
       <head>
         <meta charSet="UTF-8" />
         <meta name="color-scheme" content="light dark" />
         <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-        <meta name="executor-build" content={documentBuild()} />
+        <meta name="executor-build" content={build} />
         <meta
           name="executor-environment"
           content={import.meta.env.VITE_EXECUTOR_ENVIRONMENT_NAME}
@@ -62,6 +85,8 @@ export function DashboardDocument({ children }: { readonly children: ReactNode }
         {children}
         <DisplayFormatSync />
         <BuildChangeNotice />
+        <SettleMarks />
+        <RouteSettles />
         <Scripts />
       </body>
     </html>

@@ -1,0 +1,12 @@
+diff --git a/lab/src/implementation/person-browser.ts b/lab/src/implementation/person-browser.ts
+index 9332f923f3..5176435b61 100644
+--- a/lab/src/implementation/person-browser.ts
++++ b/lab/src/implementation/person-browser.ts
+@@ -1,6 +1,6 @@
+ import type { Browser, BrowserContextOptions } from "playwright";
+ 
+-export const personUserAgent = (own: string) => own.replaceAll("HeadlessChrome/", "Chrome/");
++export const personUserAgent = (own: string) => own;
+ 
+ export const browserUserAgent = async (browser: Browser) => {
+   const session = await browser.newBrowserCDPSession();

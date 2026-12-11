@@ -22,6 +22,7 @@ import { HostToolNotFound, type HostedTool, type HostedToolSummary } from "../co
 import { OpenapiResponseError } from "../contracts/api-response-error.ts";
 import { compileOpenApiDocument } from "./openapi-compile.ts";
 import { yieldToRuntime } from "./runtime-yield.ts";
+import { documentText } from "./document-text.ts";
 import {
   openapiToolsEffect,
   references,
@@ -440,12 +441,12 @@ const download = (
     });
     if (!response.ok || response.body === null) return yield* invalid();
     const reader = response.body.getReader();
-    const text = yield* Effect.acquireUseRelease(
+    const { text, json } = yield* Effect.acquireUseRelease(
       Effect.succeed(reader),
       (reader) =>
         Effect.gen(function* () {
           const decoder = new TextDecoder();
-          const chunks: string[] = [];
+          const document = documentText();
           let bytes = 0;
           while (true) {
             // oxlint-disable-next-line executor/authored-code-through-adapter -- Streams
@@ -456,10 +457,10 @@ const download = (
             if (chunk.done) break;
             bytes += chunk.value.byteLength;
             if (bytes > 40_000_000) return yield* invalid();
-            chunks.push(decoder.decode(chunk.value, { stream: true }));
+            document.add(decoder.decode(chunk.value, { stream: true }));
           }
-          chunks.push(decoder.decode());
-          return chunks.join("");
+          document.add(decoder.decode());
+          return document.text() ?? (yield* invalid());
         }),
       (reader) =>
         // oxlint-disable-next-line executor/authored-code-through-adapter -- Streams
@@ -468,10 +469,7 @@ const download = (
         ),
     );
     return yield* Effect.try({
-      try: () =>
-        Schema.decodeUnknownSync(JsonObject)(
-          text.trimStart().startsWith("{") ? JSON.parse(text) : parseYaml(text),
-        ),
+      try: () => Schema.decodeUnknownSync(JsonObject)(json ? JSON.parse(text) : parseYaml(text)),
       catch: invalid,
     });
   });

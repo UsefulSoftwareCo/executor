@@ -12,6 +12,7 @@ import {
 } from "../contracts/organization.ts";
 import {
   OrganizationBilling,
+  OrganizationPackages,
   OrganizationRemovals,
   OrganizationRemovalFailed,
   type OrganizationRemovalRetries,
@@ -64,6 +65,7 @@ export const removeOrganizationDurably = <R = never>(
     const icons = yield* OrganizationIcons;
     const removals = yield* OrganizationRemovals;
     const billing = yield* OrganizationBilling;
+    const packages = yield* OrganizationPackages;
     const owner = organizationOwner(organization);
     yield* step(
       "unregister-webhooks",
@@ -120,5 +122,6 @@ export const removeOrganizationDurably = <R = never>(
         if (key !== undefined) yield* icons.remove(organization, key);
       }),
     );
+    yield* step("purge-packages", storeRetries, packages.remove(owner));
     yield* step("finish", storeRetries, removals.finish(organization));
   });

@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "The skill bundle returns only each skill's SKILL.md and drops the skill's other files."
+}

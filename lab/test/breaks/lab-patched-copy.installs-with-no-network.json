@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A patched copy that runs dependencies' install scripts runs dugite's, which downloads git from GitHub and fails where there is no network."
+}

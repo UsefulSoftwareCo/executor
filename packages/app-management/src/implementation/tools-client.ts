@@ -42,15 +42,39 @@ const clientInfo = {
 const authorizedFetch =
   <E>(target: ToolsTarget<E>, failures: Array<unknown>): FetchLike =>
   async (input, init) => {
-    const token = await Effect.runPromiseExit(target.token);
-    if (Exit.isFailure(token)) {
-      failures.push(Option.getOrUndefined(Exit.findErrorOption(token)));
-      throw new Error("The credential for this request could not be resolved.");
+    const send = async () => {
+      const token = await Effect.runPromiseExit(target.token);
+      if (Exit.isFailure(token)) {
+        failures.push(Option.getOrUndefined(Exit.findErrorOption(token)));
+        throw new Error("The credential for this request could not be resolved.");
+      }
+      const headers = new Headers(init?.headers);
+      headers.set("authorization", `Bearer ${Redacted.value(token.value)}`);
+      return fetch(input, { ...init, headers, redirect: "error" });
+    };
+    const refresh = target.refresh;
+    if (refresh === undefined) return send();
+    const replayable =
+      init?.body === undefined || init.body === null || typeof init.body === "string";
+    let first: Response;
+    try {
+      first = await send();
+    } catch (error) {
+      await Effect.runPromise(refresh);
+      if (replayable && connectionRefused(error)) return send();
+      throw error;
     }
-    const headers = new Headers(init?.headers);
-    headers.set("authorization", `Bearer ${Redacted.value(token.value)}`);
-    return fetch(input, { ...init, headers, redirect: "error" });
+    if (first.status !== 401) return first;
+    await Effect.runPromise(refresh);
+    if (!replayable) return first;
+    await first.body?.cancel();
+    return send();
   };
+
+const refusedCode = (error: unknown) =>
+  error instanceof Error && "code" in error && error.code === "ECONNREFUSED";
+const connectionRefused = (error: unknown) =>
+  refusedCode(error) || (error instanceof Error && refusedCode(error.cause));
 
 const httpStatus = (error: unknown) => {
   if (error instanceof StreamableHTTPError) return error.code;
@@ -232,9 +256,11 @@ const relayRefusal = (failure: unknown) => {
     return "Executor refused this CLI's sign-in. Run `executor login` in a terminal, then restart this MCP server.";
   if (Schema.is(AppClientError)(failure)) return "Executor refused this request (HTTP 403).";
   if (Schema.is(HostRequestFailed)(failure))
-    return failure.status === undefined
+    return failure.reason === "network"
       ? "Executor did not answer. Check that it is running and reachable, then retry."
-      : `Executor answered HTTP ${failure.status}.`;
+      : failure.reason === "response"
+        ? "Executor's answer could not be read; this CLI and Executor may be different releases."
+        : `Executor answered HTTP ${failure.status ?? "error"}.`;
   return "Executor did not answer this request.";
 };
 

@@ -1,0 +1,119 @@
+import type { Feature } from "../../contracts/feature.ts";
+import {
+  hosted,
+  hostedApi,
+  http,
+  orgApi,
+  orgRoute,
+  reach,
+  route,
+} from "../../implementation/build.ts";
+
+export const feature: Feature = {
+  id: "apps.app-ui",
+  title: "Open app",
+  summary: "Open an app's own page in the browser, signing in to it through Executor.",
+  reaches: [
+    reach("local-web", ["An app", "Open app"], [route("/apps/$appId"), route("/app-auth")]),
+    ...hosted(
+      ["An app", "Open app"],
+      [orgRoute("/apps/$appId"), route("/app-auth"), orgApi("GET", "/apps/:app/ui")],
+    ),
+    reach(
+      "local-api",
+      ["Call the local HTTP API with the server's API key"],
+      [
+        http("POST", "/v1/app-data/query"),
+        http("POST", "/v1/app-data/mutate"),
+        http("POST", "/v1/app-data/subscribe"),
+      ],
+    ),
+    ...hostedApi(
+      ["Call the organization's HTTP API with a token"],
+      [
+        orgApi("GET", "/apps/:app/ui"),
+        orgApi("POST", "/apps/:app/data/query"),
+        orgApi("POST", "/apps/:app/data/mutate"),
+        orgApi("POST", "/apps/:app/data/subscribe"),
+      ],
+    ),
+    reach(
+      "local-web",
+      ["Open app", "The app's page loads and reads its data"],
+      [
+        http("GET", "/app-auth"),
+        http("GET", "/_executor/auth/callback"),
+        http("POST", "/_executor/api/query"),
+        http("POST", "/_executor/api/mutate"),
+        http("POST", "/_executor/api/subscribe"),
+      ],
+    ),
+    reach("cloud-web", ["Open app", "Sign in to the app"], [http("GET", "/app-auth")]),
+    reach(
+      "self-host-web",
+      ["Open app", "The app's page loads and reads its data"],
+      [
+        http("GET", "/app-auth"),
+        http("GET", "/_executor/auth/callback"),
+        http("POST", "/_executor/api/query"),
+        http("POST", "/_executor/api/mutate"),
+        http("POST", "/_executor/api/subscribe"),
+      ],
+    ),
+  ],
+  behaviors: [
+    {
+      id: "open-page",
+      outcome: "works",
+      observed: "Open app opens the app's page in a new tab, signed in as you.",
+      proof: "The app's page loads and shows data from your linked accounts.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "page-follows-deploys",
+      outcome: "works",
+      observed: "An open app page reloads when the app's active version changes.",
+      proof: "After a deploy, the open page shows the new version without being reopened.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "not-deployed",
+      outcome: "refuses",
+      observed:
+        "Opening the page of an app with no active version, or whose version has no page, says so.",
+      proof: "No page from another version or app is shown.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "ended-sign-in",
+      outcome: "refuses",
+      observed: "An expired or unusable sign-in attempt says to open the app URL again.",
+      proof: "The app page is not opened until a new attempt succeeds.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "no-app-domain",
+      outcome: "refuses",
+      observed:
+        "On a self-hosted server without an app domain, the page says app pages have no address on this server.",
+      proof: "Open app does not open a page.",
+      surfaces: ["self-host-web"],
+    },
+    {
+      id: "domain-being-prepared",
+      outcome: "fails",
+      observed:
+        "While the app's domain is still being prepared, the page says so instead of opening the app.",
+      proof: "Open app works once the domain is ready.",
+      surfaces: ["cloud-web"],
+    },
+    {
+      id: "api-app-data",
+      outcome: "works",
+      observed:
+        "The app data endpoints run an app's own queries and mutations for a caller with access to the app.",
+      proof: "A mutation's change is returned by the next query.",
+      surfaces: ["local-api", "cloud-api", "self-host-api"],
+    },
+  ],
+};

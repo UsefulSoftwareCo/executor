@@ -19,6 +19,7 @@ import {
   portalAtom,
 } from "../../contracts/billing.ts";
 import type { BillingPlan } from "../../../../src/contracts/billing.ts";
+import { useSettled, leaveDocument } from "@executor-js/ui/hooks/settle";
 
 const members = (count: number) =>
   `${count.toLocaleString("en-US")} member${count === 1 ? "" : "s"}`;
@@ -40,7 +41,7 @@ const openBillingUrl = (url: string) => {
   const target = URL.parse(url);
   if (target === null || target.protocol !== "https:" || target.username || target.password)
     return false;
-  window.location.assign(url);
+  leaveDocument((here) => here.assign(url));
   return true;
 };
 
@@ -62,8 +63,8 @@ function BillingDetails({ returned, onCheckoutSettled }: BillingProps) {
     returned.organization === organization.id && returned.plan ? returned.plan : undefined;
   const [unconfirmedPlan, setUnconfirmedPlan] = useState<string>();
   const { result, data, refresh } = useQuery(billingAtom(organization.organization, awaitingPlan));
-  const checkout = useAtomSet(checkoutAtom, { mode: "promiseExit" });
-  const portal = useAtomSet(portalAtom, { mode: "promiseExit" });
+  const checkout = useSettled(useAtomSet(checkoutAtom, { mode: "promiseExit" }));
+  const portal = useSettled(useAtomSet(portalAtom, { mode: "promiseExit" }));
   const checkoutState = useAtomValue(checkoutAtom);
   const portalState = useAtomValue(portalAtom);
   const [error, setError] = useState<string | null>(null);

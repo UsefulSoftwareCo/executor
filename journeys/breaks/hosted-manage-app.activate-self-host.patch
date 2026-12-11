@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/server/src/implementation/apps.ts b/apps/hosted/server/src/implementation/apps.ts
+index 0402add..b975ab7 100644
+--- a/apps/hosted/server/src/implementation/apps.ts
++++ b/apps/hosted/server/src/implementation/apps.ts
+@@ -171,7 +171,7 @@ export const hostedAppHandlers = HttpApiBuilder.group(HostedApi, "apps", (handle
+     )
+     .handle("activate", ({ params, payload }) =>
+       Effect.flatMap(appManagerOwner(params.app), (owner) =>
+-        activateApp(owner, params.app, payload.version, payload.expectedVersion),
++        activateApp(owner, params.app, payload.expectedVersion ?? payload.version, payload.expectedVersion),
+       ),
+     )
+     .handle("rename", ({ params, payload }) =>

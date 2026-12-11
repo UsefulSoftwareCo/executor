@@ -1,4 +1,5 @@
 import { Effect, Option, Redacted, Schema } from "effect";
+import { leaveDocument } from "@executor-js/ui/hooks/settle";
 import { AccountConnectionId } from "@executor-js/sdk";
 import { ConnectionGrant } from "@executor-js/local-server/account-connections";
 import { OAuthCallbackPath } from "@executor-js/local-server/contracts";
@@ -45,5 +46,5 @@ export const openConnectionOAuth = (authorizationUrl: string, grant: ConnectionG
       oauthKey(state),
       Schema.encodeSync(Schema.fromJsonString(ConnectionGrant))(grant),
     );
-    window.location.assign(authorizationUrl);
+    leaveDocument((here) => here.assign(authorizationUrl));
   });

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the checked report left out the events an app reported, the host would never hand them to Executor and the app's outbox would keep them until they were dropped."
+}

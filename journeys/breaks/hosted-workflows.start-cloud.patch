@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/implementation/dashboard/app-workflows.tsx b/packages/ui/src/implementation/dashboard/app-workflows.tsx
+index 984a66364c..e17d723fb8 100644
+--- a/packages/ui/src/implementation/dashboard/app-workflows.tsx
++++ b/packages/ui/src/implementation/dashboard/app-workflows.tsx
+@@ -15,7 +15,7 @@ const statuses: Record<WorkflowRun["status"], string> = {
+   waiting: "Waiting",
+   paused: "Paused",
+   waitingForPause: "Pausing",
+-  complete: "Complete",
++  complete: "Failed",
+   errored: "Failed",
+   terminated: "Terminated",
+ };

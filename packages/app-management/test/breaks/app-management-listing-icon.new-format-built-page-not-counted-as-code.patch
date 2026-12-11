@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/registry.ts b/packages/sdk/src/implementation/registry.ts
+--- a/packages/sdk/src/implementation/registry.ts
++++ b/packages/sdk/src/implementation/registry.ts
+@@ -45,7 +45,7 @@ const publicationSource = <M extends PackageManifest>(
+ ) =>
+   Effect.gen(function* () {
+     const newFormat = isNewFormatMajor(appsMajorOfSource(files));
+-    const code = files.filter((file) => !isServedAsIsPath(newFormat, file.path));
++    const code = files.filter((file) => !isServedAsIsPath(false, file.path));
+     if (
+       code.length > 512 ||
+       code.reduce((size, file) => size + sourceFileBytes(file), 0) > 4 * 1024 * 1024 ||

@@ -1,0 +1,847 @@
+# Journey coverage
+
+Generated from `journeys/src/journeys` and the feature map by `bun run features`. Do not edit it by hand.
+
+| Surface         | Behaviors | With a journey | Blocked | Without |
+| --------------- | --------- | -------------- | ------- | ------- |
+| `local-web`     | 136       | 107            | 23      | 6       |
+| `cloud-web`     | 222       | 129            | 88      | 5       |
+| `self-host-web` | 195       | 115            | 75      | 5       |
+| `local-api`     | 27        | 19             | 7       | 1       |
+| `cloud-api`     | 39        | 19             | 9       | 11      |
+| `self-host-api` | 25        | 17             | 7       | 1       |
+| `desktop`       | 36        | 0              | 1       | 35      |
+| `cli`           | 77        | 61             | 13      | 3       |
+| `mcp`           | 25        | 23             | 2       | 0       |
+| `docs`          | 4         | 0              | 0       | 4       |
+| `marketing`     | 11        | 0              | 1       | 10      |
+
+## `local-web`: Local web dashboard
+
+- `accounts.app-accounts/link-existing` (works): blocked: product defect: after linking another account to an app's requirement, the account it replaced can keep the check status it had while linked (Working, with a time) on a settled page; a reload never shows it. The row takes that account's status from the live overview (apps/local/web/src/contracts/api.ts, overviewAtom; accounts={overview.accounts} on the Accounts tab), and the link refreshes only the link lists and choices (apps/local/web/src/contracts/app-accounts.ts, linkChanged). The server marks the overview stale when the link is written, but computes and pushes the new snapshot only after the link has answered (packages/reactivity/src/implementation/store.ts, subscribe), so until that push arrives the page shows the old snapshot, and nothing on the page counts the push as pending. In the gate's journey admission under the adopted cell, 27 of 60 runs read it: idle 2, 3 and 3 of 10 at 1, 4 and 9 workers, CPU-starved 6, 5 and 8 of 10
+- `accounts.app-accounts/reconnect-refused-account` (works): journey `app-accounts.reconnect`
+- `accounts.app-accounts/refused-account` (works): journey `app-accounts.reconnect`
+- `accounts.app-accounts/replace-link` (works): blocked: product defect: after linking another account to an app's requirement, the account it replaced can keep the check status it had while linked (Working, with a time) on a settled page; a reload never shows it. The row takes that account's status from the live overview (apps/local/web/src/contracts/api.ts, overviewAtom; accounts={overview.accounts} on the Accounts tab), and the link refreshes only the link lists and choices (apps/local/web/src/contracts/app-accounts.ts, linkChanged). The server marks the overview stale when the link is written, but computes and pushes the new snapshot only after the link has answered (packages/reactivity/src/implementation/store.ts, subscribe), so until that push arrives the page shows the old snapshot, and nothing on the page counts the push as pending. In the gate's journey admission under the adopted cell, 27 of 60 runs read it: idle 2, 3 and 3 of 10 at 1, 4 and 9 workers, CPU-starved 6, 5 and 8 of 10
+- `accounts.app-accounts/unavailable-account` (fails): blocked: map and product disagree: an account whose access was revoked at the service is shown as Credentials not working (the app's Accounts tab, after a check) and Credentials refused (its Tools tab), never Unavailable; the dashboard says Unavailable only when the account's provider or sign-in method is gone from the store or its saved grant cannot be read (packages/sdk/src/implementation/accounts.ts signIn), which no person's path reaches: a redeploy that changes the provider makes it a new provider and asks for a new account. Its tools do refuse to run: the revoked token's call answers the service's 401, with no other account
+- `accounts.app-accounts/unlink` (works): journey `app-accounts.unlink`
+- `accounts.browse-accounts/empty` (works): blocked: every Local installs the managed Executor app and its Local Executor account, which cannot be removed; needs a lab option to start Local without the built-in app
+- `accounts.browse-accounts/list` (works): journey `browse-accounts.list`
+- `accounts.browse-accounts/search` (works): journey `browse-accounts.search`
+- `accounts.connect-account/connect-with-fields` (works): journey `connect-account.connect`
+- `accounts.connect-account/name-account` (works): journey `connect-account.name`
+- `accounts.connect-account/rejected-credentials` (refuses): journey `connect-account.rejected`
+- `accounts.connect-account/setup-guide` (works): journey `connect-account.connect`
+- `accounts.connect-account/validate-credentials` (works): journey `connect-account.connect`
+- `accounts.connect-from-link/cancel` (works): journey `connect-from-link.cancel`
+- `accounts.connect-from-link/connect-from-link` (works): journey `connect-from-link.connect`
+- `accounts.connect-from-link/expired-link` (refuses): blocked: a connection link expires on the Local process's wall clock, which no journey controls; needs a clock seam for the Local process, or a lab option to start Local with a short link lifetime
+- `accounts.connect-oauth/cancelled-at-service` (refuses): journey `connect-oauth.cancelled`
+- `accounts.connect-oauth/desktop-return` (works): blocked: no desktop driver; the sign-in must start from the desktop app
+- `accounts.connect-oauth/ended-sign-in` (refuses): journey `connect-oauth.ended`
+- `accounts.connect-oauth/oauth-client-details` (works): journey `connect-oauth.sign-in`
+- `accounts.connect-oauth/sign-in-at-service` (works): journey `connect-oauth.sign-in`
+- `accounts.manage-account/check-health` (works): journey `manage-account.health`
+- `accounts.manage-account/disconnect` (works): blocked: product defect: after Disconnect account, the app's Accounts tab still lists the deleted account as linked on a settled page, while the accounts API already returns none; a reload clears it (2 of 3 probe runs, 3 of 9 journey runs)
+- `accounts.manage-account/disconnect-unused` (works): journey `manage-account.disconnect-unused`
+- `accounts.manage-account/rename` (works): journey `manage-account.rename`
+- `activity.tool-calls/empty` (works): journey `local-activity.empty`
+- `activity.tool-calls/filter-local` (works): journey `local-activity.filter`
+- `activity.tool-calls/list` (works): journey `local-activity.empty`
+- `activity.tool-calls/load-more` (works): journey `local-activity.load-more`
+- `activity.tool-calls/statuses` (works): journey `local-activity.statuses`
+- `approvals.agent-approvals/approve-in-browser` (works): journey `agent-approvals.browser-approve`
+- `approvals.agent-approvals/cannot-open` (refuses): journey `agent-approvals.cannot-open`
+- `approvals.agent-approvals/decline` (works): journey `agent-approvals.browser-decline`
+- `approvals.agent-approvals/remember-approval` (works): blocked: map and product disagree: the approval page offers Remember this approval only when the request carries _meta.persist, and no Executor approval sets it, so an agent's call to an app's tool can be approved only once (packages/ui/src/implementation/dashboard/browser-approval.tsx; the page shows Approve, Decline and Cancel only)
+- `approvals.scheduled-run-approvals/already-answered` (refuses): journey `scheduled-run-approvals.decline`
+- `approvals.scheduled-run-approvals/approve` (works): journey `scheduled-run-approvals.approve`
+- `approvals.scheduled-run-approvals/decline` (works): journey `scheduled-run-approvals.decline`
+- `approvals.scheduled-run-approvals/waiting-list` (works): journey `scheduled-run-approvals.waiting-list`
+- `apps.add-from-catalog/add-catalog-app` (works): journey `add-from-catalog.add`
+- `apps.add-from-catalog/name-taken` (refuses): journey `add-from-catalog.name-taken`
+- `apps.add-from-catalog/search-catalog` (works): journey `add-from-catalog.search`
+- `apps.add-from-mcp-server/create-from-url` (works): journey `add-from-mcp-server.from-url`
+- `apps.add-from-mcp-server/invalid-url-refused` (refuses): journey `add-from-mcp-server.invalid-url`
+- `apps.add-from-mcp-server/server-sign-in` (works): journey `add-from-mcp-server.sign-in`
+- `apps.app-page/no-version-yet` (works): journey `app-page.no-version`
+- `apps.app-page/overview` (works): journey `app-page.overview`
+- `apps.app-page/unknown-app` (refuses): journey `app-page.unknown`
+- `apps.app-ui/ended-sign-in` (refuses): blocked: needs an app with a page: an authored ui/ page is built and served on the app's own *.localhost origin with its own sign-in; lab has no app with a page and the browser driver does not yet follow Open app into a new tab on another origin
+- `apps.app-ui/not-deployed` (refuses): blocked: needs an app with a page: an authored ui/ page is built and served on the app's own *.localhost origin with its own sign-in; lab has no app with a page and the browser driver does not yet follow Open app into a new tab on another origin
+- `apps.app-ui/open-page` (works): blocked: needs an app with a page: an authored ui/ page is built and served on the app's own *.localhost origin with its own sign-in; lab has no app with a page and the browser driver does not yet follow Open app into a new tab on another origin
+- `apps.app-ui/page-follows-deploys` (works): blocked: needs an app with a page: an authored ui/ page is built and served on the app's own *.localhost origin with its own sign-in; lab has no app with a page and the browser driver does not yet follow Open app into a new tab on another origin
+- `apps.browse-apps/empty` (works): blocked: map and product disagree: Local always installs the built-in Executor app and refuses to delete it, so a person never sees an empty Apps page on Local; a lab switch to start without it would prove a state the product cannot reach
+- `apps.browse-apps/list` (works): journey `browse-apps.web`
+- `apps.browse-apps/search` (works): journey `browse-apps.web`
+- `apps.copy-app/copy` (works): journey `copy-app.web`
+- `apps.copy-app/independent-history` (works): journey `copy-app.web-history`
+- `apps.create-app/prompt-for-agent` (works): journey `create-app.web`
+- `apps.delete-app/delete` (works): journey `delete-app.delete`
+- `apps.delete-app/managed-app-kept` (refuses): journey `delete-app.managed-kept`
+- `apps.deploy/deploy-latest` (works): journey `deploy.web-latest`
+- `apps.deploy/failed-build-keeps-version` (fails): blocked: product defect: when Deploy latest fails to build, the Source tab says only App could not build and that the running version is unchanged; it does not name the failing stage, file or line, which the CLI reports for the same build (index.ts:3)
+- `apps.deploy/not-deployed-marker` (works): journey `deploy.web-latest`
+- `apps.rename-app/name-taken` (refuses): journey `rename-app.name-taken`
+- `apps.rename-app/rename` (works): journey `rename-app.rename`
+- `apps.source/browse-files` (works): journey `source.web-files`
+- `apps.source/clone-with-git` (works): blocked: product defect: on Local, executor apps credential (the helper the Clone dialog and executor apps git tell you to configure) answers NotSignedIn, because it only knows hosted sign-ins; cloning works only with the API key as the password
+- `apps.source/history` (works): journey `source.web-history`
+- `apps.source/push-does-not-deploy` (works): blocked: product defect: on Local, executor apps credential (the helper the Clone dialog and executor apps git tell you to configure) answers NotSignedIn, because it only knows hosted sign-ins; cloning works only with the API key as the password
+- `automation.schedules/approval-mode` (works): journey `schedules.run-now`
+- `automation.schedules/enable-and-pause` (works): journey `schedules.enable-pause`
+- `automation.schedules/list` (works): journey `schedules.list`
+- `automation.schedules/needs-account` (refuses): journey `schedules.needs-account`
+- `automation.schedules/not-deployed` (refuses): journey `schedules.not-deployed`
+- `automation.schedules/run-now` (works): journey `schedules.run-now`
+- `automation.webhook-setup/cancel-setup` (works): journey `webhook-setup.cancel`
+- `automation.webhook-setup/finish-setup` (works): journey `webhook-setup.finish`
+- `automation.webhook-setup/invalid-input` (refuses): journey `webhook-setup.invalid`
+- `automation.webhook-setup/no-longer-registered` (fails): journey `webhook-setup.finish`
+- `automation.webhook-setup/remove` (works): blocked: map and product disagree: after Remove webhook and Confirm removal (the page says Removal confirmed), the Webhooks tab still lists the subscription, as pushes stopped, instead of no longer listing it: the subscriptions list returns stopped rows (packages/sdk/src/implementation/webhooks.ts, list) and the tab draws every row with its status (packages/ui/src/implementation/dashboard/webhooks.tsx), seen on Local and Cloud
+- `automation.webhooks/configure` (works): journey `webhooks.subscribe`
+- `automation.webhooks/deliveries-reach-app` (works): journey `webhooks.delivery`
+- `automation.webhooks/invalid-configuration` (refuses): journey `webhooks.invalid-configuration`
+- `automation.webhooks/list-subscriptions` (works): journey `webhooks.subscribe`
+- `automation.webhooks/retry` (works): journey `webhooks.retry`
+- `automation.workflows/invalid-input` (refuses): journey `workflows.invalid-input`
+- `automation.workflows/no-workflows` (works): journey `workflows.none`
+- `automation.workflows/run-details` (works): journey `workflows.start`
+- `automation.workflows/start` (works): journey `workflows.start`
+- `automation.workflows/terminate` (works): journey `workflows.terminate`
+- `connections.authorize-client/allow-all-apps` (works): journey `authorize-client.all-apps`
+- `connections.authorize-client/approval-choice` (works): journey `authorize-client.approvals`
+- `connections.authorize-client/cancel` (refuses): journey `authorize-client.cancel`
+- `connections.authorize-client/failed-request` (fails): journey `authorize-client.failed-request`
+- `connections.authorize-client/use-a-connection` (works): journey `authorize-client.connection`
+- `connections.connect-assistant/copy-setup` (works): journey `connect-assistant.copy-setup`
+- `connections.connect-assistant/custom-client` (works): journey `connect-assistant.steps`
+- `connections.connect-assistant/per-assistant-steps` (works): journey `connect-assistant.steps`
+- `connections.connect-assistant/server-not-running` (fails): blocked: map and product disagree: the Connect dialog always says Executor keeps running until stopped and to run executor or executor service start after a restart (apps/local/web/src/implementation/pages/connections.tsx); when the server is not running, the dashboard it serves shows Server unavailable instead, so no page states that the server is down and gives these steps
+- `connections.manage-connections/app-not-deployed` (refuses): journey `manage-connections.not-deployed`
+- `connections.manage-connections/approval-permissions` (works): blocked: map and product disagree: Local's New connection and connection pages have no approval setting; the approval mode is chosen per client on the consent page
+- `connections.manage-connections/choose-tools` (works): journey `manage-connections.create`
+- `connections.manage-connections/create-connection` (works): journey `manage-connections.create`
+- `connections.manage-connections/revoke-connection` (works): journey `manage-connections.revoke`
+- `desktop.app-permissions/grant-and-deny` (works): none
+- `desktop.app-permissions/start-at-login` (works): none
+- `desktop.installed-apps/install-from-browser` (works): none
+- `desktop.installed-apps/install-in-desktop` (works): none
+- `desktop.installed-apps/not-available` (refuses): none
+- `desktop.updates/update-ready` (works): none
+- `local.open-dashboard/cli-opens-dashboard` (works): journey `open-dashboard.cli-opens-browser`
+- `local.open-dashboard/desktop-opens-browser` (works): blocked: needs the desktop driver to choose File › Open in browser
+- `local.open-dashboard/pair-link-connects-browser` (works): journey `open-dashboard.connect`, `open-dashboard.service-pair-browser`
+- `local.open-dashboard/server-down-offers-retry` (fails): journey `open-dashboard.server-down`
+- `local.open-dashboard/unconnected-browser-is-told-how` (refuses): journey `open-dashboard.unconnected`
+- `local.open-dashboard/used-link-is-refused` (refuses): journey `open-dashboard.connect`
+- `skills.edit-skills/deploy-fails-after-save` (fails): journey `edit-skills.deploy-fails`
+- `skills.edit-skills/discard` (works): journey `edit-skills.discard`
+- `skills.edit-skills/first-skill` (works): journey `edit-skills.first-skill`
+- `skills.edit-skills/read-only-skill` (refuses): journey `edit-skills.read-only`
+- `skills.edit-skills/save-and-deploy` (works): journey `edit-skills.save-and-deploy`
+- `skills.read-skills/copy-prompt` (works): blocked: map and product disagree: Local opens skills in the editor, which has no Copy prompt on a skill; the only Copy prompt is on the No skills yet panel of the read-only catalog, which Local never shows
+- `skills.read-skills/list-skills` (works): journey `read-skills.web`
+- `skills.read-skills/not-deployed` (refuses): blocked: map and product disagree: Local shows the skill editor (Give your app its first skill) for an undeployed app, not that skills arrive after deploying
+- `skills.read-skills/read-skill` (works): journey `read-skills.web`
+- `skills.read-skills/unknown-skill` (refuses): blocked: no path on the Local dashboard: the Skills tab keeps the open skill in the page, not the address, so a person cannot ask it for a skill that does not exist
+- `tools.browse-tools/account-needs-reconnect` (fails): journey `browse-tools.reconnect`
+- `tools.browse-tools/inspect-tool` (works): journey `browse-tools.list`
+- `tools.browse-tools/list-tools` (works): journey `browse-tools.list`
+- `tools.browse-tools/no-tools` (works): journey `browse-tools.none`
+- `tools.browse-tools/tools-per-account` (works): journey `browse-tools.per-account`
+- `tools.run-tool/approval-in-dashboard` (works): journey `run-tool.approval`
+- `tools.run-tool/invalid-json-refused` (refuses): journey `run-tool.invalid-json`
+- `tools.run-tool/json-input` (works): journey `run-tool.form`
+- `tools.run-tool/run-with-form` (works): journey `run-tool.form`
+- `tools.run-tool/tool-fails` (fails): journey `run-tool.fails`
+
+## `cloud-web`: Executor Cloud web
+
+- `accounts.app-accounts/link-existing` (works): blocked: product defect, cause not established: hosted-app-accounts.link-cloud failed at relinked in another workstream's whole-suite run on boat, where the just-unlinked Pantry notebook still showed Working and a time on a settled page. Local shows the same thing for a different reason (its row reads a live overview that the server pushes only after the link has answered, journeys/src/journeys/blocked-by-area.ts), but hosted's link refreshes the organization inventory the row reads, and that refetch counts as settling while it runs (apps/hosted/web/src/contracts/app-accounts.ts, linkChanged, through refreshResourceDirectory). None of 40 runs of hosted-app-accounts.link on ci-revamp 077e1aca6e read it (20 idle, 20 CPU-starved across Cloud and self-host), so there is no failing trace to name the cause from. Both products render the tab from the same code over the same hosted server's account data, so the self-host half stays blocked with Cloud's
+- `accounts.app-accounts/only-editors-link-app-accounts` (refuses): journey `hosted-app-accounts.editors-cloud`
+- `accounts.app-accounts/reconnect-refused-account` (works): journey `hosted-app-accounts.reconnect-cloud`
+- `accounts.app-accounts/refused-account` (works): journey `hosted-app-accounts.reconnect-cloud`
+- `accounts.app-accounts/replace-link` (works): blocked: product defect, cause not established: hosted-app-accounts.link-cloud failed at relinked in another workstream's whole-suite run on boat, where the just-unlinked Pantry notebook still showed Working and a time on a settled page. Local shows the same thing for a different reason (its row reads a live overview that the server pushes only after the link has answered, journeys/src/journeys/blocked-by-area.ts), but hosted's link refreshes the organization inventory the row reads, and that refetch counts as settling while it runs (apps/hosted/web/src/contracts/app-accounts.ts, linkChanged, through refreshResourceDirectory). None of 40 runs of hosted-app-accounts.link on ci-revamp 077e1aca6e read it (20 idle, 20 CPU-starved across Cloud and self-host), so there is no failing trace to name the cause from. Both products render the tab from the same code over the same hosted server's account data, so the self-host half stays blocked with Cloud's
+- `accounts.app-accounts/unavailable-account` (fails): blocked: map and product disagree: an account whose access was revoked at the service is shown as Credentials not working (the app's Accounts tab, after a check) and Credentials refused (its Tools tab), never Unavailable; the dashboard says Unavailable only when the account's provider or sign-in method is gone from the store or its saved grant cannot be read (packages/sdk/src/implementation/accounts.ts signIn), which no person's path reaches: a redeploy that changes the provider makes it a new provider and asks for a new account. Its tools do refuse to run: the revoked token's call answers the service's 401, with no other account
+- `accounts.app-accounts/unlink` (works): blocked: product defect, cause not established: after Unlink and Keep account, the app's Accounts tab has shown the account just unlinked with the check status it had while linked (Working and a time) on a settled page, until a later refresh of the tab's account data dropped it. The row draws its status from the tab's accounts list, which comes from the organization inventory (packages/ui/src/implementation/dashboard/app-accounts.tsx, AccountStatus; apps/hosted/web/src/implementation/pages/app-detail.tsx, atoms.inventory). The unlink refreshes that inventory (apps/hosted/web/src/contracts/app-accounts.ts, linkChanged, through refreshResourceDirectory), and the refetch counts as settling while it runs (inventoryAtom passes through settles, and revalidated and acknowledgedQuery keep its waiting), so the refetch alone does not explain it. None of 20 idle runs of hosted-app-accounts.unlink on ci-revamp 077e1aca6e read it (10 on Cloud, 10 on self-host), so there is no failing trace to name the cause from
+- `accounts.browse-accounts/empty` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `accounts.browse-accounts/list` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `accounts.browse-accounts/only-your-accounts` (refuses): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `accounts.browse-accounts/search` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `accounts.connect-account/connect-with-fields` (works): journey `hosted-connect-account.connect-cloud`
+- `accounts.connect-account/name-account` (works): journey `hosted-connect-account.name-cloud`
+- `accounts.connect-account/rejected-credentials` (refuses): journey `hosted-connect-account.rejected-cloud`
+- `accounts.connect-account/setup-guide` (works): journey `hosted-connect-account.connect-cloud`
+- `accounts.connect-account/validate-credentials` (works): journey `hosted-connect-account.connect-cloud`
+- `accounts.connect-from-link/connect-from-link` (works): journey `hosted-account-link.connect-cloud`
+- `accounts.connect-oauth/another-user-started-it` (refuses): journey `hosted-account-link.other-user-cloud`
+- `accounts.connect-oauth/cancelled-at-service` (refuses): journey `hosted-connect-oauth.cancelled-cloud`
+- `accounts.connect-oauth/ended-sign-in` (refuses): journey `hosted-connect-oauth.ended-cloud`
+- `accounts.connect-oauth/oauth-client-details` (works): journey `hosted-connect-oauth.details-cloud`
+- `accounts.connect-oauth/sign-in-at-service` (works): journey `hosted-oauth.sign-in-cloud`
+- `accounts.manage-account/check-health` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `accounts.manage-account/disconnect` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `accounts.manage-account/disconnect-unused` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `accounts.manage-account/rename` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `accounts.oauth-clients/edit-applies-to-new-connections` (works): journey `hosted-oauth-clients.edit-cloud`
+- `accounts.oauth-clients/none-yet` (works): blocked: product defect: nobody can tell when a new organisation is ready: the OAuth clients dialog of an organization with no clients says to add an app that signs in with OAuth only while no app does, and the default Executor app, which signs in with OAuth (its provider's oauth sign-in discovers the instance's own /api), is installed in the background with no signal, so whether Register client is offered or disabled with that reason depends on how far provisioning has got
+- `accounts.oauth-clients/register` (works): journey `hosted-oauth-clients.register-cloud`
+- `accounts.oauth-clients/who-can-use` (works): journey `hosted-oauth-clients.who-can-use-cloud`
+- `activity.tool-calls/empty` (works): journey `hosted-activity.empty-cloud`
+- `activity.tool-calls/filter` (works): journey `hosted-activity.filter-cloud`
+- `activity.tool-calls/find-by-reference` (works): blocked: product defect: the server waits only 500 ms for the tool call log write (awaitedWriteTimeout in apps/hosted/server/src/implementation/tool-call-log.ts); if the write takes longer it answers without the call reference, and nothing sends the reference later, so the tool runner shows no Call reference for that call (1 of 10 runs on Cloud, with The tool call log write outlasted its caller's wait in Cloud's log); a reference from the tool runner can only be proven with the reference present
+- `activity.tool-calls/list` (works): journey `hosted-activity.empty-cloud`
+- `activity.tool-calls/load-more` (works): journey `hosted-activity.load-more-cloud`
+- `activity.tool-calls/statuses` (works): journey `hosted-activity.statuses-cloud`
+- `approvals.agent-approvals/approve-in-browser` (works): journey `hosted-agent-approvals.approve-cloud`
+- `approvals.agent-approvals/cannot-open` (refuses): journey `hosted-agent-approvals.unknown-cloud`
+- `approvals.agent-approvals/decline` (works): journey `hosted-agent-approvals.decline-cloud`
+- `approvals.agent-approvals/remember-approval` (works): blocked: map and product disagree, as on Local: the approval page offers Remember this approval only when the request carries _meta.persist, and no Executor approval sets it (packages/ui/src/implementation/dashboard/browser-approval.tsx); the hosted approval page for an app's tool shows Approve, Decline and Cancel only
+- `approvals.scheduled-run-approvals/already-answered` (refuses): journey `hosted-scheduled-approvals.decline-cloud`
+- `approvals.scheduled-run-approvals/approve` (works): blocked: needs a completion the product does not expose: once a scheduled run's call is approved the run continues in the background, and nothing on Cloud reports that it finished: the Schedules tab stays as it was after Run now until a reload (the Run now defect), the Approvals list shows only runs still waiting, and the tool call log never records a scheduled run's calls (only the MCP and dashboard call paths in apps/hosted/server/src/implementation/mcp.ts and tools.ts write to it, although schedule is a declared source), so a journey cannot tell when to look for the approved call's result
+- `approvals.scheduled-run-approvals/decline` (works): journey `hosted-scheduled-approvals.decline-cloud`
+- `approvals.scheduled-run-approvals/waiting-list` (works): journey `hosted-scheduled-approvals.waiting-list-cloud`
+- `apps.add-from-catalog/add-catalog-app` (works): blocked: needs hosted support for the catalog stand-in: the lab's catalog feed serves Local's catalog journeys (add-from-catalog.*), but the harness hands its address (EXECUTOR_CATALOG_URL) only to a Local instance and the journeys check accepts a catalog only on Local, so neither Cloud's runtime nor self-host's container is pointed at the feed
+- `apps.add-from-catalog/name-taken` (refuses): blocked: needs hosted support for the catalog stand-in: the lab's catalog feed serves Local's catalog journeys (add-from-catalog.*), but the harness hands its address (EXECUTOR_CATALOG_URL) only to a Local instance and the journeys check accepts a catalog only on Local, so neither Cloud's runtime nor self-host's container is pointed at the feed
+- `apps.add-from-catalog/search-catalog` (works): blocked: needs hosted support for the catalog stand-in: the lab's catalog feed serves Local's catalog journeys (add-from-catalog.*), but the harness hands its address (EXECUTOR_CATALOG_URL) only to a Local instance and the journeys check accepts a catalog only on Local, so neither Cloud's runtime nor self-host's container is pointed at the feed
+- `apps.add-from-mcp-server/create-from-url` (works): journey `hosted-mcp-app.from-url-cloud`
+- `apps.add-from-mcp-server/invalid-url-refused` (refuses): journey `hosted-mcp-app.bad-url-cloud`
+- `apps.add-from-mcp-server/server-sign-in` (works): journey `hosted-mcp-app.sign-in-cloud`
+- `apps.app-access/groups-required` (refuses): journey `hosted-app-access.no-groups-cloud`
+- `apps.app-access/no-groups-yet` (works): journey `hosted-app-access.no-groups-cloud`
+- `apps.app-access/private` (works): journey `hosted-app-access.everyone-cloud`
+- `apps.app-access/share-with-everyone` (works): journey `hosted-app-access.everyone-cloud`
+- `apps.app-access/share-with-groups` (works): journey `hosted-app-access.groups-cloud`
+- `apps.app-page/no-version-yet` (works): journey `hosted-app.no-version-cloud`
+- `apps.app-page/overview` (works): journey `hosted-app.overview-cloud`
+- `apps.app-page/source-hidden-without-access` (refuses): journey `hosted-app.hidden-cloud`
+- `apps.app-page/unknown-app` (refuses): blocked: map and product disagree: opening an app id that does not exist in your own organisation shows Organization access denied (Your current membership or role does not allow this action) under a heading that stays Loading app, not that the app was not found
+- `apps.app-ui/domain-being-prepared` (fails): blocked: needs control of Cloud's app domain while it is still being prepared; the lab's Cloud has no stand-in for the step that prepares an app's domain
+- `apps.app-ui/ended-sign-in` (refuses): blocked: needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin
+- `apps.app-ui/not-deployed` (refuses): blocked: needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin
+- `apps.app-ui/open-page` (works): blocked: needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin
+- `apps.app-ui/page-follows-deploys` (works): blocked: needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin
+- `apps.browse-apps/empty` (works): blocked: product defect: a new Cloud organisation's Apps page reads as settled while its default Executor app is still waiting for its account, listing it as Needs account and later as Your Executor access (2 of 10 shuffled runs); the installing flag clears when the app exists, before its account lands
+- `apps.browse-apps/list` (works): blocked: product defect: a new Cloud organisation's Apps page reads as settled while its default Executor app is still waiting for its account, listing it as Needs account and later as Your Executor access (2 of 10 shuffled runs); the installing flag clears when the app exists, before its account lands
+- `apps.browse-apps/search` (works): blocked: product defect: a new Cloud organisation's Apps page reads as settled while its default Executor app is still waiting for its account, listing it as Needs account and later as Your Executor access (2 of 10 shuffled runs); the installing flag clears when the app exists, before its account lands
+- `apps.copy-app/copy` (works): journey `hosted-manage-app.copy-cloud`
+- `apps.copy-app/independent-history` (works): journey `hosted-manage-app.copy-cloud`
+- `apps.create-app/prompt-for-agent` (works): journey `hosted-manage-app.prompt-cloud`
+- `apps.delete-app/delete` (works): blocked: product defect: the checkpoint is the Apps page, which also shows the organisation's default Executor app; on self-host without the npm registry stand-in that app never installs and the page shows Installing app and never settles, and with the stand-in its card is missing until provisioning writes its access record (the page reads as settled without it, 1 of 10 runs); on Cloud the card reads Needs account until its account lands (2 of 10 runs)
+- `apps.deploy/activate-older-version` (works): journey `hosted-manage-app.activate-cloud`
+- `apps.deploy/deploy-latest` (works): journey `hosted-app.deploy-cloud`
+- `apps.deploy/failed-build-keeps-version` (fails): blocked: product defect: when Deploy latest fails to build on Cloud or self-host, the Source tab says only Unable to complete this request. The app could not be built. Check its source or try a different catalog entry., naming no stage, file or line (the build fails on index.ts:3); the previous version does stay live
+- `apps.deploy/not-deployed-marker` (works): journey `hosted-app.deploy-cloud`
+- `apps.rename-app/name-taken` (refuses): journey `hosted-manage-app.name-taken-cloud`
+- `apps.rename-app/rename` (works): blocked: product defect: the checkpoint is the Apps page, which also shows the organisation's default Executor app; on self-host without the npm registry stand-in that app never installs and the page shows Installing app and never settles, and with the stand-in its card is missing until provisioning writes its access record (the page reads as settled without it, 1 of 10 runs); on Cloud the card reads Needs account until its account lands (2 of 10 runs)
+- `apps.source/browse-files` (works): journey `hosted-app.source-cloud`
+- `apps.source/clone-with-git` (works): journey `cli-sign-in.clone-cloud`
+- `apps.source/history` (works): journey `hosted-app.source-cloud`
+- `apps.source/push-does-not-deploy` (works): journey `cli-sign-in.clone-cloud`
+- `automation.schedules/approval-mode` (works): blocked: product defect: after Run now, the hosted Schedules tab reads as settled and still says Enabled; only a reload shows Run active (seen on both products in the recording run and in a probe), so the run, and the approval it waits for, cannot be followed from the page
+- `automation.schedules/enable-and-pause` (works): journey `hosted-schedules.pause-cloud`
+- `automation.schedules/list` (works): journey `hosted-schedules.list-cloud`
+- `automation.schedules/needs-account` (refuses): journey `hosted-schedules.account-cloud`
+- `automation.schedules/not-deployed` (refuses): journey `hosted-schedules.no-version-cloud`
+- `automation.schedules/only-editors-change-app-schedules` (refuses): journey `hosted-schedules.app-only-cloud`
+- `automation.schedules/run-now` (works): blocked: product defect: after Run now, the hosted Schedules tab reads as settled and still says Enabled; only a reload shows Run active (seen on both products in the recording run and in a probe), so the run, and the approval it waits for, cannot be followed from the page
+- `automation.webhook-setup/cancel-setup` (works): journey `hosted-webhook-setup.cancel-cloud`
+- `automation.webhook-setup/finish-setup` (works): journey `hosted-webhook-setup.finish-cloud`
+- `automation.webhook-setup/invalid-input` (refuses): journey `hosted-webhook-setup.invalid-cloud`
+- `automation.webhook-setup/no-longer-registered` (fails): journey `hosted-webhook-setup.finish-cloud`
+- `automation.webhook-setup/remove` (works): blocked: map and product disagree: after Remove webhook and Confirm removal (the page says Removal confirmed), the Webhooks tab still lists the subscription, as pushes stopped, instead of no longer listing it: the subscriptions list returns stopped rows (packages/sdk/src/implementation/webhooks.ts, list) and the tab draws every row with its status (packages/ui/src/implementation/dashboard/webhooks.tsx), seen on Local and Cloud; self-host runs the same list and tab
+- `automation.webhooks/configure` (works): blocked: needs a completion the product does not expose: saving a webhook configuration answers before the subscription is registered (the handler only wakes the background worker), the service's answer arrives before Executor stores the subscription's state, and Cloud's Webhooks tab does not refresh by itself (a defect), so nothing tells a journey when the listed state (active, or failed with Retry webhook) is in place. Either the save answering only once registration has finished, or the tab refreshing when a subscription's state changes, would let list-subscriptions and retry be written as journeys; the stand-in's journey proves delivery by waiting for an actual delivery instead. Configure meets the same thing: a valid configuration saved with an account connected starts a registration, so after the reload the tab shows No webhook subscriptions or the subscription as active depending on whether registration has finished, and a journey that recorded the page after the reload gave two different pages for one commit
+- `automation.webhooks/deliveries-reach-app` (works): journey `hosted-webhooks.delivery-cloud`
+- `automation.webhooks/invalid-configuration` (refuses): journey `hosted-webhook-config.invalid-cloud`
+- `automation.webhooks/list-subscriptions` (works): blocked: needs a completion the product does not expose: saving a webhook configuration answers before the subscription is registered (the handler only wakes the background worker), the service's answer arrives before Executor stores the subscription's state, and Cloud's Webhooks tab does not refresh by itself (a defect), so nothing tells a journey when the listed state (active, or failed with Retry webhook) is in place. Either the save answering only once registration has finished, or the tab refreshing when a subscription's state changes, would let list-subscriptions and retry be written as journeys; the stand-in's journey proves delivery by waiting for an actual delivery instead. Configure meets the same thing: a valid configuration saved with an account connected starts a registration, so after the reload the tab shows No webhook subscriptions or the subscription as active depending on whether registration has finished, and a journey that recorded the page after the reload gave two different pages for one commit
+- `automation.webhooks/retry` (works): blocked: needs a completion the product does not expose: saving a webhook configuration answers before the subscription is registered (the handler only wakes the background worker), the service's answer arrives before Executor stores the subscription's state, and Cloud's Webhooks tab does not refresh by itself (a defect), so nothing tells a journey when the listed state (active, or failed with Retry webhook) is in place. Either the save answering only once registration has finished, or the tab refreshing when a subscription's state changes, would let list-subscriptions and retry be written as journeys; the stand-in's journey proves delivery by waiting for an actual delivery instead. Configure meets the same thing: a valid configuration saved with an account connected starts a registration, so after the reload the tab shows No webhook subscriptions or the subscription as active depending on whether registration has finished, and a journey that recorded the page after the reload gave two different pages for one commit
+- `automation.workflows/invalid-input` (refuses): journey `hosted-workflows.bad-input-cloud`
+- `automation.workflows/no-workflows` (works): journey `hosted-workflows.none-cloud`
+- `automation.workflows/run-details` (works): journey `hosted-workflows.start-cloud`
+- `automation.workflows/start` (works): journey `hosted-workflows.start-cloud`
+- `automation.workflows/terminate` (works): journey `hosted-workflows.terminate-cloud`
+- `billing.plans/billing-unavailable` (fails): blocked: needs a way for a journey to make loading billing fail; the lab has no fault seam for the hosted products, and the product shows this only when that request fails
+- `billing.plans/change-plan` (works): blocked: the billing stand-in answers with http:// loopback checkout and portal addresses, and the dashboard opens only https:// billing addresses (openBillingUrl in apps/hosted/cloud/web/src/implementation/pages/billing.tsx), so it says Unable to confirm the plan change; needs the billing stand-in served over https on loopback with a certificate the journey's browser trusts
+- `billing.plans/current-plan` (works): journey `billing.current-cloud`
+- `billing.plans/manage-billing` (works): blocked: the billing stand-in answers with http:// loopback checkout and portal addresses, and the dashboard opens only https:// billing addresses (openBillingUrl in apps/hosted/cloud/web/src/implementation/pages/billing.tsx), so it says Unable to confirm the plan change; needs the billing stand-in served over https on loopback with a certificate the journey's browser trusts
+- `billing.plans/only-admins` (refuses): journey `billing.member-cloud`
+- `connections.authorize-client/allow-all-apps` (works): journey `hosted-authorize-client.connect-cloud`
+- `connections.authorize-client/approval-choice` (works): journey `hosted-authorize-client.approvals-cloud`
+- `connections.authorize-client/cancel` (refuses): journey `hosted-authorize-client.cancel-cloud`
+- `connections.authorize-client/choose-organization` (works): journey `hosted-authorize-client.connect-cloud`
+- `connections.authorize-client/failed-request` (fails): journey `hosted-authorize-client.failed-cloud`
+- `connections.authorize-client/use-a-connection` (works): journey `hosted-authorize-client.connection-cloud`
+- `connections.connect-assistant/copy-setup` (works): journey `hosted-connect-assistant.copy-cloud`
+- `connections.connect-assistant/custom-client` (works): journey `hosted-connect-assistant.steps-cloud`
+- `connections.connect-assistant/per-assistant-steps` (works): journey `hosted-connect-assistant.steps-cloud`
+- `connections.legacy-urls/toolkit-url` (works): blocked: needs a Cloud whose database holds organizations and toolkits migrated from Executor v1: a v1 URL (/<v1 slug or org_ id>/mcp, /mcp/toolkits/<toolkit>) resolves only through the private_v1_legacy_org and private_v1_legacy_toolkit rows the v1 shutdown migration wrote (apps/hosted/cloud/src/implementation/v1-legacy-mcp.ts); no current product path creates them, and the lab's Cloud starts with none
+- `connections.legacy-urls/v1-url-connects` (works): blocked: needs a Cloud whose database holds organizations and toolkits migrated from Executor v1: a v1 URL (/<v1 slug or org_ id>/mcp, /mcp/toolkits/<toolkit>) resolves only through the private_v1_legacy_org and private_v1_legacy_toolkit rows the v1 shutdown migration wrote (apps/hosted/cloud/src/implementation/v1-legacy-mcp.ts); no current product path creates them, and the lab's Cloud starts with none
+- `connections.manage-connections/app-not-deployed` (refuses): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `connections.manage-connections/approval-permissions` (works): blocked: map and product disagree: the map says a connection can require approval in Executor or let its client approve, but the hosted New connection and connection pages have no approval setting (the recorded tree of hosted-manage-connections.create-self-host at its created checkpoint); approvals are chosen per client on the consent page, as on Local
+- `connections.manage-connections/choose-tools` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `connections.manage-connections/create-connection` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `connections.manage-connections/revoke-agent` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `connections.manage-connections/revoke-connection` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `desktop.app-permissions/grant-and-deny` (works): none
+- `desktop.app-permissions/start-at-login` (works): none
+- `desktop.installed-apps/install-from-browser` (works): none
+- `desktop.installed-apps/install-in-desktop` (works): none
+- `desktop.installed-apps/not-available` (refuses): none
+- `organizations.create-organization/create-with-name` (works): journey `create-organization.name-cloud`
+- `organizations.create-organization/invalid-details-refused` (refuses): journey `create-organization.blank-cloud`
+- `organizations.create-organization/preparing-fails-with-retry` (fails): blocked: needs a way for a journey to make preparing the team details fail; the lab has no fault seam for the hosted products, and the product shows this only when that request fails
+- `organizations.delete-organization/delete-after-confirming-url` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `organizations.delete-organization/only-owner` (refuses): journey `delete-organization.owner-only-cloud`
+- `organizations.groups/add-members` (works): journey `groups.manage-cloud`
+- `organizations.groups/create-group` (works): journey `groups.manage-cloud`
+- `organizations.groups/delete-group` (works): journey `groups.manage-cloud`
+- `organizations.groups/group-apps` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `organizations.groups/only-admins-create` (refuses): journey `groups.member-cloud`
+- `organizations.join-organization/accept` (works): journey `join-organization.accept-cloud`
+- `organizations.join-organization/already-member` (refuses): journey `join-organization.already-cloud`
+- `organizations.join-organization/incomplete-link` (refuses): journey `join-organization.incomplete-cloud`
+- `organizations.members/invite-by-link` (works): blocked: product defect: a new Cloud organisation's settings page reads as settled while its default app and account are still being provisioned, so it shows 0 apps and 0 accounts, then 1 app and 0 accounts, then 1 app and 1 account (seen in 4 of 10 runs); the Apps page's installing flag clears as soon as the app exists, and the settings page reads no provisioning state at all
+- `organizations.members/member-limit` (refuses): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `organizations.members/members-unavailable` (fails): blocked: needs a way for a journey to make loading the members fail; the lab has no fault seam for the hosted products, and the product shows this only when that request fails
+- `organizations.members/remove-member` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `organizations.members/revoke-invitation` (works): blocked: product defect: a new Cloud organisation's settings page reads as settled while its default app and account are still being provisioned, so it shows 0 apps and 0 accounts, then 1 app and 0 accounts, then 1 app and 1 account (seen in 4 of 10 runs); the Apps page's installing flag clears as soon as the app exists, and the settings page reads no provisioning state at all
+- `organizations.organization-settings/change-url` (works): blocked: product defect: a new Cloud organisation's settings page reads as settled while its default app and account are still being provisioned, so it shows 0 apps and 0 accounts, then 1 app and 0 accounts, then 1 app and 1 account (seen in 4 of 10 runs); the Apps page's installing flag clears as soon as the app exists, and the settings page reads no provisioning state at all
+- `organizations.organization-settings/invalid-handle-refused` (refuses): blocked: product defect: a new Cloud organisation's settings page reads as settled while its default app and account are still being provisioned, so it shows 0 apps and 0 accounts, then 1 app and 0 accounts, then 1 app and 1 account (seen in 4 of 10 runs); the Apps page's installing flag clears as soon as the app exists, and the settings page reads no provisioning state at all
+- `organizations.organization-settings/rename` (works): blocked: product defect: a new Cloud organisation's settings page reads as settled while its default app and account are still being provisioned, so it shows 0 apps and 0 accounts, then 1 app and 0 accounts, then 1 app and 1 account (seen in 4 of 10 runs); the Apps page's installing flag clears as soon as the app exists, and the settings page reads no provisioning state at all
+- `organizations.organization-settings/upload-icon` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `organizations.setup/assistant-connected` (works): blocked: map and product disagree: the map says that once the assistant has added the MCP server, the setup guide says Executor is connected and offers the first prompt to send; the product says Executor is connected (Approved for <client>) and offers Next: connect accounts, and the first prompt comes a step later (apps/hosted/web/src/implementation/pages/agent-setup.tsx, where the guide's next step is accounts and the prompt step follows it)
+- `organizations.setup/connect-accounts-per-app` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `organizations.setup/connection-check-fails` (fails): blocked: needs a way for a journey to make checking the assistant's connection fail; the lab has no fault seam for the hosted products, and the product shows this only when that request fails
+- `organizations.setup/open-dashboard` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `organizations.switch-organization/no-access` (refuses): journey `switch-organization.no-access-cloud`
+- `organizations.switch-organization/switch` (works): journey `switch-organization.switch-cloud`
+- `profile.delete-account/delete-after-confirming-email` (works): blocked: deleting the account sends the browser to Cloud's front page (window.location.replace('/')), the marketing site, which loads fonts from fonts.googleapis.com; journeys refuse every request outside loopback
+- `profile.delete-account/preview-effects` (works): journey `delete-account.preview-cloud`
+- `profile.delete-account/preview-fails` (fails): blocked: needs a way for a journey to make checking what deleting the account removes fail; the lab has no fault seam for the hosted products, and the product shows this only when that request fails
+- `profile.delete-account/sole-owner-blocks` (refuses): journey `delete-account.sole-owner-cloud`
+- `profile.email-preferences/invalid-link` (refuses): journey `email-preferences.invalid-cloud`
+- `profile.email-preferences/save-fails` (fails): blocked: needs a way for a journey to make saving the email preference fail; the lab has no fault seam for the hosted products, and the product shows this only when that request fails
+- `profile.email-preferences/unsubscribe` (works): blocked: the only unsubscribe link Executor signs is in the welcome email, which Cloud sends from a job that runs every five minutes on its wall clock; the lab cannot run that job on demand, and waiting for it would pass the five-minute limit
+- `profile.passkeys/add-passkey` (works): journey `passkeys.add-cloud`
+- `profile.passkeys/enrollment-fails` (fails): journey `passkeys.refused-cloud`
+- `profile.passkeys/enrollment-prompt` (works): journey `passkeys.prompt-cloud`
+- `profile.profile/change-name` (works): journey `profile.rename-cloud`
+- `profile.profile/organizations-listed` (works): journey `profile.organizations-cloud`
+- `profile.profile/organizations-unavailable` (fails): blocked: needs a way for a journey to make loading your organizations fail; the lab has no fault seam for the hosted products, and the product shows this only when that request fails
+- `profile.sessions/list-sessions` (works): journey `sessions.sign-out-cloud`
+- `profile.sessions/sessions-unavailable` (fails): blocked: needs a way for a journey to make loading your sessions fail; the lab has no fault seam for the hosted products, and the product shows this only when that request fails
+- `profile.sessions/sign-out-session` (works): journey `sessions.sign-out-cloud`
+- `profile.tokens/app-token-marked` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `profile.tokens/create-token` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `profile.tokens/invalid-expiry-refused` (refuses): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `profile.tokens/old-address-redirects` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `profile.tokens/revoke-token` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `publishing.publish/fix-before-publishing` (refuses): journey `hosted-publish.fix-first`
+- `publishing.publish/listing-icon` (works): blocked: needs a Cloud app whose real build declares an inline icon, then a published commit of only package.json, and the icon shows only as the image /api/registry/icon serves and the preview card draws, which no checkpoint compares; proven by the publishing listing-icon invariants instead
+- `publishing.publish/listing-preview` (works): journey `hosted-publish.publish`
+- `publishing.publish/name-in-another-scope` (refuses): journey `hosted-publish.other-scope`
+- `publishing.publish/only-admins-publish` (refuses): journey `hosted-publish.member-cloud`
+- `publishing.publish/publish-commit` (works): journey `hosted-publish.publish`
+- `publishing.signed-packages/agent-prompt` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `publishing.signed-packages/claim-custom-domain` (works): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
+- `publishing.signed-packages/domain-mismatch` (refuses): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
+- `publishing.signed-packages/publisher-identity` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
+- `publishing.signed-packages/remove-custom-domain` (works): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
+- `sign-in.cli-sign-in/apps-use-login` (works): journey `cli-sign-in.approved-cloud`
+- `sign-in.cli-sign-in/choose-apps-and-approvals` (works): journey `cli-sign-in.approved-cloud`
+- `sign-in.cli-sign-in/code-approved-in-browser` (works): journey `cli-sign-in.approved-cloud`
+- `sign-in.cli-sign-in/denied-code` (refuses): journey `cli-sign-in.denied-cloud`
+- `sign-in.cli-sign-in/wrong-code` (refuses): journey `cli-sign-in.wrong-code-cloud`
+- `sign-in.web-sign-in/cancelled-sign-in` (refuses): journey `web-sign-in.cancelled-cloud`
+- `sign-in.web-sign-in/email-code-sign-in` (works): journey `web-sign-in.email-code-cloud`
+- `sign-in.web-sign-in/email-used-by-other-method` (refuses): blocked: seeding a stand-in's user needs the harness to hand the journey Cloud's stand-ins, which is a harness change for after the merge: the behavior needs a provider stand-in user whose email already has an Executor account, Cloud's Google and GitHub stand-ins start with fixed users (testuser@gmail.com, admin@localhost), and a journey can neither seed one with its own person's email nor sign up first with the stand-in user's email (it reads only its own person's mail)
+- `sign-in.web-sign-in/passkey-sign-in` (works): journey `web-sign-in.passkey-cloud`
+- `sign-in.web-sign-in/sign-out` (works): blocked: Cloud's Sign out lands on the marketing front page, whose desktop download button reads GitHub's releases API (api.github.com) from the browser; journeys refuse every request outside loopback, so the page after sign-out cannot load offline
+- `sign-in.web-sign-in/social-sign-in` (works): journey `web-sign-in.social-cloud`
+- `sign-in.web-sign-in/sso-sign-in` (works): blocked: needs a verified domain a no-network journey cannot publish: Continue with SSO finds the company's provider by the work email's domain, and Cloud accepts only a provider whose domain Better Auth has verified by a DNS TXT record on that domain (domainVerified, with domainVerification enabled, in apps/hosted/cloud/src/implementation/sso.ts); the lab's Cloud also starts no identity provider for SSO (its workos stand-in serves the v1 captured API keys, not sign-in)
+- `skills.edit-skills/deploy-fails-after-save` (fails): journey `hosted-skills.not-live-cloud`
+- `skills.edit-skills/discard` (works): journey `hosted-skills.discard-cloud`
+- `skills.edit-skills/first-skill` (works): journey `hosted-skills.first-cloud`
+- `skills.edit-skills/read-only-skill` (refuses): journey `hosted-skills.read-only-cloud`
+- `skills.edit-skills/save-and-deploy` (works): journey `hosted-skills.save-cloud`
+- `skills.read-skills/copy-prompt` (works): blocked: map and product disagree: on Cloud and self-host no skill has a Copy prompt; the only Copy prompt is on the No skills yet panel of an app with no skills, where it copies a prompt to add skills to the app (and is disabled for someone who cannot edit it), not one that points an agent at a skill (evidence: the No skills yet panel in packages/ui/src/implementation/dashboard/app-skills.tsx, the only Copy prompt in the Skills tab)
+- `skills.read-skills/list-skills` (works): journey `hosted-skills.read-cloud`
+- `skills.read-skills/not-deployed` (refuses): journey `hosted-skills.no-version-cloud`
+- `skills.read-skills/read-skill` (works): journey `hosted-skills.read-cloud`
+- `skills.read-skills/unknown-skill` (refuses): blocked: no path on the hosted dashboard: the Skills tab keeps the open skill in the page, not the address (?view=skills), so a person cannot ask it for a skill that does not exist
+- `tools.browse-tools/account-needs-reconnect` (fails): blocked: product defect: when the service stops accepting an app's linked account, hosted's Tools tab (apps/hosted/web/src/implementation/pages/app-tools.tsx) shows only Review the linked accounts in Accounts to load tools.; it does not say the account's credentials were refused and offers neither Reconnect nor View accounts, which the map promises and Local shows
+- `tools.browse-tools/inspect-tool` (works): journey `hosted-tools.list-cloud`
+- `tools.browse-tools/list-tools` (works): journey `hosted-tools.list-cloud`
+- `tools.browse-tools/no-tools` (works): journey `hosted-tools.none-cloud`
+- `tools.browse-tools/tools-per-account` (works): journey `hosted-tools.per-account-cloud`
+- `tools.run-tool/approval-in-dashboard` (works): journey `hosted-tools.approval-cloud`
+- `tools.run-tool/invalid-json-refused` (refuses): journey `hosted-tools.bad-json-cloud`
+- `tools.run-tool/json-input` (works): journey `hosted-tools.form-cloud`
+- `tools.run-tool/run-with-form` (works): journey `hosted-tools.form-cloud`
+- `tools.run-tool/tool-fails` (fails): blocked: map and product disagree: on Cloud and self-host a tool that throws shows only The tool failed. It may have already made changes. Check before trying again. (the hosted text for ToolCallFailed, apps/hosted/web/src/contracts/errors.ts), not the service's error, which Local shows for the same app
+
+## `self-host-web`: Self-hosted web
+
+- `accounts.app-accounts/link-existing` (works): blocked: product defect, cause not established: hosted-app-accounts.link-cloud failed at relinked in another workstream's whole-suite run on boat, where the just-unlinked Pantry notebook still showed Working and a time on a settled page. Local shows the same thing for a different reason (its row reads a live overview that the server pushes only after the link has answered, journeys/src/journeys/blocked-by-area.ts), but hosted's link refreshes the organization inventory the row reads, and that refetch counts as settling while it runs (apps/hosted/web/src/contracts/app-accounts.ts, linkChanged, through refreshResourceDirectory). None of 40 runs of hosted-app-accounts.link on ci-revamp 077e1aca6e read it (20 idle, 20 CPU-starved across Cloud and self-host), so there is no failing trace to name the cause from. Both products render the tab from the same code over the same hosted server's account data, so the self-host half stays blocked with Cloud's
+- `accounts.app-accounts/only-editors-link-app-accounts` (refuses): journey `hosted-app-accounts.editors-self-host`
+- `accounts.app-accounts/reconnect-refused-account` (works): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
+- `accounts.app-accounts/refused-account` (works): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
+- `accounts.app-accounts/replace-link` (works): blocked: product defect, cause not established: hosted-app-accounts.link-cloud failed at relinked in another workstream's whole-suite run on boat, where the just-unlinked Pantry notebook still showed Working and a time on a settled page. Local shows the same thing for a different reason (its row reads a live overview that the server pushes only after the link has answered, journeys/src/journeys/blocked-by-area.ts), but hosted's link refreshes the organization inventory the row reads, and that refetch counts as settling while it runs (apps/hosted/web/src/contracts/app-accounts.ts, linkChanged, through refreshResourceDirectory). None of 40 runs of hosted-app-accounts.link on ci-revamp 077e1aca6e read it (20 idle, 20 CPU-starved across Cloud and self-host), so there is no failing trace to name the cause from. Both products render the tab from the same code over the same hosted server's account data, so the self-host half stays blocked with Cloud's
+- `accounts.app-accounts/unavailable-account` (fails): blocked: map and product disagree: an account whose access was revoked at the service is shown as Credentials not working (the app's Accounts tab, after a check) and Credentials refused (its Tools tab), never Unavailable; the dashboard says Unavailable only when the account's provider or sign-in method is gone from the store or its saved grant cannot be read (packages/sdk/src/implementation/accounts.ts signIn), which no person's path reaches: a redeploy that changes the provider makes it a new provider and asks for a new account. Its tools do refuse to run: the revoked token's call answers the service's 401, with no other account
+- `accounts.app-accounts/unlink` (works): blocked: product defect, cause not established: after Unlink and Keep account, the app's Accounts tab has shown the account just unlinked with the check status it had while linked (Working and a time) on a settled page, until a later refresh of the tab's account data dropped it. The row draws its status from the tab's accounts list, which comes from the organization inventory (packages/ui/src/implementation/dashboard/app-accounts.tsx, AccountStatus; apps/hosted/web/src/implementation/pages/app-detail.tsx, atoms.inventory). The unlink refreshes that inventory (apps/hosted/web/src/contracts/app-accounts.ts, linkChanged, through refreshResourceDirectory), and the refetch counts as settling while it runs (inventoryAtom passes through settles, and revalidated and acknowledgedQuery keep its waiting), so the refetch alone does not explain it. None of 20 idle runs of hosted-app-accounts.unlink on ci-revamp 077e1aca6e read it (10 on Cloud, 10 on self-host), so there is no failing trace to name the cause from
+- `accounts.browse-accounts/empty` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
+- `accounts.browse-accounts/list` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
+- `accounts.browse-accounts/only-your-accounts` (refuses): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
+- `accounts.browse-accounts/search` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
+- `accounts.connect-account/connect-with-fields` (works): journey `hosted-connect-account.connect-self-host`
+- `accounts.connect-account/name-account` (works): journey `hosted-connect-account.name-self-host`
+- `accounts.connect-account/rejected-credentials` (refuses): journey `hosted-connect-account.rejected-self-host`
+- `accounts.connect-account/setup-guide` (works): journey `hosted-connect-account.connect-self-host`
+- `accounts.connect-account/validate-credentials` (works): journey `hosted-connect-account.connect-self-host`
+- `accounts.connect-from-link/connect-from-link` (works): journey `hosted-account-link.connect-self-host`
+- `accounts.connect-oauth/another-user-started-it` (refuses): journey `hosted-account-link.other-user-self-host`
+- `accounts.connect-oauth/cancelled-at-service` (refuses): journey `hosted-connect-oauth.cancelled-self-host`
+- `accounts.connect-oauth/ended-sign-in` (refuses): journey `hosted-connect-oauth.ended-self-host`
+- `accounts.connect-oauth/oauth-client-details` (works): journey `hosted-connect-oauth.details-self-host`
+- `accounts.connect-oauth/sign-in-at-service` (works): journey `hosted-oauth.sign-in-self-host`
+- `accounts.manage-account/check-health` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
+- `accounts.manage-account/disconnect` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
+- `accounts.manage-account/disconnect-unused` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
+- `accounts.manage-account/rename` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
+- `accounts.oauth-clients/edit-applies-to-new-connections` (works): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
+- `accounts.oauth-clients/none-yet` (works): blocked: product defect: nobody can tell when a new organisation is ready: the OAuth clients dialog of an organization with no clients says to add an app that signs in with OAuth only while no app does, and the default Executor app, which signs in with OAuth (its provider's oauth sign-in discovers the instance's own /api), is installed in the background with no signal, so whether Register client is offered or disabled with that reason depends on how far provisioning has got
+- `accounts.oauth-clients/register` (works): journey `hosted-oauth-clients.register-self-host`
+- `accounts.oauth-clients/who-can-use` (works): journey `hosted-oauth-clients.who-can-use-self-host`
+- `activity.tool-calls/empty` (works): journey `hosted-activity.empty-self-host`
+- `activity.tool-calls/filter` (works): journey `hosted-activity.filter-self-host`
+- `activity.tool-calls/find-by-reference` (works): blocked: product defect: the server waits only 500 ms for the tool call log write (awaitedWriteTimeout in apps/hosted/server/src/implementation/tool-call-log.ts); if the write takes longer it answers without the call reference, and nothing sends the reference later, so the tool runner shows no Call reference for that call (1 of 10 runs on Cloud, with The tool call log write outlasted its caller's wait in Cloud's log); a reference from the tool runner can only be proven with the reference present
+- `activity.tool-calls/list` (works): journey `hosted-activity.empty-self-host`
+- `activity.tool-calls/load-more` (works): journey `hosted-activity.load-more-self-host`
+- `activity.tool-calls/statuses` (works): journey `hosted-activity.statuses-self-host`
+- `approvals.agent-approvals/approve-in-browser` (works): journey `hosted-agent-approvals.approve-self-host`
+- `approvals.agent-approvals/cannot-open` (refuses): journey `hosted-agent-approvals.unknown-self-host`
+- `approvals.agent-approvals/decline` (works): journey `hosted-agent-approvals.decline-self-host`
+- `approvals.agent-approvals/remember-approval` (works): blocked: map and product disagree, as on Local: the approval page offers Remember this approval only when the request carries _meta.persist, and no Executor approval sets it (packages/ui/src/implementation/dashboard/browser-approval.tsx); the hosted approval page for an app's tool shows Approve, Decline and Cancel only
+- `approvals.scheduled-run-approvals/already-answered` (refuses): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
+- `approvals.scheduled-run-approvals/approve` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
+- `approvals.scheduled-run-approvals/decline` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
+- `approvals.scheduled-run-approvals/waiting-list` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
+- `apps.add-from-catalog/add-catalog-app` (works): blocked: needs hosted support for the catalog stand-in: the lab's catalog feed serves Local's catalog journeys (add-from-catalog.*), but the harness hands its address (EXECUTOR_CATALOG_URL) only to a Local instance and the journeys check accepts a catalog only on Local, so neither Cloud's runtime nor self-host's container is pointed at the feed
+- `apps.add-from-catalog/name-taken` (refuses): blocked: needs hosted support for the catalog stand-in: the lab's catalog feed serves Local's catalog journeys (add-from-catalog.*), but the harness hands its address (EXECUTOR_CATALOG_URL) only to a Local instance and the journeys check accepts a catalog only on Local, so neither Cloud's runtime nor self-host's container is pointed at the feed
+- `apps.add-from-catalog/search-catalog` (works): blocked: needs hosted support for the catalog stand-in: the lab's catalog feed serves Local's catalog journeys (add-from-catalog.*), but the harness hands its address (EXECUTOR_CATALOG_URL) only to a Local instance and the journeys check accepts a catalog only on Local, so neither Cloud's runtime nor self-host's container is pointed at the feed
+- `apps.add-from-mcp-server/create-from-url` (works): blocked: product gap: on self-host an MCP server app's tools are listed by the app's own request to the server, and an app on self-host may reach only public addresses: creating an app from the MCP server stand-in's address makes its Tools tab say Tools could not be loaded, with The app threw NetworkRefused (private_address): Executor refused a request to the stand-in: apps on this instance can reach only public addresses, and it is a private, loopback or internal address. The request was not sent. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
+- `apps.add-from-mcp-server/invalid-url-refused` (refuses): journey `hosted-mcp-app.bad-url-self-host`
+- `apps.add-from-mcp-server/server-sign-in` (works): blocked: product gap: on self-host an MCP server app's tools are listed by the app's own request to the server, and an app on self-host may reach only public addresses: creating an app from the MCP server stand-in's address makes its Tools tab say Tools could not be loaded, with The app threw NetworkRefused (private_address): Executor refused a request to the stand-in: apps on this instance can reach only public addresses, and it is a private, loopback or internal address. The request was not sent. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
+- `apps.app-access/groups-required` (refuses): journey `hosted-app-access.no-groups-self-host`
+- `apps.app-access/no-groups-yet` (works): journey `hosted-app-access.no-groups-self-host`
+- `apps.app-access/private` (works): journey `hosted-app-access.everyone-self-host`
+- `apps.app-access/share-with-everyone` (works): journey `hosted-app-access.everyone-self-host`
+- `apps.app-access/share-with-groups` (works): journey `hosted-app-access.groups-self-host`
+- `apps.app-page/no-version-yet` (works): journey `hosted-app.no-version-self-host`
+- `apps.app-page/overview` (works): journey `hosted-app.overview-self-host`
+- `apps.app-page/source-hidden-without-access` (refuses): journey `hosted-app.hidden-self-host`
+- `apps.app-page/unknown-app` (refuses): blocked: map and product disagree: opening an app id that does not exist in your own organisation shows Organization access denied (Your current membership or role does not allow this action) under a heading that stays Loading app, not that the app was not found
+- `apps.app-ui/ended-sign-in` (refuses): blocked: needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin
+- `apps.app-ui/no-app-domain` (refuses): blocked: needs a self-host server on an origin that is not localhost and has no EXECUTOR_APP_UI_BASE_URL; the journeys serve self-host on localhost, where it always derives an app domain
+- `apps.app-ui/not-deployed` (refuses): blocked: needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin
+- `apps.app-ui/open-page` (works): blocked: needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin
+- `apps.app-ui/page-follows-deploys` (works): blocked: needs an app with an authored ui/ page, opened with Open app in a new tab on the app's own origin with its own sign-in; the browser driver does not follow Open app into a new tab on another origin
+- `apps.browse-apps/empty` (works): blocked: product defect: right after first-run setup, self-host's Apps page can load and read as settled with No apps available and no Installing app status while the organisation's default Executor app is still being installed (the app exists before its access record, and the install flag is false once it exists), and the page does not update when it lands (1 of 10 shuffled runs); its list and search are the default app's card, so they need the npm registry stand-in and meet this window
+- `apps.browse-apps/list` (works): blocked: product defect: right after first-run setup, self-host's Apps page can load and read as settled with No apps available and no Installing app status while the organisation's default Executor app is still being installed (the app exists before its access record, and the install flag is false once it exists), and the page does not update when it lands (1 of 10 shuffled runs); its list and search are the default app's card, so they need the npm registry stand-in and meet this window
+- `apps.browse-apps/search` (works): blocked: product defect: right after first-run setup, self-host's Apps page can load and read as settled with No apps available and no Installing app status while the organisation's default Executor app is still being installed (the app exists before its access record, and the install flag is false once it exists), and the page does not update when it lands (1 of 10 shuffled runs); its list and search are the default app's card, so they need the npm registry stand-in and meet this window
+- `apps.copy-app/copy` (works): journey `hosted-manage-app.copy-self-host`
+- `apps.copy-app/independent-history` (works): journey `hosted-manage-app.copy-self-host`
+- `apps.create-app/prompt-for-agent` (works): journey `hosted-manage-app.prompt-self-host`
+- `apps.delete-app/delete` (works): blocked: product defect: the checkpoint is the Apps page, which also shows the organisation's default Executor app; on self-host without the npm registry stand-in that app never installs and the page shows Installing app and never settles, and with the stand-in its card is missing until provisioning writes its access record (the page reads as settled without it, 1 of 10 runs); on Cloud the card reads Needs account until its account lands (2 of 10 runs)
+- `apps.deploy/activate-older-version` (works): journey `hosted-manage-app.activate-self-host`
+- `apps.deploy/deploy-latest` (works): journey `hosted-app.deploy-self-host`
+- `apps.deploy/failed-build-keeps-version` (fails): blocked: product defect: when Deploy latest fails to build on Cloud or self-host, the Source tab says only Unable to complete this request. The app could not be built. Check its source or try a different catalog entry., naming no stage, file or line (the build fails on index.ts:3); the previous version does stay live
+- `apps.deploy/not-deployed-marker` (works): journey `hosted-app.deploy-self-host`
+- `apps.rename-app/name-taken` (refuses): journey `hosted-manage-app.name-taken-self-host`
+- `apps.rename-app/rename` (works): blocked: product defect: the checkpoint is the Apps page, which also shows the organisation's default Executor app; on self-host without the npm registry stand-in that app never installs and the page shows Installing app and never settles, and with the stand-in its card is missing until provisioning writes its access record (the page reads as settled without it, 1 of 10 runs); on Cloud the card reads Needs account until its account lands (2 of 10 runs)
+- `apps.source/browse-files` (works): journey `hosted-app.source-self-host`
+- `apps.source/clone-with-git` (works): journey `cli-sign-in.clone-self-host`
+- `apps.source/history` (works): journey `hosted-app.source-self-host`
+- `apps.source/push-does-not-deploy` (works): journey `cli-sign-in.clone-self-host`
+- `automation.schedules/approval-mode` (works): blocked: product defect: after Run now, the hosted Schedules tab reads as settled and still says Enabled; only a reload shows Run active (seen on both products in the recording run and in a probe), so the run, and the approval it waits for, cannot be followed from the page
+- `automation.schedules/enable-and-pause` (works): journey `hosted-schedules.pause-self-host`
+- `automation.schedules/list` (works): journey `hosted-schedules.list-self-host`
+- `automation.schedules/needs-account` (refuses): journey `hosted-schedules.account-self-host`
+- `automation.schedules/not-deployed` (refuses): journey `hosted-schedules.no-version-self-host`
+- `automation.schedules/only-editors-change-app-schedules` (refuses): journey `hosted-schedules.app-only-self-host`
+- `automation.schedules/run-now` (works): blocked: product defect: after Run now, the hosted Schedules tab reads as settled and still says Enabled; only a reload shows Run active (seen on both products in the recording run and in a probe), so the run, and the approval it waits for, cannot be followed from the page
+- `automation.webhook-setup/cancel-setup` (works): journey `hosted-webhook-setup.cancel-self-host`
+- `automation.webhook-setup/finish-setup` (works): journey `hosted-webhook-setup.finish-self-host`
+- `automation.webhook-setup/invalid-input` (refuses): journey `hosted-webhook-setup.invalid-self-host`
+- `automation.webhook-setup/no-longer-registered` (fails): journey `hosted-webhook-setup.finish-self-host`
+- `automation.webhook-setup/remove` (works): blocked: map and product disagree: after Remove webhook and Confirm removal (the page says Removal confirmed), the Webhooks tab still lists the subscription, as pushes stopped, instead of no longer listing it: the subscriptions list returns stopped rows (packages/sdk/src/implementation/webhooks.ts, list) and the tab draws every row with its status (packages/ui/src/implementation/dashboard/webhooks.tsx), seen on Local and Cloud; self-host runs the same list and tab
+- `automation.webhooks/configure` (works): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
+- `automation.webhooks/deliveries-reach-app` (works): blocked: product's address rule: on self-host, app code may reach only public addresses (NetworkRefused private_address: apps on this instance can reach only public addresses), and EXECUTOR_URL_ALLOW_HTTP_ORIGINS, which admits the provider stand-in's exact origin for Executor's own requests (OAuth token exchange), does not apply to app code; the only switch, EXECUTOR_APPS_ALLOW_PRIVATE_FETCH, admits every private address (with it on, an app also reached the npm registry stand-in, which no list names). So an app cannot register a hook at, or call, the stand-in beside the instance; the journey comes back when app egress on self-host honours the exact allowed origins
+- `automation.webhooks/invalid-configuration` (refuses): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
+- `automation.webhooks/list-subscriptions` (works): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
+- `automation.webhooks/retry` (works): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
+- `automation.workflows/invalid-input` (refuses): journey `hosted-workflows.bad-input-self-host`
+- `automation.workflows/no-workflows` (works): journey `hosted-workflows.none-self-host`
+- `automation.workflows/run-details` (works): journey `hosted-workflows.start-self-host`
+- `automation.workflows/start` (works): journey `hosted-workflows.start-self-host`
+- `automation.workflows/terminate` (works): journey `hosted-workflows.terminate-self-host`
+- `connections.authorize-client/allow-all-apps` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
+- `connections.authorize-client/approval-choice` (works): journey `hosted-authorize-client.approvals-self-host`
+- `connections.authorize-client/cancel` (refuses): journey `hosted-authorize-client.cancel-self-host`
+- `connections.authorize-client/choose-organization` (works): blocked: map and product disagree: self-host never offers creating an organization (OrganizationEntry and the shell pass allowCreate false) and first-run setup makes the only one, so no person can belong to two organizations through the product
+- `connections.authorize-client/failed-request` (fails): journey `hosted-authorize-client.failed-self-host`
+- `connections.authorize-client/use-a-connection` (works): journey `hosted-authorize-client.connection-self-host`
+- `connections.connect-assistant/copy-setup` (works): journey `hosted-connect-assistant.copy-self-host`
+- `connections.connect-assistant/custom-client` (works): journey `hosted-connect-assistant.steps-self-host`
+- `connections.connect-assistant/per-assistant-steps` (works): journey `hosted-connect-assistant.steps-self-host`
+- `connections.manage-connections/app-not-deployed` (refuses): journey `hosted-manage-connections.undeployed-self-host`
+- `connections.manage-connections/approval-permissions` (works): blocked: map and product disagree: the map says a connection can require approval in Executor or let its client approve, but the hosted New connection and connection pages have no approval setting (the recorded tree of hosted-manage-connections.create-self-host at its created checkpoint); approvals are chosen per client on the consent page, as on Local
+- `connections.manage-connections/choose-tools` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
+- `connections.manage-connections/create-connection` (works): journey `hosted-manage-connections.create-self-host`
+- `connections.manage-connections/revoke-agent` (works): journey `hosted-authorize-client.revoke-self-host`
+- `connections.manage-connections/revoke-connection` (works): journey `hosted-manage-connections.revoke-self-host`
+- `desktop.app-permissions/grant-and-deny` (works): none
+- `desktop.app-permissions/start-at-login` (works): none
+- `desktop.installed-apps/install-from-browser` (works): none
+- `desktop.installed-apps/install-in-desktop` (works): none
+- `desktop.installed-apps/not-available` (refuses): none
+- `install.self-host-update/notice-when-newer` (works): blocked: needs the self-host container started with a release EXECUTOR_BUILD_VERSION (the lab image is built as lab, which turns the check off), the npm registry stand-in serving /-/package/executor/dist-tags with a newer release, and a signal for when the background check has answered (the dashboard reads a value that check fills in later)
+- `install.self-host-update/update-steps` (works): blocked: needs the self-host container started with a release EXECUTOR_BUILD_VERSION (the lab image is built as lab, which turns the check off), the npm registry stand-in serving /-/package/executor/dist-tags with a newer release, and a signal for when the background check has answered (the dashboard reads a value that check fills in later)
+- `organizations.groups/add-members` (works): journey `groups.manage-self-host`
+- `organizations.groups/create-group` (works): journey `groups.manage-self-host`
+- `organizations.groups/delete-group` (works): journey `groups.manage-self-host`
+- `organizations.groups/group-apps` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
+- `organizations.groups/only-admins-create` (refuses): journey `groups.member-self-host`
+- `organizations.join-organization/accept` (works): blocked: product defect: nobody can tell when a new organisation is ready: the proof opens the organization's Apps page, which shows the default app only once its background install lands, and right after setup can settle on No apps available and never update
+- `organizations.join-organization/already-member` (refuses): journey `join-organization.already-self-host`
+- `organizations.join-organization/incomplete-link` (refuses): journey `join-organization.incomplete-self-host`
+- `organizations.join-organization/new-person-registers` (works): journey `join-organization.register-self-host`
+- `organizations.members/invite-by-link` (works): journey `members.invite-self-host`
+- `organizations.members/members-unavailable` (fails): blocked: needs a way for a journey to make loading the members fail; the lab has no fault seam for the hosted products, and the product shows this only when that request fails
+- `organizations.members/remove-member` (works): journey `members.remove-self-host`
+- `organizations.members/revoke-invitation` (works): journey `members.invite-self-host`
+- `organizations.organization-settings/change-url` (works): journey `organization-settings.url-self-host`
+- `organizations.organization-settings/invalid-handle-refused` (refuses): journey `organization-settings.url-self-host`
+- `organizations.organization-settings/rename` (works): journey `organization-settings.rename-self-host`
+- `organizations.organization-settings/upload-icon` (works): journey `organization-settings.icon-self-host`
+- `organizations.setup/assistant-connected` (works): blocked: map and product disagree: the map says that once the assistant has added the MCP server, the setup guide says Executor is connected and offers the first prompt to send; the product says Executor is connected (Approved for <client>) and offers Next: connect accounts, and the first prompt comes a step later (apps/hosted/web/src/implementation/pages/agent-setup.tsx, where the guide's next step is accounts and the prompt step follows it)
+- `organizations.setup/connect-accounts-per-app` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
+- `organizations.setup/connection-check-fails` (fails): blocked: needs a way for a journey to make checking the assistant's connection fail; the lab has no fault seam for the hosted products, and the product shows this only when that request fails
+- `organizations.setup/open-dashboard` (works): blocked: product defect: nobody can tell when a new organisation is ready: the proof opens the organization's Apps page, which shows the default app only once its background install lands, and right after setup can settle on No apps available and never update
+- `organizations.switch-organization/no-access` (refuses): journey `switch-organization.no-access-self-host`
+- `organizations.switch-organization/no-organization-on-instance` (refuses): journey `switch-organization.no-org-self-host`
+- `organizations.switch-organization/switch` (works): blocked: map and product disagree: self-host never offers creating an organization (OrganizationEntry and the shell pass allowCreate false) and first-run setup makes the only one, so no person can belong to two organizations through the product
+- `profile.profile/change-name` (works): journey `profile.rename-self-host`
+- `profile.profile/organizations-listed` (works): blocked: product defect: nobody can tell when a new organisation is ready: the proof opens the organization's Apps page, which shows the default app only once its background install lands, and right after setup can settle on No apps available and never update
+- `profile.profile/organizations-unavailable` (fails): blocked: needs a way for a journey to make loading your organizations fail; the lab has no fault seam for the hosted products, and the product shows this only when that request fails
+- `profile.sessions/list-sessions` (works): journey `sessions.sign-out-self-host`
+- `profile.sessions/sessions-unavailable` (fails): blocked: needs a way for a journey to make loading your sessions fail; the lab has no fault seam for the hosted products, and the product shows this only when that request fails
+- `profile.sessions/sign-out-session` (works): journey `sessions.sign-out-self-host`
+- `profile.tokens/app-token-marked` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
+- `profile.tokens/create-token` (works): journey `tokens.manage-self-host`
+- `profile.tokens/invalid-expiry-refused` (refuses): journey `tokens.expiry-self-host`
+- `profile.tokens/old-address-redirects` (works): journey `tokens.old-url-self-host`
+- `profile.tokens/revoke-token` (works): journey `tokens.manage-self-host`
+- `publishing.publish/fix-before-publishing` (refuses): blocked: map and product disagree: self-host reads published apps from the public registry and has no registry of its own, so Publish is disabled with Publishing is not available on this server. for every person (packages/sdk/src/implementation/registry.ts answers publishing: false); no listing can be published, refused or limited to admins on self-host
+- `publishing.publish/listing-preview` (works): blocked: map and product disagree: self-host reads published apps from the public registry and has no registry of its own, so Publish is disabled with Publishing is not available on this server. for every person (packages/sdk/src/implementation/registry.ts answers publishing: false); no listing can be published, refused or limited to admins on self-host
+- `publishing.publish/name-in-another-scope` (refuses): blocked: map and product disagree: self-host reads published apps from the public registry and has no registry of its own, so Publish is disabled with Publishing is not available on this server. for every person (packages/sdk/src/implementation/registry.ts answers publishing: false); no listing can be published, refused or limited to admins on self-host
+- `publishing.publish/only-admins-publish` (refuses): blocked: map and product disagree: self-host reads published apps from the public registry and has no registry of its own, so Publish is disabled with Publishing is not available on this server. for every person (packages/sdk/src/implementation/registry.ts answers publishing: false); no listing can be published, refused or limited to admins on self-host
+- `publishing.publish/publish-commit` (works): blocked: map and product disagree: self-host reads published apps from the public registry and has no registry of its own, so Publish is disabled with Publishing is not available on this server. for every person (packages/sdk/src/implementation/registry.ts answers publishing: false); no listing can be published, refused or limited to admins on self-host
+- `sign-in.cli-sign-in/apps-use-login` (works): journey `cli-sign-in.approved-self-host`
+- `sign-in.cli-sign-in/choose-apps-and-approvals` (works): journey `cli-sign-in.approved-self-host`
+- `sign-in.cli-sign-in/code-approved-in-browser` (works): journey `cli-sign-in.approved-self-host`
+- `sign-in.cli-sign-in/denied-code` (refuses): journey `cli-sign-in.denied-self-host`
+- `sign-in.cli-sign-in/wrong-code` (refuses): journey `cli-sign-in.wrong-code-self-host`
+- `sign-in.first-run-setup/create-administrator` (works): journey `first-run-setup.create`
+- `sign-in.first-run-setup/setup-only-once` (refuses): journey `first-run-setup.only-once`
+- `sign-in.web-sign-in/password-sign-in` (works): journey `web-sign-in.password-self-host`
+- `sign-in.web-sign-in/sign-out` (works): journey `web-sign-in.sign-out-self-host`
+- `sign-in.web-sign-in/sso-sign-in` (works): blocked: needs a stand-in SSO identity provider for self-host
+- `skills.edit-skills/deploy-fails-after-save` (fails): journey `hosted-skills.not-live-self-host`
+- `skills.edit-skills/discard` (works): journey `hosted-skills.discard-self-host`
+- `skills.edit-skills/first-skill` (works): journey `hosted-skills.first-self-host`
+- `skills.edit-skills/read-only-skill` (refuses): journey `hosted-skills.read-only-self-host`
+- `skills.edit-skills/save-and-deploy` (works): journey `hosted-skills.save-self-host`
+- `skills.read-skills/copy-prompt` (works): blocked: map and product disagree: on Cloud and self-host no skill has a Copy prompt; the only Copy prompt is on the No skills yet panel of an app with no skills, where it copies a prompt to add skills to the app (and is disabled for someone who cannot edit it), not one that points an agent at a skill (evidence: the No skills yet panel in packages/ui/src/implementation/dashboard/app-skills.tsx, the only Copy prompt in the Skills tab)
+- `skills.read-skills/list-skills` (works): journey `hosted-skills.read-self-host`
+- `skills.read-skills/not-deployed` (refuses): journey `hosted-skills.no-version-self-host`
+- `skills.read-skills/read-skill` (works): journey `hosted-skills.read-self-host`
+- `skills.read-skills/unknown-skill` (refuses): blocked: no path on the hosted dashboard: the Skills tab keeps the open skill in the page, not the address (?view=skills), so a person cannot ask it for a skill that does not exist
+- `tools.browse-tools/account-needs-reconnect` (fails): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
+- `tools.browse-tools/inspect-tool` (works): journey `hosted-tools.list-self-host`
+- `tools.browse-tools/list-tools` (works): journey `hosted-tools.list-self-host`
+- `tools.browse-tools/no-tools` (works): journey `hosted-tools.none-self-host`
+- `tools.browse-tools/tools-per-account` (works): journey `hosted-tools.per-account-self-host`
+- `tools.run-tool/approval-in-dashboard` (works): journey `hosted-tools.approval-self-host`
+- `tools.run-tool/invalid-json-refused` (refuses): journey `hosted-tools.bad-json-self-host`
+- `tools.run-tool/json-input` (works): journey `hosted-tools.form-self-host`
+- `tools.run-tool/run-with-form` (works): journey `hosted-tools.form-self-host`
+- `tools.run-tool/tool-fails` (fails): blocked: map and product disagree: on Cloud and self-host a tool that throws shows only The tool failed. It may have already made changes. Check before trying again. (the hosted text for ToolCallFailed, apps/hosted/web/src/contracts/errors.ts), not the service's error, which Local shows for the same app
+
+## `local-api`: Local HTTP API, called with the server's API key
+
+- `accounts.app-accounts/api-credential-check` (works): blocked: map and product disagree: the map says the API reports, per requirement, whether the linked account works and reports a requirement with no linked account as missing; Local's API offers only POST /v1/apps/:app/credential-checks, which its own documentation says checks credentials passed in the request before they are saved and records nothing, and no Local API endpoint reports a requirement's linked account
+- `accounts.browse-accounts/api-list` (works): journey `api-accounts.list-local`
+- `accounts.connect-account/api-connection-link` (works): journey `api-accounts.link-local`
+- `accounts.connect-oauth/api-oauth-start` (works): journey `api-connect.oauth-local`
+- `accounts.manage-account/api-manage` (works): journey `api-accounts.manage-local`
+- `accounts.oauth-clients/api-register` (works): journey `api-connect.clients-local`
+- `approvals.agent-approvals/api-resume` (works): journey `api-runtime.resume-local`
+- `approvals.scheduled-run-approvals/api-answer` (works): blocked: map and product disagree: Local's API answers 403 with an empty body to every request for /v1/scheduled-runs/:run/approval (the server's access middleware refuses that path to API-key callers, apps/local/server/src/implementation/server.ts), so the API can neither read nor answer a scheduled run's approval on Local
+- `apps.app-page/api-get` (works): journey `api-apps.get-local`
+- `apps.app-ui/api-app-data` (works): journey `api-runtime.data-local`
+- `apps.browse-apps/api-list` (works): journey `api-apps.list-local`
+- `apps.copy-app/api-copy` (works): journey `api-apps.copy-local`
+- `apps.create-app/api-create` (works): journey `api-apps.create-local`
+- `apps.delete-app/api-delete` (works): journey `api-apps.delete-local`
+- `apps.deploy/api-deploy` (works): journey `api-apps.deploy-local`
+- `apps.rename-app/api-rename` (works): journey `api-apps.rename-local`
+- `apps.source/api-commit` (works): journey `api-apps.commit-local`
+- `automation.schedules/api-run-now` (works): blocked: a client can only learn of the run by polling: run now answers with the schedule (its next time moved to now, activeRun null) and no run id; the scheduler starts the run later in the background, and the run appears in GET /v1/scheduled-runs only some time after, with no signal the API gives for it (finding in the API report); Local's schedule endpoints also answer ScheduleNotFound unless the request names actor local, which the API documents as optional
+- `automation.webhooks/api-subscribe` (works): blocked: map and product disagree: with the webhook stand-in, POST /v1/apps/:app/webhooks subscribes the app (status active, listed by GET /v1/apps/:app/webhooks), but the app's Webhooks tab does not list it: the tab shows only the webhook configuration of the account, still {}, so the map's proof (the subscription is listed on the app's Webhooks tab) does not hold for a subscription made through the API
+- `automation.workflows/api-start` (works): journey `api-runtime.workflows-local`
+- `local.open-dashboard/api-pair` (works): journey `api-runtime.pair-local`
+- `publishing.install-published/api-registry` (works): blocked: needs a registry stand-in: Local lists, installs and publishes through the hosted registry at EXECUTOR_REGISTRY_URL, by default the public Executor origin, which a no-network journey cannot reach
+- `publishing.publish/api-publish` (works): blocked: needs a registry stand-in: Local lists, installs and publishes through the hosted registry at EXECUTOR_REGISTRY_URL, by default the public Executor origin, which a no-network journey cannot reach
+- `publishing.signed-packages/no-package-registry` (refuses): none
+- `skills.read-skills/api-read` (works): journey `api-runtime.skills-local`
+- `tools.browse-tools/api-list` (works): journey `api-runtime.tools-local`
+- `tools.find-and-call/api-call` (works): blocked: map and product disagree: the proof says the call is recorded like a call made over MCP, but Local keeps no record of tool calls a client can read (tool-call activity exists on Cloud and self-host only, and Local's dashboard has no activity page), so the API call's result can be shown but not the record the map names
+
+## `cloud-api`: Executor Cloud HTTP API, called with a token
+
+- `accounts.app-accounts/api-credential-check` (works): blocked: map and product disagree: the map says the API reports, per requirement, whether the linked account works and reports a requirement with no linked account as missing; Cloud's and self-host's GET /apps/:app/accounts/user answer [] for an app whose requirement has no account (it reports linked accounts, not requirements), and POST /apps/:app/credential-checks checks credentials passed in the request, answering credentials_rejected or healthy, without reference to any linked account
+- `accounts.browse-accounts/api-list` (works): journey `api-accounts.list-cloud`
+- `accounts.connect-account/api-connection-link` (works): journey `api-accounts.link-cloud`
+- `accounts.connect-oauth/api-oauth-start` (works): journey `api-connect.oauth-cloud`
+- `accounts.manage-account/api-manage` (works): journey `api-accounts.manage-cloud`
+- `accounts.oauth-clients/api-register` (works): journey `api-connect.clients-cloud`
+- `activity.tool-calls/api-list` (works): journey `api-runtime.activity-cloud`
+- `approvals.scheduled-run-approvals/api-answer` (works): blocked: a client can only learn of the run by polling: on Cloud and self-host, run now answers with the schedule (activeRun null, nextAt moved) and no run id, and GET /scheduled-runs straight after lists nothing; the run is started later by the scheduler with no signal the API gives
+- `apps.app-page/api-get` (works): blocked: map and product disagree: the map says an unknown app id answers AppNotFound, but Cloud and self-host answer 403 OrganizationForbidden (Your current membership or role does not allow this action in this organization) for an app id that is not in the token's own organization, the same answer as for an organization the person does not belong to; the web page shows the same refusal
+- `apps.app-ui/api-app-data` (works): journey `api-runtime.data-cloud`
+- `apps.browse-apps/api-list` (works): journey `api-apps.list-cloud`
+- `apps.create-app/api-create` (works): journey `api-apps.create-cloud`
+- `apps.delete-app/api-delete` (works): journey `api-apps.delete-cloud`
+- `apps.deploy/api-deploy` (works): journey `api-apps.deploy-cloud`
+- `apps.rename-app/api-rename` (works): journey `api-apps.rename-cloud`
+- `apps.source/api-commit` (works): journey `api-apps.commit-cloud`
+- `automation.schedules/api-run-now` (works): blocked: a client can only learn of the run by polling: on Cloud and self-host, run now answers with the schedule (activeRun null, nextAt moved) and no run id, and GET /scheduled-runs straight after lists nothing; the run is started later by the scheduler with no signal the API gives
+- `automation.webhooks/api-subscribe` (works): blocked: map and product disagree: the map says the API subscribes an app to a webhook and removes the subscription; on Cloud, POST /apps/:app/webhooks answers the subscription active at once and the app's Webhooks tab lists it (issues, active), and DELETE /apps/:app/webhooks/:subscription unregisters the hook at the service (the GitHub stand-in received DELETE /repos/admin/notes/hooks/1 and answered 204), but the subscription is kept: the DELETE answers it with status stopped and GET /apps/:app/webhooks still lists it as stopped. This is the same disagreement as automation.webhook-setup/remove, where after Confirm removal the Webhooks tab still lists the subscription as stopped; whether stopped counts as removed is the owner's to say
+- `automation.workflows/api-start` (works): journey `api-runtime.workflows-cloud`
+- `publishing.publish/api-publish` (works): journey `api-runtime.publish-cloud`
+- `publishing.signed-packages/atproto-reads` (works): none
+- `publishing.signed-packages/claim-custom-domain` (works): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
+- `publishing.signed-packages/domain-mismatch` (refuses): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
+- `publishing.signed-packages/identity-changed` (refuses): blocked: needs one organization's publishing handle to pass to another organization; Cloud gives a slug to only one organization at a time and no surface hands a removed organization's slug to another, so the resolver's refusal is proven by the package registry's identity invariant instead
+- `publishing.signed-packages/invalid-domain` (refuses): none
+- `publishing.signed-packages/new-format-icon` (works): none
+- `publishing.signed-packages/package-bound-to-app` (refuses): none
+- `publishing.signed-packages/private-package` (works): none
+- `publishing.signed-packages/publish-signed-version` (works): none
+- `publishing.signed-packages/publisher-identity` (works): none
+- `publishing.signed-packages/remove-custom-domain` (works): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
+- `publishing.signed-packages/removed-organization` (refuses): none
+- `publishing.signed-packages/unclaimed-domain` (refuses): none
+- `publishing.signed-packages/version-immutable` (refuses): none
+- `publishing.signed-packages/yank-version` (works): none
+- `sign-in.cli-sign-in/api-context` (works): journey `api-runtime.context-cloud`
+- `skills.read-skills/api-read` (works): journey `api-runtime.skills-cloud`
+- `tools.browse-tools/api-list` (works): journey `api-runtime.tools-cloud`
+- `tools.find-and-call/api-call` (works): journey `api-runtime.call-cloud`
+
+## `self-host-api`: Self-hosted HTTP API, called with a token
+
+- `accounts.app-accounts/api-credential-check` (works): blocked: map and product disagree: the map says the API reports, per requirement, whether the linked account works and reports a requirement with no linked account as missing; Cloud's and self-host's GET /apps/:app/accounts/user answer [] for an app whose requirement has no account (it reports linked accounts, not requirements), and POST /apps/:app/credential-checks checks credentials passed in the request, answering credentials_rejected or healthy, without reference to any linked account
+- `accounts.browse-accounts/api-list` (works): journey `api-accounts.list-self-host`
+- `accounts.connect-account/api-connection-link` (works): journey `api-accounts.link-self-host`
+- `accounts.connect-oauth/api-oauth-start` (works): journey `api-connect.oauth-self-host`
+- `accounts.manage-account/api-manage` (works): blocked: product defect: self-host gives a new app its repository on a 10-second background loop, so whether GET /apps/:app answers repository null depends on how long the journey takes, and in a CPU-starved admission run it read the repository set; nothing in the product says when that loop has given an app its repository
+- `accounts.oauth-clients/api-register` (works): journey `api-connect.clients-self-host`
+- `activity.tool-calls/api-list` (works): journey `api-runtime.activity-self-host`
+- `approvals.scheduled-run-approvals/api-answer` (works): blocked: a client can only learn of the run by polling: on Cloud and self-host, run now answers with the schedule (activeRun null, nextAt moved) and no run id, and GET /scheduled-runs straight after lists nothing; the run is started later by the scheduler with no signal the API gives
+- `apps.app-page/api-get` (works): blocked: map and product disagree: the map says an unknown app id answers AppNotFound, but Cloud and self-host answer 403 OrganizationForbidden (Your current membership or role does not allow this action in this organization) for an app id that is not in the token's own organization, the same answer as for an organization the person does not belong to; the web page shows the same refusal
+- `apps.app-ui/api-app-data` (works): journey `api-runtime.data-self-host`
+- `apps.browse-apps/api-list` (works): journey `api-apps.list-self-host`
+- `apps.create-app/api-create` (works): journey `api-apps.create-self-host`
+- `apps.delete-app/api-delete` (works): journey `api-apps.delete-self-host`
+- `apps.deploy/api-deploy` (works): journey `api-apps.deploy-self-host`
+- `apps.rename-app/api-rename` (works): journey `api-apps.rename-self-host`
+- `apps.source/api-commit` (works): journey `api-apps.commit-self-host`
+- `automation.schedules/api-run-now` (works): blocked: a client can only learn of the run by polling: on Cloud and self-host, run now answers with the schedule (activeRun null, nextAt moved) and no run id, and GET /scheduled-runs straight after lists nothing; the run is started later by the scheduler with no signal the API gives
+- `automation.webhooks/api-subscribe` (works): blocked: product gap: on self-host an app's own requests reach only public addresses, so the app cannot register a hook with, or call, a stand-in service; the only setting that lets them admits every private address. Needs app egress on self-host that honours the same exact allowed origins Executor's own egress does
+- `automation.workflows/api-start` (works): journey `api-runtime.workflows-self-host`
+- `publishing.publish/api-publish` (works): blocked: map and product disagree: the map says self-host's API previews and publishes a commit, but self-host has no registry of its own and reads published apps from the public one; its registry answers publishing: false (packages/sdk/src/implementation/registry.ts), and the dashboard disables Publish with Publishing is not available on this server
+- `publishing.signed-packages/no-package-registry` (refuses): none
+- `sign-in.cli-sign-in/api-context` (works): journey `api-runtime.context-self-host`
+- `skills.read-skills/api-read` (works): journey `api-runtime.skills-self-host`
+- `tools.browse-tools/api-list` (works): journey `api-runtime.tools-self-host`
+- `tools.find-and-call/api-call` (works): journey `api-runtime.call-self-host`
+
+## `desktop`: Desktop app
+
+- `desktop.accounts/add-self-hosted` (works): none
+- `desktop.accounts/invalid-address` (refuses): none
+- `desktop.accounts/server-ended-sign-in` (fails): none
+- `desktop.accounts/sign-in-cancelled` (refuses): none
+- `desktop.accounts/sign-in-times-out` (fails): none
+- `desktop.accounts/sign-in-to-cloud` (works): none
+- `desktop.accounts/sign-out-and-remove` (works): none
+- `desktop.accounts/unencrypted-server-warning` (refuses): none
+- `desktop.app-permissions/grant-and-deny` (works): none
+- `desktop.app-permissions/shortcuts-in-use` (works): none
+- `desktop.app-permissions/start-at-login` (works): none
+- `desktop.app-permissions/system-audio-needs-permission` (refuses): none
+- `desktop.app-permissions/system-permission-needed` (refuses): none
+- `desktop.diagnostics/export` (works): none
+- `desktop.diagnostics/export-fails` (fails): none
+- `desktop.diagnostics/show-folder` (works): none
+- `desktop.installed-apps/bad-link-refused` (refuses): none
+- `desktop.installed-apps/install-from-browser` (works): none
+- `desktop.installed-apps/install-in-desktop` (works): none
+- `desktop.installed-apps/link-needs-sign-in` (works): none
+- `desktop.installed-apps/uninstall` (works): none
+- `desktop.reset-data/cancel` (works): none
+- `desktop.reset-data/reset` (works): none
+- `desktop.reset-data/reset-fails` (fails): none
+- `desktop.run-locally/data-in-use` (fails): none
+- `desktop.run-locally/keeps-data-on-update` (works): none
+- `desktop.run-locally/keychain-denied` (fails): none
+- `desktop.run-locally/starts-local-server` (works): none
+- `desktop.updates/manual-install-only` (refuses): none
+- `desktop.updates/up-to-date` (works): none
+- `desktop.updates/update-fails` (fails): none
+- `desktop.updates/update-ready` (works): none
+- `local.background-server/desktop-changes-port` (works): none
+- `local.open-dashboard/desktop-opens-browser` (works): blocked: no desktop driver: Electron through Playwright's experimental _electron, with the main process on a journey-owned data directory
+- `local.rotate-api-key/desktop-rotates` (works): none
+- `local.rotate-api-key/server-that-will-not-stop` (fails): none
+
+## `cli`: CLI
+
+- `approvals.agent-approvals/answer-through-agent` (works): journey `agent-approvals.answer-cli`
+- `approvals.agent-approvals/approve-in-browser` (works): journey `cli-sign-in.browser-approve-cloud`
+- `approvals.agent-approvals/decline` (works): journey `agent-approvals.answer-cli`
+- `approvals.agent-approvals/remember-approval` (works): blocked: map and product disagree, the same question already recorded for the web surfaces and MCP: a call the CLI makes with approvals in the browser opens the same approval page, which offers Approve, Decline and Cancel and no Remember this approval (cli-sign-in.browser-approve-cloud reads the page's choices), because the page offers it only when the request carries _meta.persist and no Executor approval sets it (packages/ui/src/implementation/dashboard/browser-approval.tsx)
+- `approvals.agent-approvals/resume-unavailable` (refuses): journey `agent-approvals.resume-refused-cli`
+- `apps.browse-apps/cli-list` (works): journey `browse-apps.cli`
+- `apps.browse-apps/list` (works): journey `browse-apps.cli`
+- `apps.copy-app/copy` (works): journey `copy-app.cli`
+- `apps.copy-app/independent-history` (works): journey `copy-app.cli`
+- `apps.create-app/create-from-files` (works): journey `create-app.cli`
+- `apps.create-app/framework-version` (works): journey `create-app.cli`
+- `apps.create-app/invalid-source-refused` (refuses): journey `create-app.cli`
+- `apps.deploy/deploy-files-from-cli` (works): journey `deploy.cli-files`
+- `apps.deploy/deploy-latest` (works): journey `deploy.cli-latest`
+- `apps.deploy/failed-build-keeps-version` (fails): journey `deploy.cli-failed`
+- `apps.source/browse-files` (works): journey `source.cli-files`
+- `apps.source/clone-with-git` (works): blocked: product defect: on Local, executor apps credential (the helper the Clone dialog and executor apps git tell you to configure) answers NotSignedIn, because it only knows hosted sign-ins; cloning works only with the API key as the password
+- `apps.source/commit-without-deploy` (works): journey `source.commit`
+- `apps.source/history` (works): journey `source.cli-history`
+- `apps.source/push-does-not-deploy` (works): blocked: product defect: on Local, executor apps credential (the helper the Clone dialog and executor apps git tell you to configure) answers NotSignedIn, because it only knows hosted sign-ins; cloning works only with the API key as the password
+- `apps.source/stale-commit-refused` (refuses): journey `source.stale-commit`
+- `apps.source/write-source-to-directory` (works): journey `source.out`
+- `connections.stdio/host-unreachable` (fails): journey `stdio.host-unreachable`
+- `connections.stdio/local-by-default` (works): blocked: product defect: when the background Executor is slow to start, executor mcp prints Starting background Executor..., never answers the client's initialize and exits 0 with no message, 69-121 s in (gate admission, milder starved cell of 2 CPUs and 4 busy loops at time scale 4: cell 1 failed 8 of 10 and then 6 of 10 runs, cell 3 passed 10 of 10); the journey comes back when executor mcp answers with an error and a non-zero exit whenever the background start does not finish in time, as the feature map says it does
+- `connections.stdio/serve-host` (works): journey `stdio.serve-host`
+- `install.upgrade/downgrade-needs-confirmation` (refuses): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `install.upgrade/outdated-cli-notice` (works): journey `upgrade.outdated-notice`
+- `install.upgrade/rollback-standalone` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `install.upgrade/unknown-release-refused` (refuses): journey `upgrade.unknown-release`
+- `install.upgrade/upgrade-to-newest` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `install.upgrade/upgrade-to-version` (works): blocked: executor upgrade replaces a real installation with a release it downloads; journeys run the CLI from source, which is no installation. Needs a journey-owned standalone install (a built release under runtime/versions) and a stand-in npm registry that serves release tarballs
+- `local.background-server/invalid-setting-is-refused` (refuses): journey `background-server.invalid-setting`
+- `local.background-server/serve-in-foreground` (works): journey `background-server.foreground`
+- `local.background-server/setting-change-restarts` (works): journey `background-server.settings`
+- `local.background-server/start-prints-url` (works): journey `background-server.start`
+- `local.background-server/stop-and-restart` (works): journey `background-server.stop`
+- `local.open-dashboard/cli-opens-dashboard` (works): journey `open-dashboard.cli-opens`
+- `local.open-dashboard/pair-link-connects-browser` (works): journey `open-dashboard.service-pair`
+- `local.open-dashboard/pair-without-server-is-refused` (refuses): journey `open-dashboard.pair-without-server`
+- `local.rotate-api-key/rotate-then-restart` (works): journey `rotate-api-key.cli`
+- `publishing.install-published/install` (works): journey `cli-sign-in.install-cloud`
+- `publishing.install-published/list-published` (works): blocked: needs a Cloud of its own: executor apps catalog lists every publication on the Cloud instance, and the journeys share one Cloud per run, so the listing changes with whatever other journeys published
+- `publishing.install-published/unknown-package` (refuses): blocked: product defect: executor apps install for a package that is not published is refused with The public app listing or its selected commit does not exist. (RegistryError, HTTP 400), which does not name the package or commit asked for
+- `publishing.install-published/upstream-changes-do-not-follow` (works): journey `cli-sign-in.install-cloud`
+- `publishing.publish/fix-before-publishing` (refuses): journey `cli-sign-in.publish-refused-cloud`
+- `publishing.publish/name-in-another-scope` (refuses): journey `cli-sign-in.publish-refused-cloud`
+- `publishing.publish/publish-commit` (works): journey `cli-sign-in.publish-cloud`
+- `publishing.publish/unpublish` (works): journey `cli-sign-in.publish-cloud`
+- `publishing.signed-packages/claim-custom-domain` (works): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
+- `publishing.signed-packages/domain-mismatch` (refuses): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
+- `publishing.signed-packages/invalid-domain` (refuses): journey `cli-sign-in.signed-package-cloud`
+- `publishing.signed-packages/publisher-identity` (works): journey `cli-sign-in.signed-package-cloud`
+- `publishing.signed-packages/remove-custom-domain` (works): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
+- `sign-in.cli-sign-in/apps-command-no-sign-in-host` (refuses): journey `cli-sign-in.apps-no-sign-in-host`
+- `sign-in.cli-sign-in/apps-use-login` (works): journey `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`
+- `sign-in.cli-sign-in/apps-without-sign-in` (refuses): journey `cli-sign-in.no-sign-in-cloud`, `cli-sign-in.no-sign-in-self-host`
+- `sign-in.cli-sign-in/choose-apps-and-approvals` (works): journey `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`
+- `sign-in.cli-sign-in/code-approved-in-browser` (works): journey `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`
+- `sign-in.cli-sign-in/denied-code` (refuses): journey `cli-sign-in.denied-cloud`, `cli-sign-in.denied-self-host`
+- `sign-in.cli-sign-in/logout` (works): journey `cli-sign-in.logout-cloud`, `cli-sign-in.logout-self-host`
+- `sign-in.cli-sign-in/renewal-host-failed` (fails): none
+- `sign-in.cli-sign-in/renewal-refused` (refuses): none
+- `sign-in.cli-sign-in/stays-signed-in` (works): none
+- `sign-in.cli-sign-in/whoami` (works): journey `cli-sign-in.approved-cloud`, `cli-sign-in.approved-self-host`, `cli-sign-in.whoami`
+- `skills.read-skills/list-skills` (works): journey `read-skills.cli`
+- `skills.read-skills/read-skill` (works): journey `read-skills.cli`
+- `skills.read-skills/unknown-skill` (refuses): journey `read-skills.cli`
+- `tools.execute/chained-calls` (works): journey `execute.chained-cli`
+- `tools.execute/limits` (refuses): journey `execute.limits-cli`
+- `tools.execute/pauses-for-approval` (works): journey `execute.pause-cli`
+- `tools.execute/program-error` (fails): journey `execute.error-cli`
+- `tools.find-and-call/call` (works): journey `find-and-call.call-cli`
+- `tools.find-and-call/call-needs-approval` (works): journey `find-and-call.approval-cli`
+- `tools.find-and-call/describe` (works): journey `find-and-call.describe-cli`
+- `tools.find-and-call/describe-unknown-path` (refuses): journey `find-and-call.describe-cli`
+- `tools.find-and-call/search-by-words` (works): journey `find-and-call.search-cli`
+- `tools.find-and-call/search-pages` (works): journey `find-and-call.search-cli`
+
+## `mcp`: MCP, as an agent uses it
+
+- `accounts.connect-from-link/connect-from-link` (works): journey `connect-from-link.connect-mcp`
+- `approvals.agent-approvals/answer-through-agent` (works): journey `agent-approvals.answer-mcp`
+- `approvals.agent-approvals/approve-in-browser` (works): journey `agent-approvals.browser-approve-mcp`
+- `approvals.agent-approvals/client-confirms` (works): journey `agent-approvals.client-confirms`
+- `approvals.agent-approvals/decline` (works): journey `agent-approvals.answer-mcp`
+- `approvals.agent-approvals/remember-approval` (works): blocked: map and product disagree: the approval page offers Remember this approval only when the request carries _meta.persist, and no Executor approval sets it, so an agent's call to an app's tool can be approved only once (packages/ui/src/implementation/dashboard/browser-approval.tsx; the page shows Approve, Decline and Cancel only)
+- `approvals.agent-approvals/resume-unavailable` (refuses): journey `agent-approvals.resume-refused-mcp`
+- `skills.read-skills/list-skills` (works): journey `read-skills.mcp`
+- `skills.read-skills/read-skill` (works): journey `read-skills.mcp`
+- `skills.read-skills/unknown-skill` (refuses): journey `read-skills.mcp`
+- `tools.execute/chained-calls` (works): journey `execute.chained-mcp`
+- `tools.execute/limits` (refuses): journey `execute.limits-mcp`
+- `tools.execute/pauses-for-approval` (works): journey `execute.pause-mcp`
+- `tools.execute/program-error` (fails): journey `execute.error-mcp`
+- `tools.executor-app/connection-link` (works): journey `executor-app.connection-link-mcp`
+- `tools.executor-app/feedback-disabled` (refuses): journey `executor-app.feedback-off`
+- `tools.executor-app/manage-from-agent` (works): journey `executor-app.manage`
+- `tools.executor-app/send-feedback` (works): blocked: feedback is accepted only with product analytics on, which sends to the network; needs a stand-in analytics endpoint
+- `tools.find-and-call/call` (works): journey `find-and-call.call-mcp`
+- `tools.find-and-call/call-needs-approval` (works): journey `find-and-call.approval-mcp`
+- `tools.find-and-call/describe` (works): journey `find-and-call.describe-mcp`
+- `tools.find-and-call/describe-unknown-path` (refuses): journey `find-and-call.describe-mcp`
+- `tools.find-and-call/search-by-words` (works): journey `find-and-call.search-mcp`
+- `tools.find-and-call/search-pages` (works): journey `find-and-call.search-mcp`
+- `tools.find-and-call/unavailable-app` (fails): journey `find-and-call.unavailable-mcp`
+
+## `docs`: Docs site
+
+- `install.install-cli/chosen-version` (works): none
+- `install.install-cli/failed-download-stops` (fails): none
+- `install.install-cli/one-line-install` (works): none
+- `install.install-cli/unsupported-system-refused` (refuses): none
+
+## `marketing`: Marketing site
+
+- `install.agent-readable-site/llms-index` (works): none
+- `install.agent-readable-site/pricing-text` (works): none
+- `install.agent-readable-site/setup-prompt` (works): none
+- `publishing.app-directory/browse` (works): none
+- `publishing.app-directory/canonical-url` (works): none
+- `publishing.app-directory/catalog-templates` (works): blocked: needs hosted support for the catalog stand-in: the harness hands the lab's catalog feed (EXECUTOR_CATALOG_URL) only to a Local instance, so the journeys' Cloud API reads no catalog and its Explore lists no templates; listing, deduplicating, looking up and reading a template's README from a stand-in feed are proven by the explore catalog invariants instead
+- `publishing.app-directory/preview-card` (works): none
+- `publishing.app-directory/publisher-profile` (works): none
+- `publishing.app-directory/read-source` (works): none
+- `publishing.app-directory/unknown-publisher` (refuses): none
+- `publishing.app-directory/unpublished-app` (refuses): none

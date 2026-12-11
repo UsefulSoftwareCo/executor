@@ -1,3 +1,4 @@
+import { AlchemyContext } from "alchemy";
 import { Effect } from "effect";
 import { FetchHttpClient, HttpClient } from "effect/http";
 
@@ -14,7 +15,11 @@ let isolateColo: string | undefined;
 // oxlint-disable-next-line executor/no-module-level-mutable-state -- whether this isolate's one lookup has started
 let looking = false;
 
-export const coloOf = (background: (lookup: Effect.Effect<void>) => void): string => {
+export const coloOf = (
+  background: (lookup: Effect.Effect<void>) => void,
+  environment: { readonly COLO_LOOKUP?: unknown },
+): string => {
+  if (environment.COLO_LOOKUP === false) return "development";
   if (isolateColo !== undefined) return isolateColo;
   if (!looking) {
     looking = true;
@@ -28,3 +33,7 @@ export const coloOf = (background: (lookup: Effect.Effect<void>) => void): strin
   }
   return "pending";
 };
+
+export const coloBindings = Effect.gen(function* () {
+  return { COLO_LOOKUP: !(yield* AlchemyContext).dev };
+});

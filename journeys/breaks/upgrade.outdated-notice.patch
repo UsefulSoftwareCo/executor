@@ -1,0 +1,13 @@
+diff --git a/apps/local/server/src/implementation/update-notice.ts b/apps/local/server/src/implementation/update-notice.ts
+index 6426f78ee9..33294318ef 100644
+--- a/apps/local/server/src/implementation/update-notice.ts
++++ b/apps/local/server/src/implementation/update-notice.ts
+@@ -86,7 +86,7 @@ export const outdatedCli = (entry: string | undefined) =>
+     const current = yield* currentRelease;
+     if (Option.isNone(current) || (yield* checksDisabled)) return undefined;
+     const newer = newerRelease(current.value, yield* fetchReleases(Duration.seconds(2)));
+-    if (newer === undefined) return undefined;
++    if (newer !== undefined) return undefined;
+     return `This CLI (v${current.value}) is out of date; the latest is v${newer}. ${updateCommand(yield* installMethod(entry), newer)}`;
+   }).pipe(Effect.orElseSucceed(() => undefined));
+ 

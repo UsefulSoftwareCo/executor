@@ -1,5 +1,6 @@
 import { dashboardHttpClient, hydratedResult } from "@executor-js/ui/contracts/http";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { observeBrowserUsage } from "./product-analytics.ts";
 import { Effect, Schema } from "effect";
 import { HttpClient, HttpClientRequest } from "effect/http";
@@ -67,10 +68,12 @@ const request = <A>(
   );
 
 const apiKeyPageAtom = Atom.family((offset: number) =>
-  BrowserAtoms.atom((get) => {
-    get(sessionAtom);
-    return request("list", offset, ApiKeyPage);
-  }).pipe(
+  settles(
+    BrowserAtoms.atom((get) => {
+      get(sessionAtom);
+      return request("list", offset, ApiKeyPage);
+    }),
+  ).pipe(
     hydratedResult({ key: `hosted:api-keys:${offset}`, success: ApiKeyPage, error: ApiKeyFailed }),
   ),
 );
@@ -89,7 +92,7 @@ export const apiKeysAtom = Atom.family((offset: number) =>
         })),
       })),
     (refresh) => refresh(apiKeyPageAtom(offset)),
-  ).pipe(revalidated),
+  ).pipe(revalidated, settles),
 );
 export const createApiKeyAtom = BrowserAtoms.fn((input: typeof CreateApiKey.Type) =>
   request("create", input, CreatedApiKey),

@@ -25,10 +25,35 @@ import type {
   EventSubscriptionKey,
   EventsUnavailable,
   SubscribeEvent,
+  Tool,
+  VersionId,
 } from "@executor-js/sdk/core";
-import { Context, type Effect } from "effect";
+import type { ElicitationHandler, ElicitationResponse } from "apps/contracts";
+import { Context, Schema, type Effect } from "effect";
+import type { McpCallAudience } from "./mcp-apps.ts";
+
+export interface PerTool {
+  readonly perTool?: true | undefined;
+}
+
+export interface AppOnly {
+  readonly appOnly?: true | undefined;
+}
+
+export interface SkillsUnavailable {
+  readonly unavailable?: { readonly reason: string } | undefined;
+}
+import type { ElicitationRequestId } from "./interactions.ts";
 
 export type McpEventKey = Omit<EventSubscriptionKey, "principal">;
+
+export interface AppEventType {
+  readonly slug: string;
+  readonly name: string;
+  readonly description: string;
+  readonly filters: Readonly<Record<string, unknown>>;
+  readonly payload: Readonly<Record<string, unknown>>;
+}
 
 export type McpEventTarget =
   | { readonly app: AppId; readonly event: string | null }
@@ -41,11 +66,80 @@ export type McpEventError =
   | EventCallbackFailed
   | EventsUnavailable;
 
+export interface NativeTool {
+  readonly name: string;
+  readonly title?: string | undefined;
+  readonly description: string;
+  readonly inputSchema: Readonly<Record<string, unknown>>;
+  readonly outputSchema?: Readonly<Record<string, unknown>> | undefined;
+  readonly readOnly: boolean;
+  readonly ui: {
+    readonly resourceUri: string;
+    readonly visibility?: ReadonlyArray<"model" | "app"> | undefined;
+  };
+}
+
+export interface NativeApp {
+  readonly app: string;
+  readonly slug: string;
+  readonly version: string;
+  readonly tools: ReadonlyArray<NativeTool>;
+}
+
+export interface NativePage {
+  readonly uri: string;
+  readonly mimeType?: string | undefined;
+  readonly text?: string | undefined;
+  readonly blob?: string | undefined;
+  readonly _meta?: Readonly<Record<string, unknown>> | undefined;
+}
+
+export type NativeObject = Readonly<Record<string, unknown>>;
+
+export interface NativeListing {
+  readonly app: string;
+  readonly slug: string;
+  readonly items: ReadonlyArray<NativeObject>;
+}
+
+export type NativeAnswer =
+  | { readonly result: NativeObject }
+  | { readonly error: { readonly code: number; readonly message: string } };
+
+export interface NativeApps<E extends Error> {
+  readonly declared: Effect.Effect<ReadonlyArray<NativeApp>, E>;
+  readonly visible: Effect.Effect<ReadonlySet<string>, E>;
+  readonly readPage: (input: {
+    readonly slug: string;
+    readonly uri: string;
+  }) => Effect.Effect<ReadonlyArray<NativePage> | undefined, E>;
+  readonly served: Effect.Effect<ReadonlyArray<{ readonly app: string; readonly slug: string }>, E>;
+  readonly resources: Effect.Effect<ReadonlyArray<NativeListing>, E>;
+  readonly resourceTemplates: Effect.Effect<ReadonlyArray<NativeListing>, E>;
+  readonly prompts: Effect.Effect<ReadonlyArray<NativeListing>, E>;
+  readonly readResource: (input: {
+    readonly slug: string;
+    readonly uri: string;
+  }) => Effect.Effect<NativeAnswer | undefined, E>;
+  readonly getPrompt: (input: {
+    readonly slug: string;
+    readonly name: string;
+    readonly arguments?: Readonly<Record<string, string>> | undefined;
+  }) => Effect.Effect<NativeAnswer | undefined, E>;
+  readonly complete: (input: {
+    readonly slug: string;
+    readonly name: string;
+    readonly argument: { readonly name: string; readonly value: string };
+    readonly context?: { readonly arguments?: Readonly<Record<string, string>> } | undefined;
+  }) => Effect.Effect<NativeAnswer | undefined, E>;
+}
+
 export interface McpBackend<E extends Error> {
+  readonly nativeApps?: NativeApps<E> | undefined;
   readonly listSkills: (
     input: Parameters<Executor["skills"]["list"]>[0],
     options?: CatalogReadOptions,
-  ) => Effect.Effect<AppSkillCatalog, E>;
+  ) => Effect.Effect<AppSkillCatalog & SkillsUnavailable, E>;
   readonly bundleSkills: (
     input: Parameters<Executor["skills"]["bundle"]>[0],
     options?: CatalogReadOptions,
@@ -73,6 +167,12 @@ export interface McpBackend<E extends Error> {
   readonly searchTools: (
     input: Parameters<Executor["tools"]["search"]>[0],
   ) => Effect.Effect<ToolSearchPage, E>;
+  readonly eventDefinitions?: () => Effect.Effect<ReadonlyArray<AppEventType>, E>;
+  readonly describeTool?: (input: {
+    readonly app: AppId;
+    readonly version: VersionId;
+    readonly tool: string;
+  }) => Effect.Effect<Tool | undefined, E>;
   readonly callTool: (
     input: Parameters<Executor["tools"]["call"]>[0],
     options?: ToolInvocationOptions,
@@ -88,12 +188,67 @@ export interface McpBackend<E extends Error> {
     readonly app: AppId | null;
     readonly key: McpEventKey;
   }) => Effect.Effect<void, E>;
+  readonly acceptsUnlistedTools?: (app: AppId) => Effect.Effect<boolean>;
+  readonly hostPicksAccounts?: (app: AppId) => Effect.Effect<boolean>;
+  readonly resolvesCallAccounts?: (app: AppId) => Effect.Effect<boolean>;
+  readonly hintAppBySlug?: (
+    slug: string,
+  ) => Effect.Effect<Pick<App, "id" | "name" | "slug" | "activeVersion"> | undefined>;
+  readonly resumeLostQuestion?: (
+    caller: string,
+    requestId: typeof ElicitationRequestId.Type,
+  ) => Effect.Effect<LostQuestion | undefined, E>;
   readonly resumeInvocation: (
     request: typeof ToolPending.Type,
     response: Parameters<Executor["tools"]["resume"]>[0]["response"],
     options?: ToolInvocationOptions,
   ) => Effect.Effect<ToolResumeResult, E>;
 }
+
+export type McpCallOrigin = "call" | "calls" | "execute";
+
+export type McpApprovalMode = "ask" | "client" | "executor";
+
+export interface McpCall {
+  readonly caller: string;
+  readonly approval: McpApprovalMode;
+  readonly origin: McpCallOrigin;
+  readonly audience: McpCallAudience;
+  readonly path: string;
+  readonly stopping: () => boolean;
+  readonly insist: (requestId: string) => void;
+  readonly ask: (
+    requestId: typeof ElicitationRequestId.Type,
+    form: Parameters<ElicitationHandler>[0],
+    signal: AbortSignal,
+  ) => ReturnType<ElicitationHandler>;
+}
+
+export const CurrentMcpCall = Context.Reference<McpCall | undefined>("executor/mcp/CurrentCall", {
+  defaultValue: () => undefined,
+});
+
+export type LostQuestion =
+  | { readonly status: "expired" }
+  | { readonly status: "program-lost"; readonly origin: McpCallOrigin }
+  | {
+      readonly status: "call";
+      readonly path: string;
+      readonly form: Parameters<ElicitationHandler>[0];
+      readonly answer: (
+        response: ElicitationResponse,
+        options?: ToolInvocationOptions,
+      ) => Effect.Effect<ToolCallResult, Error>;
+    };
+
+export const ExpectedAppSlug = Context.Reference<string | undefined>(
+  "executor/mcp/ExpectedAppSlug",
+  { defaultValue: () => undefined },
+);
+
+export class SlugHintStale extends Schema.TaggedError<SlugHintStale>()("SlugHintStale", {
+  slug: Schema.String,
+}) {}
 
 export const CurrentMcpExecution = Context.Reference<string | undefined>(
   "executor/mcp/CurrentExecution",

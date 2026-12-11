@@ -1,0 +1,4 @@
+{
+  "fails": "both",
+  "why": "An app that takes several accounts of one service is given only the first one linked, so linking another adds none of its tools."
+}

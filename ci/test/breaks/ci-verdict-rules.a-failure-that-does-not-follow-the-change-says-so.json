@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A verdict that ignores the workspaces a failing test's workspace depends on calls a failure flaky when the change did touch what the test runs, and the author stops looking at a real break."
+}

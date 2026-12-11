@@ -1,0 +1,4 @@
+{
+  "fails": "chosen",
+  "why": "The approval mode chosen on the sign-in page is not saved, so the client's calls are approved automatically instead of in the browser."
+}

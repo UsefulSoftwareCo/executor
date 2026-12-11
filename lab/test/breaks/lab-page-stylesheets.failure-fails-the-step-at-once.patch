@@ -1,0 +1,20 @@
+diff --git a/lab/src/implementation/browser.ts b/lab/src/implementation/browser.ts
+index 57adb0eae1..6d3532567e 100644
+--- a/lab/src/implementation/browser.ts
++++ b/lab/src/implementation/browser.ts
+@@ -205,14 +205,7 @@ export const pageRequests = (reachable: ReadonlyArray<string>) =>
+       );
+     return {
+       route: (route: PageRoute) =>
+-        handle(route).catch((error: unknown) => {
+-          const request = route.request();
+-          Effect.runSync(
+-            Deferred.fail(
+-              unserved,
+-              `The harness could not pass on the page's request ${request.method()} ${request.url()}: ${failureText(error)}`,
+-            ),
+-          );
++        handle(route).catch(() => {
+           return route.abort("failed").catch(() => undefined);
+         }),
+       watched: <A>(step: string, effect: Effect.Effect<A, JourneyStepFailed>) =>

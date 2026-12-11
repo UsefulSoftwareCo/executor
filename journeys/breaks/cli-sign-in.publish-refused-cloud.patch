@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/registry.ts b/packages/sdk/src/implementation/registry.ts
+index 47f41ea..722d95d 100644
+--- a/packages/sdk/src/implementation/registry.ts
++++ b/packages/sdk/src/implementation/registry.ts
+@@ -69,7 +69,7 @@ const publicationSource = (files: SourceFiles) =>
+ const publicationFailure = (issue: PublicationIssue): RegistryError => {
+   switch (issue.reason) {
+     case "forbidden-scope":
+-      return new RegistryError({ reason: "forbidden" });
++      return new RegistryError({ reason: "conflict" });
+     case "name-taken":
+       return new RegistryError({ reason: "conflict" });
+     case "limit":

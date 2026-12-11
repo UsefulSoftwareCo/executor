@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the standard getRecord route, another registry cannot read this registry's package records."
+}

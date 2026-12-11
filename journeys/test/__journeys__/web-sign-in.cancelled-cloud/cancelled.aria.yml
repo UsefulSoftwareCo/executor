@@ -1,0 +1,21 @@
+- main:
+  - link "Executor home":
+    - /url: /
+  - heading "Sign in" [level=1]
+  - text: Email
+  - textbox "Email":
+    - /placeholder: Your email address
+  - button "Continue"
+  - button "Continue with Google"
+  - button "Continue with GitHub"
+  - alert: Sign-in was canceled. You can try again.
+  - paragraph:
+    - text: Don't have an account?
+    - link "Sign up":
+      - /url: /login?mode=signup&redirect=%2F
+  - button "Sign in with a passkey"
+  - paragraph:
+    - link "Privacy":
+      - /url: /privacy
+    - link "Terms":
+      - /url: /terms

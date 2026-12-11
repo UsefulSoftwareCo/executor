@@ -1,7 +1,9 @@
+import { readdirSync, readFileSync } from "node:fs";
 import type { AstroIntegration } from "astro";
+import { bundledLanguages } from "shiki";
 import { sentryVitePlugin } from "@sentry/vite-plugin";
 import { defineConfig } from "blume";
-import { appOrigin, siteOrigin } from "@executor-js/marketing/site-origin";
+import { parseSiteOrigin, siteOrigin } from "@executor-js/marketing/site-origin";
 import { assetsInlineLimit } from "@executor-js/marketing/script-assets";
 import { releaseCommandMarkdown } from "./release-commands.ts";
 import { release } from "../../scripts/releases/config.ts";
@@ -21,6 +23,12 @@ const analyticsPath = process.env.PUBLIC_POSTHOG_PATH ?? "";
 if (analyticsKey && !/^\/api\/[a-f0-9]{16}$/.test(analyticsPath))
   throw new Error("PostHog proxy path is missing from this build");
 const environment = process.env.PUBLIC_EXECUTOR_ENVIRONMENT ?? "";
+const cloudMcpOrigin = "https://mcp.executor.sh";
+const mcpOrigin = parseSiteOrigin(
+  process.env.EXECUTOR_MCP_ORIGIN,
+  "EXECUTOR_MCP_ORIGIN",
+  cloudMcpOrigin,
+);
 
 const analyticsSettings = `(function(){
   var queued = window.posthog && window.posthog._i && window.posthog._i[0];
@@ -58,7 +66,6 @@ const analyticsSettings = `(function(){
         product_version: "v2",
         surface: "docs",
         environment: ${JSON.stringify(environment)},
-        release: ${JSON.stringify(process.env.PUBLIC_EXECUTOR_RELEASE ?? "")},
         executor_test: ${String(environment.startsWith("test-"))},
       });
     },
@@ -85,8 +92,39 @@ const errors: AstroIntegration = {
     },
   },
 };
+const contentRoot = new URL("./content/", import.meta.url);
+const fencedLanguages = new Set([
+  "yaml",
+  ...readdirSync(contentRoot, { recursive: true, encoding: "utf8" })
+    .filter((file) => /\.mdx?$/u.test(file))
+    .flatMap((file) =>
+      [
+        ...readFileSync(new URL(file, contentRoot), "utf8").matchAll(
+          /^\s*(?:`{3,}|~{3,})([A-Za-z][\w+-]*)/gmu,
+        ),
+      ].map((match) => match[1] ?? ""),
+    ),
+]);
+const highlightedGrammars = (
+  await Promise.all(
+    Object.entries(bundledLanguages)
+      .filter(([name]) => fencedLanguages.has(name))
+      .toSorted(([a], [b]) => a.localeCompare(b))
+      .map(([, load]) => load()),
+  )
+).flatMap((grammar) => grammar.default);
+
+const highlighting: AstroIntegration = {
+  name: "executor-docs-highlighting",
+  hooks: {
+    "astro:config:setup": ({ updateConfig }) => {
+      updateConfig({ markdown: { shikiConfig: { langs: highlightedGrammars } } });
+    },
+  },
+};
+
 export default defineConfig({
-  integrations: [errors],
+  integrations: [errors, highlighting],
   title: "Executor docs",
   description: "Connect your accounts once, then use them from the dashboard or any MCP client.",
   content: { root: "content" },
@@ -100,7 +138,12 @@ export default defineConfig({
         },
       }),
   deployment: { output: "static", site: siteOrigin, base: "/docs" },
-  redirects: [{ from: "/concepts/apps-and-deployments", to: "/concepts/apps-and-versions" }],
+  redirects: [
+    {
+      from: "/concepts/apps-and-deployments",
+      to: "/concepts/apps-and-versions",
+    },
+  ],
   theme: {
     accent: { light: "#111111", dark: "#ededed" },
     mode: "system",
@@ -118,17 +161,49 @@ export default defineConfig({
       details: [
         "## When to use Executor",
         "",
-        "Executor holds the credentials for services you already use and turns them into tools.",
-        "Reach for it when an agent needs to call a real service without holding the credential:",
-        "connect an account once, then call the app through one MCP endpoint at `<origin>/mcp`.",
-        `The hosted origin is \`${appOrigin}\`. Executor also runs locally and self-hosted.`,
+        "Executor stores credentials for services you already use and turns them into tools.",
+        "Connect an account once, then call the app through one MCP endpoint.",
+        `For Executor Cloud, connect to \`${cloudMcpOrigin}/mcp\`.`,
+        ...(mcpOrigin === cloudMcpOrigin
+          ? []
+          : [`This build uses the MCP endpoint \`${mcpOrigin}/mcp\`.`]),
+        "For a local or self-hosted instance, use that instance's origin followed by `/mcp`.",
       ].join("\n"),
     },
   },
   navigation: {
     sidebar: [
-      { label: "Getting started", items: ["/", "/connect-an-account"] },
-      { label: "Agents and MCP", items: ["/mcp", "/mcp-clients", "/api-keys"] },
+      {
+        label: "Getting started",
+        items: ["/", "/quickstart", "/where-to-run", "/connect-an-account"],
+      },
+      {
+        label: "Agents and MCP",
+        items: [
+          "/mcp",
+          "/mcp/code-mode",
+          "/mcp/approval-modes",
+          "/mcp/scoped-connections",
+          "/mcp/events",
+          "/mcp-clients",
+          "/api-keys",
+        ],
+      },
+      {
+        label: "Apps",
+        items: [
+          "/apps",
+          "/apps/add",
+          "/apps/tools",
+          "/apps/versions",
+          "/apps/source-and-git",
+          "/apps/share-and-copy",
+          "/apps/publish",
+          "/apps/executor-app",
+        ],
+      },
+      { label: "Automation", items: ["/workflows", "/schedules", "/webhooks", "/approvals"] },
+      { label: "Skills", items: ["/skills"] },
       {
         label: "Concepts",
         items: [
@@ -136,12 +211,68 @@ export default defineConfig({
           "/concepts/apps-and-versions",
           "/concepts/tools-and-approvals",
           "/concepts/organizations-and-access",
+          "/concepts/publishing-on-atproto",
         ],
       },
-      { label: "Build", items: ["/author-an-app", "/desktop-apps"] },
       {
-        label: "Run Executor yourself",
-        items: ["/run/cli", "/run/self-host", "/run/tracing", "/run/usage-analytics"],
+        label: "Build an app",
+        items: [
+          "/build",
+          "/build/tools",
+          "/build/accounts",
+          "/build/import",
+          "/build/storage",
+          "/build/ui",
+          "/build/input-and-approvals",
+          "/build/skills",
+          "/build/upgrades",
+          "/desktop-apps",
+        ],
+      },
+      { label: "Desktop app", items: ["/desktop", "/desktop/troubleshooting"] },
+      { label: "Cloud", items: ["/cloud/sso"] },
+      {
+        label: "CLI and local",
+        items: [
+          "/run/cli",
+          "/run/cli/background-server",
+          "/run/cli/from-a-shell",
+          "/run/cli/upgrade",
+        ],
+      },
+      {
+        label: "Self-host",
+        items: [
+          "/run/self-host",
+          "/run/self-host/deploy",
+          "/run/self-host/sign-in-and-sso",
+          "/run/self-host/oauth-clients",
+          "/run/self-host/storage-and-updates",
+          "/run/tracing",
+          "/run/usage-analytics",
+        ],
+      },
+      {
+        label: "Organizations, accounts and Cloud",
+        items: [
+          "/organizations/members",
+          "/organizations/groups",
+          "/organizations/settings",
+          "/cloud/billing",
+          "/account",
+          "/activity",
+          "/security/credentials",
+        ],
+      },
+      {
+        label: "Reference",
+        items: [
+          "/reference/cli",
+          "/reference/self-host-env",
+          "/reference/mcp",
+          "/reference/skills",
+          "/changelog",
+        ],
       },
     ],
   },

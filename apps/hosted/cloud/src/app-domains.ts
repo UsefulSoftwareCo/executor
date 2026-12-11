@@ -29,6 +29,9 @@ import {
   cloudTelemetry,
   telemetryBindings,
 } from "./infrastructure/telemetry.ts";
+import { identityBindings } from "./infrastructure/release.ts";
+import { workerIdentity } from "./implementation/worker-identity.ts";
+import { workerCode } from "./infrastructure/deploy-bundles.ts";
 
 const observeDomainFailure = (phase: string, cause: Cause.Cause<unknown>) =>
   Effect.logError("App domain operation failed", {
@@ -56,9 +59,11 @@ const stepTimeout = "60 seconds";
 const inventoryTimeout = "5 minutes";
 
 const makeAppDomainCoordinator = Effect.gen(function* () {
+  const identity = yield* workerIdentity;
   const base = yield* cloudAppUiBase.pipe(Effect.orDie);
   if (base === undefined || new URL(base).protocol !== "https:") {
     return Effect.succeed({
+      build: () => Effect.succeed(identity),
       wake: () => Effect.void,
       heartbeat: () => Effect.void,
       alarm: () => Effect.void,
@@ -201,8 +206,6 @@ const makeAppDomainCoordinator = Effect.gen(function* () {
           Effect.timeout(stepTimeout),
         );
         yield* state.storage.delete("reconcileError");
-        const legacy = Array.from((yield* state.storage.list({ prefix: "team:" })).keys());
-        if (legacy.length > 0) yield* state.storage.delete(legacy);
         return records.some((record) => record.status === "pending") ? 15_000 : 300_000;
       }),
     ).pipe(
@@ -212,6 +215,7 @@ const makeAppDomainCoordinator = Effect.gen(function* () {
       ),
     );
     return {
+      build: () => Effect.succeed(identity),
       wake: () => arm(1_000),
       heartbeat: () => arm(300_000),
       drain: () =>
@@ -251,11 +255,14 @@ export default AppDomainController.make(
   Effect.gen(function* () {
     if (globalThis.__ALCHEMY_RUNTIME__) return { main: import.meta.url };
     return {
-      main: import.meta.url,
+      ...(yield* workerCode("AppDomainController", import.meta.url)),
       ...(yield* cloudObservability),
       workersDev: false,
       compatibility: { date: "2026-09-08", flags: ["nodejs_compat", "no_brotli_content_encoding"] },
-      env: yield* telemetryBindings,
+      env: {
+        ...(yield* telemetryBindings("AppDomainController")),
+        ...(yield* identityBindings("AppDomainController")),
+      },
     };
   }),
   Effect.succeed({}).pipe(

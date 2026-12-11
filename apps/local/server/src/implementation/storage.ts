@@ -2,6 +2,7 @@ import { makeExecutorStorage } from "@executor-js/sdk/core";
 import { createDataStepJournal } from "@executor-js/app-management/data-steps";
 import { startupPhase } from "./startup-diagnostics.ts";
 import { localDatabase } from "./local-database.ts";
+import { migrateToolCallLog } from "./tool-call-log.ts";
 import { Context, Effect, FileSystem, Layer, Path } from "effect";
 import { SqlClient } from "effect/sql";
 import * as Migrator from "effect/sql/Migrator";
@@ -20,6 +21,10 @@ const appAccountLinks = Effect.gen(function* () {
   yield* sql`create unique index local_app_account_links_user
     on local_app_account_links (app, subject, requirement, account) where subject is not null`;
   yield* sql`create index local_app_account_links_account on local_app_account_links (account)`;
+  const [legacy] = yield* sql<{ readonly profiles: boolean }>`select
+    to_regclass('executor_installations') is not null
+      and to_regclass('executor_profile_app_copies') is not null as profiles`;
+  if (legacy?.profiles !== true) return;
   yield* sql`insert into local_app_account_links (app, requirement, subject, account, created_at)
     select selected.app, selected.requirement, 'local', selected.account, min(selected.created_at)
       from (
@@ -58,6 +63,7 @@ const migrateLocalProduct = Effect.gen(function* () {
     loader: Migrator.fromRecord({
       "1_data_steps": createDataStepJournal("private_local"),
       "2_app_account_links": appAccountLinks,
+      "3_tool_calls": migrateToolCallLog,
     }),
   });
 });

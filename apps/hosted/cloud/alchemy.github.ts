@@ -12,10 +12,6 @@ import {
 } from "./src/infrastructure/executor-sh-setting.ts";
 import { missingV1WorkosKey } from "./src/infrastructure/v1-api-key-settings.ts";
 import {
-  v1McpForwardSecretName,
-  v1SessionHandoffSecretName,
-} from "./src/infrastructure/secrets.ts";
-import {
   firstPartyGitHubSettings,
   firstPartyGoogleSettings,
   firstPartySlackSettings,
@@ -91,9 +87,6 @@ export default Alchemy.Stack(
     const publicBranch = yield* Config.NonEmptyString("PUBLIC_EXPORT_BRANCH").pipe(
       Config.withDefault("v2"),
     );
-    const runnerMode = yield* Config.Literals(["blacksmith", "desktop"], "CI_RUNNER_MODE").pipe(
-      Config.withDefault("blacksmith" as const),
-    );
     const repository = yield* GitHub.Repository("Repository", {
       owner,
       name,
@@ -114,6 +107,12 @@ export default Alchemy.Stack(
     const target = { owner, repository: name };
 
     const production = "production";
+
+    yield* GitHub.Environment("ProductionEnvironment", {
+      ...target,
+      name: production,
+      deploymentBranchPolicy: { customBranchPolicies: ["main"] },
+    }).pipe(retain());
 
     const deployToken = yield* Cloudflare.ApiToken.AccountApiToken("DeployToken", {
       name: `executor-next-ci-${name}`,
@@ -153,12 +152,6 @@ export default Alchemy.Stack(
       ...target,
       name: "CLOUDFLARE_ACCOUNT_ID",
       value: accountId,
-    }).pipe(retain());
-
-    yield* GitHub.Variable("CiRunnerMode", {
-      ...target,
-      name: "CI_RUNNER_MODE",
-      value: runnerMode,
     }).pipe(retain());
 
     yield* Config.Redacted("PUBLIC_EXPORT_TOKEN").pipe(
@@ -267,24 +260,6 @@ export default Alchemy.Stack(
         environment: production,
       }).pipe(retain()),
     );
-
-    const v1Forward = yield* nonEmptySecret(v1McpForwardSecretName);
-    if (Option.isSome(v1Forward))
-      yield* GitHub.Secret(`production-${v1McpForwardSecretName}`, {
-        ...target,
-        name: v1McpForwardSecretName,
-        value: v1Forward.value,
-        environment: production,
-      }).pipe(retain());
-
-    const v1Handoff = yield* nonEmptySecret(v1SessionHandoffSecretName);
-    if (Option.isSome(v1Handoff))
-      yield* GitHub.Secret(`production-${v1SessionHandoffSecretName}`, {
-        ...target,
-        name: v1SessionHandoffSecretName,
-        value: v1Handoff.value,
-        environment: production,
-      }).pipe(retain());
 
     const publicRuleset = yield* GitHub.Ruleset("PublicExport", {
       owner,

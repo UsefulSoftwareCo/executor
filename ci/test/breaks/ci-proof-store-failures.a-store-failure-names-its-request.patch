@@ -1,0 +1,12 @@
+diff --git a/ci/src/implementation/proof-store-failure.ts b/ci/src/implementation/proof-store-failure.ts
+--- a/ci/src/implementation/proof-store-failure.ts
++++ b/ci/src/implementation/proof-store-failure.ts
+@@ -38,7 +38,7 @@
+       message: "a proof store request failed",
+       requestId: input.requestId,
+       operation: operationOf(input.method, segments),
+-      ...(bundle === undefined ? {} : { bundle: bundle.slice(0, 8) }),
++      ...(bundle === undefined ? {} : { bundle }),
+       ...(file === undefined || file === "" ? {} : { file }),
+       cause: input.cause,
+     },

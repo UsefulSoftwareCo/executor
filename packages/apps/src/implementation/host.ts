@@ -11,6 +11,7 @@ import {
   HostedWorkflow,
   WorkflowReplay,
 } from "../contracts/workflows.ts";
+import { ResolveAccountHint } from "./account-router.ts";
 import { makeWorkflowContext, workflowSafe } from "./workflow-context.ts";
 /** Framework-owned dispatch. Each inspect/call binds accounts and evaluates afresh. */
 import { Cause, Clock, Effect, Match, Option, Redacted, Schema } from "effect";
@@ -46,6 +47,7 @@ import {
   HostedTool,
   HostedToolSummary,
   ResolvedAccounts,
+  scopedSlots,
   type ResolvedAccountSlots,
   HostError,
   TrustedToolApproval,
@@ -81,6 +83,7 @@ import type { AppEvent, EmittedEvent } from "../contracts/events.ts";
 import { authorSql, hasMigrations, migrate, noDatabase, type StepReplay } from "./sql.ts";
 import { isApp, toEffectApp } from "./app.ts";
 import { authorCache, unavailableCache } from "./cache.ts";
+import { AccountGenerations } from "./mcp-session.ts";
 import type { HostCache } from "../contracts/cache.ts";
 import {
   accountSecrets,
@@ -288,6 +291,47 @@ function comparable(provider: DeclaredProvider): JsonValue {
 
 type BoundSlots = BoundAccounts<AccountSlots>;
 
+const declaredComparisons = new WeakMap<DeclaredProvider, string>();
+const declaredComparison = (provider: DeclaredProvider) => {
+  const known = declaredComparisons.get(provider);
+  if (known !== undefined) return known;
+  const computed = canonical(comparable(provider));
+  declaredComparisons.set(provider, computed);
+  return computed;
+};
+
+const declaredRequirements = new WeakMap<object, Map<boolean, DeclaredRequirements>>();
+const memoizedRequirements = (
+  app: object,
+  slots: ScopedSlots,
+  sql: boolean,
+  events: Readonly<Record<string, AppEvent>> | undefined,
+  icons: AppIcons | undefined,
+) => {
+  const known = declaredRequirements.get(app)?.get(sql);
+  if (known !== undefined) return Effect.succeed(known);
+  return requirements(slots, sql, events, icons).pipe(
+    Effect.tap((declared) =>
+      Effect.sync(() => {
+        const bySql = declaredRequirements.get(app) ?? new Map<boolean, DeclaredRequirements>();
+        bySql.set(sql, declared);
+        declaredRequirements.set(app, bySql);
+      }),
+    ),
+  );
+};
+
+const decodedFiles = new WeakMap<readonly unknown[], readonly SkillFile[]>();
+const skillFiles = (files: HostContext["files"]) => {
+  if (files === undefined) return Effect.succeed([]);
+  const known = decodedFiles.get(files);
+  if (known !== undefined) return Effect.succeed(known);
+  return Schema.decodeUnknownEffect(Schema.Array(SkillFile))(files).pipe(
+    Effect.tap((decoded) => Effect.sync(() => decodedFiles.set(files, decoded))),
+    Effect.mapError(() => new HostDeclarationInvalid()),
+  );
+};
+
 /** Bind one scope's supplied accounts to its declared slots. Every slot must be supplied. */
 function bindScope(
   slots: AccountSlots,
@@ -314,8 +358,7 @@ function bindScope(
         if (ids.has(account.id)) return yield* Effect.fail(new HostAccountsInvalid());
         ids.add(account.id);
         if (
-          canonical(comparable(account.provider)) !==
-            canonical(comparable(requirement.definition)) ||
+          canonical(comparable(account.provider)) !== declaredComparison(requirement.definition) ||
           !Object.hasOwn(provider.auth, account.method)
         )
           return yield* Effect.fail(new HostAccountsInvalid());
@@ -417,6 +460,18 @@ const fetchLifetime = (signal: AbortSignal, background: HostCache["background"])
     (lifetime) => Effect.sync(lifetime.close),
   );
 
+const accountGenerations = (
+  accounts: Redacted.Redacted<ResolvedAccounts>,
+): ReadonlyMap<string, number> => {
+  const decoded = Schema.decodeUnknownOption(ResolvedAccounts)(Redacted.value(accounts));
+  if (Option.isNone(decoded)) return new Map();
+  return new Map(
+    scopedSlots(decoded.value)
+      .flatMap(([, value]) => (Array.isArray(value) ? value : [value]))
+      .map((account) => [account.id, account.generation] as const),
+  );
+};
+
 function dispatch(
   app: unknown,
   request: HostRequest,
@@ -434,7 +489,13 @@ function dispatch(
       const native = toEffectApp(app);
       const secrets = accountSecrets(context.accounts);
       const ownsSql = hasMigrations(context.files ?? []);
-      const declared = yield* requirements(native.accounts, ownsSql, native.events, native.icons);
+      const declared = yield* memoizedRequirements(
+        app,
+        native.accounts,
+        ownsSql,
+        native.events,
+        native.icons,
+      );
       if (request.operation === "requirements")
         return yield* safe(
           () => Schema.decodeUnknownEffect(JsonValue)(declared),
@@ -447,9 +508,7 @@ function dispatch(
           return yield* new HostOperationFailed(
             failureDetail(new Error("This host gave the app no SQL storage."), secrets),
           );
-        const sources = yield* Schema.decodeUnknownEffect(Schema.Array(SkillFile))(
-          context.files ?? [],
-        ).pipe(Effect.mapError(() => new HostDeclarationInvalid()));
+        const sources = yield* skillFiles(context.files);
         const applied = yield* migrate(storage, sources).pipe(
           Effect.mapError((error) => new HostOperationFailed(failureDetail(error, secrets))),
           Effect.withSpan("app.sql.migrate"),
@@ -588,9 +647,7 @@ function dispatch(
         get: workflowControls.get,
         list: workflowControls.list,
       };
-      const files = yield* Schema.decodeUnknownEffect(Schema.Array(SkillFile))(
-        context.files ?? [],
-      ).pipe(Effect.mapError(() => new HostDeclarationInvalid()));
+      const files = yield* skillFiles(context.files);
       let cacheCommands = 0;
       const hostCache = context.cache ?? unavailableCache;
       const fetching = yield* fetchLifetime(signal, hostCache.background);
@@ -808,6 +865,19 @@ function dispatch(
         );
       }
       const toolName = request.operation === "call" ? request.tool : request.name;
+      const requested =
+        request.operation === "call"
+          ? request.kind
+          : request.operation === "query"
+            ? "query"
+            : "mutation";
+      const resolveAccountHint =
+        typeof request.input === "object" &&
+        request.input !== null &&
+        !Array.isArray(request.input) &&
+        typeof (request.input as Record<string, unknown>).accountId === "string"
+          ? ((request.input as Record<string, unknown>).accountId as string)
+          : undefined;
       const location = locate(definition.tools, toolName);
       const tool =
         location === undefined
@@ -815,18 +885,13 @@ function dispatch(
           : location.kind === "operation"
             ? location.operation
             : yield* evaluationSafe(location.source.resolve(location.name), secrets).pipe(
+                Effect.provideService(ResolveAccountHint, resolveAccountHint),
                 Effect.withSpan("app.tool.resolve"),
               );
       if (tool === undefined)
         return yield* request.operation === "call"
           ? new HostToolNotFound()
           : new HostOperationNotFound();
-      const requested =
-        request.operation === "call"
-          ? request.kind
-          : request.operation === "query"
-            ? "query"
-            : "mutation";
       if (requested !== undefined && tool.kind !== requested)
         return yield* new HostKindMismatch({ tool: toolName, requested, actual: tool.kind });
       const kind = tool.kind === "query" ? "query" : "mutate";
@@ -968,7 +1033,7 @@ function dispatch(
         });
       return yield* withinDeadline(execute());
     }),
-  );
+  ).pipe(Effect.provideService(AccountGenerations, accountGenerations(context.accounts)));
 }
 
 /**
@@ -1082,10 +1147,15 @@ const errorStatus = Match.type<HostError>().pipe(
   }),
 );
 
-/** Construct a lazy native handler; requirements never evaluate the app factory. */
-export const createAppHandler =
-  (app: unknown): AppHandler =>
-  (request, context) =>
+export interface AppHandlerResult {
+  readonly status: number;
+  readonly body: Record<string, unknown>;
+}
+
+/** Construct a lazy native result handler without double-encoding JSON at the isolated boundary. */
+export const createAppResultHandler =
+  (app: unknown) =>
+  (request: Request, context: HostContext): Effect.Effect<AppHandlerResult> =>
     Effect.gen(function* () {
       if (request.method !== "POST") return yield* Effect.fail(new HostRequestInvalid());
       // oxlint-disable-next-line executor/authored-code-through-adapter -- the host's Request
@@ -1131,18 +1201,22 @@ export const createAppHandler =
           "executor.outcome": "failed",
           "error.type": "McpToolError",
         });
-      return Response.json({
-        ok: true,
-        value,
-        ...(toolError ? { toolError: true } : {}),
-        ...(emitted.length === 0 ? {} : { events: emitted }),
-      });
+      return {
+        status: 200,
+        body: {
+          ok: true,
+          value,
+          ...(toolError ? { toolError: true } : {}),
+          ...(emitted.length === 0 ? {} : { events: emitted }),
+        },
+      };
     }).pipe(
       Effect.catch((error) =>
         Schema.encodeEffect(HostError)(error).pipe(
-          Effect.map((encoded) =>
-            Response.json({ ok: false, error: encoded }, { status: errorStatus(error) }),
-          ),
+          Effect.map((encoded) => ({
+            status: errorStatus(error),
+            body: { ok: false, error: encoded },
+          })),
           Effect.orDie,
         ),
       ),
@@ -1159,8 +1233,17 @@ export const createAppHandler =
                   ),
                 ),
               ),
-              Effect.map((error) => Response.json({ ok: false, error }, { status: 500 })),
+              Effect.map((error) => ({ status: 500, body: { ok: false, error } })),
               Effect.orDie,
             ),
       ),
     );
+
+/** Construct a lazy native handler; requirements never evaluate the app factory. */
+export const createAppHandler = (app: unknown): AppHandler => {
+  const handle = createAppResultHandler(app);
+  return (request, context) =>
+    handle(request, context).pipe(
+      Effect.map(({ status, body }) => Response.json(body, { status })),
+    );
+};

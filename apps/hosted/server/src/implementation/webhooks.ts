@@ -1,4 +1,4 @@
-import { OrganizationForbidden } from "../contracts/organization.ts";
+import { OrganizationForbidden, organizationOwner } from "../contracts/organization.ts";
 import { SessionAuthentication, BearerAuthentication, CurrentUserId } from "../contracts/auth.ts";
 import { HttpServerResponse } from "effect/http";
 import { Effect } from "effect";
@@ -7,6 +7,7 @@ import { permitsAction, permitsApp } from "@executor-js/authorization";
 import {
   AccountWebhooksActive,
   WebhookNotFound,
+  eventRelayCallback,
   webhookCallback,
   type Executor,
   type AccountId,
@@ -29,6 +30,7 @@ import {
   selectedApp,
   usableApp,
 } from "./access.ts";
+import { currentResourceAuthority, ownedAccountIds, requireAppAccess } from "./resource-policy.ts";
 
 export const hostedWebhookCallback = Effect.flatMap(
   Effect.flatten(HostedExecutor),
@@ -36,21 +38,93 @@ export const hostedWebhookCallback = Effect.flatMap(
 ).pipe(
   Effect.catchTag("StorageError", () => Effect.succeed(HttpServerResponse.empty({ status: 503 }))),
 );
+
+export const hostedEventRelayCallback = Effect.flatMap(
+  Effect.flatten(HostedExecutor),
+  eventRelayCallback,
+).pipe(
+  Effect.catchTag("StorageError", () => Effect.succeed(HttpServerResponse.empty({ status: 503 }))),
+);
 const checkSubscriptionAccounts = (owner: OwnerId, subscription: WebhookSubscription) =>
   subscription.actor === null
     ? Effect.void
     : checkAccounts(owner, { source: subscription.sourceAccount });
-const listed = (owner: OwnerId, app: AppId, subscription: WebhookSubscription) =>
+interface AccountChecks {
+  readonly manages: boolean;
+  readonly sameOwner: boolean;
+  readonly owned: ReadonlySet<AccountId>;
+}
+const accountChecks = (
+  owner: OwnerId,
+  app: AppId,
+  input: { readonly manage: boolean; readonly accounts: readonly AccountId[] },
+) =>
   Effect.gen(function* () {
-    yield* actorManagerOwner(app, subscription.actor);
-    yield* checkSubscriptionAccounts(owner, subscription);
-  }).pipe(
-    Effect.as(true),
-    Effect.catchTags({
-      OrganizationForbidden: () => Effect.succeed(false),
-      AccountNotFound: () => Effect.succeed(false),
-    }),
-  );
+    if (input.accounts.length === 0 && !input.manage)
+      return {
+        manages: true,
+        sameOwner: true,
+        owned: new Set<AccountId>(),
+      } satisfies AccountChecks;
+    const actor = yield* currentResourceAuthority;
+    const manages = !input.manage
+      ? true
+      : yield* requireAppAccess(app, "manage").pipe(
+          Effect.as(true),
+          Effect.catchTag("OrganizationForbidden", () => Effect.succeed(false)),
+        );
+    const owned = yield* ownedAccountIds([...new Set(input.accounts)], actor);
+    return {
+      manages,
+      sameOwner: owner === organizationOwner(actor.organization),
+      owned,
+    } satisfies AccountChecks;
+  });
+const accountVisible = (checks: AccountChecks, account: AccountId) =>
+  checks.sameOwner && checks.owned.has(account);
+const actorVisible = (
+  checks: AccountChecks,
+  caller: string | undefined,
+  actor: string | null,
+  account: AccountId,
+) =>
+  ((actor !== null && actor === caller) || checks.manages) &&
+  (actor === null || accountVisible(checks, account));
+const listedSubscriptions = (
+  owner: OwnerId,
+  app: AppId,
+  subscriptions: readonly WebhookSubscription[],
+) =>
+  Effect.gen(function* () {
+    const caller = yield* CurrentUserId;
+    const checks = yield* accountChecks(owner, app, {
+      manage: subscriptions.some(
+        (subscription) => subscription.actor === null || subscription.actor !== caller,
+      ),
+      accounts: subscriptions.flatMap((subscription) =>
+        subscription.actor === null ? [] : [subscription.sourceAccount],
+      ),
+    });
+    return subscriptions.filter((subscription) =>
+      actorVisible(checks, caller, subscription.actor, subscription.sourceAccount),
+    );
+  });
+const visibleSources = <S extends WebhookSource>(
+  owner: OwnerId,
+  app: AppId,
+  sources: readonly S[],
+) =>
+  Effect.gen(function* () {
+    const caller = yield* CurrentUserId;
+    const checks = yield* accountChecks(owner, app, {
+      manage: sources.some((source) => source.actor === null || source.actor !== caller),
+      accounts: sources.flatMap((source) => (source.actor === null ? [] : [source.account])),
+    });
+    return sources.filter(
+      (source) =>
+        source.status !== "removing" && actorVisible(checks, caller, source.actor, source.account),
+    );
+  });
 const failedToRead = <E extends { readonly _tag: string }>(
   error: E,
 ): error is Exclude<E, StorageError> => error._tag !== "StorageError";
@@ -61,7 +135,7 @@ const listedIn = (executor: Executor, owner: OwnerId, app: AppId) =>
     yield* appReaderOwner(app);
     yield* executor.apps.get({ owner, app });
     const subscriptions = yield* executor.webhooks.list({ app });
-    return yield* Effect.filter(subscriptions, (subscription) => listed(owner, app, subscription));
+    return yield* listedSubscriptions(owner, app, subscriptions);
   }).pipe(Effect.catchIf(failedToRead, () => Effect.succeed([])));
 export const visibleAccountRefusal = (executor: Executor, refusal: AccountWebhooksActive) =>
   Effect.gen(function* () {
@@ -70,10 +144,13 @@ export const visibleAccountRefusal = (executor: Executor, refusal: AccountWebhoo
     const holders = refusal.dependents.visible;
     const apps = [...new Set(holders.map((holder) => holder.app))];
     const shown = new Set(
-      (yield* Effect.forEach(apps, (app) =>
-        Effect.map(listedIn(executor, owner, app), (subscriptions) =>
-          subscriptions.map((subscription) => `${app}/${subscription.id}`),
-        ),
+      (yield* Effect.forEach(
+        apps,
+        (app) =>
+          Effect.map(listedIn(executor, owner, app), (subscriptions) =>
+            subscriptions.map((subscription) => `${app}/${subscription.id}`),
+          ),
+        { concurrency: 4 },
       )).flat(),
     );
     const visible = holders.filter((holder) => shown.has(`${holder.app}/${holder.subscription}`));
@@ -154,9 +231,7 @@ export const hostedWebhookHandlers = HttpApiBuilder.group(HostedApi, "webhooks",
           const executor = yield* Effect.flatten(HostedExecutor);
           yield* executor.apps.get({ owner, app: params.app });
           const subscriptions = yield* executor.webhooks.list(params);
-          return yield* Effect.filter(subscriptions, (subscription) =>
-            listed(owner, params.app, subscription),
-          );
+          return yield* listedSubscriptions(owner, params.app, subscriptions);
         }),
       )
       .handle("create", ({ params, payload }) =>
@@ -190,15 +265,7 @@ export const hostedWebhookHandlers = HttpApiBuilder.group(HostedApi, "webhooks",
           const executor = yield* Effect.flatten(HostedExecutor);
           yield* executor.apps.get({ owner, app: params.app });
           const sources = yield* executor.webhooks.sources(params);
-          return yield* Effect.filter(sources, (source) =>
-            visibleSource(owner, params.app, source).pipe(
-              Effect.as(source.status !== "removing"),
-              Effect.catchTags({
-                OrganizationForbidden: () => Effect.succeed(false),
-                AccountNotFound: () => Effect.succeed(false),
-              }),
-            ),
-          );
+          return yield* visibleSources(owner, params.app, sources);
         }),
       )
       .handle("configureSource", ({ params, payload }) =>

@@ -1,0 +1,25 @@
+- main:
+  - text: executor
+  - heading "Connect to Executor" [level=1]
+  - paragraph:
+    - strong: Executor CLI
+    - text: on another device wants to connect to Executor.
+  - term: Code
+  - definition: <user-code>
+  - term: Organization
+  - definition: Lab
+  - term: Access
+  - definition:
+    - combobox "Access": All apps
+  - definition: Every app you can use, including later ones, and deploying apps.
+  - term: Approvals
+  - definition:
+    - combobox "Approvals": Automatic
+  - definition: Executor does not ask. Your agent's own permission prompts decide.
+  - term: Tools
+  - definition:
+    - combobox "Tools": Legacy
+  - definition: Hides app tools behind generic search, call, and execute tools.
+  - paragraph: Only continue if your device shows this code.
+  - button "Deny"
+  - button "Connect"

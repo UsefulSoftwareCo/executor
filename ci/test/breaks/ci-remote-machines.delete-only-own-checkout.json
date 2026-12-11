@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A delete from one checkout removes a machine another checkout started and is still using."
+}

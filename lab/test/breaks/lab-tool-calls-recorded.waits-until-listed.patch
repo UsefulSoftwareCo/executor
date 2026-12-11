@@ -1,0 +1,13 @@
+diff --git a/lab/src/implementation/tool-calls-recorded.ts b/lab/src/implementation/tool-calls-recorded.ts
+index 3ab5cb3b30..2d46ac7719 100644
+--- a/lab/src/implementation/tool-calls-recorded.ts
++++ b/lab/src/implementation/tool-calls-recorded.ts
+@@ -25,7 +25,7 @@ export const untilListed = <E, R>(
+   const listed = read.pipe(Effect.map(tally));
+   return Effect.repeat(listed, {
+     schedule: Schedule.spaced("100 millis"),
+-    until: (seen) => seen === expected,
++    until: (seen) => seen !== "no calls",
+   }).pipe(
+     Effect.timeoutOrElse({
+       duration: `${scaled(journeyDefaults.stepWithinSeconds)} seconds`,

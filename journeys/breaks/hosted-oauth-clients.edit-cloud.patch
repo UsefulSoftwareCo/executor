@@ -1,0 +1,15 @@
+diff --git a/apps/hosted/server/src/implementation/oauth-clients.ts b/apps/hosted/server/src/implementation/oauth-clients.ts
+index 86a5b1a94a..f7328c8a94 100644
+--- a/apps/hosted/server/src/implementation/oauth-clients.ts
++++ b/apps/hosted/server/src/implementation/oauth-clients.ts
+@@ -190,9 +190,7 @@ export const updateOAuthClient = (
+             for (const group of audience.groups)
+               yield* sql`insert into hosted_oauth_client_groups (organization_id, client_id, group_id) values (${actor.organization}, ${client}, ${group})`;
+         }
+-        const updated = credentialsChanged
+-          ? yield* executor.oauthClients.update({ ...details, owner, client })
+-          : current;
++        const updated = current;
+         if (audienceChanged || credentialsChanged)
+           yield* sql`update hosted_oauth_client_access set revision = gen_random_uuid()::text
+         where client_id = ${client} and organization_id = ${actor.organization}`;

@@ -1,0 +1,8 @@
+[
+  "skills",
+  "search",
+  "describe",
+  "call",
+  "execute",
+  "resume"
+]

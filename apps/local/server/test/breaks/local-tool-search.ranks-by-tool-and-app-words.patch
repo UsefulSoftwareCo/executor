@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/tool-search-store.ts b/packages/sdk/src/implementation/tool-search-store.ts
+--- a/packages/sdk/src/implementation/tool-search-store.ts
++++ b/packages/sdk/src/implementation/tool-search-store.ts
+@@ -319,7 +319,7 @@
+                   and string_to_array(s.terms, ' ') && string_to_array(${terms}::text, ' ')),
+               labelled as materialized (
+                 select t.ordinal from t
+-                where string_to_array(t.labels, ' ') && string_to_array(${terms}::text, ' ')),
++                where false and string_to_array(t.labels, ' ') && string_to_array(${terms}::text, ' ')),
+               hits as materialized (
+                 select scope.ordinal, scope.id, scope.name, scope.signature, scope.length, w.term,
+                   count(*)::float8 as tf

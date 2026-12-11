@@ -4,7 +4,6 @@ import { fumadb } from "fumadb-effect";
 import { column, idColumn, schema, table } from "fumadb-effect/schema";
 import { sqlAdapter } from "fumadb-effect/sql";
 import { invitingRoles } from "@executor-js/hosted-server";
-import { SetupSkip } from "@executor-js/hosted-server/setup";
 import {
   CompanyProfile,
   OnboardingReady,
@@ -95,8 +94,8 @@ export const makeOnboardingStore = Effect.gen(function* () {
       insert into member (id, "organizationId", "userId", role, "createdAt")
         select ${memberId}, created.id, ${userId}, 'owner', now() from created returning "organizationId"
     ), setup as (
-      insert into cloud_organization_setup (user_id, organization_id, domain, applied)
-        select ${userId}, owner."organizationId", null, true from owner returning organization_id
+      insert into cloud_organization_setup (user_id, organization_id)
+        select ${userId}, owner."organizationId" from owner returning organization_id
     ) select created.id, created.name, created.slug, created.logo
       from created join setup on setup.organization_id = created.id
     `.pipe(Effect.flatMap(Schema.decodeUnknownEffect(OnboardingReady.fields.organizations)));
@@ -145,37 +144,7 @@ export const makeOnboardingStore = Effect.gen(function* () {
         rows[0] ? Effect.succeed(rows[0].allowed) : Effect.fail(new OnboardingUnavailable()),
       ),
     );
-  const assignSkip = (userId: string, organizationId: string, variant: SetupSkip) =>
-    sql`insert into cloud_setup_skip_assignment (user_id, organization_id, variant)
-      values (${userId}, ${organizationId}, ${variant})
-      on conflict (user_id) do nothing`.pipe(Effect.asVoid);
-  const SkipAssignment = Schema.Array(
-    Schema.Struct({ variant: SetupSkip, completed: Schema.Boolean }),
-  );
-  const skipAssignment = (userId: string, organizationId: string) =>
-    sql`select variant, completed_at is not null as completed from cloud_setup_skip_assignment
-      where user_id = ${userId} and organization_id = ${organizationId}`.pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(SkipAssignment)),
-      Effect.map((rows) => rows[0]),
-    );
-  const claimSkipExposure = (userId: string, organizationId: string) =>
-    sql`update cloud_setup_skip_assignment set exposed_at = now()
-      where user_id = ${userId} and organization_id = ${organizationId} and exposed_at is null
-      returning variant`.pipe(
-      Effect.flatMap(
-        Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ variant: SetupSkip }))),
-      ),
-      Effect.map((rows) => rows[0]?.variant),
-    );
-  const completeSetup = (userId: string, organizationId: string) =>
-    sql`update cloud_setup_skip_assignment set completed_at = now()
-      where user_id = ${userId} and organization_id = ${organizationId}
-        and completed_at is null`.pipe(Effect.asVoid);
   return {
-    assignSkip,
-    skipAssignment,
-    claimSkipExposure,
-    completeSetup,
     canReadIcon,
     user,
     lockUser,

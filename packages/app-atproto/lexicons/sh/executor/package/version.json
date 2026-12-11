@@ -1,0 +1,123 @@
+{
+  "lexicon": 1,
+  "id": "sh.executor.package.version",
+  "description": "One immutable release. The record key is <label>:<version>; a key is written once and never replaced.",
+  "defs": {
+    "main": {
+      "type": "record",
+      "key": "any",
+      "record": {
+        "type": "object",
+        "required": [
+          "package",
+          "publisher",
+          "version",
+          "manifest",
+          "bundle",
+          "integrity",
+          "createdAt",
+          "sig"
+        ],
+        "properties": {
+          "package": {
+            "type": "ref",
+            "ref": "com.atproto.repo.strongRef",
+            "description": "The package record this version belongs to, pinned by CID."
+          },
+          "publisher": { "type": "string", "format": "did" },
+          "version": {
+            "type": "string",
+            "maxLength": 100,
+            "description": "Semantic version without build metadata."
+          },
+          "manifest": { "type": "ref", "ref": "#manifest" },
+          "bundle": {
+            "type": "blob",
+            "accept": ["application/vnd.executor.bundle+cbor"],
+            "maxSize": 16777216,
+            "description": "Deterministic DAG-CBOR bundle {format: 'executor.bundle/1', files: [{path, bytes}]} sorted by UTF-8 path; its raw CIDv1 (sha2-256) is content-addressed."
+          },
+          "icon": {
+            "type": "blob",
+            "accept": [
+              "image/png",
+              "image/svg+xml",
+              "image/webp",
+              "image/jpeg",
+              "image/gif",
+              "image/x-icon"
+            ],
+            "maxSize": 1048576,
+            "description": "Optional static package icon rendered at publish time."
+          },
+          "readme": {
+            "type": "blob",
+            "accept": ["text/markdown"],
+            "maxSize": 524288,
+            "description": "Optional UTF-8 Markdown README extracted from the bundle at publish time."
+          },
+          "preview": {
+            "type": "blob",
+            "accept": ["application/vnd.executor.preview+cbor"],
+            "maxSize": 8388608,
+            "description": "Optional offline preview built from a recorded build at publish time: deterministic DAG-CBOR {format: 'executor.preview/1', files: [{path, bytes}]} sorted by UTF-8 path, served sandboxed under its CID."
+          },
+          "screenshots": {
+            "type": "array",
+            "maxLength": 5,
+            "items": { "type": "ref", "ref": "#screenshot" },
+            "description": "Optional visual screenshots extracted from the package at publish time."
+          },
+          "integrity": {
+            "type": "string",
+            "description": "sha256-<base64> of the bundle bytes, the same digest as the bundle CID."
+          },
+          "source": { "type": "ref", "ref": "#source" },
+          "createdAt": { "type": "string", "format": "datetime" },
+          "sig": { "type": "bytes" }
+        }
+      }
+    },
+    "manifest": {
+      "type": "object",
+      "required": ["name", "version"],
+      "properties": {
+        "name": { "type": "string", "maxLength": 190 },
+        "version": { "type": "string", "maxLength": 100 },
+        "description": { "type": "string", "maxLength": 2000 },
+        "license": { "type": "string", "maxLength": 200 },
+        "dependencies": {
+          "type": "unknown",
+          "description": "package.json dependencies: package name to version range."
+        },
+        "executor": { "type": "unknown", "description": "package.json executor block: { title }." }
+      }
+    },
+    "source": {
+      "type": "object",
+      "required": ["commit"],
+      "properties": { "commit": { "type": "string", "minLength": 40, "maxLength": 40 } }
+    },
+    "aspectRatio": {
+      "type": "object",
+      "required": ["width", "height"],
+      "properties": {
+        "width": { "type": "integer", "minimum": 1 },
+        "height": { "type": "integer", "minimum": 1 }
+      }
+    },
+    "screenshot": {
+      "type": "object",
+      "required": ["image"],
+      "properties": {
+        "image": {
+          "type": "blob",
+          "accept": ["image/png", "image/webp", "image/jpeg"],
+          "maxSize": 2097152
+        },
+        "alt": { "type": "string", "maxLength": 500 },
+        "aspectRatio": { "type": "ref", "ref": "#aspectRatio" }
+      }
+    }
+  }
+}

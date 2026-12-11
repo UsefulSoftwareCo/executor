@@ -1,0 +1,55 @@
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/call execute
+  {
+    "code": "let value = 1; for (let call = 0; call < 5; call += 1) value = (await tools.notebook.double({ value })).value; return value;"
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": false,
+      "error": {
+        "kind": "ToolCallLimitExceeded",
+        "message": "Execution exceeded its tool-call limit of 3."
+      },
+      "toolCalls": [
+        {
+          "name": "notebook.double",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        },
+        {
+          "name": "notebook.double",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        },
+        {
+          "name": "notebook.double",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+
+→ tools/call execute
+  {
+    "code": "await new Promise(() => {}); return 'never';"
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": false,
+      "error": {
+        "kind": "TimeoutExceeded",
+        "message": "Execution timed out after 8000ms; earlier tool calls may have completed."
+      },
+      "toolCalls": []
+    },
+    "unavailableApps": []
+  }
+

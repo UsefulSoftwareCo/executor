@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A generated-files check that never reports a stale listing lets the coverage the gate and reviewers read fall behind the journeys it describes."
+}

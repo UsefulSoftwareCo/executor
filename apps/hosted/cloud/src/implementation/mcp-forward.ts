@@ -1,6 +1,7 @@
 import { Cause, Effect, Option, Schema, Stream } from "effect";
 import { HttpBody, HttpServerRequest, HttpServerResponse } from "effect/http";
 import type { HttpServerError } from "effect/http/HttpServerError";
+import { parseMcpBody } from "./mcp-request-method.ts";
 import { providerFailureCode } from "./provider-failure.ts";
 
 export const refuseTooDeep = <E, R>(
@@ -117,42 +118,70 @@ const Initialize = Schema.Struct({
   id: Schema.Union([Schema.String, Schema.Number]),
 });
 
+export interface McpRequestBody {
+  readonly text: string | undefined;
+  readonly message: Option.Option<unknown>;
+}
+
+export const readMcpRequestBody = Effect.gen(function* () {
+  const request = yield* HttpServerRequest.HttpServerRequest;
+  if (request.method !== "POST")
+    return { text: undefined, message: Option.none() } satisfies McpRequestBody;
+  const text = yield* HttpServerRequest.toWeb(request).pipe(
+    Effect.flatMap((web) => Effect.tryPromise(() => web.text())),
+    Effect.option,
+    Effect.map(Option.getOrUndefined),
+  );
+  return {
+    text,
+    message: parseMcpBody(text),
+  } satisfies McpRequestBody;
+});
+
+const inactiveObject =
+  "Connection closed: this Durable Object instance is no longer active. Reconnect or retry the request.";
+
 export const forwardMcpRequest = (
   request: HttpServerRequest.HttpServerRequest,
+  body: McpRequestBody,
   forward: (
     request: HttpServerRequest.HttpServerRequest,
   ) => Effect.Effect<HttpServerResponse.HttpServerResponse, HttpServerError>,
 ) =>
   Effect.gen(function* () {
-    if (
-      request.method !== "POST" ||
-      request.headers["mcp-session-id"] !== undefined ||
-      !/^\/(?:org\/[^/]+\/)?mcp$/.test(new URL(request.url, "https://mcp.internal").pathname)
-    )
-      return yield* forward(request);
+    const text = body.text;
+    if (request.method !== "POST" || text === undefined) return yield* forward(request);
     const web = yield* HttpServerRequest.toWeb(request);
     const attempt = Effect.suspend(() =>
-      forward(HttpServerRequest.fromWeb(new Request(web.clone(), { headers: request.headers }))),
-    );
-    return yield* attempt.pipe(
-      Effect.catchCause((cause) =>
-        Effect.gen(function* () {
-          const error = Cause.squash(cause);
-          if (
-            Cause.hasInterrupts(cause) ||
-            !(error instanceof Error) ||
-            error.message !==
-              "Connection closed: this Durable Object instance is no longer active. Reconnect or retry the request."
-          )
-            return yield* Effect.failCause(cause);
-          const initialize = yield* Effect.tryPromise(() => web.clone().json()).pipe(
-            Effect.map(Schema.is(Initialize)),
-            Effect.catch(() => Effect.succeed(false)),
-          );
-          if (!initialize) return yield* Effect.failCause(cause);
-          yield* Effect.logWarning("MCP initialization reconnecting after inactive Durable Object");
-          return yield* attempt;
-        }),
+      forward(
+        HttpServerRequest.fromWeb(
+          new Request(web.url, {
+            method: "POST",
+            headers: request.headers,
+            body: text,
+            signal: web.signal,
+          }),
+        ),
       ),
+    );
+    if (
+      request.headers["mcp-session-id"] !== undefined ||
+      !/^\/(?:org\/[^/]+\/)?mcp$/.test(new URL(request.url, "https://mcp.internal").pathname) ||
+      !Option.exists(body.message, Schema.is(Initialize))
+    )
+      return yield* attempt;
+    return yield* attempt.pipe(
+      Effect.catchCause((cause) => {
+        const error = Cause.squash(cause);
+        if (
+          Cause.hasInterrupts(cause) ||
+          !(error instanceof Error) ||
+          error.message !== inactiveObject
+        )
+          return Effect.failCause(cause);
+        return Effect.logWarning(
+          "MCP initialization reconnecting after inactive Durable Object",
+        ).pipe(Effect.andThen(attempt));
+      }),
     );
   });

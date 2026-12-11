@@ -23,6 +23,8 @@ import {
   verifyCodeAtom,
 } from "../../contracts/auth.ts";
 import { rememberSignInOrigin } from "../../contracts/sign-in-origin.ts";
+import { useSettled } from "@executor-js/ui/hooks/settle";
+import { signInOriginOf } from "@executor-js/hosted-server/sign-in-origin";
 
 export function CloudLoginPage(
   props: LoginProps & {
@@ -93,10 +95,14 @@ function CompleteSignIn({
 
 function CloudSignInForm(props: LoginProps & { readonly mode?: "signin" | "signup" }) {
   const signingUp = props.mode === "signup";
-  useEffect(() => rememberSignInOrigin(props.redirect), [props.redirect]);
-  const begin = useAtomSet(beginEmailSignInAtom, { mode: "promiseExit" });
-  const verify = useAtomSet(verifyCodeAtom, { mode: "promiseExit" });
-  const passkey = useAtomSet(passkeySignInAtom, { mode: "promiseExit" });
+  useEffect(() => {
+    rememberSignInOrigin(props.redirect);
+    if (signInOriginOf(props.redirect) !== "web")
+      reportBrowserUsage({ area: "auth", action: "agent_sign_in", outcome: "viewed" });
+  }, [props.redirect]);
+  const begin = useSettled(useAtomSet(beginEmailSignInAtom, { mode: "promiseExit" }));
+  const verify = useSettled(useAtomSet(verifyCodeAtom, { mode: "promiseExit" }));
+  const passkey = useSettled(useAtomSet(passkeySignInAtom, { mode: "promiseExit" }));
   const beginning = useAtomValue(beginEmailSignInAtom),
     verifying = useAtomValue(verifyCodeAtom),
     signing = useAtomValue(passkeySignInAtom);

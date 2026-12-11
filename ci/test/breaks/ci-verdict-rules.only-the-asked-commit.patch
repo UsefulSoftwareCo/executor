@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/verdict.ts b/ci/src/contracts/verdict.ts
+index 75031b387b..f440d6f81e 100644
+--- a/ci/src/contracts/verdict.ts
++++ b/ci/src/contracts/verdict.ts
+@@ -542,7 +542,7 @@ export const belongsToAsked = (
+   head: string,
+   runId: string | undefined,
+ ): boolean =>
+-  head === facts.asked && (facts.gate?.runId === undefined || runId === facts.gate.runId);
++  head.length > 0 || runId !== undefined;
+ 
+ export const usableStored = (facts: VerdictFacts) => {
+   const stored = facts.report;

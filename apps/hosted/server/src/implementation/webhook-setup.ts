@@ -18,12 +18,18 @@ const authorized = (
   input: { organization: OrganizationReference; app: AppId; subscription: WebhookId },
 ) =>
   Effect.gen(function* () {
-    const organization = yield* auth.organization(input.organization);
+    const resolved = yield* auth.organization(input.organization);
     const principal = yield* CurrentPrincipal;
-    const membership = yield* auth.membership(principal, organization);
-    const access = { organization, role: membership.role, owner: organizationOwner(organization) };
+    const membership = yield* auth.membership(principal, resolved.id);
+    const access = {
+      organization: resolved.id,
+      role: membership.role,
+      owner: organizationOwner(resolved.id),
+      memberId: membership.memberId,
+      slug: resolved.slug,
+    };
     const executor = yield* Effect.flatten(HostedExecutor);
-    yield* executor.apps.get({ owner: organizationOwner(organization), app: input.app });
+    yield* executor.apps.get({ owner: organizationOwner(resolved.id), app: input.app });
     yield* Effect.gen(function* () {
       const subscription = yield* executor.webhooks.get(input);
       yield* actorManagerOwner(input.app, subscription.actor);

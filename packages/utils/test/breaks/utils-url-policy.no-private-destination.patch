@@ -1,0 +1,13 @@
+diff --git a/packages/utils/src/url-policy.ts b/packages/utils/src/url-policy.ts
+index e6fa069720..4ee46fdf77 100644
+--- a/packages/utils/src/url-policy.ts
++++ b/packages/utils/src/url-policy.ts
+@@ -103,7 +103,7 @@ export const isPrivateHostname = (hostname: string): boolean => {
+   const host = hostname.toLowerCase().replace(/\.$/, "");
+   if (host === "") return true;
+   const literal = addressLiteral(host);
+-  if (ipaddr.isValid(literal)) return !isPublicAddress(literal);
++  if (ipaddr.isValid(literal)) return !isPublicAddress(literal) && !literal.startsWith("169.254.");
+   if (host.startsWith("[")) return true;
+   if (isLoopbackHostname(host)) return true;
+   if (!host.includes(".")) return true;

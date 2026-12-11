@@ -27,6 +27,7 @@ import {
   resolveSchema,
   ToolInputForm,
 } from "./tool-input-form.tsx";
+import { useSettled } from "../hooks/settle.ts";
 
 const isJson = Schema.is(Json);
 const decodeJson = Schema.decodeUnknownExit(Schema.fromJsonString(Json));
@@ -189,7 +190,7 @@ export function ToolRunner<E>({
   readonly Failure: ComponentType<FailureProps<NoInfer<E>>>;
   readonly accounts?: readonly string[] | undefined;
 }) {
-  const run = useAtomSet(call, { mode: "promiseExit" });
+  const run = useSettled(useAtomSet(call, { mode: "promiseExit" }));
   const schema = useAtomValue(detail);
   const [draft, setDraft] = useState<Draft>();
   const [pending, setPending] = useState(false);

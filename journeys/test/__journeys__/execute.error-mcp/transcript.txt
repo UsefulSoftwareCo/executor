@@ -1,0 +1,61 @@
+→ initialize
+← {"name":"Executor","version":"0.1.0"}
+
+→ tools/call execute
+  {
+    "code": "await tools.tally.add({}); throw new Error('The tally ran out of paper.');"
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": false,
+      "error": {
+        "kind": "ExecutionFailure",
+        "message": "Uncaught: The tally ran out of paper."
+      },
+      "toolCalls": [
+        {
+          "name": "tally.add",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+
+→ tools/call call
+  {
+    "calls": [
+      {
+        "path": "tools.tally.count",
+        "input": {}
+      }
+    ]
+  }
+← ok
+  {
+    "status": "completed",
+    "execution": {
+      "ok": true,
+      "value": [
+        {
+          "path": "tools.tally.count",
+          "ok": true,
+          "value": {
+            "total": 1
+          }
+        }
+      ],
+      "toolCalls": [
+        {
+          "name": "tools.tally.count",
+          "outcome": "success",
+          "durationMs": "<duration>"
+        }
+      ]
+    },
+    "unavailableApps": []
+  }
+

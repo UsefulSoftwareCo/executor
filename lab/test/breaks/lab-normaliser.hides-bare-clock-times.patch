@@ -1,0 +1,13 @@
+diff --git a/lab/src/implementation/normalise.ts b/lab/src/implementation/normalise.ts
+index d0a6728a59..bfd67faeb5 100644
+--- a/lab/src/implementation/normalise.ts
++++ b/lab/src/implementation/normalise.ts
+@@ -13,7 +13,7 @@ const token = new RegExp(
+ const month = "(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)";
+ const clock = String.raw`\d{1,2}:\d{2}(?::\d{2})?\s?(?:AM|PM)`;
+ const shownTime = new RegExp(
+-  String.raw`\b${month} \d{1,2}(?:, \d{4})?(?:,? ${clock})?|\b\d{1,2}/\d{1,2}/\d{4}(?:, ${clock})?|(?<![\d:])\b${clock}\b`,
++  String.raw`\b${month} \d{1,2}(?:, \d{4})?(?:,? ${clock})?|\b\d{1,2}/\d{1,2}/\d{4}(?:, ${clock})?`,
+   "g",
+ );
+ const shownCode = /^(\s*- code: )"?([0-9a-f]{7,12})"?$/gm;

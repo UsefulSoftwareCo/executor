@@ -24,18 +24,18 @@ import {
 } from "@executor-js/hosted-server";
 import {
   ConnectionId,
+  ToolMode,
   legacyMcpPath,
   legacyMcpResource,
   legacyMcpResourceMetadataUrl,
-  legacyMcpTarget,
-  requestedMcpAddress,
   namedApprovalMode,
+  namedToolMode,
+  requestedMcpAddress,
+  withConnectionToolMode,
   type LegacyMcpPath,
-  type ResourceOrigins,
 } from "@executor-js/mcp-auth";
 import { ConnectionPolicy, connectionGrantPolicy } from "@executor-js/mcp-auth/connections";
 import { ApprovalMode } from "@executor-js/mcp-auth/grants";
-import { APIError } from "better-auth/api";
 import { Clock, Effect, Option, Schema } from "effect";
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { SqlClient } from "effect/sql";
@@ -98,7 +98,7 @@ const toolkitExists = (v1Organization: string | null, toolkit: string) =>
     return rows.length > 0;
   });
 
-const resolvePath = (path: LegacyMcpPath) =>
+export const resolvePath = (path: LegacyMcpPath) =>
   Effect.gen(function* () {
     const organization =
       path.selector === undefined ? Option.none() : yield* legacyOrganization(path.selector);
@@ -191,14 +191,18 @@ export const legacyMcp = <E, R>(
     if (path === undefined) return mcpNotFound;
     if (address === undefined)
       return HttpServerResponse.jsonUnsafe(
-        { error: "Unsupported elicitation_mode or connection." },
+        { error: "Unsupported elicitation_mode, connection or tool_mode." },
         { status: 400 },
       );
     const resolved = yield* lookup(withSql, resolvePath(path));
     if (Option.isNone(resolved)) return mcpNotFound;
     const organization = resolved.value.organization;
     const named = namedApprovalMode(url);
-    const query = named === undefined ? "" : `?elicitation_mode=${named}`;
+    const toolMode = namedToolMode(url);
+    const search = new URLSearchParams();
+    if (named !== undefined) search.set("elicitation_mode", named);
+    if (toolMode !== undefined) search.set("tool_mode", toolMode);
+    const query = search.size === 0 ? "" : `?${search.toString()}`;
     const target = Option.match(organization, {
       onNone: () => `/mcp${query}`,
       onSome: (found) => `/org/${encodeURIComponent(found.v2)}/mcp${query}`,
@@ -240,6 +244,7 @@ const ConnectionRow = Schema.Struct({
   userId: Schema.String,
   resource: Schema.NullOr(Schema.String),
   policy: Schema.String,
+  toolMode: Schema.NullOr(ToolMode),
   revoked: Schema.Boolean,
 });
 
@@ -263,7 +268,7 @@ export const legacyToolkitAccess = (headers: Headers, access: McpAccess) =>
     if (Option.isNone(copy)) return yield* refuse;
     const sql = yield* SqlClient.SqlClient;
     const rows = yield* sql`
-      select "userId", resource, policy, revoked from "mcpConnection" where id = ${copy.value}`;
+      select "userId", resource, policy, "toolMode", revoked from "mcpConnection" where id = ${copy.value}`;
     const row = (yield* Schema.decodeUnknownEffect(Schema.Array(ConnectionRow))(rows))[0];
     if (
       row === undefined ||
@@ -282,64 +287,35 @@ export const legacyToolkitAccess = (headers: Headers, access: McpAccess) =>
       );
     }
     const mode = target.kind === "mcp" ? target.mode : "model";
+    const requestedToolMode = target.kind === "mcp" ? target.toolMode : undefined;
+    const resolvedTarget = withConnectionToolMode(
+      {
+        kind: "mcp",
+        mode,
+        connection: copy.value,
+        ...(requestedToolMode === undefined ? {} : { toolMode: requestedToolMode }),
+      },
+      row.toolMode,
+    );
     return McpAccess.make({
       ...access,
       grant: {
-        id: patGrantId({ ...pat.value, connection: copy.value }),
+        id: patGrantId({
+          ...pat.value,
+          connection: copy.value,
+          ...(resolvedTarget.kind === "mcp" && resolvedTarget.toolMode !== undefined
+            ? { toolMode: resolvedTarget.toolMode }
+            : {}),
+        }),
         policy: connectionGrantPolicy(
           yield* Schema.decodeUnknownEffect(Schema.fromJsonString(ConnectionPolicy))(row.policy),
         ),
-        target: { kind: "mcp", mode, connection: copy.value },
+        target: resolvedTarget,
       },
     });
   }).pipe(
     Effect.catchTags({
       SqlError: () => Effect.fail(new AuthenticationUnavailable()),
       SchemaError: () => Effect.fail(new AuthenticationUnavailable()),
-    }),
-  );
-
-export const resolveLegacyResource = (
-  origins: ResourceOrigins,
-  input: {
-    readonly userId: string;
-    readonly resource: string;
-    readonly organization: string | undefined;
-  },
-) =>
-  Effect.gen(function* () {
-    const legacy = legacyMcpTarget(origins, input.resource);
-    if (legacy === undefined) return yield* Effect.fail(new APIError("BAD_REQUEST"));
-    const resolved = yield* resolvePath(legacy.path);
-    if (Option.isNone(resolved))
-      return yield* Effect.fail(
-        new APIError("NOT_FOUND", {
-          message: "This Executor v1 URL names nothing that moved to Executor.",
-        }),
-      );
-    const selected = resolved.value.organization;
-    const organization = Option.isSome(selected) ? selected.value.v2 : input.organization;
-    if (organization === undefined)
-      return yield* Effect.fail(
-        new APIError("BAD_REQUEST", { message: "Choose an organization." }),
-      );
-    if (legacy.path.toolkit === undefined) return { organization };
-    const copy = yield* legacyToolkitCopy({
-      v1Organization: Option.getOrNull(Option.map(selected, (found) => found.v1)),
-      v2Organization: organization,
-      toolkit: legacy.path.toolkit,
-      user: input.userId,
-    });
-    if (Option.isNone(copy))
-      return yield* Effect.fail(
-        new APIError("FORBIDDEN", {
-          message: "You have no copy of this toolkit in that organization.",
-        }),
-      );
-    return { organization, connection: copy.value };
-  }).pipe(
-    Effect.catchTags({
-      SqlError: () => Effect.fail(new APIError("SERVICE_UNAVAILABLE")),
-      SchemaError: () => Effect.fail(new APIError("SERVICE_UNAVAILABLE")),
     }),
   );

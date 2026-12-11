@@ -1,0 +1,4 @@
+{
+  "fails": "denied",
+  "why": "Denying a request no longer says it was denied."
+}

@@ -1,0 +1,13 @@
+diff --git a/ci/src/contracts/verdict.ts b/ci/src/contracts/verdict.ts
+index d682f71cd9..d89bf5d10c 100644
+--- a/ci/src/contracts/verdict.ts
++++ b/ci/src/contracts/verdict.ts
+@@ -175,7 +175,7 @@ export const runEvents = ["pull_request", "push"] as const;
+ export type RunEvent = (typeof runEvents)[number];
+ 
+ export const ofAskedRun = (facts: VerdictFacts): VerdictFacts => {
+-  const runs = facts.runs.filter((run) => run.event === facts.wanted);
++  const runs = facts.runs;
+   const ids = new Set(runs.map((run) => run.id));
+   const gate = facts.checks
+     .filter((check) => check.runId !== undefined && ids.has(check.runId))

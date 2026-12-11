@@ -1,4 +1,5 @@
 import { signInCallback } from "@executor-js/hosted-web/contracts/navigation";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { BrowserAtoms } from "@executor-js/hosted-web/contracts/telemetry";
 import { AuthFailed, authRequest, sessionAtom } from "@executor-js/hosted-web/contracts/auth";
 import { createAuthClient } from "better-auth/client";
@@ -11,12 +12,14 @@ import { invalidate } from "@executor-js/ui/contracts/mutations";
 const authClient = createAuthClient({ ...dashboardAuthClientOptions });
 
 const liveConfiguration = browserOnly(
-  BrowserAtoms.atom(
-    authRequest((options) => authClient.$fetch<unknown>("/self-host/config", options)).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(SignInSettings)),
-      Effect.catchTag("SchemaError", () =>
-        Effect.fail(
-          new AuthFailed({ message: "Unable to load sign-in settings. Reload to try again." }),
+  settles(
+    BrowserAtoms.atom(
+      authRequest((options) => authClient.$fetch<unknown>("/self-host/config", options)).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(SignInSettings)),
+        Effect.catchTag("SchemaError", () =>
+          Effect.fail(
+            new AuthFailed({ message: "Unable to load sign-in settings. Reload to try again." }),
+          ),
         ),
       ),
     ),
@@ -99,14 +102,16 @@ export const selfHostSignInAtom = BrowserAtoms.fn((input: SelfHostSignIn, get) =
 const LinkedAccounts = Schema.Array(Schema.Struct({ providerId: Schema.String }));
 
 export const ssoConnectedAtom = browserOnly(
-  BrowserAtoms.atom(
-    authRequest((options) => authClient.listAccounts({}, options)).pipe(
-      Effect.flatMap(Schema.decodeUnknownEffect(LinkedAccounts)),
-      Effect.map((accounts) => accounts.some((account) => account.providerId === "sso")),
-      Effect.catchTag("SchemaError", () =>
-        Effect.fail(new AuthFailed({ message: "Unable to read your sign-in methods." })),
+  settles(
+    BrowserAtoms.atom(
+      authRequest((options) => authClient.listAccounts({}, options)).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(LinkedAccounts)),
+        Effect.map((accounts) => accounts.some((account) => account.providerId === "sso")),
+        Effect.catchTag("SchemaError", () =>
+          Effect.fail(new AuthFailed({ message: "Unable to read your sign-in methods." })),
+        ),
+        Effect.withSpan("ui.auth.sso_connected"),
       ),
-      Effect.withSpan("ui.auth.sso_connected"),
     ),
   ),
 );

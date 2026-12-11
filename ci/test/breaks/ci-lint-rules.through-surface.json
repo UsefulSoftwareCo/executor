@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "With test-policy/through-surface off, lint passes code it exists to refuse: a test that imports implementation stops testing the product's surface."
+}

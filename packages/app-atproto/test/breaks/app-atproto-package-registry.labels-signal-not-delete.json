@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Reading neg backwards drops every label that was not withdrawn and keeps withdrawn ones, so yanks stop steering resolution."
+}

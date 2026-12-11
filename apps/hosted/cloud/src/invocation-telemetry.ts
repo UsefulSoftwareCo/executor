@@ -8,15 +8,18 @@ import {
 } from "./infrastructure/telemetry.ts";
 import { cloudHosts } from "./infrastructure/stage.ts";
 import { recordInvocations } from "./implementation/invocation-summary.ts";
+import { workerCode } from "./infrastructure/deploy-bundles.ts";
 
 export default InvocationTelemetry.make(
   Effect.gen(function* () {
     if (globalThis.__ALCHEMY_RUNTIME__) return { main: import.meta.url };
     return {
-      main: import.meta.url,
+      ...(yield* workerCode("InvocationTelemetry", import.meta.url)),
       workersDev: false,
       compatibility: { date: "2026-09-08", flags: ["nodejs_compat", "no_brotli_content_encoding"] },
-      env: yield* telemetryBindings,
+      env: {
+        ...(yield* telemetryBindings("InvocationTelemetry")),
+      },
       ...(yield* platformObservability),
     };
   }),

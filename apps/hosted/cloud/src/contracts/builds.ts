@@ -11,6 +11,7 @@ import {
 } from "@executor-js/sdk/workerd";
 import { Schema, type Effect } from "effect";
 import type { RpcCallError } from "alchemy/Rpc";
+import type { BuildReporting } from "./release.ts";
 export { CloudBundle };
 export { RetainedWorkerBuild as RetainedCloudBuild } from "@executor-js/sdk/workerd";
 
@@ -47,7 +48,7 @@ export const CloudCompileResult = Schema.Union([
   }),
 ]);
 
-export type CloudCompiler = {
+export type CloudCompiler = BuildReporting & {
   readonly compile: (
     files: CodeFiles,
     publicPaths: ReadonlyArray<string>,

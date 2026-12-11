@@ -1,0 +1,12 @@
+diff --git a/packages/app-atproto/src/http.ts b/packages/app-atproto/src/http.ts
+--- a/packages/app-atproto/src/http.ts
++++ b/packages/app-atproto/src/http.ts
+@@ -148,7 +148,7 @@ const xrpcRoutes = Layer.mergeAll(
+       const blob = yield* registry.xrpc.getBlob(did.value, cid);
+       return blob._tag === "None"
+         ? xrpcError(400, "BlobNotFound", "Blob not found.")
+-        : HttpServerResponse.uint8Array(blob.value.bytes, {
++        : HttpServerResponse.uint8Array(blob.value.bytes.subarray(1), {
+             contentType: blobContentType(blob.value.mimeType),
+             headers: {
+               ...immutable,

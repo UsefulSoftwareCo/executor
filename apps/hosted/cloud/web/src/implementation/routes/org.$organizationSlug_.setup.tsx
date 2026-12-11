@@ -3,12 +3,9 @@ import { ErrorTrackingProvider } from "@executor-js/ui/dashboard/error-tracking"
 import { OrganizationBoundary } from "@executor-js/hosted-web/organization";
 import { OrganizationSetup } from "@executor-js/hosted-web/pages/organization-setup";
 import { SetupPage } from "@executor-js/hosted-web/setup-page";
-import { CloudSetupSequence } from "../components/team-setup.tsx";
-import { setupSequenceAtom } from "../../contracts/onboarding.ts";
 
 export const Route = createFileRoute("/org/$organizationSlug_/setup")({
   codeSplitGroupings: [],
-  staticData: { organizationReads: (organization) => [setupSequenceAtom(organization)] },
   component: SetupLayout,
   pendingComponent: () => <SetupPage />,
 });
@@ -19,9 +16,7 @@ function SetupLayout() {
     <OrganizationBoundary slug={organizationSlug}>
       <ErrorTrackingProvider>
         <OrganizationSetup>
-          <CloudSetupSequence>
-            <Outlet />
-          </CloudSetupSequence>
+          <Outlet />
         </OrganizationSetup>
       </ErrorTrackingProvider>
     </OrganizationBoundary>

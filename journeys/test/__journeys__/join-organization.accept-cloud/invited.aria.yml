@@ -1,0 +1,6 @@
+- main:
+  - link "Executor home":
+    - /url: /
+  - heading "Join an organization" [level=1]
+  - paragraph: You've been invited to an organization on Executor. Accept with the email this invitation was sent to.
+  - button "Accept invitation"

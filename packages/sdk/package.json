@@ -8,16 +8,19 @@
     "./node": "./src/node.ts",
     "./node/build": "./src/node-build.ts",
     "./core": "./src/core.ts",
+    "./page-route": "./src/contracts/page-route.ts",
+    "./named-organizations": "./src/contracts/named-organizations.ts",
+    "./compiled-file": "./src/contracts/compiled-file.ts",
     "./markdown": "./src/markdown.ts",
     "./blobs": "./src/blobs.ts",
     "./ui-build": "./src/ui-build.ts",
     "./skill-source": "./src/skill-source.ts",
     "./workerd": "./src/workerd.ts",
     "./workerd/build": "./src/workerd-build.ts",
-    "./workerd/migration": "./src/workerd-migration.ts",
     "./scheduling": "./src/scheduling.ts",
     "./testing": "./src/testing.ts",
-    "./node/workerd": "./src/node-workerd.ts"
+    "./node/workerd": "./src/node-workerd.ts",
+    "./tool-call-log": "./src/tool-call-log.ts"
   },
   "dependencies": {
     "@alchemy.run/cloudflare-runtime": "2.0.0-beta.80",
@@ -31,7 +34,6 @@
     "@executor-js/telemetry": "workspace:*",
     "@executor-js/utils": "workspace:*",
     "@jridgewell/trace-mapping": "0.3.31",
-    "ajv": "8.20.0",
     "apps": "workspace:*",
     "capnweb": "0.12.0",
     "effect": "4.1.4",
@@ -50,8 +52,6 @@
   "devDependencies": {
     "@cloudflare/workers-types": "5.20260729.1",
     "@effect/sql-pglite": "4.1.4",
-    "@effect/sql-sqlite-node": "4.1.4",
-    "@executor-js/app-source": "workspace:*",
     "@types/ws": "8.18.1"
   }
 }

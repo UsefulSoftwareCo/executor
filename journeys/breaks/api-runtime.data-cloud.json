@@ -1,0 +1,4 @@
+{
+  "fails": "transcript",
+  "why": "The app data mutate endpoint dispatches the app's mutation as a query, so a mutation is refused and its change never happens."
+}

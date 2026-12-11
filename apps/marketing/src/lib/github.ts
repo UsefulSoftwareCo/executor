@@ -1,7 +1,5 @@
 const REPO = "UsefulSoftwareCo/executor";
 
-export const GITHUB_REPO_URL = `https://github.com/${REPO}`;
-
 export function formatStars(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(n);
 }
@@ -36,6 +34,7 @@ async function fetchStars(): Promise<number | null> {
 }
 
 export function getStars(): Promise<number | null> {
+  if (process.env.EXECUTOR_SITE_STARS === "off") return Promise.resolve(null);
   const now = Date.now();
   if (cached) {
     const ttl = cached.value != null ? TTL_OK_MS : TTL_FAIL_MS;

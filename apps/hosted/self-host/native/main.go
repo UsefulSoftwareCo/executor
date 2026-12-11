@@ -531,12 +531,20 @@ func serve(mode string) error {
 	if os.SameFile(productInfo, telemetryInfo) {
 		return errors.New("Telemetry and product data cannot share a datastore")
 	}
-	paths := map[string]string{"product-data": filepath.Join(directory, "product"), "legacy-data": filepath.Join(directory, "hosted.pglite"), "app-data": filepath.Join(directory, "workerd"), "workflow-data": filepath.Join(directory, "workerd", "workflows"), "builds": filepath.Join(directory, "builds")}
+	appsPlatform := values[appsPlatformSetting] != "false"
+	paths := map[string]string{"product-data": filepath.Join(directory, "product"), "app-data": filepath.Join(directory, "workerd"), "workflow-data": filepath.Join(directory, "workerd", "workflows"), "builds": filepath.Join(directory, "builds")}
+	if appsPlatform {
+		paths["apps-host-data"] = filepath.Join(directory, "apps-host", "data")
+		paths["apps-host-objects"] = filepath.Join(directory, "apps-host", "objects")
+	}
 	if mode == "export" {
 		// Export must not wake retained workflow alarms while their product callbacks
 		// are offline. Only the product actor opens its live durable store.
 		paths["app-data"] = filepath.Join(temporary, "apps")
 		paths["workflow-data"] = filepath.Join(temporary, "workflows")
+		if appsPlatform {
+			paths["apps-host-objects"] = filepath.Join(temporary, "apps-host-objects")
+		}
 	}
 	for _, path := range paths {
 		if err = os.MkdirAll(path, 0700); err != nil {
@@ -546,12 +554,6 @@ func serve(mode string) error {
 	repositories := filepath.Join(directory, "repositories")
 	if err = os.MkdirAll(repositories, 0700); err != nil {
 		return err
-	}
-	for _, old := range []string{"app-data", "workflow-engine"} {
-		entries, err := os.ReadDir(filepath.Join(directory, old))
-		if err == nil && len(entries) > 0 {
-			return errors.New("legacy app storage needs migration before this image can start")
-		}
 	}
 	socket := filepath.Join(temporary, "native.sock")
 	listener, err := net.Listen("unix", socket)
@@ -563,7 +565,11 @@ func serve(mode string) error {
 	defer server.Close()
 	serverError := make(chan error, 1)
 	go func() { serverError <- server.Serve(listener) }()
-	config, err := os.ReadFile(filepath.Join(runtime, "workerd.capnp"))
+	configFile := "workerd-without-apps-platform.capnp"
+	if appsPlatform {
+		configFile = "workerd.capnp"
+	}
+	config, err := os.ReadFile(filepath.Join(runtime, configFile))
 	if err != nil {
 		return err
 	}
@@ -578,6 +584,17 @@ func serve(mode string) error {
 		return errors.New("EXECUTOR_APPS_ALLOW_PRIVATE_FETCH must be true or false")
 	}
 	config = bytes.ReplaceAll(config, []byte("@@APPS_PRIVATE_FETCH@@"), []byte(privateFetch))
+	allowedOrigins := []string{}
+	if value := values["EXECUTOR_URL_ALLOW_HTTP_ORIGINS"]; value != "" {
+		if err := json.Unmarshal([]byte(value), &allowedOrigins); err != nil {
+			return errors.New("EXECUTOR_URL_ALLOW_HTTP_ORIGINS must be a JSON array of origins")
+		}
+	}
+	allowedJSON, err := json.Marshal(allowedOrigins)
+	if err != nil {
+		return err
+	}
+	config = bytes.ReplaceAll(config, []byte(`"@@APPS_ALLOWED_ORIGINS@@"`), []byte(strconv.Quote(string(allowedJSON))))
 	// The most app Workers workerd keeps loaded; the apps Worker applies its default for null.
 	appWorkers := "null"
 	if value := values["EXECUTOR_APP_WORKERS"]; value != "" {
@@ -613,6 +630,36 @@ func serve(mode string) error {
 		}
 	}
 	config = bytes.ReplaceAll(config, []byte("@@NPM_REGISTRY@@"), []byte(strconv.Quote(registry)))
+	if appsPlatform {
+		// The vendor sets this release ships.
+		shipped := filepath.Join(runtime, "apps-host-shipped", "vendor")
+		if err := os.MkdirAll(shipped, 0o755); err != nil && !exists(shipped) {
+			return err
+		}
+		config = bytes.ReplaceAll(config, []byte("@@APPS_HOST_SHIPPED@@"), []byte(strings.Trim(strconv.Quote(shipped), "\"")))
+		shippedSets := []byte("[]")
+		if manifest, err := os.ReadFile(filepath.Join(shipped, "supported.json")); err == nil {
+			if !json.Valid(manifest) {
+				return errors.New("the shipped vendor sets' supported.json is not JSON")
+			}
+			shippedSets = manifest
+		} else if !errors.Is(err, os.ErrNotExist) {
+			return err
+		}
+		config = bytes.ReplaceAll(config, []byte(`"@@APPS_HOST_SHIPPED_SETS@@"`), []byte(strconv.Quote(string(shippedSets))))
+		pageVendor := []byte("null")
+		if set, err := os.ReadFile(filepath.Join(shipped, "page-files.json")); err == nil {
+			if !json.Valid(set) {
+				return errors.New("the shipped page vendor set's page-files.json is not JSON")
+			}
+			pageVendor = set
+		} else if errors.Is(err, os.ErrNotExist) {
+			fmt.Fprintln(os.Stderr, "The app host ships no page vendor set, so it builds no page without its own build configuration: such a deploy is refused with the page's own words")
+		} else {
+			return err
+		}
+		config = bytes.ReplaceAll(config, []byte(`"@@APPS_HOST_PAGE_VENDOR@@"`), []byte(strconv.Quote(string(pageVendor))))
+	}
 	config = bytes.ReplaceAll(config, []byte("@@RUNTIME@@"), []byte(strings.Trim(strconv.Quote(runtime), "\"")))
 	service := `"product"`
 	if mode == "export" {
@@ -787,6 +834,9 @@ func serve(mode string) error {
 // collectorBounds are the bounds the image gives its telemetry collector, the ones it gave Motel:
 // four exports at once of at most 16 MiB each, a week of telemetry in at most 1 GiB.
 var collectorBounds = []string{"--max-pending=4", "--max-export-bytes=16777216", "--max-store-mb=1024", "--retention-hours=168"}
+
+// appsPlatformSetting switches new-format apps off when it is exactly "false"; they are on otherwise.
+const appsPlatformSetting = "EXECUTOR_APPS_PLATFORM"
 
 // startupProgressInterval is how often the log says the product is still opening.
 const startupProgressInterval = 15 * time.Second

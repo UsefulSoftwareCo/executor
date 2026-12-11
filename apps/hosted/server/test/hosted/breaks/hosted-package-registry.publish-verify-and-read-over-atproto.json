@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A blob served without its first byte no longer hashes to the version's integrity."
+}

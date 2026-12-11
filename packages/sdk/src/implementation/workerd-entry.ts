@@ -67,13 +67,6 @@ import {
   workflowFailureDetail,
   workflowFailureMessage,
 } from "../contracts/workflow-errors.ts";
-import {
-  engineFaultCall,
-  engineFaultError,
-  engineFaultFor,
-  engineLateFor,
-  type EngineFaultList,
-} from "../contracts/engine-faults.ts";
 import { nativeEngineFailure } from "./native-engine-failure.ts";
 
 declare const WebSocketPair: { new (): { 0: NativeWebSocket; 1: NativeWebSocket } };
@@ -122,6 +115,7 @@ interface Environment {
   readonly SELF_ORIGIN: string;
   readonly SELF?: HttpService;
   readonly NPM_REGISTRY: string;
+  readonly APPS_FRAMEWORK: string;
   readonly LOADER: WorkerLoader;
   readonly APP_WORKERS?: number | null;
   readonly APP_WORKER_IDLE_SECONDS?: number | null;
@@ -131,15 +125,7 @@ interface Environment {
   };
   readonly RUNS: Workflow<{ run: string }>;
   readonly HOST: Fetcher;
-  readonly SUPERVISOR_FAULTS?: {
-    readonly resetDelayMs?: number;
-    readonly resetHoldMs?: number;
-    readonly replyDelayMs?: number;
-  } | null;
-  readonly WORKFLOW_ENGINE_FAULTS?: EngineFaultList | null;
 }
-
-const sleep = (ms: number | undefined) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
 // oxlint-disable-next-line executor/no-module-level-mutable-state -- one token per isolate; it carries no request data
 let resetToken: string | undefined;
@@ -241,6 +227,30 @@ const hostRequest = (env: Environment, command: WorkflowHostCommand) =>
     Effect.flatMap((reply) => (reply.ok ? Effect.succeed(reply.value) : Effect.fail(reply.error))),
   );
 
+const FrameworkFiles = Schema.fromJsonString(Schema.Record(Schema.String, Schema.String));
+// oxlint-disable-next-line executor/no-module-level-mutable-state -- the host's framework files never change while the runtime runs; only a finished read is kept
+let shippedFiles: Readonly<Record<string, string>> | undefined;
+const shippedFramework = (env: Environment) =>
+  Effect.suspend(() =>
+    shippedFiles !== undefined
+      ? Effect.succeed(shippedFiles)
+      : Effect.tryPromise(async () => {
+          const response = await env.HOST.fetch("https://host.internal/framework");
+          if (!response.ok) throw new Error(`framework ${response.status}`);
+          return response.text();
+        }).pipe(
+          Effect.flatMap(Schema.decodeUnknownEffect(FrameworkFiles)),
+          Effect.tap((files) =>
+            Effect.sync(() => {
+              shippedFiles = files;
+            }),
+          ),
+          Effect.mapError(
+            () => new RuntimeBuildFailed({ stage: "dependencies", dependency: "apps" }),
+          ),
+        ),
+  );
+
 // oxlint-disable-next-line executor/no-module-level-mutable-state -- one process-wide residency bounds loaded app Workers across requests
 let residency: AppWorkerResidency | undefined;
 const runner = (env: Environment, context: Pick<ExecutionContext, "waitUntil" | "exports">) =>
@@ -299,12 +309,19 @@ class AppApi extends RpcTarget {
       return Promise.reject(new Error("This app session already has an invocation"));
     const active = Effect.runPromise(work, { signal: this.#lifetime.signal });
     this.#active = active;
-    this.#context.waitUntil(
-      active.then(
-        () => undefined,
-        () => undefined,
-      ),
+    const settled = active.then(
+      () => {
+        if (this.#active === active) this.#active = undefined;
+      },
+      () => {
+        if (this.#active === active) this.#active = undefined;
+      },
     );
+    try {
+      this.#context.waitUntil(settled);
+    } catch {
+      // external: a finished workerd execution context may refuse more waitUntil work
+    }
     return active;
   }
   async cancel(): Promise<void> {
@@ -332,6 +349,11 @@ class AppApi extends RpcTarget {
             ...(this.#env.APPS_PRIVATE_FETCH
               ? {}
               : { tarballFetch: publicTarballFetch(this.#env.PUBLIC_FETCH) }),
+            ...(this.#env.APPS_FRAMEWORK === ""
+              ? {}
+              : {
+                  apps: { version: this.#env.APPS_FRAMEWORK, files: shippedFramework(this.#env) },
+                }),
           },
           request.public ?? [],
         );
@@ -416,13 +438,9 @@ export class AppDataSupervisor extends DurableObject<Environment> {
   readonly #supervisor: Promise<Effect.Success<ReturnType<typeof makeFacetSupervisor>>>;
   #received = 0;
   #resetWhenIdle(seen: number) {
-    const faults = this.env.SUPERVISOR_FAULTS;
-    setTimeout(async () => {
-      if (faults?.resetDelayMs !== undefined) await sleep(faults.resetDelayMs);
+    setTimeout(() => {
       if (this.#received !== seen) return;
       if (this.ctx.getWebSockets().length > 0) return;
-      if (faults?.resetHoldMs !== undefined)
-        await this.ctx.blockConcurrencyWhile(() => sleep(faults.resetHoldMs));
       try {
         this.ctx.abort(supervisorReset());
       } catch {}
@@ -456,11 +474,7 @@ export class AppDataSupervisor extends DurableObject<Environment> {
         () => undefined,
       ),
     );
-    const delay = this.env.SUPERVISOR_FAULTS?.replyDelayMs;
-    if (delay === undefined) return result;
-    const value = await result;
-    await sleep(delay);
-    return value;
+    return result;
   }
   async cache(namespace: string, command: unknown) {
     this.#received += 1;
@@ -519,24 +533,11 @@ export class AppWorkflows extends WorkflowEntrypoint<Environment, { run: string 
           const { seed, accounts } = prepared;
           const native = <A>(work: () => Promise<A>) =>
             Effect.tryPromise({ try: work, catch: decodeWorkflowFailure });
-          const faults = this.env.WORKFLOW_ENGINE_FAULTS;
-          const sleepCall = (name: string, call: () => Promise<unknown>) => {
-            const late = engineLateFor(faults, seed.runId, name);
-            const work =
-              late === undefined
-                ? call
-                : () => new Promise((settle) => setTimeout(settle, late)).then(call);
-            const fault = engineFaultFor(faults, seed.runId, name);
-            return nativeSleep(fault === undefined ? work : () => engineFaultCall(fault, work));
-          };
           const execution: WorkflowExecution = {
             runId: seed.runId,
             driver: {
-              do: (name, options, work) => {
-                const fault = engineFaultFor(faults, seed.runId, name);
-                if (fault?.when === "before")
-                  return Effect.fail(nativeEngineFailure(engineFaultError(fault)));
-                const call = native(() =>
+              do: (name, options, work) =>
+                native(() =>
                   nativeStep.do(name, options, () =>
                     Effect.runPromise(
                       work().pipe(
@@ -553,18 +554,10 @@ export class AppWorkflows extends WorkflowEntrypoint<Environment, { run: string 
                 ).pipe(
                   Effect.flatMap(Schema.decodeUnknownEffect(WorkflowValue)),
                   Effect.mapError(decodeWorkflowFailure),
-                );
-                return fault === undefined
-                  ? call
-                  : call.pipe(
-                      Effect.flatMap(() =>
-                        Effect.fail(nativeEngineFailure(engineFaultError(fault))),
-                      ),
-                    );
-              },
-              sleep: (name, duration) => sleepCall(name, () => nativeStep.sleep(name, duration)),
+                ),
+              sleep: (name, duration) => nativeSleep(() => nativeStep.sleep(name, duration)),
               sleepUntil: (name, timestamp) =>
-                sleepCall(name, () => nativeStep.sleepUntil(name, timestamp)),
+                nativeSleep(() => nativeStep.sleepUntil(name, timestamp)),
             },
             resolve: () =>
               hostRequest(this.env, { operation: "context", run: seed.runId }).pipe(

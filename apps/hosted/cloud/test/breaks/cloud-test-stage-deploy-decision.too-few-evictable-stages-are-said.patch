@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts b/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts
+index 36733aa43a..6de995e816 100644
+--- a/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts
++++ b/apps/hosted/cloud/src/contracts/test-stage-lifetime.ts
+@@ -95,7 +95,7 @@ export const deployEvictionDecision = (input: {
+   const { needed, evictions } =
+     existing === undefined ? stagesToEvict(input.leases, input.slug) : { needed: 0, evictions: [] };
+   const kept =
+-    evictions.length < needed
++    evictions.length === 0 && needed > 0
+       ? `${input.slug} needs ${needed} test stage${needed === 1 ? "" : "s"} evicted to stay within ${testStageLimit}, but ${evictions.length === 0 ? "no other registered stage is" : `only ${evictions.length} other registered stage${evictions.length === 1 ? " is" : "s are"}`} a PR preview or temporary stage, and eviction keeps every other stage.`
+       : undefined;
+   const refusedBy = input.noEvict ? "--no-evict refuses it" : input.evictionRefusedBy;

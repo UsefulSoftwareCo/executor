@@ -1,0 +1,524 @@
+# The 10 typed endpoints of the schedules API group declared by Executor Cloud.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 Success
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.accountRequired?: string (minLength 1)
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (minLength 1) | null
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.actor: string (minLength 1) | null
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.approvalMode: "automatic" | "browser"
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.enabled: boolean
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (minLength 1)
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.name: string (minLength 1)
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.nextAt: string | null
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.owner: string (minLength 1)
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.reconnectAccount?: string (pattern "^acc_", minLength 3)
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.revision: string
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing: closed object | closed object
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1.kind: "interval"
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1: closed object
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar.expression: string (minLength 1)
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar.timezone: string (minLength 1)
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar: closed object
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.kind: "cron"
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2: closed object
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json: closed object
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  api middleware executor/RequestRejection
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  api middleware hosted/RequireOrganization
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  endpoint schedules.remove
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 401: Unauthorized
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 403: Forbidden | OrganizationForbidden
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 422: AccountSelectionInvalid
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 500: CredentialsError | StorageError
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 503: AuthenticationUnavailable
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path app: string (pattern "^app_[\\s\\S]+$")
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path copy: string (minLength 1)
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path name: string (minLength 1)
+DELETE /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/apps/:app/schedules  200 Success
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json: Array<closed object>
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].accountRequired?: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].activeRun: string (minLength 1) | null
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].actor: string (minLength 1) | null
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].approvalMode: "automatic" | "browser"
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].enabled: boolean
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].id: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].name: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].nextAt: string | null
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].owner: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].reconnectAccount?: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].revision: string
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].timing: closed object | closed object
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].timing|1.kind: "interval"
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].timing|1: closed object
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].timing|2.calendar.expression: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].timing|2.calendar.timezone: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].timing|2.calendar: closed object
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].timing|2.kind: "cron"
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[].timing|2: closed object
+GET /api/organizations/:organization/apps/:app/schedules  200 application/json[]: closed object
+GET /api/organizations/:organization/apps/:app/schedules  api middleware executor/RequestRejection
+GET /api/organizations/:organization/apps/:app/schedules  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/schedules  endpoint schedules.list
+GET /api/organizations/:organization/apps/:app/schedules  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+GET /api/organizations/:organization/apps/:app/schedules  error 401: Unauthorized
+GET /api/organizations/:organization/apps/:app/schedules  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/schedules  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+GET /api/organizations/:organization/apps/:app/schedules  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+GET /api/organizations/:organization/apps/:app/schedules  error 422: AccountSelectionInvalid
+GET /api/organizations/:organization/apps/:app/schedules  error 500: CredentialsError | StorageError
+GET /api/organizations/:organization/apps/:app/schedules  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /api/organizations/:organization/apps/:app/schedules  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/apps/:app/schedules  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/schedules  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/schedules  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 Success
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json: Array<closed object>
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].input: unknown
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].name: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].scope?: "app"
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings: closed object | null
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.accountRequired?: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.activeRun: string (minLength 1) | null
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.actor: string (minLength 1) | null
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.approvalMode: "automatic" | "browser"
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.enabled: boolean
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.id: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.name: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.nextAt: string | null
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.owner: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.reconnectAccount?: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.revision: string
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.timing: closed object | closed object
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|1.kind: "interval"
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|1: closed object
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|2.calendar.expression: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|2.calendar.timezone: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|2.calendar: closed object
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|2.kind: "cron"
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1.timing|2: closed object
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].settings|1: closed object
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].timing: closed object | closed object
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].timing|1.kind: "interval"
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].timing|1: closed object
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].timing|2.calendar.expression: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].timing|2.calendar.timezone: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].timing|2.calendar: closed object
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].timing|2.kind: "cron"
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].timing|2: closed object
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[].tool: string (minLength 1)
+GET /api/organizations/:organization/apps/:app/schedules/definitions  200 application/json[]: closed object
+GET /api/organizations/:organization/apps/:app/schedules/definitions  api middleware executor/RequestRejection
+GET /api/organizations/:organization/apps/:app/schedules/definitions  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/apps/:app/schedules/definitions  endpoint schedules.definitions
+GET /api/organizations/:organization/apps/:app/schedules/definitions  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+GET /api/organizations/:organization/apps/:app/schedules/definitions  error 401: Unauthorized
+GET /api/organizations/:organization/apps/:app/schedules/definitions  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/apps/:app/schedules/definitions  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+GET /api/organizations/:organization/apps/:app/schedules/definitions  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+GET /api/organizations/:organization/apps/:app/schedules/definitions  error 422: AccountSelectionInvalid
+GET /api/organizations/:organization/apps/:app/schedules/definitions  error 500: CredentialsError | StorageError
+GET /api/organizations/:organization/apps/:app/schedules/definitions  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /api/organizations/:organization/apps/:app/schedules/definitions  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/apps/:app/schedules/definitions  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/apps/:app/schedules/definitions  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/apps/:app/schedules/definitions  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/scheduled-runs  200 Success
+GET /api/organizations/:organization/scheduled-runs  200 application/json: Array<closed object>
+GET /api/organizations/:organization/scheduled-runs  200 application/json[].app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/scheduled-runs  200 application/json[].app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/scheduled-runs  200 application/json[].expiresAt: string | null
+GET /api/organizations/:organization/scheduled-runs  200 application/json[].failure: string | null
+GET /api/organizations/:organization/scheduled-runs  200 application/json[].finishedAt: string | null
+GET /api/organizations/:organization/scheduled-runs  200 application/json[].id: string (minLength 1)
+GET /api/organizations/:organization/scheduled-runs  200 application/json[].name: string
+GET /api/organizations/:organization/scheduled-runs  200 application/json[].owner: string (minLength 1)
+GET /api/organizations/:organization/scheduled-runs  200 application/json[].requestId: string (pattern "^apr_[\\s\\S]+$") | null
+GET /api/organizations/:organization/scheduled-runs  200 application/json[].scheduleId: string (minLength 1)
+GET /api/organizations/:organization/scheduled-runs  200 application/json[].scheduledAt: string
+GET /api/organizations/:organization/scheduled-runs  200 application/json[].startedAt: string
+GET /api/organizations/:organization/scheduled-runs  200 application/json[].status: "running" | "awaiting-approval" | "ready" | "succeeded" | "failed" | "denied" | "cancelled" | "expired" | "interrupted"
+GET /api/organizations/:organization/scheduled-runs  200 application/json[]: closed object
+GET /api/organizations/:organization/scheduled-runs  api middleware executor/RequestRejection
+GET /api/organizations/:organization/scheduled-runs  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/scheduled-runs  endpoint schedules.runs
+GET /api/organizations/:organization/scheduled-runs  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+GET /api/organizations/:organization/scheduled-runs  error 401: Unauthorized
+GET /api/organizations/:organization/scheduled-runs  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/scheduled-runs  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+GET /api/organizations/:organization/scheduled-runs  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+GET /api/organizations/:organization/scheduled-runs  error 422: AccountSelectionInvalid
+GET /api/organizations/:organization/scheduled-runs  error 500: CredentialsError | StorageError
+GET /api/organizations/:organization/scheduled-runs  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /api/organizations/:organization/scheduled-runs  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/scheduled-runs  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/scheduled-runs  query app? description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/scheduled-runs  query app?: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/scheduled-runs  query pending?: "true" | "false"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 Success
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json: closed object | closed object | closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.appName?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request: closed object | closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.elicitation._meta?: object | null
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.elicitation.message: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.elicitation.mode: "form"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.elicitation.requestedSchema.properties: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.elicitation.requestedSchema.type: "object"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.elicitation.requestedSchema: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.elicitation: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.expiresAt: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*: closed object | Array<closed object>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|1.id: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|1.method: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|1.owner: string (minLength 1)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|1.provider: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|1: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|2: Array<closed object>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|2[].id: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|2[].method: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|2[].owner: string (minLength 1)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|2[].provider: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app.*|2[]: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.app: Record<string, closed object | Array<closed object>>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*: closed object | Array<closed object>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|1.id: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|1.method: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|1.owner: string (minLength 1)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|1.provider: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|1: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|2: Array<closed object>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|2[].id: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|2[].method: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|2[].owner: string (minLength 1)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|2[].provider: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?.*|2[]: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts.user?: Record<string, closed object | Array<closed object>>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.accounts: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.deployment?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.input: unknown
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.kind?: "query" | "mutation"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.owner: string (minLength 1)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.tool: string (minLength 1)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation.version?: string (pattern "^dpl_[\\s\\S]+$")
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.invocation: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.requestId: string (pattern "^apr_[\\s\\S]+$")
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1.status: "approval-required"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|1: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation._meta?: object | null
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.message: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.mode: "form"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.$schema?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*: closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.default?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.description?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.enum: Array<string>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.enumNames?: Array<string>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.title?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1.type: "string"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|1: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2.default?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2.description?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2.enum: Array<string>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2.title?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2.type: "string"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|2: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.default?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.description?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.oneOf: Array<closed object>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.oneOf[].const: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.oneOf[].title: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.oneOf[]: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.title?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3.type: "string"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|3: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.default?: Array<string>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.description?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.items.enum: Array<string>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.items.type: "string"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.items: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.maxItems?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.minItems?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.title?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4.type: "array"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|4: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.default?: Array<string>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.description?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.items.anyOf: Array<closed object>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.items.anyOf[].const: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.items.anyOf[].title: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.items.anyOf[]: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.items: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.maxItems?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.minItems?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.title?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5.type: "array"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|5: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.default?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.description?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.format?: "email" | "uri" | "date" | "date-time"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.maxLength?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.minLength?: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.title?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6.type: "string"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|6: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.default?: number
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.description?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.maximum?: number
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.minimum?: number
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.title?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7.type: "number" | "integer"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|7: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|8.default?: boolean
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|8.description?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|8.title?: string
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|8.type: "boolean"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties.*|8: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.properties: Record<string, closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.required?: Array<string>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema.type: "object"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation.requestedSchema: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.elicitation: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.expiresAt: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.requestId: string (pattern "^elc_[\\s\\S]+$")
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.status: "input-required"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.tool.accounts?.app: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.tool.accounts?.user?: Record<string (minLength 1), Array<string (pattern "^acc_", minLength 3)>>
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.tool.accounts?: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.tool.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.tool.app: string (pattern "^app_[\\s\\S]+$")
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.tool.tool: string (minLength 1)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2.tool: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.request|2: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1.status: "pending"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|1: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|2.status: "answered"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|2: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|3.status: "unavailable"
+GET /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json|3: closed object
+GET /api/organizations/:organization/scheduled-runs/:run/approval  api middleware executor/RequestRejection
+GET /api/organizations/:organization/scheduled-runs/:run/approval  api middleware hosted/RequireOrganization
+GET /api/organizations/:organization/scheduled-runs/:run/approval  endpoint schedules.approval
+GET /api/organizations/:organization/scheduled-runs/:run/approval  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+GET /api/organizations/:organization/scheduled-runs/:run/approval  error 401: Unauthorized
+GET /api/organizations/:organization/scheduled-runs/:run/approval  error 403: Forbidden | OrganizationForbidden
+GET /api/organizations/:organization/scheduled-runs/:run/approval  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+GET /api/organizations/:organization/scheduled-runs/:run/approval  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+GET /api/organizations/:organization/scheduled-runs/:run/approval  error 422: AccountSelectionInvalid
+GET /api/organizations/:organization/scheduled-runs/:run/approval  error 500: CredentialsError | StorageError
+GET /api/organizations/:organization/scheduled-runs/:run/approval  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+GET /api/organizations/:organization/scheduled-runs/:run/approval  error 503: AuthenticationUnavailable
+GET /api/organizations/:organization/scheduled-runs/:run/approval  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+GET /api/organizations/:organization/scheduled-runs/:run/approval  path run: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 Success
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.accountRequired?: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.activeRun: string (minLength 1) | null
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.actor: string (minLength 1) | null
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.approvalMode: "automatic" | "browser"
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.enabled: boolean
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.id: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.name: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.nextAt: string | null
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.owner: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.reconnectAccount?: string (pattern "^acc_", minLength 3)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.revision: string
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.timing: closed object | closed object
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.timing|1.kind: "interval"
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.timing|1: closed object
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.timing|2.calendar.expression: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.timing|2.calendar.timezone: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.timing|2.calendar: closed object
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.timing|2.kind: "cron"
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json.timing|2: closed object
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  200 application/json: closed object
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  api middleware executor/RequestRejection
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  api middleware hosted/RequireOrganization
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  body application/json.approvalMode?: "automatic" | "browser" | null
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  body application/json.enabled: boolean
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  body application/json.scope?: "app" | "user" | null
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  body application/json: closed object
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  endpoint schedules.configure
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  error 401: Unauthorized
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  error 403: Forbidden | OrganizationForbidden
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  error 422: AccountSelectionInvalid
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  error 500: CredentialsError | StorageError
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  error 503: AuthenticationUnavailable
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  path app: string (pattern "^app_[\\s\\S]+$")
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  path name: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 Success
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.accountRequired?: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.activeRun: string (minLength 1) | null
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.actor: string (minLength 1) | null
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.approvalMode: "automatic" | "browser"
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.enabled: boolean
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.id: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.name: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.nextAt: string | null
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.owner: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.reconnectAccount?: string (pattern "^acc_", minLength 3)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.revision: string
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing: closed object | closed object
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1.kind: "interval"
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|1: closed object
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar.expression: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar.timezone: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.calendar: closed object
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2.kind: "cron"
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json.timing|2: closed object
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  200 application/json: closed object
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  api middleware executor/RequestRejection
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  api middleware hosted/RequireOrganization
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  body application/json.approvalMode?: "automatic" | "browser" | null
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  body application/json.enabled: boolean
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  body application/json: closed object
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  endpoint schedules.update
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 401: Unauthorized
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 403: Forbidden | OrganizationForbidden
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 422: AccountSelectionInvalid
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 500: CredentialsError | StorageError
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  error 503: AuthenticationUnavailable
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path app: string (pattern "^app_[\\s\\S]+$")
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path copy: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path name: string (minLength 1)
+PATCH /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 Success
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.accountRequired?: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.activeRun: string (minLength 1) | null
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.actor: string (minLength 1) | null
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.approvalMode: "automatic" | "browser"
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.enabled: boolean
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.id: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.name: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.nextAt: string | null
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.owner: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.reconnectAccount?: string (pattern "^acc_", minLength 3)
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.revision: string
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing: closed object | closed object
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|1.kind: "interval"
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|1: closed object
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|2.calendar.expression: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|2.calendar.timezone: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|2.calendar: closed object
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|2.kind: "cron"
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json.timing|2: closed object
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  200 application/json: closed object
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  api middleware executor/RequestRejection
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  api middleware hosted/RequireOrganization
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  endpoint schedules.runCopy
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  error 401: Unauthorized
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  error 403: Forbidden | OrganizationForbidden
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  error 422: AccountSelectionInvalid
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  error 500: CredentialsError | StorageError
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  error 503: AuthenticationUnavailable
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  path app: string (pattern "^app_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  path copy: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  path name: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/copies/:copy/run  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 Success
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.accountRequired?: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.activeRun: string (minLength 1) | null
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.actor: string (minLength 1) | null
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.app: string (pattern "^app_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.approvalMode: "automatic" | "browser"
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.enabled: boolean
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.id: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.name: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.nextAt: string | null
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.owner: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.reconnectAccount?: string (pattern "^acc_", minLength 3)
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.revision: string
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.timing: closed object | closed object
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.timing|1.kind: "interval"
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.timing|1.milliseconds: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.timing|1: closed object
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.timing|2.calendar.expression: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.timing|2.calendar.timezone: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.timing|2.calendar: closed object
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.timing|2.kind: "cron"
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json.timing|2: closed object
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  200 application/json: closed object
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  api middleware executor/RequestRejection
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  api middleware hosted/RequireOrganization
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  endpoint schedules.runNow
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  error 401: Unauthorized
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  error 403: Forbidden | OrganizationForbidden
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  error 422: AccountSelectionInvalid
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  error 500: CredentialsError | StorageError
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  error 503: AuthenticationUnavailable
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  path app: string (pattern "^app_[\\s\\S]+$")
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  path name: string (minLength 1)
+POST /api/organizations/:organization/apps/:app/schedules/:name/run  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+POST /api/organizations/:organization/scheduled-runs/:run/approval  200 Success
+POST /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json.status: "answered" | "unavailable"
+POST /api/organizations/:organization/scheduled-runs/:run/approval  200 application/json: closed object
+POST /api/organizations/:organization/scheduled-runs/:run/approval  api middleware executor/RequestRejection
+POST /api/organizations/:organization/scheduled-runs/:run/approval  api middleware hosted/RequireOrganization
+POST /api/organizations/:organization/scheduled-runs/:run/approval  body application/json.response: closed object | closed object
+POST /api/organizations/:organization/scheduled-runs/:run/approval  body application/json.response|1._meta?: object | null
+POST /api/organizations/:organization/scheduled-runs/:run/approval  body application/json.response|1.action: "accept"
+POST /api/organizations/:organization/scheduled-runs/:run/approval  body application/json.response|1.content?: Record<string, string | number | boolean | Array<string>>
+POST /api/organizations/:organization/scheduled-runs/:run/approval  body application/json.response|1: closed object
+POST /api/organizations/:organization/scheduled-runs/:run/approval  body application/json.response|2._meta?: object | null
+POST /api/organizations/:organization/scheduled-runs/:run/approval  body application/json.response|2.action: "cancel" | "decline"
+POST /api/organizations/:organization/scheduled-runs/:run/approval  body application/json.response|2: closed object
+POST /api/organizations/:organization/scheduled-runs/:run/approval  body application/json: closed object
+POST /api/organizations/:organization/scheduled-runs/:run/approval  endpoint schedules.answer
+POST /api/organizations/:organization/scheduled-runs/:run/approval  error 400: AccountChoiceUnsupported | RequestInvalid | ScheduleInvalid
+POST /api/organizations/:organization/scheduled-runs/:run/approval  error 401: Unauthorized
+POST /api/organizations/:organization/scheduled-runs/:run/approval  error 403: Forbidden | OrganizationForbidden
+POST /api/organizations/:organization/scheduled-runs/:run/approval  error 404: AccountNotFound | AppNotFound | ScheduleNotFound | VersionNotFound
+POST /api/organizations/:organization/scheduled-runs/:run/approval  error 409: AccountRequired | AppNotDeployed | OAuthReconnectRequired | ScheduleConflict
+POST /api/organizations/:organization/scheduled-runs/:run/approval  error 422: AccountSelectionInvalid
+POST /api/organizations/:organization/scheduled-runs/:run/approval  error 500: CredentialsError | StorageError
+POST /api/organizations/:organization/scheduled-runs/:run/approval  error 502: AppEvaluationFailed | AppProviderFailed | OAuthRenewalFailed
+POST /api/organizations/:organization/scheduled-runs/:run/approval  error 503: AuthenticationUnavailable
+POST /api/organizations/:organization/scheduled-runs/:run/approval  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
+POST /api/organizations/:organization/scheduled-runs/:run/approval  path run: string (minLength 1)

@@ -1,9 +1,8 @@
 import { build } from "esbuild";
 import { readFile, writeFile } from "node:fs/promises";
 import { join } from "node:path";
-import { fileURLToPath } from "node:url";
 
-const root = fileURLToPath(new URL("../", import.meta.url));
+const root = join(process.cwd(), "packages/apps");
 const output = join(root, "src/implementation/browser-scripts.gen.ts");
 const scripts = {
   appWatchSource: "src/browser/app-watch.ts",

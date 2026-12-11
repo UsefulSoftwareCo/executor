@@ -578,14 +578,6 @@ export interface OAuthOptions {
    */
   readonly previousRedirectUris?: readonly string[];
   /**
-   * Callbacks this host sent as `redirect_uri` when versions before 4.0.10 saved clients, besides
-   * `previousRedirectUris` and `/api/oauth/callback` at its origin. Read only to rebuild the keys
-   * of earlier versions: which owner a saved client's key names (`6_stored_oauth_clients`,
-   * `9_saved_oauth_clients_by_issuer`) and what a registered client was registered for
-   * (`8_oauth_clients_by_issuer`).
-   */
-  readonly savedClientCallbacks?: readonly string[];
-  /**
    * A fixed prefix for every sign-in's OAuth `state`, so a proxy in front of a shared callback
    * URL can tell this host's callbacks apart without a lookup. The random part is unchanged.
    */
@@ -1648,6 +1640,12 @@ const grantFields = {
   response: JsonObject,
   expiresAt: Schema.optional(Schema.Number),
   fields: JsonObject,
+  /**
+   * When a renewal last started because an app reported the token rejected, whether or not it
+   * succeeded. A new-format app's rejection inside the following 30 seconds is deferred rather
+   * than renewing again. Its own value: `updatedAt` also moves on sign-in, claims and heartbeats.
+   */
+  rejectionRenewalAt: Schema.optional(Schema.Number),
 };
 /**
  * The account's credential generation the grant belongs to. The grant is read with its fields, so
@@ -1706,6 +1704,7 @@ export const OAuthGrant = Schema.Union([
     response: JsonObject,
     expiresAt: Schema.optional(Schema.Number),
     fields: JsonObject,
+    rejectionRenewalAt: Schema.optional(Schema.Number),
     refreshToken: Schema.optional(Schema.NonEmptyString),
     /** The callback the sign-in sent, kept across host callback changes; see the grant above. */
     redirectUri: Schema.optional(HttpUrl),

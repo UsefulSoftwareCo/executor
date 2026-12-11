@@ -2,33 +2,9 @@ import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Clock, Console, Effect, Stream } from "effect";
 import { ChildProcess, ChildProcessSpawner } from "effect/process";
+import { checkSteps } from "../ci/src/contracts/checks.ts";
 
-const steps: ReadonlyArray<readonly [name: string, command: string]> = [
-  ["conflict markers", "node scripts/check-conflict-markers.ts"],
-  ["dependency patches", "bun run patches:check"],
-  ["engine refusals", "node scripts/check-engine-refusals.ts"],
-  ["exact versions", "bun run versions:check"],
-  ["format", "bun run format:check"],
-  ["lint", "bun run lint"],
-  ["typecheck", "bun run typecheck"],
-  ["host protocols", "bun run apps:protocols"],
-  ["app telemetry", "bun run apps:telemetry"],
-  ["API errors", "bun run api:errors"],
-  ["client families", "node scripts/check-client-families.ts"],
-  ["auth rate limit", "bun run auth:rate-limit"],
-  ["browser scripts", "node packages/apps/scripts/browser-scripts.mjs --check"],
-  ["Executor skill texts", "node packages/app-templates/scripts/executor-intro.ts --check"],
-  ["no tests outside e2e", "node scripts/check-no-unit-tests.ts"],
-  ["storage versions", "node packages/sdk/scripts/check-storage-versions.ts"],
-  [
-    "a cut build read holds up no later load",
-    "node apps/hosted/cloud/scripts/check-build-read-holder.ts",
-  ],
-  ["local data steps", "node scripts/check-local-data-steps.ts"],
-  ["e2e boundary", "node e2e/check-boundary.ts"],
-];
-
-const runStep = ([name, command]: readonly [string, string]) =>
+const runStep = ({ name, command }: { readonly name: string; readonly command: string }) =>
   Effect.gen(function* () {
     const processes = yield* ChildProcessSpawner.ChildProcessSpawner;
     const start = yield* Clock.currentTimeMillis;
@@ -50,7 +26,30 @@ const runStep = ([name, command]: readonly [string, string]) =>
 NodeRuntime.runMain(
   Effect.gen(function* () {
     const start = yield* Clock.currentTimeMillis;
-    const results = yield* Effect.forEach(steps, runStep, { concurrency: "unbounded" });
+    const appsBuild = yield* Effect.cached(
+      runStep({ name: "apps build", command: "bun run apps:build" }),
+    );
+    const appsNextInstall = yield* Effect.cached(
+      runStep({
+        name: "apps 2 install",
+        command: "bun install --cwd packages/apps-next --frozen-lockfile",
+      }),
+    );
+    const results = yield* Effect.forEach(
+      checkSteps,
+      (step) =>
+        Effect.all([
+          step.needsAppsBuild ? appsBuild : Effect.succeed({ passed: true }),
+          step.needsAppsNextInstall === true ? appsNextInstall : Effect.succeed({ passed: true }),
+        ]).pipe(
+          Effect.flatMap((prepared) =>
+            prepared.every((before) => before.passed)
+              ? runStep(step)
+              : Effect.succeed({ name: step.name, passed: false, seconds: 0 }),
+          ),
+        ),
+      { concurrency: "unbounded" },
+    );
     const seconds = ((yield* Clock.currentTimeMillis) - start) / 1000;
     const failed = results.filter((result) => !result.passed);
     yield* Console.log(

@@ -17,10 +17,9 @@ import { WebSocket as NodeWebSocket } from "ws";
 import { newWebSocketRpcSession, type RpcStub } from "capnweb";
 import {
   Cause,
-  Config,
   ConfigProvider,
   Effect,
-  FileSystem,
+  Exit,
   Layer,
   Option,
   Path,
@@ -31,7 +30,14 @@ import {
   type Scope,
 } from "effect";
 import { Hex } from "effect/encoding";
-import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http";
+import type { PlatformError } from "effect/PlatformError";
+import {
+  FetchHttpClient,
+  HttpClient,
+  HttpClientRequest,
+  HttpServerRequest,
+  HttpServerResponse,
+} from "effect/http";
 
 import { WorkflowFailure, WorkflowRunId } from "apps/contracts";
 import { WorkflowBackendState, type WorkflowRuntime } from "../contracts/workflow-runtime.ts";
@@ -56,39 +62,12 @@ import {
 } from "./workerd-client.ts";
 import { workerdHostModules } from "./workerd-bundle.ts";
 import { appWorkerIdleSeconds, appWorkerLimit } from "./app-worker-residency.ts";
-import { EngineFaults } from "../contracts/engine-faults.ts";
 
-const supervisorFaults = Effect.gen(function* () {
-  const environment = yield* Config.option(Config.String("EXECUTOR_ENVIRONMENT"));
-  if (Option.getOrUndefined(environment) !== "e2e") return null;
-  const delay = (name: string) =>
-    Config.option(
-      Config.schema(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 25_000 })), name),
-    ).pipe(Effect.map(Option.getOrUndefined));
-  const faults = {
-    resetDelayMs: yield* delay("EXECUTOR_TEST_SUPERVISOR_RESET_DELAY_MS"),
-    resetHoldMs: yield* delay("EXECUTOR_TEST_SUPERVISOR_RESET_HOLD_MS"),
-    replyDelayMs: yield* delay("EXECUTOR_TEST_SUPERVISOR_REPLY_DELAY_MS"),
-  };
-  return Object.values(faults).some((value) => value !== undefined) ? faults : null;
-});
-const engineFaults = Effect.gen(function* () {
-  const environment = yield* Config.option(Config.String("EXECUTOR_ENVIRONMENT"));
-  if (Option.getOrUndefined(environment) !== "e2e") return null;
-  const configured = yield* Config.option(Config.String("EXECUTOR_TEST_WORKFLOW_ENGINE_FAULTS"));
-  return Option.isNone(configured)
-    ? null
-    : yield* Schema.decodeUnknownEffect(Schema.fromJsonString(EngineFaults))(configured.value).pipe(
-        Effect.orDie,
-      );
-});
+const frameworkPath = "/framework";
+
 import { runtimeHops, type SocketRecord } from "./runtime-hop.ts";
 import { repeatingAtConnect, repeatUnopened, type Opening } from "./runtime-connect.ts";
 
-export class WorkerdMigrationRequired extends Schema.TaggedError<WorkerdMigrationRequired>()(
-  "WorkerdMigrationRequired",
-  { directory: Schema.String },
-) {}
 const PUBLIC_EGRESS_SERVICE = "internet:public";
 const PUBLIC_EGRESS_BINDING = "PUBLIC_FETCH";
 class PublicEgress extends AlchemyPlugin.Service<PublicEgress>()(
@@ -152,10 +131,13 @@ export const workerdApps = (options: {
   readonly directory: string;
   readonly blobs: BlobStorage;
   readonly executor: Effect.Effect<Executor>;
-  readonly legacyDataDirectories?: readonly string[];
   readonly allowPrivateAppFetch?: boolean;
   readonly selfOrigin?: { readonly origin: string; readonly address: string };
   readonly npmRegistry?: string;
+  readonly framework?: {
+    readonly version: string;
+    readonly files: Effect.Effect<string, PlatformError>;
+  };
   readonly encryptionKey: Redacted.Redacted<string>;
 }): Effect.Effect<
   {
@@ -164,18 +146,28 @@ export const workerdApps = (options: {
     readonly declarations: DurableDeclarations;
     readonly readRegistry: RegistryRead;
   },
-  RuntimeBuildFailed | WorkerdMigrationRequired | WorkflowFailure,
+  RuntimeBuildFailed | WorkflowFailure,
   Scope.Scope
 > =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem,
-      path = yield* Path.Path,
+    const path = yield* Path.Path,
       http = yield* HttpClient.HttpClient;
-    for (const directory of options.legacyDataDirectories ?? []) {
-      if ((yield* fs.exists(directory)) && (yield* fs.readDirectory(directory)).length > 0)
-        return yield* new WorkerdMigrationRequired({ directory });
-    }
-    const handler = yield* workerdHostHandler(options);
+    const hostHandler = yield* workerdHostHandler(options);
+    const framework = options.framework;
+    const handler =
+      framework === undefined
+        ? hostHandler
+        : Effect.gen(function* () {
+            const request = yield* HttpServerRequest.HttpServerRequest;
+            if (new URL(request.url, "https://host.internal").pathname !== frameworkPath)
+              return yield* hostHandler;
+            return yield* framework.files.pipe(
+              Effect.map((files) =>
+                HttpServerResponse.text(files, { contentType: "application/json" }),
+              ),
+              Effect.catch(() => Effect.succeed(HttpServerResponse.empty({ status: 503 }))),
+            );
+          });
     const flags = (process.env.ALCHEMY_WORKERD_V8_FLAGS ?? "").split(/\s+/).filter(Boolean);
     process.env.ALCHEMY_WORKERD_V8_FLAGS = [
       ...flags,
@@ -201,6 +193,35 @@ export const workerdApps = (options: {
     );
     const engine = yield* LocalRuntime.pipe(Effect.provideContext(runtimeContext));
     const services = yield* Effect.context<never>();
+    interface PooledSession {
+      readonly peer: RpcStub<WorkerdAppApi>;
+      readonly socket: NodeWebSocket;
+      readonly record: SocketRecord;
+      readonly opened: Opening["opened"];
+      readonly lifetime: AbortController;
+      broken: boolean;
+      busy: boolean;
+    }
+    const pool: PooledSession[] = [];
+    const idleLimit = 4;
+    const discard = (entry: PooledSession) => {
+      const index = pool.indexOf(entry);
+      if (index >= 0) pool.splice(index, 1);
+      entry.lifetime.abort();
+      try {
+        void entry.peer.cancel().catch(() => {});
+      } catch {
+        // external: capnweb may close a peer before it can be cancelled
+      }
+      try {
+        entry.peer[Symbol.dispose]();
+      } catch {
+        // external: capnweb may refuse disposal of an already closed peer
+      }
+    };
+    const discardPool = () => {
+      for (const entry of pool.slice()) discard(entry);
+    };
     let restarts = 0;
     let lastRestartAt: number | undefined;
     const restarted = (exit: {
@@ -209,6 +230,7 @@ export const workerdApps = (options: {
     }) => {
       restarts += 1;
       lastRestartAt = performance.now();
+      discardPool();
       Effect.runForkWith(services)(
         Effect.logWarning("App runtime restarted").pipe(
           Effect.annotateLogs({
@@ -250,11 +272,10 @@ export const workerdApps = (options: {
             "APP_WORKER_IDLE_SECONDS",
             Option.getOrNull(yield* appWorkerIdleSeconds),
           ),
-          JsonBinding.local("WORKFLOW_ENGINE_FAULTS", yield* engineFaults),
-          JsonBinding.local("SUPERVISOR_FAULTS", yield* supervisorFaults),
           publicEgressBinding,
           JsonBinding.local("SELF_ORIGIN", options.selfOrigin?.origin ?? ""),
           JsonBinding.local("NPM_REGISTRY", options.npmRegistry ?? ""),
+          JsonBinding.local("APPS_FRAMEWORK", framework?.version ?? ""),
           ...(options.selfOrigin === undefined ? [] : [selfOriginBinding]),
           Loopback.local({ binding: "HOST", name: "executor-workflow-host", handler }),
         ],
@@ -274,55 +295,101 @@ export const workerdApps = (options: {
     };
     const connect = (pathname: string) =>
       new NodeWebSocket(websocketUrl(pathname), { headers, perMessageDeflate: false });
+    const usable = (entry: PooledSession) =>
+      !entry.broken && !entry.record.ended() && entry.socket.readyState === NodeWebSocket.OPEN;
+    const run = <A, E>(
+      entry: PooledSession,
+      work: (api: RpcStub<WorkerdAppApi>, signal: AbortSignal) => Effect.Effect<A, E>,
+    ) =>
+      hops
+        .rpc(() => entry.record, work(entry.peer, entry.lifetime.signal))
+        .pipe(
+          Effect.tapCause((cause) => {
+            if (Cause.hasInterruptsOnly(cause)) return Effect.void;
+            if (entry.record.ended() || entry.lifetime.signal.aborted) discard(entry);
+            return Effect.void;
+          }),
+        );
+    const createSession = (opening: Opening): PooledSession => {
+      const socket = connect("/rpc");
+      const record = hops.track(socket);
+      opening.watch(socket);
+      let closed = false;
+      const close = () => {
+        closed = true;
+      };
+      socket.on("close", close);
+      socket.on("error", close);
+      const lifetime = new AbortController();
+      const peer = newWebSocketRpcSession<WorkerdAppApi>(
+        socket as unknown as WebSocket,
+        undefined,
+        { onSendError: () => new Error("App host callback failed") },
+      );
+      const entry: PooledSession = {
+        peer,
+        socket,
+        record,
+        opened: opening.opened,
+        lifetime,
+        broken: false,
+        busy: false,
+      };
+      peer.onRpcBroken(() => {
+        entry.broken = true;
+        lifetime.abort(closed ? TransportClosed : undefined);
+      });
+      return entry;
+    };
+    const start = repeatUnopened((opening) => {
+      const entry = createSession(opening);
+      return entry.opened.pipe(
+        Effect.map(() => {
+          entry.busy = true;
+          pool.push(entry);
+          return entry;
+        }),
+        Effect.tapCause(() => {
+          discard(entry);
+          return Effect.void;
+        }),
+      );
+    });
+    const acquire = Effect.suspend(() => {
+      for (let index = 0; index < pool.length; index++) {
+        const entry = pool[index];
+        if (entry === undefined || entry.busy) continue;
+        if (!usable(entry)) {
+          discard(entry);
+          index -= 1;
+          continue;
+        }
+        entry.busy = true;
+        return Effect.succeed(entry);
+      }
+      return start;
+    });
+    const release = (entry: PooledSession, exit: Exit.Exit<unknown, unknown>) =>
+      Effect.sync(() => {
+        entry.busy = false;
+        const interrupted = Exit.isFailure(exit) && Cause.hasInterrupts(exit.cause);
+        const broken = entry.record.ended() || entry.lifetime.signal.aborted;
+        if (interrupted || broken) {
+          discard(entry);
+          return;
+        }
+        const idle = pool.filter((candidate) => !candidate.busy && usable(candidate)).length;
+        if (idle > idleLimit) discard(entry);
+      });
     const rpc = <A, E>(
       work: (api: RpcStub<WorkerdAppApi>, signal: AbortSignal) => Effect.Effect<A, E>,
     ) =>
-      repeatUnopened((opening) =>
-        session(opening, (api, signal) => Effect.andThen(opening.opened, () => work(api, signal))),
+      Effect.acquireUseRelease(
+        acquire,
+        (entry) => run(entry, work),
+        (entry, exit) => release(entry, exit),
       );
-    const session = <A, E>(
-      opening: Opening,
-      work: (api: RpcStub<WorkerdAppApi>, signal: AbortSignal) => Effect.Effect<A, E>,
-    ) =>
-      Effect.scoped(
-        Effect.gen(function* () {
-          const lifetime = yield* Effect.acquireRelease(
-            Effect.sync(() => new AbortController()),
-            (controller) => Effect.sync(() => controller.abort()),
-          );
-          let socketRecord: SocketRecord | undefined;
-          const peer = yield* Effect.acquireRelease(
-            Effect.sync(() => {
-              const socket = connect("/rpc");
-              socketRecord = hops.track(socket);
-              opening.watch(socket);
-              let closed = false;
-              const close = () => {
-                closed = true;
-              };
-              socket.on("close", close);
-              socket.on("error", close);
-              const peer = newWebSocketRpcSession<WorkerdAppApi>(
-                socket as unknown as WebSocket,
-                undefined,
-                { onSendError: () => new Error("App host callback failed") },
-              );
-              peer.onRpcBroken(() => lifetime.abort(closed ? TransportClosed : undefined));
-              return peer;
-            }),
-            (peer) =>
-              Effect.promise(async () => {
-                lifetime.abort();
-                try {
-                  await peer.cancel();
-                } finally {
-                  peer[Symbol.dispose]();
-                }
-              }).pipe(Effect.catchCause(() => Effect.void)),
-          );
-          return yield* hops.rpc(() => socketRecord, work(peer, lifetime.signal));
-        }),
-      );
+    yield* Effect.addFinalizer(() => Effect.sync(discardPool));
     const changes = (app: string) =>
       Stream.callback<number, RuntimeProtocolFailed>(
         (queue) =>
@@ -402,10 +469,6 @@ export const workerdApps = (options: {
     Effect.catchCause((cause) => {
       const error = Cause.squash(cause);
       if (Cause.hasInterrupts(cause)) return Effect.interrupt;
-      return Effect.fail(
-        Schema.is(WorkerdMigrationRequired)(error) || Schema.is(RuntimeBuildFailed)(error)
-          ? error
-          : engineFailure(),
-      );
+      return Effect.fail(Schema.is(RuntimeBuildFailed)(error) ? error : engineFailure());
     }),
   );

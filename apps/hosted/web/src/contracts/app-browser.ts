@@ -1,4 +1,6 @@
+import { activeId } from "@executor-js/sdk";
 import { hydrated } from "@executor-js/ui/contracts/http";
+import { settles } from "@executor-js/ui/hooks/settle";
 import { revalidated } from "@executor-js/ui/contracts/refresh";
 import { workflowBindings } from "./resources.ts";
 import type { HostedError } from "./errors.ts";
@@ -24,7 +26,7 @@ const skills = Atom.family((key: AppKey) =>
       params: { organization: key.organization, app: key.app },
       query: query(key),
     }),
-  ).pipe(revalidated, protectedQuery),
+  ).pipe(revalidated, settles, protectedQuery),
 );
 const bundle = Atom.family((key: AppKey) =>
   HostedClient.query(
@@ -34,19 +36,19 @@ const bundle = Atom.family((key: AppKey) =>
       params: { organization: key.organization, app: key.app },
       query: query(key),
     }),
-  ).pipe(revalidated, protectedQuery),
+  ).pipe(revalidated, settles, protectedQuery),
 );
 export function appBrowserBindings(
   organization: OrganizationReference,
   app: App,
 ): SkillBindings<HostedError> & WorkflowBindings<HostedError> {
-  const key = new AppKey({ organization, app: app.id, version: app.activeVersion });
+  const key = new AppKey({ organization, app: app.id, version: activeId(app) });
   return {
     skills: skills(key),
     ...workflowBindings({
       organization,
       app: app.id,
-      version: app.activeVersion ?? undefined,
+      version: activeId(app) ?? undefined,
     }),
     bundle: bundle(key),
   };
