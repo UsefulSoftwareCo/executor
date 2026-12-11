@@ -2,7 +2,6 @@
 # Read from source with the TypeScript checker: every Config constructor call with a known name in the modules
 # apps/hosted/cloud/src/main.ts imports, directly or not. That can include code those modules never run;
 # `(a name its caller passes)` marks a read whose key a caller supplies. Cloudflare bindings are not listed.
-(a name its caller passes)  Config.Redacted in apps/hosted/cloud/src/infrastructure/secrets.ts
 (a name its caller passes)  Config.Redacted in apps/hosted/server/src/implementation/first-party-oauth.ts
 (a name its caller passes)  Config.String in packages/telemetry/src/product-analytics.ts
 (a name its caller passes)  Config.schema in packages/sdk/src/implementation/declaration-config.ts
@@ -25,8 +24,8 @@ CHATGPT_REDIRECT_URI  Config.String in apps/hosted/cloud/src/implementation/chat
 CLOUDFLARE_ACCOUNT_ID  Config.String in apps/hosted/cloud/src/infrastructure/source.ts
 CLOUDFLARE_ACCOUNT_ID  Config.String in apps/hosted/cloud/src/main.ts
 CLOUDFLARE_ZONE_ID  Config.String in apps/hosted/cloud/src/infrastructure/email.ts
-CLOUD_CATALOG_COPY_REBUILD_PACE  Config.String in apps/hosted/cloud/src/infrastructure/data-steps.ts
-CLOUD_CATALOG_COPY_REBUILD_SCOPE  Config.String in apps/hosted/cloud/src/infrastructure/data-steps.ts
+CLOUD_APPS_HOST_CONTRACT_REBUILD_PACE  Config.String in apps/hosted/cloud/src/infrastructure/data-steps.ts
+CLOUD_APPS_HOST_CONTRACT_REBUILD_SCOPE  Config.String in apps/hosted/cloud/src/infrastructure/data-steps.ts
 CLOUD_DATABASE_CONNECTION_LIMIT  Config.Number in apps/hosted/cloud/src/infrastructure/database.ts
 CLOUD_DATA_STEPS_APPLY_THROUGH  Config.String in apps/hosted/cloud/src/infrastructure/data-steps.ts
 CLOUD_DATA_STEPS_REPORT  Config.NonEmptyString in apps/hosted/cloud/src/infrastructure/data-steps.ts
@@ -55,7 +54,6 @@ EXECUTOR_APP_WORKER_IDLE_SECONDS  Config.schema in packages/sdk/src/implementati
 EXECUTOR_BUILD_VERSION  Config.NonEmptyString in apps/hosted/cloud/src/infrastructure/release.ts
 EXECUTOR_BUILD_VERSION  Config.String in packages/dashboard-start/src/implementation/build-header.ts
 EXECUTOR_BUILD_VERSION  Config.String in packages/telemetry/src/config.ts
-EXECUTOR_CATALOG_COPY_REBUILD_SCOPE  Config.String in packages/app-management/src/implementation/host-data-steps.ts
 EXECUTOR_CATALOG_URL  Config.String in apps/hosted/cloud/src/infrastructure/app-catalog.ts
 EXECUTOR_CATALOG_URL  Config.String in apps/hosted/cloud/src/main.ts
 EXECUTOR_CATALOG_URL  Config.String in packages/catalog/src/contracts/catalog.ts

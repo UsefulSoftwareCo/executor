@@ -174,6 +174,12 @@ export default AppsControl.make(
         sql,
         addresses,
         addressStatusOf(sql),
+        () =>
+          Effect.die(
+            new Error(
+              "No app source in AppsControl, which serves apps and never builds their pages",
+            ),
+          ),
         made.options(executor),
         undefined,
         cloudPublicRateLimit(yield* rateLimits, admitPublicWrite(yield* bindings)),

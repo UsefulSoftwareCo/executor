@@ -12,10 +12,6 @@ import {
 } from "./src/infrastructure/executor-sh-setting.ts";
 import { missingV1WorkosKey } from "./src/infrastructure/v1-api-key-settings.ts";
 import {
-  v1McpForwardSecretName,
-  v1SessionHandoffSecretName,
-} from "./src/infrastructure/secrets.ts";
-import {
   firstPartyGitHubSettings,
   firstPartyGoogleSettings,
   firstPartySlackSettings,
@@ -264,24 +260,6 @@ export default Alchemy.Stack(
         environment: production,
       }).pipe(retain()),
     );
-
-    const v1Forward = yield* nonEmptySecret(v1McpForwardSecretName);
-    if (Option.isSome(v1Forward))
-      yield* GitHub.Secret(`production-${v1McpForwardSecretName}`, {
-        ...target,
-        name: v1McpForwardSecretName,
-        value: v1Forward.value,
-        environment: production,
-      }).pipe(retain());
-
-    const v1Handoff = yield* nonEmptySecret(v1SessionHandoffSecretName);
-    if (Option.isSome(v1Handoff))
-      yield* GitHub.Secret(`production-${v1SessionHandoffSecretName}`, {
-        ...target,
-        name: v1SessionHandoffSecretName,
-        value: v1Handoff.value,
-        environment: production,
-      }).pipe(retain());
 
     const publicRuleset = yield* GitHub.Ruleset("PublicExport", {
       owner,

@@ -3,10 +3,6 @@ import {
   OrganizationId,
   OrganizationLogo,
 } from "@executor-js/hosted-server";
-import {
-  OrganizationReference,
-  RequireOrganization,
-} from "@executor-js/hosted-server/organization";
 import { ApiError } from "@executor-js/utils/api-error";
 import { Context, Effect, Schema } from "effect";
 import {
@@ -37,7 +33,6 @@ export type TeamDetails = typeof TeamDetails.Type;
 export const CreateTeam = Schema.Struct({
   ...TeamDetails.fields,
   logo: Schema.Union([OrganizationLogo, UploadedOrganizationIcon]),
-  next: Schema.optionalKey(Schema.Literal("setup")),
 });
 export type CreateTeam = typeof CreateTeam.Type;
 export const TeamDetailsInvalid = ApiError.define({
@@ -78,17 +73,7 @@ export const OnboardingEntry = Schema.Union([
   OnboardingDraft,
 ]);
 
-export const SetupSequence = Schema.Struct({
-  order: Schema.optionalKey(Schema.Literals(["accounts_first", "assistant_first"])),
-  enrolled: Schema.optionalKey(Schema.Boolean),
-});
-export type SetupSequence = typeof SetupSequence.Type;
-
-export const OnboardingTeamCreated = Schema.Struct({
-  ...OnboardingReady.fields,
-  setup: Schema.optionalKey(SetupSequence),
-});
-export const OnboardingCreated = Schema.Union([OnboardingTeamCreated, OnboardingInvitation]);
+export const OnboardingCreated = Schema.Union([OnboardingReady, OnboardingInvitation]);
 
 export const OnboardingUnavailable = ApiError.define({
   tag: "OnboardingUnavailable",
@@ -117,10 +102,6 @@ export class Onboarding extends Context.Service<
       userId: string,
       details: CreateTeam,
     ) => Effect.Effect<typeof OnboardingCreated.Type, OnboardingUnavailable>;
-    readonly setup: (
-      userId: string,
-      organization: OrganizationId,
-    ) => Effect.Effect<SetupSequence, OnboardingUnavailable>;
     readonly icon: (
       userId: string,
       owner: string,
@@ -153,15 +134,4 @@ export const onboardingGroup = HttpApiGroup.make("onboarding")
       error: [OnboardingUnavailable, TeamIconNotFound],
     }),
   )
-  .middleware(RequireBrowserSession);
-
-export const setupGroup = HttpApiGroup.make("setup")
-  .add(
-    HttpApiEndpoint.get("sequence", "/api/organizations/:organization/setup", {
-      params: { organization: OrganizationReference },
-      success: SetupSequence,
-      error: OnboardingUnavailable,
-    }),
-  )
-  .middleware(RequireOrganization)
   .middleware(RequireBrowserSession);

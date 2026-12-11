@@ -15,12 +15,18 @@ export interface StoredBuild {
   >;
   readonly url: string;
   readonly vendor: string | null;
+  /**
+   * The version of the app contract the build was made for (`CONTRACT_VERSION` of `apps`).
+   * Absent from a build made before it was stamped, which is contract version 1.
+   */
+  readonly contractVersion?: number | undefined;
 }
 
 export interface BuiltApp {
   readonly mainModule: string;
   readonly modules: StoredBuild["modules"];
   readonly vendor: string | null;
+  readonly contractVersion: number;
   readonly installMs: number;
   readonly bundleMs: number;
   readonly vendorMs: number;
@@ -32,6 +38,15 @@ export interface BuiltApp {
         readonly buildMs: number;
       }
     | undefined;
+  /** The app's preview (`preview.ts`): its page, server and SQLite glue for one sandboxed tab. */
+  readonly preview?:
+    | {
+        readonly files: ReadonlyArray<{ readonly path: string; readonly base64: string }>;
+        readonly buildMs: number;
+      }
+    | undefined;
+  /** What the build skipped without failing, such as a preview it could not build. */
+  readonly warnings?: ReadonlyArray<string> | undefined;
 }
 
 export interface BuildFailure {
@@ -254,6 +269,7 @@ export type PlatformStopTag =
   | "NotStarted"
   | "BegunElsewhere"
   | "AppStopped"
+  /** No host gives it now: kept so records and answers stored before stateless apps still read. */
   | "SubrequestBudget"
   | "OrganizationNotNamed";
 
@@ -277,13 +293,6 @@ export const platformStops = {
     message: `${reason} while this call ran, so the call was cut off before the app answered. It may have partly run.`,
     action: "The call may have partly run.",
     retryable: false,
-  }),
-  subrequestBudget: (): PlatformStopReport => ({
-    tag: "SubrequestBudget",
-    message:
-      "The app's copy had made most of the outbound requests the platform allows one copy over its life, or could no longer send any, so the app host replaced the copy while the call ran, cutting the call off before the app answered. It may have partly run, so Executor did not send it again. The new copy has a full allowance.",
-    action: "The call may have partly run; send it again only if repeating it is safe.",
-    retryable: true,
   }),
   cpu: (limitMs: number | null): PlatformStopReport => ({
     tag: "CpuLimitExceeded",
@@ -369,11 +378,9 @@ export const platformStopOfTag = (tag: string, message: string): PlatformStopRep
               ? { ...platformStops.begunElsewhere(), message }
               : tag === "AppStopped"
                 ? { ...platformStops.appStopped(""), message }
-                : tag === "SubrequestBudget"
-                  ? { ...platformStops.subrequestBudget(), message }
-                  : tag === "OrganizationNotNamed"
-                    ? { ...platformStops.organizationNotNamed(), message }
-                    : undefined;
+                : tag === "OrganizationNotNamed"
+                  ? { ...platformStops.organizationNotNamed(), message }
+                  : undefined;
 
 export const platformStopFrame = (stop: PlatformStopReport) => `${stop.tag}\u0000${stop.message}`;
 
@@ -433,18 +440,6 @@ export interface AppDefect {
 }
 
 const DEFECT_MESSAGE_CHARS = 1_000;
-
-export const encodeAppDefect = (defect: AppDefect): string =>
-  btoa(
-    String.fromCharCode(
-      ...new TextEncoder().encode(
-        JSON.stringify({ ...defect, message: defect.message.slice(0, DEFECT_MESSAGE_CHARS) }),
-      ),
-    ),
-  )
-    .replaceAll("+", "-")
-    .replaceAll("/", "_")
-    .replace(/=+$/u, "");
 
 export const APP_FAILURE_HEADER = "x-executor-app-failure";
 

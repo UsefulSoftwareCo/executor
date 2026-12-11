@@ -88,31 +88,39 @@ export const migrateAppAccountLinks = Effect.gen(function* () {
     on hosted_app_account_links (app, subject, requirement, account) where subject is not null`;
   yield* sql`create index if not exists hosted_app_account_links_account
     on hosted_app_account_links (account, app)`;
-  yield* sql`insert into hosted_app_account_links
-      (app, requirement, subject, account, linked_by, created_at)
-    select p.app, p.requirement, p.subject, p.account, p.subject, min(p.created_at)
-      from (${sql.literal(profileLinks)}) p
-      join executor_apps app on app.id = p.app
-      join executor_accounts a on a.id = p.account and a.owner = app.owner
-      join "user" u on u.id = p.subject
-      where p.copy is null and (p.plain is not true or p.position = 1)
-      group by p.app, p.requirement, p.subject, p.account
-    on conflict do nothing`;
+  const [legacy] = yield* sql<{ readonly profiles: boolean }>`select
+    to_regclass('executor_installations') is not null
+      and to_regclass('executor_profile_app_copies') is not null as profiles`;
+  const profiles = legacy?.profiles === true;
+  if (profiles)
+    yield* sql`insert into hosted_app_account_links
+        (app, requirement, subject, account, linked_by, created_at)
+      select p.app, p.requirement, p.subject, p.account, p.subject, min(p.created_at)
+        from (${sql.literal(profileLinks)}) p
+        join executor_apps app on app.id = p.app
+        join executor_accounts a on a.id = p.account and a.owner = app.owner
+        join "user" u on u.id = p.subject
+        where p.copy is null and (p.plain is not true or p.position = 1)
+        group by p.app, p.requirement, p.subject, p.account
+      on conflict do nothing`;
   const member = (actor: string, owner: string) => `exists (
     select 1 from member m
       where m."userId" = ${actor} and 'organization:' || m."organizationId" = ${owner})`;
   yield* sql`update executor_schedules s set enabled = false, next_at = null
     where s.enabled and not ${sql.literal(member("s.actor", "s.owner"))}`;
-  yield* sql`update executor_profile_app_copies c set enable = coalesce((
-      select json_agg(e.id order by e.id) from json_array_elements_text(c.enable) e(id)
-        join executor_schedules s on s.id = e.id
-        where ${sql.literal(member("s.actor", "c.owner"))}), '[]'::json)`;
-  yield* sql`update hosted_connection_access h
-    set target = jsonb_set(h.target, '{app}', to_jsonb(c.id))
-    from executor_profile_app_copies c
-    where h.target ? 'installation' and c.profiles::jsonb ? (h.target ->> 'installation')`;
+  if (profiles) {
+    yield* sql`update executor_profile_app_copies c set enable = coalesce((
+        select json_agg(e.id order by e.id) from json_array_elements_text(c.enable) e(id)
+          join executor_schedules s on s.id = e.id
+          where ${sql.literal(member("s.actor", "c.owner"))}), '[]'::json)`;
+    yield* sql`update hosted_connection_access h
+      set target = jsonb_set(h.target, '{app}', to_jsonb(c.id))
+      from executor_profile_app_copies c
+      where h.target ? 'installation' and c.profiles::jsonb ? (h.target ->> 'installation')`;
+  }
   yield* sql`update hosted_connection_access set target = target - 'installation'
     where target ? 'installation'`;
+  if (!profiles) return;
   yield* sql`update "mcpConnection" c set policy = jsonb_set(c.policy::jsonb, '{apps}',
       ${sql.literal(convertedEntries("c.policy::jsonb -> 'apps'", "runsAs", "jsonb_array_length(converted.entry -> 'runsAs') > 0"))})::text
     where ${sql.literal(namesProfile("c.policy::jsonb -> 'apps'", "runsAs"))}`;

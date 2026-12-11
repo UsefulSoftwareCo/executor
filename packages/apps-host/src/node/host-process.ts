@@ -16,7 +16,6 @@ import {
   defaultFileLimits,
   defaultHostLimits,
   type FileLimits,
-  type CopySubrequestLimits,
   type HostLimits,
 } from "../contracts/limits.ts";
 import {
@@ -86,51 +85,8 @@ export const startAppsHost = (options: {
   readonly loader?: "named" | "unnamed" | undefined;
   readonly fileLimits?: FileLimits | undefined;
   readonly hostLimits?: HostLimits | undefined;
-  readonly copySubrequests?: CopySubrequestLimits | undefined;
-  readonly readsLeaveCopyForTest?: boolean | undefined;
-  readonly platformSubrequestsForTest?: number | undefined;
-  readonly probeCopyForTest?: "forged" | "unanswered" | undefined;
-  readonly setWakePauseForTest?:
-    | { readonly beyondMs: number; readonly pauseMs: number }
-    | undefined;
-  readonly setWakeLateForTest?: { readonly beyondMs: number; readonly lateMs: number } | undefined;
-  readonly alarmPauseAfterSettleForTestMs?: number | undefined;
   readonly capabilities?: CapabilitiesHandler | undefined;
   readonly egress?: AppEgress | undefined;
-  readonly unreachableForTest?: boolean | undefined;
-  readonly failedTouchesForTest?: number | undefined;
-  readonly answersLostForTest?: number | undefined;
-  readonly answersEmptiedForTest?: number | undefined;
-  readonly closesLostForTest?: number | undefined;
-  readonly abortCallForTest?:
-    | "before-begin"
-    | "after-begin"
-    | "listing-before-begin"
-    | "request-before-begin"
-    | "request-after-answer"
-    | undefined;
-  readonly abortCallTimesForTest?: number | undefined;
-  readonly newIsolateAfterStopForTest?: number | undefined;
-  readonly wrongAppBuildForTest?: number | undefined;
-  readonly deployPauseForTestMs?: number | undefined;
-  readonly deployAnswerLostForTest?: number | undefined;
-  readonly deployRejectedForTest?: number | undefined;
-  readonly alarmDuringCallsForTestMs?: number | undefined;
-  readonly alarmWritesFailingForTestMs?: number | undefined;
-  readonly settleFailingForTest?: number | undefined;
-  readonly removalMarkFailingForTest?: number | undefined;
-  readonly admittedFailingForTest?: number | undefined;
-  readonly databaseFullForTestMs?: number | undefined;
-  readonly settleLateForTest?: number | undefined;
-  readonly wakeLateForTest?: number | undefined;
-  readonly ingestFailingForTest?: number | undefined;
-  readonly beginFailingForTest?: number | undefined;
-  readonly recordPrunedForTest?: number | undefined;
-  readonly eventsRefusedForTest?: number | undefined;
-  readonly eventsRetryForTestMs?: number | undefined;
-  readonly eventsDroppedForTest?: number | undefined;
-  readonly eventsRefusedOnFirstBuildForTest?: number | undefined;
-  readonly cleanupFailingForTest?: number | undefined;
   readonly shippedVendor?: string | undefined;
   readonly pageMode?: "files" | "surface" | "surface-then-files" | undefined;
   readonly namedOrganizations?: string | undefined;
@@ -228,69 +184,11 @@ export const startAppsHost = (options: {
           JsonBinding.local("PAGE_MODE", options.pageMode ?? "surface-then-files"),
           JsonBinding.local("WAKE_LIMIT_PER_HOUR", limits.wakesPerHour),
           JsonBinding.local("WAKE_SPACING_MS", limits.wakeSpacingMs),
-          JsonBinding.local("LOADED_APPS_LIMIT", limits.loadedApps),
           JsonBinding.local("STARTS_AT_ONCE", limits.startsAtOnce),
           JsonBinding.local("FIRST_RESPONSE_MS", limits.firstResponseMs),
           JsonBinding.local("FIRST_RESPONSE_CEILING_MS", limits.firstResponseCeilingMs),
           JsonBinding.local("DATABASE_BYTES_LIMIT", limits.databaseBytes),
           JsonBinding.local("RECORDS_BYTES_LIMIT", limits.recordsBytes),
-          JsonBinding.local("IDLE_GAP_MS", limits.idleGapMs),
-          JsonBinding.local("IDLE_HOLD_MS", limits.idleHoldMs),
-          JsonBinding.local("APP_COPY_SUBREQUESTS", options.copySubrequests ?? null),
-          JsonBinding.local("READS_LEAVE_COPY_FOR_TEST", options.readsLeaveCopyForTest === true),
-          JsonBinding.local(
-            "PLATFORM_SUBREQUESTS_FOR_TEST",
-            options.platformSubrequestsForTest ?? null,
-          ),
-          JsonBinding.local("PROBE_COPY_FOR_TEST", options.probeCopyForTest ?? null),
-          JsonBinding.local("SET_WAKE_PAUSE_FOR_TEST", options.setWakePauseForTest ?? null),
-          JsonBinding.local("SET_WAKE_LATE_FOR_TEST", options.setWakeLateForTest ?? null),
-          JsonBinding.local(
-            "ALARM_PAUSE_AFTER_SETTLE_FOR_TEST_MS",
-            options.alarmPauseAfterSettleForTestMs ?? 0,
-          ),
-          JsonBinding.local("FAILED_TOUCHES_FOR_TEST", options.failedTouchesForTest ?? 0),
-          JsonBinding.local("ANSWERS_LOST_FOR_TEST", options.answersLostForTest ?? 0),
-          JsonBinding.local("ANSWERS_EMPTIED_FOR_TEST", options.answersEmptiedForTest ?? 0),
-          JsonBinding.local("CLOSES_LOST_FOR_TEST", options.closesLostForTest ?? 0),
-          JsonBinding.local("ABORT_CALL_FOR_TEST", options.abortCallForTest ?? ""),
-          JsonBinding.local("ABORT_CALL_TIMES_FOR_TEST", options.abortCallTimesForTest ?? 1),
-          JsonBinding.local("WRONG_APP_BUILD_FOR_TEST", options.wrongAppBuildForTest ?? 0),
-          JsonBinding.local(
-            "NEW_ISOLATE_AFTER_STOP_FOR_TEST",
-            options.newIsolateAfterStopForTest ?? 0,
-          ),
-          JsonBinding.local("DEPLOY_PAUSE_FOR_TEST_MS", options.deployPauseForTestMs ?? 0),
-          JsonBinding.local("DEPLOY_ANSWER_LOST_FOR_TEST", options.deployAnswerLostForTest ?? 0),
-          JsonBinding.local("DEPLOY_REJECTED_FOR_TEST", options.deployRejectedForTest ?? 0),
-          JsonBinding.local(
-            "ALARM_DURING_CALLS_FOR_TEST_MS",
-            options.alarmDuringCallsForTestMs ?? 0,
-          ),
-          JsonBinding.local("SETTLE_FAILING_FOR_TEST", options.settleFailingForTest ?? 0),
-          JsonBinding.local(
-            "REMOVAL_MARK_FAILING_FOR_TEST",
-            options.removalMarkFailingForTest ?? 0,
-          ),
-          JsonBinding.local("ADMITTED_FAILING_FOR_TEST", options.admittedFailingForTest ?? 0),
-          JsonBinding.local("DATABASE_FULL_FOR_TEST_MS", options.databaseFullForTestMs ?? 0),
-          JsonBinding.local("SETTLE_LATE_FOR_TEST", options.settleLateForTest ?? 0),
-          JsonBinding.local("WAKE_LATE_FOR_TEST", options.wakeLateForTest ?? 0),
-          JsonBinding.local("INGEST_FAILING_FOR_TEST", options.ingestFailingForTest ?? 0),
-          JsonBinding.local("BEGIN_FAILING_FOR_TEST", options.beginFailingForTest ?? 0),
-          JsonBinding.local("RECORD_PRUNED_FOR_TEST", options.recordPrunedForTest ?? 0),
-          JsonBinding.local("EVENTS_REFUSED_FOR_TEST", options.eventsRefusedForTest ?? 0),
-          JsonBinding.local("EVENTS_RETRY_FOR_TEST_MS", options.eventsRetryForTestMs ?? 0),
-          JsonBinding.local("EVENTS_DROPPED_FOR_TEST", options.eventsDroppedForTest ?? 0),
-          JsonBinding.local(
-            "EVENTS_REFUSED_ON_FIRST_BUILD_FOR_TEST",
-            options.eventsRefusedOnFirstBuildForTest ?? 0,
-          ),
-          JsonBinding.local("CLEANUP_FAILING_FOR_TEST", options.cleanupFailingForTest ?? 0),
-          JsonBinding.local(
-            "ALARM_WRITES_FAILING_FOR_TEST_MS",
-            options.alarmWritesFailingForTestMs ?? 0,
-          ),
           JsonBinding.local("APPS_PRIVATE_FETCH", options.egress?.allowPrivateAppFetch === true),
           JsonBinding.local("APPS_ALLOWED_ORIGINS", [...(options.egress?.allowedOrigins ?? [])]),
           JsonBinding.local(
@@ -325,7 +223,7 @@ export const startAppsHost = (options: {
     const send = yield* FetchHttpClient.Fetch;
     const host = makeAppsHost(
       {
-        origin: options.unreachableForTest === true ? "http://127.0.0.1:1" : origin.toString(),
+        origin: origin.toString(),
         secret,
         send: (request) => send(request, { keepalive: false }),
         socket: (url, headers) =>

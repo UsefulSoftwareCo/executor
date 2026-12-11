@@ -1,5 +1,5 @@
-# Every HTTP route the local server serves to requests for its product host: 248 routes,
-# 210 of them typed endpoints described in the API group file of the same name.
+# Every HTTP route the local server serves to requests for its product host: 269 routes,
+# 218 of them typed endpoints described in the API group file of the same name.
 # Recorded from the router table of a real in-process boot on a fresh data directory, by `bun run surface`.
 # Who gets in: each route got one request with no credentials, cookies or Origin header (`anonymous`),
 # and each GET, HEAD or any-method route also got one request as each of these callers: API key, dashboard session.
@@ -33,6 +33,9 @@ DELETE /auth/session  router middleware layers 1
 DELETE /dashboard/api/accounts/:account  anonymous: rejected 401 DashboardUnauthorized
 DELETE /dashboard/api/accounts/:account  endpoint dashboard.disconnectAccount
 DELETE /dashboard/api/accounts/:account  router middleware layers 1
+DELETE /dashboard/api/apps-host/apps/:app/accounts/:name/link  anonymous: rejected 403 Refused
+DELETE /dashboard/api/apps-host/apps/:app/accounts/:name/link  raw router handler
+DELETE /dashboard/api/apps-host/apps/:app/accounts/:name/link  router middleware layers 0
 DELETE /dashboard/api/apps/:app  anonymous: rejected 401 DashboardUnauthorized
 DELETE /dashboard/api/apps/:app  endpoint dashboard.deleteApp
 DELETE /dashboard/api/apps/:app  router middleware layers 1
@@ -186,6 +189,26 @@ GET /api/apps/:app/history  anonymous: rejected 401 DashboardUnauthorized
 GET /api/apps/:app/history  dashboard session: admitted 404 AppNotFound
 GET /api/apps/:app/history  endpoint appManagement.history
 GET /api/apps/:app/history  router middleware layers 4
+GET /api/apps/:app/records/calls  API key: admitted 409 RecordsNotKept
+GET /api/apps/:app/records/calls  anonymous: rejected 401
+GET /api/apps/:app/records/calls  dashboard session: admitted 409 RecordsNotKept
+GET /api/apps/:app/records/calls  endpoint appRecords.calls
+GET /api/apps/:app/records/calls  router middleware layers 1
+GET /api/apps/:app/records/traces/:trace  API key: admitted 409 RecordsNotKept
+GET /api/apps/:app/records/traces/:trace  anonymous: rejected 401
+GET /api/apps/:app/records/traces/:trace  dashboard session: admitted 409 RecordsNotKept
+GET /api/apps/:app/records/traces/:trace  endpoint appRecords.trace
+GET /api/apps/:app/records/traces/:trace  router middleware layers 1
+GET /api/apps/:app/runs  API key: admitted 409 RecordsNotKept
+GET /api/apps/:app/runs  anonymous: rejected 401
+GET /api/apps/:app/runs  dashboard session: admitted 409 RecordsNotKept
+GET /api/apps/:app/runs  endpoint appRuns.list
+GET /api/apps/:app/runs  router middleware layers 1
+GET /api/apps/:app/runs/:run  API key: admitted 409 RecordsNotKept
+GET /api/apps/:app/runs/:run  anonymous: rejected 401
+GET /api/apps/:app/runs/:run  dashboard session: admitted 409 RecordsNotKept
+GET /api/apps/:app/runs/:run  endpoint appRuns.get
+GET /api/apps/:app/runs/:run  router middleware layers 1
 GET /api/apps/:app/workspace  API key: admitted 404 AppNotFound
 GET /api/apps/:app/workspace  anonymous: rejected 401 DashboardUnauthorized
 GET /api/apps/:app/workspace  dashboard session: admitted 404 AppNotFound
@@ -281,6 +304,26 @@ GET /dashboard/api/accounts/:account  anonymous: rejected 401 DashboardUnauthori
 GET /dashboard/api/accounts/:account  dashboard session: admitted 404 AccountNotFound
 GET /dashboard/api/accounts/:account  endpoint dashboard.account
 GET /dashboard/api/accounts/:account  router middleware layers 1
+GET /dashboard/api/apps-host/accounts/:account/uses  API key: rejected 403 Refused
+GET /dashboard/api/apps-host/accounts/:account/uses  anonymous: rejected 403 Refused
+GET /dashboard/api/apps-host/accounts/:account/uses  dashboard session: rejected 403 Refused
+GET /dashboard/api/apps-host/accounts/:account/uses  raw router handler
+GET /dashboard/api/apps-host/accounts/:account/uses  router middleware layers 0
+GET /dashboard/api/apps-host/apps/:app/accounts  API key: rejected 403 Refused
+GET /dashboard/api/apps-host/apps/:app/accounts  anonymous: rejected 403 Refused
+GET /dashboard/api/apps-host/apps/:app/accounts  dashboard session: rejected 403 Refused
+GET /dashboard/api/apps-host/apps/:app/accounts  raw router handler
+GET /dashboard/api/apps-host/apps/:app/accounts  router middleware layers 0
+GET /dashboard/api/apps-host/apps/:app/settings  API key: rejected 403 Refused
+GET /dashboard/api/apps-host/apps/:app/settings  anonymous: rejected 403 Refused
+GET /dashboard/api/apps-host/apps/:app/settings  dashboard session: rejected 403 Refused
+GET /dashboard/api/apps-host/apps/:app/settings  raw router handler
+GET /dashboard/api/apps-host/apps/:app/settings  router middleware layers 0
+GET /dashboard/api/apps-host/icons/:hash  API key: admitted 404
+GET /dashboard/api/apps-host/icons/:hash  anonymous: admitted 404
+GET /dashboard/api/apps-host/icons/:hash  dashboard session: admitted 404
+GET /dashboard/api/apps-host/icons/:hash  raw router handler
+GET /dashboard/api/apps-host/icons/:hash  router middleware layers 0
 GET /dashboard/api/apps/:app  API key: admitted 404 AppNotFound
 GET /dashboard/api/apps/:app  anonymous: rejected 401 DashboardUnauthorized
 GET /dashboard/api/apps/:app  dashboard session: admitted 404 AppNotFound
@@ -431,11 +474,6 @@ GET /dashboard/api/overview  anonymous: rejected 401 DashboardUnauthorized
 GET /dashboard/api/overview  dashboard session: admitted 200
 GET /dashboard/api/overview  endpoint dashboard.overview
 GET /dashboard/api/overview  router middleware layers 1
-GET /dashboard/api/owner-migration  API key: admitted 200
-GET /dashboard/api/owner-migration  anonymous: rejected 401 DashboardUnauthorized
-GET /dashboard/api/owner-migration  dashboard session: admitted 200
-GET /dashboard/api/owner-migration  endpoint dashboard.ownerMigration
-GET /dashboard/api/owner-migration  router middleware layers 1
 GET /dashboard/api/scheduled-runs  API key: admitted 200
 GET /dashboard/api/scheduled-runs  anonymous: rejected 401 DashboardUnauthorized
 GET /dashboard/api/scheduled-runs  dashboard session: admitted 200
@@ -808,15 +846,30 @@ POST /api/apps  router middleware layers 4
 POST /api/apps/:app/commits  anonymous: rejected 401 DashboardUnauthorized
 POST /api/apps/:app/commits  endpoint appManagement.commit
 POST /api/apps/:app/commits  router middleware layers 4
+POST /api/apps/:app/database/query  anonymous: rejected 401
+POST /api/apps/:app/database/query  endpoint appRecords.database
+POST /api/apps/:app/database/query  router middleware layers 1
 POST /api/apps/:app/deploy  anonymous: rejected 401 DashboardUnauthorized
 POST /api/apps/:app/deploy  endpoint appManagement.deploy
 POST /api/apps/:app/deploy  router middleware layers 4
+POST /api/apps/:app/jobs/:job/run  anonymous: rejected 401
+POST /api/apps/:app/jobs/:job/run  endpoint appRuns.runJob
+POST /api/apps/:app/jobs/:job/run  router middleware layers 1
 POST /api/apps/:app/package-versions  anonymous: rejected 401 DashboardUnauthorized
 POST /api/apps/:app/package-versions  endpoint appManagement.publishVersion
 POST /api/apps/:app/package-versions  router middleware layers 4
 POST /api/apps/:app/publication  anonymous: rejected 401 DashboardUnauthorized
 POST /api/apps/:app/publication  endpoint appManagement.publish
 POST /api/apps/:app/publication  router middleware layers 4
+POST /api/apps/:app/records/query  anonymous: rejected 401
+POST /api/apps/:app/records/query  endpoint appRecords.query
+POST /api/apps/:app/records/query  router middleware layers 1
+POST /api/apps/:app/runs/:run/cancel  anonymous: rejected 401
+POST /api/apps/:app/runs/:run/cancel  endpoint appRuns.cancel
+POST /api/apps/:app/runs/:run/cancel  router middleware layers 1
+POST /api/apps/:app/runs/:run/rerun  anonymous: rejected 401
+POST /api/apps/:app/runs/:run/rerun  endpoint appRuns.rerun
+POST /api/apps/:app/runs/:run/rerun  router middleware layers 1
 POST /api/apps/copies  anonymous: rejected 401 DashboardUnauthorized
 POST /api/apps/copies  endpoint appManagement.copy
 POST /api/apps/copies  router middleware layers 4
@@ -841,6 +894,24 @@ POST /dashboard/api/accounts/oauth/complete  router middleware layers 1
 POST /dashboard/api/accounts/oauth/setup  anonymous: rejected 401 DashboardUnauthorized
 POST /dashboard/api/accounts/oauth/setup  endpoint dashboard.oauthSetup
 POST /dashboard/api/accounts/oauth/setup  router middleware layers 1
+POST /dashboard/api/apps-host/apps/:app/accounts/:name/check  anonymous: rejected 403 Refused
+POST /dashboard/api/apps-host/apps/:app/accounts/:name/check  raw router handler
+POST /dashboard/api/apps-host/apps/:app/accounts/:name/check  router middleware layers 0
+POST /dashboard/api/apps-host/apps/:app/accounts/:name/connections  anonymous: rejected 403 Refused
+POST /dashboard/api/apps-host/apps/:app/accounts/:name/connections  raw router handler
+POST /dashboard/api/apps-host/apps/:app/accounts/:name/connections  router middleware layers 0
+POST /dashboard/api/apps-host/apps/:app/accounts/hooks/:event/retry  anonymous: rejected 403 Refused
+POST /dashboard/api/apps-host/apps/:app/accounts/hooks/:event/retry  raw router handler
+POST /dashboard/api/apps-host/apps/:app/accounts/hooks/:event/retry  router middleware layers 0
+POST /dashboard/api/apps-host/apps/:app/settings/:name/check  anonymous: rejected 403 Refused
+POST /dashboard/api/apps-host/apps/:app/settings/:name/check  raw router handler
+POST /dashboard/api/apps-host/apps/:app/settings/:name/check  router middleware layers 0
+POST /dashboard/api/apps-host/connections/:connection/return  anonymous: admitted 400 Failed
+POST /dashboard/api/apps-host/connections/:connection/return  raw router handler
+POST /dashboard/api/apps-host/connections/:connection/return  router middleware layers 0
+POST /dashboard/api/apps-host/members/:member/end-links  anonymous: admitted 400 Failed
+POST /dashboard/api/apps-host/members/:member/end-links  raw router handler
+POST /dashboard/api/apps-host/members/:member/end-links  router middleware layers 0
 POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  anonymous: rejected 401 DashboardUnauthorized
 POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  endpoint dashboard.appConnect
 POST /dashboard/api/apps/:app/accounts/app/:requirement/connections  router middleware layers 1
@@ -1012,6 +1083,12 @@ POST /webhook-setup/api/:app/:subscription  router middleware layers 0
 POST /webhook-setup/api/:app/:subscription/confirm-removal  anonymous: rejected 403 AuthForbidden
 POST /webhook-setup/api/:app/:subscription/confirm-removal  endpoint webhookSetup.confirmRemoval
 POST /webhook-setup/api/:app/:subscription/confirm-removal  router middleware layers 0
+PUT /dashboard/api/apps-host/apps/:app/accounts/:name/link  anonymous: rejected 403 Refused
+PUT /dashboard/api/apps-host/apps/:app/accounts/:name/link  raw router handler
+PUT /dashboard/api/apps-host/apps/:app/accounts/:name/link  router middleware layers 0
+PUT /dashboard/api/apps-host/apps/:app/settings/:name  anonymous: rejected 403 Refused
+PUT /dashboard/api/apps-host/apps/:app/settings/:name  raw router handler
+PUT /dashboard/api/apps-host/apps/:app/settings/:name  router middleware layers 0
 PUT /dashboard/api/apps/:app/accounts/app/:requirement/:account  anonymous: rejected 401 DashboardUnauthorized
 PUT /dashboard/api/apps/:app/accounts/app/:requirement/:account  endpoint dashboard.appLink
 PUT /dashboard/api/apps/:app/accounts/app/:requirement/:account  router middleware layers 1

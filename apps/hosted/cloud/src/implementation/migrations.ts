@@ -223,6 +223,37 @@ export const migrateDropDeadV1ImportAndSetupTables = Effect.gen(function* () {
   yield* sql`drop table if exists cloud_setup_assignment`;
 }).pipe(Effect.mapError(migrationFailed("product")));
 
+export const migrateDropSetupSkipAssignments = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`drop table if exists cloud_setup_skip_assignment`;
+}).pipe(Effect.mapError(migrationFailed("product")));
+
+export const migrateDropV1SessionHandoffs = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`drop table if exists private_v1_session_handoff`;
+}).pipe(Effect.mapError(migrationFailed("product")));
+
+export const migrateDropOrganizationSetupEditTriggers = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql.withTransaction(
+    Effect.gen(function* () {
+      yield* sql`drop trigger if exists cloud_organization_name_edit on public.organization`;
+      yield* sql`drop trigger if exists cloud_organization_logo_edit on public.organization`;
+      yield* sql`drop function if exists cloud_mark_organization_edit()`;
+      yield* sql`alter table cloud_organization_setup
+        drop column if exists name_edited,
+        drop column if exists logo_edited`;
+    }),
+  );
+}).pipe(Effect.mapError(migrationFailed("product")));
+
+export const migrateDropOrganizationSetupDomainAndApplied = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient;
+  yield* sql`alter table cloud_organization_setup
+    drop column if exists domain,
+    drop column if exists applied`;
+}).pipe(Effect.mapError(migrationFailed("product")));
+
 export const cloudMigrations = Effect.gen(function* () {
   yield* migrateProductSteps("private_cloud_migrations", {
     "1_baseline": migrateOnboarding.pipe(Effect.andThen(migrateWelcomeEmails)),
@@ -249,6 +280,10 @@ export const cloudMigrations = Effect.gen(function* () {
     ),
     "19_drop_legacy_public_listings": migrateDropLegacyPublicListings,
     "20_drop_dead_v1_import_and_setup_tables": migrateDropDeadV1ImportAndSetupTables,
+    "21_drop_setup_skip_assignments": migrateDropSetupSkipAssignments,
+    "22_drop_v1_session_handoff": migrateDropV1SessionHandoffs,
+    "23_drop_org_setup_edit_triggers": migrateDropOrganizationSetupEditTriggers,
+    "24_drop_org_setup_domain_and_applied": migrateDropOrganizationSetupDomainAndApplied,
   });
 });
 

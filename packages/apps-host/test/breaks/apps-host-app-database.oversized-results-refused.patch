@@ -1,0 +1,16 @@
+diff --git a/packages/apps-host/src/worker/app-database.ts b/packages/apps-host/src/worker/app-database.ts
+--- a/packages/apps-host/src/worker/app-database.ts
++++ b/packages/apps-host/src/worker/app-database.ts
+@@ -33,9 +33,9 @@ const binding = (value: SqlValue): unknown =>
+ const cell = (value: unknown): SqlValue =>
+   value instanceof ArrayBuffer ? new Uint8Array(value) : (value as SqlValue);
+ 
+-export const MAX_RESULT_ROWS = 100_000;
+-export const MAX_RESULT_BYTES = 16 * 1024 * 1024;
+-export const MAX_BATCH_STATEMENTS = 2_000;
++export const MAX_RESULT_ROWS = Number.MAX_SAFE_INTEGER;
++export const MAX_RESULT_BYTES = Number.MAX_SAFE_INTEGER;
++export const MAX_BATCH_STATEMENTS = Number.MAX_SAFE_INTEGER;
+ export const MAX_SAVEPOINT_DEPTH = 32;
+ 
+ export class SqlResultRefused extends Error {

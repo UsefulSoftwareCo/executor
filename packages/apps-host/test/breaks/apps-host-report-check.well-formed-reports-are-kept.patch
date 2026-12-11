@@ -1,0 +1,11 @@
+diff --git a/packages/apps-host/src/worker/report.ts b/packages/apps-host/src/worker/report.ts
+--- a/packages/apps-host/src/worker/report.ts
++++ b/packages/apps-host/src/worker/report.ts
+@@ -159,7 +159,6 @@
+       pagesChanged,
+       status: status.value,
+       batch: batch.value,
+-      ...(events.value === undefined ? {} : { events: events.value }),
+       ...(dropped === undefined ? {} : { eventsDropped: dropped }),
+     },
+   };

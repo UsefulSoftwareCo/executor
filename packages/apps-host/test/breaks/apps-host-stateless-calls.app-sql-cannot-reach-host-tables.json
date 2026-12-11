@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the app's SQL ran on the app host object's own storage instead of its facet, app code could read, rewrite and drop the host's call records and admissions."
+}

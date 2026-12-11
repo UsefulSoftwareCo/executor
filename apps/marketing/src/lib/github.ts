@@ -1,7 +1,5 @@
 const REPO = "UsefulSoftwareCo/executor";
 
-export const GITHUB_REPO_URL = `https://github.com/${REPO}`;
-
 export function formatStars(n: number): string {
   return n >= 1000 ? `${(n / 1000).toFixed(1).replace(/\.0$/, "")}k` : String(n);
 }

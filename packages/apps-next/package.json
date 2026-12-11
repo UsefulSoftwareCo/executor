@@ -16,7 +16,8 @@
     "./skills": "./src/skills/index.ts",
     "./desktop": "./src/desktop/index.ts",
     "./theme.css": "./src/theme.css",
-    "./testing": "./src/testing.ts"
+    "./testing": "./src/testing.ts",
+    "./preview": "./src/preview/index.ts"
   },
   "scripts": {
     "stage": "node scripts/stage.mjs",
@@ -29,7 +30,6 @@
   },
   "dependencies": {
     "@cfworker/json-schema": "4.1.1",
-    "@effect/sql-sqlite-do": "4.1.6",
     "@scalar/helpers": "0.14.0",
     "@scalar/openapi-upgrader": "0.3.1",
     "graphql": "16.11.0",
@@ -43,6 +43,7 @@
     "@effect/atom-react": "4.1.6",
     "@effect/sql-sqlite-node": "4.1.6",
     "@effect/vitest": "4.1.6",
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
     "@types/node": "26.6.1",
     "@types/react": "19.2.7",
     "@types/react-dom": "19.2.3",

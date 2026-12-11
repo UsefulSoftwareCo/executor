@@ -1,5 +1,5 @@
 import { InMemoryFileSystem, createApp, installDependencies } from "@cloudflare/worker-bundler";
-import { takesBuiltInBuild } from "../contracts/page-route.ts";
+import { takesBuiltInBuild, takesPreview } from "../contracts/page-route.ts";
 import type { BuiltInPage, PageVendorSet } from "./page-built-in.ts";
 import type { BuildOutcome } from "../contracts/host-api.ts";
 import { defaultInstallLimits } from "../contracts/limits.ts";
@@ -9,9 +9,11 @@ import type { Plugin } from "esbuild";
 import satisfies from "semver/functions/satisfies.js";
 import maxSatisfying from "semver/ranges/max-satisfying.js";
 import validRange from "semver/ranges/valid.js";
+import { CONTRACT_VERSION } from "../../../apps-next/src/contract.ts";
 import { entrySource } from "../../../apps-next/src/entry.ts";
 import { servedSourceFile } from "../../../apps-next/src/internal/source-rule.ts";
 import { VENDORED, buildVendor, externalsFor, vendorKeyFor, vendoredPackage } from "./vendor.ts";
+import type { BuiltPreview } from "./preview-build.ts";
 
 export const ENTRY = "__executor_app.ts";
 
@@ -1069,18 +1071,51 @@ export const buildApp = async (
         `page built in ${page.buildMs} ms: ${page.files.length} files; ${held(fileSystem)}; ${memory()}`,
       );
     }
+    let preview: BuiltPreview | undefined;
+    let previewWarning: string | undefined;
+    if (takesPage && takesPreview(files)) {
+      step("preview build began");
+      if (pageVendor === undefined)
+        previewWarning =
+          "The preview (preview.ts) was not built: this Executor ships no page vendor set to build it with.";
+      else
+        try {
+          const { buildPreview } = await import("./preview-build.ts");
+          preview = await buildPreview(fileSystem, files, {
+            vendor: pageVendor,
+            readChunk:
+              options.readPageChunk ??
+              ((path) =>
+                Promise.reject(
+                  new Error(
+                    `${path}: this host gives the preview build no way to read its page vendor set`,
+                  ),
+                )),
+          });
+          step(
+            `preview built in ${preview.buildMs} ms: ${preview.files.length} files; ${memory()}`,
+          );
+        } catch (error) {
+          const message = error instanceof Error ? error.message : String(error);
+          step(`preview build failed: ${message}`);
+          previewWarning = `The preview (preview.ts) was not built, so the app's listing shows none: ${message}`;
+        }
+    }
     return {
       ok: true,
       value: {
         mainModule: built.mainModule,
         modules,
         vendor: key,
+        contractVersion: CONTRACT_VERSION,
         installMs,
         bundleMs: bundledMs,
         vendorMs,
         vendorCached: cached,
         elapsedMs: Date.now() - started,
         ...(page === undefined ? {} : { page }),
+        ...(preview === undefined ? {} : { preview }),
+        ...(previewWarning === undefined ? {} : { warnings: [previewWarning] }),
       },
     };
   } catch (error) {

@@ -77,7 +77,6 @@ import { Digest } from "effect/crypto";
 import { HttpRouter, HttpServer, HttpServerResponse } from "effect/http";
 import { cloudAuth } from "./infrastructure/auth.ts";
 import { cloudAccountCallback } from "./implementation/account-callback.ts";
-import { v1HandoffPath } from "./implementation/v1-session-handoff.ts";
 import { legacyMcp, legacyProtectedResource } from "./implementation/v1-legacy-mcp.ts";
 import { invocationSql } from "./infrastructure/invocation-database.ts";
 import { cloudOnboarding } from "./infrastructure/onboarding-service.ts";
@@ -284,7 +283,7 @@ export const apiRuntime = Effect.suspend(() =>
           Effect.tap((response) => Ref.set(streamed, response.body._tag === "Stream")),
         );
       });
-    const dataSteps = (yield* cloudDataSteps(auth.agentGrants)).pipe(
+    const dataSteps = (yield* cloudDataSteps).pipe(
       Effect.provide(schedules.layer),
       Effect.provide(executor),
       reportErrors,
@@ -350,13 +349,7 @@ export const apiRuntime = Effect.suspend(() =>
       Effect.as(jobCompleted),
       handledJob(Effect.logError("Billing seat reconciliation failed")),
     );
-    const agentGrantExpiry = Effect.gen(function* () {
-      const sql = yield* Effect.flatten(GroupDatabase);
-      yield* expireIdleAgentGrants(auth.agentGrants, "private_hosted").pipe(
-        Effect.provideService(SqlClient.SqlClient, sql),
-      );
-    }).pipe(
-      Effect.provide(executor),
+    const agentGrantExpiry = expireIdleAgentGrants(auth.agentGrants).pipe(
       reportErrors,
       Effect.scoped,
       Effect.as(jobCompleted),
@@ -666,7 +659,6 @@ export const apiRuntime = Effect.suspend(() =>
           publicIdentityCache,
         ),
       ),
-      HttpRouter.add("GET", v1HandoffPath, auth.v1Handoff),
       HttpRouter.add("*", "/api/email/unsubscribe", welcomeEmails.unsubscribe),
       HttpRouter.add(
         "GET",

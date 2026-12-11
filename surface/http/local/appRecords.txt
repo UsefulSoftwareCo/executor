@@ -1,0 +1,273 @@
+# The 4 typed endpoints of the appRecords API group served by the local server on its product host.
+# Each line is `METHOD PATH  fact`: parameters, body, responses and declared errors, read from the
+# endpoint's OpenAPI description. Schemas without a name are expanded inline; named ones are in schemas.txt.
+GET /api/apps/:app/records/calls  200 Success
+GET /api/apps/:app/records/calls  200 application/json.calls: Array<closed object>
+GET /api/apps/:app/records/calls  200 application/json.calls[].approval description: The approval request (apr_…) this call waited on, was denied by, or ran under. Rows that share it are one attempt.
+GET /api/apps/:app/records/calls  200 application/json.calls[].approval: string | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].caller: string | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].defect description: For a manager: the defect behind a call that answered only "internal server error" (its name, message and the first place in the app's own code). Null for anyone else, and for a call without one.
+GET /api/apps/:app/records/calls  200 application/json.calls[].defect: closed object | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].defect|1.message: string
+GET /api/apps/:app/records/calls  200 application/json.calls[].defect|1.name: string
+GET /api/apps/:app/records/calls  200 application/json.calls[].defect|1.place: string | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].defect|1: closed object
+GET /api/apps/:app/records/calls  200 application/json.calls[].durationMs: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/calls  200 application/json.calls[].error: closed object | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].error|1.message: string | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].error|1.tag: string | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].error|1: closed object
+GET /api/apps/:app/records/calls  200 application/json.calls[].id: string
+GET /api/apps/:app/records/calls  200 application/json.calls[].kind: "tool" | "mcp" | "request" | "wake" | "migrate" | "hook" | "run-control" | "query" | "internal"
+GET /api/apps/:app/records/calls  200 application/json.calls[].name description: The tool's name, the request's path, or the method.
+GET /api/apps/:app/records/calls  200 application/json.calls[].name: string | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].outcome description: running: the call has started and not ended yet; ok; undelivered: the app answered, but the answer did not reach the caller (the call ran); tool_error: the tool returned an error result; error: the app answered with a failure; crashed: the app's code threw or its isolate died; cut_off: Executor stopped the app (deploy, removal) while the call was open; unknown: the app host that ran the call was replaced before it recorded how the call ended, so whether it finished is not known (the caller's answer says what it got); refused: Executor did not call the app; awaiting_approval: the tool asks before it runs, and the call is still waiting for a person to approve it; approved: a person approved, after waiting durationMs, and the call that ran is the row that shares this approval; denied: the person said no, after waiting durationMs (it did not run). A call that was approved and ran is an ordinary row whose approval names the request.
+GET /api/apps/:app/records/calls  200 application/json.calls[].outcome: "ok" | "tool_error" | "error" | "crashed" | "cut_off" | "refused" | "awaiting_approval" | "approved" | "denied" | "undelivered" | "unknown" | "running"
+GET /api/apps/:app/records/calls  200 application/json.calls[].page description: On a page built row: how long the sandboxed builder took to install the page's packages and to run vite build, in milliseconds.
+GET /api/apps/:app/records/calls  200 application/json.calls[].page: closed object | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].page|1.buildMs: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/calls  200 application/json.calls[].page|1.installMs: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/calls  200 application/json.calls[].page|1: closed object
+GET /api/apps/:app/records/calls  200 application/json.calls[].reasons description: For a wake: why the app host woke the app, as the app reported its work when the host decided (due: a job or message newly due; retrying, pending, workflow: work already in flight continuing). With via alarm, the wake counted against the hour's wakes; with via recheck, it continued work in flight. Null for other rows and for a deploy's first wake.
+GET /api/apps/:app/records/calls  200 application/json.calls[].reasons: Array<string> | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].reference description: The Reference the caller's answer printed: the trace id of the request that made the call, shared by that request's other rows, such as its discovery.
+GET /api/apps/:app/records/calls  200 application/json.calls[].reference: string | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].start description: warm: the app was already loaded for this call; cold: this call loaded it. Null for rows that never reached the app.
+GET /api/apps/:app/records/calls  200 application/json.calls[].start: "warm" | "cold" | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].startMs description: For a cold start, how long from loading the app to its first answer, in milliseconds. Null otherwise.
+GET /api/apps/:app/records/calls  200 application/json.calls[].startMs: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].startedAt description: An ISO 8601 time in UTC.
+GET /api/apps/:app/records/calls  200 application/json.calls[].startedAt: string
+GET /api/apps/:app/records/calls  200 application/json.calls[].statusCode: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].trace: string | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].usage description: The app's CPU and wall time for this call, in milliseconds, as the platform measured them. Null when not measured: never read null as zero.
+GET /api/apps/:app/records/calls  200 application/json.calls[].usage.cpuMs: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].usage.note description: Why the figures are null: not measured on this host, or not arrived yet.
+GET /api/apps/:app/records/calls  200 application/json.calls[].usage.note: string | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].usage.wallMs: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].usage: closed object
+GET /api/apps/:app/records/calls  200 application/json.calls[].version: string | null
+GET /api/apps/:app/records/calls  200 application/json.calls[].via: string | null
+GET /api/apps/:app/records/calls  200 application/json.calls[]: closed object
+GET /api/apps/:app/records/calls  200 application/json.health.databaseFull description: The app's database reached this host's limit and Executor stopped the app before its storage filled, or null. While set the app does not run: delete data it no longer needs (through a new version that cleans up) or ask the host's operator to raise the limit.
+GET /api/apps/:app/records/calls  200 application/json.health.databaseFull: closed object | null
+GET /api/apps/:app/records/calls  200 application/json.health.databaseFull|1.at description: An ISO 8601 time in UTC.
+GET /api/apps/:app/records/calls  200 application/json.health.databaseFull|1.at: string
+GET /api/apps/:app/records/calls  200 application/json.health.databaseFull|1.bytes: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/calls  200 application/json.health.databaseFull|1.limit: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/calls  200 application/json.health.databaseFull|1: closed object
+GET /api/apps/:app/records/calls  200 application/json.health.failedRecordWrites: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/calls  200 application/json.health.lastRecordWriteError: string | null
+GET /api/apps/:app/records/calls  200 application/json.health.lastRecordWriteErrorAt: string | null
+GET /api/apps/:app/records/calls  200 application/json.health.parkedRuns: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/calls  200 application/json.health.startFailure description: Why the app's code could not start on its last attempt, or null. While set nothing runs: missing-setting and invalid-setting name the settings to fix; start-failed carries the app's own error.
+GET /api/apps/:app/records/calls  200 application/json.health.startFailure: closed object | null
+GET /api/apps/:app/records/calls  200 application/json.health.startFailure|1.at description: An ISO 8601 time in UTC.
+GET /api/apps/:app/records/calls  200 application/json.health.startFailure|1.at: string
+GET /api/apps/:app/records/calls  200 application/json.health.startFailure|1.message: string
+GET /api/apps/:app/records/calls  200 application/json.health.startFailure|1.reason: "missing-setting" | "invalid-setting" | "start-failed"
+GET /api/apps/:app/records/calls  200 application/json.health.startFailure|1.settings: Array<string>
+GET /api/apps/:app/records/calls  200 application/json.health.startFailure|1: closed object
+GET /api/apps/:app/records/calls  200 application/json.health.trimmed description: This app's records and their size cap: how many bytes they hold now and the cap (500 MB unless the host sets another); how many calls, traces and ended runs (with their steps) the cap removed, every ordinary success before any failure and oldest first by when it ended, when it last did, and the oldest call, trace and ended run still kept. Nothing still running is removed: nothingLeftToTrim is true when the records are over the cap and everything left is still running.
+GET /api/apps/:app/records/calls  200 application/json.health.trimmed.bytes: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/calls  200 application/json.health.trimmed.calls: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/calls  200 application/json.health.trimmed.capBytes: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/calls  200 application/json.health.trimmed.lastAt: string | null
+GET /api/apps/:app/records/calls  200 application/json.health.trimmed.nothingLeftToTrim: boolean
+GET /api/apps/:app/records/calls  200 application/json.health.trimmed.oldestCall: string | null
+GET /api/apps/:app/records/calls  200 application/json.health.trimmed.oldestRun: string | null
+GET /api/apps/:app/records/calls  200 application/json.health.trimmed.oldestTrace: string | null
+GET /api/apps/:app/records/calls  200 application/json.health.trimmed.runs: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/calls  200 application/json.health.trimmed.traces: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/calls  200 application/json.health.trimmed: closed object
+GET /api/apps/:app/records/calls  200 application/json.health.unknownMigrations description: Migrations the app's database has run that the active version's source lacks, or null: a deploy stopped after its migrations ran and before it was made active. The active version keeps running over the newer schema. A deploy whose source has these migrations clears it.
+GET /api/apps/:app/records/calls  200 application/json.health.unknownMigrations: closed object | null
+GET /api/apps/:app/records/calls  200 application/json.health.unknownMigrations|1.at description: An ISO 8601 time in UTC.
+GET /api/apps/:app/records/calls  200 application/json.health.unknownMigrations|1.at: string
+GET /api/apps/:app/records/calls  200 application/json.health.unknownMigrations|1.message: string
+GET /api/apps/:app/records/calls  200 application/json.health.unknownMigrations|1.migrations: Array<string>
+GET /api/apps/:app/records/calls  200 application/json.health.unknownMigrations|1: closed object
+GET /api/apps/:app/records/calls  200 application/json.health.usage description: Today's (UTC) CPU and wall time of everything this app's code ran: calls, wakes, scheduled jobs and workflow steps, as the platform reported them. calls counts those reports. A figure only: nothing is limited or refused by it. Null with a note where this host does not measure.
+GET /api/apps/:app/records/calls  200 application/json.health.usage.calls: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/calls  200 application/json.health.usage.cpuMs: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /api/apps/:app/records/calls  200 application/json.health.usage.day: string
+GET /api/apps/:app/records/calls  200 application/json.health.usage.measured: boolean
+GET /api/apps/:app/records/calls  200 application/json.health.usage.note: string | null
+GET /api/apps/:app/records/calls  200 application/json.health.usage.wallMs: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /api/apps/:app/records/calls  200 application/json.health.usage: closed object
+GET /api/apps/:app/records/calls  200 application/json.health: closed object
+GET /api/apps/:app/records/calls  200 application/json.next description: Pass as `before` for the next page; null on the last page.
+GET /api/apps/:app/records/calls  200 application/json.next: string | null
+GET /api/apps/:app/records/calls  200 application/json: closed object
+GET /api/apps/:app/records/calls  api middleware executor/RequestRejection
+GET /api/apps/:app/records/calls  description: List the calls Executor made into an app, newest first: tool calls, requests to its routes and pages, wakes for scheduled and background work. Executor records each call itself, so a call is listed even when the app crashed or was stopped mid-call. Each has who called, how long it took, how it ended, and its trace for appRecords.trace.
+GET /api/apps/:app/records/calls  endpoint appRecords.calls
+GET /api/apps/:app/records/calls  error 400: QueryRejected | RequestInvalid
+GET /api/apps/:app/records/calls  error 403: RecordsAccessDenied
+GET /api/apps/:app/records/calls  error 404: AppNotFound | RunNotFound | TraceNotFound
+GET /api/apps/:app/records/calls  error 409: RecordsNotKept | RunControlFailed
+GET /api/apps/:app/records/calls  error 410: RunCleanedUp | TraceCleanedUp
+GET /api/apps/:app/records/calls  error 500: StorageError
+GET /api/apps/:app/records/calls  error 503: AppUnavailable
+GET /api/apps/:app/records/calls  error 507: DatabaseFull
+GET /api/apps/:app/records/calls  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/apps/:app/records/calls  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/apps/:app/records/calls  query approval? description: Only the rows of one approval request (apr_…).
+GET /api/apps/:app/records/calls  query approval?: string
+GET /api/apps/:app/records/calls  query before? description: For the next page: the `next` value the previous page returned.
+GET /api/apps/:app/records/calls  query before?: string
+GET /api/apps/:app/records/calls  query caller?: string
+GET /api/apps/:app/records/calls  query kind?: "tool" | "mcp" | "request" | "wake" | "migrate" | "hook" | "run-control" | "query" | "internal"
+GET /api/apps/:app/records/calls  query limit?: string
+GET /api/apps/:app/records/calls  query name? description: A tool's name or a request's path.
+GET /api/apps/:app/records/calls  query name?: string
+GET /api/apps/:app/records/calls  query outcome? description: "failed" matches tool_error, error, crashed, cut_off, refused (Executor did not call the app, such as a wake past its limit) and undelivered (the app answered but the caller did not get it); not unknown.
+GET /api/apps/:app/records/calls  query outcome?: "ok" | "tool_error" | "error" | "crashed" | "cut_off" | "refused" | "awaiting_approval" | "approved" | "denied" | "undelivered" | "unknown" | "running" | "failed"
+GET /api/apps/:app/records/calls  query reference? description: Only the rows of the request with this reference: the Reference an Executor answer printed. Add kind=tool for the tool call alone.
+GET /api/apps/:app/records/calls  query reference?: string
+GET /api/apps/:app/records/calls  query since? description: Only what happened since: an ISO time, or an age such as "30m", "24h" or "7d". Default: no limit.
+GET /api/apps/:app/records/calls  query since?: string
+GET /api/apps/:app/records/calls  query start? description: Only calls that found the app loaded (warm) or had to load it (cold).
+GET /api/apps/:app/records/calls  query start?: "warm" | "cold"
+GET /api/apps/:app/records/traces/:trace  200 Success
+GET /api/apps/:app/records/traces/:trace  200 application/json.call description: Executor's own record of the call that started the trace.
+GET /api/apps/:app/records/traces/:trace  200 application/json.call: closed object | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.approval description: The approval request (apr_…) this call waited on, was denied by, or ran under. Rows that share it are one attempt.
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.approval: string | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.caller: string | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.defect description: For a manager: the defect behind a call that answered only "internal server error" (its name, message and the first place in the app's own code). Null for anyone else, and for a call without one.
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.defect: closed object | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.defect|1.message: string
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.defect|1.name: string
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.defect|1.place: string | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.defect|1: closed object
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.durationMs: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.error: closed object | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.error|1.message: string | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.error|1.tag: string | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.error|1: closed object
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.id: string
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.kind: "tool" | "mcp" | "request" | "wake" | "migrate" | "hook" | "run-control" | "query" | "internal"
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.name description: The tool's name, the request's path, or the method.
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.name: string | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.outcome description: running: the call has started and not ended yet; ok; undelivered: the app answered, but the answer did not reach the caller (the call ran); tool_error: the tool returned an error result; error: the app answered with a failure; crashed: the app's code threw or its isolate died; cut_off: Executor stopped the app (deploy, removal) while the call was open; unknown: the app host that ran the call was replaced before it recorded how the call ended, so whether it finished is not known (the caller's answer says what it got); refused: Executor did not call the app; awaiting_approval: the tool asks before it runs, and the call is still waiting for a person to approve it; approved: a person approved, after waiting durationMs, and the call that ran is the row that shares this approval; denied: the person said no, after waiting durationMs (it did not run). A call that was approved and ran is an ordinary row whose approval names the request.
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.outcome: "ok" | "tool_error" | "error" | "crashed" | "cut_off" | "refused" | "awaiting_approval" | "approved" | "denied" | "undelivered" | "unknown" | "running"
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.page description: On a page built row: how long the sandboxed builder took to install the page's packages and to run vite build, in milliseconds.
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.page: closed object | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.page|1.buildMs: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.page|1.installMs: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.page|1: closed object
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.reasons description: For a wake: why the app host woke the app, as the app reported its work when the host decided (due: a job or message newly due; retrying, pending, workflow: work already in flight continuing). With via alarm, the wake counted against the hour's wakes; with via recheck, it continued work in flight. Null for other rows and for a deploy's first wake.
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.reasons: Array<string> | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.reference description: The Reference the caller's answer printed: the trace id of the request that made the call, shared by that request's other rows, such as its discovery.
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.reference: string | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.start description: warm: the app was already loaded for this call; cold: this call loaded it. Null for rows that never reached the app.
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.start: "warm" | "cold" | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.startMs description: For a cold start, how long from loading the app to its first answer, in milliseconds. Null otherwise.
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.startMs: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.startedAt description: An ISO 8601 time in UTC.
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.startedAt: string
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.statusCode: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.trace: string | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.usage description: The app's CPU and wall time for this call, in milliseconds, as the platform measured them. Null when not measured: never read null as zero.
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.usage.cpuMs: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.usage.note description: Why the figures are null: not measured on this host, or not arrived yet.
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.usage.note: string | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.usage.wallMs: number | "Infinity" | "-Infinity" | "NaN" | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.usage: closed object
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.version: string | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1.via: string | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.call|1: closed object
+GET /api/apps/:app/records/traces/:trace  200 application/json.focused description: true when only the named span and what it called are shown.
+GET /api/apps/:app/records/traces/:trace  200 application/json.focused: boolean
+GET /api/apps/:app/records/traces/:trace  200 application/json.folded: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/traces/:trace  200 application/json.logs: Array<closed object>
+GET /api/apps/:app/records/traces/:trace  200 application/json.logs[].annotations: object
+GET /api/apps/:app/records/traces/:trace  200 application/json.logs[].level: string
+GET /api/apps/:app/records/traces/:trace  200 application/json.logs[].message: string
+GET /api/apps/:app/records/traces/:trace  200 application/json.logs[].span: string | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.logs[].time description: An ISO 8601 time in UTC.
+GET /api/apps/:app/records/traces/:trace  200 application/json.logs[].time: string
+GET /api/apps/:app/records/traces/:trace  200 application/json.logs[]: closed object
+GET /api/apps/:app/records/traces/:trace  200 application/json.spans: Array<closed object>
+GET /api/apps/:app/records/traces/:trace  200 application/json.spans[].attributes: object
+GET /api/apps/:app/records/traces/:trace  200 application/json.spans[].durationMs: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/traces/:trace  200 application/json.spans[].folded: number | "Infinity" | "-Infinity" | "NaN"
+GET /api/apps/:app/records/traces/:trace  200 application/json.spans[].kind: string
+GET /api/apps/:app/records/traces/:trace  200 application/json.spans[].name: string
+GET /api/apps/:app/records/traces/:trace  200 application/json.spans[].parent: string | null
+GET /api/apps/:app/records/traces/:trace  200 application/json.spans[].replayed description: A workflow step that did not run again: on a wake the workflow replayed it and got its stored result back.
+GET /api/apps/:app/records/traces/:trace  200 application/json.spans[].replayed: boolean
+GET /api/apps/:app/records/traces/:trace  200 application/json.spans[].span: string
+GET /api/apps/:app/records/traces/:trace  200 application/json.spans[].startedAt description: An ISO 8601 time in UTC.
+GET /api/apps/:app/records/traces/:trace  200 application/json.spans[].startedAt: string
+GET /api/apps/:app/records/traces/:trace  200 application/json.spans[].status: "ok" | "error" | "interrupted"
+GET /api/apps/:app/records/traces/:trace  200 application/json.spans[]: closed object
+GET /api/apps/:app/records/traces/:trace  200 application/json.trace: string
+GET /api/apps/:app/records/traces/:trace  200 application/json: closed object
+GET /api/apps/:app/records/traces/:trace  api middleware executor/RequestRejection
+GET /api/apps/:app/records/traces/:trace  description: Read one trace: the spans the app's code ran (its tools, workflow steps, outbound HTTP requests with their URL and status, SQL) and its log lines, in time order, with Executor's record of the call that started it. Use `span` to see one step and what it called, such as the request a failing step made.
+GET /api/apps/:app/records/traces/:trace  endpoint appRecords.trace
+GET /api/apps/:app/records/traces/:trace  error 400: QueryRejected | RequestInvalid
+GET /api/apps/:app/records/traces/:trace  error 403: RecordsAccessDenied
+GET /api/apps/:app/records/traces/:trace  error 404: AppNotFound | RunNotFound | TraceNotFound
+GET /api/apps/:app/records/traces/:trace  error 409: RecordsNotKept | RunControlFailed
+GET /api/apps/:app/records/traces/:trace  error 410: RunCleanedUp | TraceCleanedUp
+GET /api/apps/:app/records/traces/:trace  error 500: StorageError
+GET /api/apps/:app/records/traces/:trace  error 503: AppUnavailable
+GET /api/apps/:app/records/traces/:trace  error 507: DatabaseFull
+GET /api/apps/:app/records/traces/:trace  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+GET /api/apps/:app/records/traces/:trace  path app: string (pattern "^app_[\\s\\S]+$")
+GET /api/apps/:app/records/traces/:trace  path trace: string
+GET /api/apps/:app/records/traces/:trace  query full? description: true: every span, the workflow engine's own included. Default: those are folded into the step that owns them.
+GET /api/apps/:app/records/traces/:trace  query full?: "true" | "false"
+GET /api/apps/:app/records/traces/:trace  query span? description: Show only this span (the first that failed, if several share the name) and what it called.
+GET /api/apps/:app/records/traces/:trace  query span?: string
+POST /api/apps/:app/database/query  200 Success
+POST /api/apps/:app/database/query  200 application/json.columns: Array<string>
+POST /api/apps/:app/database/query  200 application/json.rows: Array<Array<unknown>>
+POST /api/apps/:app/database/query  200 application/json.rowsRead: number | "Infinity" | "-Infinity" | "NaN"
+POST /api/apps/:app/database/query  200 application/json.truncated description: A limit (500 rows, 256 KB) stopped the read. Narrow the query or add LIMIT.
+POST /api/apps/:app/database/query  200 application/json.truncated: boolean
+POST /api/apps/:app/database/query  200 application/json: closed object
+POST /api/apps/:app/database/query  api middleware executor/RequestRejection
+POST /api/apps/:app/database/query  body application/json.params?: Array<string | number | "Infinity" | "-Infinity" | "NaN" | null> | null
+POST /api/apps/:app/database/query  body application/json.sql description: One SQLite statement. Use ? for parameters.
+POST /api/apps/:app/database/query  body application/json.sql: string
+POST /api/apps/:app/database/query  body application/json: closed object
+POST /api/apps/:app/database/query  description: Read the app's own SQLite database with one statement (at most 500 rows, 256 KB). It runs inside a transaction that is always rolled back, so nothing is ever changed; a statement that writes is refused. Start with SELECT name, sql FROM sqlite_schema to see the tables. Wakes the app. Needs permission to manage the app.
+POST /api/apps/:app/database/query  endpoint appRecords.database
+POST /api/apps/:app/database/query  error 400: QueryRejected | RequestInvalid
+POST /api/apps/:app/database/query  error 403: RecordsAccessDenied
+POST /api/apps/:app/database/query  error 404: AppNotFound | RunNotFound | TraceNotFound
+POST /api/apps/:app/database/query  error 409: RecordsNotKept | RunControlFailed
+POST /api/apps/:app/database/query  error 410: RunCleanedUp | TraceCleanedUp
+POST /api/apps/:app/database/query  error 500: StorageError
+POST /api/apps/:app/database/query  error 503: AppUnavailable
+POST /api/apps/:app/database/query  error 507: DatabaseFull
+POST /api/apps/:app/database/query  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/apps/:app/database/query  path app: string (pattern "^app_[\\s\\S]+$")
+POST /api/apps/:app/records/query  200 Success
+POST /api/apps/:app/records/query  200 application/json.columns: Array<string>
+POST /api/apps/:app/records/query  200 application/json.rows: Array<Array<unknown>>
+POST /api/apps/:app/records/query  200 application/json.rowsRead: number | "Infinity" | "-Infinity" | "NaN"
+POST /api/apps/:app/records/query  200 application/json.truncated description: A limit (500 rows, 256 KB) stopped the read. Narrow the query or add LIMIT.
+POST /api/apps/:app/records/query  200 application/json.truncated: boolean
+POST /api/apps/:app/records/query  200 application/json: closed object
+POST /api/apps/:app/records/query  api middleware executor/RequestRejection
+POST /api/apps/:app/records/query  body application/json.params?: Array<string | number | "Infinity" | "-Infinity" | "NaN" | null> | null
+POST /api/apps/:app/records/query  body application/json.sql description: One SQLite statement. Use ? for parameters.
+POST /api/apps/:app/records/query  body application/json.sql: string
+POST /api/apps/:app/records/query  body application/json: closed object
+POST /api/apps/:app/records/query  description: Ask any question of an app's records with one read-only SQLite statement (at most 500 rows, 256 KB). Tables: records_invocations (id, kind, name, via, caller_user, caller_org, reference, trace_id, version, started_at ms, duration_ms, outcome (running, ok, tool_error, error, crashed, cut_off, refused, awaiting_approval, approved, denied, undelivered, unknown), status_code, error_tag, error_message, bytes_out, approval, start warm|cold, start_ms for a cold start); records_traces (trace_id, part, invocation, version, root, started_at, duration_ms, status, span_count, log_count, spans JSON array of {traceId, spanId, parentSpanId, name, kind, startTime ns, endTime ns, status, attributes}, logs JSON array of {time, level, message[], annotations, traceId, spanId}); records_runs (run, kind, name, execution_id, slot, status, payload JSON, caller_user, for_user, started_at, updated_at, ended_at, wake_at, executions, generation, version_started, version_last, error JSON, trace_id); records_steps (run, generation, step, attempt, started_at, status, replayed 0/1, duration_ms, error JSON, version, trace_id). Use json_extract and json_each for JSON. Times are epoch milliseconds. For usage: count calls by name, caller or day. Needs permission to manage the app.
+POST /api/apps/:app/records/query  endpoint appRecords.query
+POST /api/apps/:app/records/query  error 400: QueryRejected | RequestInvalid
+POST /api/apps/:app/records/query  error 403: RecordsAccessDenied
+POST /api/apps/:app/records/query  error 404: AppNotFound | RunNotFound | TraceNotFound
+POST /api/apps/:app/records/query  error 409: RecordsNotKept | RunControlFailed
+POST /api/apps/:app/records/query  error 410: RunCleanedUp | TraceCleanedUp
+POST /api/apps/:app/records/query  error 500: StorageError
+POST /api/apps/:app/records/query  error 503: AppUnavailable
+POST /api/apps/:app/records/query  error 507: DatabaseFull
+POST /api/apps/:app/records/query  path app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
+POST /api/apps/:app/records/query  path app: string (pattern "^app_[\\s\\S]+$")

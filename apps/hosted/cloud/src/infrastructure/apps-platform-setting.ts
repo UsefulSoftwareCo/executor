@@ -1,11 +1,7 @@
 import { AlchemyContext } from "alchemy/AlchemyContext";
 import { Config, Effect, Option, Redacted } from "effect";
 import { SqlClient } from "effect/sql";
-import {
-  namedOrganizationsSetting,
-  parseNamedOrganizations,
-  type NamedOrganizations,
-} from "@executor-js/sdk/core";
+import { namedOrganizationsSetting, parseNamedOrganizations } from "@executor-js/sdk/core";
 import { appsSettingsKeySetting } from "./apps-settings-key.ts";
 import { DeploySettingRejected } from "./deploy-settings.ts";
 import { productionStage, stageName, testStage } from "./stage.ts";
@@ -16,18 +12,11 @@ export const appsPlatformRefusal = (
   stage: string | undefined,
   test: boolean,
   development: boolean,
-  named: NamedOrganizations,
-): string | undefined => {
-  if (stage === productionStage)
-    return named.kind === "named"
-      ? undefined
-      : `${appsPlatformSetting} is on for production without ${namedOrganizationsSetting}: on production new-format apps are available only to the organisations named there, and turning them on for every organisation is refused. Nothing was deployed.`;
-  return !development && !test
-    ? `${appsPlatformSetting} is set on stage "${stage ?? "unknown"}". New-format apps on Cloud ` +
-        "are built on test stages and in local development only; production needs the owner's " +
-        "explicit word, and its tables are not created until then. Nothing was deployed."
-    : undefined;
-};
+): string | undefined =>
+  stage === productionStage || development || test
+    ? undefined
+    : `${appsPlatformSetting} is set on stage "${stage ?? "unknown"}". New-format apps on Cloud ` +
+      "are built on production, on test stages and in local development only. Nothing was deployed.";
 
 export const appsPlatformOffRefusal = (
   stage: string | undefined,
@@ -37,8 +26,8 @@ export const appsPlatformOffRefusal = (
   stage !== productionStage || requested || newFormatApps === 0
     ? undefined
     : newFormatApps === 1
-      ? `${appsPlatformSetting} is off for production while 1 new-format app exists: turning new-format apps off would delete every app host, and with it each new-format app's database and records. Name its organisation again, or remove the app first. The migration stopped this deploy.`
-      : `${appsPlatformSetting} is off for production while ${newFormatApps} new-format apps exist: turning new-format apps off would delete every app host, and with it each new-format app's database and records. Name their organisations again, or remove the apps first. The migration stopped this deploy.`;
+      ? `${appsPlatformSetting} is off for production while 1 new-format app exists: turning new-format apps off would delete every app host, and with it each new-format app's database and records. Set it to true again, or remove the app first. The migration stopped this deploy.`
+      : `${appsPlatformSetting} is off for production while ${newFormatApps} new-format apps exist: turning new-format apps off would delete every app host, and with it each new-format app's database and records. Set it to true again, or remove the apps first. The migration stopped this deploy.`;
 
 export const refuseAppsPlatformOffWithApps = Effect.gen(function* () {
   const requested = yield* appsPlatformRequested;
@@ -95,12 +84,7 @@ const appsPlatformDecision = <R>(development: Effect.Effect<boolean, never, R>) 
       });
     if (!requested) return false;
     const stage = Option.getOrUndefined(yield* stageName);
-    const refusal = appsPlatformRefusal(
-      stage,
-      Option.isSome(yield* testStage),
-      yield* development,
-      named,
-    );
+    const refusal = appsPlatformRefusal(stage, Option.isSome(yield* testStage), yield* development);
     if (refusal !== undefined) return yield* new DeploySettingRejected({ message: refusal });
     return true;
   });

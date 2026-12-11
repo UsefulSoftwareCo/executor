@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "A harness check that fails the pull request for someone else's test that is too slow under starvation blocks a harness change on a test it never touched."
-}

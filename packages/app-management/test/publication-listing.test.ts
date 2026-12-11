@@ -1,0 +1,205 @@
+import { expect } from "@effect/vitest";
+import { property, tests } from "@executor-js/lab";
+import { Effect } from "effect";
+import {
+  appFiles,
+  declaredIcon,
+  listingName,
+  newFormatAppFiles,
+  screenshot,
+  withListingIconHost,
+} from "../testing/listing-icon.ts";
+import declarations from "./publication-listing.verifies.ts";
+
+const drawn = '<svg xmlns="http://www.w3.org/2000/svg"><circle r="4"/></svg>';
+const iconTs = (svg: string) => `export const icons = ${JSON.stringify([{ svg }])};\n`;
+const page = { path: "ui/index.html", content: "<!doctype html><div id=root></div>\n" };
+const preview = {
+  path: "preview.ts",
+  content:
+    'import * as Preview from "apps/preview";\n\nexport default Preview.define({ session: { id: "demo", name: "Demo", email: "demo@example.com" } });\n',
+};
+
+tests(declarations, {
+  "v1-listing-reports-what-explore-shows": property(
+    {},
+    () =>
+      withListingIconHost((host) =>
+        Effect.gen(function* () {
+          const files = appFiles({
+            name: listingName("notes"),
+            icon: iconTs(drawn),
+            readme: "# Notes\n\nKeep notes your agent can search.\n",
+            description: "Keep notes your agent can search and update.",
+            title: "Team Notes",
+            version: "1.2.0",
+            extra: [
+              screenshot("ui/public/screenshots/02-detail.png"),
+              screenshot("ui/public/screenshots/01-overview.png"),
+            ],
+          });
+          const deployed = yield* host.deployed("notes", files);
+          expect(yield* host.listing(deployed.app, deployed.commit, files)).toEqual({
+            format: "v1",
+            title: "Team Notes",
+            version: "1.2.0",
+            icon: { src: declaredIcon(iconTs(drawn)) },
+            readme: true,
+            screenshots: [
+              "ui/public/screenshots/01-overview.png",
+              "ui/public/screenshots/02-detail.png",
+            ],
+            page: false,
+            preview: false,
+          });
+
+          const bare = appFiles({ name: listingName("notes"), icon: "export const icons = [];\n" });
+          const changed = yield* host.committed(deployed.app, deployed.commit, bare);
+          expect(yield* host.listing(deployed.app, changed, bare)).toEqual({
+            format: "v1",
+            readme: false,
+            screenshots: [],
+            page: false,
+            preview: false,
+          });
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "v2-listing-reports-its-icon-page-and-preview": property(
+    {},
+    () =>
+      withListingIconHost((host) =>
+        Effect.gen(function* () {
+          const files = newFormatAppFiles({
+            name: listingName("board"),
+            icon: drawn,
+            manifest: { version: "2.0.0", executor: { title: "Board" } },
+            extra: [page, preview, { path: "README.md", content: "# Board\n" }],
+          });
+          const created = yield* host.created("board", files);
+          expect(yield* host.listing(created.app, created.commit, files)).toEqual({
+            format: "v2",
+            title: "Board",
+            version: "2.0.0",
+            icon: { src: declaredIcon(drawn) },
+            readme: true,
+            screenshots: [],
+            page: true,
+            preview: true,
+          });
+
+          const withoutPreview = newFormatAppFiles({ name: listingName("board"), extra: [page] });
+          expect(yield* host.listing(created.app, undefined, withoutPreview)).toMatchObject({
+            format: "v2",
+            page: true,
+            preview: false,
+          });
+          expect(
+            (yield* host.listing(created.app, undefined, withoutPreview))?.icon,
+          ).toBeUndefined();
+
+          const emptyPreview = newFormatAppFiles({
+            name: listingName("board"),
+            manifest: { version: "not-semver" },
+            extra: [page, { path: "preview.ts", content: "   \n" }],
+          });
+          const emptyListing = yield* host.listing(created.app, undefined, emptyPreview);
+          expect(emptyListing).toMatchObject({
+            format: "v2",
+            page: true,
+            preview: false,
+          });
+          expect(emptyListing?.version).toBeUndefined();
+
+          const headless = newFormatAppFiles({
+            name: listingName("board"),
+            extra: [
+              preview,
+              {
+                path: "skills/triage/SKILL.md",
+                content:
+                  "---\nname: triage\ndescription: >\n  Triage bugs\n  quickly.\n---\n\n# Triage\n",
+              },
+              {
+                path: "skills/triage/checklist.md",
+                content: "# Checklist\n",
+              },
+              {
+                path: "skills/mismatch/SKILL.md",
+                content: "---\nname: other\ndescription: Ignored.\n---\n",
+              },
+            ],
+          });
+          expect(yield* host.listing(created.app, undefined, headless)).toMatchObject({
+            format: "v2",
+            page: false,
+            preview: false,
+            skills: ["triage"],
+          });
+          expect(host.builds.count).toBe(0);
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "listing-screenshots-follow-the-registry": property(
+    {},
+    () =>
+      withListingIconHost((host) =>
+        Effect.gen(function* () {
+          const shots = ["05", "03", "01", "06", "02", "04"].map((index) =>
+            screenshot(`ui/public/screenshots/${index}.png`),
+          );
+          const files = newFormatAppFiles({
+            name: listingName("gallery"),
+            extra: [
+              ...shots,
+              screenshot("ui/public/screenshots/00-huge.png", 2 * 1024 * 1024 + 1),
+              { path: "ui/public/screenshots/notes.txt", content: "not an image" },
+            ],
+          });
+          const created = yield* host.created("gallery", files);
+          expect((yield* host.listing(created.app, created.commit, files))?.screenshots).toEqual([
+            "ui/public/screenshots/01.png",
+            "ui/public/screenshots/02.png",
+            "ui/public/screenshots/03.png",
+            "ui/public/screenshots/04.png",
+          ]);
+
+          const bogus = newFormatAppFiles({
+            name: listingName("gallery"),
+            extra: [
+              {
+                path: "ui/public/screenshots/01-fake.png",
+                content: "not actually a png file at all",
+              },
+              screenshot("ui/public/screenshots/02-real.png"),
+            ],
+          });
+          expect((yield* host.listing(created.app, undefined, bogus))?.screenshots).toEqual([
+            "ui/public/screenshots/02-real.png",
+          ]);
+
+          const declared = newFormatAppFiles({
+            name: listingName("gallery"),
+            manifest: {
+              executor: {
+                screenshots: [
+                  { path: "./ui/public/screenshots/04.png", alt: "Detail" },
+                  "ui/public/screenshots/missing.png",
+                  42,
+                  "ui/public/screenshots/02.png",
+                ],
+              },
+            },
+            extra: shots,
+          });
+          expect((yield* host.listing(created.app, undefined, declared))?.screenshots).toEqual([
+            "ui/public/screenshots/04.png",
+            "ui/public/screenshots/02.png",
+          ]);
+        }),
+      ),
+    { runs: 1 },
+  ),
+});

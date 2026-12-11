@@ -1,0 +1,21 @@
+diff --git a/packages/apps-host/src/worker/entry.ts b/packages/apps-host/src/worker/entry.ts
+--- a/packages/apps-host/src/worker/entry.ts
++++ b/packages/apps-host/src/worker/entry.ts
+@@ -1894,9 +1894,14 @@
+   }
+ 
+   #database(): AppSql {
+-    return this.ctx.facets.get(APP_DATABASE_FACET, () => ({
+-      class: this.#exports().AppDatabase,
+-    })) as unknown as AppSql;
++    const local = new AppDatabase(this.ctx as never, this.env);
++    return {
++      exec: async (statement) => local.exec(statement),
++      batch: async (statements) => local.batch(statements),
++      transact: (feeder) => local.transact(feeder),
++      readOnly: async (request) => local.readOnly(request),
++      databaseSize: async () => local.databaseSize(),
++    } as AppSql;
+   }
+ 
+   async #entry(app: string, build: string): Promise<AppEntrypoint> {

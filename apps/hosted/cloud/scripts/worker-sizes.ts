@@ -1,11 +1,7 @@
 import * as NodeRuntime from "@effect/platform-node/NodeRuntime";
 import * as NodeServices from "@effect/platform-node/NodeServices";
 import { Config, Console, Effect, FileSystem, Option, Path, Schema } from "effect";
-import {
-  budgetedWorkers,
-  localTestModules,
-  unmeasuredBudgetedWorkers,
-} from "../src/infrastructure/worker-build.ts";
+import { budgetedWorkers, unmeasuredBudgetedWorkers } from "../src/infrastructure/worker-build.ts";
 import {
   packageOf,
   workerUploadDirectory,
@@ -315,29 +311,6 @@ const flag = (name: string) => {
   return index === -1 ? undefined : process.argv[index + 1];
 };
 
-const inspected = (
-  stage: string,
-  uploads: ReadonlyMap<string, WorkerUpload>,
-  failures: ReadonlyArray<string>,
-): Build => ({
-  stage,
-  uploads,
-  failures: [
-    ...failures,
-    ...[...uploads.values()].flatMap((upload) =>
-      Object.keys(upload.sources)
-        .filter((source) =>
-          localTestModules.some(([, hook]) => source.endsWith(`/infrastructure/${hook}`)),
-        )
-        .map(
-          (source) =>
-            `${stage} ${upload.worker}: uploads the local test hook ${source}, ` +
-            "which only an `alchemy dev` build may bundle",
-        ),
-    ),
-  ],
-});
-
 const coverageOf = (uploads: ReadonlyMap<string, WorkerUpload>, skip: boolean) => {
   if (skip) return { unbuilt: [] as Array<string>, staleExcuses: [] as Array<string> };
   const excused = new Set<string>(Object.keys(unmeasuredBudgetedWorkers));
@@ -359,7 +332,7 @@ const build = (previewNumber: string | undefined, appsOff: boolean) =>
       Effect.gen(function* () {
         yield* fs.remove(directory, { recursive: true, force: true });
         const failures = yield* buildWorkers(target);
-        return inspected(target.stage, yield* readUploads(directory), failures);
+        return { stage: target.stage, uploads: yield* readUploads(directory), failures };
       });
     const previewBuild =
       previewNumber === undefined ? undefined : yield* measure(preview(Number(previewNumber)));
@@ -449,7 +422,7 @@ const program = Effect.gen(function* () {
           const uploads = yield* readUploads(given);
           return {
             preview: undefined,
-            production: inspected(given, uploads, []),
+            production: { stage: given, uploads, failures: [] },
             ...coverageOf(uploads, asked === undefined),
           };
         });

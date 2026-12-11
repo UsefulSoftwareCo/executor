@@ -49,6 +49,15 @@ journey(publish, ({ web, hosted }) =>
     yield* openPublish(web, hosted, app);
     const listing = yield* web.checkpoint("listing");
     expect(listing).toContain("Your app’s listing");
+    const preview = yield* web.checkpoint("listing-preview");
+    expect(preview).toContain('region "Explore preview"');
+    expect(preview).toContain("No description yet");
+    expect(preview).toContain('list "What the listing includes"');
+    for (const part of ["Icon", "Description", "README", "Screenshots"])
+      expect(preview).toContain(part);
+    expect(preview).toContain("None yet");
+    expect(preview).not.toContain("Interactive preview");
+    expect(preview).toContain('button "Copy listing prompt for your agent"');
     yield* web.act("publish it", (page) =>
       page.getByRole("dialog").getByRole("button", { name: "Publish", exact: true }).click(),
     );
@@ -66,9 +75,7 @@ journey(publish, ({ web, hosted }) =>
     const listed = yield* api.appManagement
       .published({ params: { organization: hosted.organization?.id ?? "" } })
       .pipe(Effect.orDie);
-    expect(listed.map((entry) => entry.name)).toEqual([
-      `@${hosted.organization?.slug ?? ""}/greeter`,
-    ]);
+    expect(listed.map((entry) => entry.name)).toEqual([name]);
   }),
 );
 

@@ -10,6 +10,8 @@ declare module "cloudflare:workers" {
     protected readonly env: Env;
     constructor(ctx: import("@cloudflare/workers-types").DurableObjectState, env: Env);
   }
+  /** A class whose instances cross Workers RPC by reference: the receiver gets a stub that calls back. */
+  export abstract class RpcTarget {}
   export abstract class WorkflowEntrypoint<Env, Payload> {
     protected readonly ctx: import("@cloudflare/workers-types").ExecutionContext;
     protected readonly env: Env;

@@ -56,6 +56,12 @@
             "maxSize": 524288,
             "description": "Optional UTF-8 Markdown README extracted from the bundle at publish time."
           },
+          "preview": {
+            "type": "blob",
+            "accept": ["application/vnd.executor.preview+cbor"],
+            "maxSize": 8388608,
+            "description": "Optional offline preview built from a recorded build at publish time: deterministic DAG-CBOR {format: 'executor.preview/1', files: [{path, bytes}]} sorted by UTF-8 path, served sandboxed under its CID."
+          },
           "screenshots": {
             "type": "array",
             "maxLength": 5,

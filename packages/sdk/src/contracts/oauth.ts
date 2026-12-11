@@ -578,14 +578,6 @@ export interface OAuthOptions {
    */
   readonly previousRedirectUris?: readonly string[];
   /**
-   * Callbacks this host sent as `redirect_uri` when versions before 4.0.10 saved clients, besides
-   * `previousRedirectUris` and `/api/oauth/callback` at its origin. Read only to rebuild the keys
-   * of earlier versions: which owner a saved client's key names (`6_stored_oauth_clients`,
-   * `9_saved_oauth_clients_by_issuer`) and what a registered client was registered for
-   * (`8_oauth_clients_by_issuer`).
-   */
-  readonly savedClientCallbacks?: readonly string[];
-  /**
    * A fixed prefix for every sign-in's OAuth `state`, so a proxy in front of a shared callback
    * URL can tell this host's callbacks apart without a lookup. The random part is unchanged.
    */

@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "A failed admission whose reproduce line is the generic command with a placeholder cell sends its reader to guess which condition and seed failed, so the one run that would show the failure is never replayed."
-}

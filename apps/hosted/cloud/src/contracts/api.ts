@@ -3,13 +3,12 @@ import { HostedAppUi } from "@executor-js/hosted-server/app-ui/contracts";
 import { HostedApi, hostedApiDocument } from "@executor-js/hosted-server/contracts";
 import { HostedOrganizationRemoval, HostedUserRemoval } from "@executor-js/hosted-server";
 import { billingGroup } from "./billing.ts";
-import { onboardingGroup, setupGroup } from "./onboarding.ts";
+import { onboardingGroup } from "./onboarding.ts";
 import { RequestRejection, withoutAnswers } from "@executor-js/sdk/core";
 import { OpenApi } from "effect/http-api";
 
 export const ExecutorCloudApi = HostedApi.add(HostedAppUi, billingGroup)
   .add(onboardingGroup)
-  .add(setupGroup)
   .add(HostedOrganizationRemoval)
   .add(HostedUserRemoval)
   .middleware(RequestRejection)

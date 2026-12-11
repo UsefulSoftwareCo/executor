@@ -1,4 +1,4 @@
-import { Clock, Deferred, Duration, Effect, Option, Ref, Schedule, Schema } from "effect";
+import { Clock, Deferred, Duration, Effect, Option, Schedule, Schema } from "effect";
 import {
   AnswerLost,
   AppHostFailed,
@@ -479,7 +479,6 @@ export interface ControlPlane {
   readonly freshen: (app: string, alreadyRead?: ActiveDeployment) => Effect.Effect<boolean>;
   readonly freshenLater: (app: string, known?: ActiveDeployment) => Effect.Effect<void>;
   readonly relist: (app: string) => Effect.Effect<ActiveDeployment | undefined, ListingFailed>;
-  readonly resendPauseForTestMs?: number | undefined;
   readonly memberList: (
     deployment: ActiveDeployment,
     caller: CallerIdentity,
@@ -607,12 +606,6 @@ export const makeControlPlane = (options: {
   readonly toolSearch: ToolSearchStore;
   readonly appUrl: (app: App) => Effect.Effect<string>;
   readonly identity: (owner: string) => CallerIdentity;
-  readonly failActivationWrite?: number | undefined;
-  readonly failActivationWriteForMs?: number | undefined;
-  readonly recordPauseForTestMs?: number | undefined;
-  readonly resendPauseForTestMs?: number | undefined;
-  readonly failLookupsForTest?: boolean | undefined;
-  readonly buildIdForTest?: string | undefined;
   readonly pages?: AppsHostPages | undefined;
   readonly refreshEveryMs?: number | undefined;
   readonly checkDescription?:
@@ -626,17 +619,12 @@ export const makeControlPlane = (options: {
   readonly storeGraceMs?: number | undefined;
   readonly accountsUrl?: ((app: string) => Effect.Effect<string, StorageError>) | undefined;
   readonly memberListLimits?: MemberListLimits | undefined;
-  readonly memberStorePauseForTest?: Duration.Duration | undefined;
-  readonly memberPointerPauseForTest?: Duration.Duration | undefined;
-  readonly memberRefreshPauseForTest?: Duration.Duration | undefined;
   readonly memberRefreshEveryMs?: number | undefined;
 }) =>
   Effect.gen(function* () {
     const { sql } = options;
     const memberRefreshMs = options.memberRefreshEveryMs ?? MEMBER_REFRESH_EVERY_MS;
     const memberLimits = options.memberListLimits ?? defaultMemberListLimits;
-    const refreshPausedForTest = yield* Ref.make(false);
-    const pointerPausedForTest = yield* Ref.make(false);
     const host = options.host.pipe(Effect.mapError(() => new StorageError()));
     const migratedByDeadDeploy = (running: AppsHost, app: string, build: string) =>
       running.records(app, { op: "health" }).pipe(
@@ -662,8 +650,6 @@ export const makeControlPlane = (options: {
         withSql,
         Effect.mapError(() => new StorageError()),
       );
-    const lookup = <A, E>(effect: Effect.Effect<A, E, SqlClient.SqlClient>) =>
-      options.failLookupsForTest === true ? Effect.fail(new StorageError()) : storage(effect);
     const answers = (
       value: unknown,
       id: string | number,
@@ -794,8 +780,6 @@ export const makeControlPlane = (options: {
         work.pipe(
           Effect.mapError((error) => {
             const { lost, stop } = watching.seen;
-            if (stop instanceof PlatformStopped && stop.stop.tag === "SubrequestBudget")
-              return stop;
             return lost ?? stop ?? error;
           }),
           Effect.ensuring(
@@ -1284,8 +1268,6 @@ export const makeControlPlane = (options: {
         );
         return yield* Deferred.await(done);
       }).pipe(Effect.withSpan("apps-host.relist", { attributes: { "executor.app.id": app } }));
-    const activationWrites = yield* Ref.make(0);
-    const activationWritesFailingSince = yield* Ref.make<number | undefined>(undefined);
     const activate = (row: {
       readonly app: string;
       readonly owner: string;
@@ -1322,19 +1304,6 @@ export const makeControlPlane = (options: {
                   settings: [],
                 } as unknown as StartFailure)
               : null;
-        const write = yield* Ref.updateAndGet(activationWrites, (count) => count + 1);
-        if (options.failActivationWrite !== undefined && write >= options.failActivationWrite) {
-          const now = yield* Clock.currentTimeMillis;
-          const since = yield* Ref.modify(activationWritesFailingSince, (at) => [
-            at ?? now,
-            at ?? now,
-          ]);
-          if (
-            options.failActivationWriteForMs === undefined ||
-            now - since < options.failActivationWriteForMs
-          )
-            return yield* new StorageError();
-        }
         yield* recordActivation({
           id: row.id,
           app: row.app,
@@ -1520,7 +1489,7 @@ export const makeControlPlane = (options: {
             pageStage[page.failure.stage],
             `The page (ui/): ${page.failure.message}`,
           );
-        const build = BuildId.make(options.buildIdForTest ?? `bld_${crypto.randomUUID()}`);
+        const build = BuildId.make(`bld_${crypto.randomUUID()}`);
         const notBuilt =
           page?._tag === "Success" && page.success?.builtBy === "none" ? page.success : undefined;
         if (notBuilt !== undefined)
@@ -1554,9 +1523,27 @@ export const makeControlPlane = (options: {
             Effect.annotateLogs("source", "app host"),
           );
         yield* deployStep("storing the build");
+        const { preview, warnings: builtWarnings, ...stored } = built.value;
         yield* running
-          .storeBuild(build, { ...built.value, url: yield* options.appUrl(app) })
+          .storeBuild(build, { ...stored, url: yield* options.appUrl(app) })
           .pipe(Effect.mapError(hostFailed));
+        const previewStored =
+          preview === undefined
+            ? undefined
+            : yield* running.storePreview(build, preview).pipe(
+                Effect.as(undefined),
+                Effect.catch((error) =>
+                  Effect.succeed(
+                    `The preview (preview.ts) was built but not kept, so the app's listing shows none: ${error.message}`,
+                  ),
+                ),
+              );
+        const buildWarnings = [
+          ...(builtWarnings ?? []),
+          ...(previewStored === undefined ? [] : [previewStored]),
+        ];
+        for (const warning of buildWarnings)
+          yield* Effect.logWarning("The app built with a warning", { app: app.id, warning });
         yield* deployStep("build stored; asking the app host to describe it");
         const described = yield* running.describe(app.id, build).pipe(
           Effect.mapError(hostFailed),
@@ -1660,8 +1647,6 @@ export const makeControlPlane = (options: {
           yield* storage(markFailed(version));
           return yield* failed("migrate", deployed.error.message);
         }
-        const recordPause = options.recordPauseForTestMs ?? 0;
-        if (recordPause > 0) yield* Effect.sleep(Duration.millis(recordPause));
         const activation = activate({
           app: app.id,
           owner: app.owner,
@@ -1783,6 +1768,7 @@ export const makeControlPlane = (options: {
           ...(notBuilt === undefined
             ? []
             : [{ code: "PageNotBuilt" as const, message: notBuilt.message }]),
+          ...buildWarnings.map((message) => ({ code: "PreviewNotBuilt" as const, message })),
           ...(page?._tag === "Success" &&
           page.success !== undefined &&
           page.success.builtBy !== "none"
@@ -1850,12 +1836,7 @@ export const makeControlPlane = (options: {
           },
         };
       }).pipe(Effect.withSpan("apps-host.deploy", { attributes: { "executor.app.id": app.id } }));
-    const listMember = (
-      deployment: ActiveDeployment,
-      caller: CallerIdentity,
-      member: string,
-      refresh = false,
-    ) =>
+    const listMember = (deployment: ActiveDeployment, caller: CallerIdentity, member: string) =>
       Effect.gen(function* () {
         if (deployment.mcp_path === null)
           return yield* new ListingFailed({ message: "The app has no MCP server to list." });
@@ -1917,14 +1898,6 @@ export const makeControlPlane = (options: {
         );
         if (!known) yield* indexList;
         const indexMs = (yield* Clock.currentTimeMillis) - indexStarted;
-        if (options.memberStorePauseForTest !== undefined)
-          yield* Effect.sleep(options.memberStorePauseForTest);
-        if (
-          refresh &&
-          options.memberRefreshPauseForTest !== undefined &&
-          (yield* Ref.getAndSet(refreshPausedForTest, true)) === false
-        )
-          yield* Effect.sleep(options.memberRefreshPauseForTest);
         const writeStarted = yield* Clock.currentTimeMillis;
         const written = yield* storage(
           writeMemberList({
@@ -1939,17 +1912,6 @@ export const makeControlPlane = (options: {
             bytes,
             listedAt,
             links,
-            ...(options.memberPointerPauseForTest === undefined
-              ? {}
-              : {
-                  betweenForTest: Effect.flatMap(
-                    Ref.getAndSet(pointerPausedForTest, true),
-                    (paused) =>
-                      paused || options.memberPointerPauseForTest === undefined
-                        ? Effect.void
-                        : Effect.sleep(options.memberPointerPauseForTest),
-                  ),
-                }),
           }),
         );
         if (known && written.newContents) {
@@ -2036,7 +1998,7 @@ export const makeControlPlane = (options: {
       background(
         Effect.gen(function* () {
           if (!(yield* storage(claimMemberRefresh(deployment.id, member, memberRefreshMs)))) return;
-          yield* listMember(deployment, caller, member, true);
+          yield* listMember(deployment, caller, member);
         }).pipe(
           Effect.catch((error) =>
             Effect.logWarning("A member's tool list could not be refreshed", {
@@ -2156,7 +2118,6 @@ export const makeControlPlane = (options: {
       freshen,
       freshenLater: (app, known) => background(Effect.asVoid(freshen(app, known))),
       relist,
-      resendPauseForTestMs: options.resendPauseForTestMs,
       memberList,
       memberTool,
       callTool,
@@ -2171,19 +2132,20 @@ export const makeControlPlane = (options: {
         claim: (id) => storage(claimQuestion(id)),
       },
       prune,
-      active: (app) => lookup(readActive([app])).pipe(Effect.map((rows) => rows[0])),
+      active: (app) => storage(readActive([app])).pipe(Effect.map((rows) => rows[0])),
       activeAll: storage(readActive("all")),
-      activeFor: (apps) => (apps.length === 0 ? Effect.succeed([]) : lookup(readActive([...apps]))),
+      activeFor: (apps) =>
+        apps.length === 0 ? Effect.succeed([]) : storage(readActive([...apps])),
       activeIdsFor: (apps) =>
         apps !== "all" && apps.length === 0
           ? Effect.succeed([])
-          : lookup(readActiveIds(apps === "all" ? "all" : [...apps])),
-      tools: (deployment) => lookup(readListedTools(deployment.id)),
-      tool: (deployment, name) => lookup(readListedTool(deployment.id, name)),
+          : storage(readActiveIds(apps === "all" ? "all" : [...apps])),
+      tools: (deployment) => storage(readListedTools(deployment.id)),
+      tool: (deployment, name) => storage(readListedTool(deployment.id, name)),
       pageTools: (apps) =>
         apps !== "all" && apps.length === 0
           ? Effect.succeed([])
-          : lookup(readPageTools(apps === "all" ? "all" : [...apps])),
+          : storage(readPageTools(apps === "all" ? "all" : [...apps])),
       deploy,
       remove: (app) =>
         Effect.gen(function* () {

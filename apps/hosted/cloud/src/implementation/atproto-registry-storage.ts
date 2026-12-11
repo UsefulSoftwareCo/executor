@@ -23,6 +23,7 @@ import {
   RegistryError,
   SourceFiles,
   sourceText,
+  type ListingPreviewFile,
   type OwnerId,
   type RegistryStorage,
   type RepositoryBackend,
@@ -257,8 +258,12 @@ export const makeAtprotoRegistryStorage = (
           src: `data:${resolved.icon.mimeType};base64,${bytesToBase64(bytes)}`,
         });
       }),
-    publish: (input: StoredPublication) =>
+    publish: (
+      input: StoredPublication,
+      options?: { readonly preview?: ReadonlyArray<ListingPreviewFile> },
+    ) =>
       Effect.gen(function* () {
+        const preview = options?.preview;
         const { files } = yield* sources
           .read(input.source.code, input.source.commit)
           .pipe(Effect.mapError(() => new RegistryError({ reason: "invalid-source" })));
@@ -296,20 +301,34 @@ export const makeAtprotoRegistryStorage = (
         if (Option.isSome(existingView)) {
           const latest = existingView.value.versions[0];
           if (latest !== undefined && latest.integrity === bundle.integrity) {
-            if (latest.labels.includes("yanked")) {
-              yield* registry
-                .label({ owner: input.owner, privateBundleUrl: () => "" }, handle, {
-                  package: input.name,
-                  version: latest.version,
-                  label: "yanked",
-                  negate: true,
-                })
-                .pipe(Effect.mapError(mapRegistryError));
+            const attachPreview =
+              preview !== undefined && preview.length > 0
+                ? yield* registry
+                    .resolve(
+                      { name: input.name, version: latest.version },
+                      { owner: input.owner, privateBundleUrl: () => "" },
+                    )
+                    .pipe(
+                      Effect.map((resolved) => resolved.preview === undefined),
+                      Effect.catch(() => Effect.succeed(false)),
+                    )
+                : false;
+            if (!attachPreview) {
+              if (latest.labels.includes("yanked")) {
+                yield* registry
+                  .label({ owner: input.owner, privateBundleUrl: () => "" }, handle, {
+                    package: input.name,
+                    version: latest.version,
+                    label: "yanked",
+                    negate: true,
+                  })
+                  .pipe(Effect.mapError(mapRegistryError));
+              }
+              return Publication.make({
+                ...input.publication,
+                publishedAt: latest.publishedAt,
+              });
             }
-            return Publication.make({
-              ...input.publication,
-              publishedAt: latest.publishedAt,
-            });
           }
         }
         const existingVersions = Option.isSome(existingView)
@@ -337,6 +356,7 @@ export const makeAtprotoRegistryStorage = (
             manifest,
             files: packedFiles,
             ...(icon === undefined ? {} : { icon }),
+            ...(preview === undefined || preview.length === 0 ? {} : { preview }),
             commit: input.publication.commit,
             visibility: "public",
           })
@@ -378,5 +398,40 @@ export const makeAtprotoRegistryStorage = (
         ),
         Effect.mapError(mapRegistryError),
       ),
+    nextVersion: (
+      name: PackageName,
+      owner: OwnerId,
+      declared: string | undefined,
+      commit: string | undefined,
+    ) =>
+      Effect.gen(function* () {
+        const view = yield* registry.packageView(name, owner).pipe(
+          Effect.map(Option.some),
+          Effect.catchTag("PackageRegistryError", (error) =>
+            error.reason === "not-found"
+              ? Effect.succeed(Option.none())
+              : Effect.fail(mapRegistryError(error)),
+          ),
+        );
+        if (Option.isNone(view)) {
+          return declared !== undefined && Schema.is(SemVer)(declared) ? declared : defaultVersion;
+        }
+        const latest = view.value.versions[0];
+        if (latest !== undefined && commit !== undefined) {
+          const current = yield* registry
+            .resolve({ name, version: latest.version }, { owner, privateBundleUrl: () => "" })
+            .pipe(
+              Effect.map((resolved) =>
+                resolved.source?.commit === commit ? resolved.version : undefined,
+              ),
+              Effect.catch(() => Effect.succeed(undefined)),
+            );
+          if (current !== undefined) return current;
+        }
+        const existing = view.value.versions.map((v) => v.version);
+        return declared !== undefined && Schema.is(SemVer)(declared) && !existing.includes(declared)
+          ? declared
+          : nextPatchVersion(existing);
+      }),
   };
 };

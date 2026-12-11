@@ -2,15 +2,23 @@ import { Effect, Option, Schema } from "effect";
 import { FetchHttpClient, HttpClient, HttpServerResponse } from "effect/http";
 import { ExploreListing } from "@executor-js/app-atproto/contracts";
 import {
+  explorePageSize,
+  formatPublicationTitle,
+  publisherCountLabel,
+  publisherDisplay,
+  publisherRouteSegment,
+  rankPublisherListings,
+} from "@executor-js/marketing/explore-listing";
+import {
   PackageName,
+  type PublisherHandle,
   packageLabel,
   packageScope,
   parseRegistryListingSegments,
   publishingDomain,
   registryListingLookupNames,
   registryPublicationPath,
-  wireRevision,
-  wireRevisionHeader,
+  registryPublisherPath,
 } from "@executor-js/sdk/core";
 
 export interface ServiceBinding {
@@ -27,9 +35,12 @@ export class ListingUnavailable extends Schema.TaggedError<ListingUnavailable>()
   { status: Schema.optional(Schema.Int) },
 ) {}
 
+const profilePage = /^\/(?:explore|apps)\/([^/]+)\/?$/u;
+const profileCard = /^\/(?:explore|apps)\/([^/]+)\/og\.png$/u;
 const listingPage = /^\/(?:explore|apps)\/([^/]+)\/([^/]+)\/?$/u;
 const listingCard = /^\/(?:explore|apps)\/([^/]+)\/([^/]+)\/og\.png$/u;
 const detailAssetPath = "/explore/detail/index.html";
+export const profileDocumentPath = "/explore/profile";
 
 export const isListingPagePath = (pathname: string) =>
   pathname !== detailAssetPath && listingPage.test(pathname);
@@ -58,6 +69,16 @@ export const listingRoute = (pathname: string) => {
 
 export const listingLookupNames = registryListingLookupNames;
 
+export const profileRoute = (pathname: string) => {
+  const card = profileCard.exec(pathname);
+  const segment = (card ?? profilePage.exec(pathname))?.[1];
+  if (segment === undefined) return Option.none();
+  return Option.map(publisherRouteSegment(segment), (handle) => ({
+    handle,
+    card: card !== null,
+  }));
+};
+
 export const listingCardPath = (listing: ExploreListing) =>
   `${registryPublicationPath(listing.name)}/og.png?v=${encodeURIComponent(listing.cid)}`;
 
@@ -66,19 +87,14 @@ export const listingDisplay = (listing: ExploreListing) => {
   const community = scope.endsWith(`.${publishingDomain}`);
   return {
     title: listing.title ?? packageLabel(listing.name),
-    publisher: community ? scope.slice(0, -(publishingDomain.length + 1)) : scope,
+    publisher: scope,
     community,
   };
 };
 
 const get = (reader: RegistryReader, path: string) =>
   Effect.tryPromise({
-    try: () =>
-      reader.api.fetch(
-        new Request(new URL(path, reader.origin), {
-          headers: { [wireRevisionHeader]: String(wireRevision) },
-        }),
-      ),
+    try: () => reader.api.fetch(new Request(new URL(path, reader.origin))),
     catch: () => new ListingUnavailable({}),
   });
 
@@ -165,6 +181,131 @@ export const readListingIcon = (reader: RegistryReader, listing: ExploreListing)
     return yield* new ListingUnavailable({ status: response.status });
   }).pipe(Effect.withSpan("site.listing.icon"));
 
+export const readPublisher = (reader: RegistryReader, handle: PublisherHandle) =>
+  Effect.gen(function* () {
+    const response = yield* get(
+      reader,
+      `/api/registry/explore?${new URLSearchParams({ handle }).toString()}`,
+    );
+    if (response.status !== 200) return yield* new ListingUnavailable({ status: response.status });
+    const listings = yield* json(response).pipe(
+      Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(ExploreListing))),
+      Effect.mapError(() => new ListingUnavailable({ status: response.status })),
+    );
+    return listings.filter((listing) => packageScope(listing.name) === handle);
+  }).pipe(Effect.withSpan("site.publisher.read"));
+
+export const publisherRevision = (listings: ReadonlyArray<ExploreListing>) => {
+  let hash = 0x811c9dc5;
+  for (const entry of listings.map((listing) => `${listing.name}@${listing.cid}`).toSorted()) {
+    for (let index = 0; index < entry.length; index++) {
+      hash ^= entry.charCodeAt(index);
+      hash = Math.imul(hash, 0x01000193);
+    }
+    hash ^= 0x0a;
+    hash = Math.imul(hash, 0x01000193);
+  }
+  return `${listings.length}-${(hash >>> 0).toString(36)}`;
+};
+
+export const publisherCardPath = (handle: string, listings: ReadonlyArray<ExploreListing>) =>
+  `${registryPublisherPath(handle)}/og.png?v=${publisherRevision(listings)}`;
+
+export const publisherCard = (handle: PublisherHandle, listings: ReadonlyArray<ExploreListing>) => {
+  const display = publisherDisplay(handle);
+  return {
+    handle: display.name,
+    kind: display.kind,
+    count: publisherCountLabel(handle, listings.length),
+    apps: rankPublisherListings(listings, handle, "")
+      .slice(0, 4)
+      .map((listing) => ({ listing, title: formatPublicationTitle(listing) })),
+  };
+};
+
+export interface PageMeta {
+  readonly heading: string;
+  readonly description: string;
+  readonly canonical: string;
+  readonly image?: string;
+}
+
+export const publisherPageMeta = (
+  handle: PublisherHandle,
+  listings: ReadonlyArray<ExploreListing>,
+  page: URL,
+): PageMeta => {
+  const { name } = publisherDisplay(handle);
+  const canonical = new URL(registryPublisherPath(handle), page.origin).href;
+  if (listings.length === 0)
+    return {
+      heading: `@${name} — Executor Explore`,
+      description: `No apps are published under @${name} on Executor.`,
+      canonical,
+    };
+  const titles = rankPublisherListings(listings, handle, "")
+    .slice(0, 3)
+    .map(formatPublicationTitle);
+  const more = listings.length - titles.length;
+  return {
+    heading: `@${name} — Executor Explore`,
+    description: `${publisherCountLabel(handle, listings.length)} by @${name} on Executor: ${titles.join(", ")}${more > 0 ? ` and ${more.toLocaleString("en-US")} more` : ""}.`,
+    canonical,
+    image: new URL(publisherCardPath(handle, listings), page.origin).href,
+  };
+};
+
+export const publisherBootstrap = (
+  handle: PublisherHandle,
+  listings: ReadonlyArray<ExploreListing>,
+) => ({
+  handle,
+  count: listings.length,
+  listings: rankPublisherListings(listings, handle, "").slice(0, explorePageSize),
+});
+
+export type PublisherBootstrap = ReturnType<typeof publisherBootstrap>;
+
+export type ProfilePagePlan =
+  | { readonly kind: "redirect"; readonly location: string }
+  | {
+      readonly kind: "profile";
+      readonly status: 200 | 404;
+      readonly meta: PageMeta;
+      readonly bootstrap: PublisherBootstrap;
+    }
+  | { readonly kind: "rewrite-url"; readonly canonical: string };
+
+export const planProfilePage = (
+  reader: RegistryReader,
+  input: { readonly url: URL; readonly handle: PublisherHandle },
+) =>
+  Effect.gen(function* () {
+    const canonicalPath = registryPublisherPath(input.handle);
+    if (input.url.pathname !== canonicalPath)
+      return {
+        kind: "redirect",
+        location: new URL(`${canonicalPath}${input.url.search}`, input.url.origin).href,
+      } as const;
+    const found = yield* readPublisher(reader, input.handle).pipe(
+      Effect.map(Option.some),
+      Effect.catchTag("ListingUnavailable", (error) =>
+        Effect.logWarning("Publisher page served without its publisher's head", {
+          status: error.status,
+        }).pipe(Effect.as(Option.none<ReadonlyArray<ExploreListing>>())),
+      ),
+    );
+    if (Option.isNone(found))
+      return { kind: "rewrite-url", canonical: listingFallbackUrl(input.url) } as const;
+    const listings = found.value;
+    return {
+      kind: "profile",
+      status: listings.length === 0 ? 404 : 200,
+      meta: publisherPageMeta(input.handle, listings, input.url),
+      bootstrap: publisherBootstrap(input.handle, listings),
+    } as const;
+  }).pipe(Effect.map((plan): ProfilePagePlan => plan));
+
 export const listingCanonicalRedirect = (listing: ExploreListing, page: URL) => {
   const canonicalPath = registryPublicationPath(listing.name);
   return page.pathname === canonicalPath
@@ -174,7 +315,7 @@ export const listingCanonicalRedirect = (listing: ExploreListing, page: URL) => 
 
 export const listingFallbackUrl = (page: URL) => new URL(page.pathname, page.origin).href;
 
-export const listingPageMeta = (listing: ExploreListing, page: URL) => {
+export const listingPageMeta = (listing: ExploreListing, page: URL): Required<PageMeta> => {
   const { title, publisher } = listingDisplay(listing);
   const heading = `${title} by ${publisher} — Executor`;
   return {
@@ -226,8 +367,8 @@ export interface WarmCardTask {
   readonly url: string;
 }
 
-export const serializeListingBootstrap = (listing: ExploreListing) =>
-  JSON.stringify(listing)
+export const serializeBootstrap = (value: ExploreListing | PublisherBootstrap) =>
+  JSON.stringify(value)
     .replaceAll("<", "\\u003c")
     .replaceAll(">", "\\u003e")
     .replaceAll("&", "\\u0026")
@@ -311,10 +452,20 @@ export const dispatchMarketingListing = <RC, RO, RF, RW>(
     readonly cards: () => Effect.Effect<ServiceBinding, never, RC>;
     readonly origin: () => Effect.Effect<string, never, RO>;
     readonly fetchDocument: () => Effect.Effect<HttpServerResponse.HttpServerResponse, never, RF>;
+    readonly fetchProfileDocument: () => Effect.Effect<
+      HttpServerResponse.HttpServerResponse,
+      never,
+      RF
+    >;
     readonly rewriteMeta: (
       response: Response,
       meta: ReturnType<typeof listingPageMeta>,
       listing: ExploreListing,
+    ) => Response;
+    readonly rewriteProfile: (
+      response: Response,
+      meta: PageMeta,
+      bootstrap: PublisherBootstrap,
     ) => Response;
     readonly rewriteUrl: (response: Response, canonical: string) => Response;
     readonly waitUntil: (effect: Effect.Effect<void>) => Effect.Effect<void, never, RW>;
@@ -337,6 +488,42 @@ export const dispatchMarketingListing = <RC, RO, RF, RW>(
           new URL(`/explore${input.url.search}`, input.url.origin).href,
         ),
       } as const;
+    const profile = profileRoute(path);
+    if (Option.isSome(profile) && profile.value.card) {
+      const cards = yield* deps.cards();
+      const web = yield* input.toWebRequest();
+      return {
+        kind: "response",
+        response: HttpServerResponse.fromWeb(yield* Effect.promise(() => cards.fetch(web))),
+      } as const;
+    }
+    if (Option.isSome(profile)) {
+      const origin = yield* deps.origin();
+      const plan = yield* planProfilePage(
+        { api: deps.api, origin },
+        { url: input.url, handle: profile.value.handle },
+      );
+      if (plan.kind === "redirect")
+        return { kind: "response", response: listingRedirectResponse(plan.location) } as const;
+      const page = yield* deps.fetchProfileDocument();
+      if (page.status !== 200 || !isHtmlResponse(page))
+        return { kind: "response", response: page } as const;
+      const web = HttpServerResponse.toWeb(page);
+      if (plan.kind === "rewrite-url")
+        return {
+          kind: "response",
+          response: HttpServerResponse.fromWeb(deps.rewriteUrl(web, plan.canonical)),
+        } as const;
+      const rewritten = deps.rewriteProfile(web, plan.meta, plan.bootstrap);
+      return {
+        kind: "response",
+        response: HttpServerResponse.fromWeb(
+          plan.status === 200
+            ? rewritten
+            : new Response(rewritten.body, { status: plan.status, headers: rewritten.headers }),
+        ),
+      } as const;
+    }
     const listing = listingRoute(path);
     if (Option.isSome(listing) && listing.value.card) {
       const cards = yield* deps.cards();

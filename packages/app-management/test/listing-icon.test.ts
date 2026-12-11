@@ -5,6 +5,7 @@ import {
   appFiles,
   declaredIcon,
   listingName,
+  newFormatAppFiles,
   withListingIconHost,
 } from "../testing/listing-icon.ts";
 import declarations from "./listing-icon.verifies.ts";
@@ -44,6 +45,48 @@ tests(declarations, {
           const changed = yield* host.committed(deployed.app, renamed, changedFiles);
           expect(yield* host.publishedIcon(deployed.app, changed, changedFiles)).toBe("none");
           expect(host.builds.count).toBe(1);
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "new-format-listing-takes-its-checked-ui-icon": property(
+    {},
+    () =>
+      withListingIconHost((host) =>
+        Effect.gen(function* () {
+          const files = newFormatAppFiles({ name: listingName("drawn"), icon: drawn });
+          const created = yield* host.created("drawn", files);
+          expect(yield* host.publishedIcon(created.app, created.commit, files)).toBe(
+            declaredIcon(drawn),
+          );
+
+          const scripted = newFormatAppFiles({
+            name: listingName("drawn"),
+            icon: '<svg xmlns="http://www.w3.org/2000/svg"><script>alert(1)</script></svg>',
+          });
+          const unsafe = yield* host.committed(created.app, created.commit, scripted);
+          expect(yield* host.publishedIcon(created.app, unsafe, scripted)).toBe("none");
+
+          const plain = newFormatAppFiles({ name: listingName("drawn") });
+          const bare = yield* host.committed(created.app, unsafe, plain);
+          expect(yield* host.publishedIcon(created.app, bare, plain)).toBe("none");
+          expect(host.builds.count).toBe(0);
+        }),
+      ),
+    { runs: 1 },
+  ),
+  "new-format-built-page-not-counted-as-code": property(
+    {},
+    () =>
+      withListingIconHost((host) =>
+        Effect.gen(function* () {
+          const files = newFormatAppFiles({
+            name: listingName("paged"),
+            icon: drawn,
+            built: 600,
+          });
+          const created = yield* host.created("paged", files);
+          expect(yield* host.readiness(created.app, files)).toBe("ready");
         }),
       ),
     { runs: 1 },

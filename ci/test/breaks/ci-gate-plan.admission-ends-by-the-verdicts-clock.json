@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "A unit whose deadline counts from its own start ends whenever its job happened to begin, so a slow plan or a slow setup holds the verdict past its target."
-}

@@ -1,13 +1,21 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
-import { Effect, Schema } from "effect";
+import { Effect, Option, Schema } from "effect";
 import {
   buildInstallPrompt,
   ExploreListing,
+  exploreSkillFileUrl,
   exploreTier,
   exploreTiers,
   formatPublicationTitle,
+  isSkillsOnlyListing,
+  publicAppsLocation,
+  publisherCountLabel,
+  publisherDisplay,
+  publisherRouteSegment,
   rankExplorePublications,
+  rankPublisherListings,
+  type ExploreSkill,
 } from "../src/contracts/explore-listing.ts";
 import declarations from "./explore-listing.verifies.ts";
 
@@ -21,6 +29,7 @@ const published = (input: {
   readonly description?: string;
   readonly publishedAt: string;
   readonly screenshots?: boolean;
+  readonly skills?: ReadonlyArray<ExploreSkill>;
 }) =>
   Schema.decodeUnknownSync(ExploreListing)({
     name: input.name,
@@ -39,6 +48,7 @@ const published = (input: {
           ],
         }
       : {}),
+    ...(input.skills === undefined ? {} : { skills: input.skills }),
   });
 
 const template = (entry: string, title: string, description = `${title} through its API.`) =>
@@ -149,6 +159,171 @@ tests(declarations, {
         expect(buildInstallPrompt(app, siteOrigin)).toBe(
           `Install the Executor app ${formatPublicationTitle(app)} (@acme.executor.community/${entry}@1.2.3) from https://executor.sh/explore/acme.executor.community/${entry}. Review it first before installing or connecting any accounts.`,
         );
+      }),
+  ),
+  "publisher-routes-parse": property(
+    {
+      slug: Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9-]{0,18}[a-z0-9]$/u)),
+      tld: Schema.Literals(["com", "dev", "sh"]),
+      prefix: Schema.Literals(["/explore", "/apps"]),
+    },
+    ({ slug, tld, prefix }) =>
+      Effect.sync(() => {
+        const community = `${slug}.executor.community`;
+        const custom = `${slug}.${tld}`;
+        for (const spelling of [
+          slug,
+          `@${slug}`,
+          `%40${slug}`,
+          slug.toUpperCase(),
+          community,
+          `@${community.toUpperCase()}`,
+        ]) {
+          for (const tail of ["", "/"]) {
+            expect(publicAppsLocation(`${prefix}/${spelling}${tail}`)).toEqual({
+              kind: "publisher",
+              handle: community,
+            });
+          }
+        }
+        for (const spelling of [custom, `@${custom}`, custom.toUpperCase()]) {
+          expect(publicAppsLocation(`${prefix}/${spelling}`)).toEqual({
+            kind: "publisher",
+            handle: custom,
+          });
+        }
+        expect(publicAppsLocation(`${prefix}/${custom}/notes`)).toEqual({
+          kind: "app",
+          name: `@${custom}/notes`,
+        });
+        for (const directory of [prefix, `${prefix}/`])
+          expect(publicAppsLocation(directory)).toEqual({ kind: "directory" });
+        for (const reserved of [
+          "detail",
+          "profile",
+          "index.html",
+          "DETAIL",
+          "%69ndex.html",
+          "%64etail",
+          "Profil%65",
+        ]) {
+          expect(publisherRouteSegment(reserved)).toEqual(Option.none());
+          expect(publicAppsLocation(`${prefix}/${reserved}`)).toEqual({ kind: "invalid" });
+        }
+        for (const invalid of [`@@${slug}`, `${slug}%2Fx`, `${slug}..dev`, `-${slug}`, "%E0%A4%A"])
+          expect(publicAppsLocation(`${prefix}/${invalid}`)).toEqual({ kind: "invalid" });
+        expect(publicAppsLocation(`${prefix}/detail/index.html`)).toEqual({ kind: "invalid" });
+      }),
+  ),
+  "publisher-listings-ranked": property(
+    { keys: Keys, query: Schema.Literals(["", "linear", " LINEAR "]) },
+    ({ keys, query }) =>
+      Effect.sync(() => {
+        const replaced = published({
+          name: "@executor.executor.community/notion",
+          title: "Notion",
+          publishedAt: "2026-05-01T00:00:00.000Z",
+        });
+        const all = shuffled([...listings, replaced], keys);
+        const official = rankPublisherListings(all, "executor.sh", query).map((item) => item.name);
+        const community = rankPublisherListings(all, "acme.executor.community", query).map(
+          (item) => item.name,
+        );
+        const catalog = rankPublisherListings(all, "executor.executor.community", query).map(
+          (item) => item.name,
+        );
+        if (query === "") {
+          expect(official).toEqual(["@executor.sh/company-brain", "@executor.sh/flighty"]);
+          expect(community).toEqual([
+            "@acme.executor.community/linear-sync",
+            "@acme.executor.community/executor",
+          ]);
+          expect(catalog).toEqual([
+            "@executor.executor.community/notion",
+            "@executor.executor.community/gmail",
+            "@executor.executor.community/linear",
+            "@executor.executor.community/alpha-tool",
+            "@executor.executor.community/beta",
+            "@executor.executor.community/zeta-crm",
+          ]);
+        } else {
+          expect(official).toEqual(["@executor.sh/company-brain"]);
+          expect(community).toEqual(["@acme.executor.community/linear-sync"]);
+          expect(catalog).toEqual(["@executor.executor.community/linear"]);
+        }
+        expect(rankPublisherListings(all, "nobody.dev", query)).toEqual([]);
+        expect(rankPublisherListings(all, "executor.community", query)).toEqual([]);
+        expect(publisherDisplay("executor.sh")).toEqual({ name: "executor.sh", kind: "official" });
+        expect(publisherDisplay("executor.executor.community")).toEqual({
+          name: "executor.executor.community",
+          kind: "catalog",
+        });
+        expect(publisherDisplay("acme.executor.community")).toEqual({
+          name: "acme.executor.community",
+          kind: "community",
+        });
+        expect(publisherDisplay("dan.dev")).toEqual({ name: "dan.dev", kind: "domain" });
+        expect(publisherCountLabel("acme.executor.community", 1)).toBe("1 published app");
+        expect(publisherCountLabel("executor.sh", 12)).toBe("12 published apps");
+        expect(publisherCountLabel("executor.executor.community", 1845)).toBe(
+          "1,845 catalog templates",
+        );
+
+        const skillPack = published({
+          name: "@acme.executor.community/ops-skills",
+          title: "Ops Skills",
+          description: "Runbooks for on-call teams.",
+          publishedAt: "2026-06-01T00:00:00.000Z",
+          skills: [
+            {
+              name: "postmortem-writer",
+              description: "Draft blameless incident postmortems.",
+              files: ["SKILL.md", "templates/blameless.md"],
+              url: "https://api.executor.sh/api/registry/skill/did%3Aweb%3Atest/bafkreitest/postmortem-writer/",
+            },
+          ],
+        });
+        expect(isSkillsOnlyListing(skillPack)).toBe(true);
+        expect(
+          exploreSkillFileUrl(
+            skillPack.skills![0]!,
+            "templates/blameless.md",
+            "https://api.executor.sh",
+          ),
+        ).toBe(
+          "https://api.executor.sh/api/registry/skill/did%3Aweb%3Atest/bafkreitest/postmortem-writer/templates/blameless.md",
+        );
+        expect(
+          exploreSkillFileUrl(skillPack.skills![0]!, "index.ts", "https://api.executor.sh"),
+        ).toBeUndefined();
+        expect(
+          exploreSkillFileUrl(skillPack.skills![0]!, "SKILL.md", "https://other.example"),
+        ).toBeUndefined();
+        expect(
+          exploreSkillFileUrl(
+            {
+              ...skillPack.skills![0]!,
+              url: "https://api.executor.sh//evil.example/postmortem-writer/",
+            },
+            "SKILL.md",
+            "https://api.executor.sh",
+          ),
+        ).toBeUndefined();
+        expect(
+          exploreSkillFileUrl(
+            {
+              ...skillPack.skills![0]!,
+              url: "https://api.executor.sh/other/path/",
+            },
+            "SKILL.md",
+            "https://api.executor.sh",
+          ),
+        ).toBeUndefined();
+        expect(
+          rankExplorePublications([skillPack, ...listings], "postmortem").featured.map(
+            (item) => item.name,
+          ),
+        ).toEqual(["@acme.executor.community/ops-skills"]);
       }),
   ),
 });

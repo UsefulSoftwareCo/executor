@@ -1,4 +1,4 @@
-import { newFormatDeclared } from "@executor-js/apps-host/portable";
+import { appsHostPlane, newFormatDeclared } from "@executor-js/apps-host/portable";
 import { localSourceFormatter } from "@executor-js/app-management/source-format";
 import { mcpWhoamiPath } from "@executor-js/mcp-auth";
 import {
@@ -32,7 +32,7 @@ import { localAppManagement } from "./app-management.ts";
 import {
   expireIdleAgentGrants,
   runStartupDataSteps,
-  type LocalOwnerMigration,
+  startupAppsHostContractRebuild,
 } from "@executor-js/app-management/data-steps";
 import { SqlClient } from "effect/sql";
 
@@ -69,7 +69,6 @@ import {
   Layer,
   Option,
   Path,
-  Ref,
   Schema,
   Result,
   Deferred,
@@ -105,7 +104,7 @@ import { localWebhookSetupHandlers } from "./webhook-setup.ts";
 import { DesktopReturnApi } from "../contracts/desktop-return.ts";
 import { makeDesktopReturns } from "./desktop-return.ts";
 import { accountConnectHandlers, connectForApp } from "./account-connections.ts";
-import { localOwner, localOwners } from "./owners.ts";
+import { localOwner } from "./owners.ts";
 import { appUi } from "./app-ui.ts";
 import { appAuthentication, appRequest } from "./app-auth.ts";
 import { appFromHost } from "../contracts/app-ui.ts";
@@ -134,13 +133,7 @@ import { bundledGit, nativeRepositories, systemGit } from "@executor-js/app-sour
 import { feedbackDisabled } from "@executor-js/telemetry/product-analytics";
 import { LocalFeedbackApi } from "../contracts/feedback.ts";
 import { localAnalytics, observeLocalExecutor, scheduleAnalytics } from "./product-analytics.ts";
-import {
-  linkedOperation,
-  localActor,
-  localAppCopies,
-  localResourceLifecycle,
-} from "./app-accounts.ts";
-import { profileAccounts } from "./mcp-auth-profiles.ts";
+import { linkedOperation, localActor, localResourceLifecycle } from "./app-accounts.ts";
 import {
   localAppAddress,
   localNewFormatAccounts,
@@ -249,10 +242,6 @@ export const localApi = (
             directory: path.join(directory, "workerd"),
             blobs,
             executor: Deferred.await(ready),
-            legacyDataDirectories: [
-              path.join(directory, "app-data"),
-              path.join(directory, "workflow-engine"),
-            ],
             allowPrivateAppFetch: true,
             encryptionKey: config.encryptionKey,
             ...Option.match(framework, {
@@ -264,12 +253,7 @@ export const localApi = (
               onSome: (registry) => ({ npmRegistry: registry }),
             }),
           }).pipe(startupPhase("runtime")),
-          oauth: makeLocalMcpOAuth(
-            config,
-            auth,
-            crypto,
-            profileAccounts.pipe(Effect.provideService(SqlClient.SqlClient, sql)),
-          ),
+          oauth: makeLocalMcpOAuth(config, auth, crypto),
           analytics: localAnalytics({
             directory,
             product: options.product,
@@ -338,25 +322,18 @@ export const localApi = (
       yield* Deferred.succeed(ready, executor);
       const observed = (source: "mcp" | "api" | "dashboard" | "app_ui") =>
         observeLocalExecutor(executor, analytics, source);
-      const ownerMigration = yield* Ref.make<LocalOwnerMigration | null>(null);
+      const appsHostContractRebuild = yield* startupAppsHostContractRebuild(
+        appsHostPlane(executor),
+      );
       yield* runStartupDataSteps(
         {
           executor,
-          blobs,
-          agentGrants: oauth.agentGrants,
-          appCopies: localAppCopies(sql, executor),
-          localOwners: {
-            owner: localOwner,
-            kept: localOwners,
-            storage: storage.version,
-            status: (status) => Ref.set(ownerMigration, status),
-          },
+          ...(appsHostContractRebuild === undefined ? {} : { appsHostContractRebuild }),
         },
         "private_local",
       ).pipe(Effect.provideService(SqlClient.SqlClient, sql), startupPhase("data-steps"));
       yield* Effect.forkScoped(
-        expireIdleAgentGrants(oauth.agentGrants, "private_local").pipe(
-          Effect.provideService(SqlClient.SqlClient, sql),
+        expireIdleAgentGrants(oauth.agentGrants).pipe(
           Effect.catch(() => Effect.logWarning("Idle agent grant expiry failed")),
           Effect.repeat(Schedule.spaced("1 day")),
         ),
@@ -618,7 +595,6 @@ export const localApi = (
           catalogFeedUrl: booted.catalogFeedUrl,
           managedApp: managed.app,
           managedAccount: managed.account,
-          ownerMigration: Ref.get(ownerMigration),
           wakeWebhookSources,
           toolCallLog,
           ...(newFormat === undefined

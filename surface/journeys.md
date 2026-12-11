@@ -4,17 +4,17 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 138       | 107            | 25      | 6       |
-| `cloud-web`     | 221       | 128            | 88      | 5       |
-| `self-host-web` | 194       | 115            | 74      | 5       |
+| `local-web`     | 136       | 107            | 23      | 6       |
+| `cloud-web`     | 222       | 129            | 88      | 5       |
+| `self-host-web` | 195       | 115            | 75      | 5       |
 | `local-api`     | 27        | 19             | 7       | 1       |
-| `cloud-api`     | 38        | 19             | 9       | 10      |
+| `cloud-api`     | 39        | 19             | 9       | 11      |
 | `self-host-api` | 25        | 17             | 7       | 1       |
 | `desktop`       | 36        | 0              | 1       | 35      |
 | `cli`           | 77        | 61             | 13      | 3       |
 | `mcp`           | 25        | 23             | 2       | 0       |
 | `docs`          | 4         | 0              | 0       | 4       |
-| `marketing`     | 9         | 0              | 1       | 8       |
+| `marketing`     | 11        | 0              | 1       | 10      |
 
 ## `local-web`: Local web dashboard
 
@@ -134,8 +134,6 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `local.open-dashboard/server-down-offers-retry` (fails): journey `open-dashboard.server-down`
 - `local.open-dashboard/unconnected-browser-is-told-how` (refuses): journey `open-dashboard.unconnected`
 - `local.open-dashboard/used-link-is-refused` (refuses): journey `open-dashboard.connect`
-- `local.owner-migration/failed-move-reported` (fails): blocked: needs a Local data directory that holds records of another owner from an earlier version; no current product path creates them, and lab has no seeded data directory
-- `local.owner-migration/waiting-records-explained` (works): blocked: needs a Local data directory that holds records of another owner from an earlier version; no current product path creates them, and lab has no seeded data directory
 - `skills.edit-skills/deploy-fails-after-save` (fails): journey `edit-skills.deploy-fails`
 - `skills.edit-skills/discard` (works): journey `edit-skills.discard`
 - `skills.edit-skills/first-skill` (works): journey `edit-skills.first-skill`
@@ -340,6 +338,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `profile.tokens/revoke-token` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `publishing.publish/fix-before-publishing` (refuses): journey `hosted-publish.fix-first`
 - `publishing.publish/listing-icon` (works): blocked: needs a Cloud app whose real build declares an inline icon, then a published commit of only package.json, and the icon shows only as the image /api/registry/icon serves and the preview card draws, which no checkpoint compares; proven by the publishing listing-icon invariants instead
+- `publishing.publish/listing-preview` (works): journey `hosted-publish.publish`
 - `publishing.publish/name-in-another-scope` (refuses): journey `hosted-publish.other-scope`
 - `publishing.publish/only-admins-publish` (refuses): journey `hosted-publish.member-cloud`
 - `publishing.publish/publish-commit` (works): journey `hosted-publish.publish`
@@ -544,6 +543,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `profile.tokens/old-address-redirects` (works): journey `tokens.old-url-self-host`
 - `profile.tokens/revoke-token` (works): journey `tokens.manage-self-host`
 - `publishing.publish/fix-before-publishing` (refuses): blocked: map and product disagree: self-host reads published apps from the public registry and has no registry of its own, so Publish is disabled with Publishing is not available on this server. for every person (packages/sdk/src/implementation/registry.ts answers publishing: false); no listing can be published, refused or limited to admins on self-host
+- `publishing.publish/listing-preview` (works): blocked: map and product disagree: self-host reads published apps from the public registry and has no registry of its own, so Publish is disabled with Publishing is not available on this server. for every person (packages/sdk/src/implementation/registry.ts answers publishing: false); no listing can be published, refused or limited to admins on self-host
 - `publishing.publish/name-in-another-scope` (refuses): blocked: map and product disagree: self-host reads published apps from the public registry and has no registry of its own, so Publish is disabled with Publishing is not available on this server. for every person (packages/sdk/src/implementation/registry.ts answers publishing: false); no listing can be published, refused or limited to admins on self-host
 - `publishing.publish/only-admins-publish` (refuses): blocked: map and product disagree: self-host reads published apps from the public registry and has no registry of its own, so Publish is disabled with Publishing is not available on this server. for every person (packages/sdk/src/implementation/registry.ts answers publishing: false); no listing can be published, refused or limited to admins on self-host
 - `publishing.publish/publish-commit` (works): blocked: map and product disagree: self-host reads published apps from the public registry and has no registry of its own, so Publish is disabled with Publishing is not available on this server. for every person (packages/sdk/src/implementation/registry.ts answers publishing: false); no listing can be published, refused or limited to admins on self-host
@@ -635,6 +635,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `publishing.signed-packages/domain-mismatch` (refuses): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
 - `publishing.signed-packages/identity-changed` (refuses): blocked: needs one organization's publishing handle to pass to another organization; Cloud gives a slug to only one organization at a time and no surface hands a removed organization's slug to another, so the resolver's refusal is proven by the package registry's identity invariant instead
 - `publishing.signed-packages/invalid-domain` (refuses): none
+- `publishing.signed-packages/new-format-icon` (works): none
 - `publishing.signed-packages/package-bound-to-app` (refuses): none
 - `publishing.signed-packages/private-package` (works): none
 - `publishing.signed-packages/publish-signed-version` (works): none
@@ -840,5 +841,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `publishing.app-directory/canonical-url` (works): none
 - `publishing.app-directory/catalog-templates` (works): blocked: needs hosted support for the catalog stand-in: the harness hands the lab's catalog feed (EXECUTOR_CATALOG_URL) only to a Local instance, so the journeys' Cloud API reads no catalog and its Explore lists no templates; listing, deduplicating, looking up and reading a template's README from a stand-in feed are proven by the explore catalog invariants instead
 - `publishing.app-directory/preview-card` (works): none
+- `publishing.app-directory/publisher-profile` (works): none
 - `publishing.app-directory/read-source` (works): none
+- `publishing.app-directory/unknown-publisher` (refuses): none
 - `publishing.app-directory/unpublished-app` (refuses): none

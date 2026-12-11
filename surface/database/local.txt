@@ -16,6 +16,345 @@ browser-auth public.private_local-auth_settings  constraint private_local-auth_s
 browser-auth public.private_local-auth_settings  constraint private_local-auth_settings_value_not_null: NOT NULL value
 browser-auth public.private_local-auth_settings  index private_local-auth_settings_pkey: CREATE UNIQUE INDEX "private_local-auth_settings_pkey" ON public."private_local-auth_settings" USING btree (key)
 browser-auth public.private_local-auth_settings  table
+executor public.apps_host_account_checks  column account: text not null
+executor public.apps_host_account_checks  column app: text not null
+executor public.apps_host_account_checks  column checked_at: timestamp with time zone not null default now()
+executor public.apps_host_account_checks  column generation: integer not null
+executor public.apps_host_account_checks  column health: text
+executor public.apps_host_account_checks  column health_checked_at: timestamp with time zone
+executor public.apps_host_account_checks  column health_kind: text
+executor public.apps_host_account_checks  column health_message: text
+executor public.apps_host_account_checks  column info: jsonb
+executor public.apps_host_account_checks  column message: text
+executor public.apps_host_account_checks  column renewed_hash: text
+executor public.apps_host_account_checks  column status: text not null
+executor public.apps_host_account_checks  constraint apps_host_account_checks_account_fkey: FOREIGN KEY (account) REFERENCES executor_accounts(id) ON DELETE CASCADE
+executor public.apps_host_account_checks  constraint apps_host_account_checks_account_not_null: NOT NULL account
+executor public.apps_host_account_checks  constraint apps_host_account_checks_app_fkey: FOREIGN KEY (app) REFERENCES executor_apps(id) ON DELETE CASCADE
+executor public.apps_host_account_checks  constraint apps_host_account_checks_app_not_null: NOT NULL app
+executor public.apps_host_account_checks  constraint apps_host_account_checks_checked_at_not_null: NOT NULL checked_at
+executor public.apps_host_account_checks  constraint apps_host_account_checks_generation_not_null: NOT NULL generation
+executor public.apps_host_account_checks  constraint apps_host_account_checks_health_check: CHECK ((health = ANY (ARRAY['ok'::text, 'failed'::text])))
+executor public.apps_host_account_checks  constraint apps_host_account_checks_health_kind_check: CHECK ((health_kind = ANY (ARRAY['unauthorized'::text, 'forbidden'::text, 'rate_limited'::text, 'unavailable'::text, 'rejected'::text, 'unverified'::text])))
+executor public.apps_host_account_checks  constraint apps_host_account_checks_pkey: PRIMARY KEY (app, account)
+executor public.apps_host_account_checks  constraint apps_host_account_checks_status_check: CHECK ((status = ANY (ARRAY['ok'::text, 'rejected'::text])))
+executor public.apps_host_account_checks  constraint apps_host_account_checks_status_not_null: NOT NULL status
+executor public.apps_host_account_checks  index apps_host_account_checks_pkey: CREATE UNIQUE INDEX apps_host_account_checks_pkey ON public.apps_host_account_checks USING btree (app, account)
+executor public.apps_host_account_checks  table
+executor public.apps_host_account_events  column account: text not null
+executor public.apps_host_account_events  column app: text not null
+executor public.apps_host_account_events  column attempts: integer not null default 0
+executor public.apps_host_account_events  column cause: text not null
+executor public.apps_host_account_events  column created_at: timestamp with time zone not null default now()
+executor public.apps_host_account_events  column delivering_since: timestamp with time zone
+executor public.apps_host_account_events  column external_id: text
+executor public.apps_host_account_events  column id: text not null
+executor public.apps_host_account_events  column kind: text not null
+executor public.apps_host_account_events  column label: text not null
+executor public.apps_host_account_events  column last_attempt_at: timestamp with time zone
+executor public.apps_host_account_events  column last_error: text
+executor public.apps_host_account_events  column name: text not null
+executor public.apps_host_account_events  column next_at: timestamp with time zone not null
+executor public.apps_host_account_events  column owner_kind: text not null
+executor public.apps_host_account_events  column seq: bigint not null
+executor public.apps_host_account_events  column state: text not null
+executor public.apps_host_account_events  column user_id: text
+executor public.apps_host_account_events  constraint apps_host_account_events_account_not_null: NOT NULL account
+executor public.apps_host_account_events  constraint apps_host_account_events_app_fkey: FOREIGN KEY (app) REFERENCES executor_apps(id) ON DELETE CASCADE
+executor public.apps_host_account_events  constraint apps_host_account_events_app_not_null: NOT NULL app
+executor public.apps_host_account_events  constraint apps_host_account_events_attempts_not_null: NOT NULL attempts
+executor public.apps_host_account_events  constraint apps_host_account_events_cause_check: CHECK ((cause = ANY (ARRAY['link'::text, 'deploy'::text, 'unlink'::text, 'removed'::text])))
+executor public.apps_host_account_events  constraint apps_host_account_events_cause_not_null: NOT NULL cause
+executor public.apps_host_account_events  constraint apps_host_account_events_created_at_not_null: NOT NULL created_at
+executor public.apps_host_account_events  constraint apps_host_account_events_id_not_null: NOT NULL id
+executor public.apps_host_account_events  constraint apps_host_account_events_kind_check: CHECK ((kind = ANY (ARRAY['linked'::text, 'unlinking'::text])))
+executor public.apps_host_account_events  constraint apps_host_account_events_kind_not_null: NOT NULL kind
+executor public.apps_host_account_events  constraint apps_host_account_events_label_not_null: NOT NULL label
+executor public.apps_host_account_events  constraint apps_host_account_events_name_not_null: NOT NULL name
+executor public.apps_host_account_events  constraint apps_host_account_events_next_at_not_null: NOT NULL next_at
+executor public.apps_host_account_events  constraint apps_host_account_events_owner_kind_not_null: NOT NULL owner_kind
+executor public.apps_host_account_events  constraint apps_host_account_events_pkey: PRIMARY KEY (id)
+executor public.apps_host_account_events  constraint apps_host_account_events_seq_not_null: NOT NULL seq
+executor public.apps_host_account_events  constraint apps_host_account_events_state_check: CHECK ((state = ANY (ARRAY['pending'::text, 'delivered'::text, 'failed'::text])))
+executor public.apps_host_account_events  constraint apps_host_account_events_state_not_null: NOT NULL state
+executor public.apps_host_account_events  index apps_host_account_events_due: CREATE INDEX apps_host_account_events_due ON public.apps_host_account_events USING btree (state, next_at)
+executor public.apps_host_account_events  index apps_host_account_events_pkey: CREATE UNIQUE INDEX apps_host_account_events_pkey ON public.apps_host_account_events USING btree (id)
+executor public.apps_host_account_events  table
+executor public.apps_host_account_links  column account: text not null
+executor public.apps_host_account_links  column app: text not null
+executor public.apps_host_account_links  column created_at: timestamp with time zone not null default now()
+executor public.apps_host_account_links  column external_id: text
+executor public.apps_host_account_links  column label: text
+executor public.apps_host_account_links  column linked_by: text
+executor public.apps_host_account_links  column name: text not null
+executor public.apps_host_account_links  column owner_kind: text not null
+executor public.apps_host_account_links  column state: text not null default 'linked'::text
+executor public.apps_host_account_links  column unlinking_since: timestamp with time zone
+executor public.apps_host_account_links  column user_id: text
+executor public.apps_host_account_links  constraint apps_host_account_links_account_not_null: NOT NULL account
+executor public.apps_host_account_links  constraint apps_host_account_links_app_fkey: FOREIGN KEY (app) REFERENCES executor_apps(id) ON DELETE CASCADE
+executor public.apps_host_account_links  constraint apps_host_account_links_app_not_null: NOT NULL app
+executor public.apps_host_account_links  constraint apps_host_account_links_check: CHECK (((owner_kind = 'user'::text) = (user_id IS NOT NULL)))
+executor public.apps_host_account_links  constraint apps_host_account_links_created_at_not_null: NOT NULL created_at
+executor public.apps_host_account_links  constraint apps_host_account_links_name_not_null: NOT NULL name
+executor public.apps_host_account_links  constraint apps_host_account_links_owner_kind_check: CHECK ((owner_kind = ANY (ARRAY['user'::text, 'app'::text])))
+executor public.apps_host_account_links  constraint apps_host_account_links_owner_kind_not_null: NOT NULL owner_kind
+executor public.apps_host_account_links  constraint apps_host_account_links_state_check: CHECK ((state = ANY (ARRAY['linked'::text, 'unlinking'::text])))
+executor public.apps_host_account_links  constraint apps_host_account_links_state_not_null: NOT NULL state
+executor public.apps_host_account_links  index apps_host_account_links_account: CREATE INDEX apps_host_account_links_account ON public.apps_host_account_links USING btree (account, app)
+executor public.apps_host_account_links  index apps_host_account_links_owner: CREATE UNIQUE INDEX apps_host_account_links_owner ON public.apps_host_account_links USING btree (app, name, COALESCE(user_id, ''::text), account) WHERE (state = 'linked'::text)
+executor public.apps_host_account_links  table
+executor public.apps_host_account_uses  column account: text not null
+executor public.apps_host_account_uses  column app: text not null
+executor public.apps_host_account_uses  column claimed_caller: text not null
+executor public.apps_host_account_uses  column host_call: text not null default ''::text
+executor public.apps_host_account_uses  column host_caller: text not null default ''::text
+executor public.apps_host_account_uses  column last_at: timestamp with time zone not null
+executor public.apps_host_account_uses  column pinned_by: text not null default ''::text
+executor public.apps_host_account_uses  column uses: bigint not null
+executor public.apps_host_account_uses  constraint apps_host_account_uses_account_fkey: FOREIGN KEY (account) REFERENCES executor_accounts(id) ON DELETE CASCADE
+executor public.apps_host_account_uses  constraint apps_host_account_uses_account_not_null: NOT NULL account
+executor public.apps_host_account_uses  constraint apps_host_account_uses_app_fkey: FOREIGN KEY (app) REFERENCES executor_apps(id) ON DELETE CASCADE
+executor public.apps_host_account_uses  constraint apps_host_account_uses_app_not_null: NOT NULL app
+executor public.apps_host_account_uses  constraint apps_host_account_uses_claimed_caller_not_null: NOT NULL claimed_caller
+executor public.apps_host_account_uses  constraint apps_host_account_uses_host_call_not_null: NOT NULL host_call
+executor public.apps_host_account_uses  constraint apps_host_account_uses_host_caller_not_null: NOT NULL host_caller
+executor public.apps_host_account_uses  constraint apps_host_account_uses_last_at_not_null: NOT NULL last_at
+executor public.apps_host_account_uses  constraint apps_host_account_uses_pinned_by_not_null: NOT NULL pinned_by
+executor public.apps_host_account_uses  constraint apps_host_account_uses_pkey: PRIMARY KEY (app, account, claimed_caller, host_caller, host_call, pinned_by)
+executor public.apps_host_account_uses  constraint apps_host_account_uses_uses_not_null: NOT NULL uses
+executor public.apps_host_account_uses  index apps_host_account_uses_pkey: CREATE UNIQUE INDEX apps_host_account_uses_pkey ON public.apps_host_account_uses USING btree (app, account, claimed_caller, host_caller, host_call, pinned_by)
+executor public.apps_host_account_uses  table
+executor public.apps_host_active  column app: text not null
+executor public.apps_host_active  column deployment: text not null
+executor public.apps_host_active  constraint apps_host_active_app_fkey: FOREIGN KEY (app) REFERENCES executor_apps(id) ON DELETE CASCADE
+executor public.apps_host_active  constraint apps_host_active_app_not_null: NOT NULL app
+executor public.apps_host_active  constraint apps_host_active_deployment_fkey: FOREIGN KEY (deployment) REFERENCES apps_host_deployments(id)
+executor public.apps_host_active  constraint apps_host_active_deployment_not_null: NOT NULL deployment
+executor public.apps_host_active  constraint apps_host_active_pkey: PRIMARY KEY (app)
+executor public.apps_host_active  index apps_host_active_pkey: CREATE UNIQUE INDEX apps_host_active_pkey ON public.apps_host_active USING btree (app)
+executor public.apps_host_active  table
+executor public.apps_host_approvals  column app: text not null
+executor public.apps_host_approvals  column caller: jsonb not null
+executor public.apps_host_approvals  column consumed_at: timestamp with time zone
+executor public.apps_host_approvals  column created_at: timestamp with time zone not null default now()
+executor public.apps_host_approvals  column deployment: text not null
+executor public.apps_host_approvals  column expires_at: timestamp with time zone not null
+executor public.apps_host_approvals  column id: text not null
+executor public.apps_host_approvals  column input: jsonb not null
+executor public.apps_host_approvals  column issuer: text
+executor public.apps_host_approvals  column origin: text
+executor public.apps_host_approvals  column revision: text
+executor public.apps_host_approvals  column tool: text not null
+executor public.apps_host_approvals  constraint apps_host_approvals_app_fkey: FOREIGN KEY (app) REFERENCES executor_apps(id) ON DELETE CASCADE
+executor public.apps_host_approvals  constraint apps_host_approvals_app_not_null: NOT NULL app
+executor public.apps_host_approvals  constraint apps_host_approvals_caller_not_null: NOT NULL caller
+executor public.apps_host_approvals  constraint apps_host_approvals_created_at_not_null: NOT NULL created_at
+executor public.apps_host_approvals  constraint apps_host_approvals_deployment_not_null: NOT NULL deployment
+executor public.apps_host_approvals  constraint apps_host_approvals_expires_at_not_null: NOT NULL expires_at
+executor public.apps_host_approvals  constraint apps_host_approvals_id_not_null: NOT NULL id
+executor public.apps_host_approvals  constraint apps_host_approvals_input_not_null: NOT NULL input
+executor public.apps_host_approvals  constraint apps_host_approvals_pkey: PRIMARY KEY (id)
+executor public.apps_host_approvals  constraint apps_host_approvals_tool_not_null: NOT NULL tool
+executor public.apps_host_approvals  index apps_host_approvals_pkey: CREATE UNIQUE INDEX apps_host_approvals_pkey ON public.apps_host_approvals USING btree (id)
+executor public.apps_host_approvals  table
+executor public.apps_host_connection_starts  column app: text not null
+executor public.apps_host_connection_starts  column connection: text not null
+executor public.apps_host_connection_starts  column created_at: timestamp with time zone not null default now()
+executor public.apps_host_connection_starts  column started_by: text not null
+executor public.apps_host_connection_starts  constraint apps_host_connection_starts_app_fkey: FOREIGN KEY (app) REFERENCES executor_apps(id) ON DELETE CASCADE
+executor public.apps_host_connection_starts  constraint apps_host_connection_starts_app_not_null: NOT NULL app
+executor public.apps_host_connection_starts  constraint apps_host_connection_starts_connection_not_null: NOT NULL connection
+executor public.apps_host_connection_starts  constraint apps_host_connection_starts_created_at_not_null: NOT NULL created_at
+executor public.apps_host_connection_starts  constraint apps_host_connection_starts_pkey: PRIMARY KEY (connection)
+executor public.apps_host_connection_starts  constraint apps_host_connection_starts_started_by_not_null: NOT NULL started_by
+executor public.apps_host_connection_starts  index apps_host_connection_starts_by: CREATE INDEX apps_host_connection_starts_by ON public.apps_host_connection_starts USING btree (app, started_by, created_at)
+executor public.apps_host_connection_starts  index apps_host_connection_starts_pkey: CREATE UNIQUE INDEX apps_host_connection_starts_pkey ON public.apps_host_connection_starts USING btree (connection)
+executor public.apps_host_connection_starts  table
+executor public.apps_host_deploy_attempts  column at_ms: bigint not null
+executor public.apps_host_deploy_attempts  column owner: text not null
+executor public.apps_host_deploy_attempts  constraint apps_host_deploy_attempts_at_ms_not_null: NOT NULL at_ms
+executor public.apps_host_deploy_attempts  constraint apps_host_deploy_attempts_owner_not_null: NOT NULL owner
+executor public.apps_host_deploy_attempts  index apps_host_deploy_attempts_owner: CREATE INDEX apps_host_deploy_attempts_owner ON public.apps_host_deploy_attempts USING btree (owner, at_ms)
+executor public.apps_host_deploy_attempts  table
+executor public.apps_host_deployments  column app: text not null
+executor public.apps_host_deployments  column build: text not null
+executor public.apps_host_deployments  column created_at: timestamp with time zone not null default now()
+executor public.apps_host_deployments  column description: jsonb not null
+executor public.apps_host_deployments  column id: text not null
+executor public.apps_host_deployments  column instructions: text
+executor public.apps_host_deployments  column listed_at: timestamp with time zone
+executor public.apps_host_deployments  column mcp_path: text
+executor public.apps_host_deployments  column needs_setup: jsonb
+executor public.apps_host_deployments  column owner: text not null
+executor public.apps_host_deployments  column refreshed_at: timestamp with time zone
+executor public.apps_host_deployments  column skills: jsonb not null
+executor public.apps_host_deployments  column source_commit: text
+executor public.apps_host_deployments  column status: text not null default 'active'::text
+executor public.apps_host_deployments  column tools: jsonb not null
+executor public.apps_host_deployments  column tools_ttl_ms: bigint
+executor public.apps_host_deployments  column unavailable: jsonb
+executor public.apps_host_deployments  constraint apps_host_deployments_app_fkey: FOREIGN KEY (app) REFERENCES executor_apps(id) ON DELETE CASCADE
+executor public.apps_host_deployments  constraint apps_host_deployments_app_not_null: NOT NULL app
+executor public.apps_host_deployments  constraint apps_host_deployments_build_not_null: NOT NULL build
+executor public.apps_host_deployments  constraint apps_host_deployments_created_at_not_null: NOT NULL created_at
+executor public.apps_host_deployments  constraint apps_host_deployments_description_not_null: NOT NULL description
+executor public.apps_host_deployments  constraint apps_host_deployments_id_not_null: NOT NULL id
+executor public.apps_host_deployments  constraint apps_host_deployments_owner_not_null: NOT NULL owner
+executor public.apps_host_deployments  constraint apps_host_deployments_pkey: PRIMARY KEY (id)
+executor public.apps_host_deployments  constraint apps_host_deployments_skills_not_null: NOT NULL skills
+executor public.apps_host_deployments  constraint apps_host_deployments_status_check: CHECK ((status = ANY (ARRAY['pending'::text, 'active'::text, 'failed'::text, 'superseded'::text])))
+executor public.apps_host_deployments  constraint apps_host_deployments_status_not_null: NOT NULL status
+executor public.apps_host_deployments  constraint apps_host_deployments_tools_not_null: NOT NULL tools
+executor public.apps_host_deployments  index apps_host_deployments_app: CREATE INDEX apps_host_deployments_app ON public.apps_host_deployments USING btree (app)
+executor public.apps_host_deployments  index apps_host_deployments_pending: CREATE INDEX apps_host_deployments_pending ON public.apps_host_deployments USING btree (app) WHERE (status = 'pending'::text)
+executor public.apps_host_deployments  index apps_host_deployments_pkey: CREATE UNIQUE INDEX apps_host_deployments_pkey ON public.apps_host_deployments USING btree (id)
+executor public.apps_host_deployments  table
+executor public.apps_host_formats  column app: text not null
+executor public.apps_host_formats  column claimed_at: timestamp with time zone not null default now()
+executor public.apps_host_formats  column format: text not null
+executor public.apps_host_formats  constraint apps_host_formats_app_fkey: FOREIGN KEY (app) REFERENCES executor_apps(id) ON DELETE CASCADE
+executor public.apps_host_formats  constraint apps_host_formats_app_not_null: NOT NULL app
+executor public.apps_host_formats  constraint apps_host_formats_claimed_at_not_null: NOT NULL claimed_at
+executor public.apps_host_formats  constraint apps_host_formats_format_check: CHECK ((format = ANY (ARRAY['today'::text, 'apps-host'::text])))
+executor public.apps_host_formats  constraint apps_host_formats_format_not_null: NOT NULL format
+executor public.apps_host_formats  constraint apps_host_formats_pkey: PRIMARY KEY (app)
+executor public.apps_host_formats  index apps_host_formats_pkey: CREATE UNIQUE INDEX apps_host_formats_pkey ON public.apps_host_formats USING btree (app)
+executor public.apps_host_formats  table
+executor public.apps_host_icons  column app_position: integer
+executor public.apps_host_icons  column app_theme: text
+executor public.apps_host_icons  column bytes: bytea not null
+executor public.apps_host_icons  column deployment: text not null
+executor public.apps_host_icons  column hash: text not null
+executor public.apps_host_icons  column mime: text not null
+executor public.apps_host_icons  constraint apps_host_icons_app_theme_check: CHECK ((app_theme = ANY (ARRAY['light'::text, 'dark'::text])))
+executor public.apps_host_icons  constraint apps_host_icons_bytes_not_null: NOT NULL bytes
+executor public.apps_host_icons  constraint apps_host_icons_deployment_fkey: FOREIGN KEY (deployment) REFERENCES apps_host_deployments(id) ON DELETE CASCADE
+executor public.apps_host_icons  constraint apps_host_icons_deployment_not_null: NOT NULL deployment
+executor public.apps_host_icons  constraint apps_host_icons_hash_not_null: NOT NULL hash
+executor public.apps_host_icons  constraint apps_host_icons_mime_not_null: NOT NULL mime
+executor public.apps_host_icons  constraint apps_host_icons_pkey: PRIMARY KEY (deployment, hash)
+executor public.apps_host_icons  index apps_host_icons_hash: CREATE INDEX apps_host_icons_hash ON public.apps_host_icons USING btree (hash)
+executor public.apps_host_icons  index apps_host_icons_pkey: CREATE UNIQUE INDEX apps_host_icons_pkey ON public.apps_host_icons USING btree (deployment, hash)
+executor public.apps_host_icons  table
+executor public.apps_host_link_returns  column app: text not null
+executor public.apps_host_link_returns  column connection: text not null
+executor public.apps_host_link_returns  column created_at: timestamp with time zone not null default now()
+executor public.apps_host_link_returns  column return_to: text not null
+executor public.apps_host_link_returns  constraint apps_host_link_returns_app_fkey: FOREIGN KEY (app) REFERENCES executor_apps(id) ON DELETE CASCADE
+executor public.apps_host_link_returns  constraint apps_host_link_returns_app_not_null: NOT NULL app
+executor public.apps_host_link_returns  constraint apps_host_link_returns_connection_not_null: NOT NULL connection
+executor public.apps_host_link_returns  constraint apps_host_link_returns_created_at_not_null: NOT NULL created_at
+executor public.apps_host_link_returns  constraint apps_host_link_returns_pkey: PRIMARY KEY (connection)
+executor public.apps_host_link_returns  constraint apps_host_link_returns_return_to_not_null: NOT NULL return_to
+executor public.apps_host_link_returns  index apps_host_link_returns_pkey: CREATE UNIQUE INDEX apps_host_link_returns_pkey ON public.apps_host_link_returns USING btree (connection)
+executor public.apps_host_link_returns  table
+executor public.apps_host_list_contents  column bytes: integer not null
+executor public.apps_host_list_contents  column created_at: timestamp with time zone not null default now()
+executor public.apps_host_list_contents  column deployment: text not null
+executor public.apps_host_list_contents  column digest: text not null
+executor public.apps_host_list_contents  column instructions: text
+executor public.apps_host_list_contents  column listed_total: integer
+executor public.apps_host_list_contents  column tool_count: integer not null
+executor public.apps_host_list_contents  column tools: jsonb not null
+executor public.apps_host_list_contents  column unavailable: jsonb
+executor public.apps_host_list_contents  column used_at: timestamp with time zone not null default now()
+executor public.apps_host_list_contents  constraint apps_host_list_contents_bytes_not_null: NOT NULL bytes
+executor public.apps_host_list_contents  constraint apps_host_list_contents_created_at_not_null: NOT NULL created_at
+executor public.apps_host_list_contents  constraint apps_host_list_contents_deployment_fkey: FOREIGN KEY (deployment) REFERENCES apps_host_deployments(id) ON DELETE CASCADE
+executor public.apps_host_list_contents  constraint apps_host_list_contents_deployment_not_null: NOT NULL deployment
+executor public.apps_host_list_contents  constraint apps_host_list_contents_digest_not_null: NOT NULL digest
+executor public.apps_host_list_contents  constraint apps_host_list_contents_pkey: PRIMARY KEY (deployment, digest)
+executor public.apps_host_list_contents  constraint apps_host_list_contents_tool_count_not_null: NOT NULL tool_count
+executor public.apps_host_list_contents  constraint apps_host_list_contents_tools_not_null: NOT NULL tools
+executor public.apps_host_list_contents  constraint apps_host_list_contents_used_at_not_null: NOT NULL used_at
+executor public.apps_host_list_contents  index apps_host_list_contents_pkey: CREATE UNIQUE INDEX apps_host_list_contents_pkey ON public.apps_host_list_contents USING btree (deployment, digest)
+executor public.apps_host_list_contents  table
+executor public.apps_host_mcp_grants  column app: text not null
+executor public.apps_host_mcp_grants  column created_at: timestamp with time zone not null default now()
+executor public.apps_host_mcp_grants  column grant_id: text not null
+executor public.apps_host_mcp_grants  column slug: text not null
+executor public.apps_host_mcp_grants  constraint apps_host_mcp_grants_app_not_null: NOT NULL app
+executor public.apps_host_mcp_grants  constraint apps_host_mcp_grants_created_at_not_null: NOT NULL created_at
+executor public.apps_host_mcp_grants  constraint apps_host_mcp_grants_grant_id_not_null: NOT NULL grant_id
+executor public.apps_host_mcp_grants  constraint apps_host_mcp_grants_pkey: PRIMARY KEY (grant_id)
+executor public.apps_host_mcp_grants  constraint apps_host_mcp_grants_slug_not_null: NOT NULL slug
+executor public.apps_host_mcp_grants  index apps_host_mcp_grants_app: CREATE INDEX apps_host_mcp_grants_app ON public.apps_host_mcp_grants USING btree (app)
+executor public.apps_host_mcp_grants  index apps_host_mcp_grants_pkey: CREATE UNIQUE INDEX apps_host_mcp_grants_pkey ON public.apps_host_mcp_grants USING btree (grant_id)
+executor public.apps_host_mcp_grants  table
+executor public.apps_host_member_lists  column deployment: text not null
+executor public.apps_host_member_lists  column digest: text not null
+executor public.apps_host_member_lists  column links: text not null default ''::text
+executor public.apps_host_member_lists  column listed_at: timestamp with time zone not null
+executor public.apps_host_member_lists  column member: text not null
+executor public.apps_host_member_lists  column refreshed_at: timestamp with time zone
+executor public.apps_host_member_lists  column ttl_ms: bigint
+executor public.apps_host_member_lists  column used_at: timestamp with time zone not null default now()
+executor public.apps_host_member_lists  constraint apps_host_member_lists_deployment_fkey: FOREIGN KEY (deployment) REFERENCES apps_host_deployments(id) ON DELETE CASCADE
+executor public.apps_host_member_lists  constraint apps_host_member_lists_deployment_not_null: NOT NULL deployment
+executor public.apps_host_member_lists  constraint apps_host_member_lists_digest_not_null: NOT NULL digest
+executor public.apps_host_member_lists  constraint apps_host_member_lists_links_not_null: NOT NULL links
+executor public.apps_host_member_lists  constraint apps_host_member_lists_listed_at_not_null: NOT NULL listed_at
+executor public.apps_host_member_lists  constraint apps_host_member_lists_member_not_null: NOT NULL member
+executor public.apps_host_member_lists  constraint apps_host_member_lists_pkey: PRIMARY KEY (deployment, member)
+executor public.apps_host_member_lists  constraint apps_host_member_lists_used_at_not_null: NOT NULL used_at
+executor public.apps_host_member_lists  index apps_host_member_lists_pkey: CREATE UNIQUE INDEX apps_host_member_lists_pkey ON public.apps_host_member_lists USING btree (deployment, member)
+executor public.apps_host_member_lists  table
+executor public.apps_host_migrations  column created_at: timestamp with time zone not null default now()
+executor public.apps_host_migrations  column migration_id: integer not null
+executor public.apps_host_migrations  column name: text not null
+executor public.apps_host_migrations  constraint apps_host_migrations_created_at_not_null: NOT NULL created_at
+executor public.apps_host_migrations  constraint apps_host_migrations_migration_id_not_null: NOT NULL migration_id
+executor public.apps_host_migrations  constraint apps_host_migrations_name_not_null: NOT NULL name
+executor public.apps_host_migrations  constraint apps_host_migrations_pkey: PRIMARY KEY (migration_id)
+executor public.apps_host_migrations  index apps_host_migrations_pkey: CREATE UNIQUE INDEX apps_host_migrations_pkey ON public.apps_host_migrations USING btree (migration_id)
+executor public.apps_host_migrations  table
+executor public.apps_host_per_member  column deployment: text not null
+executor public.apps_host_per_member  column since: timestamp with time zone not null default now()
+executor public.apps_host_per_member  constraint apps_host_per_member_deployment_fkey: FOREIGN KEY (deployment) REFERENCES apps_host_deployments(id) ON DELETE CASCADE
+executor public.apps_host_per_member  constraint apps_host_per_member_deployment_not_null: NOT NULL deployment
+executor public.apps_host_per_member  constraint apps_host_per_member_pkey: PRIMARY KEY (deployment)
+executor public.apps_host_per_member  constraint apps_host_per_member_since_not_null: NOT NULL since
+executor public.apps_host_per_member  index apps_host_per_member_pkey: CREATE UNIQUE INDEX apps_host_per_member_pkey ON public.apps_host_per_member USING btree (deployment)
+executor public.apps_host_per_member  table
+executor public.apps_host_questions  column app: text not null
+executor public.apps_host_questions  column caller: text not null
+executor public.apps_host_questions  column caller_organization: text not null
+executor public.apps_host_questions  column caller_user: text not null
+executor public.apps_host_questions  column created_at: timestamp with time zone not null default now()
+executor public.apps_host_questions  column expires_at: timestamp with time zone not null
+executor public.apps_host_questions  column id: text not null
+executor public.apps_host_questions  column origin: text not null
+executor public.apps_host_questions  column resend: jsonb
+executor public.apps_host_questions  constraint apps_host_questions_app_fkey: FOREIGN KEY (app) REFERENCES executor_apps(id) ON DELETE CASCADE
+executor public.apps_host_questions  constraint apps_host_questions_app_not_null: NOT NULL app
+executor public.apps_host_questions  constraint apps_host_questions_caller_not_null: NOT NULL caller
+executor public.apps_host_questions  constraint apps_host_questions_caller_organization_not_null: NOT NULL caller_organization
+executor public.apps_host_questions  constraint apps_host_questions_caller_user_not_null: NOT NULL caller_user
+executor public.apps_host_questions  constraint apps_host_questions_created_at_not_null: NOT NULL created_at
+executor public.apps_host_questions  constraint apps_host_questions_expires_at_not_null: NOT NULL expires_at
+executor public.apps_host_questions  constraint apps_host_questions_id_not_null: NOT NULL id
+executor public.apps_host_questions  constraint apps_host_questions_origin_not_null: NOT NULL origin
+executor public.apps_host_questions  constraint apps_host_questions_pkey: PRIMARY KEY (id)
+executor public.apps_host_questions  index apps_host_questions_expires: CREATE INDEX apps_host_questions_expires ON public.apps_host_questions USING btree (expires_at)
+executor public.apps_host_questions  index apps_host_questions_pkey: CREATE UNIQUE INDEX apps_host_questions_pkey ON public.apps_host_questions USING btree (id)
+executor public.apps_host_questions  table
+executor public.apps_host_settings  column app: text not null
+executor public.apps_host_settings  column kind: text not null
+executor public.apps_host_settings  column name: text not null
+executor public.apps_host_settings  column updated_at: timestamp with time zone not null default now()
+executor public.apps_host_settings  column updated_by: text
+executor public.apps_host_settings  column value: bytea not null
+executor public.apps_host_settings  constraint apps_host_settings_app_fkey: FOREIGN KEY (app) REFERENCES executor_apps(id) ON DELETE CASCADE
+executor public.apps_host_settings  constraint apps_host_settings_app_not_null: NOT NULL app
+executor public.apps_host_settings  constraint apps_host_settings_kind_check: CHECK ((kind = ANY (ARRAY['text'::text, 'secret'::text, 'generated'::text])))
+executor public.apps_host_settings  constraint apps_host_settings_kind_not_null: NOT NULL kind
+executor public.apps_host_settings  constraint apps_host_settings_name_not_null: NOT NULL name
+executor public.apps_host_settings  constraint apps_host_settings_pkey: PRIMARY KEY (app, name)
+executor public.apps_host_settings  constraint apps_host_settings_updated_at_not_null: NOT NULL updated_at
+executor public.apps_host_settings  constraint apps_host_settings_value_not_null: NOT NULL value
+executor public.apps_host_settings  index apps_host_settings_pkey: CREATE UNIQUE INDEX apps_host_settings_pkey ON public.apps_host_settings USING btree (app, name)
+executor public.apps_host_settings  table
 executor public.executor_account_checks  column account: character varying(255) not null
 executor public.executor_account_checks  column account_info: json default 'null'::json
 executor public.executor_account_checks  column app: character varying(255) not null
@@ -81,21 +420,6 @@ executor public.executor_accounts  constraint executor_accounts_provider_not_nul
 executor public.executor_accounts  index executor_accounts_owner_id: CREATE INDEX executor_accounts_owner_id ON public.executor_accounts USING btree (owner, id)
 executor public.executor_accounts  index executor_accounts_pkey: CREATE UNIQUE INDEX executor_accounts_pkey ON public.executor_accounts USING btree (id)
 executor public.executor_accounts  table
-executor public.executor_app_records  column app: character varying(255) not null
-executor public.executor_app_records  column id: character varying(255) not null
-executor public.executor_app_records  column record_key: character varying(255) not null
-executor public.executor_app_records  column table_name: character varying(255) not null
-executor public.executor_app_records  column value: json not null
-executor public.executor_app_records  constraint executor_app_records_app_not_null: NOT NULL app
-executor public.executor_app_records  constraint executor_app_records_app_table_key: UNIQUE (app, table_name, record_key)
-executor public.executor_app_records  constraint executor_app_records_id_not_null: NOT NULL id
-executor public.executor_app_records  constraint executor_app_records_pkey: PRIMARY KEY (id)
-executor public.executor_app_records  constraint executor_app_records_record_key_not_null: NOT NULL record_key
-executor public.executor_app_records  constraint executor_app_records_table_name_not_null: NOT NULL table_name
-executor public.executor_app_records  constraint executor_app_records_value_not_null: NOT NULL value
-executor public.executor_app_records  index executor_app_records_app_table_key: CREATE UNIQUE INDEX executor_app_records_app_table_key ON public.executor_app_records USING btree (app, table_name, record_key)
-executor public.executor_app_records  index executor_app_records_pkey: CREATE UNIQUE INDEX executor_app_records_pkey ON public.executor_app_records USING btree (id)
-executor public.executor_app_records  table
 executor public.executor_apps  column activated_sequence: integer not null default 0
 executor public.executor_apps  column active_deployment: character varying(255)
 executor public.executor_apps  column code: character varying(255) not null
@@ -230,43 +554,6 @@ executor public.executor_events  index executor_events_app_name_event: CREATE UN
 executor public.executor_events  index executor_events_created: CREATE INDEX executor_events_created ON public.executor_events USING btree (created_at)
 executor public.executor_events  index executor_events_pkey: CREATE UNIQUE INDEX executor_events_pkey ON public.executor_events USING btree (id)
 executor public.executor_events  table
-executor public.executor_installations  column accounts: json not null
-executor public.executor_installations  column app: character varying(255) not null
-executor public.executor_installations  column created_at: timestamp without time zone not null
-executor public.executor_installations  column enabled: boolean not null
-executor public.executor_installations  column failure: text
-executor public.executor_installations  column id: character varying(255) not null
-executor public.executor_installations  column idempotency_key: character varying(128) not null
-executor public.executor_installations  column lease: text
-executor public.executor_installations  column lease_until: timestamp without time zone not null
-executor public.executor_installations  column name: character varying(128)
-executor public.executor_installations  column owner: character varying(255) not null
-executor public.executor_installations  column reconciled_deployment: character varying(255)
-executor public.executor_installations  column reconciled_revision: integer
-executor public.executor_installations  column request: json not null
-executor public.executor_installations  column revision: integer not null
-executor public.executor_installations  column status: character varying(32) not null
-executor public.executor_installations  column subject: character varying(255) not null
-executor public.executor_installations  column webhook_config: json not null
-executor public.executor_installations  constraint executor_installations_accounts_not_null: NOT NULL accounts
-executor public.executor_installations  constraint executor_installations_app_not_null: NOT NULL app
-executor public.executor_installations  constraint executor_installations_created_at_not_null: NOT NULL created_at
-executor public.executor_installations  constraint executor_installations_enabled_not_null: NOT NULL enabled
-executor public.executor_installations  constraint executor_installations_id_not_null: NOT NULL id
-executor public.executor_installations  constraint executor_installations_idempotency_key_not_null: NOT NULL idempotency_key
-executor public.executor_installations  constraint executor_installations_lease_until_not_null: NOT NULL lease_until
-executor public.executor_installations  constraint executor_installations_owner_not_null: NOT NULL owner
-executor public.executor_installations  constraint executor_installations_pkey: PRIMARY KEY (id)
-executor public.executor_installations  constraint executor_installations_request: UNIQUE (app, subject, idempotency_key)
-executor public.executor_installations  constraint executor_installations_request_not_null: NOT NULL request
-executor public.executor_installations  constraint executor_installations_revision_not_null: NOT NULL revision
-executor public.executor_installations  constraint executor_installations_status_not_null: NOT NULL status
-executor public.executor_installations  constraint executor_installations_subject_not_null: NOT NULL subject
-executor public.executor_installations  constraint executor_installations_webhook_config_not_null: NOT NULL webhook_config
-executor public.executor_installations  index executor_installations_owner_app: CREATE INDEX executor_installations_owner_app ON public.executor_installations USING btree (owner, app)
-executor public.executor_installations  index executor_installations_pkey: CREATE UNIQUE INDEX executor_installations_pkey ON public.executor_installations USING btree (id)
-executor public.executor_installations  index executor_installations_request: CREATE UNIQUE INDEX executor_installations_request ON public.executor_installations USING btree (app, subject, idempotency_key)
-executor public.executor_installations  table
 executor public.executor_oauth_attempts  column encrypted: bytea not null
 executor public.executor_oauth_attempts  column expires_at: timestamp without time zone not null
 executor public.executor_oauth_attempts  column id: character varying(255) not null
@@ -278,13 +565,6 @@ executor public.executor_oauth_attempts  constraint executor_oauth_attempts_pkey
 executor public.executor_oauth_attempts  constraint executor_oauth_attempts_status_not_null: NOT NULL status
 executor public.executor_oauth_attempts  index executor_oauth_attempts_pkey: CREATE UNIQUE INDEX executor_oauth_attempts_pkey ON public.executor_oauth_attempts USING btree (id)
 executor public.executor_oauth_attempts  table
-executor public.executor_oauth_clients  column encrypted: bytea not null
-executor public.executor_oauth_clients  column id: character varying(255) not null
-executor public.executor_oauth_clients  constraint executor_oauth_clients_encrypted_not_null: NOT NULL encrypted
-executor public.executor_oauth_clients  constraint executor_oauth_clients_id_not_null: NOT NULL id
-executor public.executor_oauth_clients  constraint executor_oauth_clients_pkey: PRIMARY KEY (id)
-executor public.executor_oauth_clients  index executor_oauth_clients_pkey: CREATE UNIQUE INDEX executor_oauth_clients_pkey ON public.executor_oauth_clients USING btree (id)
-executor public.executor_oauth_clients  table
 executor public.executor_oauth_grants  column encrypted: bytea not null
 executor public.executor_oauth_grants  column id: character varying(255) not null
 executor public.executor_oauth_grants  column status: text not null
@@ -296,31 +576,6 @@ executor public.executor_oauth_grants  constraint executor_oauth_grants_status_n
 executor public.executor_oauth_grants  constraint executor_oauth_grants_updated_at_not_null: NOT NULL updated_at
 executor public.executor_oauth_grants  index executor_oauth_grants_pkey: CREATE UNIQUE INDEX executor_oauth_grants_pkey ON public.executor_oauth_grants USING btree (id)
 executor public.executor_oauth_grants  table
-executor public.executor_profile_app_copies  column accounts: json not null
-executor public.executor_profile_app_copies  column app: character varying(255) not null
-executor public.executor_profile_app_copies  column created_at: timestamp without time zone not null
-executor public.executor_profile_app_copies  column enable: json not null
-executor public.executor_profile_app_copies  column id: character varying(255) not null
-executor public.executor_profile_app_copies  column label: character varying(128) not null
-executor public.executor_profile_app_copies  column owner: character varying(255) not null
-executor public.executor_profile_app_copies  column profiles: json not null
-executor public.executor_profile_app_copies  column status: character varying(32) not null
-executor public.executor_profile_app_copies  column subject: character varying(255) not null
-executor public.executor_profile_app_copies  column webhook_config: json not null
-executor public.executor_profile_app_copies  constraint executor_profile_app_copies_accounts_not_null: NOT NULL accounts
-executor public.executor_profile_app_copies  constraint executor_profile_app_copies_app_not_null: NOT NULL app
-executor public.executor_profile_app_copies  constraint executor_profile_app_copies_created_at_not_null: NOT NULL created_at
-executor public.executor_profile_app_copies  constraint executor_profile_app_copies_enable_not_null: NOT NULL enable
-executor public.executor_profile_app_copies  constraint executor_profile_app_copies_id_not_null: NOT NULL id
-executor public.executor_profile_app_copies  constraint executor_profile_app_copies_label_not_null: NOT NULL label
-executor public.executor_profile_app_copies  constraint executor_profile_app_copies_owner_not_null: NOT NULL owner
-executor public.executor_profile_app_copies  constraint executor_profile_app_copies_pkey: PRIMARY KEY (id)
-executor public.executor_profile_app_copies  constraint executor_profile_app_copies_profiles_not_null: NOT NULL profiles
-executor public.executor_profile_app_copies  constraint executor_profile_app_copies_status_not_null: NOT NULL status
-executor public.executor_profile_app_copies  constraint executor_profile_app_copies_subject_not_null: NOT NULL subject
-executor public.executor_profile_app_copies  constraint executor_profile_app_copies_webhook_config_not_null: NOT NULL webhook_config
-executor public.executor_profile_app_copies  index executor_profile_app_copies_pkey: CREATE UNIQUE INDEX executor_profile_app_copies_pkey ON public.executor_profile_app_copies USING btree (id)
-executor public.executor_profile_app_copies  table
 executor public.executor_providers  column definition: json not null
 executor public.executor_providers  column id: character varying(255) not null
 executor public.executor_providers  constraint executor_providers_definition_not_null: NOT NULL definition
@@ -334,7 +589,6 @@ executor public.executor_scheduled_runs  column expires_at: timestamp without ti
 executor public.executor_scheduled_runs  column failure: text
 executor public.executor_scheduled_runs  column finished_at: timestamp without time zone
 executor public.executor_scheduled_runs  column id: character varying(255) not null
-executor public.executor_scheduled_runs  column installation: character varying(255) default NULL::character varying
 executor public.executor_scheduled_runs  column name: text not null
 executor public.executor_scheduled_runs  column owner: character varying(255) not null
 executor public.executor_scheduled_runs  column request_id: character varying(255)
@@ -365,7 +619,6 @@ executor public.executor_schedules  column app: character varying(255) not null
 executor public.executor_schedules  column approval_mode: character varying(32) not null
 executor public.executor_schedules  column enabled: boolean not null
 executor public.executor_schedules  column id: character varying(255) not null
-executor public.executor_schedules  column installation: character varying(255) default NULL::character varying
 executor public.executor_schedules  column name: character varying(255) not null
 executor public.executor_schedules  column next_at: timestamp without time zone
 executor public.executor_schedules  column owner: character varying(255) not null
@@ -389,7 +642,6 @@ executor public.executor_stored_oauth_client_credentials  column client: charact
 executor public.executor_stored_oauth_client_credentials  column created_at: timestamp without time zone not null
 executor public.executor_stored_oauth_client_credentials  column id: character varying(255) not null
 executor public.executor_stored_oauth_client_credentials  column owner: character varying(255) not null
-executor public.executor_stored_oauth_client_credentials  column provider: character varying(255) default NULL::character varying
 executor public.executor_stored_oauth_client_credentials  column withdrawal: character varying(32) default NULL::character varying
 executor public.executor_stored_oauth_client_credentials  constraint executor_stored_oauth_client_credentials_client_not_null: NOT NULL client
 executor public.executor_stored_oauth_client_credentials  constraint executor_stored_oauth_client_credentials_created_at_not_null: NOT NULL created_at
@@ -408,7 +660,6 @@ executor public.executor_stored_oauth_clients  column has_secret: boolean not nu
 executor public.executor_stored_oauth_clients  column id: character varying(255) not null
 executor public.executor_stored_oauth_clients  column issuer: text
 executor public.executor_stored_oauth_clients  column owner: character varying(255) not null
-executor public.executor_stored_oauth_clients  column provider: character varying(255) default NULL::character varying
 executor public.executor_stored_oauth_clients  column source: character varying(32) not null
 executor public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_client_id_not_null: NOT NULL client_id
 executor public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_confirmed_not_null: NOT NULL confirmed
@@ -421,7 +672,6 @@ executor public.executor_stored_oauth_clients  constraint executor_stored_oauth_
 executor public.executor_stored_oauth_clients  constraint executor_stored_oauth_clients_source_not_null: NOT NULL source
 executor public.executor_stored_oauth_clients  index executor_stored_oauth_clients_owner_issuer: CREATE INDEX executor_stored_oauth_clients_owner_issuer ON public.executor_stored_oauth_clients USING btree (owner, issuer)
 executor public.executor_stored_oauth_clients  index executor_stored_oauth_clients_owner_key: CREATE INDEX executor_stored_oauth_clients_owner_key ON public.executor_stored_oauth_clients USING btree (owner, automatic_key)
-executor public.executor_stored_oauth_clients  index executor_stored_oauth_clients_owner_provider: CREATE INDEX executor_stored_oauth_clients_owner_provider ON public.executor_stored_oauth_clients USING btree (owner, provider)
 executor public.executor_stored_oauth_clients  index executor_stored_oauth_clients_pkey: CREATE UNIQUE INDEX executor_stored_oauth_clients_pkey ON public.executor_stored_oauth_clients USING btree (id)
 executor public.executor_stored_oauth_clients  table
 executor public.executor_tool_approvals  column encrypted: bytea not null
@@ -480,7 +730,6 @@ executor public.executor_tool_search_listings  column deployment: character vary
 executor public.executor_tool_search_listings  column digest: character varying(64) not null
 executor public.executor_tool_search_listings  column listing: character varying(64) not null
 executor public.executor_tool_search_listings  column owner: character varying(255) not null
-executor public.executor_tool_search_listings  column profile: character varying(255) default NULL::character varying
 executor public.executor_tool_search_listings  column routers: json not null
 executor public.executor_tool_search_listings  column superseded: bigint
 executor public.executor_tool_search_listings  column target: character varying(64) default NULL::character varying
@@ -550,8 +799,6 @@ executor public.executor_webhooks  column deployment: character varying(255) not
 executor public.executor_webhooks  column encrypted: bytea not null
 executor public.executor_webhooks  column failure: text
 executor public.executor_webhooks  column id: character varying(255) not null
-executor public.executor_webhooks  column installation: character varying(255) default NULL::character varying
-executor public.executor_webhooks  column installation_revision: integer
 executor public.executor_webhooks  column lease_until: timestamp without time zone not null
 executor public.executor_webhooks  column name: text not null
 executor public.executor_webhooks  column owner: character varying(255) not null
@@ -576,7 +823,7 @@ executor public.executor_webhooks  constraint executor_webhooks_revision_not_nul
 executor public.executor_webhooks  constraint executor_webhooks_source_account_not_null: NOT NULL source_account
 executor public.executor_webhooks  constraint executor_webhooks_status_not_null: NOT NULL status
 executor public.executor_webhooks  constraint executor_webhooks_subscription_key_not_null: NOT NULL subscription_key
-executor public.executor_webhooks  index executor_webhooks_context_key: CREATE UNIQUE INDEX executor_webhooks_context_key ON public.executor_webhooks USING btree (app, COALESCE(actor, ''::character varying), COALESCE(installation, ''::character varying), subscription_key) WHERE ((status)::text <> 'stopped'::text)
+executor public.executor_webhooks  index executor_webhooks_context_key: CREATE UNIQUE INDEX executor_webhooks_context_key ON public.executor_webhooks USING btree (app, COALESCE(actor, ''::character varying), subscription_key) WHERE ((status)::text <> 'stopped'::text)
 executor public.executor_webhooks  index executor_webhooks_pkey: CREATE UNIQUE INDEX executor_webhooks_pkey ON public.executor_webhooks USING btree (id)
 executor public.executor_webhooks  table
 executor public.executor_workflow_accounts  column account: character varying(255) not null
@@ -598,8 +845,6 @@ executor public.executor_workflow_runs  column deployment: character varying(255
 executor public.executor_workflow_runs  column encrypted: bytea not null
 executor public.executor_workflow_runs  column failure: text
 executor public.executor_workflow_runs  column id: character varying(255) not null
-executor public.executor_workflow_runs  column installation: character varying(255) default NULL::character varying
-executor public.executor_workflow_runs  column installation_revision: integer
 executor public.executor_workflow_runs  column name: text not null
 executor public.executor_workflow_runs  column owner: character varying(255) not null
 executor public.executor_workflow_runs  column scope: character varying(16) not null default 'user'::character varying
@@ -618,7 +863,7 @@ executor public.executor_workflow_runs  constraint executor_workflow_runs_scope_
 executor public.executor_workflow_runs  constraint executor_workflow_runs_start_key_not_null: NOT NULL start_key
 executor public.executor_workflow_runs  constraint executor_workflow_runs_status_not_null: NOT NULL status
 executor public.executor_workflow_runs  index executor_workflow_runs_pkey: CREATE UNIQUE INDEX executor_workflow_runs_pkey ON public.executor_workflow_runs USING btree (id)
-executor public.executor_workflow_runs  index executor_workflow_runs_scope_key: CREATE UNIQUE INDEX executor_workflow_runs_scope_key ON public.executor_workflow_runs USING btree (app, COALESCE(actor, ''::character varying), COALESCE(installation, ''::character varying), scope, start_key)
+executor public.executor_workflow_runs  index executor_workflow_runs_scope_key: CREATE UNIQUE INDEX executor_workflow_runs_scope_key ON public.executor_workflow_runs USING btree (app, COALESCE(actor, ''::character varying), scope, start_key)
 executor public.executor_workflow_runs  table
 executor public.local_app_account_links  column account: text not null
 executor public.local_app_account_links  column app: text not null

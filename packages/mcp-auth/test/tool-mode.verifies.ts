@@ -11,7 +11,7 @@ export default {
     },
     "grant-record-then-connection-then-default": {
       title:
-        "a grant's tool mode is the one it records, else its connection's, else optimized, and a sign-in that picks its connection's mode records none",
+        "a grant's tool mode is the one it records, else its connection's, else the default tool mode, and a sign-in that picks its connection's mode records none",
       invariant: "mcp-grant-tool-mode-resolution",
     },
     "client-family-of-name": {

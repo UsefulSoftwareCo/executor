@@ -57,14 +57,13 @@ test's `knownDefects` with its smallest case until it is fixed; the list is prin
 
 ## Commands
 
-| Command                                    | What it does                                                                                                                                                                                                 |
-| ------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `bun run test`                             | every in-process test (one package or file: `bun run test <path>`)                                                                                                                                           |
-| `bun run test:hosted`                      | the hosted tests, against a real Cloud and self-host                                                                                                                                                         |
-| `bun run tests`                            | regenerates `policy/coverage.md` and the generated lists in `policy/src/generated/`                                                                                                                          |
-| `bun run tests:check`                      | the policy check: declarations, breaks, invariants, and the generated files are current                                                                                                                      |
-| `bun run tests:break <id>`                 | proves one break                                                                                                                                                                                             |
-| `bun run test:admission <files> --runs 12` | runs new or changed test files once in each of the conditions the gate admits them under. Without `--runs` it starts the full count, which takes hours and outlasts a remote machine; leave that to the gate |
+| Command                    | What it does                                                                            |
+| -------------------------- | --------------------------------------------------------------------------------------- |
+| `bun run test`             | every in-process test (one package or file: `bun run test <path>`)                      |
+| `bun run test:hosted`      | the hosted tests, against a real Cloud and self-host                                    |
+| `bun run tests`            | regenerates `policy/coverage.md` and the generated lists in `policy/src/generated/`     |
+| `bun run tests:check`      | the policy check: declarations, breaks, invariants, and the generated files are current |
+| `bun run tests:break <id>` | proves one break                                                                        |
 
 Run `bun run tests` after adding, renaming or removing a test, a check step or an invariant, and
 commit what it regenerates with the change.

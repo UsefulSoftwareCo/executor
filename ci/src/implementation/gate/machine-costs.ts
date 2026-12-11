@@ -24,20 +24,14 @@ const measuredOn = (startMs: number, setupMs: number, fixedMs: number) => ({
 export const defaultMachineCosts: {
   readonly [Pool in JourneyPool]: { readonly [Side in JourneySide]: MachineCost };
 } = {
-  local: { after: measuredOn(46_000, 20_000, 30_000), before: measuredOn(46_000, 14_000, 50_000) },
-  cloud: { after: measuredOn(46_000, 17_000, 80_000), before: measuredOn(46_000, 14_000, 80_000) },
-  "self-host": {
-    after: measuredOn(46_000, 18_000, 95_000),
-    before: measuredOn(46_000, 14_000, 105_000),
-  },
-  desktop: {
-    after: measuredOn(46_000, 20_000, 95_000),
-    before: measuredOn(46_000, 14_000, 105_000),
-  },
+  local: { after: measuredOn(46_000, 20_000, 30_000) },
+  cloud: { after: measuredOn(46_000, 17_000, 80_000) },
+  "self-host": { after: measuredOn(46_000, 18_000, 95_000) },
+  desktop: { after: measuredOn(46_000, 20_000, 95_000) },
 };
 
-export const machineCostOf = (costs: MachineCosts, pool: JourneyPool, side: JourneySide) =>
-  costs[pool]?.[side] ?? defaultMachineCosts[pool][side];
+export const machineCostOf = (costs: MachineCosts, pool: JourneyPool) =>
+  costs[pool]?.after ?? defaultMachineCosts[pool].after;
 
 export const machineStartMs = (cost: MachineCost, plannedAtMs: number | undefined) =>
   plannedAtMs !== undefined && cost.pickupMs !== undefined
@@ -68,38 +62,36 @@ export const recordMachineRun = (
   harnessKey?: string,
 ): MachineHistory => {
   const next: { [pool: string]: { [side: string]: ReadonlyArray<MachineCost> } } = {};
-  for (const pool of Object.keys(journeyPools) as ReadonlyArray<JourneyPool>)
-    for (const side of ["after", "before"] as const) {
-      const runs = [
-        ...(history[pool]?.[side] ?? []),
-        ...(measured[pool]?.[side] === undefined
-          ? []
-          : [{ ...measured[pool]![side]!, ...(harnessKey === undefined ? {} : { harnessKey }) }]),
-      ].slice(-machineHistoryRuns);
-      if (runs.length > 0) next[pool] = { ...next[pool], [side]: runs };
-    }
+  for (const pool of Object.keys(journeyPools) as ReadonlyArray<JourneyPool>) {
+    const runs = [
+      ...(history[pool]?.after ?? []),
+      ...(measured[pool]?.after === undefined
+        ? []
+        : [{ ...measured[pool]!.after!, ...(harnessKey === undefined ? {} : { harnessKey }) }]),
+    ].slice(-machineHistoryRuns);
+    if (runs.length > 0) next[pool] = { after: runs };
+  }
   return next as MachineHistory;
 };
 
 export const machineCostsOf = (history: MachineHistory, harnessKey?: string): MachineCosts => {
   const costs: { [pool: string]: { [side: string]: MachineCost } } = {};
-  for (const [pool, sides] of Object.entries(history))
-    for (const [side, runs] of Object.entries(sides ?? {})) {
-      if (runs === undefined || runs.length === 0) continue;
-      const pickups = runs.flatMap((run) => (run.pickupMs === undefined ? [] : [run.pickupMs]));
-      costs[pool] = {
-        ...costs[pool],
-        [side]: {
-          startMs: Math.max(...runs.map((run) => run.startMs)),
-          setupMs: Math.max(...runs.map((run) => run.setupMs)),
-          fixedMs: Math.max(...runs.map((run) => run.fixedMs)),
-          ...(pickups.length === 0 ? {} : { pickupMs: Math.max(...pickups) }),
-          ...(harnessKey !== undefined && runs.every((run) => run.harnessKey !== harnessKey)
-            ? { stale: true }
-            : {}),
-        },
-      };
-    }
+  for (const [pool, sides] of Object.entries(history)) {
+    const runs = sides?.after;
+    if (runs === undefined || runs.length === 0) continue;
+    const pickups = runs.flatMap((run) => (run.pickupMs === undefined ? [] : [run.pickupMs]));
+    costs[pool] = {
+      after: {
+        startMs: Math.max(...runs.map((run) => run.startMs)),
+        setupMs: Math.max(...runs.map((run) => run.setupMs)),
+        fixedMs: Math.max(...runs.map((run) => run.fixedMs)),
+        ...(pickups.length === 0 ? {} : { pickupMs: Math.max(...pickups) }),
+        ...(harnessKey !== undefined && runs.every((run) => run.harnessKey !== harnessKey)
+          ? { stale: true }
+          : {}),
+      },
+    };
+  }
   return costs as MachineCosts;
 };
 
@@ -124,16 +116,13 @@ export const measuredMachineCosts = (input: {
     .find((job) => job.name === "plan")
     ?.steps.find((step) => step.name === "Plan")?.completedAt;
   const plannedAt = planned === undefined || planned === null ? undefined : at(planned);
-  const found = new Map<string, Array<MachineCost>>();
+  const found = new Map<JourneyPool, Array<MachineCost>>();
   for (const job of input.timeline.jobs) {
-    const match = /^journeys (after|before) (\d+) (\S+)$/u.exec(job.name);
-    if (match === null || !(match[3]! in journeyPools)) continue;
-    const side = match[1] as JourneySide;
-    const pool = match[3] as JourneyPool;
+    const match = /^journeys after (\d+) (\S+)$/u.exec(job.name);
+    if (match === null || !(match[2]! in journeyPools)) continue;
+    const pool = match[2] as JourneyPool;
     const step = job.steps.find((candidate) => candidate.name === "Journeys");
-    const run = input.runs.find(
-      (candidate) => candidate.side === side && candidate.shard === Number(match[2]),
-    );
+    const run = input.runs.find((candidate) => candidate.shard === Number(match[1]));
     const started = at(job.startedAt);
     const stepStarted = step === undefined ? undefined : at(step.startedAt);
     const stepEnded = step === undefined ? undefined : at(step.completedAt);
@@ -148,9 +137,8 @@ export const measuredMachineCosts = (input: {
       })),
       journeyPools[pool].workers,
     );
-    const key = `${pool} ${side}`;
-    found.set(key, [
-      ...(found.get(key) ?? []),
+    found.set(pool, [
+      ...(found.get(pool) ?? []),
       {
         ...measuredOn(
           started - pushed,
@@ -162,11 +150,9 @@ export const measuredMachineCosts = (input: {
     ]);
   }
   const costs: { [pool: string]: { [side: string]: MachineCost } } = {};
-  for (const [key, measured] of found) {
-    const [pool, side] = key.split(" ") as [JourneyPool, JourneySide];
+  for (const [pool, measured] of found) {
     costs[pool] = {
-      ...costs[pool],
-      [side]: {
+      after: {
         ...measuredOn(
           Math.round(Math.max(...measured.map((cost) => cost.startMs))),
           Math.round(Math.max(...measured.map((cost) => cost.setupMs))),

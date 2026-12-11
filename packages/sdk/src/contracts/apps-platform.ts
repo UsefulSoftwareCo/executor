@@ -14,14 +14,14 @@ import {
 } from "./source.ts";
 import { VersionBuildFailed } from "./version.ts";
 
-/** The setting that switches new-format apps on for a local or self-host Executor. */
+/** The setting that switches new-format apps off for a local or self-host Executor. */
 export const appsPlatformSetting = "EXECUTOR_APPS_PLATFORM";
 
-/** Whether new-format apps are on: only when the setting is exactly `true`; off when unset. */
+/** Whether new-format apps are on: unless the setting is exactly `false`; on when unset. */
 export const appsPlatformOn: Effect.Effect<boolean> = Config.String(appsPlatformSetting).pipe(
   Config.withDefault(""),
-  Effect.map((value) => value === "true"),
-  Effect.orElseSucceed(() => false),
+  Effect.map((value) => value !== "false"),
+  Effect.orElseSucceed(() => true),
 );
 
 /** What an Executor with new-format apps off answers a new-format app's deploy. */

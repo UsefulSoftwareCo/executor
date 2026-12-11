@@ -22,7 +22,6 @@ import { workerBundleSettings } from "../src/contracts/deploy-bundles.ts";
 import { previewSlug } from "../src/contracts/pr-preview-selection.ts";
 import { deployableStack } from "../src/infrastructure/deployable.ts";
 import { productionStage, testStagePrefix } from "../src/infrastructure/stage.ts";
-import { interactionFaultMarkers } from "../src/infrastructure/mcp-interaction-faults-local.ts";
 import { uploadedModulesPlugin } from "../src/infrastructure/worker-build.ts";
 
 interface WorkerProps {
@@ -273,19 +272,7 @@ export const buildWorkers = (target: Target) =>
               );
               if (Exit.isFailure(exit))
                 return [`${target.stage} ${id}: ${Cause.pretty(exit.cause).split("\n")[0]}`];
-              return exit.value.files.flatMap((file) => {
-                const content =
-                  typeof file.content === "string"
-                    ? file.content
-                    : new TextDecoder().decode(file.content);
-                return interactionFaultMarkers
-                  .filter((text) => content.includes(text))
-                  .map(
-                    (text) =>
-                      `${target.stage} ${id}: ${file.path} contains the local test ` +
-                      `hook text "${text}", which only an \`alchemy dev\` build may bundle`,
-                  );
-              });
+              return [];
             }),
           { concurrency: 2 },
         );

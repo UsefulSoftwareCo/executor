@@ -6,7 +6,6 @@ import {
   SourceDisplayFileQuery,
 } from "./source-display.ts";
 import { ApiError } from "@executor-js/utils/api-error";
-import { UserFacingError } from "@executor-js/utils/user-facing-error";
 import { Context, Schema } from "effect";
 import {
   AppNameTaken,
@@ -58,22 +57,6 @@ export const AppAccessDenied = ApiError.define({
       : "This caller may not perform this app operation, or cannot access this app.",
 });
 export type AppAccessDenied = typeof AppAccessDenied.Type;
-export const FullListingNameRequired = UserFacingError.define({
-  tag: "FullListingNameRequired",
-  status: 400,
-  fields: { name: PackageName, fullName: PackageName },
-  recorded: () =>
-    "A client without a wire revision asked to remove a public listing by its short name.",
-  presentation: ({ name, fullName }) => ({
-    title: "Remove this listing by its full name",
-    description: `${name} is the short form of a public listing's name. It selects whichever listing holds that name when the request arrives, which may not be the one that was listed, so nothing was removed.`,
-    recovery: {
-      action: `Remove ${fullName} instead. Releases up to 2.0.0-beta.15 cannot send that name: install the current release first with npm i -g executor@beta --include=optional.`,
-      instructions: `The request stated no executor-wire-revision header, so the host lists public packages to this client by short names such as ${name} and removes none by them. Run executor apps unpublish --package ${fullName}. If the CLI rejects that name, update it first with npm i -g executor@beta --include=optional. API callers send executor-wire-revision: 1.`,
-    },
-  }),
-});
-export type FullListingNameRequired = typeof FullListingNameRequired.Type;
 export const appOperationErrors = [
   StorageError,
   ...sourceErrors,
@@ -372,7 +355,7 @@ export const appManagementApi = <I extends HttpApiMiddleware.AnyId, S>(
           params: tenant,
           payload: Schema.Struct({ package: PackageName }),
           success: Schema.Struct({ name: PackageName }),
-          error: [...appOperationErrors, FullListingNameRequired],
+          error: appOperationErrors,
         }).annotate(
           OpenApi.Description,
           "Remove a public listing. Existing installed copies remain independent and usable.",

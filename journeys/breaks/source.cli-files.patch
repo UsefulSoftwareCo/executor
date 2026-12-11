@@ -1,12 +1,11 @@
 diff --git a/packages/app-management/src/http.ts b/packages/app-management/src/http.ts
-index 4d6b0ddb1e..515a879cfb 100644
 --- a/packages/app-management/src/http.ts
 +++ b/packages/app-management/src/http.ts
-@@ -193,6 +193,7 @@ const workspaceSource = (id: AppId) =>
+@@ -198,6 +198,7 @@
      const { canPublish, ...fields } = metadata;
      return {
        ...source,
 +      files: source.files.filter((file) => !file.path.startsWith("skills/")),
        ...fields,
-       publication: readinessForRevision(
-         yield* clientRevision,
+       publication:
+         canPublish && metadata.namespace !== null

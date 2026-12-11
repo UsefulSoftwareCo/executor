@@ -4,7 +4,6 @@ import {
   AppAccessDenied,
   AppIdentity,
   appManagementApi,
-  FullListingNameRequired,
   type AppCapabilities,
 } from "./contracts/api.ts";
 export * from "./contracts/api.ts";
@@ -51,14 +50,6 @@ import {
   PublicationSnapshot,
   PackageName,
   packageScope,
-  packageNameFromRevision,
-  publicationForRevision,
-  publicationsForRevision,
-  readinessForRevision,
-  registryForRevision,
-  requestWireRevision,
-  scopedNameFor,
-  wireRevisionHeader,
   JsonObject,
   type SourceFiles,
   type App,
@@ -88,9 +79,6 @@ const gitRemote = (scope: string, app: App) =>
     const path = `/git/${encodeURIComponent(scope)}/${app.slug}.git`;
     return { path, url: origin + path };
   });
-const clientRevision = Effect.map(HttpServerRequest.HttpServerRequest, (request) =>
-  requestWireRevision(request.headers),
-).pipe(Effect.tap((revision) => Effect.annotateCurrentSpan("executor.wire_revision", revision)));
 export class AppGitAccess extends Context.Service<
   AppGitAccess,
   {
@@ -211,17 +199,16 @@ const workspaceSource = (id: AppId) =>
     return {
       ...source,
       ...fields,
-      publication: readinessForRevision(
-        yield* clientRevision,
+      publication:
         canPublish && metadata.namespace !== null
           ? yield* host.executor.publications.preview({
               owner: app.owner,
               namespace: metadata.namespace,
               app: app.id,
               files: source.files,
+              commit: source.revision.commit,
             })
           : null,
-      ),
     };
   });
 const packageRegistry = Effect.serviceOption(PackageRegistryHost).pipe(
@@ -390,14 +377,7 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
           const from =
             "app" in payload.from
               ? (yield* ownedSource(host, identity, payload.from.app)).app.id
-              : {
-                  ...payload.from,
-                  package: yield* packageNameFromRevision(
-                    host.executor.registry,
-                    yield* clientRevision,
-                    payload.from.package,
-                  ),
-                };
+              : payload.from;
           return yield* host.executor.apps
             .copy({
               owner: identity.owner,
@@ -435,7 +415,6 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
             return yield* new RegistryError({ reason: "forbidden" });
           if (identity.namespace === null)
             return yield* new AppAccessDenied({ reason: "forbidden" });
-          const revision = yield* clientRevision;
           return yield* host.executor.publications
             .publish({
               owner: identity.owner,
@@ -448,9 +427,6 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
                 Schema.is(RegistryError)(error) && error.reason === "unsupported"
                   ? new AppAccessDenied({ reason: "forbidden" })
                   : error,
-              ),
-              Effect.flatMap((published) =>
-                publicationForRevision(host.executor.registry, revision, published),
               ),
             );
         }),
@@ -476,6 +452,7 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
             namespace: handle,
             app: app.id,
             files,
+            commit: payload.commit,
           });
           if (readiness.status === "blocked")
             return yield* new PackageRegistryError({
@@ -488,15 +465,27 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
                     ? "invalid-source"
                     : "invalid-manifest",
             });
-          const resolvedIcon = yield* host.executor[PublicListingIconsHost]
-            .resolveForApp({
-              owner: app.owner,
-              app: app.id,
-              commit: payload.commit,
-              files,
-            })
-            .pipe(Effect.catch(() => Effect.succeed(undefined)));
+          const resolvedIcon =
+            readiness.listing?.icon ??
+            (yield* host.executor[PublicListingIconsHost]
+              .resolveForApp({
+                owner: app.owner,
+                app: app.id,
+                commit: payload.commit,
+                files,
+              })
+              .pipe(Effect.catch(() => Effect.succeed(undefined))));
           const icon = resolvedIcon === undefined ? undefined : decodeDataUriIcon(resolvedIcon.src);
+          const previewOf = host.executor[PublicListingIconsHost].resolvePreview;
+          const preview =
+            previewOf === undefined
+              ? undefined
+              : yield* previewOf({
+                  owner: app.owner,
+                  app: app.id,
+                  commit: payload.commit,
+                  files,
+                }).pipe(Effect.catch(() => Effect.succeed(undefined)));
           return yield* registry.publish({
             owner: identity.owner,
             app: app.id,
@@ -515,6 +504,7 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
                 .pipe(Effect.mapError(() => new BundleError({ reason: "invalid-format" }))),
             ),
             ...(icon === undefined ? {} : { icon }),
+            ...(preview === undefined ? {} : { preview }),
             commit: payload.commit,
             visibility: payload.visibility ?? "public",
           });
@@ -578,36 +568,20 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
       .handle("catalog", ({ query }) =>
         Effect.gen(function* () {
           const host = yield* Effect.flatten(AppManagementHost);
-          return yield* registryForRevision(host.executor.registry, yield* clientRevision).list(
-            query,
-          );
+          return yield* host.executor.registry.list(query);
         }),
       )
       .handle("published", () =>
         Effect.gen(function* () {
           const identity = yield* AppIdentity;
           const host = yield* Effect.flatten(AppManagementHost);
-          const revision = yield* clientRevision;
-          return yield* host.executor.publications
-            .owned({ owner: identity.owner })
-            .pipe(
-              Effect.flatMap((all) =>
-                publicationsForRevision(host.executor.registry, revision, all),
-              ),
-            );
+          return yield* host.executor.publications.owned({ owner: identity.owner });
         }),
       )
       .handle("unpublish", ({ payload }) =>
         Effect.gen(function* () {
           const identity = yield* writeIdentity;
           const host = yield* Effect.flatten(AppManagementHost);
-          const { publishing } = yield* host.executor.publications.status();
-          const fullName = scopedNameFor(payload.package);
-          if (publishing && Option.isSome(fullName) && (yield* clientRevision) < 1)
-            return yield* new FullListingNameRequired({
-              name: payload.package,
-              fullName: fullName.value,
-            });
           return yield* host.executor.publications
             .unpublish({ owner: identity.owner, package: payload.package })
             .pipe(
@@ -654,11 +628,7 @@ export const registryRoutes = (() => {
   );
   const publicRegistry = Effect.flatten(AppManagementHost).pipe(
     Effect.mapError(() => new RegistryError({ reason: "storage" })),
-    Effect.flatMap((host) =>
-      Effect.map(clientRevision, (revision) =>
-        registryForRevision(host.executor.registry, revision),
-      ),
-    ),
+    Effect.map((host) => host.executor.registry),
   );
   const anyOrigin = HttpRouter.middleware(
     HttpMiddleware.cors({ allowedMethods: ["GET"], maxAge: 86400 }),
@@ -670,19 +640,9 @@ export const registryRoutes = (() => {
       if (request.method !== "GET" || response.status !== 200) return response;
       const parsed = new URL(request.url, "http://executor.invalid");
       const pathname = parsed.pathname;
-      const existingVary = response.headers.vary;
-      const vary =
-        existingVary === undefined || existingVary === ""
-          ? wireRevisionHeader
-          : existingVary
-                .split(",")
-                .some((token) => token.trim().toLowerCase() === wireRevisionHeader)
-            ? existingVary
-            : `${existingVary}, ${wireRevisionHeader}`;
       if (pathname === "/api/registry/apps") {
         return HttpServerResponse.setHeaders(response, {
           "cache-control": "public, max-age=0, must-revalidate",
-          vary,
         });
       }
       if (
@@ -691,14 +651,10 @@ export const registryRoutes = (() => {
         pathname === "/api/registry/icon"
       ) {
         const commit = parsed.searchParams.get("commit");
-        const revision = requestWireRevision(request.headers);
         const etag =
-          commit !== null && Schema.is(SourceCommit)(commit)
-            ? `W/"${commit}-r${revision}"`
-            : undefined;
+          commit !== null && Schema.is(SourceCommit)(commit) ? `W/"${commit}"` : undefined;
         const headers: Record<string, string> = {
           "cache-control": "public, max-age=0, must-revalidate",
-          vary,
           ...(etag === undefined ? {} : { etag }),
         };
         const ifNoneMatch = request.headers["if-none-match"];

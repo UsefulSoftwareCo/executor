@@ -20,7 +20,6 @@ import {
   ConfigProvider,
   Effect,
   Exit,
-  FileSystem,
   Layer,
   Option,
   Path,
@@ -69,10 +68,6 @@ const frameworkPath = "/framework";
 import { runtimeHops, type SocketRecord } from "./runtime-hop.ts";
 import { repeatingAtConnect, repeatUnopened, type Opening } from "./runtime-connect.ts";
 
-export class WorkerdMigrationRequired extends Schema.TaggedError<WorkerdMigrationRequired>()(
-  "WorkerdMigrationRequired",
-  { directory: Schema.String },
-) {}
 const PUBLIC_EGRESS_SERVICE = "internet:public";
 const PUBLIC_EGRESS_BINDING = "PUBLIC_FETCH";
 class PublicEgress extends AlchemyPlugin.Service<PublicEgress>()(
@@ -136,7 +131,6 @@ export const workerdApps = (options: {
   readonly directory: string;
   readonly blobs: BlobStorage;
   readonly executor: Effect.Effect<Executor>;
-  readonly legacyDataDirectories?: readonly string[];
   readonly allowPrivateAppFetch?: boolean;
   readonly selfOrigin?: { readonly origin: string; readonly address: string };
   readonly npmRegistry?: string;
@@ -152,17 +146,12 @@ export const workerdApps = (options: {
     readonly declarations: DurableDeclarations;
     readonly readRegistry: RegistryRead;
   },
-  RuntimeBuildFailed | WorkerdMigrationRequired | WorkflowFailure,
+  RuntimeBuildFailed | WorkflowFailure,
   Scope.Scope
 > =>
   Effect.gen(function* () {
-    const fs = yield* FileSystem.FileSystem,
-      path = yield* Path.Path,
+    const path = yield* Path.Path,
       http = yield* HttpClient.HttpClient;
-    for (const directory of options.legacyDataDirectories ?? []) {
-      if ((yield* fs.exists(directory)) && (yield* fs.readDirectory(directory)).length > 0)
-        return yield* new WorkerdMigrationRequired({ directory });
-    }
     const hostHandler = yield* workerdHostHandler(options);
     const framework = options.framework;
     const handler =
@@ -480,10 +469,6 @@ export const workerdApps = (options: {
     Effect.catchCause((cause) => {
       const error = Cause.squash(cause);
       if (Cause.hasInterrupts(cause)) return Effect.interrupt;
-      return Effect.fail(
-        Schema.is(WorkerdMigrationRequired)(error) || Schema.is(RuntimeBuildFailed)(error)
-          ? error
-          : engineFailure(),
-      );
+      return Effect.fail(Schema.is(RuntimeBuildFailed)(error) ? error : engineFailure());
     }),
   );

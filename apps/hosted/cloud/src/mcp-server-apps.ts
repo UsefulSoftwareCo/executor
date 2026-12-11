@@ -15,7 +15,6 @@ import {
 } from "./infrastructure/telemetry.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
 import { workerCode } from "./infrastructure/deploy-bundles.ts";
-import { identityBindings } from "./infrastructure/release.ts";
 import { mcpSession } from "./mcp-server.ts";
 
 export class McpServerApps extends Cloudflare.Worker<McpServerApps, {}, McpSession>()(
@@ -46,7 +45,6 @@ export default McpServerApps.make(
         }),
         ...(yield* telemetryBindings("McpServerApps")),
         ...(yield* sentryBindings("McpServerApps")).env,
-        ...(yield* identityBindings("McpServerApps")),
         ...(yield* coloBindings),
         ...(yield* doLocationHintBinding),
       },

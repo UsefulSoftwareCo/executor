@@ -1213,12 +1213,6 @@
 @executor-js/sdk  CheckOAuthSetup  value{1}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  CheckOAuthSetup  value{1}.provider: brand<String, "prv">
 @executor-js/sdk  CheckOAuthSetup  value{1}.redirectUri: optional<String>
-@executor-js/sdk  ClientIssuerItem  interface
-@executor-js/sdk  ClientIssuerItem.id: string
-@executor-js/sdk  ClientIssuerItem.migrate: (apply: boolean) => Effect<ClientIssuerOutcome, never, never>
-@executor-js/sdk  ClientIssuerItem.owner: string
-@executor-js/sdk  ClientIssuerOutcome  type
-@executor-js/sdk  ClientIssuerOutcome  type: "absent" | "access_conflict" | "already_migrated" | "issuer_unknown" | "merged" | "migrated" | "unavailable" | "unreadable" | "would_merge" | "would_migrate"
 @executor-js/sdk  CodeFiles  const, type
 @executor-js/sdk  CodeFiles  type: (typeof CodeFiles)["Type"]
 @executor-js/sdk  CodeFiles  value: NonEmptyArray<typeof SourceTextFile>
@@ -2312,6 +2306,7 @@
 @executor-js/sdk  Executor.publications.owned{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor.publications.preview: (...args: [{1}]) => Promise<PublicationReadiness>
 @executor-js/sdk  Executor.publications.preview{1}.app: string & Brand<"app">
+@executor-js/sdk  Executor.publications.preview{1}.commit?: string | undefined
 @executor-js/sdk  Executor.publications.preview{1}.files?: ReadonlyArray<{1}> | undefined
 @executor-js/sdk  Executor.publications.preview{1}.files?{1}|1: {1}
 @executor-js/sdk  Executor.publications.preview{1}.files?{1}|1{1}.content: string
@@ -2587,13 +2582,10 @@
 @executor-js/sdk  Executor.webhooks: object
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  declared in packages/sdk/src/contracts/executor.ts, not exported
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type: Omit<FlatExecutor, "appWorkflowRuns" | "appWorkflows" | "apps" | "publications" | "tools"> & {1}
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[OwnerMovesHost]: OwnerMoves
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PrefetchHost]: PrefetchHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[PublicListingIconsHost]: PublicListingIcons
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[RepositoryHost]: RepositoryHost
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[SavedOAuthClientsHost]: SavedOAuthClients
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[StorageHost]: StorageHost
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[UnremovableWebhooksHost]: UnremovableWebhooks
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[WebhookSourceHost]: WebhookSourceDispatcher
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.[WorkflowHost]: WorkflowHost
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.apps: Omit<{1}, "deployment" | "deployments" | "get"> & {2}
@@ -2808,6 +2800,7 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.owned{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview: (input: Input<HttpApiEndpoint<"preview", "POST", "/v1/apps/:app/publication-preview", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof PublicationReadiness>, toCodecJson<decodeTo<declareConstructor<SourceError, {3}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>], {5}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {6}>, never, never> | typeof AppNotFound | typeof RegistryError | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>>) => Effect<PublicationReadiness, AppNotFound | RegistryError | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{1}.app: brand<String, "app">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{2}.commit: optional<String>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{2}.files: optional<typeof SourceFiles>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{2}.namespace: NonEmptyString
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.preview{2}.owner: brand<NonEmptyString, "OwnerId">
@@ -2839,7 +2832,7 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.unpublish{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.unpublish{1}.package: string
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{1}.unpublish{2}.name: string
-@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked: <E>(input: Input<HttpApiEndpoint<"publish", "POST", "/v1/apps/:app/publications", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof Publication>, toCodecJson<decodeTo<declareConstructor<SourceError, {3}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>], {5}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {6}>, never, never> | typeof AppNotFound | typeof RegistryError | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>>, beforeWrite: (app: AppBeforeWrite) => Effect<void, E, never>) => Effect<Publication, AppNotFound | E | RegistryError | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError, never>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked: <E>(input: Input<HttpApiEndpoint<"publish", "POST", "/v1/apps/:app/publications", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof Publication>, toCodecJson<decodeTo<declareConstructor<SourceError, {3}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>], {5}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {6}>, never, never> | typeof AppNotFound | typeof RegistryError | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>>, beforeWrite: (app: AppBeforeWrite) => Effect<void, E, never>, options?: undefined | {7}) => Effect<Publication, AppNotFound | E | RegistryError | SourceError | SourcePathConflict | SourcePathNotUnicode | StorageError, never>
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{1}.app: brand<String, "app">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{2}.commit: String
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{2}.namespace: NonEmptyString
@@ -2852,6 +2845,11 @@
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{5}.message?: string | undefined
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{5}.reason: "conflict" | "git" | "invalid-source" | "limit" | "not-found" | "protected" | "storage"
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{6}.reason: Literals<readonly ["not-found", "conflict", "invalid-source", "git", "storage", "limit", "protected"]>
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{7}.resolvePreview?: (input: {1}) => Effect<ReadonlyArray<ListingPreviewFile> | undefined, RegistryError, never> | undefined
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{7}.resolvePreview?{1}.app: string & Brand<"app">
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{7}.resolvePreview?{1}.commit: string
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{7}.resolvePreview?{1}.files: SourceFiles
+@executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.publications{2}.publishChecked{7}.resolvePreview?{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.scheduler: ScheduleDispatcher
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools: {1} & {2}
 @executor-js/sdk  Executor@packages/sdk/src/contracts/executor.ts  type{1}.tools{1}.call: (input: {1}, options?: ToolInvocationOptions | undefined) => Effect<ToolCallResult, ToolResumeFailure, never>
@@ -3135,6 +3133,7 @@
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"owned"{1}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview": HttpApiEndpoint<"preview", "POST", "/v1/apps/:app/publication-preview", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof PublicationReadiness>, toCodecJson<decodeTo<declareConstructor<SourceError, {3}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>], {5}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {6}>, never, never> | typeof AppNotFound | typeof RegistryError | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{1}.app: brand<String, "app">
+@executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{2}.commit: optional<String>
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{2}.files: optional<typeof SourceFiles>
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{2}.namespace: NonEmptyString
 @executor-js/sdk  ExecutorApi  type{1}|"publications"{1}|"preview"{2}.owner: brand<NonEmptyString, "OwnerId">
@@ -3549,6 +3548,7 @@
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"owned"{1}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview": HttpApiEndpoint<"preview", "POST", "/v1/apps/:app/publication-preview", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof PublicationReadiness>, toCodecJson<decodeTo<declareConstructor<SourceError, {3}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>], {5}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {6}>, never, never> | typeof AppNotFound | typeof RegistryError | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, RequestRejection, never>
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{1}.app: brand<String, "app">
+@executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{2}.commit: optional<String>
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{2}.files: optional<typeof SourceFiles>
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{2}.namespace: NonEmptyString
 @executor-js/sdk  ExecutorApi  value{1}|"publications"{1}|"preview"{2}.owner: brand<NonEmptyString, "OwnerId">
@@ -3729,11 +3729,11 @@
 @executor-js/sdk  ExecutorDatabase.checkMigration: Effect<undefined, StorageMigrationFailed, never>
 @executor-js/sdk  ExecutorDatabase.migrate: Effect<void, StorageMigrationFailed, never>
 @executor-js/sdk  ExecutorDatabase.migrateTables: Effect<void, StorageMigrationFailed, never>
-@executor-js/sdk  ExecutorDatabase.orm: (_version: "4.0.17") => Orm<Schema<"4.0.17", CreateSchemaTables<typeof version4017Tables, {1}>>, never>
-@executor-js/sdk  ExecutorDatabase.orm{1}.accounts: (__0: RelationBuilder<typeof version4017Tables, "accounts">) => {1}
-@executor-js/sdk  ExecutorDatabase.orm{1}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4017Tables, "providers">
-@executor-js/sdk  ExecutorDatabase.orm{1}.apps: (__0: RelationBuilder<typeof version4017Tables, "apps">) => {1}
-@executor-js/sdk  ExecutorDatabase.orm{1}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4017Tables, "deployments">
+@executor-js/sdk  ExecutorDatabase.orm: (_version: "4.0.20") => Orm<Schema<"4.0.20", CreateSchemaTables<typeof version4019Tables, {1}>>, never>
+@executor-js/sdk  ExecutorDatabase.orm{1}.accounts: (__0: RelationBuilder<typeof version4019Tables, "accounts">) => {1}
+@executor-js/sdk  ExecutorDatabase.orm{1}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4019Tables, "providers">
+@executor-js/sdk  ExecutorDatabase.orm{1}.apps: (__0: RelationBuilder<typeof version4019Tables, "apps">) => {1}
+@executor-js/sdk  ExecutorDatabase.orm{1}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4019Tables, "deployments">
 @executor-js/sdk  ExecutorDatabase.reactivity: ReactiveStore
 @executor-js/sdk  ExecutorDatabase.toolSearch.dropListings: (listings: ReadonlyArray<string & Brand<"ToolSearchListing">>) => Effect<void, {1} & UserFacingError, never>
 @executor-js/sdk  ExecutorDatabase.toolSearch.dropListings{1}._tag: "StorageError"
@@ -4624,6 +4624,13 @@
 @executor-js/sdk  ListWorkflowRuns  value{1}.key: optional<NonEmptyString>
 @executor-js/sdk  ListWorkflowRuns  value{1}.limit: optional<NumberFromString>
 @executor-js/sdk  ListWorkflowRuns  value{1}.workflow: optional<NonEmptyString>
+@executor-js/sdk  ListingPreviewFile  interface
+@executor-js/sdk  ListingPreviewFile.bytes: Uint8Array<ArrayBufferLike>
+@executor-js/sdk  ListingPreviewFile.path: string
+@executor-js/sdk  ListingSkillSummary  interface
+@executor-js/sdk  ListingSkillSummary.description: string
+@executor-js/sdk  ListingSkillSummary.files: ReadonlyArray<string>
+@executor-js/sdk  ListingSkillSummary.name: string
 @executor-js/sdk  MainSelectResult  declared in packages/fumadb-effect/src/contracts/query.ts, not exported
 @executor-js/sdk  MainSelectResult  type: MainSelectResult<S, T>
 @executor-js/sdk  MainSelectResult type parameters: <S extends SelectClause<T>, T extends AnyTable>
@@ -5214,7 +5221,6 @@
 @executor-js/sdk  OAuthOptions.firstPartyClients?: ReadonlyArray<FirstPartyOAuthClient> | undefined
 @executor-js/sdk  OAuthOptions.httpClient: HttpClient
 @executor-js/sdk  OAuthOptions.previousRedirectUris?: ReadonlyArray<string> | undefined
-@executor-js/sdk  OAuthOptions.savedClientCallbacks?: ReadonlyArray<string> | undefined
 @executor-js/sdk  OAuthOptions.statePrefix?: string | undefined
 @executor-js/sdk  OAuthOptions.urlPolicy: typeof defaultUrlPolicy
 @executor-js/sdk  OAuthOwnClientUnavailable  const, type
@@ -5399,33 +5405,6 @@
 @executor-js/sdk  OwnerInputs.remove  declared in packages/sdk/src/contracts/owner.ts
 @executor-js/sdk  OwnerInputs.remove  value: Struct<{1}>
 @executor-js/sdk  OwnerInputs.remove  value{1}.owner: brand<NonEmptyString, "OwnerId">
-@executor-js/sdk  OwnerMove  interface
-@executor-js/sdk  OwnerMove.blocked: ReadonlyArray<OwnerMoveBlocked>
-@executor-js/sdk  OwnerMove.collisions: ReadonlyArray<OwnerMoveCollision>
-@executor-js/sdk  OwnerMove.rows: typeof durationUnits
-@executor-js/sdk  OwnerMove.status: "blocked" | "collision" | "moved" | "would_move"
-@executor-js/sdk  OwnerMoveBlocked  const, type
-@executor-js/sdk  OwnerMoveBlocked  type: (typeof OwnerMoveBlocked)["Type"]
-@executor-js/sdk  OwnerMoveBlocked  value: Struct<{1}>
-@executor-js/sdk  OwnerMoveBlocked  value{1}.id: String
-@executor-js/sdk  OwnerMoveBlocked  value{1}.kind: Literals<readonly ["oauth_client", "oauth_grant", "oauth_sign_in", "tool_approval", "account_connection"]>
-@executor-js/sdk  OwnerMoveBlocked  value{1}.owner: optionalKey<brand<NonEmptyString, "OwnerId">>
-@executor-js/sdk  OwnerMoveCollision  const, type
-@executor-js/sdk  OwnerMoveCollision  type: (typeof OwnerMoveCollision)["Type"]
-@executor-js/sdk  OwnerMoveCollision  value: Struct<{1}>
-@executor-js/sdk  OwnerMoveCollision  value{1}.key: String
-@executor-js/sdk  OwnerMoveCollision  value{1}.kind: Literals<readonly ["app_name", "app_slug", "oauth_client_credentials"]>
-@executor-js/sdk  OwnerMoveCollision  value{1}.records: $Array<Struct<{1}>>
-@executor-js/sdk  OwnerMoveCollision  value{1}.records{1}.id: String
-@executor-js/sdk  OwnerMoveCollision  value{1}.records{1}.owner: brand<NonEmptyString, "OwnerId">
-@executor-js/sdk  OwnerMoves  interface
-@executor-js/sdk  OwnerMoves.move: (input: {1}) => Effect<OwnerMove, StorageError, never>
-@executor-js/sdk  OwnerMoves.move{1}.apply: boolean
-@executor-js/sdk  OwnerMoves.move{1}.from: ReadonlyArray<string & Brand<"OwnerId">>
-@executor-js/sdk  OwnerMoves.move{1}.to: string & Brand<"OwnerId">
-@executor-js/sdk  OwnerMoves.owners: Effect<ReadonlyArray<string & Brand<"OwnerId">>, StorageError, never>
-@executor-js/sdk  OwnerMovesHost  const
-@executor-js/sdk  OwnerMovesHost  value: typeof OwnerMovesHost
 @executor-js/sdk  OwnerRemovable  const, type
 @executor-js/sdk  OwnerRemovable  type: (typeof OwnerRemovable)["Type"]
 @executor-js/sdk  OwnerRemovable  value: Struct<{1}>
@@ -5705,6 +5684,11 @@
 @executor-js/sdk  PublicListingIcons.resolveForApp{1}.commit: string
 @executor-js/sdk  PublicListingIcons.resolveForApp{1}.files: SourceFiles
 @executor-js/sdk  PublicListingIcons.resolveForApp{1}.owner: string & Brand<"OwnerId">
+@executor-js/sdk  PublicListingIcons.resolvePreview?: (input: {1}) => Effect<ReadonlyArray<ListingPreviewFile> | undefined, RegistryError, never> | undefined
+@executor-js/sdk  PublicListingIcons.resolvePreview?{1}.app: string & Brand<"app">
+@executor-js/sdk  PublicListingIcons.resolvePreview?{1}.commit: string
+@executor-js/sdk  PublicListingIcons.resolvePreview?{1}.files: SourceFiles
+@executor-js/sdk  PublicListingIcons.resolvePreview?{1}.owner: string & Brand<"OwnerId">
 @executor-js/sdk  PublicListingIconsHost  const
 @executor-js/sdk  PublicListingIconsHost  value: typeof PublicListingIconsHost
 @executor-js/sdk  Publication  const, type
@@ -5732,6 +5716,7 @@
 @executor-js/sdk  PublicationInputs.preview  declared in packages/sdk/src/contracts/registry.ts
 @executor-js/sdk  PublicationInputs.preview  value: Struct<{1}>
 @executor-js/sdk  PublicationInputs.preview  value{1}.app: brand<String, "app">
+@executor-js/sdk  PublicationInputs.preview  value{1}.commit: optional<String>
 @executor-js/sdk  PublicationInputs.preview  value{1}.files: optional<typeof SourceFiles>
 @executor-js/sdk  PublicationInputs.preview  value{1}.namespace: NonEmptyString
 @executor-js/sdk  PublicationInputs.preview  value{1}.owner: brand<NonEmptyString, "OwnerId">
@@ -5786,9 +5771,22 @@
 @executor-js/sdk  PublicationIssue.reason{1} | "missing-name"
 @executor-js/sdk  PublicationIssue.reason{1} | "name-taken"
 @executor-js/sdk  PublicationIssue.reason{1} | "unscoped-name"
+@executor-js/sdk  PublicationListing  const, type
+@executor-js/sdk  PublicationListing  type: (typeof PublicationListing)["Type"]
+@executor-js/sdk  PublicationListing  value: Struct<{1}>
+@executor-js/sdk  PublicationListing  value{1}.format: Literals<readonly ["v1", "v2"]>
+@executor-js/sdk  PublicationListing  value{1}.icon: optional<typeof PublicationIcon>
+@executor-js/sdk  PublicationListing  value{1}.page: Boolean
+@executor-js/sdk  PublicationListing  value{1}.preview: Boolean
+@executor-js/sdk  PublicationListing  value{1}.readme: Boolean
+@executor-js/sdk  PublicationListing  value{1}.screenshots: $Array<String>
+@executor-js/sdk  PublicationListing  value{1}.skills: optional<$Array<String>>
+@executor-js/sdk  PublicationListing  value{1}.title: optional<String>
+@executor-js/sdk  PublicationListing  value{1}.version: optional<String>
 @executor-js/sdk  PublicationReadiness  const, type
 @executor-js/sdk  PublicationReadiness  type: (typeof PublicationReadiness)["Type"]
 @executor-js/sdk  PublicationReadiness  value: Union<readonly [Struct<{1}>, Struct<{2}>]>
+@executor-js/sdk  PublicationReadiness  value{1}.listing: optional<typeof PublicationListing>
 @executor-js/sdk  PublicationReadiness  value{1}.manifest: typeof PackageManifest
 @executor-js/sdk  PublicationReadiness  value{1}.status: Literal<"ready">
 @executor-js/sdk  PublicationReadiness  value{2}.issue: typeof PublicationIssue
@@ -5812,6 +5810,7 @@
 @executor-js/sdk  PublicationsGroup  value{1}|"owned"{1}.owner: brand<NonEmptyString, "OwnerId">
 @executor-js/sdk  PublicationsGroup  value{1}|"preview": HttpApiEndpoint<"preview", "POST", "/v1/apps/:app/publication-preview", toCodecStringTree<Struct<{1}>>, never, toCodecJson<Struct<{2}>>, never, toCodecJson<typeof PublicationReadiness>, toCodecJson<decodeTo<declareConstructor<SourceError, {3}, readonly [ErrorFields@packages/utils/src/api-error.ts<"SourceError", {4}>], {5}>, ErrorFields@packages/utils/src/api-error.ts<"SourceError", {6}>, never, never> | typeof AppNotFound | typeof RegistryError | typeof SourcePathConflict | typeof SourcePathNotUnicode | typeof StorageError>, never, never>
 @executor-js/sdk  PublicationsGroup  value{1}|"preview"{1}.app: brand<String, "app">
+@executor-js/sdk  PublicationsGroup  value{1}|"preview"{2}.commit: optional<String>
 @executor-js/sdk  PublicationsGroup  value{1}|"preview"{2}.files: optional<typeof SourceFiles>
 @executor-js/sdk  PublicationsGroup  value{1}|"preview"{2}.namespace: NonEmptyString
 @executor-js/sdk  PublicationsGroup  value{1}|"preview"{2}.owner: brand<NonEmptyString, "OwnerId">
@@ -5841,6 +5840,9 @@
 @executor-js/sdk  PublicationsGroup  value{1}|"status"{1}.publishing: Boolean
 @executor-js/sdk  PublicationsGroup  value{1}|"unpublish": HttpApiEndpoint<"unpublish", "POST", "/v1/publications/removals", never, never, toCodecJson<typeof PublicationInputs.unpublish>, never, toCodecJson<Struct<{1}>>, toCodecJson<typeof RegistryError>, never, never>
 @executor-js/sdk  PublicationsGroup  value{1}|"unpublish"{1}.name: String
+@executor-js/sdk  PublisherHandle  const, type
+@executor-js/sdk  PublisherHandle  type: (typeof PublisherHandle)["Type"]
+@executor-js/sdk  PublisherHandle  value: String
 @executor-js/sdk  PublishingManifest  const, type
 @executor-js/sdk  PublishingManifest  type: (typeof PublishingManifest)["Type"]
 @executor-js/sdk  PublishingManifest  value: Struct<{1}>
@@ -5943,8 +5945,10 @@
 @executor-js/sdk  RegistryStorage.get: (name: string) => Effect<StoredPublication, RegistryError, never>
 @executor-js/sdk  RegistryStorage.icon?: (name: string, commit: string) => Effect<PublicationIcon, RegistryError, never> | undefined
 @executor-js/sdk  RegistryStorage.list: (name?: string | undefined) => Effect<ReadonlyArray<Publication>, RegistryError, never>
+@executor-js/sdk  RegistryStorage.nextVersion?: (name: string, owner: string & Brand<"OwnerId">, declared: string | undefined, commit: string | undefined) => Effect<string | undefined, RegistryError, never> | undefined
 @executor-js/sdk  RegistryStorage.owned: (owner: string & Brand<"OwnerId">) => Effect<ReadonlyArray<Publication>, RegistryError, never>
-@executor-js/sdk  RegistryStorage.publish: (input: StoredPublication) => Effect<Publication, RegistryError, never>
+@executor-js/sdk  RegistryStorage.publish: (input: StoredPublication, options?: undefined | {1}) => Effect<Publication, RegistryError, never>
+@executor-js/sdk  RegistryStorage.publish{1}.preview?: ReadonlyArray<ListingPreviewFile> | undefined
 @executor-js/sdk  RegistryStorage.snapshot?: (name: string, commit: string) => Effect<PublicationSnapshot, RegistryError, never> | undefined
 @executor-js/sdk  RegistryStorage.unpublish: (owner: string & Brand<"OwnerId">, name: string) => Effect<void, RegistryError, never>
 @executor-js/sdk  RelationBuilder  declared in packages/fumadb-effect/src/contracts/schema/relation.ts, not exported
@@ -6304,10 +6308,6 @@
 @executor-js/sdk  ResourceLifecycle.newFormatAccounts?: NewFormatAccounts | undefined
 @executor-js/sdk  ResourceLifecycle.oauthClientCreated?: (client: OAuthClient) => Effect<void, StorageError, never> | undefined
 @executor-js/sdk  ResourceLifecycle.oauthClientResolving?: (client: OAuthClient) => Effect<boolean, StorageError, never> | undefined
-@executor-js/sdk  ResourceLifecycle.oauthClientsMerging?: (input: {1}) => Effect<boolean, StorageError, never> | undefined
-@executor-js/sdk  ResourceLifecycle.oauthClientsMerging?{1}.apply: boolean
-@executor-js/sdk  ResourceLifecycle.oauthClientsMerging?{1}.merged: ReadonlyArray<OAuthClient>
-@executor-js/sdk  ResourceLifecycle.oauthClientsMerging?{1}.survivor: OAuthClient
 @executor-js/sdk  ResourceLifecycle.removalResolving: (app: {1}, accounts: ReadonlyArray<Pick<Account, "id" | "owner">>, appUses: ReadonlyArray<AppAccountUse>) => Effect<ReadonlySet<string & Brand<"acc">>, StorageError, never>
 @executor-js/sdk  ResourceLifecycle.removalResolving{1}.id: string & Brand<"app">
 @executor-js/sdk  ResourceLifecycle.removalResolving{1}.owner: string & Brand<"OwnerId">
@@ -6788,36 +6788,6 @@
 @executor-js/sdk  RuntimePublicFile.object: string
 @executor-js/sdk  RuntimePublicFile.read: (range?: BlobRange | undefined) => Effect<Stream<Uint8Array<ArrayBufferLike>, RuntimeBuildUnavailable, never>, RuntimeBuildUnavailable, never>
 @executor-js/sdk  RuntimePublicFile.size: number
-@executor-js/sdk  SavedClientByIssuerItem  interface
-@executor-js/sdk  SavedClientByIssuerItem.id: string
-@executor-js/sdk  SavedClientByIssuerItem.move: (apply: boolean) => Effect<SavedClientByIssuerOutcome, never, never>
-@executor-js/sdk  SavedClientByIssuerItem.owner: string & Brand<"OwnerId"> | undefined
-@executor-js/sdk  SavedClientByIssuerOutcome  type
-@executor-js/sdk  SavedClientByIssuerOutcome  type: {1}
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "absent"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "already_moved"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "ambiguous_issuer"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "ambiguous_owner"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "duplicate"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "machine_client"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "moved"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "no_account"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "unavailable"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "unreadable"
-@executor-js/sdk  SavedClientByIssuerOutcome  type{1} | "would_move"
-@executor-js/sdk  SavedClientItem  interface
-@executor-js/sdk  SavedClientItem.bucket?: string | undefined
-@executor-js/sdk  SavedClientItem.id: string
-@executor-js/sdk  SavedClientItem.move: (apply: boolean) => Effect<SavedClientOutcome, never, never>
-@executor-js/sdk  SavedClientItem.owner: string & Brand<"OwnerId"> | undefined
-@executor-js/sdk  SavedClientOutcome  type
-@executor-js/sdk  SavedClientOutcome  type: "absent" | "already_moved" | "ambiguous_owner" | "duplicate" | "machine_client" | "moved" | "no_account" | "unavailable" | "unreadable" | "would_move"
-@executor-js/sdk  SavedOAuthClients  interface
-@executor-js/sdk  SavedOAuthClients.issuerItems: Effect<ReadonlyArray<ClientIssuerItem>, CredentialsError | StorageError, never>
-@executor-js/sdk  SavedOAuthClients.items: Effect<ReadonlyArray<SavedClientItem>, CredentialsError | StorageError, never>
-@executor-js/sdk  SavedOAuthClients.itemsByIssuer: Effect<ReadonlyArray<SavedClientByIssuerItem>, CredentialsError | StorageError, never>
-@executor-js/sdk  SavedOAuthClientsHost  const
-@executor-js/sdk  SavedOAuthClientsHost  value: typeof SavedOAuthClientsHost
 @executor-js/sdk  ScheduleApprovalMode  const
 @executor-js/sdk  ScheduleApprovalMode  value: Literals<readonly ["automatic", "browser"]>
 @executor-js/sdk  ScheduleAuthority  interface
@@ -7899,16 +7869,6 @@
 @executor-js/sdk  UnlinkWebhookSource  value: Struct<{1}>
 @executor-js/sdk  UnlinkWebhookSource  value{1}.account: brand<String, "acc">
 @executor-js/sdk  UnlinkWebhookSource  value{1}.app: brand<String, "app">
-@executor-js/sdk  UnremovableWebhookOutcome  const, type
-@executor-js/sdk  UnremovableWebhookOutcome  type: (typeof UnremovableWebhookOutcome)["Type"]
-@executor-js/sdk  UnremovableWebhookOutcome  value: Literals<readonly ["disabled", "would_disable", "registering", "unchanged", "busy", "conflict", "absent"]>
-@executor-js/sdk  UnremovableWebhooks  interface
-@executor-js/sdk  UnremovableWebhooks.disable: (subscription: string & Brand<"whk">, apply: boolean) => Effect<"absent" | "busy" | "conflict" | "disabled" | "registering" | "unchanged" | "would_disable", StorageError, never>
-@executor-js/sdk  UnremovableWebhooks.list: Effect<ReadonlyArray<{1}>, StorageError, never>
-@executor-js/sdk  UnremovableWebhooks.list{1}.id: string & Brand<"whk">
-@executor-js/sdk  UnremovableWebhooks.list{1}.owner: string & Brand<"OwnerId">
-@executor-js/sdk  UnremovableWebhooksHost  const
-@executor-js/sdk  UnremovableWebhooksHost  value: typeof UnremovableWebhooksHost
 @executor-js/sdk  UpdateFields  declared in packages/fumadb-effect/src/contracts/schema/table.ts, not exported
 @executor-js/sdk  UpdateFields  type: UpdateFields<Columns>
 @executor-js/sdk  UpdateFields type parameters: <Columns extends Record<string, AnyColumn>>
@@ -8536,8 +8496,6 @@
 @executor-js/sdk  createExecutor  signature: (options: ExecutorOptions) => Promise<Executor>
 @executor-js/sdk  createRemoteExecutor  const
 @executor-js/sdk  createRemoteExecutor  signature: (options: RemoteExecutorOptions) => Promise<Executor>
-@executor-js/sdk  credentialsRejected  const
-@executor-js/sdk  credentialsRejected  signature: (health: AccountHealth, app: string & Brand<"app">) => boolean
 @executor-js/sdk  declarationFreshness  const
 @executor-js/sdk  declarationFreshness  value.freshMillis: 10000
 @executor-js/sdk  declarationFreshness  value.maxStaleMillis: number
@@ -8590,9 +8548,6 @@
 @executor-js/sdk  describedAccounts  value{1}.provider: Column<brand<String, "prv">, false>
 @executor-js/sdk  durableHeadStartMillis  const
 @executor-js/sdk  durableHeadStartMillis  value: 100
-@executor-js/sdk  durationUnits  declared in packages/apps/src/contracts/protocols/1.ts, not exported
-@executor-js/sdk  durationUnits  value: object
-@executor-js/sdk  durationUnits  value[string]: number
 @executor-js/sdk  encodeBase64  const
 @executor-js/sdk  encodeBase64  signature: (bytes: Uint8Array<ArrayBufferLike>) => string
 @executor-js/sdk  entry packages/sdk/src/index.ts
@@ -8744,6 +8699,8 @@
 @executor-js/sdk  isFirstPartyAttempt  signature: (attempt: OAuthAttempt | OAuthFirstPartyAttempt) => attempt is OAuthFirstPartyAttempt
 @executor-js/sdk  isFirstPartyGrant  const
 @executor-js/sdk  isFirstPartyGrant  signature: (grant: OAuthGrant) => grant is OAuthFirstPartyGrant
+@executor-js/sdk  isListingSkillName  const
+@executor-js/sdk  isListingSkillName  signature: (name: string) => boolean
 @executor-js/sdk  isNamedOrganization  const
 @executor-js/sdk  isNamedOrganization  signature: (named: NamedOrganizations, organization: string) => boolean
 @executor-js/sdk  isNamedOwner  const
@@ -8766,6 +8723,25 @@
 @executor-js/sdk  isolateStarts  value: ReadonlySet<"app" | "facet" | "facet-worker" | "runner" | "supervisor" | "supervisor-isolate">
 @executor-js/sdk  listingIconBuilds  const
 @executor-js/sdk  listingIconBuilds  value: 10
+@executor-js/sdk  listingReadmeMaxBytes  const
+@executor-js/sdk  listingReadmeMaxBytes  value: number
+@executor-js/sdk  listingScreenshotLimits  const
+@executor-js/sdk  listingScreenshotLimits  value.bytes: number
+@executor-js/sdk  listingScreenshotLimits  value.count: 5
+@executor-js/sdk  listingScreenshotLimits  value: object
+@executor-js/sdk  listingSkillLimits  const
+@executor-js/sdk  listingSkillLimits  value.bytes: number
+@executor-js/sdk  listingSkillLimits  value.count: 16
+@executor-js/sdk  listingSkillLimits  value.descriptionChars: 240
+@executor-js/sdk  listingSkillLimits  value.filePathChars: 120
+@executor-js/sdk  listingSkillLimits  value.files: 12
+@executor-js/sdk  listingSkillLimits  value.metadataBytes: 3072
+@executor-js/sdk  listingSkillLimits  value: object
+@executor-js/sdk  listingSkills  const
+@executor-js/sdk  listingSkills  signature: (files: ReadonlyArray<{1}>) => ReadonlyArray<ListingSkillSummary>
+@executor-js/sdk  listingSkills{1}.bytes?: number | undefined
+@executor-js/sdk  listingSkills{1}.content?: string | undefined
+@executor-js/sdk  listingSkills{1}.path: string
 @executor-js/sdk  makeExecutorStorage  const
 @executor-js/sdk  makeExecutorStorage  signature: (options: {1}) => Effect<ExecutorDatabase, never, SqlClient>
 @executor-js/sdk  makeExecutorStorage{1}.provider: "cockroachdb" | "mssql" | "mysql" | "postgresql" | "sqlite"
@@ -8779,8 +8755,6 @@
 @executor-js/sdk  mayHaveWritten  signature: <A extends {1}, I>(schema: Codec<A, I, never, never>, failure: A) => A
 @executor-js/sdk  mayHaveWrittenFailure  const
 @executor-js/sdk  mayHaveWrittenFailure  signature: (error: unknown) => ErrorPresentation | undefined
-@executor-js/sdk  mayHaveWrittenPresentation  const
-@executor-js/sdk  mayHaveWrittenPresentation  signature: (presented: ErrorPresentation) => ErrorPresentation
 @executor-js/sdk  mayHaveWritten{1}.mayHaveWritten?: true | undefined
 @executor-js/sdk  mcpFailurePresentation  const
 @executor-js/sdk  mcpFailurePresentation  signature: (__0: McpFailure) => {1}
@@ -8917,6 +8891,8 @@
 @executor-js/sdk  parseNamedOrganizations  signature: (raw: string) => Effect<NamedOrganizations, NamedOrganizationsRejected, never>
 @executor-js/sdk  parseRegistryListingSegments  const
 @executor-js/sdk  parseRegistryListingSegments  signature: (rawScope: string, rawLabel: string) => Option<string>
+@executor-js/sdk  parseRegistryPublisherSegment  const
+@executor-js/sdk  parseRegistryPublisherSegment  signature: (raw: string) => Option<string>
 @executor-js/sdk  processDeclarationLimits  const
 @executor-js/sdk  processDeclarationLimits  value: DeclarationLimits
 @executor-js/sdk  profileAppCopies  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
@@ -8955,6 +8931,8 @@
 @executor-js/sdk  publicationIcon{1}.sizes?: ReadonlyArray<string> | undefined
 @executor-js/sdk  publicationIcon{1}.src: string
 @executor-js/sdk  publicationIcon{1}.theme?: "dark" | "light" | undefined
+@executor-js/sdk  publicationListing  const
+@executor-js/sdk  publicationListing  signature: (files: ReadonlyArray<SourceFile>, icon: PublicationIcon | undefined) => PublicationListing
 @executor-js/sdk  publishingDomain  const
 @executor-js/sdk  publishingDomain  value: "executor.community"
 @executor-js/sdk  refusedHostApi  const
@@ -8965,6 +8943,8 @@
 @executor-js/sdk  registryListingLookupNames  signature: (name: string) => ReadonlyArray<string>
 @executor-js/sdk  registryPublicationPath  const
 @executor-js/sdk  registryPublicationPath  signature: (name: string) => string
+@executor-js/sdk  registryPublisherPath  const
+@executor-js/sdk  registryPublisherPath  signature: (handle: string) => string
 @executor-js/sdk  removalLimits  const
 @executor-js/sdk  removalLimits  value.bytes: number
 @executor-js/sdk  removalLimits  value.paths: 100
@@ -8973,8 +8953,6 @@
 @executor-js/sdk  removeAllKeys  value: 1000
 @executor-js/sdk  removedPaths  const
 @executor-js/sdk  removedPaths  signature: (previous: Iterable<string, any, any>, files: ReadonlyArray<SourceFile>) => SourceRemovals
-@executor-js/sdk  requestWireRevision  const
-@executor-js/sdk  requestWireRevision  signature: (headers: Readonly<Record<string, string | undefined>>) => number
 @executor-js/sdk  retriedWebhookSources  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
 @executor-js/sdk  retriedWebhookSources  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
 @executor-js/sdk  retriedWebhookSources  value{1}.account: Column<brand<String, "acc">, false>
@@ -9195,7 +9173,7 @@
 @executor-js/sdk  splitSource{1}.code: Array<SourceTextFile>
 @executor-js/sdk  splitSource{1}.public: Array<SourceFile>
 @executor-js/sdk  storageSchemas  declared in packages/sdk/src/implementation/storage-migrations.ts, not exported
-@executor-js/sdk  storageSchemas  value: readonly [Schema<"4.0.0", CreateSchemaTables<typeof version4Tables, {1}>>, Schema<"4.0.1", CreateSchemaTables<typeof version4Tables, {2}>>, Schema<"4.0.2", CreateSchemaTables<typeof version402Tables, {3}>>, Schema<"4.0.3", CreateSchemaTables<typeof version403Tables, {4}>>, Schema<"4.0.4", CreateSchemaTables<typeof version404Tables, {5}>>, Schema<"4.0.5", CreateSchemaTables<typeof version405Tables, {6}>>, Schema<"4.0.6", CreateSchemaTables<typeof version406Tables, {7}>>, Schema<"4.0.7", CreateSchemaTables<typeof version407Tables, {8}>>, typeof version408Schema, typeof version409Schema, typeof version4010Schema, Schema<"4.0.11", CreateSchemaTables<CreateSchemaTables<typeof version4010Tables, {9}>, RelationsMap<CreateSchemaTables<typeof version4010Tables, {10}>>>>, typeof version4012Schema, Schema<"4.0.13", CreateSchemaTables<typeof version4013Tables, {11}>>, Schema<"4.0.14", CreateSchemaTables<typeof version4014Tables, {12}>>, typeof version4015Schema, Schema<"4.0.16", CreateSchemaTables<CreateSchemaTables<typeof version4015Tables, {13}>, RelationsMap<CreateSchemaTables<typeof version4015Tables, {14}>>>>, Schema<"4.0.17", CreateSchemaTables<typeof version4017Tables, {15}>>]
+@executor-js/sdk  storageSchemas  value: readonly [Schema<"4.0.0", CreateSchemaTables<typeof version4Tables, {1}>>, Schema<"4.0.1", CreateSchemaTables<typeof version4Tables, {2}>>, Schema<"4.0.2", CreateSchemaTables<typeof version402Tables, {3}>>, Schema<"4.0.3", CreateSchemaTables<typeof version403Tables, {4}>>, Schema<"4.0.4", CreateSchemaTables<typeof version404Tables, {5}>>, Schema<"4.0.5", CreateSchemaTables<typeof version405Tables, {6}>>, Schema<"4.0.6", CreateSchemaTables<typeof version406Tables, {7}>>, Schema<"4.0.7", CreateSchemaTables<typeof version407Tables, {8}>>, typeof version408Schema, typeof version409Schema, typeof version4010Schema, Schema<"4.0.11", CreateSchemaTables<CreateSchemaTables<typeof version4010Tables, {9}>, RelationsMap<CreateSchemaTables<typeof version4010Tables, {10}>>>>, typeof version4012Schema, Schema<"4.0.13", CreateSchemaTables<typeof version4013Tables, {11}>>, Schema<"4.0.14", CreateSchemaTables<typeof version4014Tables, {12}>>, typeof version4015Schema, Schema<"4.0.16", CreateSchemaTables<CreateSchemaTables<typeof version4015Tables, {13}>, RelationsMap<CreateSchemaTables<typeof version4015Tables, {14}>>>>, Schema<"4.0.17", CreateSchemaTables<typeof version4017Tables, {15}>>, Schema<"4.0.18", CreateSchemaTables<typeof version4018Tables, {16}>>, Schema<"4.0.19", CreateSchemaTables<typeof version4019Tables, {17}>>, Schema<"4.0.20", CreateSchemaTables<typeof version4019Tables, {18}>>]
 @executor-js/sdk  storageSchemas  value{10}.accounts: (__0: RelationBuilder<typeof version4010Tables, "accounts">) => {1}
 @executor-js/sdk  storageSchemas  value{10}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4010Tables, "providers">
 @executor-js/sdk  storageSchemas  value{10}.apps: (__0: RelationBuilder<typeof version4010Tables, "apps">) => {1}
@@ -9220,6 +9198,18 @@
 @executor-js/sdk  storageSchemas  value{15}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4017Tables, "providers">
 @executor-js/sdk  storageSchemas  value{15}.apps: (__0: RelationBuilder<typeof version4017Tables, "apps">) => {1}
 @executor-js/sdk  storageSchemas  value{15}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4017Tables, "deployments">
+@executor-js/sdk  storageSchemas  value{16}.accounts: (__0: RelationBuilder<typeof version4018Tables, "accounts">) => {1}
+@executor-js/sdk  storageSchemas  value{16}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4018Tables, "providers">
+@executor-js/sdk  storageSchemas  value{16}.apps: (__0: RelationBuilder<typeof version4018Tables, "apps">) => {1}
+@executor-js/sdk  storageSchemas  value{16}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4018Tables, "deployments">
+@executor-js/sdk  storageSchemas  value{17}.accounts: (__0: RelationBuilder<typeof version4019Tables, "accounts">) => {1}
+@executor-js/sdk  storageSchemas  value{17}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4019Tables, "providers">
+@executor-js/sdk  storageSchemas  value{17}.apps: (__0: RelationBuilder<typeof version4019Tables, "apps">) => {1}
+@executor-js/sdk  storageSchemas  value{17}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4019Tables, "deployments">
+@executor-js/sdk  storageSchemas  value{18}.accounts: (__0: RelationBuilder<typeof version4019Tables, "accounts">) => {1}
+@executor-js/sdk  storageSchemas  value{18}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4019Tables, "providers">
+@executor-js/sdk  storageSchemas  value{18}.apps: (__0: RelationBuilder<typeof version4019Tables, "apps">) => {1}
+@executor-js/sdk  storageSchemas  value{18}.apps{1}.deployment: ExplicitRelationInit<"one", typeof version4019Tables, "deployments">
 @executor-js/sdk  storageSchemas  value{1}.accounts: (__0: RelationBuilder<typeof version4Tables, "accounts">) => {1}
 @executor-js/sdk  storageSchemas  value{1}.accounts{1}.providerDefinition: ExplicitRelationInit<"one", typeof version4Tables, "providers">
 @executor-js/sdk  storageSchemas  value{1}.apps: (__0: RelationBuilder<typeof version4Tables, "apps">) => {1}
@@ -9297,6 +9287,8 @@
 @executor-js/sdk  storedOAuthClientsByIssuer  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
 @executor-js/sdk  storedOAuthClientsByIssuer  value{1}.provider: Column<NullOr<brand<String, "prv">>, true>
 @executor-js/sdk  storedOAuthClientsByIssuer  value{1}.source: Column<Literals<readonly ["registered", "metadata", "manual"]>, false>
+@executor-js/sdk  stripSkillFrontmatter  const
+@executor-js/sdk  stripSkillFrontmatter  signature: (content: string) => string
 @executor-js/sdk  subscription  declared in packages/sdk/src/contracts/webhooks.ts, not exported
 @executor-js/sdk  subscription  value.app: brand<String, "app">
 @executor-js/sdk  subscription  value.subscription: brand<String, "whk">
@@ -9555,6 +9547,156 @@
 @executor-js/sdk  version4017Tables  value.workflowAccounts: typeof version4Tables.workflowAccounts
 @executor-js/sdk  version4017Tables  value.workflowRuns: typeof scopedWorkflowRuns
 @executor-js/sdk  version4017Tables  value: object
+@executor-js/sdk  version4018Tables  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4018Tables  value.accountChecks: typeof explainedAccountChecks
+@executor-js/sdk  version4018Tables  value.accountConnections: typeof targetedConnections
+@executor-js/sdk  version4018Tables  value.accounts: typeof grantedAccounts
+@executor-js/sdk  version4018Tables  value.apps: typeof version4Tables.apps
+@executor-js/sdk  version4018Tables  value.deployments: typeof version4Tables.deployments
+@executor-js/sdk  version4018Tables  value.eventDeliveries: typeof eventDeliveries
+@executor-js/sdk  version4018Tables  value.eventSubscriptions: typeof selectingEventSubscriptions
+@executor-js/sdk  version4018Tables  value.events: typeof events
+@executor-js/sdk  version4018Tables  value.oauthAttempts: typeof version4Tables.oauthAttempts
+@executor-js/sdk  version4018Tables  value.oauthClients: typeof version4Tables.oauthClients
+@executor-js/sdk  version4018Tables  value.oauthGrants: typeof version4Tables.oauthGrants
+@executor-js/sdk  version4018Tables  value.profileAppCopies: typeof profileAppCopies
+@executor-js/sdk  version4018Tables  value.profiles: typeof version4Tables.profiles
+@executor-js/sdk  version4018Tables  value.providers: typeof version4Tables.providers
+@executor-js/sdk  version4018Tables  value.scheduledRuns: typeof version4Tables.scheduledRuns
+@executor-js/sdk  version4018Tables  value.schedules: typeof appScopeSchedules
+@executor-js/sdk  version4018Tables  value.storedOAuthClientCredentials: typeof storedOAuthClientCredentialsByIssuer
+@executor-js/sdk  version4018Tables  value.storedOAuthClients: typeof storedOAuthClientsByIssuer
+@executor-js/sdk  version4018Tables  value.toolApprovals: typeof version4Tables.toolApprovals
+@executor-js/sdk  version4018Tables  value.toolSearch: typeof toolSearch
+@executor-js/sdk  version4018Tables  value.toolSearchDefinitions: typeof toolSearchDefinitions
+@executor-js/sdk  version4018Tables  value.toolSearchListings: typeof targetedToolSearchListings
+@executor-js/sdk  version4018Tables  value.webhookAccounts: typeof version4Tables.webhookAccounts
+@executor-js/sdk  version4018Tables  value.webhookSources: typeof retriedWebhookSources
+@executor-js/sdk  version4018Tables  value.webhooks: typeof actorWebhooks
+@executor-js/sdk  version4018Tables  value.workflowAccounts: typeof version4Tables.workflowAccounts
+@executor-js/sdk  version4018Tables  value.workflowRuns: typeof scopedWorkflowRuns
+@executor-js/sdk  version4018Tables  value: object
+@executor-js/sdk  version4019Tables  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4019Tables  value.accountChecks: typeof explainedAccountChecks
+@executor-js/sdk  version4019Tables  value.accountConnections: typeof targetedConnections
+@executor-js/sdk  version4019Tables  value.accounts: typeof grantedAccounts
+@executor-js/sdk  version4019Tables  value.apps: typeof version4Tables.apps
+@executor-js/sdk  version4019Tables  value.deployments: typeof version4Tables.deployments
+@executor-js/sdk  version4019Tables  value.eventDeliveries: typeof eventDeliveries
+@executor-js/sdk  version4019Tables  value.eventSubscriptions: typeof selectingEventSubscriptions
+@executor-js/sdk  version4019Tables  value.events: typeof events
+@executor-js/sdk  version4019Tables  value.oauthAttempts: typeof version4Tables.oauthAttempts
+@executor-js/sdk  version4019Tables  value.oauthGrants: typeof version4Tables.oauthGrants
+@executor-js/sdk  version4019Tables  value.providers: typeof version4Tables.providers
+@executor-js/sdk  version4019Tables  value.scheduledRuns: typeof version4019Tables.scheduledRuns
+@executor-js/sdk  version4019Tables  value.schedules: typeof version4019Tables.schedules
+@executor-js/sdk  version4019Tables  value.storedOAuthClientCredentials: typeof version4019Tables.storedOAuthClientCredentials
+@executor-js/sdk  version4019Tables  value.storedOAuthClients: typeof version4019Tables.storedOAuthClients
+@executor-js/sdk  version4019Tables  value.toolApprovals: typeof version4Tables.toolApprovals
+@executor-js/sdk  version4019Tables  value.toolSearch: typeof toolSearch
+@executor-js/sdk  version4019Tables  value.toolSearchDefinitions: typeof toolSearchDefinitions
+@executor-js/sdk  version4019Tables  value.toolSearchListings: typeof version4019Tables.toolSearchListings
+@executor-js/sdk  version4019Tables  value.webhookAccounts: typeof version4Tables.webhookAccounts
+@executor-js/sdk  version4019Tables  value.webhookSources: typeof retriedWebhookSources
+@executor-js/sdk  version4019Tables  value.webhooks: typeof version4019Tables.webhooks
+@executor-js/sdk  version4019Tables  value.workflowAccounts: typeof version4Tables.workflowAccounts
+@executor-js/sdk  version4019Tables  value.workflowRuns: typeof version4019Tables.workflowRuns
+@executor-js/sdk  version4019Tables  value: object
+@executor-js/sdk  version4019Tables.scheduledRuns  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4019Tables.scheduledRuns  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.answer: Column<NullOr<String>, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.app: Column<brand<String, "app">, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.expiresAt: Column<NullOr<Date>, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.failure: Column<NullOr<String>, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.finishedAt: Column<NullOr<Date>, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.id: IdColumn<String, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.name: Column<String, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.requestId: Column<NullOr<brand<String, "apr">>, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.revision: Column<String, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.runner: Column<String, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.scheduleId: Column<String, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.scheduledAt: Column<Date, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.startedAt: Column<Date, false>
+@executor-js/sdk  version4019Tables.scheduledRuns  value{1}.status: Column<String, false>
+@executor-js/sdk  version4019Tables.schedules  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4019Tables.schedules  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
+@executor-js/sdk  version4019Tables.schedules  value{1}.activeRun: Column<NullOr<String>, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.actor: Column<NullOr<String>, true>
+@executor-js/sdk  version4019Tables.schedules  value{1}.app: Column<brand<String, "app">, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.approvalMode: Column<String, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.enabled: Column<Boolean, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.id: IdColumn<String, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.name: Column<String, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.nextAt: Column<NullOr<Date>, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.revision: Column<String, false>
+@executor-js/sdk  version4019Tables.schedules  value{1}.timing: Column<Codec<Json, Json, never, never>, false>
+@executor-js/sdk  version4019Tables.storedOAuthClientCredentials  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4019Tables.storedOAuthClientCredentials  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
+@executor-js/sdk  version4019Tables.storedOAuthClientCredentials  value{1}.client: Column<brand<NonEmptyString, "OAuthClientId">, false>
+@executor-js/sdk  version4019Tables.storedOAuthClientCredentials  value{1}.createdAt: Column<Date, false>
+@executor-js/sdk  version4019Tables.storedOAuthClientCredentials  value{1}.id: IdColumn<String, false>
+@executor-js/sdk  version4019Tables.storedOAuthClientCredentials  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
+@executor-js/sdk  version4019Tables.storedOAuthClientCredentials  value{1}.withdrawal: Column<NullOr<Literals<readonly ["removed", "expired", "rejected"]>>, true>
+@executor-js/sdk  version4019Tables.storedOAuthClients  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4019Tables.storedOAuthClients  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.automaticKey: Column<NullOr<String>, true>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.clientId: Column<String, false>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.confirmed: Column<Boolean, true>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.createdAt: Column<Date, false>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.encrypted: Column<Uint8Array, false>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.hasSecret: Column<Boolean, false>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.id: IdColumn<brand<NonEmptyString, "OAuthClientId">, false>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.issuer: Column<NullOr<String>, true>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
+@executor-js/sdk  version4019Tables.storedOAuthClients  value{1}.source: Column<Literals<readonly ["registered", "metadata", "manual"]>, false>
+@executor-js/sdk  version4019Tables.toolSearchListings  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4019Tables.toolSearchListings  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.app: Column<brand<String, "app">, false>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.at: Column<BigInt, false>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.deployment: Column<brand<String, "dpl">, false>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.digest: Column<String, false>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.listing: IdColumn<String, false>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.routers: Column<Codec<Json, Json, never, never>, false>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.superseded: Column<NullOr<BigInt>, true>
+@executor-js/sdk  version4019Tables.toolSearchListings  value{1}.target: Column<NullOr<String>, true>
+@executor-js/sdk  version4019Tables.webhooks  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4019Tables.webhooks  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.accounts: Column<Codec<Json, Json, never, never>, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.actor: Column<NullOr<String>, true>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.app: Column<brand<String, "app">, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.callbackUrl: Column<String, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.createdAt: Column<Date, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.deployment: Column<brand<String, "dpl">, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.encrypted: Column<Uint8Array, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.failure: Column<NullOr<String>, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.id: IdColumn<brand<String, "whk">, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.key: Column<String, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.leaseUntil: Column<Date, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.name: Column<String, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.registeredAccounts: Column<NullOr<Codec<Json, Json, never, never>>, true>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.registeredActor: Column<NullOr<String>, true>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.revision: Column<String, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.sourceAccount: Column<brand<String, "acc">, false>
+@executor-js/sdk  version4019Tables.webhooks  value{1}.status: Column<String, false>
+@executor-js/sdk  version4019Tables.workflowRuns  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
+@executor-js/sdk  version4019Tables.workflowRuns  value: Table@packages/fumadb-effect/src/contracts/schema/table.ts<{1}, {}>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.accounts: Column<Codec<Json, Json, never, never>, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.actor: Column<NullOr<String>, true>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.app: Column<brand<String, "app">, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.createdAt: Column<Date, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.deployment: Column<brand<String, "dpl">, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.encrypted: Column<Uint8Array, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.failure: Column<NullOr<String>, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.id: IdColumn<brand<NonEmptyString, "wfr">, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.key: Column<String, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.name: Column<String, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.owner: Column<brand<NonEmptyString, "OwnerId">, false>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.scope: Column<Literals<readonly ["app", "user"]>, true>
+@executor-js/sdk  version4019Tables.workflowRuns  value{1}.status: Column<String, false>
 @executor-js/sdk  version402Tables  declared in packages/sdk/src/implementation/storage-schema.ts, not exported
 @executor-js/sdk  version402Tables  value.accountConnections: typeof version4Tables.accountConnections
 @executor-js/sdk  version402Tables  value.accounts: typeof accounts
@@ -9962,10 +10104,6 @@
 @executor-js/sdk  webhookSources  value{1}.reconciledDeployment: Column<NullOr<brand<String, "dpl">>, false>
 @executor-js/sdk  webhookSources  value{1}.revision: Column<Int, false>
 @executor-js/sdk  webhookSources  value{1}.status: Column<String, false>
-@executor-js/sdk  wireRevision  const
-@executor-js/sdk  wireRevision  value: 1
-@executor-js/sdk  wireRevisionHeader  const
-@executor-js/sdk  wireRevisionHeader  value: "executor-wire-revision"
 @executor-js/sdk  withLegacyKeys  declared in packages/utils/src/legacy-keys.ts, not exported
 @executor-js/sdk  withLegacyKeys  extends: decodeTo<S, Codec<LegacyEncoded<S, M>, LegacyEncoded<S, M>, never, never>, never, never>
 @executor-js/sdk  withLegacyKeys  signature: <S extends Struct<Fields>, M extends Mapping<S>>(mapping: M) => (self: S) => withLegacyKeys<S, M>

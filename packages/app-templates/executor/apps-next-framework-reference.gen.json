@@ -1,6 +1,6 @@
 {
  "version": "2.0.0-next.4",
- "digest": "7d6de093d4682594ed9ec953d87f2a77a8bb93155f4ada4f9e24e74a63e806fd",
+ "digest": "a357018c37b5738214c7cac15dfade893a8994f23cd3b9b2b6f7b927b07e67ff",
  "entries": [
   {
    "symbol": "apps.Access.AccessDeclaration",
@@ -3115,9 +3115,9 @@
   {
    "symbol": "apps/entry.EntryOptions",
    "kind": "type",
-   "summary": "The source of a new-format app's bundle entry: the one module the build\nstep bundles. The platform's build and `testing/build.ts` both call this, so\nthe entry cannot drift from the runtime. No runtime imports: callable from\nNode and from inside workerd.\n\nThe app's module is read for its `app` export alone (`appFrom`). The entry\nexports what the contract names: `App` (the Durable Object class) and a\ndefault `WorkerEntrypoint` (`describe()`).",
+   "summary": "The source of a new-format app's bundle entry: the one module the build\nstep bundles. The platform's build and `testing/build.ts` both call this, so\nthe entry cannot drift from the runtime. No runtime imports: callable from\nNode and from inside workerd.\n\nThe app's module is read for its `app` export alone (`appFrom`). The entry\nexports what the contract names: a default, stateless `WorkerEntrypoint`\n(`AppEntrypoint`).",
    "signatures": [],
-   "definition": "export interface EntryOptions {\n  /** File names in the app's `migrations/` folder (`0001_name.sql` or `.ts`); others are ignored. */\n  readonly migrations: ReadonlyArray<string>;\n  /** The version of `apps` the app is built with. */\n  readonly appsVersion: string;\n  /** The version of `effect` bundled with the app. */\n  readonly effectVersion: string;\n  /** The app's server module, relative to the app's root. Default `./index.ts`. */\n  readonly appModule?: string | undefined;\n  /** Where `apps/runtime` resolves from. Default `apps/runtime`. */\n  readonly runtimeModule?: string | undefined;\n  /** Runtime options passed to `makeApp`, as JSON. */\n  readonly runtimeOptions?: Readonly<Record<string, unknown>> | undefined;\n}",
+   "definition": "export interface EntryOptions {\n  /** File names in the app's `migrations/` folder (`0001_name.sql` or `.ts`); others are ignored. */\n  readonly migrations: ReadonlyArray<string>;\n  /** The version of `apps` the app is built with. */\n  readonly appsVersion: string;\n  /** The version of `effect` bundled with the app. */\n  readonly effectVersion: string;\n  /** The app's server module, relative to the app's root. Default `./index.ts`. */\n  readonly appModule?: string | undefined;\n  /** Where `apps/runtime` resolves from. Default `apps/runtime`. */\n  readonly runtimeModule?: string | undefined;\n  /** Runtime options passed to `makeEntrypoint`, as JSON. */\n  readonly runtimeOptions?: Readonly<Record<string, unknown>> | undefined;\n}",
    "tags": [],
    "docs": "deploy.md",
    "source": "packages/apps-next/src/entry.ts",
@@ -3780,6 +3780,470 @@
    ]
   },
   {
+   "symbol": "apps/preview.boot",
+   "kind": "function",
+   "summary": "Run the app and its page in this tab, with no Executor and no network: the page's requests go\nto the app in-process, through the Effect services `apps/page` reads (`FetchHttpClient.Fetch`,\n`PageOrigin`, `Changes.EventSourceImpl`), so nothing global is patched. Call it before the\npage's own module runs.",
+   "signatures": [
+    "(options: BootOptions): BootedPreview"
+   ],
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/page.ts",
+   "related": [
+    "apps/preview.BootedPreview",
+    "apps/preview.BootOptions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.BootedPreview",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface BootedPreview {\n  /** Back to the seeded state. Resolves with how long it took, in milliseconds. */\n  readonly reset: () => Promise<number>;\n  readonly ready: () => Promise<PreviewApp>;\n}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/page.ts",
+   "related": [
+    "apps/preview.PreviewApp"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.BootOptions",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface BootOptions {\n  /** The app's `index.ts` module, or its `app` Layer. */\n  readonly app: unknown;\n  readonly config: PreviewConfig<unknown, unknown>;\n  readonly migrations: Readonly<Record<string, Migration>>;\n  /**\n   * Loads SQLite WASM. Default: the loader the shared `/_preview/sqlite3.js` script left on\n   * `globalThis`; a bundle of its own passes `() => import(\"@sqlite.org/sqlite-wasm\").then((m) => m.default())`.\n   */\n  readonly sqlite?: (() => Promise<Sqlite3Static>) | undefined;\n  /** Show the \"Reset demo\" button. Default `true`. */\n  readonly toolbar?: boolean | undefined;\n}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/page.ts",
+   "related": [
+    "apps/preview.Migration",
+    "apps/preview.PreviewConfig",
+    "apps/preview.SqliteWasm.Sqlite3Static"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.define",
+   "kind": "function",
+   "summary": "Declare an app's preview: `export default Preview.define({ ... })` in `preview.ts`.",
+   "signatures": [
+    "<E = never, R = PreviewServices>(config: PreviewConfig<E, R>): PreviewConfig<E, R>"
+   ],
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/config.ts",
+   "related": [
+    "apps/preview.PreviewConfig",
+    "apps/preview.PreviewServices"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.make",
+   "kind": "function",
+   "summary": "Build the app in this process, over a fresh in-memory database: migrations, then `seed`, then\nthe app's Layer. It closes with the surrounding scope.",
+   "signatures": [
+    "(app: unknown, options: RuntimeOptions): Effect.Effect<PreviewApp, unknown, Scope.Scope>"
+   ],
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/runtime.ts",
+   "related": [
+    "apps/preview.PreviewApp",
+    "apps/preview.RuntimeOptions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.Migration",
+   "kind": "type",
+   "summary": "One migration: its SQL text, or a migration Effect.",
+   "signatures": [],
+   "definition": "export type Migration = string | Effect.Effect<void, unknown, SqlClient.SqlClient>;",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/runtime.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.offline",
+   "kind": "value",
+   "summary": "The default `http`: every request fails with an `HttpClientError`, and nothing leaves the page.",
+   "signatures": [],
+   "definition": "const offline: HttpClient.HttpClient",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/config.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.PREVIEW_BOOT",
+   "kind": "value",
+   "summary": "The module a preview build starts from, beside the app's `index.ts`.",
+   "signatures": [],
+   "definition": "const PREVIEW_BOOT: \"__executor_preview_boot.ts\"",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/entry.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.PREVIEW_CSP",
+   "kind": "value",
+   "summary": "The preview's CSP: blocks outbound fetches, forms, workers, subframes, and remote resources.\n`wasm-unsafe-eval` lets SQLite compile.",
+   "signatures": [],
+   "definition": "const PREVIEW_CSP: string",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/entry.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.PREVIEW_CSP_HEADER",
+   "kind": "value",
+   "summary": "The same policy as a response header, which also puts the page in an opaque origin, as an\n`<iframe sandbox=\"allow-scripts allow-forms\">` would, when it is opened on its own.",
+   "signatures": [],
+   "definition": "const PREVIEW_CSP_HEADER: string",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/entry.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.PREVIEW_FILES",
+   "kind": "value",
+   "summary": "The files of a built preview.",
+   "signatures": [],
+   "definition": "const PREVIEW_FILES: { readonly html: \"index.html\"; readonly script: \"preview.js\"; readonly stylesheet: \"preview.css\"; readonly icon: \"_executor/icon.svg\"; }",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/entry.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.PREVIEW_ORIGIN",
+   "kind": "value",
+   "summary": "",
+   "signatures": [],
+   "definition": "const PREVIEW_ORIGIN: \"http://app.preview\"",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/runtime.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.PREVIEW_SQLITE_PATH",
+   "kind": "value",
+   "summary": "The shared SQLite WASM script every preview page loads before its own.",
+   "signatures": [],
+   "definition": "const PREVIEW_SQLITE_PATH: \"/_preview/sqlite3.js\"",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/entry.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.PreviewApp",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface PreviewApp {\n  /** One request to the app, as the preview's signed-in person. */\n  readonly fetch: (request: Request) => Promise<Response>;\n  readonly sql: SqlClient.SqlClient;\n  readonly session: CallerIdentity;\n}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/runtime.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.previewBootSource",
+   "kind": "function",
+   "summary": "The boot module: it starts the app in the tab before the page's own module runs.",
+   "signatures": [
+    "(options: PreviewEntryOptions): string"
+   ],
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/entry.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.PreviewConfig",
+   "kind": "type",
+   "summary": "An app's `preview.ts`: the demo it runs as on its listing, in the visitor's own browser, with no\nExecutor and no network.",
+   "signatures": [],
+   "definition": "export interface PreviewConfig<E = unknown, R = PreviewServices> {\n  /** Who the page is signed in as. */\n  readonly session: {\n    readonly id: string;\n    readonly name: string;\n    readonly email: string;\n    readonly role?: \"admin\" | \"member\" | undefined;\n  };\n  /** Settings and secrets, as `Config` reads them. */\n  readonly settings?: Readonly<Record<string, string>> | undefined;\n  /**\n   * Linked accounts, as `apps/testing` takes them: `\"<account>\"` for an `app` account,\n   * `\"<account>:<userId>\"` for a member's. Each value is the token, or the credential.\n   */\n  readonly tokens?: Readonly<Record<string, string | TestCredential>> | undefined;\n  /**\n   * The HTTP client the app and every linked account's `http` use. Pass a function to create a\n   * fresh client on every boot and reset. Default: {@link offline}, which refuses every request.\n   * Build one with {@link respond}.\n   */\n  readonly http?: HttpClient.HttpClient | (() => HttpClient.HttpClient) | undefined;\n  /** Where the clock starts, in epoch milliseconds or as a `Date`. It then runs in real time. */\n  readonly now?: number | Date | undefined;\n  /** More services for the app and the seed, built on the preview's own. */\n  readonly layer?: Layer.Layer<never, unknown, unknown> | undefined;\n  /** Demo data, written after migrations and app registration, before requests are served. */\n  readonly seed?: Effect.Effect<void, E, R> | undefined;\n}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/config.ts",
+   "related": [
+    "apps.Accounts.Linked",
+    "apps/preview.PreviewServices",
+    "apps/preview.TestCredential"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.PreviewMessage",
+   "kind": "type",
+   "summary": "Messages between the preview and the page that embeds it.",
+   "signatures": [],
+   "definition": "export type PreviewMessage =\n  | { readonly type: \"apps-preview:reset\" }\n  | { readonly type: \"apps-preview:ready\"; readonly bootMs: number }\n  | { readonly type: \"apps-preview:reset-done\"; readonly ms: number }\n  | { readonly type: \"apps-preview:error\"; readonly message: string };",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/page.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.PreviewServices",
+   "kind": "type",
+   "summary": "What a preview's `seed` may use: the app's database, its key-value store and its HTTP client.",
+   "signatures": [],
+   "definition": "export type PreviewServices =\n  | SqlClient.SqlClient\n  | KeyValueStore.KeyValueStore\n  | HttpClient.HttpClient;",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/config.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.respond",
+   "kind": "function",
+   "summary": "An `http` that answers from `answer`. A request it returns `undefined` for fails as\n{@link offline} does, so the preview never reaches the network.",
+   "signatures": [
+    "(answer: (request: Request) => Response | undefined | Promise<Response | undefined>): HttpClient.HttpClient"
+   ],
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/config.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.RuntimeOptions",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface RuntimeOptions {\n  readonly config: PreviewConfig<unknown, unknown>;\n  /** The app's migrations, keyed as `Migrator.fromRecord` reads them (`0001_init`). */\n  readonly migrations: Readonly<Record<string, Migration>>;\n  readonly sqlite3: SqliteWasm.Sqlite3Static;\n  /** Called, at most every 25ms, after the app's data changed. */\n  readonly onChanged?: (() => void) | undefined;\n  readonly appUrl?: string | undefined;\n}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/runtime.ts",
+   "related": [
+    "apps/preview.Migration",
+    "apps/preview.PreviewConfig",
+    "apps/preview.SqliteWasm.Sqlite3Static"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.SQLITE_GLOBAL",
+   "kind": "value",
+   "summary": "Where the shared SQLite script, loaded before the preview's own, leaves its loader.",
+   "signatures": [],
+   "definition": "const SQLITE_GLOBAL: \"__EXECUTOR_SQLITE3_INIT__\"",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/entry.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.SqliteWasm.layer",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "(options: SqliteWasmOptions): Layer.Layer<SqliteWasmClient | Client.SqlClient>"
+   ],
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/SqliteWasm.ts",
+   "related": [
+    "apps/preview.SqliteWasm.SqliteWasmClient",
+    "apps/preview.SqliteWasm.SqliteWasmOptions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.SqliteWasm.make",
+   "kind": "function",
+   "summary": "",
+   "signatures": [
+    "(options: SqliteWasmOptions): Effect.Effect<SqliteWasmClient, never, Scope | Reactivity.Reactivity>"
+   ],
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/SqliteWasm.ts",
+   "related": [
+    "apps/preview.SqliteWasm.SqliteWasmClient",
+    "apps/preview.SqliteWasm.SqliteWasmOptions"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.SqliteWasm.Sqlite3Database",
+   "kind": "type",
+   "summary": "The part of a SQLite WASM `oo1.DB` this client uses.",
+   "signatures": [],
+   "definition": "export interface Sqlite3Database {\n  readonly pointer?: number | undefined;\n  exec(sql: string): unknown;\n  prepare(sql: string): Sqlite3Statement;\n  changes(): number;\n  close(): unknown;\n}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/SqliteWasm.ts",
+   "related": [
+    "apps/preview.SqliteWasm.Sqlite3Statement"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.SqliteWasm.Sqlite3Statement",
+   "kind": "type",
+   "summary": "The part of a SQLite WASM prepared statement this client uses.",
+   "signatures": [],
+   "definition": "export interface Sqlite3Statement {\n  readonly pointer?: number | undefined;\n  readonly columnCount: number;\n  bind(values: ReadonlyArray<Sqlite3Value>): unknown;\n  step(): boolean;\n  get(index: number): unknown;\n  get(target: Array<unknown>): Array<unknown>;\n  getColumnNames(): Array<string>;\n  finalize(): unknown;\n}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/SqliteWasm.ts",
+   "related": [
+    "apps/preview.SqliteWasm.Sqlite3Value"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.SqliteWasm.Sqlite3Static",
+   "kind": "type",
+   "summary": "The part of the initialized `@sqlite.org/sqlite-wasm` module this client uses.",
+   "signatures": [],
+   "definition": "export interface Sqlite3Static {\n  readonly oo1: {\n    readonly DB: new (options: {\n      readonly filename?: string;\n      readonly flags?: string;\n    }) => Sqlite3Database;\n  };\n  readonly capi: {\n    sqlite3_stmt_readonly(statement: number): number;\n    sqlite3_get_autocommit(database: number): number;\n    sqlite3_last_insert_rowid(database: number): number | bigint;\n  };\n}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/SqliteWasm.ts",
+   "related": [
+    "apps/preview.SqliteWasm.Sqlite3Database"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.SqliteWasm.Sqlite3Value",
+   "kind": "type",
+   "summary": "A value SQLite WASM binds to a parameter.",
+   "signatures": [],
+   "definition": "export type Sqlite3Value = string | number | bigint | Uint8Array | null;",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/SqliteWasm.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.SqliteWasm.SqliteWasmClient",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "SqliteWasmClient = Context.Service<SqliteWasmClient>(\"apps/preview/SqliteWasmClient\")",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/SqliteWasm.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.SqliteWasm.SqliteWasmOptions",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface SqliteWasmOptions {\n  readonly sqlite3: Sqlite3Static;\n  /** Called after each statement that wrote, with its SQL. */\n  readonly onWrite?: ((sql: string) => void) | undefined;\n}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/preview/SqliteWasm.ts",
+   "related": [
+    "apps/preview.SqliteWasm.Sqlite3Static"
+   ],
+   "examples": [
+    "template"
+   ]
+  },
+  {
+   "symbol": "apps/preview.TestCredential",
+   "kind": "type",
+   "summary": "",
+   "signatures": [],
+   "definition": "export interface TestCredential {\n  /** The provider's `auth` key the member signed in with. Defaults to the first method the provider declares. */\n  readonly method?: string | undefined;\n  readonly token: string;\n  readonly fields?: Readonly<Record<string, string>> | undefined;\n  readonly expiresAt?: number | null | undefined;\n  readonly scopes?: ReadonlyArray<string> | undefined;\n  readonly label?: string | undefined;\n}",
+   "tags": [],
+   "docs": "page.md",
+   "source": "packages/apps-next/src/internal/stand-in-host.ts",
+   "related": [],
+   "examples": [
+    "template"
+   ]
+  },
+  {
    "symbol": "apps/providers/anthropic.Anthropic",
    "kind": "value",
    "summary": "Anthropic: the same definition as today's catalog, so its id is `prv_15813b8671beed5b03d5c8809f8a4d074707fe02dfac21218dbaf472b6d1ec50`.",
@@ -4233,7 +4697,7 @@
    "definition": "export interface TestCredential {\n  /** The provider's `auth` key the member signed in with. Defaults to the first method the provider declares. */\n  readonly method?: string | undefined;\n  readonly token: string;\n  readonly fields?: Readonly<Record<string, string>> | undefined;\n  readonly expiresAt?: number | null | undefined;\n  readonly scopes?: ReadonlyArray<string> | undefined;\n  readonly label?: string | undefined;\n}",
    "tags": [],
    "docs": "testing.md",
-   "source": "packages/apps-next/src/testing.ts",
+   "source": "packages/apps-next/src/internal/stand-in-host.ts",
    "related": [],
    "examples": [
     "template"

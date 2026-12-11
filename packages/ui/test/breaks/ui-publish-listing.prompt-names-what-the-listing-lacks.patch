@@ -1,0 +1,13 @@
+diff --git a/packages/ui/src/contracts/publish-listing.ts b/packages/ui/src/contracts/publish-listing.ts
+index 5641e4f5f7..3f2d36add5 100644
+--- a/packages/ui/src/contracts/publish-listing.ts
++++ b/packages/ui/src/contracts/publish-listing.ts
+@@ -68,7 +68,7 @@ export const listingItems = (
+ 
+ const fixes = (listing: PublicationListing): Record<ListingPart, string> => ({
+   icon:
+-    listing.format === "v2"
++    listing.format !== "never"
+       ? "Icon: add ui/icon.svg, a clean square SVG of at most 24 KB with no scripts, event handlers or links to other files."
+       : 'Icon: declare an inline "data:image/svg+xml;base64,..." icon in defineApp({ icons }), then deploy so the build records it.',
+   description:

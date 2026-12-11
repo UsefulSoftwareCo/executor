@@ -1,4 +1,0 @@
-{
-  "fails": "assertion",
-  "why": "A push to the base that plans admission spends every merge's units again on what the pull request that merged it already earned, and nothing reads those records."
-}

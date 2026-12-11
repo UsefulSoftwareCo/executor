@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If publishing reads a new-format app's icon only from today's format's recorded builds, its package is published without the ui/icon.svg its author committed."
+}

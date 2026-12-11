@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/registry.ts b/packages/sdk/src/implementation/registry.ts
+--- a/packages/sdk/src/implementation/registry.ts
++++ b/packages/sdk/src/implementation/registry.ts
+@@ -348,7 +348,7 @@ export const makeRegistry = (
+             const icon = yield* listingIcon(db, blobs, app.code, commit, files, 1).pipe(
+               Effect.catchTag("StorageError", () => Effect.succeed(undefined)),
+             );
+-            const listed = publicationListing(files, icon);
++            const listed = publicationListing(files, undefined);
+             const version =
+               storage.nextVersion === undefined
+                 ? listed.version

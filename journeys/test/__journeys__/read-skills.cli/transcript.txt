@@ -14,6 +14,17 @@ stdout:
         "revision": "<id:3>"
       },
       {
+        "name": "app-publishing",
+        "description": "Get an app ready for Explore and publish it. Package name, description, title and version, icon, README, screenshots, an interactive preview, a privacy check, and deploy, verify and publish, for Apps v1 and Apps v2.",
+        "app": {
+          "id": "<id:1>",
+          "name": "Executor",
+          "slug": "executor"
+        },
+        "version": "<id:2>",
+        "revision": "<id:3>"
+      },
+      {
         "name": "code-mode",
         "description": "Call Executor app tools from execute. Search and signatures, slugs and accounts, unavailable apps, account connections, approvals and resume, limits and errors.",
         "app": {
@@ -47,6 +58,17 @@ stdout:
       {
         "name": "app-authoring",
         "description": "Build and deploy Executor apps with tools, storage, UI, accounts and background work. Read before creating or changing an app.",
+        "app": {
+          "id": "<id:1>",
+          "name": "Executor",
+          "slug": "executor"
+        },
+        "version": "<id:2>",
+        "revision": "<id:3>"
+      },
+      {
+        "name": "app-publishing",
+        "description": "Get an app ready for Explore and publish it. Package name, description, title and version, icon, README, screenshots, an interactive preview, a privacy check, and deploy, verify and publish, for Apps v1 and Apps v2.",
         "app": {
           "id": "<id:1>",
           "name": "Executor",
@@ -95,7 +117,7 @@ stdout:
     "version": "<id:2>",
     "deployment": "<id:2>",
     "file": "SKILL.md",
-    "content": "---\nname: executor\ndescription: Start here. What Executor is, how to find and call app tools with search, call and execute, when to build an app, and when to send feedback.\n---\n\n# Executor\n\n## What Executor is\n\nExecutor is a host that runs apps: TypeScript packages that expose tools,\nstorage, UI, accounts and background work. Agents reach every app through the\nMCP tools `skills`, `search`, `describe`, `call` and `execute`, with each app's\nslug as its namespace. Credentials go only through Executor's secure connection\nlinks, never through chat or source code. Some calls pause for user approval.\nThis is the Executor app's `executor` skill. Read its other skills with\n`skills({app: \"executor\", name: \"code-mode\"})`; `skills({})` lists them all.\n\n## Find and call tools\n\n`search({ query: \"...\" })` returns each tool's exact `path`, such as\n`tools.<slug>.<tool>`, and input type; `describe({ paths })` returns full\nsignatures. Never guess argument names.\n\nFor a few independent calls, use `call({ calls: { path, input } })`; an array\nof calls runs concurrently. Each result has `ok` and its `value` or `error`.\n\nWrite a JavaScript program for `execute` when one call's result feeds another,\nor a large result should be filtered before it reaches you. Inside it, the same\npaths are async functions, and `tools.search` and `tools.search.describe` work\nas above. Return only the data you need. For depth, read the `code-mode` skill;\nit says how to see images, hear audio and read files tools return, not base64.\nWhen `call` or `execute` pauses for approval or input, show the request to the\nuser and resume it; never repeat the call or run the program again.\n\n## Build an app\n\nBuild an app when no existing app provides the tools, data, UI or automation\nthe user needs. For a known service, search the catalog first:\n`organization.catalog({ query: { search: \"gmail\", limit: \"20\" } })`, then\n`apps.install` a match or `apps.importCustom` a remote MCP URL. With a shell,\nuse the `executor apps` CLI, else `execute`; read the `app-authoring` skill first.\n\n## Send feedback\n\nSend feedback with the Executor app's `feedback.submit` tool when Executor gets\nin your way, can't do something you need, works especially well, or the user\nhas feedback. Before your final reply, check whether anything is worth\nreporting. Be specific; never include credentials or user data (`feedback.md`).\n",
+    "content": "---\nname: executor\ndescription: Start here. What Executor is, how to find and call app tools with search, call and execute, when to build an app, and when to send feedback.\n---\n\n# Executor\n\n## What Executor is\n\nExecutor is a host that runs apps: TypeScript packages that expose tools,\nstorage, UI, accounts and background work. Agents reach every app through the\nMCP tools `skills`, `search`, `describe`, `call` and `execute`, with each app's\nslug as its namespace. Credentials go only through Executor's secure connection\nlinks, never through chat or source code. Some calls pause for user approval.\nThis is the Executor app's `executor` skill. Read its other skills with\n`skills({app: \"executor\", name: \"code-mode\"})`; `skills({})` lists them all.\n\n## Find and call tools\n\n`search({ query: \"...\" })` returns each tool's exact `path`, such as\n`tools.<slug>.<tool>`, and input type; `describe({ paths })` returns full\nsignatures. Never guess argument names. For a few independent calls, use\n`call({ calls: { path, input } })`; an array of calls runs concurrently. Each\nresult has `ok` and its `value` or `error`.\n\nWrite a JavaScript program for `execute` when one call's result feeds another,\nor a large result should be filtered before it reaches you. Inside it, the same\npaths are async functions, and `tools.search` and `tools.search.describe` work\nas above. Return only the data you need. For depth, read the `code-mode` skill;\nit says how to see images, hear audio and read files tools return, not base64.\nWhen `call` or `execute` pauses for approval or input, show the request to the\nuser and resume it; never repeat the call or run the program again.\n\n## Build an app\n\nBuild an app when no existing app provides the tools, data, UI or automation\nthe user needs. For a known service, search the catalog first:\n`organization.catalog({ query: { search: \"gmail\", limit: \"20\" } })`, then\n`apps.install` a match or `apps.importCustom` a remote MCP URL. With a shell,\nuse the `executor apps` CLI, else `execute`; read the `app-authoring` skill\nfirst, and `app-publishing` before you polish or publish an app for Explore.\n\n## Send feedback\n\nSend feedback with the Executor app's `feedback.submit` tool when Executor gets\nin your way, can't do something you need, works especially well, or the user\nhas feedback. Before your final reply, check whether anything is worth\nreporting. Be specific; never include credentials or user data (`feedback.md`).\n",
     "files": [
       "feedback.md",
       "SKILL.md"

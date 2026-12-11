@@ -16,6 +16,7 @@ const modules = {
   "./page": "page.md",
   "./desktop": "page.md",
   "./testing": "testing.md",
+  "./preview": "page.md",
   "./entry": "deploy.md",
   "./source": "data.md",
   "./openapi": "mcp.md",

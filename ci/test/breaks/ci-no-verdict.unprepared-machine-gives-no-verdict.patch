@@ -1,7 +1,7 @@
 diff --git a/ci/src/implementation/gate/no-verdict.ts b/ci/src/implementation/gate/no-verdict.ts
 --- a/ci/src/implementation/gate/no-verdict.ts
 +++ b/ci/src/implementation/gate/no-verdict.ts
-@@ -25,15 +25,7 @@
+@@ -24,15 +24,7 @@
    if (command === undefined || job.conclusion !== "failure") return undefined;
    const at = job.steps.findIndex((step) => step.name === command);
    const commandStep = at === -1 ? undefined : job.steps[at];

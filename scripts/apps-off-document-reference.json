@@ -8,7 +8,8 @@
         "DeclaredAccounts_1": "the optional accounts field",
         "AccountCheckRefusedEncoded": "the 422 AccountCheckRefused, raised only by the app's check of a new-format target (packages/apps-host/src/node/accounts.ts:186, checkOnce), reached through packages/sdk/src/implementation/connection-state.ts:87 before a connection saves and through packages/apps-host/src/node/check-saved.ts before a saved account links to a new-format app, which is how the link routes name it",
         "NewFormatAppsOffEncoded": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
-        "PackageRegistryErrorEncoded": "the 400 PackageRegistryError the signed package version operations answer"
+        "PackageRegistryErrorEncoded": "the 400 PackageRegistryError the signed package version operations answer",
+        "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name"
       },
       "operations": [
         "delete /dashboard/api/apps/{app}/accounts/app/{requirement}/{account}",
@@ -77,6 +78,11 @@
           "why": "on a listed link filled only by makeAgentAccounts(...).links in packages/apps-host/src/node/agent-accounts.ts from apps_host_account_checks; on a link answer only by checkSaved in packages/apps-host/src/node/check-saved.ts; both run only for a new-format app, so a today's app's link never carries it"
         },
         {
+          "name": "listing on a ready publication (PublicationListing)",
+          "in": ["get /api/apps/{app}/workspace", "get /api/apps/{app}/workspace/display"],
+          "why": "an optional field of a ready app's publication readiness that says what its Explore listing will show (format, title, version, icon, README, screenshots, page and preview), read from the saved files for today's and new-format apps alike; it is present whether the new format is on or off, and a client that predates it ignores it"
+        },
+        {
           "name": "provider name on a listed webhook source (WebhookSourceSummary)",
           "in": ["get /v1/apps/{app}/webhook-sources"],
           "why": "a product change apart from new-format apps: every listed source names its account's provider (providerName), so the dashboard can title each webhook configuration with the account and its provider; it is filled the same with the setting on or off"
@@ -96,7 +102,8 @@
         "ToolCallFailedWithReference": "the optional stopped field, the new-format platform's stop reasons (the same kind of addition as accounts and hostDeployment)",
         "AccountCheckRefusedEncoded": "the 422 AccountCheckRefused, raised only by the app's check of a new-format target (packages/apps-host/src/node/accounts.ts:186, checkOnce), reached through packages/sdk/src/implementation/connection-state.ts:87 before a connection saves and through packages/apps-host/src/node/check-saved.ts before a saved account links to a new-format app, which is how the link routes name it",
         "NewFormatAppsOffEncoded": "the 409 NewFormatAppsOff answer to deleting an app deployed while new-format apps were on: only an installation that had the setting on can reach it, so today's product never sees it; with them off, local and self-host keep such an app (refusingNewFormat's held check, packages/sdk/src/contracts/apps-platform.ts) and refuse its removal until they are on again. Cloud's off executor has no such check, so its document lists no such answer",
-        "PackageRegistryErrorEncoded": "the 400 PackageRegistryError the signed package version operations answer"
+        "PackageRegistryErrorEncoded": "the 400 PackageRegistryError the signed package version operations answer",
+        "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name"
       },
       "operations": [
         "delete /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
@@ -176,6 +183,14 @@
           "why": "on a listed link filled only by makeAgentAccounts(...).links in packages/apps-host/src/node/agent-accounts.ts from apps_host_account_checks; on a link answer only by checkSaved in packages/apps-host/src/node/check-saved.ts; both run only for a new-format app, so a today's app's link never carries it"
         },
         {
+          "name": "listing on a ready publication (PublicationListing)",
+          "in": [
+            "get /api/organizations/{organization}/apps/{app}/workspace",
+            "get /api/organizations/{organization}/apps/{app}/workspace/display"
+          ],
+          "why": "an optional field of a ready app's publication readiness that says what its Explore listing will show (format, title, version, icon, README, screenshots, page and preview), read from the saved files for today's and new-format apps alike; it is present whether the new format is on or off, and a client that predates it ignores it"
+        },
+        {
           "name": "provider name on a listed webhook source (WebhookSourceSummary)",
           "in": ["get /api/organizations/{organization}/apps/{app}/webhook-sources"],
           "why": "a product change apart from new-format apps: every listed source names its account's provider (providerName), so the dashboard can title each webhook configuration with the account and its provider; it is filled the same with the setting on or off"
@@ -195,7 +210,8 @@
         "ToolCallFailedEncoded": "the optional stopped field, the new-format platform's stop reasons (the same kind of addition as accounts and hostDeployment)",
         "ToolCallFailedWithReference": "the optional stopped field, the new-format platform's stop reasons (the same kind of addition as accounts and hostDeployment)",
         "AccountCheckRefusedEncoded": "the 422 AccountCheckRefused, raised only by the app's check of a new-format target (packages/apps-host/src/node/accounts.ts:186, checkOnce), reached through packages/sdk/src/implementation/connection-state.ts:87 before a connection saves and through packages/apps-host/src/node/check-saved.ts before a saved account links to a new-format app, which is how the link routes name it",
-        "PackageRegistryErrorEncoded": "the 400 PackageRegistryError the signed package version operations answer"
+        "PackageRegistryErrorEncoded": "the 400 PackageRegistryError the signed package version operations answer",
+        "FullListingNameRequiredEncoded": "the 400 FullListingNameRequired is gone with wire revision 0: every supported client states full package names, so unpublish no longer refuses a short name"
       },
       "operations": [
         "delete /api/organizations/{organization}/apps/{app}/accounts/app/{requirement}/{account}",
@@ -275,6 +291,14 @@
             "put /api/organizations/{organization}/apps/{app}/accounts/user/{requirement}/{account}"
           ],
           "why": "on a listed link filled only by makeAgentAccounts(...).links in packages/apps-host/src/node/agent-accounts.ts from apps_host_account_checks; on a link answer only by checkSaved in packages/apps-host/src/node/check-saved.ts; both run only for a new-format app, so a today's app's link never carries it"
+        },
+        {
+          "name": "listing on a ready publication (PublicationListing)",
+          "in": [
+            "get /api/organizations/{organization}/apps/{app}/workspace",
+            "get /api/organizations/{organization}/apps/{app}/workspace/display"
+          ],
+          "why": "an optional field of a ready app's publication readiness that says what its Explore listing will show (format, title, version, icon, README, screenshots, page and preview), read from the saved files for today's and new-format apps alike; it is present whether the new format is on or off, and a client that predates it ignores it"
         },
         {
           "name": "provider name on a listed webhook source (WebhookSourceSummary)",
@@ -1054,26 +1078,26 @@
         "get /api/apps": "eddfafc2eb7b73385e3bd58e513756b1f4dfb1a754594f4a62e210f4e549f0f0",
         "post /api/apps": "3e2afec61531b4cd3ba02a825c5a4681884b87f1027d75061b4ebd167052bd77",
         "get /api/apps/{app}/authoring": "5348afb33f14c464bd37d1afb89f75f1ac6ddf717127a03132672639d3621f52",
-        "get /api/apps/{app}/workspace": "45ad9935c941d0149934afa17d4f0c56100e82574a2c5fc0eb00a3c4318dfdbc",
-        "get /api/apps/{app}/workspace/display": "43dee3829a5d933df456885d18b9b894e08a0fa3b040c874612c08ae84df8a78",
+        "get /api/apps/{app}/workspace": "7341fdb3fe4abffb367fd162da947d782749d8953e9fab3bae5225d248a435fb",
+        "get /api/apps/{app}/workspace/display": "3f81fbe37e0c673930287f8a74f198f3445d897f948fde5d97846ebacf388d4d",
         "get /api/apps/{app}/commits/{commit}/display/file": "9e6c2d9b5b4aba0aa6fb256225287a121e21ceefc4a5b3177f512bba124f418e",
         "post /api/apps/{app}/commits": "3caf68c448572a021a899ef239536ded2c301a17f24bf0ab59751cf6270ec5f6",
         "post /api/apps/{app}/deploy": "c968b293f0efc367fdc27b84b9dd3d3f8792fe83f14c77fbff9926ce2eddc10f",
         "post /api/apps/copies": "b08f7a4cc231f8adc86ec4dffd6c08958cf8a89dfef6f9e65236a581ced68d04",
         "get /api/apps/{app}/git": "a638c3763adfa89b861f0da898e750d12493a9e8872d37682667b6c9e5838aa7",
         "post /api/apps/{app}/publication": "c2c8e630e611ca56cdeacb190c9670ee3494e5e86e56450f60b05ec407f9da9a",
-        "post /api/apps/{app}/package-versions": "682e834b346830c4836ba044d8add363aec22baacb80504157b560fb75a1b25f",
-        "post /api/app-packages/labels": "295dc238c1543fb41446a61d72ea459d8b4c2a2ffb3b93bfa50e7d696eed042d",
+        "post /api/apps/{app}/package-versions": "c5817141c540639cccf973d12dac98da88caf2a3ac04b19607e4a3e22062e2a5",
+        "post /api/app-packages/labels": "7908634963cfb3014bb243ccf2dabf3c4d0490878d760f50338dddb2a126a1ab",
         "get /api/app-packages/publisher": "4f47df76c0522b3c3870fcd71192fcb051bc2c7d8879ac2f8141c03da2d65a72",
         "post /api/app-packages/publisher/domain": "488369285cb62b1792bba1e776456cfa613c49614260136e1ffad4b161ee35cb",
         "delete /api/app-packages/publisher/domain": "f792985d740a9ee8374253e3c2e153d80c773a6977d2dc1c1dadd43cfb7a5168",
         "get /api/app-packages": "fd27004ac24602fcc2d15df32e99812a0d1fa511bb9d2fcc9c020ec9edf805eb",
-        "get /api/app-packages/resolve": "28983bb40457abaae754e80177d0629097404db0d76deabd2356e5e9c4e0d9bb",
+        "get /api/app-packages/resolve": "dbdd26c86c719ac53a16d46f13e786bb81f40ef530a5afd76da1646158c309bb",
         "get /api/app-packages/bundle": "634f2e53539ab58188eae96bf1807b7540b5f3c7a2445c7d68b25ca4ca36d4bb",
         "get /api/apps/{app}/history": "7008c52cce3583610ad467b695cd8226d3e9871fbeca384187f90c7e5103de0c",
         "get /api/app-publications": "b01884abcc7509efcc7942d37bf31e7f587d4429128718341d0a696d742e20e3",
         "get /api/app-publications/published": "a531bbab6c07fcc54f2290628ad669cf832e4c697dc849bb4cd27f871f902cac",
-        "post /api/app-publications/unpublish": "af6af33be2a677376b57ddcb50a6c3b081b2acac0d6c43c78370505826f8e3c0",
+        "post /api/app-publications/unpublish": "83e5b29074c258327835489dbe1035244959d15735dcaeba22fa54d836136b7c",
         "get /api/framework/release": "0d69d3c77efde145697a5dcaf48beec0dfad349d47d7f1c68da037004569dfc2",
         "get /api/framework/search": "7b88996e67ee4c6fecf8ce3752456a9b920e87f320481dd36279325e573e79d3",
         "get /api/framework/describe": "6992b81b93e993c3d6c99a56e3586007b6cc4b68e0ffc2a76c3afeb969ab6f4b",
@@ -1094,7 +1118,6 @@
         "MarkdownUnavailableEncoded": "b842f2b0c39ce960b3f12b81c7fe7d0465d92ff48d36da2193d322795e8b5eb5",
         "SourceUnavailableEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
         "SourceLimitEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
-        "FullListingNameRequiredEncoded": "ac4ff2156c11e4e97c317bbc99fc43f4908aaa6675309839301b5a926639bf02",
         "RegistryErrorEncoded": "ae560c0feac6e68cdaac705c83b3f654464a7f646336643e88ce042391833694",
         "SourcePathConflictEncoded": "eaf488e53d5a2c7549a7a7085f426e54da973cc5ac5d27d048d7af3ca0a40399",
         "SourcePathNotUnicodeEncoded": "b9baadf6f3c6e251d4ee2a960c9e76b95c4636a4c8a2eff62a077b45109cc5d5",
@@ -1267,26 +1290,26 @@
         "get /api/organizations/{organization}/apps": "e3a96d908efdd52fa2f81a93ca84c87c91d8e1f1079448df19b27c90f1e30dd4",
         "post /api/organizations/{organization}/apps": "1648ef3ec0057ccaa629c43b9ca0d7c20ed1b5c6eeb59aa0e70b32ae12fdcd8d",
         "get /api/organizations/{organization}/apps/{app}/authoring": "6f133f49045c316ff2877d8bbf286ac36ca7b6af0e56da5ede318db7fd19ea6d",
-        "get /api/organizations/{organization}/apps/{app}/workspace": "db6dd09bf798479f4dd6e4bd05b7483d5390249e1e21d033b1f3430b57781d0a",
-        "get /api/organizations/{organization}/apps/{app}/workspace/display": "b68ee6dfc837f9361b8fe058dcc2d9e30868ce265e5fa3f07b2d9b28b8096eb0",
+        "get /api/organizations/{organization}/apps/{app}/workspace": "0e9b521eba9bb226f13a597163723490000c2d55dc405bfad6055fae3b0e7e1c",
+        "get /api/organizations/{organization}/apps/{app}/workspace/display": "011f93accc5f6234da72a0e502b20c59653fe7c0f6cc2e286137d5854433a1bf",
         "get /api/organizations/{organization}/apps/{app}/commits/{commit}/display/file": "21406b4ef9abe664688690f17f4ea3d825d6d59fb5a859a93bffe1a64bb2f8ee",
         "post /api/organizations/{organization}/apps/{app}/commits": "5b80c7952c7e8e0944b4630bb6dc041fe3a298e0d5e3695ccafad0dd3abdc831",
         "post /api/organizations/{organization}/apps/{app}/deploy": "e52e494a108028db51cd59278c5a58dba95ed4c28def84df1f631d79914fd0ea",
         "post /api/organizations/{organization}/apps/copies": "a68312dbb7c9c1b1de0184bcaa1e7dafcfa3586f4dc06ef246d3b4cc81fc5c38",
         "get /api/organizations/{organization}/apps/{app}/git": "99c0dbe045f8577456eb998193ce34e227b048849e99d63650c1847fc0145688",
         "post /api/organizations/{organization}/apps/{app}/publication": "f112e315a1d504bdbd8a37f97b1df11f939acaa930e4d0b0bb93b0b83f53a9a5",
-        "post /api/organizations/{organization}/apps/{app}/package-versions": "711c463bcf0fd73c6df88cfc78812eb2b262fb8c3c88119289f7c1b55ce5b88d",
-        "post /api/organizations/{organization}/app-packages/labels": "858cc84c5e8af2822f861e4d37593466c7a4937b51e9a39aab1c938b5bf1421f",
+        "post /api/organizations/{organization}/apps/{app}/package-versions": "5478df1cd25a3ba11657e14a04acad9715731673286e2ca17003d1eef47c656e",
+        "post /api/organizations/{organization}/app-packages/labels": "f81982deeef23526841192356d7b95fe15d0a7bb41d990d01f529671360ea232",
         "get /api/organizations/{organization}/app-packages/publisher": "911fda1211a0a9151f359370246d344047f2107cb55a96e806a14b6ea652c18a",
         "post /api/organizations/{organization}/app-packages/publisher/domain": "cbfc1ed925b69638eb17014d6cfa7ea996d11298e94a16b7ef9c1c08891f72fe",
         "delete /api/organizations/{organization}/app-packages/publisher/domain": "1ccf6200a1c87de4d7984a8ce8df072995630da76b8247ee93936979f0a0b4dd",
         "get /api/organizations/{organization}/app-packages": "9c9a1c666f19604f466c91c6ab0dd3c23668a150ec17f004f877a99a924dff2e",
-        "get /api/organizations/{organization}/app-packages/resolve": "8ece263e844f5bc65b9c9f95ba0278062fc04114e85ae9613cf37d4d0d637555",
+        "get /api/organizations/{organization}/app-packages/resolve": "0bb6511a2a4f24f4ed0a58a174b8af56dd0e0841a5417ffddce510e8d9033fb4",
         "get /api/organizations/{organization}/app-packages/bundle": "99e79235520740a072d80bb9d6c657ddac22bbc66f6398ab5714d5cb4e0e8cb1",
         "get /api/organizations/{organization}/apps/{app}/history": "ce8554e9d3ff3cc7bd8763a04e7a70dfa8dec0e12def0ecdbfca3934562907ef",
         "get /api/organizations/{organization}/app-publications": "34b3799b016926250b342397ac4e63e8d3e0e10a5766ad217cdce104706c0228",
         "get /api/organizations/{organization}/app-publications/published": "3b67f4a31f898ca172be063b80770dec64c6587de635dc52c9262548d0856894",
-        "post /api/organizations/{organization}/app-publications/unpublish": "6ff8c16cf92f4d06722ef465c486be9226ed18008d0f0d29a3155ec2a4ffe70d",
+        "post /api/organizations/{organization}/app-publications/unpublish": "2c6ff6bdd9ae50261aa07a447810792ab742b4e39b6532995b7e5a381e52eefa",
         "get /api/organizations/{organization}/framework/release": "8450b45ac8f7660023e741ee5c2ae837f542b08f5a279f977bc472298ea8da0d",
         "get /api/organizations/{organization}/framework/search": "44e4ffe237b5feb36c72200c673227fafd7066013f74f17d4940f82ad4687b75",
         "get /api/organizations/{organization}/framework/describe": "e96493c6186e28004443a2ce69867b85fa9efe98c26866fb3202d0f2e47b7a22",
@@ -1313,7 +1336,6 @@
         "MarkdownUnavailableEncoded": "b842f2b0c39ce960b3f12b81c7fe7d0465d92ff48d36da2193d322795e8b5eb5",
         "SourceUnavailableEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
         "SourceLimitEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
-        "FullListingNameRequiredEncoded": "ac4ff2156c11e4e97c317bbc99fc43f4908aaa6675309839301b5a926639bf02",
         "RegistryErrorEncoded": "ae560c0feac6e68cdaac705c83b3f654464a7f646336643e88ce042391833694",
         "SourcePathConflictEncoded": "eaf488e53d5a2c7549a7a7085f426e54da973cc5ac5d27d048d7af3ca0a40399",
         "SourcePathNotUnicodeEncoded": "b9baadf6f3c6e251d4ee2a960c9e76b95c4636a4c8a2eff62a077b45109cc5d5",
@@ -1539,26 +1561,26 @@
         "get /api/organizations/{organization}/apps": "e3a96d908efdd52fa2f81a93ca84c87c91d8e1f1079448df19b27c90f1e30dd4",
         "post /api/organizations/{organization}/apps": "1648ef3ec0057ccaa629c43b9ca0d7c20ed1b5c6eeb59aa0e70b32ae12fdcd8d",
         "get /api/organizations/{organization}/apps/{app}/authoring": "6f133f49045c316ff2877d8bbf286ac36ca7b6af0e56da5ede318db7fd19ea6d",
-        "get /api/organizations/{organization}/apps/{app}/workspace": "db6dd09bf798479f4dd6e4bd05b7483d5390249e1e21d033b1f3430b57781d0a",
-        "get /api/organizations/{organization}/apps/{app}/workspace/display": "b68ee6dfc837f9361b8fe058dcc2d9e30868ce265e5fa3f07b2d9b28b8096eb0",
+        "get /api/organizations/{organization}/apps/{app}/workspace": "0e9b521eba9bb226f13a597163723490000c2d55dc405bfad6055fae3b0e7e1c",
+        "get /api/organizations/{organization}/apps/{app}/workspace/display": "011f93accc5f6234da72a0e502b20c59653fe7c0f6cc2e286137d5854433a1bf",
         "get /api/organizations/{organization}/apps/{app}/commits/{commit}/display/file": "21406b4ef9abe664688690f17f4ea3d825d6d59fb5a859a93bffe1a64bb2f8ee",
         "post /api/organizations/{organization}/apps/{app}/commits": "5b80c7952c7e8e0944b4630bb6dc041fe3a298e0d5e3695ccafad0dd3abdc831",
         "post /api/organizations/{organization}/apps/{app}/deploy": "e52e494a108028db51cd59278c5a58dba95ed4c28def84df1f631d79914fd0ea",
         "post /api/organizations/{organization}/apps/copies": "a68312dbb7c9c1b1de0184bcaa1e7dafcfa3586f4dc06ef246d3b4cc81fc5c38",
         "get /api/organizations/{organization}/apps/{app}/git": "99c0dbe045f8577456eb998193ce34e227b048849e99d63650c1847fc0145688",
         "post /api/organizations/{organization}/apps/{app}/publication": "f112e315a1d504bdbd8a37f97b1df11f939acaa930e4d0b0bb93b0b83f53a9a5",
-        "post /api/organizations/{organization}/apps/{app}/package-versions": "711c463bcf0fd73c6df88cfc78812eb2b262fb8c3c88119289f7c1b55ce5b88d",
-        "post /api/organizations/{organization}/app-packages/labels": "858cc84c5e8af2822f861e4d37593466c7a4937b51e9a39aab1c938b5bf1421f",
+        "post /api/organizations/{organization}/apps/{app}/package-versions": "5478df1cd25a3ba11657e14a04acad9715731673286e2ca17003d1eef47c656e",
+        "post /api/organizations/{organization}/app-packages/labels": "f81982deeef23526841192356d7b95fe15d0a7bb41d990d01f529671360ea232",
         "get /api/organizations/{organization}/app-packages/publisher": "911fda1211a0a9151f359370246d344047f2107cb55a96e806a14b6ea652c18a",
         "post /api/organizations/{organization}/app-packages/publisher/domain": "cbfc1ed925b69638eb17014d6cfa7ea996d11298e94a16b7ef9c1c08891f72fe",
         "delete /api/organizations/{organization}/app-packages/publisher/domain": "1ccf6200a1c87de4d7984a8ce8df072995630da76b8247ee93936979f0a0b4dd",
         "get /api/organizations/{organization}/app-packages": "9c9a1c666f19604f466c91c6ab0dd3c23668a150ec17f004f877a99a924dff2e",
-        "get /api/organizations/{organization}/app-packages/resolve": "8ece263e844f5bc65b9c9f95ba0278062fc04114e85ae9613cf37d4d0d637555",
+        "get /api/organizations/{organization}/app-packages/resolve": "0bb6511a2a4f24f4ed0a58a174b8af56dd0e0841a5417ffddce510e8d9033fb4",
         "get /api/organizations/{organization}/app-packages/bundle": "99e79235520740a072d80bb9d6c657ddac22bbc66f6398ab5714d5cb4e0e8cb1",
         "get /api/organizations/{organization}/apps/{app}/history": "ce8554e9d3ff3cc7bd8763a04e7a70dfa8dec0e12def0ecdbfca3934562907ef",
         "get /api/organizations/{organization}/app-publications": "34b3799b016926250b342397ac4e63e8d3e0e10a5766ad217cdce104706c0228",
         "get /api/organizations/{organization}/app-publications/published": "3b67f4a31f898ca172be063b80770dec64c6587de635dc52c9262548d0856894",
-        "post /api/organizations/{organization}/app-publications/unpublish": "6ff8c16cf92f4d06722ef465c486be9226ed18008d0f0d29a3155ec2a4ffe70d",
+        "post /api/organizations/{organization}/app-publications/unpublish": "2c6ff6bdd9ae50261aa07a447810792ab742b4e39b6532995b7e5a381e52eefa",
         "get /api/organizations/{organization}/framework/release": "8450b45ac8f7660023e741ee5c2ae837f542b08f5a279f977bc472298ea8da0d",
         "get /api/organizations/{organization}/framework/search": "44e4ffe237b5feb36c72200c673227fafd7066013f74f17d4940f82ad4687b75",
         "get /api/organizations/{organization}/framework/describe": "e96493c6186e28004443a2ce69867b85fa9efe98c26866fb3202d0f2e47b7a22",
@@ -1569,9 +1591,8 @@
         "post /api/organizations/{organization}/billing/checkout": "2a05f06cc05455e5911afdae6d2cdd349145d734a5a3c3473bdf05572d57b9d7",
         "post /api/organizations/{organization}/billing/portal": "c993533bb8daa0aba6b82588756dc700ff7b55dc24d51fc056fa7bb7ec33557c",
         "post /api/onboarding/prepare": "737d39dcb1a4952c208049680d640c8b946f800dfdc345a9f4468129bb886ae1",
-        "post /api/onboarding/create": "f216795b68d0c894d8b44dc45df964e0e77b722130ff22590c025a9d05c9d9ee",
+        "post /api/onboarding/create": "9e0f08bd98a57c891ddf2950ed53986ea799cc278b18c864889d8db95f3c66cc",
         "get /api/onboarding/icons/{owner}/{key}": "fb2037f3baa9c68d4f79c746d4ca086e9ed4cbd3c1cbccb419056f9a4ea14789",
-        "get /api/organizations/{organization}/setup": "dd99e6eb13666d83686f5ca96b7e8d4f83f7ff2d7f74dc229d2d58fb347b0686",
         "get /api/organizations/{organization}/removal": "7f1eefa83152ae56640d3d4384bb7bbeb622aa477fa7681f96e7f31d254b569e",
         "delete /api/organizations/{organization}": "0d64cc2919a9bd0d91e7d711d35eca265815369033340577ff4d50b662c39727",
         "get /api/user/removal": "27c507a1a3baa6fe74f2f2f8897b086d7924e941d8d013b81ce4dd1f2b453322",
@@ -1590,8 +1611,8 @@
         "AppWorkflowsActiveEncoded": "b073d7c6d2d9eb7634416d6b8450411db4a382e6ca2c3341d70bc40335cc4d36",
         "UserRemovalBlockedEncoded": "8d217b7503b019c887f39cdec6df4b049fef8227c4d290a4ac8e77595718bfc5",
         "OrganizationForbiddenEncoded": "3093f71eb6ed0cee5589da2c895aac0892a0a75c54aa8cc9bb7647c82d8671cc",
-        "OnboardingUnavailableEncoded": "960ad083529b5932cdcf842b617734693cc047ab299077a924bdaffac3591ca4",
         "TeamIconNotFoundEncoded": "c297da28e238bb8937cd437f2e6c7d91257fa0f1bb12931f1228e7cf69cdafc3",
+        "OnboardingUnavailableEncoded": "960ad083529b5932cdcf842b617734693cc047ab299077a924bdaffac3591ca4",
         "TeamDetailsInvalidEncoded": "14b90c35a3d822f4d1892ddbea4a0ebca28f0c095ad00147c9be3db6e51acc0a",
         "BillingUnavailableEncoded": "b4efce14a47efcc0be0559f3473f351151a518d31535c0c5cea17d6bfb68dc90",
         "BillingPlanUnavailableEncoded": "572559d4156538ef030f5676842ae32ce39b6a4812896838d408a2b44a90bbfd",
@@ -1608,7 +1629,6 @@
         "MarkdownUnavailableEncoded": "b842f2b0c39ce960b3f12b81c7fe7d0465d92ff48d36da2193d322795e8b5eb5",
         "SourceUnavailableEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
         "SourceLimitEncoded": "e9c32dc7964b276ccf75dae85f005db8372b89659cb6dda95d552204c5eca251",
-        "FullListingNameRequiredEncoded": "ac4ff2156c11e4e97c317bbc99fc43f4908aaa6675309839301b5a926639bf02",
         "RegistryErrorEncoded": "ae560c0feac6e68cdaac705c83b3f654464a7f646336643e88ce042391833694",
         "SourcePathConflictEncoded": "eaf488e53d5a2c7549a7a7085f426e54da973cc5ac5d27d048d7af3ca0a40399",
         "SourcePathNotUnicodeEncoded": "b9baadf6f3c6e251d4ee2a960c9e76b95c4636a4c8a2eff62a077b45109cc5d5",
@@ -1716,7 +1736,7 @@
         "WebhookNotFoundEncoded": "a41d685cb4e8b6c0dffed62fb30a5b1ccd6cf0f6dc12ebed6a8f9d94105058f5",
         "RequirementMismatchEncoded": "fb7614761fbb97d9c71cbb8be411be687dc9daa403c9fd2d9b5ec37bb9db44f8"
       },
-      "rest": "a8dd6975090e53fb0bf81006bd81f2d6817d8eca1971cca36019f078793a3f13"
+      "rest": "43c0a0af832c7012c720371708a6d387578ca21a35f632693829a87780afe1c2"
     }
   }
 }

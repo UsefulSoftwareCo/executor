@@ -8,10 +8,8 @@ import { fileURLToPath } from "node:url";
 import { defaultPublicRateLimits } from "@executor-js/apps-host/contracts/limits";
 import { publicRateLimitPeriodSeconds } from "./cloud-public-rate-limit.ts";
 import {
-  copySubrequests,
   defaultCallLimits,
   defaultFileLimits,
-  cloudHostLimits,
   defaultHostLimits,
 } from "@executor-js/apps-host/contracts/limits";
 import { productionStage, stageName, testStage } from "./stage.ts";
@@ -172,20 +170,16 @@ export const AppsHost = atRuntime(
           APPS: Cloudflare.DurableObject("AppHost"),
           LOADER: Cloudflare.WorkerLoader("LOADER"),
           LOADER_NAMED: true,
-          ON_CLOUDFLARE: true,
           CONTROL: Cloudflare.WorkerEntrypoint(yield* AppsCapabilities, "AppsHostControl"),
           PUBLIC_FETCH: yield* AppsOutbound,
           WAKE_LIMIT_PER_HOUR: defaultHostLimits.wakesPerHour,
           WAKE_SPACING_MS: defaultHostLimits.wakeSpacingMs,
           MEASURES_USAGE: true,
-          FIRST_RESPONSE_MS: cloudHostLimits.firstResponseMs,
-          FIRST_RESPONSE_CEILING_MS: cloudHostLimits.firstResponseCeilingMs,
-          DATABASE_BYTES_LIMIT: cloudHostLimits.databaseBytes,
+          FIRST_RESPONSE_MS: defaultHostLimits.firstResponseMs,
+          FIRST_RESPONSE_CEILING_MS: defaultHostLimits.firstResponseCeilingMs,
+          DATABASE_BYTES_LIMIT: defaultHostLimits.databaseBytes,
           RECORDS_BYTES_LIMIT: defaultHostLimits.recordsBytes,
-          IDLE_GAP_MS: cloudHostLimits.idleGapMs,
-          IDLE_HOLD_MS: cloudHostLimits.idleHoldMs,
           APP_CPU_MS: defaultCallLimits.cpuMs,
-          APP_COPY_SUBREQUESTS: copySubrequests.limits,
           APP_FILE_WRITE_BYTES: defaultFileLimits.writeBytes,
           APP_FILE_APP_BYTES: defaultFileLimits.appBytes,
         },

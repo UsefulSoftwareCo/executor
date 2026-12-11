@@ -94,8 +94,8 @@ export const makeOnboardingStore = Effect.gen(function* () {
       insert into member (id, "organizationId", "userId", role, "createdAt")
         select ${memberId}, created.id, ${userId}, 'owner', now() from created returning "organizationId"
     ), setup as (
-      insert into cloud_organization_setup (user_id, organization_id, domain, applied)
-        select ${userId}, owner."organizationId", null, true from owner returning organization_id
+      insert into cloud_organization_setup (user_id, organization_id)
+        select ${userId}, owner."organizationId" from owner returning organization_id
     ) select created.id, created.name, created.slug, created.logo
       from created join setup on setup.organization_id = created.id
     `.pipe(Effect.flatMap(Schema.decodeUnknownEffect(OnboardingReady.fields.organizations)));

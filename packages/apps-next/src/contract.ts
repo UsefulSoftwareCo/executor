@@ -7,31 +7,27 @@
  *
  * How an app is loaded:
  *
- * - The app's bundle is loaded with Worker Loader. Its main module exports a
- *   Durable Object class named {@link APP_CLASS} (see {@link AppObject}), and
- *   a default `WorkerEntrypoint` ({@link AppEntrypoint}) for what needs no
- *   database: `describe()`.
- * - The host runs that class as a facet of its own Durable Object, so the app
- *   owns the facet's SQLite database directly. SQL is not in this contract.
+ * - The app's bundle is loaded with Worker Loader. Its main module's default
+ *   export is a stateless `WorkerEntrypoint` ({@link AppEntrypoint}). No app
+ *   code runs in a Durable Object: every call is one invocation of the
+ *   entrypoint, which builds the app from its database and ends with the call.
+ * - The app's database is a trusted, host-owned Durable Object (the host's
+ *   `AppDatabase`, in its object's facet `"app"`). Every call that needs it
+ *   takes a per-invocation {@link AppInvocation} (an RPC stub of the host's
+ *   bridge) as an argument: SQL ({@link AppSql}), and where the invocation
+ *   reports ({@link CallReport}).
  * - The Worker Loader `env` carries {@link AppEnv}: the capability object
  *   ({@link HostCapabilities}, usually an RPC stub) and a few plain values.
- * - Facets cannot set alarms (workerd: "Facets currently cannot set alarms"),
- *   so the host's object holds the alarm. The app says when it next wants
- *   {@link AppObject.wake} through {@link HostClock.setWake}, and `wake()`
- *   returns the same time.
- * - The host decides when the app goes idle. After any call into the app it
- *   asks {@link AppObject.status}; when nothing is in flight, no call is open
- *   and `next` is more than about 2 s away, it arms its alarm for `next` and
- *   aborts the facet (`ctx.facets.abort`). The app keeps nothing in memory
- *   that it needs later, and starts again from its database at any moment.
+ * - Background work (workflows, scheduled jobs) runs only inside
+ *   {@link AppEntrypoint.wake}, which the host calls from its own alarm, one at
+ *   a time. Every other call stores the work it starts and says in its report
+ *   when `wake()` is next due ({@link CallReport.nextWakeAt}); the host keeps
+ *   one alarm at the earliest.
  */
 
 /** Bumped on any incompatible change. An app reports the version it was built with. */
-export const CONTRACT_VERSION = 1 as const;
+export const CONTRACT_VERSION = 2 as const;
 export type ContractVersion = typeof CONTRACT_VERSION;
-
-/** The export name of the app's Durable Object class in its main module. */
-export const APP_CLASS = "App" as const;
 
 /**
  * The request header that carries the caller's identity, as JSON
@@ -91,62 +87,188 @@ export interface CallContext {
   readonly revision?: string | undefined;
 }
 
-export interface AppObject {
+/**
+ * A SQL value as it crosses RPC: SQLite's own types. A blob arrives as a `Uint8Array` (or an
+ * `ArrayBuffer`, which a reader turns into one).
+ */
+export type SqlValue = string | number | null | Uint8Array | ArrayBuffer;
+
+/** One statement and its bindings. `sql` may hold several statements (a `.sql` migration). */
+export interface SqlStatement {
+  readonly sql: string;
+  readonly params?: ReadonlyArray<SqlValue> | undefined;
+}
+
+/** What one statement returned, as SQLite counted it. */
+export interface SqlRowResult {
+  readonly columns: ReadonlyArray<string>;
+  readonly rows: ReadonlyArray<ReadonlyArray<SqlValue>>;
+  readonly rowsRead: number;
+  readonly rowsWritten: number;
+}
+
+/** Why a statement failed, as plain data. */
+export interface SqlFailure {
+  readonly name: string;
+  readonly message: string;
+}
+
+/**
+ * The next step of an interactive transaction, pulled by the database from the app
+ * ({@link SqlTxnFeeder}). Raw `BEGIN`, `SAVEPOINT`, `COMMIT` and `ROLLBACK` statements are
+ * refused by Durable Object SQLite; these commands are how a transaction is controlled.
+ *
+ * - `exec`, `batch`: run statements in the transaction; the outcome comes with the next pull.
+ * - `savepoint`: open a nested level. `release` ends it, keeping its writes in its parent;
+ *   `rollbackTo` ends it, undoing its writes.
+ * - `commit`: end the transaction, keeping every write. `rollback`: end it, undoing every write.
+ *   Either may come at any depth: open levels end with it.
+ */
+export type SqlTxnCommand =
+  | { readonly op: "exec"; readonly statement: SqlStatement }
+  | { readonly op: "batch"; readonly statements: ReadonlyArray<SqlStatement> }
+  | { readonly op: "savepoint" }
+  | { readonly op: "release" }
+  | { readonly op: "rollbackTo" }
+  | { readonly op: "commit" }
+  | { readonly op: "rollback" };
+
+/**
+ * The outcome of the previous command. A failed statement does not end the transaction: the
+ * app decides (Effect rolls back to its savepoint, or the whole transaction).
+ */
+export type SqlTxnOutcome =
+  | { readonly ok: true; readonly value: SqlRowResult | ReadonlyArray<SqlRowResult> | null }
+  | { readonly ok: false; readonly error: SqlFailure };
+
+/**
+ * The app's side of an interactive transaction, as an RPC stub. The database calls `next` with
+ * the outcome of the previous command (`null` first) and runs the command it returns. A feeder
+ * that throws, or is slow past the host's limit, rolls the transaction back.
+ */
+export interface SqlTxnFeeder {
+  next(previous: SqlTxnOutcome | null): Promise<SqlTxnCommand>;
+}
+
+/**
+ * The app's own SQLite database. A statement's failure rejects with its message; a `batch`
+ * runs every statement or none. The host bounds what one statement or batch returns (rows,
+ * bytes, statements in a batch) and fails it, rather than return part of it, past those bounds.
+ * A transaction is bounded too: by the time between commands, its whole lifetime, and how many
+ * savepoints are open at once.
+ */
+export interface AppSql {
+  exec(statement: SqlStatement): Promise<SqlRowResult>;
+  /** The statements in order, in one transaction: all of them, or none when one fails. */
+  batch(statements: ReadonlyArray<SqlStatement>): Promise<ReadonlyArray<SqlRowResult>>;
+  /**
+   * An interactive transaction, driven by `feeder` (pull-based: the database asks for each
+   * command, so it never waits on a call the app makes while the transaction holds it). Resolves
+   * once the transaction has ended: `committed`, or `rolledBack` on a `rollback` command. While
+   * it is open, a call to `exec`, `batch` or `readOnly` on the same `AppSql` is refused at once
+   * (it would wait on the transaction forever): run those through the feeder.
+   */
+  transact(feeder: SqlTxnFeeder): Promise<"committed" | "rolledBack">;
+  /**
+   * One statement inside a transaction that is always rolled back, bounded by the request's
+   * limits; a write is refused (and undone). Executor's query over the app's database.
+   */
+  readOnly(request: QueryRequest): Promise<Result<QueryResult>>;
+  /** SQLite's page count times its page size: no table is read. */
+  databaseSize(): Promise<number>;
+}
+
+/**
+ * The per-invocation link the host passes to each {@link AppEntrypoint} method that needs the
+ * database: an RPC stub of the host's bridge to the app's `AppDatabase`. It lives as long as the
+ * call; work that goes on after the method returns (a streamed body, the report) holds a
+ * `dup()` of it and disposes that when done.
+ *
+ * The host ends the invocation once the app has reported (or a limit passed): any transaction
+ * still open is rolled back then. A host that stops the call first says so through `stopped()`.
+ */
+export interface AppInvocation extends AppSql {
+  /**
+   * The invocation's report, sent once, last: after it the app makes no more calls on this
+   * invocation. For `serve`, it may come after the method returned and after the body ended
+   * (work the request started in the background finishes first).
+   */
+  report(report: CallReport): Promise<void>;
+  /**
+   * The invocation stored work for `wake()` that is due now, and the host should not wait for
+   * the report to run it (a call that waits on that work's answer, or a stream that stays open).
+   * The host runs `wake()` soon, even while this call is open.
+   */
+  workQueued(): Promise<void>;
+  /**
+   * Settles once, when the host is done with the invocation: `true` when the host stopped the call
+   * before it ended (the app was deployed again or removed, the call was stopped, or its caller
+   * went away), and the app should give up the call's work at once; `false` when the invocation
+   * ended normally. Pending for as long as the call runs.
+   */
+  stopped(): Promise<boolean>;
+  /** The RPC stub's own: another reference to the same bridge, which outlives the call. */
+  dup(): AppInvocation;
+  [Symbol.dispose](): void;
+}
+
+/**
+ * The bundle's default export, a stateless `WorkerEntrypoint`. Every method is one invocation:
+ * it builds the app from its database, runs, reports to `db` and ends. Nothing in memory carries
+ * from one invocation to the next.
+ *
+ * `db` comes after the call's own arguments; an optional {@link HostCall} comes last.
+ */
+export interface AppEntrypoint {
+  /**
+   * What the app declares in code. Called at deploy, before `migrate()`.
+   * Needs no settings, no accounts and no database.
+   */
+  describe(): Promise<AppDescription>;
   /**
    * Every HTTP request for the app: `/mcp`, its routes, the page's API.
-   * Streams both ways. The caller, if any, is in {@link IDENTITY_HEADER}.
+   * Streams both ways. The caller, if any, is in {@link IDENTITY_HEADER}. (A `WorkerEntrypoint`'s
+   * own `fetch` takes no other argument, so requests come here.)
    */
-  fetch(request: Request): Promise<Response>;
+  serve(request: Request, db: AppInvocation): Promise<Response>;
   /**
-   * Background work is due (the host's alarm fired). Runs everything due now,
-   * then returns its status and what it recorded. The host sets its next alarm
-   * from `status.next`.
+   * Background work is due (the host's alarm fired). The only call that runs a runner: it runs
+   * everything due, waits for what it started to finish or suspend (up to a bound), prunes ended
+   * runs, and reports. The host runs at most one at a time, and calls it once when a build
+   * becomes active: a runner's start is what schedules the app's jobs.
    */
-  wake(): Promise<Settled>;
-  /**
-   * {@link status}, together with everything the app has recorded since it
-   * was last asked: spans, logs, run updates and step attempts. The host calls
-   * it wherever it decides whether to let the app go, and stores the batch
-   * before it aborts the app, so the last batch is never lost to an abort.
-   */
-  settle(): Promise<Settled>;
+  wake(db: AppInvocation): Promise<void>;
   /**
    * The platform's own cleanup and nothing else: removes ended runs past their retention from
    * the app's database, as {@link wake} does, but starts none of the app's code and runs no due
    * work, so it adds no data. It keeps removing until nothing is left to remove or a few seconds
-   * have passed. The host calls it while the app's database is full, and reads
-   * `status.databaseBytes` to see whether the app is back under its limit.
+   * have passed. The host calls it while the app's database is full.
    */
-  cleanup(): Promise<Settled>;
-  /**
-   * Whether anything is in flight and when the next work is due. Cheap: no
-   * start-up, no I/O beyond the app's own database. The host asks after every
-   * call to decide whether to let the app go.
-   */
-  status(): Promise<AppStatus>;
-  /**
-   * The build this copy was loaded with (`EXECUTOR_APP_BUILD`), or `null` when it was given none.
-   * No other effect. Optional until every runtime has it.
-   */
-  build?(): Promise<string | null>;
+  cleanup(db: AppInvocation): Promise<void>;
+  /** The build this copy was loaded with (`EXECUTOR_APP_BUILD`), or `null` when it was given none. */
+  build(): Promise<string | null>;
   /**
    * The host recorded the app's events up to and including `through` (a `seq` from
-   * {@link Settled.events}): the app forgets them. Optional until every runtime has it.
+   * {@link CallReport.events}): the app forgets them.
    */
-  eventsTaken?(through: number): Promise<void>;
+  eventsTaken(through: number, db: AppInvocation): Promise<void>;
   /** Run the app's `migrations/`. Called at deploy, after `describe()`, before the version takes traffic. */
-  migrate(): Promise<MigrateResult>;
+  migrate(db: AppInvocation): Promise<MigrateResult>;
   /**
    * An account was linked, or is about to be unlinked. Runs the app's hooks. For a `linked` event
    * the app first runs the account's check (see `checkAccount`), gives the hook the external id
    * it returned, and returns the check's answer with the result.
    */
-  accountEvent(event: AccountEvent): Promise<AccountEventResult>;
+  accountEvent(event: AccountEvent, db: AppInvocation): Promise<AccountEventResult>;
   /**
    * Run the provider's check of one linked account, inside the app, bounded to 10 s. The host
    * stores the answer as display text and never makes the check's requests itself.
    */
-  checkAccount(account: AccountRef, call?: HostCall): Promise<Result<AccountProfile>>;
+  checkAccount(
+    account: AccountRef,
+    db: AppInvocation,
+    call?: HostCall,
+  ): Promise<Result<AccountProfile>>;
   /**
    * Run the provider's check on a credential not yet linked, as `checkAccount` does, before the
    * host saves it. The account's token is the one given; nothing is asked of the host.
@@ -154,29 +276,28 @@ export interface AppObject {
   checkCredential(
     account: AccountRef,
     credential: AccountCredential,
+    db: AppInvocation,
     call?: HostCall,
   ): Promise<Result<AccountProfile>>;
   /** Run the app's own check of a setting it declared with a check. */
-  check(input: { readonly setting: string }, call?: HostCall): Promise<Result<CheckResult>>;
+  check(
+    input: { readonly setting: string },
+    db: AppInvocation,
+    call?: HostCall,
+  ): Promise<Result<CheckResult>>;
   /**
-   * Cancel a run: a workflow is interrupted (Effect's `WorkflowEngine.interrupt`);
-   * a scheduled job's slot is forgotten, so it stops retrying. Optional until the
-   * runtime implements it; the host treats a missing method as `Unsupported`.
+   * Cancel a run: a workflow is interrupted (Effect's `WorkflowEngine.interrupt`, delivered by the
+   * next `wake()`); a scheduled job's slot is forgotten, so it stops retrying.
    */
-  cancelRun?(run: RunRef): Promise<Result<RunControlResult>>;
+  cancelRun(run: RunRef, db: AppInvocation): Promise<Result<RunControlResult>>;
   /**
-   * Run again from the start. A workflow is forgotten by the engine and executed
-   * afresh with the payload it was first started with, so steps that had
-   * succeeded run again. A scheduled job runs now (see {@link runJob}).
+   * Run again from the start. A workflow is forgotten by the engine and stored afresh with the
+   * payload it was first started with, so steps that had succeeded run again. A scheduled job runs
+   * now (see {@link runJob}).
    */
-  rerunRun?(run: RunRef): Promise<Result<RunControlResult>>;
+  rerunRun(run: RunRef, db: AppInvocation): Promise<Result<RunControlResult>>;
   /** Run a scheduled job now, outside its schedule. Its schedule is unchanged. */
-  runJob?(job: { readonly name: string }): Promise<Result<RunControlResult>>;
-  /**
-   * A read-only query over the app's own database, inside a transaction that is
-   * always rolled back, bounded by the request's limits.
-   */
-  query?(request: QueryRequest): Promise<Result<QueryResult>>;
+  runJob(job: { readonly name: string }, db: AppInvocation): Promise<Result<RunControlResult>>;
 }
 
 /** One run: a workflow execution, or one slot of a scheduled job. */
@@ -213,52 +334,12 @@ export interface QueryResult {
   readonly rowsRead: number;
 }
 
-/** The bundle's default export, a `WorkerEntrypoint`: what needs no object and no database. */
-export interface AppEntrypoint {
-  /**
-   * What the app declares in code. Called at deploy, before `migrate()`.
-   * Needs no settings, no accounts and no database.
-   */
-  describe(): Promise<AppDescription>;
-}
-
+/** What the host learns of the app's stored state at the end of every invocation. */
 export interface AppStatus {
   /**
-   * Background work is executing or about to: a workflow body or scheduled
-   * run in progress, start-up still writing its first schedule, or a write to
-   * the job tables in the last moments. Open calls are not included: the host
-   * counts its own calls (a streaming response until its body ends), and
-   * `openCalls` says how many the app has. The host must not abort the app
-   * while this is true or a call is open. A host instance that did not open
-   * those calls (a fresh instance after the old one was replaced) learns them
-   * only from `openCalls`: it must not let the copy go while `openCalls > 0`.
-   */
-  readonly inFlight: boolean;
-  /**
-   * Calls into the app's `fetch` that have not ended: a streamed response until
-   * its body has been sent or the client went away. The host's own calls
-   * (`wake`, `settle`, `migrate`, ...) are not counted. While it is above 0,
-   * `askAgainAt` is set, so the host asks again without polling.
-   */
-  readonly openCalls: number;
-  /** Why, for logs: `workflow`, `due`, `starting`, `writing`, `scheduling`, `needs-setup`, `failed`. */
-  readonly reasons: ReadonlyArray<string>;
-  /** Epoch milliseconds of the next due work, or `null` when nothing is scheduled. */
-  readonly next: number | null;
-  /**
-   * While `inFlight` or calls are open, when the host should ask again (epoch milliseconds), so
-   * it need not poll: soon for work that settles in moments (start-up, a job
-   * storing its next run), later for a workflow body or a run in progress. The
-   * app also calls `clock.setWake(now)` the moment busy work settles, so the
-   * host can decide then. `null` when not in flight and no call is open.
-   */
-  readonly askAgainAt: number | null;
-  /**
-   * Set when the app's code could not start (its Layer failed to build) on the
-   * last attempt. While set, `inFlight` is false and `next` is null: nothing
-   * runs until the cause is fixed, so the host lets the app go and does not
-   * retry it in a loop. The next call into the app tries again (after a
-   * missing setting has been set, say) and clears it on success.
+   * Set when the app's code could not start (its Layer failed to build) in this invocation.
+   * Nothing runs until the cause is fixed; the next call tries again (after a missing setting has
+   * been set, say). `null` when it started, or when the call needed no start (`migrate`, `cleanup`).
    */
   readonly failure: StartFailure | null;
   /**
@@ -269,24 +350,11 @@ export interface AppStatus {
    */
   readonly parked: ReadonlyArray<ParkedRuns>;
   /**
-   * The size of the app's own database, in bytes (SQLite's page count times its page size: no
-   * table is read). On a host where the app's database shares a storage limit with the host's
-   * own object, the host stops the app before the shared limit is reached. `null` where the
-   * runtime cannot read it.
-   */
-  readonly databaseBytes: number | null;
-  /**
-   * An id the runtime makes once per isolate (on its first answer). The host compares it with
-   * the last answer for the same loaded build: a change means the platform gave the app a fresh
-   * isolate (on Cloudflare, silently, after it ran out of memory).
-   */
-  readonly isolate: string;
-  /**
    * The build this copy was loaded for ({@link AppEnv.EXECUTOR_APP_BUILD}), as the host gave it,
    * or `null` when the host gave none. The runtime only reports it: the host compares it with the
-   * build it meant to load. Absent from an older runtime.
+   * build it meant to load.
    */
-  readonly build?: string | null | undefined;
+  readonly build: string | null;
 }
 
 /** Runs of one workflow or scheduled job that this version does not have. */
@@ -329,27 +397,34 @@ export interface StartFailureBody {
   readonly hint: string;
 }
 
-/** What `wake()` and `settle()` return: the status, and the drained batch (`null` when nothing was recorded). */
-export interface Settled {
+/**
+ * What an invocation reports to its host, once, last ({@link AppInvocation.report}). The host
+ * keeps one native alarm at the earliest `nextWakeAt` it holds, tells open pages when
+ * `pagesChanged`, and records the rest.
+ */
+export interface CallReport {
+  /**
+   * When `wake()` is next due, in epoch milliseconds, from the app's database after this call:
+   * the earliest stored work for code this version has (a due message, a sleeping workflow, a
+   * scheduled run, a retry). At or before now when work is waiting; `null` when nothing is stored
+   * to run.
+   */
+  readonly nextWakeAt: number | null;
+  /** The app's own data changed in this call (a write to its own tables): the host tells open pages. */
+  readonly pagesChanged: boolean;
   readonly status: AppStatus;
+  /** What this invocation recorded: spans, logs, run updates and step attempts. `null` when nothing. */
   readonly batch: TelemetryBatch | null;
   /**
-   * The app as it started, with its real settings: the scheduled jobs and workflows that
-   * actually registered, its public paths, accounts, settings and MCP server. Sent once, in the
-   * first `settle()` or `wake()` answer after each start (a settings change restarts the app).
-   * The host replaces what `describe()` said at deploy, which ran with no settings, with it.
-   */
-  readonly description?: AppDescription | undefined;
-  /**
    * Events the app emitted that the host has not yet taken, oldest first, at most
-   * {@link EVENTS_PER_ANSWER}. Absent when there are none. They come again in every answer until
-   * the host calls {@link AppObject.eventsTaken} with the last `seq` it recorded.
+   * {@link EVENTS_PER_ANSWER}. Absent when there are none. They come again in every report until
+   * the host calls {@link AppEntrypoint.eventsTaken} with the last `seq` it recorded.
    */
   readonly events?: ReadonlyArray<EmittedEvent> | undefined;
   /**
    * Events the host had not taken {@link EVENT_RETENTION_MS} after they were written, which this
-   * answer deleted: how many, and when the oldest was written (epoch milliseconds). Absent when
-   * none were.
+   * invocation deleted: how many, and when the oldest was written (epoch milliseconds). Absent
+   * when none were.
    */
   readonly eventsDropped?: { readonly count: number; readonly oldestAt: number } | undefined;
 }
@@ -357,7 +432,7 @@ export interface Settled {
 /** How long an emitted event waits for the host before it is dropped: the store's event retention. */
 export const EVENT_RETENTION_MS = 3 * 24 * 60 * 60_000;
 
-/** The most events one `wake()` or `settle()` answer carries. */
+/** The most events one report carries. */
 export const EVENTS_PER_ANSWER = 100;
 
 export interface MigrateResult {
@@ -464,12 +539,11 @@ export interface ScheduledJobDescription {
   readonly next: number | null;
   /**
    * `ClusterCron`'s own flag. When `false` (Effect's default) each slot is its
-   * own run, and a run that outlasts its interval overlaps the next one
-   * whenever the runner starts while it is due or running: Effect's start-up
-   * singleton schedules the slot after "now" beside the run. On Executor every
-   * wake from idle is a runner start, so this happens with no crash or kill.
-   * When `true`, runs never overlap and missed slots are caught up in order.
-   * Either is a valid choice; reported for the host to show, not to refuse.
+   * own run, and the next slot is the one after the run ends. When `true`, runs
+   * never overlap and missed slots are caught up in order. Every `wake()` starts
+   * a runner, but a job whose chain of runs is stored is not scheduled again at
+   * start, so neither mode overlaps a run with itself. Either is a valid choice;
+   * reported for the host to show, not to refuse.
    */
   readonly calculateNextRunFromPrevious: boolean;
   /** How old a missed slot may be and still run, in milliseconds. */
@@ -646,7 +720,7 @@ export interface AppEnv {
   readonly EXECUTOR_CONTRACT_VERSION: number;
   /**
    * The build the host loaded this copy of the app for. The copy reports it in
-   * {@link AppStatus.build}, so the host can tell an answer from another build.
+   * {@link AppStatus.build}, so the host can tell a report from another build.
    */
   readonly EXECUTOR_APP_BUILD?: string | undefined;
 }
@@ -660,7 +734,6 @@ export interface HostCapabilities {
   readonly accounts: HostAccounts;
   readonly settings: HostSettings;
   readonly files: HostFiles;
-  readonly clock: HostClock;
   readonly telemetry: HostTelemetry;
   /** Present only where there is a shell. */
   readonly process?: HostProcess | undefined;
@@ -821,14 +894,6 @@ export interface HostFiles {
   remove(path: string, options?: { readonly recursive?: boolean }): Promise<Result<null>>;
 }
 
-export interface HostClock {
-  /**
-   * When the app next wants `wake()`, in epoch milliseconds; `null` for never.
-   * Replaces the previous value. The host keeps it in its alarm.
-   */
-  setWake(at: number | null): Promise<void>;
-}
-
 export interface SpanRecord {
   readonly traceId: string;
   readonly spanId: string;
@@ -959,10 +1024,10 @@ export interface HostTelemetry {
 
 export interface HostPages {
   /**
-   * The app's own data changed (a write to one of its tables, or the author's
-   * `Changes.notify`). The host tells every open page, which fetches again.
-   * Says nothing about what changed. The app calls it at most every few
-   * milliseconds; the host may coalesce.
+   * The author's `Changes.notify`: the app's data changed in a way its database
+   * cannot see. The host tells every open page, which fetches again. Says
+   * nothing about what changed; the host may coalesce. (A write to the app's own
+   * tables is reported in {@link CallReport.pagesChanged} instead.)
    */
   changed(): Promise<void>;
 }

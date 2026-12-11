@@ -271,6 +271,9 @@ AppSlugTakenEncoded.message: string
 AppSlugTakenEncoded.owner: string (minLength 1)
 AppSlugTakenEncoded.slug: string (pattern "^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?$")
 AppSlugTakenEncoded: closed object
+AppUnavailableEncoded._tag: "AppUnavailable"
+AppUnavailableEncoded.message: string
+AppUnavailableEncoded: closed object
 AppVersionChangedEncoded description: The app's active version changed. Read the latest source and reconcile changes before retrying.
 AppVersionChangedEncoded._tag: "AppVersionChanged"
 AppVersionChangedEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
@@ -491,6 +494,9 @@ DashboardUnauthorizedEncoded.recovery.action: string
 DashboardUnauthorizedEncoded.recovery.instructions: string
 DashboardUnauthorizedEncoded.recovery: closed object
 DashboardUnauthorizedEncoded: closed object
+DatabaseFullEncoded._tag: "DatabaseFull"
+DatabaseFullEncoded.message: string
+DatabaseFullEncoded: closed object
 DeclaredAccounts.declared: Array<closed object>
 DeclaredAccounts.declared[].definition.auth.*: closed object | closed object | closed object | closed object | closed object
 DeclaredAccounts.declared[].definition.auth.*|1.fields: object
@@ -736,14 +742,6 @@ FrameworkVersionMismatchEncoded.served.digest: string
 FrameworkVersionMismatchEncoded.served.version: string
 FrameworkVersionMismatchEncoded.served: closed object
 FrameworkVersionMismatchEncoded: closed object
-FullListingNameRequiredEncoded._tag: "FullListingNameRequired"
-FullListingNameRequiredEncoded.fullName: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
-FullListingNameRequiredEncoded.message: string
-FullListingNameRequiredEncoded.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
-FullListingNameRequiredEncoded.recovery.action: string
-FullListingNameRequiredEncoded.recovery.instructions: string
-FullListingNameRequiredEncoded.recovery: closed object
-FullListingNameRequiredEncoded: closed object
 HostDeclarationInvalidEncoded._tag: "HostDeclarationInvalid"
 HostDeclarationInvalidEncoded.code?: string (maxLength 128)
 HostDeclarationInvalidEncoded.errorName?: string (maxLength 128)
@@ -958,6 +956,17 @@ PublicationIssueEncoded._tag: "PublicationIssue"
 PublicationIssueEncoded.name: string | null
 PublicationIssueEncoded.reason: "missing-manifest" | "invalid-json" | "missing-name" | "unscoped-name" | "invalid-name" | "invalid-metadata" | "invalid-source" | "limit" | "forbidden-scope" | "name-taken"
 PublicationIssueEncoded: closed object
+QueryRejectedEncoded._tag: "QueryRejected"
+QueryRejectedEncoded.message: string
+QueryRejectedEncoded.reason: "QueryRefused" | "QueryFailed"
+QueryRejectedEncoded: closed object
+RecordsAccessDeniedEncoded._tag: "RecordsAccessDenied"
+RecordsAccessDeniedEncoded.message: string
+RecordsAccessDeniedEncoded: closed object
+RecordsNotKeptEncoded._tag: "RecordsNotKept"
+RecordsNotKeptEncoded.app: string
+RecordsNotKeptEncoded.message: string
+RecordsNotKeptEncoded: closed object
 RegistryErrorEncoded._tag: "RegistryError"
 RegistryErrorEncoded.message: string
 RegistryErrorEncoded.reason: "not-found" | "forbidden" | "conflict" | "changed" | "invalid-source" | "invalid-manifest" | "storage" | "network" | "status" | "invalid-response" | "limit" | "unsupported"
@@ -985,6 +994,19 @@ RequirementMismatchEncoded.recovery: closed object
 RequirementMismatchEncoded.requirement: string
 RequirementMismatchEncoded.scope: "app" | "user"
 RequirementMismatchEncoded: closed object
+RunCleanedUpEncoded._tag: "RunCleanedUp"
+RunCleanedUpEncoded.message: string
+RunCleanedUpEncoded.run: string
+RunCleanedUpEncoded: closed object
+RunControlFailedEncoded._tag: "RunControlFailed"
+RunControlFailedEncoded.message: string
+RunControlFailedEncoded.reason: string
+RunControlFailedEncoded.run: string
+RunControlFailedEncoded: closed object
+RunNotFoundEncoded._tag: "RunNotFound"
+RunNotFoundEncoded.message: string
+RunNotFoundEncoded.run: string
+RunNotFoundEncoded: closed object
 ScheduleConflictEncoded description: The schedule changed or is already running. Read the schedule again before retrying.
 ScheduleConflictEncoded._tag: "ScheduleConflict"
 ScheduleConflictEncoded.message: string
@@ -1183,6 +1205,14 @@ ToolRunApprovalRefusedEncoded.recovery.action: string
 ToolRunApprovalRefusedEncoded.recovery.instructions: string
 ToolRunApprovalRefusedEncoded.recovery: closed object
 ToolRunApprovalRefusedEncoded: closed object
+TraceCleanedUpEncoded._tag: "TraceCleanedUp"
+TraceCleanedUpEncoded.message: string
+TraceCleanedUpEncoded.trace: string
+TraceCleanedUpEncoded: closed object
+TraceNotFoundEncoded._tag: "TraceNotFound"
+TraceNotFoundEncoded.message: string
+TraceNotFoundEncoded.trace: string
+TraceNotFoundEncoded: closed object
 VersionBuildFailedEncoded._tag: "VersionBuildFailed"
 VersionBuildFailedEncoded.location?: closed object | null
 VersionBuildFailedEncoded.location?|1.column?: integer (minimum -9007199254740991, maximum 9007199254740991) | null

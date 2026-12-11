@@ -1,5 +1,5 @@
 import type { ExploreListing } from "@executor-js/app-atproto/contracts";
-import { serializeListingBootstrap, type listingPageMeta } from "./public-listing.ts";
+import { serializeBootstrap, type PageMeta, type PublisherBootstrap } from "./public-listing.ts";
 
 interface PageElement {
   readonly setAttribute: (name: string, value: string) => unknown;
@@ -10,8 +10,6 @@ declare class HTMLRewriter {
   on(selector: string, handlers: { readonly element: (element: PageElement) => void }): this;
   transform(response: Response): Response;
 }
-
-type ListingPageMeta = ReturnType<typeof listingPageMeta>;
 
 const escapeAttribute = (value: string) => value.replaceAll("&", "&amp;");
 
@@ -37,35 +35,48 @@ export const withListingUrl = (page: Response, canonical: string): Response =>
       .transform(page),
   );
 
+const withPageMeta = (
+  page: Response,
+  meta: PageMeta,
+  bootstrap: { readonly id: string; readonly value: ExploreListing | PublisherBootstrap },
+): Response => {
+  const rewriter = new HTMLRewriter()
+    .on("head", {
+      element: (element) => {
+        element.append(
+          `<script id="${bootstrap.id}" type="application/json">${serializeBootstrap(bootstrap.value)}</script>`,
+          { html: true },
+        );
+      },
+    })
+    .on("title", {
+      element: (element) => {
+        element.setInnerContent(meta.heading);
+      },
+    })
+    .on('meta[name="description"]', attribute("content", meta.description))
+    .on('link[rel="canonical"]', attribute("href", meta.canonical))
+    .on('meta[property="og:url"]', attribute("content", meta.canonical))
+    .on('meta[property="og:title"]', attribute("content", meta.heading))
+    .on('meta[property="og:description"]', attribute("content", meta.description))
+    .on('meta[property="og:image:alt"]', attribute("content", meta.heading))
+    .on('meta[name="twitter:title"]', attribute("content", meta.heading))
+    .on('meta[name="twitter:description"]', attribute("content", meta.description));
+  if (meta.image !== undefined)
+    rewriter
+      .on('meta[property="og:image"]', attribute("content", meta.image))
+      .on('meta[name="twitter:image"]', attribute("content", meta.image));
+  return withoutValidators(rewriter.transform(page));
+};
+
 export const withListingMeta = (
   page: Response,
-  meta: ListingPageMeta,
+  meta: PageMeta,
   listing: ExploreListing,
-): Response =>
-  withoutValidators(
-    new HTMLRewriter()
-      .on("head", {
-        element: (element) => {
-          element.append(
-            `<script id="__executor_listing__" type="application/json">${serializeListingBootstrap(listing)}</script>`,
-            { html: true },
-          );
-        },
-      })
-      .on("title", {
-        element: (element) => {
-          element.setInnerContent(meta.heading);
-        },
-      })
-      .on('meta[name="description"]', attribute("content", meta.description))
-      .on('link[rel="canonical"]', attribute("href", meta.canonical))
-      .on('meta[property="og:url"]', attribute("content", meta.canonical))
-      .on('meta[property="og:title"]', attribute("content", meta.heading))
-      .on('meta[property="og:description"]', attribute("content", meta.description))
-      .on('meta[property="og:image"]', attribute("content", meta.image))
-      .on('meta[property="og:image:alt"]', attribute("content", meta.heading))
-      .on('meta[name="twitter:title"]', attribute("content", meta.heading))
-      .on('meta[name="twitter:description"]', attribute("content", meta.description))
-      .on('meta[name="twitter:image"]', attribute("content", meta.image))
-      .transform(page),
-  );
+): Response => withPageMeta(page, meta, { id: "__executor_listing__", value: listing });
+
+export const withProfileMeta = (
+  page: Response,
+  meta: PageMeta,
+  bootstrap: PublisherBootstrap,
+): Response => withPageMeta(page, meta, { id: "__executor_profile__", value: bootstrap });

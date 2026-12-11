@@ -211,6 +211,7 @@ export default defineConfig({
           "/concepts/apps-and-versions",
           "/concepts/tools-and-approvals",
           "/concepts/organizations-and-access",
+          "/concepts/publishing-on-atproto",
         ],
       },
       {

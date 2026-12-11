@@ -18,9 +18,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 
 ## Counts
 
-- features: 75
-- behaviors: 380
-- features on `local-web`: 36
+- features: 74
+- behaviors: 382
+- features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
 - features on `local-api`: 27
@@ -35,9 +35,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - claimed Cloud web routes: 36
 - claimed self-host web routes: 32
 - claimed docs routes: 2
-- claimed marketing routes: 6
-- claimed local HTTP endpoints: 222
-- claimed Cloud HTTP endpoints: 201
+- claimed marketing routes: 7
+- claimed local HTTP endpoints: 221
+- claimed Cloud HTTP endpoints: 199
 - claimed self-host HTTP endpoints: 151
 - claimed CLI commands: 42
 - claimed MCP tools: 6
@@ -1468,7 +1468,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `cloud-web` 2 http: `GET /.well-known/oauth-protected-resource/:selector/mcp/toolkits/:toolkit`
 - reach `cloud-web` 2 http: `GET /api/oauth/client-id-metadata.json`
 - reach `cloud-web` 2 http: `GET /api/oauth/client-id-metadata/*`
-- reach `cloud-web` 2 http: `GET /api/v1-handoff`
 - reach `cloud-web` 2 http: `GET /sign-up`
 - reach `cloud-web` 2 http: `GET /signup`
 - behavior `v1-url-connects` works: Signing in from a v1 URL connects the client to the organization that URL names.
@@ -1847,20 +1846,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `api-pair` proof: Opening the address signs the browser in to the dashboard.
 - behavior `api-pair` only on: `local-api`
 
-## local.owner-migration
-
-- title: Records of other owners
-- summary: After an upgrade, the local dashboard tells you when records saved under another owner are waiting to move, or could not move, and how to finish.
-- unsure: It appears only on installations upgraded from older versions, so it may be an upgrade notice rather than a feature.
-- surfaces: `local-web`
-- reach `local-web` 1: Any dashboard page › Banner at the top
-- reach `local-web` 1 web-route: `/`
-- reach `local-web` 1 http: `GET /dashboard/api/owner-migration`
-- behavior `waiting-records-explained` works: The banner says that records of other owners wait to move, and says to restart Executor to move them.
-- behavior `waiting-records-explained` proof: After a restart with nothing left to move, the banner is gone.
-- behavior `failed-move-reported` fails: When records could not move, the banner lists each one, such as an OAuth client or a pending approval, with what to do about it.
-- behavior `failed-move-reported` proof: The banner stays, listing the same records, until each is resolved.
-
 ## local.rotate-api-key
 
 - title: Rotate local API key
@@ -2026,7 +2011,6 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - surfaces: `cloud-web`, `self-host-web`
 - reach `cloud-web` 1: After creating a team › Setup
 - reach `cloud-web` 1 web-route: `/org/$organizationSlug/setup`
-- reach `cloud-web` 1 http: `GET /api/organizations/:organization/setup`
 - reach `cloud-web` 2: Setup › Connect your assistant › Add the MCP server › Send your first prompt
 - reach `cloud-web` 2 web-route: `/org/$organizationSlug/setup/assistant`
 - reach `cloud-web` 2 http: `GET /api/organizations/:organization/mcp-connections`
@@ -2200,9 +2184,10 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - title: App directory
 - summary: Browse and search published apps on the public website and view each app's overview.
 - surfaces: `marketing`
-- reach `marketing` 1: Website › Explore › Search apps… › A published app at /explore/scope/name › About this app
+- reach `marketing` 1: Website › Explore › Search apps… › A published app at /explore/scope/name › About this app › A publisher's profile at /explore/handle
 - reach `marketing` 1 web-route: `/explore`
 - reach `marketing` 1 web-route: `/explore/detail`
+- reach `marketing` 1 web-route: `/explore/profile`
 - reach `marketing` 1 http: `GET /api/registry/apps`
 - reach `marketing` 1 http: `GET /api/registry/catalog-readme`
 - reach `marketing` 1 http: `GET /api/registry/file`
@@ -2217,6 +2202,10 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `canonical-url` proof: GET and HEAD requests redirect non-canonical URLs with 308 to the canonical listing path.
 - behavior `preview-card` works: Published app pages carry per-app Open Graph and Twitter card metadata and serve a 2400x1260 PNG preview card at both canonical and short or @-prefixed og.png paths.
 - behavior `preview-card` proof: Canonical page metadata names the app and links to its versioned og.png card.
+- behavior `publisher-profile` works: /explore/<handle> shows a publisher's avatar, @handle, count of published apps and every app published under that handle in Explore's order, with Search apps for publishers of more than 12; each app page's @handle links to it, and short, @-prefixed, mixed-case and legacy /apps profile URLs redirect to it.
+- behavior `publisher-profile` proof: The profile page's head names @handle — Executor Explore and links to its og.png card, and its first page of apps arrives with the page.
+- behavior `unknown-publisher` refuses: The profile of a handle with no published apps answers 404 and says Publisher not found with a link back to Explore.
+- behavior `unknown-publisher` proof: No apps are listed.
 - behavior `unpublished-app` refuses: The page of an unpublished or unknown app says App not found and links back to Explore.
 - behavior `unpublished-app` proof: No source files are shown.
 
@@ -2287,6 +2276,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `publish-commit` works: Publishing a commit creates or updates the listing named by its package name, shown as Your app's listing.
 - behavior `publish-commit` proof: executor apps published lists the package, and the public app directory shows it.
 - behavior `publish-commit` only on: `cloud-web`, `self-host-web`, `cli`
+- behavior `listing-preview` works: Before publishing, Publish previews the app's Explore listing (icon, title, publisher, version and description), lists whether it has an icon, description, README, screenshots and, for an Apps v2 app with a page, an interactive preview, and offers a prompt that asks your agent to fill in what is missing.
+- behavior `listing-preview` proof: The preview and the list match the app's saved files, and Copy prompt copies a prompt naming the missing parts and the app-publishing skill.
+- behavior `listing-preview` only on: `cloud-web`, `self-host-web`
 - behavior `fix-before-publishing` refuses: An app that cannot be published yet says what to fix, such as Add a package name, Use a valid public name or Reduce the package size.
 - behavior `fix-before-publishing` proof: No listing is created or changed.
 - behavior `fix-before-publishing` only on: `cloud-web`, `self-host-web`, `cli`
@@ -2405,6 +2397,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `atproto-reads` works: An ATProto client reads a published package's records, its bundle blob and the publisher's DID document through XRPC and did:web.
 - behavior `atproto-reads` proof: The record CIDs and the blob's hash match what the registry resolved, and the DID document names the organization's handle.
 - behavior `atproto-reads` only on: `cloud-api`
+- behavior `new-format-icon` works: Publishing a version of a new-format app (apps 2 or later) packs its ui/icon.svg as the package's icon, without deploying it first, and Explore lists the package with that icon.
+- behavior `new-format-icon` proof: /api/registry/explore names an image/svg+xml icon blob for the package, and an ATProto client reads exactly the committed ui/icon.svg's bytes from it.
+- behavior `new-format-icon` only on: `cloud-api`
 - behavior `no-package-registry` refuses: Publishing or resolving a signed package on an Executor without a package registry says this Executor does not host a package registry.
 - behavior `no-package-registry` proof: No package version is created.
 - behavior `no-package-registry` only on: `local-api`, `self-host-api`

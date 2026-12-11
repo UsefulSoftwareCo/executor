@@ -116,7 +116,6 @@ GET /api/organizations/:organization/removal  endpoint organizationRemoval.previ
 GET /api/organizations/:organization/resources  endpoint resourceAccess.directory (ExecutorCloudApi)
 GET /api/organizations/:organization/scheduled-runs  endpoint schedules.runs (ExecutorCloudApi)
 GET /api/organizations/:organization/scheduled-runs/:run/approval  endpoint schedules.approval (ExecutorCloudApi)
-GET /api/organizations/:organization/setup  endpoint setup.sequence (ExecutorCloudApi)
 GET /api/organizations/:organization/tool-calls  endpoint toolCalls.list (ExecutorCloudApi)
 GET /api/organizations/:organization/tool-calls/filters  endpoint toolCalls.filters (ExecutorCloudApi)
 GET /api/organizations/:organization/webhook-setup/:app/:subscription  endpoint webhookSetup.read (ExecutorCloudApi)
@@ -126,10 +125,11 @@ GET /api/registry/explore  endpoint packageRegistry.explore
 GET /api/registry/file  endpoint registry.file
 GET /api/registry/icon  endpoint registry.icon
 GET /api/registry/package  endpoint packageRegistry.package
+GET /api/registry/preview/*  raw router handler
 GET /api/registry/resolve  endpoint packageRegistry.resolve
+GET /api/registry/skill/*  raw router handler
 GET /api/registry/source  endpoint registry.snapshot
 GET /api/user/removal  endpoint userRemoval.preview (ExecutorCloudApi)
-GET /api/v1-handoff  raw router handler
 GET /api/viewer  endpoint viewer.get (ExecutorCloudApi)
 GET /app-auth  raw router handler
 GET /apps/*  raw router handler

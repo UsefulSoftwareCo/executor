@@ -1,10 +1,22 @@
 /** Public app listings identify a chosen Git revision, without package versions or dependency resolution. */
-import { Effect, Option, Schema } from "effect";
+import { Effect, Option, Result, Schema } from "effect";
+import { Base64 } from "effect/encoding";
 import { AppIcon } from "apps/contracts";
+import { appUiDocuments } from "apps/ui/contracts";
 import { ApiError } from "@executor-js/utils/api-error";
 import { appSlug } from "./app-slug.ts";
 import { AppId, JsonObject, OwnerId } from "./shared.ts";
-import { SourceCommit, SourceFilePath, SourceFiles, SourceRevision, isTextFile } from "./source.ts";
+import {
+  SourceCommit,
+  SourceFilePath,
+  SourceFiles,
+  SourceRevision,
+  appsMajorOfSource,
+  isNewFormatMajor,
+  isTextFile,
+  sourceFileBytes,
+  type SourceFile,
+} from "./source.ts";
 
 /**
  * The hosted Executor API origin: the default public registry and the host the CLI and SDK call.
@@ -66,17 +78,6 @@ export class PublicationIssue extends Schema.TaggedError<PublicationIssue>()("Pu
   name: Schema.NullOr(Schema.String),
 }) {}
 
-/** Read-only publication checks for this app and owner; publishing rechecks the same rules. */
-export const PublicationReadiness = Schema.Union([
-  Schema.Struct({ status: Schema.Literal("ready"), manifest: PackageManifest }),
-  Schema.Struct({
-    status: Schema.Literal("blocked"),
-    issue: PublicationIssue,
-    suggestedName: Schema.NullOr(PackageName),
-  }),
-]);
-export type PublicationReadiness = typeof PublicationReadiness.Type;
-
 /**
  * One current public listing. The commit is the author's selected Git revision. The title is the
  * package's `executor.title` at that commit; listings published before titles were kept have none.
@@ -90,9 +91,11 @@ export const Publication = Schema.Struct({
 });
 export type Publication = typeof Publication.Type;
 /**
- * The image a listing shows for itself: an icon the app declared on `defineApp`, recorded from
- * its build of the published commit, or from a build of the same code when that commit only
- * changed the listing's words. Kept out of `Publication` so listing every app stays small.
+ * The image a listing shows for itself. A new-format app's is the `ui/icon.svg` of the published
+ * commit, read as text and checked like a build checks it, never run. Today's format's is an icon
+ * the app declared on `defineApp`, recorded from its build of the published commit, or from a
+ * build of the same code when that commit only changed the listing's words. Kept out of
+ * `Publication` so listing every app stays small.
  */
 export const PublicationIcon = Schema.Struct({
   src: AppIcon.fields.src.check(Schema.isPattern(/^data:image\//u)),
@@ -118,6 +121,425 @@ export const publicationIcon = (
     inline.find((icon) => icon.theme === undefined);
   return chosen === undefined ? undefined : { src: chosen.src };
 };
+/** Screenshots a listing shows at most, and the bytes each may take. */
+export const listingScreenshotLimits = { count: 5, bytes: 2 * 1024 * 1024 } as const;
+/** The bytes a listing's README may take. */
+export const listingReadmeMaxBytes = 512 * 1024;
+/** Limits on static skills a listing advertises from `skills/<name>/SKILL.md`. */
+export const listingSkillLimits = {
+  count: 16,
+  files: 12,
+  bytes: 64 * 1024,
+  descriptionChars: 240,
+  filePathChars: 120,
+  metadataBytes: 3072,
+} as const;
+const listingSkillNamePattern = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
+export const isListingSkillName = (name: string) =>
+  name.length > 0 &&
+  name === name.toLowerCase() &&
+  listingSkillNamePattern.test(name) &&
+  [...name].length <= 64;
+export interface ListingSkillSummary {
+  readonly name: string;
+  readonly description: string;
+  readonly files: ReadonlyArray<SourceFilePath>;
+}
+const stripInlineYamlComment = (raw: string): string => {
+  const trimmed = raw.trim();
+  const match = /(?:^|[ \t])#.*$/u.exec(trimmed);
+  return (match === null ? trimmed : trimmed.slice(0, match.index)).trim();
+};
+const yamlNonStringLiteral = /^(?:null|~|true|false)$/iu;
+const parseYamlScalar = (raw: string): string | undefined => {
+  const trimmed = raw.trim();
+  if (trimmed === "" || trimmed.startsWith("#")) return "";
+  if (trimmed.startsWith("'")) {
+    let out = "";
+    for (let index = 1; index < trimmed.length; index++) {
+      if (trimmed[index] === "'") {
+        if (trimmed[index + 1] === "'") {
+          out += "'";
+          index++;
+          continue;
+        }
+        const trailing = trimmed.slice(index + 1).trim();
+        return trailing === "" || trailing.startsWith("#") ? out : undefined;
+      }
+      out += trimmed[index];
+    }
+    return undefined;
+  }
+  if (trimmed.startsWith('"')) {
+    let out = "";
+    for (let index = 1; index < trimmed.length; index++) {
+      const ch = trimmed[index]!;
+      if (ch === "\\") {
+        const next = trimmed[index + 1];
+        if (next === undefined) return undefined;
+        out += next === "n" ? "\n" : next === "r" ? "\r" : next === "t" ? "\t" : next;
+        index++;
+        continue;
+      }
+      if (ch === '"') {
+        const trailing = trimmed.slice(index + 1).trim();
+        return trailing === "" || trailing.startsWith("#") ? out : undefined;
+      }
+      out += ch;
+    }
+    return undefined;
+  }
+  const plain = stripInlineYamlComment(trimmed);
+  return yamlNonStringLiteral.test(plain) ? undefined : plain;
+};
+const parseYamlMappingLine = (
+  line: string,
+): { readonly key: string; readonly rest: string } | null => {
+  if (line.startsWith('"') || line.startsWith("'")) {
+    const quote = line[0]!;
+    let key = "";
+    let end = -1;
+    for (let index = 1; index < line.length; index++) {
+      const ch = line[index]!;
+      if (quote === "'" && ch === "'" && line[index + 1] === "'") {
+        key += "'";
+        index++;
+        continue;
+      }
+      if (quote === '"' && ch === "\\") {
+        const next = line[index + 1];
+        if (next === undefined) return null;
+        key += next === "n" ? "\n" : next === "r" ? "\r" : next === "t" ? "\t" : next;
+        index++;
+        continue;
+      }
+      if (ch === quote) {
+        end = index;
+        break;
+      }
+      key += ch;
+    }
+    if (end === -1) return null;
+    const after = /^[ \t]*:[ \t]*(.*)$/u.exec(line.slice(end + 1));
+    return after === null ? null : { key, rest: after[1]! };
+  }
+  const field = /^([^:#\s][^:]*?)[ \t]*:[ \t]*(.*)$/u.exec(line);
+  return field === null ? null : { key: field[1]!.trim(), rest: field[2]! };
+};
+const truncateUtf16 = (value: string, maxUnits: number): string => {
+  if (value.length <= maxUnits) return value;
+  let end = maxUnits;
+  const last = value.charCodeAt(end - 1);
+  if (last >= 0xd800 && last <= 0xdbff) end--;
+  return value.slice(0, end);
+};
+const parseFrontmatterFields = (
+  content: string,
+): {
+  readonly valid: boolean;
+  readonly name?: string;
+  readonly description?: string;
+  readonly body: string;
+} => {
+  const match = /^\uFEFF?---[ \t]*\r?\n([\s\S]*?)\r?\n---(?:[ \t]*\r?\n|[ \t]*$)/u.exec(content);
+  if (match?.[1] === undefined) return { valid: false, body: content };
+  const body = content.slice(match[0].length);
+  const lines = match[1].split(/\r?\n/u);
+  const seenKeys = new Set<string>();
+  let name: string | undefined;
+  let description: string | undefined;
+  for (let index = 0; index < lines.length; index++) {
+    const line = lines[index]!;
+    if (line.trim() === "" || /^[ \t]*#/u.test(line)) continue;
+    if (/^[ \t]/u.test(line)) continue;
+    const field = parseYamlMappingLine(line);
+    if (field === null) return { valid: false, body };
+    const { key } = field;
+    if (seenKeys.has(key)) return { valid: false, body };
+    seenKeys.add(key);
+    const rest = field.rest.trim();
+    if (/^[|>][+-]?\d*(?:[ \t]+#.*)?$/u.test(rest)) {
+      const folded = rest.startsWith(">");
+      const block: Array<string> = [];
+      let indent: number | undefined;
+      while (index + 1 < lines.length) {
+        const next = lines[index + 1]!;
+        if (next.trim() === "") {
+          block.push("");
+          index++;
+          continue;
+        }
+        const spaces = /^[ ]+/u.exec(next)?.[0].length ?? 0;
+        if (spaces === 0) break;
+        indent ??= spaces;
+        block.push(next.slice(Math.min(spaces, indent)));
+        index++;
+      }
+      const value = (folded ? block.join(" ") : block.join("\n")).replace(/\s+/gu, " ").trim();
+      if (key === "name") name = value;
+      else if (key === "description") description = value;
+    } else if (key === "name" || key === "description") {
+      const parsed = parseYamlScalar(rest);
+      if (parsed === undefined) return { valid: false, body };
+      if (key === "name") name = parsed;
+      else description = parsed;
+    }
+  }
+  return {
+    valid: true,
+    ...(name === undefined ? {} : { name }),
+    ...(description === undefined ? {} : { description }),
+    body,
+  };
+};
+/** Remove leading YAML frontmatter from a `SKILL.md` document for display. */
+export const stripSkillFrontmatter = (content: string): string =>
+  parseFrontmatterFields(content).body.replace(/^\s*\r?\n/u, "");
+const skillMetadataEncoder = new TextEncoder();
+/**
+ * Extract static skills from `skills/<name>/SKILL.md` and companion text files under each skill
+ * directory, in skill name order with `SKILL.md` first per skill.
+ */
+export const listingSkills = (
+  files: ReadonlyArray<{
+    readonly path: string;
+    readonly content?: string;
+    readonly bytes?: number;
+  }>,
+): ReadonlyArray<ListingSkillSummary> => {
+  const byDir = new Map<
+    string,
+    Array<{ readonly rel: SourceFilePath; readonly content: string; readonly bytes: number }>
+  >();
+  for (const file of files) {
+    if (!file.path.startsWith("skills/") || file.content === undefined) continue;
+    const parts = file.path.slice("skills/".length).split("/");
+    const dir = parts[0];
+    const rel = parts.slice(1).join("/");
+    if (
+      dir === undefined ||
+      rel === "" ||
+      rel.length > listingSkillLimits.filePathChars ||
+      !isListingSkillName(dir) ||
+      !Schema.is(SourceFilePath)(rel)
+    )
+      continue;
+    const bytes = file.bytes ?? skillMetadataEncoder.encode(file.content).length;
+    if (bytes <= 0 || bytes > listingSkillLimits.bytes) continue;
+    const list = byDir.get(dir);
+    if (list === undefined) byDir.set(dir, [{ rel, content: file.content, bytes }]);
+    else list.push({ rel, content: file.content, bytes });
+  }
+  const out: Array<ListingSkillSummary> = [];
+  for (const [dir, entries] of [...byDir.entries()].toSorted(([a], [b]) =>
+    a < b ? -1 : a > b ? 1 : 0,
+  )) {
+    const main = entries.find((entry) => entry.rel === "SKILL.md");
+    if (main === undefined) continue;
+    const parsed = parseFrontmatterFields(main.content);
+    if (!parsed.valid) continue;
+    const name = parsed.name?.trim();
+    const rawDescription = parsed.description?.trim() ?? "";
+    if (name !== dir || rawDescription === "" || [...rawDescription].length > 1024) continue;
+    const description = truncateUtf16(rawDescription, listingSkillLimits.descriptionChars).trim();
+    if (description === "") continue;
+    const orderedFiles = [
+      "SKILL.md" as SourceFilePath,
+      ...entries
+        .map((entry) => entry.rel)
+        .filter((rel) => rel !== "SKILL.md")
+        .toSorted((a, b) => (a < b ? -1 : a > b ? 1 : 0)),
+    ].slice(0, listingSkillLimits.files);
+    const candidate: ListingSkillSummary = { name, description, files: orderedFiles };
+    if (
+      skillMetadataEncoder.encode(JSON.stringify([...out, candidate])).length >
+      listingSkillLimits.metadataBytes
+    )
+      break;
+    out.push(candidate);
+    if (out.length >= listingSkillLimits.count) break;
+  }
+  return out;
+};
+/**
+ * What an app's listing shows on Explore, read from the commit being published: its `apps`
+ * format, `executor.title`, `version`, icon, whether it has a README, the screenshots it packs,
+ * whether a new-format app has a page, and whether that page has a root `preview.ts` for an
+ * interactive preview.
+ */
+export const PublicationListing = Schema.Struct({
+  format: Schema.Literals(["v1", "v2"]),
+  title: Schema.optional(PublicationTitle),
+  version: Schema.optional(Schema.String),
+  icon: Schema.optional(PublicationIcon),
+  readme: Schema.Boolean,
+  screenshots: Schema.Array(SourceFilePath),
+  skills: Schema.optional(Schema.Array(Schema.String)),
+  page: Schema.Boolean,
+  preview: Schema.Boolean,
+});
+export type PublicationListing = typeof PublicationListing.Type;
+const ListingManifest = Schema.Struct({
+  version: Schema.optional(Schema.String),
+  executor: Schema.optional(
+    Schema.Struct({
+      title: Schema.optional(Schema.String),
+      screenshots: Schema.optional(Schema.Array(Schema.Unknown)),
+    }),
+  ),
+});
+const screenshotDirectory = /^(?:ui\/public\/)?screenshots\/[^/]+\.(?:png|webp|jpe?g)$/iu;
+const listingSemVer =
+  /^(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})\.(?:0|[1-9]\d{0,8})(?:-[0-9A-Za-z-]{1,40}(?:\.[0-9A-Za-z-]{1,40}){0,8})?$/u;
+const screenshotMime = (path: string): "image/png" | "image/webp" | "image/jpeg" | undefined => {
+  const lower = path.toLowerCase();
+  if (lower.endsWith(".png")) return "image/png";
+  if (lower.endsWith(".webp")) return "image/webp";
+  if (lower.endsWith(".jpg") || lower.endsWith(".jpeg")) return "image/jpeg";
+  return undefined;
+};
+const validImageMagic = (
+  header: Uint8Array,
+  totalBytes: number,
+  mime: "image/png" | "image/webp" | "image/jpeg",
+) => {
+  if (mime === "image/png")
+    return (
+      totalBytes >= 24 &&
+      header.length >= 4 &&
+      header[0] === 0x89 &&
+      header[1] === 0x50 &&
+      header[2] === 0x4e &&
+      header[3] === 0x47
+    );
+  if (mime === "image/jpeg")
+    return totalBytes >= 4 && header.length >= 2 && header[0] === 0xff && header[1] === 0xd8;
+  return (
+    totalBytes >= 16 &&
+    header.length >= 12 &&
+    header[0] === 0x52 &&
+    header[1] === 0x49 &&
+    header[2] === 0x46 &&
+    header[3] === 0x46 &&
+    header[8] === 0x57 &&
+    header[9] === 0x45 &&
+    header[10] === 0x42 &&
+    header[11] === 0x50
+  );
+};
+const inlineHeader = (file: SourceFile): Uint8Array | undefined => {
+  if ("object" in file) return undefined;
+  if ("encoding" in file && file.encoding === "base64") {
+    const prefix = file.content.slice(0, Math.floor(Math.min(file.content.length, 32) / 4) * 4);
+    const decoded = Base64.decode(prefix);
+    return Result.isSuccess(decoded) ? decoded.success : new Uint8Array();
+  }
+  return new TextEncoder().encode(file.content.slice(0, 24));
+};
+const packedScreenshot = (file: SourceFile | undefined) => {
+  if (file === undefined) return false;
+  const mime = screenshotMime(file.path);
+  const bytes = sourceFileBytes(file);
+  if (mime === undefined || bytes <= 0 || bytes > listingScreenshotLimits.bytes) return false;
+  const header = inlineHeader(file);
+  return header === undefined || validImageMagic(header, bytes, mime);
+};
+const listingWords = (value: string | undefined) => {
+  const trimmed = value?.trim();
+  return trimmed === "" ? undefined : trimmed;
+};
+/**
+ * The listing a commit's files show, chosen as a registry packs them: the screenshots
+ * package.json's `executor.screenshots` names, else the images under `ui/public/screenshots/` or
+ * `screenshots/` in path order.
+ */
+export const publicationListing = (
+  files: ReadonlyArray<SourceFile>,
+  icon: PublicationIcon | undefined,
+): PublicationListing => {
+  const content = files.find((file) => file.path === "package.json");
+  const manifest = Option.getOrUndefined(
+    Schema.decodeUnknownOption(Schema.fromJsonString(ListingManifest))(
+      content !== undefined && isTextFile(content) ? content.content : "",
+    ),
+  );
+  const title = listingWords(manifest?.executor?.title);
+  const rawVersion = listingWords(manifest?.version);
+  const version =
+    rawVersion !== undefined && listingSemVer.test(rawVersion) ? rawVersion : undefined;
+  const declared = manifest?.executor?.screenshots?.flatMap((entry) => {
+    const path =
+      typeof entry === "string"
+        ? entry
+        : Schema.is(Schema.Struct({ path: Schema.String }))(entry)
+          ? entry.path
+          : undefined;
+    if (path === undefined) return [];
+    const normalized = path
+      .trim()
+      .replace(/^\.\/+/u, "")
+      .replace(/^\/+/u, "");
+    return normalized === "" ? [] : [normalized];
+  });
+  const candidates = (
+    declared ??
+    files
+      .map((file) => file.path)
+      .filter((path) => screenshotDirectory.test(path))
+      .toSorted((left, right) => (left < right ? -1 : left > right ? 1 : 0))
+  ).slice(0, listingScreenshotLimits.count);
+  const screenshots = candidates.filter((path) =>
+    packedScreenshot(files.find((file) => file.path === path)),
+  );
+  const readme = files.find((file) => /^readme\.md$/iu.test(file.path));
+  const skills = listingSkills(
+    files.flatMap((file) =>
+      isTextFile(file)
+        ? [{ path: file.path, content: file.content, bytes: sourceFileBytes(file) }]
+        : [],
+    ),
+  ).map((skill) => skill.name);
+  const format = isNewFormatMajor(appsMajorOfSource(files)) ? "v2" : "v1";
+  const page = format === "v2" && files.some((file) => file.path === appUiDocuments.main.source);
+  const previewFile = files.find((file) => file.path === "preview.ts");
+  return PublicationListing.make({
+    format,
+    ...(title !== undefined && Schema.is(PublicationTitle)(title) ? { title } : {}),
+    ...(version === undefined ? {} : { version }),
+    ...(icon === undefined ? {} : { icon }),
+    readme:
+      readme !== undefined &&
+      isTextFile(readme) &&
+      readme.content.trim() !== "" &&
+      sourceFileBytes(readme) <= listingReadmeMaxBytes,
+    screenshots,
+    ...(skills.length === 0 ? {} : { skills }),
+    page,
+    preview:
+      page &&
+      previewFile !== undefined &&
+      isTextFile(previewFile) &&
+      previewFile.content.trim() !== "",
+  });
+};
+
+/**
+ * Read-only publication checks for this app and owner; publishing rechecks the same rules. A
+ * ready app says what its listing will show; readiness from before that was reported has none.
+ */
+export const PublicationReadiness = Schema.Union([
+  Schema.Struct({
+    status: Schema.Literal("ready"),
+    manifest: PackageManifest,
+    listing: Schema.optional(PublicationListing),
+  }),
+  Schema.Struct({
+    status: Schema.Literal("blocked"),
+    issue: PublicationIssue,
+    suggestedName: Schema.NullOr(PackageName),
+  }),
+]);
+export type PublicationReadiness = typeof PublicationReadiness.Type;
 /** A complete source copy, with no private Git history, credentials, or app data. */
 export const PublicationSnapshot = Schema.Struct({ publication: Publication, files: SourceFiles });
 export type PublicationSnapshot = typeof PublicationSnapshot.Type;
@@ -238,6 +660,28 @@ export const registryListingLookupNames = (name: PackageName): ReadonlyArray<Pac
   return Schema.is(PackageName)(qualified) ? [qualified, name] : [name];
 };
 
+/** A publisher's handle: the scope its listings are named under, such as `acme.executor.community` or `acme.dev`. */
+export const PublisherHandle = Schema.String.check(
+  Schema.isPattern(/^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]*[a-z0-9])?)+$/u),
+  Schema.isMaxLength(120),
+);
+export type PublisherHandle = typeof PublisherHandle.Type;
+
+/** A publisher's profile has one stable URL listing everything published under its handle. */
+export const registryPublisherPath = (handle: string): string =>
+  `/explore/${encodeURIComponent(handle)}`;
+
+/**
+ * Parse a publisher profile's URL segment, allowing a single leading `@` and mixed case; a bare
+ * slug names its `executor.community` handle and a dotted one names itself.
+ */
+export const parseRegistryPublisherSegment = (raw: string): Option.Option<PublisherHandle> =>
+  decodeListingSegment(raw).pipe(
+    Option.map((segment) => (segment.startsWith("@") ? segment.slice(1) : segment).toLowerCase()),
+    Option.map((handle) => (handle.includes(".") ? handle : `${handle}.${publishingDomain}`)),
+    Option.filter(Schema.is(PublisherHandle)),
+  );
+
 /**
  * One listing with its owner and retained source. The name is the owner's current scope and the
  * listing's label; storage keeps only the label, so an owner's new scope renames every listing.
@@ -256,9 +700,12 @@ export interface RegistryStorage {
   readonly get: (name: string) => Effect.Effect<StoredPublication, RegistryError>;
   readonly list: (name?: string) => Effect.Effect<ReadonlyArray<Publication>, RegistryError>;
   readonly owned: (owner: OwnerId) => Effect.Effect<ReadonlyArray<Publication>, RegistryError>;
-  readonly publish: (input: StoredPublication) => Effect.Effect<Publication, RegistryError>;
+  readonly publish: (
+    input: StoredPublication,
+    options?: { readonly preview?: ReadonlyArray<ListingPreviewFile> },
+  ) => Effect.Effect<Publication, RegistryError>;
   readonly unpublish: (owner: OwnerId, name: string) => Effect.Effect<void, RegistryError>;
-  /** Optional direct snapshot/file/icon/scope overrides when storage is backed by ATProto. */
+  /** Optional direct snapshot/file/icon/scope/version overrides when storage is backed by ATProto. */
   readonly snapshot?: (
     name: string,
     commit: string,
@@ -270,12 +717,23 @@ export interface RegistryStorage {
   ) => Effect.Effect<Uint8Array, RegistryError>;
   readonly icon?: (name: string, commit: string) => Effect.Effect<PublicationIcon, RegistryError>;
   readonly allowsScope?: (owner: OwnerId, scope: string) => Effect.Effect<boolean, RegistryError>;
+  readonly nextVersion?: (
+    name: PackageName,
+    owner: OwnerId,
+    declared: string | undefined,
+    commit: string | undefined,
+  ) => Effect.Effect<string | undefined, RegistryError>;
 }
 /**
  * Host-only: reads ATProto publishing needs from an app's own revisions, the icon a build of the
  * published code declared and the files packed into its bundle.
  */
 export const PublicListingIconsHost = Symbol.for("executor/PublicListingIconsHost");
+/** One file of an app's built preview. */
+export interface ListingPreviewFile {
+  readonly path: string;
+  readonly bytes: Uint8Array;
+}
 export interface PublicListingIcons {
   /** Resolve an app commit's inline built icon for publishing into the ATProto registry. */
   readonly resolveForApp: (input: {
@@ -284,6 +742,16 @@ export interface PublicListingIcons {
     readonly commit: typeof SourceCommit.Type;
     readonly files: SourceFiles;
   }) => Effect.Effect<PublicationIcon | undefined, RegistryError>;
+  /**
+   * The preview (`preview.ts`) a recorded build of the published code made, never built here: from
+   * a deploy of `commit`, or of a commit with the same code. `undefined` when no such build made one.
+   */
+  readonly resolvePreview?: (input: {
+    readonly owner: OwnerId;
+    readonly app: AppId;
+    readonly commit: typeof SourceCommit.Type;
+    readonly files: SourceFiles;
+  }) => Effect.Effect<ReadonlyArray<ListingPreviewFile> | undefined, RegistryError>;
   /** Read a binary or stored file from an app revision for packing into an ATProto bundle. */
   readonly readRevisionFile: (input: {
     readonly owner: OwnerId;
@@ -320,12 +788,17 @@ export const scopeGeneratedPackage = (files: SourceFiles, namespace: string, nam
 
 export const PublicationInputs = {
   status: Schema.Struct({}),
-  /** Check `files` when the caller already holds the working source; otherwise the workspace is read. */
+  /**
+   * Check `files` when the caller already holds the working source, and name the `commit` they
+   * are from so a ready listing finds the icon that commit's build declared; otherwise the
+   * workspace is read.
+   */
   preview: Schema.Struct({
     app: AppId,
     owner: OwnerId,
     namespace: Schema.NonEmptyString,
     files: Schema.optional(SourceFiles),
+    commit: Schema.optional(SourceCommit),
   }),
   publish: Schema.Struct({
     app: AppId,

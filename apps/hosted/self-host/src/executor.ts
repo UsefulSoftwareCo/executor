@@ -24,10 +24,6 @@ const acquire =
         directory: path.resolve(directory, "workerd"),
         blobs,
         executor,
-        legacyDataDirectories: [
-          path.resolve(directory, "app-data"),
-          path.resolve(directory, "workflow-engine"),
-        ],
         allowPrivateAppFetch: yield* allowPrivateAppFetch,
         encryptionKey: yield* Config.Redacted("EXECUTOR_ENCRYPTION_KEY"),
         ...Option.match(yield* npmRegistry, {

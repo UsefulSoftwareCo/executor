@@ -18,7 +18,7 @@ export const jobCrons = {
 export const jobRunners = {
   "organization-removal": "front",
   provisioning: "front",
-  "data-steps": "front",
+  "data-steps": "each",
   "repository-recovery": "each",
   "schedule-wake": "each",
   "site-assets": "front",

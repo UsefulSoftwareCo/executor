@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a wake()'s report only brought the host's next wake earlier instead of replacing it, the wake it just ran would stay due, and the host's alarm would wake an idle app again and again."
+}

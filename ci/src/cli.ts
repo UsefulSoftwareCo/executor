@@ -8,7 +8,7 @@ type Tool = {
 };
 
 export const tools = {
-  gate: { summary: "Run the pull request gate's groups, journeys, admission and verdict." },
+  gate: { summary: "Run the pull request gate's groups, journeys and verdict." },
   "gate-plan": {
     summary: "Plan what the gate runs for a change. Needs no installed package.",
   },

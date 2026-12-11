@@ -1,7 +1,7 @@
 import { Context, Effect, Layer, Option, Schema } from "effect";
 import { HttpMiddleware, HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApi, HttpApiBuilder, HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { PackageName } from "@executor-js/sdk/core";
+import { PackageName, packageScope, parseRegistryPublisherSegment } from "@executor-js/sdk/core";
 import {
   bundleMimeType,
   Collection,
@@ -14,9 +14,12 @@ import {
   ExploreQuery,
   PackageRegistryError,
   PackageView,
+  previewPathPrefix,
   ResolvedVersion,
   ResolveQuery,
+  skillPathPrefix,
 } from "./contracts/registry.ts";
+import { PREVIEW_CSP_HEADER } from "../../apps-next/src/preview/entry.ts";
 import {
   catalogListingNamed,
   catalogReadmePath,
@@ -56,26 +59,38 @@ export const packageRegistryApi = HttpApi.make("package-registry").add(
 
 const registry = Effect.flatten(PackageRegistryHost);
 
-const explore = (name: string | undefined) =>
+const exploreNamed = (name: string) =>
   Effect.gen(function* () {
     const service = yield* registry;
     const catalog = yield* Effect.serviceOption(ExploreCatalog);
-    if (Option.isNone(catalog)) return yield* service.explore(name);
-    if (name === undefined) {
-      const [published, templates] = yield* Effect.all(
-        [service.explore(), catalog.value.listings],
-        { concurrency: 2 },
-      );
-      return withCatalogListings(published, templates);
-    }
     const published = yield* service.explore(name);
-    if (published.length > 0) return published;
+    if (Option.isNone(catalog) || published.length > 0) return published;
     const template = catalogListingNamed(yield* catalog.value.listings, name);
     if (template === undefined) return published;
     const declared =
       template.declared === template.listing.name ? [] : yield* service.explore(template.declared);
     return declared.length > 0 ? declared : [template.listing];
   });
+
+const exploreAll = Effect.gen(function* () {
+  const service = yield* registry;
+  const catalog = yield* Effect.serviceOption(ExploreCatalog);
+  if (Option.isNone(catalog)) return yield* service.explore();
+  const [published, templates] = yield* Effect.all([service.explore(), catalog.value.listings], {
+    concurrency: 2,
+  });
+  return withCatalogListings(published, templates);
+});
+
+const explore = (query: ExploreQuery) => {
+  if (query.name !== undefined) return exploreNamed(query.name);
+  if (query.handle === undefined) return exploreAll;
+  const handle = parseRegistryPublisherSegment(query.handle);
+  if (Option.isNone(handle)) return Effect.succeed<ReadonlyArray<ExploreListing>>([]);
+  return Effect.map(exploreAll, (listings) =>
+    listings.filter((listing) => packageScope(listing.name) === handle.value),
+  );
+};
 
 const searchParams = Effect.map(
   HttpServerRequest.HttpServerRequest,
@@ -163,6 +178,126 @@ const safeBlobMimeTypes: ReadonlySet<string> = new Set([
 ]);
 const blobContentType = (mimeType: string | null) =>
   mimeType !== null && safeBlobMimeTypes.has(mimeType) ? mimeType : "application/octet-stream";
+
+const previewTypes: Readonly<Record<string, string>> = {
+  "index.html": "text/html; charset=utf-8",
+  "preview.js": "text/javascript; charset=utf-8",
+  "preview.css": "text/css; charset=utf-8",
+  "_executor/icon.svg": "image/svg+xml",
+};
+
+const previewRoute = HttpRouter.add(
+  "GET",
+  `${previewPathPrefix}*`,
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const parts = new URL(request.url, "http://executor.invalid").pathname
+      .slice(previewPathPrefix.length)
+      .split("/");
+    const [rawDid, cid, ...rest] = parts;
+    const file = rest.join("/");
+    const did = Schema.decodeUnknownOption(Did)(
+      rawDid === undefined ? undefined : decodeURIComponent(rawDid),
+    );
+    const contentType = previewTypes[file];
+    const headers = {
+      "cache-control": "public, max-age=0, must-revalidate",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer",
+      "content-security-policy":
+        file === "index.html" ? PREVIEW_CSP_HEADER : "default-src 'none'; sandbox",
+    };
+    if (did._tag === "None" || cid === undefined || contentType === undefined)
+      return HttpServerResponse.empty({ status: 404, headers });
+    const bytes = yield* (yield* registry).previewFile(did.value, cid, file);
+    const etag = `W/"${cid}"`;
+    const ifNoneMatch = request.headers["if-none-match"];
+    if (
+      ifNoneMatch !== undefined &&
+      ifNoneMatch.split(",").some((token) => token.trim() === etag || token.trim() === "*")
+    )
+      return HttpServerResponse.empty({ status: 304, headers: { ...headers, etag } });
+    return HttpServerResponse.uint8Array(bytes, {
+      contentType,
+      headers: { ...headers, etag },
+    });
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.succeed(
+        HttpServerResponse.empty({
+          status: Schema.is(PackageRegistryError)(error) && error.reason !== "storage" ? 404 : 503,
+          headers: { "cache-control": "no-store" },
+        }),
+      ),
+    ),
+  ),
+);
+
+const skillRoute = HttpRouter.add(
+  "GET",
+  `${skillPathPrefix}*`,
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest;
+    const parts = new URL(request.url, "http://executor.invalid").pathname
+      .slice(skillPathPrefix.length)
+      .split("/");
+    const [rawDid, rawVersionRkey, rawSkill, ...rest] = parts;
+    const headers = {
+      "cache-control": "public, max-age=0, must-revalidate",
+      "x-content-type-options": "nosniff",
+      "referrer-policy": "no-referrer",
+      "content-security-policy": "default-src 'none'; sandbox",
+    };
+    let decodedDid: string | undefined;
+    let decodedVersionRkey: string | undefined;
+    let decodedSkill: string | undefined;
+    let decodedFile: string | undefined;
+    try {
+      decodedDid = rawDid === undefined ? undefined : decodeURIComponent(rawDid);
+      decodedVersionRkey =
+        rawVersionRkey === undefined ? undefined : decodeURIComponent(rawVersionRkey);
+      decodedSkill = rawSkill === undefined ? undefined : decodeURIComponent(rawSkill);
+      decodedFile = rest.map((segment) => decodeURIComponent(segment)).join("/");
+    } catch {
+      return HttpServerResponse.empty({ status: 404, headers });
+    }
+    const did = Schema.decodeUnknownOption(Did)(decodedDid);
+    if (
+      did._tag === "None" ||
+      decodedVersionRkey === undefined ||
+      decodedVersionRkey === "" ||
+      decodedSkill === undefined ||
+      decodedFile === ""
+    )
+      return HttpServerResponse.empty({ status: 404, headers });
+    const ifNoneMatch = request.headers["if-none-match"];
+    const result = yield* (yield* registry).skillFile(
+      did.value,
+      decodedVersionRkey,
+      decodedSkill,
+      decodedFile,
+      ifNoneMatch === undefined ? undefined : { ifNoneMatch },
+    );
+    if (result._tag === "not-modified")
+      return HttpServerResponse.empty({ status: 304, headers: { ...headers, etag: result.etag } });
+    const contentType = /\.(?:md|mdx)$/iu.test(decodedFile)
+      ? "text/markdown; charset=utf-8"
+      : "text/plain; charset=utf-8";
+    return HttpServerResponse.uint8Array(result.bytes, {
+      contentType,
+      headers: { ...headers, etag: result.etag },
+    });
+  }).pipe(
+    Effect.catch((error) =>
+      Effect.succeed(
+        HttpServerResponse.empty({
+          status: Schema.is(PackageRegistryError)(error) && error.reason !== "storage" ? 404 : 503,
+          headers: { "cache-control": "no-store" },
+        }),
+      ),
+    ),
+  ),
+);
 
 const xrpcRoutes = Layer.mergeAll(
   xrpc("com.atproto.repo.getRecord", (params, registry) =>
@@ -286,7 +421,11 @@ const revalidateMiddleware = HttpRouter.middleware((httpApp) =>
     if (request.method !== "GET" || response.status !== 200) return response;
     const url = new URL(request.url, "http://executor.invalid");
     const pathname = url.pathname;
-    if (pathname === "/api/registry/explore" && !url.searchParams.has("name"))
+    if (
+      pathname === "/api/registry/explore" &&
+      !url.searchParams.has("name") &&
+      !url.searchParams.has("handle")
+    )
       return HttpServerResponse.setHeader(
         response,
         "cache-control",
@@ -317,11 +456,13 @@ export const packageRegistryRoutes = Layer.mergeAll(
           .handle("package", ({ query }) =>
             Effect.flatMap(registry, (service) => service.packageView(query.name, null)),
           )
-          .handle("explore", ({ query }) => explore(query.name)),
+          .handle("explore", ({ query }) => explore(query)),
       ),
     ),
   ),
   HttpRouter.add("GET", catalogReadmePath, catalogReadme),
+  previewRoute,
+  skillRoute,
   xrpcRoutes,
   documentRoutes,
   HttpRouter.add("OPTIONS", "/xrpc/*", HttpServerResponse.empty({ status: 204 })),

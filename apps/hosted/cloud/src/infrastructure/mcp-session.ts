@@ -27,7 +27,6 @@ import { HttpEffect, HttpServer, HttpServerRequest, HttpServerResponse } from "e
 import { cloudSentry } from "../implementation/error-reporting.ts";
 import { mcpMethodHeader, mcpToolHeader } from "../implementation/mcp-request-method.ts";
 import { legacyToolkitHeader } from "../implementation/v1-legacy-mcp.ts";
-import { isV1Forward } from "../implementation/v1-mcp-forward.ts";
 import {
   type McpSessionKeys,
   mcpSessionNotFound,
@@ -46,7 +45,6 @@ import { cloudDatabaseConnection } from "./database.ts";
 import { coloOf } from "./colo.ts";
 import { cloudObjectDatabase, ObjectDatabase } from "./object-database.ts";
 import { ObjectRequests, objectRequest } from "./served-request.ts";
-import { interactionFaults } from "./mcp-interaction-faults.ts";
 import { mcpInteractionStore } from "./mcp-interaction-store.ts";
 import { mcpSessionStore } from "./mcp-session-store.ts";
 import { mcpAppsHost } from "./product-services.ts";
@@ -57,11 +55,7 @@ const hintText = new TextEncoder();
 
 const accessHintKey = (request: HttpServerRequest.HttpServerRequest) => {
   const authorization = request.headers.authorization;
-  if (
-    authorization === undefined ||
-    request.headers[legacyToolkitHeader] !== undefined ||
-    isV1Forward(new Headers({ authorization }))
-  )
+  if (authorization === undefined || request.headers[legacyToolkitHeader] !== undefined)
     return Effect.succeed(undefined);
   const url = new URL(request.url, "https://mcp.internal");
   const named = [
@@ -122,14 +116,13 @@ export const makeMcpSession = Effect.fn(function* ({
     const accessHints = new Map<string, McpAccess>();
     const cacheHints = makeCacheHintBook();
     const clock = yield* Clock.Clock;
-    const faults = interactionFaults(state.storage.kv);
     const firstUse = makeMcpFirstUse(state.storage);
     const handler = yield* makeHostedMcp(
       mcpAppsHost,
       undefined,
       undefined,
       mcpSessionStore(state.storage),
-      mcpInteractionStore(faults.kv, () => clock.currentTimeMillisUnsafe()),
+      mcpInteractionStore(state.storage.kv, () => clock.currentTimeMillisUnsafe()),
     ).pipe(Effect.provide(HttpServer.layerServices));
     const hold = Effect.gen(function* () {
       if (handler.programs() === 0) return;
@@ -271,13 +264,10 @@ export const makeMcpSession = Effect.fn(function* ({
       });
     return {
       fetch: Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
-        faults.during(
-          request,
-          addressed(
-            new URL(request.url, "https://mcp.internal").pathname.startsWith("/api/mcp/approvals/")
-              ? browser
-              : http,
-          ),
+        addressed(
+          new URL(request.url, "https://mcp.internal").pathname.startsWith("/api/mcp/approvals/")
+            ? browser
+            : http,
         ),
       ).pipe(
         Effect.flatMap(observeMcpStream("session")),

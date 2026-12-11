@@ -2,6 +2,32 @@
 # snapshots, then the schemas the product decodes it with. Derived with the TypeScript checker from the read path:
 # each read of a structured column of an Executor ORM table, followed to the schema that decodes it (directly, after
 # Credentials.decrypt, or as part of a whole-row decode). `record` lines are those schemas, one member per line.
+apps_host_account_checks.info  jsonb in local:executor
+apps_host_account_checks.info  no shape derived: no read through the Executor ORM decodes it
+apps_host_approvals.caller  jsonb in local:executor
+apps_host_approvals.caller  no shape derived: no read through the Executor ORM decodes it
+apps_host_approvals.input  jsonb in local:executor
+apps_host_approvals.input  no shape derived: no read through the Executor ORM decodes it
+apps_host_deployments.description  jsonb in local:executor
+apps_host_deployments.description  no shape derived: no read through the Executor ORM decodes it
+apps_host_deployments.needs_setup  jsonb in local:executor
+apps_host_deployments.needs_setup  no shape derived: no read through the Executor ORM decodes it
+apps_host_deployments.skills  jsonb in local:executor
+apps_host_deployments.skills  no shape derived: no read through the Executor ORM decodes it
+apps_host_deployments.tools  jsonb in local:executor
+apps_host_deployments.tools  no shape derived: no read through the Executor ORM decodes it
+apps_host_deployments.unavailable  jsonb in local:executor
+apps_host_deployments.unavailable  no shape derived: no read through the Executor ORM decodes it
+apps_host_icons.bytes  bytea in local:executor
+apps_host_icons.bytes  no shape derived: no read through the Executor ORM decodes it
+apps_host_list_contents.tools  jsonb in local:executor
+apps_host_list_contents.tools  no shape derived: no read through the Executor ORM decodes it
+apps_host_list_contents.unavailable  jsonb in local:executor
+apps_host_list_contents.unavailable  no shape derived: no read through the Executor ORM decodes it
+apps_host_questions.resend  jsonb in local:executor
+apps_host_questions.resend  no shape derived: no read through the Executor ORM decodes it
+apps_host_settings.value  bytea in local:executor
+apps_host_settings.value  no shape derived: no read through the Executor ORM decodes it
 browser_sessions.access  json in local:browser-auth
 browser_sessions.access  json: no decoding schema found on its read path
 executor_account_checks.account_info  json in cloud:cloud, local:executor, self-host:hosted
@@ -15,7 +41,7 @@ executor_accounts.allowed_hosts  json: decoded as Account (the whole row)
 executor_accounts.allowed_hosts  json: decoded as StoredAccount (the whole row)
 executor_accounts.encrypted_credentials  bytea in cloud:cloud, local:executor, self-host:hosted
 executor_accounts.encrypted_credentials  bytes: no decoding schema found on its read path
-executor_app_records.value  json in cloud:cloud, local:executor, self-host:hosted
+executor_app_records.value  in no host's database
 executor_app_records.value  json: no decoding schema found on its read path
 executor_apps.copied_from  json in cloud:cloud, local:executor, self-host:hosted
 executor_apps.copied_from  json: decoded as DeployedApp (the whole row)
@@ -37,18 +63,16 @@ executor_events.accounts  json in cloud:cloud, local:executor, self-host:hosted
 executor_events.accounts  json: decoded as executor_events.accounts inline schema
 executor_events.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
 executor_events.encrypted  bytes: decoded as EventBody
-executor_installations.accounts  json in cloud:cloud, local:executor, self-host:hosted
+executor_installations.accounts  in no host's database
 executor_installations.accounts  json: no decoding schema found on its read path
-executor_installations.request  json in cloud:cloud, local:executor, self-host:hosted
+executor_installations.request  in no host's database
 executor_installations.request  json: no decoding schema found on its read path
-executor_installations.webhook_config  json in cloud:cloud, local:executor, self-host:hosted
+executor_installations.webhook_config  in no host's database
 executor_installations.webhook_config  json: no decoding schema found on its read path
 executor_oauth_attempts.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
-executor_oauth_attempts.encrypted  bytes: decoded as OAuthAttemptRecord
 executor_oauth_attempts.encrypted  bytes: decoded as executor_oauth_attempts.encrypted inline schema
-executor_oauth_clients.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
-executor_oauth_clients.encrypted  bytes: decoded as OAuthRegistration
-executor_oauth_clients.encrypted  bytes: decoded as SavedClientSource
+executor_oauth_clients.encrypted  bytes: no decoding schema found on its read path
+executor_oauth_clients.encrypted  in no host's database
 executor_oauth_grants.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
 executor_oauth_grants.encrypted  bytes: decoded as OAuthGrant
 executor_package_blobs.bytes  bytea in cloud:cloud
@@ -57,13 +81,13 @@ executor_package_publishers.keys  jsonb in cloud:cloud
 executor_package_publishers.keys  no shape derived: no read through the Executor ORM decodes it
 executor_package_records.record  bytea in cloud:cloud
 executor_package_records.record  no shape derived: no read through the Executor ORM decodes it
-executor_profile_app_copies.accounts  json in cloud:cloud, local:executor, self-host:hosted
+executor_profile_app_copies.accounts  in no host's database
 executor_profile_app_copies.accounts  json: no decoding schema found on its read path
-executor_profile_app_copies.enable  json in cloud:cloud, local:executor, self-host:hosted
+executor_profile_app_copies.enable  in no host's database
 executor_profile_app_copies.enable  json: no decoding schema found on its read path
-executor_profile_app_copies.profiles  json in cloud:cloud, local:executor, self-host:hosted
+executor_profile_app_copies.profiles  in no host's database
 executor_profile_app_copies.profiles  json: no decoding schema found on its read path
-executor_profile_app_copies.webhook_config  json in cloud:cloud, local:executor, self-host:hosted
+executor_profile_app_copies.webhook_config  in no host's database
 executor_profile_app_copies.webhook_config  json: no decoding schema found on its read path
 executor_providers.definition  json in cloud:cloud, local:executor, self-host:hosted
 executor_providers.definition  json: decoded as Provider (the whole row)
@@ -98,12 +122,8 @@ executor_workflow_runs.accounts  json in cloud:cloud, local:executor, self-host:
 executor_workflow_runs.accounts  json: decoded as StoredRun (the whole row)
 executor_workflow_runs.encrypted  bytea in cloud:cloud, local:executor, self-host:hosted
 executor_workflow_runs.encrypted  bytes: decoded as Payload
-hosted_connection_access.destination  jsonb in cloud:cloud, self-host:hosted
-hosted_connection_access.destination  no shape derived: no read through the Executor ORM decodes it
 hosted_connection_access.target  jsonb in cloud:cloud, self-host:hosted
 hosted_connection_access.target  no shape derived: no read through the Executor ORM decodes it
-hosted_personal_accounts_backup.row  jsonb in cloud:cloud, self-host:hosted
-hosted_personal_accounts_backup.row  no shape derived: no read through the Executor ORM decodes it
 oauthAccessToken.confirmation  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
 oauthAccessToken.confirmation  no shape derived: no read through the Executor ORM decodes it
 oauthAccessToken.requestedUserInfoClaims  jsonb in cloud:cloud, local:mcp-auth, self-host:hosted
@@ -405,38 +425,6 @@ record  Mapping type parameters: <S extends Struct<Fields>>
 record  Mapping[number]: string | undefined
 record  Mapping[string]: string | undefined
 record  Mapping[symbol]: string | undefined
-record  OAuthAttempt  declared in packages/sdk/src/contracts/oauth.ts
-record  OAuthAttempt  type: (typeof OAuthAttempt)["Type"]
-record  OAuthAttempt  value: Struct<{1}>
-record  OAuthAttempt  value{1}.account: brand<String, "acc">
-record  OAuthAttempt  value{1}.client: typeof OAuthRegistration
-record  OAuthAttempt  value{1}.connection: brand<String, "con">
-record  OAuthAttempt  value{1}.connectionClient: optionalKey<typeof OAuthConnectionClient>
-record  OAuthAttempt  value{1}.label: optionalKey<String>
-record  OAuthAttempt  value{1}.method: NonEmptyString
-record  OAuthAttempt  value{1}.owner: brand<NonEmptyString, "OwnerId">
-record  OAuthAttempt  value{1}.provider: brand<String, "prv">
-record  OAuthAttempt  value{1}.reconnect: optional<Boolean>
-record  OAuthAttempt  value{1}.redirectUri: String
-record  OAuthAttempt  value{1}.resource: optional<String>
-record  OAuthAttempt  value{1}.resourceSource: optional<Literals<readonly ["declared", "metadata", "operator", "inferred_scope_audience", "none"]>>
-record  OAuthAttempt  value{1}.response: $Record<String, Codec<Json, Json, never, never>>
-record  OAuthAttempt  value{1}.saveClient: optionalKey<Literal<true>>
-record  OAuthAttempt  value{1}.server: typeof OAuthServer
-record  OAuthAttempt  value{1}.state: NonEmptyString
-record  OAuthAttempt  value{1}.storedClient: optionalKey<typeof OAuthClientUse>
-record  OAuthAttempt  value{1}.tokenRequestFormat: optional<Literals<readonly ["form", "json"]>>
-record  OAuthAttempt  value{1}.tokenResponse: optional<typeof OAuthTokenResponse>
-record  OAuthAttempt  value{1}.verifier: optionalKey<NonEmptyString>
-record  OAuthAttemptRecord  const
-record  OAuthAttemptRecord  value: Union<readonly [typeof OAuthAttempt, typeof OAuthFirstPartyAttempt]>
-record  OAuthClientUse  declared in packages/sdk/src/contracts/oauth.ts
-record  OAuthClientUse  type: (typeof OAuthClientUse)["Type"]
-record  OAuthClientUse  value: Struct<{1}>
-record  OAuthClientUse  value{1}.fresh: Boolean
-record  OAuthClientUse  value{1}.id: brand<NonEmptyString, "OAuthClientId">
-record  OAuthClientUse  value{1}.source: Literals<readonly ["registered", "metadata", "manual"]>
-record  OAuthClientUse  value{1}.version: NonEmptyString
 record  OAuthConfidentialRegistration  declared in packages/sdk/src/contracts/oauth.ts
 record  OAuthConfidentialRegistration  type: (typeof OAuthConfidentialRegistration)["Type"]
 record  OAuthConfidentialRegistration  value: Struct<{1}>
@@ -450,21 +438,6 @@ record  OAuthConnectionClient  value: Struct<{1}>
 record  OAuthConnectionClient  value{1}.registrationAccessToken: optionalKey<NonEmptyString>
 record  OAuthConnectionClient  value{1}.registrationClientUri: optionalKey<String>
 record  OAuthConnectionClient  value{1}.rejected: optionalKey<Literal<true>>
-record  OAuthFirstPartyAttempt  declared in packages/sdk/src/contracts/oauth.ts
-record  OAuthFirstPartyAttempt  type: (typeof OAuthFirstPartyAttempt)["Type"]
-record  OAuthFirstPartyAttempt  value: Struct<{1}>
-record  OAuthFirstPartyAttempt  value{1}.account: brand<String, "acc">
-record  OAuthFirstPartyAttempt  value{1}.connection: brand<String, "con">
-record  OAuthFirstPartyAttempt  value{1}.firstParty: brand<String, "FirstPartyOAuthClientId">
-record  OAuthFirstPartyAttempt  value{1}.label: optionalKey<String>
-record  OAuthFirstPartyAttempt  value{1}.method: NonEmptyString
-record  OAuthFirstPartyAttempt  value{1}.owner: brand<NonEmptyString, "OwnerId">
-record  OAuthFirstPartyAttempt  value{1}.provider: brand<String, "prv">
-record  OAuthFirstPartyAttempt  value{1}.reconnect: optional<Boolean>
-record  OAuthFirstPartyAttempt  value{1}.redirectUri: String
-record  OAuthFirstPartyAttempt  value{1}.response: $Record<String, Codec<Json, Json, never, never>>
-record  OAuthFirstPartyAttempt  value{1}.state: NonEmptyString
-record  OAuthFirstPartyAttempt  value{1}.verifier: optionalKey<NonEmptyString>
 record  OAuthGrant  const, type
 record  OAuthGrant  type: (typeof OAuthGrant)["Type"]
 record  OAuthGrant  value: Union<readonly [Struct<{1}>, Struct<{2}>, Struct<{3}>]>
@@ -506,7 +479,7 @@ record  OAuthGrant  value{3}.refreshToken: optional<NonEmptyString>
 record  OAuthGrant  value{3}.rejectionRenewalAt: optional<Number>
 record  OAuthGrant  value{3}.response: $Record<String, Codec<Json, Json, never, never>>
 record  OAuthGrant  value{3}.scopes: optionalKey<$Array<String>>
-record  OAuthRegistration  const, type
+record  OAuthRegistration  declared in packages/sdk/src/contracts/oauth.ts
 record  OAuthRegistration  type: (typeof OAuthRegistration)["Type"]
 record  OAuthRegistration  value: Union<readonly [Struct<{1}>, typeof OAuthConfidentialRegistration]>
 record  OAuthRegistration  value{1}.client_id: NonEmptyString
@@ -608,9 +581,6 @@ record  RetainedVersion  value{1}.id: brand<String, "dpl">
 record  RetainedVersion  value{1}.owner: brand<NonEmptyString, "OwnerId">
 record  RetainedVersion  value{1}.requirements: typeof AppRequirements
 record  RetainedVersion  value{1}.sourceCommit: NullOr<String>
-record  SavedClientSource  const
-record  SavedClientSource  value: Struct<{1}>
-record  SavedClientSource  value{1}.executor_source: optionalKey<Literals<readonly ["registered", "metadata", "manual"]>>
 record  ScheduleSettings  const, type
 record  ScheduleSettings  type: (typeof ScheduleSettings)["Type"]
 record  ScheduleSettings  value: Struct<{1}>

@@ -1,16 +1,9 @@
-import {
-  copyFileSync,
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  statSync,
-  writeFileSync,
-} from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { featureMap } from "../../../../journeys/src/features/index.ts";
 import { allFeatures } from "../../../../journeys/src/implementation/entrypoints.ts";
 import { journeys as declaredJourneys } from "../../../../journeys/src/journeys/index.ts";
+import { evidenceSubdirectory } from "../../../../lab/src/contracts/journey.ts";
 import type {
   GatePlan,
   JourneyOutcome,
@@ -44,14 +37,14 @@ type Item = {
 
 type Reported = { readonly status: string; readonly detail?: string; readonly durationMs?: number };
 
-export const findSideDirectories = (reports: string, side: "after" | "before") => {
+export const findJourneyDirectories = (reports: string) => {
   const found = new Map<string, string>();
   const walk = (directory: string, depth: number) => {
     if (depth > 4 || !existsSync(directory)) return;
     for (const entry of readdirSync(directory, { withFileTypes: true })) {
       if (!entry.isDirectory()) continue;
       const full = join(directory, entry.name);
-      if (entry.name === side && directory.endsWith("evidence")) {
+      if (entry.name === evidenceSubdirectory && directory.endsWith("evidence")) {
         for (const journey of readdirSync(full, { withFileTypes: true }))
           if (journey.isDirectory() && journey.name !== "run")
             found.set(journey.name, join(full, journey.name));
@@ -89,6 +82,9 @@ export const manifestPlanOf = (plan: GatePlan): ManifestPlan => ({
   proofCode: proofCodeSummaryOf(plan.proofCode),
 });
 
+const noBefore = (what: string) =>
+  `${what}; no before: the gate runs the journeys on the change only, so there is no earlier screenshot to compare with`;
+
 const firstLines = (text: string | undefined, count: number) =>
   clipText((text ?? "").split("\n").slice(0, count).join(" ").trim());
 
@@ -99,19 +95,15 @@ export const assembleJourneyEvidence = (input: {
   readonly runs: ReadonlyArray<JourneySideRun>;
   readonly checks: ReadonlyArray<Check>;
 }) => {
-  const after = findSideDirectories(input.reports, "after");
-  const before = findSideDirectories(input.reports, "before");
-  const outcomeOf = (side: "after" | "before", journey: string): JourneyOutcome | undefined =>
-    input.runs
-      .filter((run) => run.side === side)
-      .flatMap((run) => run.outcomes)
-      .find((outcome) => outcome.journey === journey);
+  const directories = findJourneyDirectories(input.reports);
+  const outcomeOf = (journey: string): JourneyOutcome | undefined =>
+    input.runs.flatMap((run) => run.outcomes).find((outcome) => outcome.journey === journey);
   mkdirSync(join(input.out, "items"), { recursive: true });
   const titles = new Map<string, string>(
     allFeatures(featureMap).map((feature) => [feature.id, feature.title]),
   );
   const items: Array<Item> = [];
-  const timings: Array<{ name: string; baseMs?: number; headMs: number }> = [];
+  const timings: Array<{ name: string; headMs: number }> = [];
   type Write = {
     readonly id: string;
     readonly journey: string;
@@ -139,23 +131,16 @@ export const assembleJourneyEvidence = (input: {
   const keptInOf = (directory: string | undefined) =>
     directory
       ?.split(/[\\/]/u)
-      .find((segment) => /^gate-journeys-(after|before)-\d+-attempt-\d+$/u.test(segment)) ??
-    "journeys";
+      .find((segment) => /^gate-journeys-after-\d+-attempt-\d+$/u.test(segment)) ?? "journeys";
   const quiet = new Set<string>();
   for (const planned of input.plan.journeys.planned) {
     const journey = declaredJourneys.find((candidate) => candidate.id === planned.id);
     if (journey === undefined) continue;
     writingJourney = journey.id;
-    const head = outcomeOf("after", journey.id);
-    const base = outcomeOf("before", journey.id);
-    const headDirectory = after.get(journey.id);
-    const baseDirectory = before.get(journey.id);
+    const head = outcomeOf(journey.id);
+    const headDirectory = directories.get(journey.id);
     if (head !== undefined && head.status !== "not-run")
-      timings.push({
-        name: `journey ${journey.id}`,
-        ...(base === undefined || base.status === "not-run" ? {} : { baseMs: base.durationMs }),
-        headMs: head.durationMs,
-      });
+      timings.push({ name: `journey ${journey.id}`, headMs: head.durationMs });
     const headResult = (part: string): Reported | undefined =>
       head === undefined || head.status === "not-run"
         ? undefined
@@ -166,10 +151,6 @@ export const assembleJourneyEvidence = (input: {
               detail: `${part}: ${firstLines(head.detail ?? "the journey failed on head", 3)}`,
               durationMs: head.durationMs,
             };
-    const baseMissing =
-      base === undefined || base.status !== "passed"
-        ? `no before: the journey ${base === undefined ? "did not run" : base.status === "not-run" ? "did not run" : "failed"} on the base ${input.plan.commits.base.slice(0, 10)}${base?.detail === undefined ? "" : ` (${firstLines(base.detail, 2)})`}`
-        : undefined;
     const surface = surfaceOfJourney(journey.surface);
     const browsed = surface === "web" || surface === "desktop" || journey.browser !== undefined;
     if (browsed)
@@ -192,30 +173,20 @@ export const assembleJourneyEvidence = (input: {
             ? result
             : !reached
               ? { status: "failed", detail: `${checkpoint.id} was not reached` }
-              : baseMissing !== undefined && base?.checkpoints.includes(checkpoint.id) !== true
-                ? pairExpectationOf(planned, checkpoint.id) === "new"
-                  ? {
-                      ...result,
-                      detail: `new in this change, so nothing earlier to compare with; ${baseMissing}`,
-                    }
-                  : { status: "skipped", detail: `head passed; ${baseMissing}` }
-                : result;
+              : pairExpectationOf(planned, checkpoint.id) === "new"
+                ? {
+                    ...result,
+                    detail: noBefore("new in this change, so nothing earlier to compare with"),
+                  }
+                : { status: "skipped", detail: noBefore("head passed") };
         write(id, settled, [
           [
             headDirectory && join(headDirectory, "checkpoints", `${checkpoint.id}.png`),
             "after.png",
           ],
           [
-            baseDirectory && join(baseDirectory, "checkpoints", `${checkpoint.id}.png`),
-            "before.png",
-          ],
-          [
             headDirectory && join(headDirectory, "checkpoints", `${checkpoint.id}.aria.yml`),
             "after-tree.txt",
-          ],
-          [
-            baseDirectory && join(baseDirectory, "checkpoints", `${checkpoint.id}.aria.yml`),
-            "before-tree.txt",
           ],
         ]);
       }
@@ -282,16 +253,7 @@ export const assembleJourneyEvidence = (input: {
           "transcript",
         );
     }
-    const treesUnchanged = journey.checkpoints.every((checkpoint) => {
-      const read = (directory: string | undefined) => {
-        const file = directory && join(directory, "checkpoints", `${checkpoint.id}.aria.yml`);
-        return file !== undefined && existsSync(file) ? readFileSync(file, "utf8") : undefined;
-      };
-      const base = read(baseDirectory);
-      return base === undefined || base === read(headDirectory);
-    });
-    if (head?.status === "passed" && planned.expectedChanged.length === 0 && treesUnchanged)
-      quiet.add(journey.id);
+    if (head?.status === "passed" && planned.expectedChanged.length === 0) quiet.add(journey.id);
   }
   const omissions = new Map(
     evidenceOmissions({
@@ -301,7 +263,7 @@ export const assembleJourneyEvidence = (input: {
         kind: entry.kind,
         bytes: entry.files.reduce((sum, [from]) => sum + statSync(from).size, 0),
         quiet: quiet.has(entry.journey),
-        keptIn: `the run's ${keptInOf(entry.files[0]?.[0] ?? after.get(entry.journey))} artifact`,
+        keptIn: `the run's ${keptInOf(entry.files[0]?.[0] ?? directories.get(entry.journey))} artifact`,
       })),
       budgetBytes: evidenceBudgetBytes,
       fileLimitBytes: proofLimits.maxFileBytes,
