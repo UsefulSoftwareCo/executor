@@ -44,7 +44,8 @@ import {
   shownApp,
   VersionId,
 } from "@executor-js/sdk/core";
-import { Effect, Layer, Result, Schema, Stream, Context } from "effect";
+import { Effect, Layer, Result, Schema, Stream } from "effect";
+import { DashboardAccessState, browserOnly } from "./browser-session.ts";
 import type { SqlClient } from "effect/sql";
 import { ApprovalResponse, approvalElicitation } from "apps/contracts";
 import { type AppUiPages, type UiFailed } from "apps/ui/contracts";
@@ -78,28 +79,8 @@ import {
   type AppAccountTarget,
 } from "../contracts/dashboard.ts";
 
-export const browserOnly = (config: ServerConfig, auth: LocalAuth) =>
-  Effect.gen(function* () {
-    const request = yield* localRequest(config.port, config.browserOrigin).pipe(
-      Effect.mapError(() => new DashboardForbidden()),
-    );
-    if (
-      request.headers.authorization !== undefined ||
-      (request.method === "POST" && request.headers.origin !== requestOrigin(config, request))
-    )
-      return yield* new DashboardForbidden();
-    const known = yield* DashboardAccessState;
-    const valid =
-      known === undefined
-        ? yield* auth.valid(request.cookies[sessionCookie(config)])
-        : known.session;
-    if (!valid) return yield* new DashboardUnauthorized();
-  });
 const dashboardRun = ToolApprovalIssuer.make("dashboard");
 const signInConcurrency = 6;
-const DashboardAccessState = Context.Reference<
-  { readonly bearer: boolean; readonly session: boolean } | undefined
->("local/DashboardAccess", { defaultValue: () => undefined });
 export const dashboardAccess = (config: ServerConfig, auth: LocalAuth) =>
   Layer.succeed(DashboardAccess, (response) =>
     Effect.gen(function* () {
