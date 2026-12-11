@@ -3,11 +3,16 @@ import { ArrowDown01Icon } from "@hugeicons/core-free-icons";
 import { HugeiconsIcon } from "@hugeicons/react";
 import { Cause, Exit, Option, Redacted, Schema } from "effect";
 import {
+  hasOboGrant,
+  isDirectOAuthGrant,
   OAuthOwnClientUnavailable,
   OAuthSetupFailed,
   type Account,
+  type AccountId,
   type OAuthClientId,
   type OAuthConnectOptions,
+  type OAuthSubjectAccountOption,
+  type OAuthSubjectTokenField,
 } from "@executor-js/sdk";
 import type { OAuthSubmission } from "../../contracts/credentials.ts";
 import type { FailureProps, Query } from "../../contracts/dashboard.ts";
@@ -115,11 +120,13 @@ export function OAuthFields<A, E>({
   registerClient = false,
   editClient,
   clientGuide,
+  subjectAccountsUnavailable,
   disabled = false,
 }: {
   readonly providerName: string;
   readonly clientGuide?: string | undefined;
-  readonly account?: Pick<Account, "label">;
+  readonly subjectAccountsUnavailable?: string | undefined;
+  readonly account?: Pick<Account, "id" | "label">;
   readonly redirectUri: string;
   readonly start: (input: OAuthSubmission) => Promise<Exit.Exit<A, E>>;
   readonly onAuthorized: (value: NoInfer<A>) => "navigating" | "done";
@@ -148,6 +155,19 @@ export function OAuthFields<A, E>({
       : choices.find((offered) => choiceKey(offered) === choiceKey(picked))) ?? choices[0];
   const setup = options;
   const machine = setup !== "unresolved" && setup.grant === "client_credentials";
+  const directGrant = setup !== "unresolved" && isDirectOAuthGrant(setup.grant);
+  const obo = setup !== "unresolved" && hasOboGrant(setup) ? setup : undefined;
+  const subjectSource: SubjectAccountSource | undefined =
+    obo === undefined
+      ? undefined
+      : {
+          tokenField: obo.subjectTokenField,
+          endpoint: obo.tokenEndpoint,
+          offered: obo.subjectAccounts !== undefined,
+          candidates: (obo.subjectAccounts ?? []).filter(
+            (candidate) => candidate.id !== account?.id,
+          ),
+        };
   const missing =
     registerClient &&
     !machine &&
@@ -173,35 +193,42 @@ export function OAuthFields<A, E>({
           operatorScopes: setup.operatorScopeRefusal,
         })
       : undefined;
-  const guidance = machine
-    ? `Create an OAuth client in ${providerName}’s developer settings${setup.scopes.length > 0 ? " with the permissions under Advanced" : ""}, then enter its ${details}.`
+  const guidance = directGrant
+    ? `Create an OAuth client in ${providerName}’s developer settings${setup.scopes.length > 0 ? ` with the permissions ${missing ? "below" : "under Advanced"}` : ""}, then enter its ${details}.`
     : setup !== "unresolved" && setup.mode === "client-required"
       ? `Executor can’t set up sign-in for ${providerName} automatically. Create an OAuth app there with this redirect URL, then enter its ${details}.`
       : `Use an OAuth app in ${providerName} that allows this redirect URL, and enter its ${details}.`;
   const [enteredClientId, setClientId] = useState<string>();
   const clientId = enteredClientId ?? (updating ? editing.clientId : "");
   const [clientSecret, setClientSecret] = useState("");
+  const [pickedSubjectAccount, setSubjectAccount] = useState<AccountId>();
   const [shared, setShared] = useState(!manualClient);
   const [pending, setPending] = useState(false);
   const [error, setError] = useState<Cause.Cause<E>>();
   const [chooseAgain, setChooseAgain] = useState(false);
   const [noticed, setNoticed] = useState<{ readonly value: A }>();
+  const selectedSubjectAccount = subjectSource?.candidates.find(
+    (candidate) => candidate.id === pickedSubjectAccount,
+  )?.id;
   const offersChooseAgain =
     account !== undefined &&
     setup !== "unresolved" &&
     setup.grant === "authorization_code" &&
     setup.chooseAgain === true &&
     (choice?.kind === "current" || choice?.kind === "automatic");
+  const missingSubjectAccount =
+    subjectSource !== undefined && account === undefined && selectedSubjectAccount === undefined;
   const blocked =
     disabled ||
     setupAction !== undefined ||
     choice === undefined ||
     pending ||
+    missingSubjectAccount ||
     (manual && (!clientId.trim() || (needsSecret && !updating && !clientSecret.trim())));
   const label = (offered: ClientChoice): ReactNode => {
     switch (offered.kind) {
       case "current":
-        return machine ? "Current client credentials" : "Current client";
+        return directGrant ? "Current client credentials" : "Current client";
       case "registered": {
         const client =
           options === "unresolved"
@@ -223,7 +250,7 @@ export function OAuthFields<A, E>({
       case "automatic":
         return "Automatic";
       case "manual":
-        return machine ? "New client credentials" : "Enter client details";
+        return directGrant ? "New client credentials" : "Enter client details";
     }
   };
   const connect = () => {
@@ -231,8 +258,8 @@ export function OAuthFields<A, E>({
     setPending(true);
     onPendingChange?.(true);
     setError(undefined);
-    const submission: OAuthSubmission =
-      choice.kind === "manual"
+    const submission: OAuthSubmission = {
+      ...(choice.kind === "manual"
         ? {
             client: {
               clientId: clientId.trim(),
@@ -246,7 +273,10 @@ export function OAuthFields<A, E>({
           ? { client: { id: choice.id } }
           : choice.kind === "automatic"
             ? { client: { automatic: true } }
-            : {};
+            : {}),
+      ...(selectedSubjectAccount === undefined ? {} : { subjectAccount: selectedSubjectAccount }),
+      ...(obo === undefined ? {} : { confirmedTokenEndpoint: obo.tokenEndpoint }),
+    };
     const operation = start(
       offersChooseAgain && chooseAgain ? { ...submission, chooseAgain: true } : submission,
     );
@@ -313,7 +343,7 @@ export function OAuthFields<A, E>({
           <p className="text-[13px] leading-5 text-pretty text-muted-foreground">{guidance}</p>
         )
       )}
-      {manual && !machine && (
+      {manual && !directGrant && (
         <div className="field-label flex flex-col gap-2.25 text-[13px] font-medium">
           <span>Redirect URL</span>
           <div className="oauth-redirect flex min-h-9 items-center gap-1 rounded-md border bg-muted/60 py-0.5 pr-0.5 pl-3">
@@ -356,6 +386,19 @@ export function OAuthFields<A, E>({
             </label>
           )}
         </>
+      )}
+      {subjectSource !== undefined && (
+        <SubjectAccountField
+          source={subjectSource}
+          unavailable={subjectAccountsUnavailable}
+          reconnecting={account !== undefined}
+          value={selectedSubjectAccount}
+          disabled={pending || disabled}
+          onChange={(subjectAccount) => {
+            setSubjectAccount(subjectAccount);
+            setError(undefined);
+          }}
+        />
       )}
       {manual && missing && setup !== "unresolved" && requested > 0 && (
         <div className="space-y-4">
@@ -423,7 +466,7 @@ export function OAuthFields<A, E>({
               (setupAction ?? (
                 <Button type="button" className="w-full" disabled={blocked} onClick={connect}>
                   {pending
-                    ? machine
+                    ? directGrant
                       ? "Connecting…"
                       : "Preparing sign-in…"
                     : `${account === undefined ? "Connect" : "Reconnect"} ${providerName}`}
@@ -476,6 +519,85 @@ export function OAuthFields<A, E>({
         </div>
       </div>
     </>
+  );
+}
+
+const keepSubjectAccount = "__keep_current__";
+
+const subjectAccountPlaceholder = (offered: boolean, candidates: number) => {
+  if (!offered) return "Not available here";
+  return candidates === 0 ? "No eligible accounts" : "Choose an account";
+};
+
+interface SubjectAccountSource {
+  readonly tokenField: OAuthSubjectTokenField;
+  readonly endpoint: string;
+  readonly offered: boolean;
+  readonly candidates: ReadonlyArray<OAuthSubjectAccountOption>;
+}
+
+function SubjectAccountField({
+  source: { tokenField, endpoint, offered, candidates },
+  unavailable = "Subject accounts can’t be chosen from this connection.",
+  reconnecting,
+  value,
+  disabled,
+  onChange,
+}: {
+  readonly source: SubjectAccountSource;
+  readonly unavailable: string | undefined;
+  readonly reconnecting: boolean;
+  readonly value: AccountId | undefined;
+  readonly disabled: boolean;
+  readonly onChange: (account: AccountId | undefined) => void;
+}) {
+  const empty = candidates.length === 0;
+  return (
+    <div className="flex flex-col gap-2.25">
+      <label className="field-label flex flex-col gap-2.25 text-[13px] font-medium [&_[data-slot='select-trigger']]:w-full">
+        {reconnecting ? "Subject account (optional)" : "Subject account"}
+        <Select
+          value={value ?? (reconnecting ? keepSubjectAccount : "")}
+          disabled={disabled || (!reconnecting && (!offered || empty))}
+          onValueChange={(picked) =>
+            onChange(candidates.find((candidate) => candidate.id === picked)?.id)
+          }
+        >
+          <SelectTrigger aria-label="Subject account">
+            <SelectValue placeholder={subjectAccountPlaceholder(offered, candidates.length)} />
+          </SelectTrigger>
+          <SelectContent>
+            {reconnecting && (
+              <SelectItem value={keepSubjectAccount}>Current subject account</SelectItem>
+            )}
+            {candidates.map((candidate) => (
+              <SelectItem key={candidate.id} value={candidate.id}>
+                {candidate.label === candidate.providerName
+                  ? candidate.label
+                  : `${candidate.label} (${candidate.providerName})`}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </label>
+      {!offered && !reconnecting ? (
+        <p className="text-xs text-muted-foreground">{unavailable}</p>
+      ) : (
+        <>
+          {empty && !reconnecting && (
+            <p className="text-xs text-muted-foreground">
+              {tokenField === "id_token"
+                ? "Connect an OAuth account that requests the openid scope and keeps a refresh token first to use it as the subject account."
+                : "Connect another OAuth account first to use it as the subject account."}
+            </p>
+          )}
+          <p className="text-xs text-muted-foreground">
+            This account’s {tokenField === "id_token" ? "ID token" : "access token"} is sent to{" "}
+            {endpoint}.
+          </p>
+        </>
+      )}
+    </div>
   );
 }
 

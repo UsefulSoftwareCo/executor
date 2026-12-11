@@ -18,7 +18,8 @@ import { StorageHost, type Credentials } from "./storage.ts";
 import { PrefetchHost } from "./tools.ts";
 import type { ExecutorDatabase } from "../implementation/storage.ts";
 import type { AppRuntime } from "../implementation/runtime.ts";
-import type { OAuthOptions } from "./oauth.ts";
+import type { OAuthOptions, OAuthSubjectTokenField } from "./oauth.ts";
+import type { OAuthSubjectAccountOption } from "./oauth-clients.ts";
 import type {
   SearchableTools,
   ToolApproval,
@@ -72,6 +73,21 @@ import type { CatalogReadOptions } from "./declarations.ts";
  */
 export const CurrentActor = Context.Reference<string | undefined>("executor/CurrentActor", {
   defaultValue: () => undefined,
+});
+
+/**
+ * Whether an interactive browser session is authorizing a new or changed subject binding for an
+ * On-Behalf-Of grant. Products provide `true` only on browser-authenticated handlers; API and
+ * non-browser callers keep the default `false`, which refuses a new or changed binding. A binding
+ * changes when it names another subject account or its token endpoint, token field, client ID,
+ * scopes, audience, or resource changes. Consent counts only together with the connect's
+ * `confirmedTokenEndpoint`, the token endpoint the person was shown. Never read from untrusted
+ * request input. It is a
+ * host-only `Context.Reference` that `PromiseExecutor` does not expose, so creating or changing a
+ * subject binding takes a host handler that authenticated a browser.
+ */
+export const SubjectAccountConsent = Context.Reference<boolean>("executor/SubjectAccountConsent", {
+  defaultValue: () => false,
 });
 
 /**
@@ -433,8 +449,35 @@ type FlatExecutor = {
 /** App-related namespaces remain beneath apps, including workflow execution management. */
 export type Executor = Omit<
   FlatExecutor,
-  "apps" | "appWorkflows" | "appWorkflowRuns" | "tools" | "publications"
+  "accounts" | "apps" | "appWorkflows" | "appWorkflowRuns" | "tools" | "publications"
 > & {
+  readonly accounts: FlatExecutor["accounts"] & {
+    /**
+     * Host-only: the subject account of each listed account of `owner` that exchanges another
+     * account's token, keyed by that account; an account with none, or of another owner, is
+     * absent. For a host that removes several accounts and so removes each one before its
+     * subject account.
+     */
+    readonly subjectAccounts: (input: {
+      readonly owner: OwnerId;
+      readonly accounts: ReadonlyArray<AccountId>;
+    }) => Effect.Effect<ReadonlyMap<AccountId, AccountId>, StorageError>;
+    /**
+     * Host-only: the accounts of `owner` a connection may name as the subject account of an
+     * On-Behalf-Of method that exchanges `field`. Each is an OAuth 2.0 account that is signed in
+     * and whose own subject accounts never lead back to `reconnect`, the account being connected
+     * again. For `id_token` its method also requests the `openid` scope and its grant can renew,
+     * since an ID token is kept only from a renewal. The host offers those the caller may use:
+     * with `accounts`, only those accounts are read, and a chain of subject accounts that leaves
+     * them is not followed.
+     */
+    readonly subjectAccountOptions: (input: {
+      readonly owner: OwnerId;
+      readonly field: OAuthSubjectTokenField;
+      readonly reconnect?: AccountId | undefined;
+      readonly accounts?: ReadonlyArray<AccountId> | undefined;
+    }) => Effect.Effect<ReadonlyArray<OAuthSubjectAccountOption>, StorageError>;
+  };
   readonly publications: FlatExecutor["publications"] & {
     /**
      * Host-only: `publish`, calling `beforeWrite` with the app it read before it reads or retains
@@ -609,10 +652,12 @@ export type PromiseExecutor = Promisify<
     | "events"
     | "managedAccounts"
     | "brokeredAccounts"
+    | "accounts"
     | "tools"
     | "apps"
     | "publications"
   > & {
+    readonly accounts: Omit<Executor["accounts"], "subjectAccounts" | "subjectAccountOptions">;
     readonly tools: Omit<Executor["tools"], "approval" | "searchable" | "search">;
     readonly publications: Omit<Executor["publications"], "publishChecked">;
     readonly apps: Omit<

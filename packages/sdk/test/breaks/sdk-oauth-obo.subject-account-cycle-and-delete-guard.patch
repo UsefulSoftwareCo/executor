@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/accounts.ts b/packages/sdk/src/implementation/accounts.ts
+--- a/packages/sdk/src/implementation/accounts.ts
++++ b/packages/sdk/src/implementation/accounts.ts
+@@ -373,7 +373,7 @@
+               );
+               if (workflow !== null) return yield* new AccountWorkflowsActive({ account: row.id });
+               const subjectDependents = yield* subjectAccountDependents(tx, row.id);
+-              if (Arr.isReadonlyArrayNonEmpty(subjectDependents))
++              if (false && Arr.isReadonlyArrayNonEmpty(subjectDependents))
+                 return yield* new AccountSubjectInUse({
+                   account: row.id,
+                   dependents: subjectDependents,

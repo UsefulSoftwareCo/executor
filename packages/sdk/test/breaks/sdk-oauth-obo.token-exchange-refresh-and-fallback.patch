@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -2977,7 +2977,7 @@
+                 retry: retryAfterOf(outcome, error),
+                 exceeded: undefined,
+                 next:
+-                  outcome === "reconnect" && error.reason === "invalid_grant"
++                  outcome === "reconnect" && error.reason === "invalid_request"
+                     ? renewal.onRefusal
+                     : undefined,
+               };

@@ -2,7 +2,7 @@ import { UserFacingError, type ErrorPresentation } from "@executor-js/utils/user
 import { ApiError } from "@executor-js/utils/api-error";
 /** Host-owned OAuth configuration and encrypted protocol records. */
 import type { UrlPolicy } from "@executor-js/utils/url-policy";
-import { AuthMethodName } from "./provider.ts";
+import { AuthMethodName, type ProviderAuthMethod } from "./provider.ts";
 import { AccountConnectionId } from "./shared.ts";
 import { Match, Schema } from "effect";
 import {
@@ -10,12 +10,14 @@ import {
   OAuthAuthorizationParams,
   OAuthClientAuth,
   OAuthSecretClientAuth,
+  OAuthSubjectTokenField,
   OAuthTokenRequestFormat,
   OAuthTokenResponse,
+  OAuthTokenTypeUri,
   PlacementHeaderName,
 } from "apps/contracts";
 import { Account } from "./account.ts";
-export { OAuthClientAuth } from "apps/contracts";
+export { OAuthClientAuth, OAuthSubjectTokenField, OAuthTokenTypeUri } from "apps/contracts";
 import type { HttpClient } from "effect/http";
 import { AccountId, HttpUrl, JsonObject, OwnerId, ProviderId } from "./shared.ts";
 
@@ -127,6 +129,22 @@ const clientSetup = {
   /** The resource indicator sign-in sends, or why it sends none. */
   resource: OAuthResourceIndicator,
 };
+/**
+ * What a form for either On-Behalf-Of grant needs beside the client: which of its subject
+ * account's tokens it exchanges, and where.
+ */
+const oboClientSetup = {
+  /**
+   * The authorization server the exchange is sent to (see `OAuthClientIssuer`): stored clients
+   * registered for it with a secret are the ones a connection may name.
+   */
+  issuer: HttpUrl,
+  tokenEndpointAuthMethod: OAuthSecretClientAuth,
+  /** The subject account's credential field that is exchanged; the method's default is resolved. */
+  subjectTokenField: OAuthSubjectTokenField,
+  /** The exact URL the subject token is sent to, shown before a subject account is chosen. */
+  tokenEndpoint: HttpUrl,
+};
 /** Safe form metadata resolved from provider code and discovery. Never contains client IDs or secrets. */
 export const OAuthClientSetup = Schema.Union([
   Schema.Struct({
@@ -156,6 +174,8 @@ export const OAuthClientSetup = Schema.Union([
     grant: Schema.Literal("client_credentials"),
     tokenEndpointAuthMethod: OAuthSecretClientAuth,
   }),
+  Schema.Struct({ ...clientSetup, grant: Schema.Literal("token_exchange"), ...oboClientSetup }),
+  Schema.Struct({ ...clientSetup, grant: Schema.Literal("jwt_bearer"), ...oboClientSetup }),
 ]);
 export type OAuthClientSetup = typeof OAuthClientSetup.Type;
 /** Inspect the sign-in method for one provider and callback; stored clients are listed separately. */
@@ -222,6 +242,8 @@ export const OAuthFailureCause = Schema.Struct({
     "authorize",
     "exchange",
     "clientCredentials",
+    "tokenExchange",
+    "jwtBearer",
     "refresh",
   ]),
   status: Schema.optional(Schema.Int),
@@ -667,6 +689,10 @@ export const OAuthSetupFailed = UserFacingError.define({
       "invalid_client",
       "invalid_redirect",
       "token_exchange",
+      "subject_token_unavailable",
+      "subject_id_token_unavailable",
+      "subject_token_rejected",
+      "subject_token_endpoint_untrusted",
       "unsupported",
       "operator_scope_refused",
     ]),
@@ -818,6 +844,48 @@ export const OAuthSetupFailed = UserFacingError.define({
                 "Inspect the app’s OAuth token endpoint, client authentication method, callback configuration, and authorization flow. Check for an expired or already-used authorization code without printing it. Fix verified configuration errors and start a fresh user sign-in when needed; never replay a consumed code.",
             },
             retryable: true,
+          },
+          subject_token_unavailable: {
+            title: "Subject token not available",
+            description:
+              "This account has no subject token to exchange. Its subject account is missing, is not a connected OAuth account, or forms a cycle with this one.",
+            recovery: {
+              action:
+                "Choose a subject account that is a connected OAuth 2.0 account and does not form a cycle, then try again.",
+              instructions:
+                "Pass `subjectAccount` naming a connected OAuth 2.0 account of the same owner that holds the token field the provider method’s `subjectTokenField` names and whose own subject accounts never lead back to this account; an account connected with secrets, another owner’s account, a removed account, or one that forms such a cycle is refused. Never log or print subject token values.",
+            },
+          },
+          subject_id_token_unavailable: {
+            title: "Subject account issues no ID token",
+            description:
+              "This account exchanges its subject account’s ID token, and that account cannot supply one: it holds no refresh token, or the service returned no ID token when the account was renewed.",
+            recovery: {
+              action:
+                "Choose a subject account whose sign-in requests the `openid` scope and offline access, or reconnect it so it holds a refresh token, then try again.",
+              instructions:
+                'The provider method declares `subjectTokenField: "id_token"`. Executor keeps an account’s ID token only once such an account needs it, by renewing the subject account and keeping the `id_token` the refresh returns. Verify the subject account’s provider method requests `openid` and a scope that grants a refresh token, and that the authorization server returns `id_token` from its refresh grant; otherwise declare `subjectTokenField: "access_token"` if the service accepts one. Never log or print token values.',
+            },
+          },
+          subject_token_rejected: {
+            title: "Subject token rejected by service",
+            description:
+              "The service refused to exchange the subject account’s token, which may be expired, revoked, or lack the required audience or scopes.",
+            recovery: {
+              action: "Reconnect the subject account, then try again.",
+              instructions:
+                "The authorization server returned `invalid_grant`, or the subject account needs reconnection. Reconnect the subject account so it holds a token with the audience and scopes the service expects, then retry the connection. Never print or log the subject token.",
+            },
+          },
+          subject_token_endpoint_untrusted: {
+            title: "Browser confirmation required for subject token",
+            description:
+              "Connecting sends a subject account’s token to this service’s token endpoint. A new or changed link to a subject account, or a change to the token endpoint, client, scopes, audience, resource or exchange parameters, must be confirmed in the browser, on the form that shows the token endpoint.",
+            recovery: {
+              action: "Open the connection form in your browser to confirm.",
+              instructions:
+                "Create a browser connection link so the user confirms sending the subject account’s token to the service’s token endpoint. Confirmation is needed whenever the subject account changes or the exchange target does: the token endpoint, client, scopes, audience, resource, grant, subject token field, subject or requested token type, or requested token use. A reconnect that keeps the same subject account and exchange target needs no new confirmation, and renewals never do. Never forward a subject token to an unapproved endpoint.",
+            },
           },
           unsupported: {
             title: "Sign-in method unavailable",
@@ -1654,10 +1722,46 @@ const grantFields = {
  * current generation, since every sign-in since then records it.
  */
 const grantGeneration = Schema.optional(Schema.Int);
+/**
+ * https://openid.net/specs/openid-connect-core-1_0.html#RefreshTokenResponse: a renewal may be
+ * issued an ID token. A renewal keeps it, stored encrypted and never projected to `fields`, only
+ * while an On-Behalf-Of account exchanges this account's ID token, or for the renewal that
+ * proves a new such binding; any other renewal holds none, and so does one that is issued none.
+ * Nothing on the grant says so: each renewal reads the accounts bound to this one. A sign-in
+ * keeps the one it is issued only when it connects again an account whose ID token is exchanged.
+ */
+const idTokenFields = {
+  idToken: Schema.optional(Schema.NonEmptyString),
+};
+/**
+ * What both On-Behalf-Of grants keep to exchange again: the confidential client, the requested
+ * scopes and which of the subject account's tokens is exchanged. The subject account is the
+ * grant row's `subjectAccount`, which is not secret and is what deletion and cycle checks read.
+ */
+const oboGrantFields = {
+  ...grantFields,
+  server: OAuthTokenServer,
+  client: OAuthConfidentialRegistration,
+  /** The stored client connected with. The grant keeps its own copy for renewal. */
+  oauthClient: Schema.optionalKey(OAuthClientId),
+  scopes: Schema.Array(Schema.String),
+  scopeSeparator: Schema.optional(Schema.NonEmptyString),
+  subjectTokenField: OAuthSubjectTokenField,
+  /** Stored encrypted when the authorization server returns a refresh token on exchange. */
+  refreshToken: Schema.optional(Schema.NonEmptyString),
+  ...idTokenFields,
+  /**
+   * When the service last refused, with RFC 6749 §5.2's `invalid_grant`, a subject token its
+   * subject account could not replace yet. No exchange is sent in the following 30 seconds.
+   */
+  subjectRefusedAt: Schema.optional(Schema.Number),
+  generation: grantGeneration,
+};
 /** Private renewal context; machine grants retain scopes and exchange client credentials again. */
 export const OAuthGrant = Schema.Union([
   Schema.Struct({
     ...grantFields,
+    ...idTokenFields,
     grant: Schema.optionalKey(Schema.Literal("authorization_code")),
     server: OAuthServer,
     client: OAuthRegistration,
@@ -1692,6 +1796,20 @@ export const OAuthGrant = Schema.Union([
     scopeSeparator: Schema.optional(Schema.NonEmptyString),
     generation: grantGeneration,
   }),
+  Schema.Struct({
+    ...oboGrantFields,
+    grant: Schema.Literal("token_exchange"),
+    tokenResponse: Schema.optional(OAuthTokenResponse),
+    subjectTokenType: Schema.optional(OAuthTokenTypeUri),
+    requestedTokenType: Schema.optional(OAuthTokenTypeUri),
+    audience: Schema.optional(Schema.NonEmptyString),
+  }),
+  Schema.Struct({
+    ...oboGrantFields,
+    grant: Schema.Literal("jwt_bearer"),
+    tokenResponse: Schema.optional(OAuthTokenResponse),
+    requestedTokenUse: Schema.optional(Schema.Literal("on_behalf_of")),
+  }),
   /**
    * A grant issued to the operator's client named by `firstParty`; its access token is managed. It
    * keeps no server or client; renewal and revocation read both from the operator's current
@@ -1704,6 +1822,7 @@ export const OAuthGrant = Schema.Union([
     response: JsonObject,
     expiresAt: Schema.optional(Schema.Number),
     fields: JsonObject,
+    ...idTokenFields,
     rejectionRenewalAt: Schema.optional(Schema.Number),
     refreshToken: Schema.optional(Schema.NonEmptyString),
     /** The callback the sign-in sent, kept across host callback changes; see the grant above. */
@@ -1725,3 +1844,20 @@ export type OAuthFirstPartyGrant = Extract<
 /** Whether a grant was issued to the operator's client. */
 export const isFirstPartyGrant = (grant: OAuthGrant): grant is OAuthFirstPartyGrant =>
   "firstParty" in grant;
+
+/** The On-Behalf-Of grants: RFC 8693 token exchange and the RFC 7523 JWT bearer grant. */
+const isOboGrant = (grant: string | undefined): grant is "token_exchange" | "jwt_bearer" =>
+  grant === "token_exchange" || grant === "jwt_bearer";
+/** Whether a grant type is issued at the token endpoint directly, with no browser sign-in. */
+export const isDirectOAuthGrant = (
+  grant: string | undefined,
+): grant is "client_credentials" | "token_exchange" | "jwt_bearer" =>
+  grant === "client_credentials" || isOboGrant(grant);
+/** Narrows a grant, method or setup to its On-Behalf-Of members. */
+export const hasOboGrant = <Declared extends { readonly grant?: string | undefined }>(
+  declared: Declared,
+): declared is Extract<Declared, { readonly grant: "token_exchange" | "jwt_bearer" }> =>
+  isOboGrant(declared.grant);
+/** Whether a provider method, or a connect form's setup, exchanges a subject account's token. */
+export const isOboMethod = (declared: ProviderAuthMethod | OAuthClientSetup | undefined) =>
+  declared !== undefined && "grant" in declared && hasOboGrant(declared);

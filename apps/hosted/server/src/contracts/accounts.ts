@@ -1,7 +1,8 @@
 import { RequiredAction } from "./authorization.ts";
 import { requireAccount } from "./account-grants.ts";
-import { AccountWorkflowsActive } from "@executor-js/sdk/core";
+import { AccountSubjectInUse, AccountWorkflowsActive } from "@executor-js/sdk/core";
 import { AccountWebhooksActive } from "@executor-js/sdk/core";
+import { RequirementMismatch } from "./requirement-mismatch.ts";
 import {
   App,
   Provider,
@@ -22,6 +23,7 @@ import {
   AccountFieldsInvalid,
   AppId,
   AppNotFound,
+  oboStartFields,
   AuthMethodInvalid,
   CredentialsError,
   OAuthClientNotFound,
@@ -198,6 +200,7 @@ export const HostedAccounts = HttpApiGroup.make("accounts")
         AccountLinkedToApp,
         AccountWebhooksActive,
         AccountWorkflowsActive,
+        AccountSubjectInUse,
         AccountNotFound,
         OrganizationForbidden,
       ],
@@ -219,6 +222,7 @@ export const HostedAccounts = HttpApiGroup.make("accounts")
   .add(
     HttpApiEndpoint.get("oauthSetup", `${prefix}/providers/:provider/oauth/:method/setup`, {
       params: { ...params, provider: ProviderId, method: AuthMethodName },
+      query: { reconnect: Schema.optional(AccountId) },
       success: OAuthConnectOptions,
       error: [...connectionErrors, AuthMethodInvalid, CredentialsError, OAuthSetupFailed],
     })
@@ -266,10 +270,12 @@ export const HostedAccounts = HttpApiGroup.make("accounts")
         label: Schema.optional(Schema.NonEmptyString),
         client: Schema.optional(OAuthClientSelection),
         chooseAgain: Schema.optional(Schema.Literal(true)),
+        ...oboStartFields,
       }),
       success: HostedOAuthStartResult,
       error: [
         ...completionErrors,
+        RequirementMismatch,
         AuthMethodInvalid,
         OAuthClientUnavailable,
         OAuthClientNotFound,

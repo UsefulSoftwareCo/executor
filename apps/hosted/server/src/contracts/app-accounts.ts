@@ -19,7 +19,6 @@ import { Schema } from "effect";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { BrowserAccountConnection } from "./accounts.ts";
 import { RequirementMismatch } from "./requirement-mismatch.ts";
-export { RequirementMismatch };
 import {
   OrganizationReference,
   OrganizationForbidden,

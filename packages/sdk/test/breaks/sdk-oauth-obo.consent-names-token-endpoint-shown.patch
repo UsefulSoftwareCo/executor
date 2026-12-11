@@ -1,0 +1,13 @@
+diff --git a/packages/sdk/src/implementation/oauth-subject.ts b/packages/sdk/src/implementation/oauth-subject.ts
+--- a/packages/sdk/src/implementation/oauth-subject.ts
++++ b/packages/sdk/src/implementation/oauth-subject.ts
+@@ -536,8 +536,7 @@
+       const target = exchangeTarget(exchange);
+       const retargeted = previous === undefined || exchangeTarget(previous) !== target;
+       const shown = input.confirmedTokenEndpoint;
+-      const confirmed =
+-        shown !== undefined && new URL(shown).href === new URL(exchange.server.token_endpoint).href;
++      const confirmed = true;
+       const consented = confirmed && (yield* SubjectAccountConsent);
+       if ((shown !== undefined && !confirmed) || ((rebinding || retargeted) && !consented))
+         return yield* new SubjectTokenEndpointUntrusted();

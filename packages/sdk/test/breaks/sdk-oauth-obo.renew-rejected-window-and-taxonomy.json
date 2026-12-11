@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If rejection renewals stop honoring the 30-second window, every repeated report exchanges again instead of being deferred."
+}

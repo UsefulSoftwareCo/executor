@@ -228,6 +228,11 @@ const errorMessage = Match.type<DashboardError>().pipe(
         "Workflows still use this account",
         "Wait for its runs to finish or terminate them before deleting it.",
       ),
+    AccountSubjectInUse: () =>
+      message(
+        "Account is in use as a subject account",
+        "Disconnect the accounts that exchange this account’s token, or reconnect them to another account, before deleting it.",
+      ),
     AppWebhooksActive: () =>
       message(
         "Webhooks are still registered",

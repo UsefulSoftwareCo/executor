@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/oauth-subject.ts b/packages/sdk/src/implementation/oauth-subject.ts
+--- a/packages/sdk/src/implementation/oauth-subject.ts
++++ b/packages/sdk/src/implementation/oauth-subject.ts
+@@ -488,7 +488,6 @@
+     },
+   ) =>
+     Effect.gen(function* () {
+-      if (subject !== undefined) yield* tx.exclusive({ kind: "oauth-subject-accounts", owner });
+       const lockSubject =
+         subject === undefined
+           ? Effect.void

@@ -25,6 +25,14 @@ const mismatch = {
       "Link an account from the provider this requirement names, or connect one for it.",
     instructions: relinking,
   },
+  subject_account: {
+    title: "App-wide accounts cannot exchange tokens from another account",
+    description: () =>
+      "On-Behalf-Of methods that exchange a token from another connected account can only be used for user-scoped requirements, not app-wide requirements.",
+    action: () => "For an app-wide requirement, use a method that signs in on its own.",
+    instructions:
+      "Do not link or connect an account-sourced On-Behalf-Of method to a Hosted app-scoped requirement. Move the requirement to user scope, or use an authentication method that does not use a subject account.",
+  },
 } as const;
 
 export const RequirementMismatch = UserFacingError.define({
@@ -34,7 +42,7 @@ export const RequirementMismatch = UserFacingError.define({
     app: AppId,
     requirement: Schema.String,
     scope: AccountScope,
-    reason: Schema.Literals(["requirement", "provider"]),
+    reason: Schema.Literals(["requirement", "provider", "subject_account"]),
   },
   recorded: ({ scope, reason }) =>
     `The account cannot be linked to this ${scope} requirement: ${reason}`,

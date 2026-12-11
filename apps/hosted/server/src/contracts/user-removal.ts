@@ -2,6 +2,7 @@ import { Schema } from "effect";
 import { ApiError } from "@executor-js/utils/api-error";
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import {
+  AccountSubjectInUse,
   AccountWebhooksActive,
   AccountWorkflowsActive,
   AppWorkflowsActive,
@@ -66,6 +67,7 @@ export const HostedUserRemoval = HttpApiGroup.make("userRemoval")
         AppWorkflowsActive,
         AccountWorkflowsActive,
         AccountWebhooksActive,
+        AccountSubjectInUse,
         AccountLinkedToApp,
       ],
     }).annotate(

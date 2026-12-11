@@ -12,7 +12,7 @@ DELETE /api/organizations/:organization/accounts/:account  error 400: RequestInv
 DELETE /api/organizations/:organization/accounts/:account  error 401: Unauthorized
 DELETE /api/organizations/:organization/accounts/:account  error 403: Forbidden | OrganizationForbidden
 DELETE /api/organizations/:organization/accounts/:account  error 404: AccountNotFound
-DELETE /api/organizations/:organization/accounts/:account  error 409: AccountLinkedToApp | AccountWebhooksActive | AccountWorkflowsActive
+DELETE /api/organizations/:organization/accounts/:account  error 409: AccountLinkedToApp | AccountSubjectInUse | AccountWebhooksActive | AccountWorkflowsActive
 DELETE /api/organizations/:organization/accounts/:account  error 500: StorageError
 DELETE /api/organizations/:organization/accounts/:account  error 503: AuthenticationUnavailable
 DELETE /api/organizations/:organization/accounts/:account  path account: string (pattern "^acc_", minLength 3)
@@ -44,7 +44,7 @@ GET /api/organizations/:organization/accounts/:account  200 application/json.app
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].owner: string (minLength 1)
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].repository: string (pattern "^code_[\\s\\S]+$") | null
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.cardinality: "one" | "many"
-GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*: closed object | closed object | closed object | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*: closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.fields: object
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.guide?: string
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|1.label: string
@@ -258,7 +258,207 @@ GET /api/organizations/:organization/accounts/:account  200 application/json.app
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.tokenUrl: string
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5.type: "oauth2"
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|5: closed object
-GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.audience?: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.authorizationServerMetadataUrl?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.authorizationUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.clientGuide?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.discover: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.grant: "token_exchange"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.plain?: Array<string (minLength 1)>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.raw?: Array<string (minLength 1)>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?: Array<closed object | closed object>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]: closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|1.in: "header"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|1.value[]: string | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|1.value[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|1.value[]|3: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|1: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|2.in: "query"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|2.name: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|2.value[]: string | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|2.value[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|2.value[]|3: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.request?[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.requestedTokenType?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.requestedTokenUse?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.resource?: string | null
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.response: object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.revocationUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.scopeSeparator?: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.scopes?: Array<string>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.subjectTokenField?: "access_token" | "id_token"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.subjectTokenType?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.tokenRequestFormat?: "form" | "json"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.tokenResponse?.path: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.tokenResponse?: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.tokenUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6.type: "oauth2"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|6: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.audience?: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.authorizationServerMetadataUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.authorizationUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.clientGuide?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.discover?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.grant: "token_exchange"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.plain?: Array<string (minLength 1)>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.raw?: Array<string (minLength 1)>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?: Array<closed object | closed object>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]: closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|1.in: "header"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|1.value[]: string | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|1.value[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|1.value[]|3: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|1: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|2.in: "query"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|2.name: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|2.value[]: string | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|2.value[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|2.value[]|3: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.request?[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.requestedTokenType?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.requestedTokenUse?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.resource?: string | null
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.response: object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.revocationUrl?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.scopeSeparator?: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.scopes: Array<string>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.subjectTokenField?: "access_token" | "id_token"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.subjectTokenType?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.tokenRequestFormat?: "form" | "json"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.tokenResponse?.path: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.tokenResponse?: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.tokenUrl: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7.type: "oauth2"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|7: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.audience?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.authorizationServerMetadataUrl?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.authorizationUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.clientGuide?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.discover: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.grant: "jwt_bearer"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.plain?: Array<string (minLength 1)>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.raw?: Array<string (minLength 1)>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?: Array<closed object | closed object>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]: closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|1.in: "header"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|1.value[]: string | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|1.value[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|1.value[]|3: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|1: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|2.in: "query"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|2.name: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|2.value[]: string | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|2.value[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|2.value[]|3: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.request?[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.requestedTokenType?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.requestedTokenUse?: "on_behalf_of"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.resource?: string | null
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.response: object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.revocationUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.scopeSeparator?: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.scopes?: Array<string>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.subjectTokenField?: "access_token" | "id_token"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.subjectTokenType?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.tokenRequestFormat?: "form" | "json"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.tokenResponse?.path: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.tokenResponse?: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.tokenUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8.type: "oauth2"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|8: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.audience?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.authorizationServerMetadataUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.authorizationUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.clientGuide?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.discover?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.grant: "jwt_bearer"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.plain?: Array<string (minLength 1)>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.raw?: Array<string (minLength 1)>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?: Array<closed object | closed object>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]: closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|1.in: "header"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|1.value[]: string | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|1.value[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|1.value[]|3: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|1: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|2.in: "query"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|2.name: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|2.value[]: string | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|2.value[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|2.value[]|3: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.request?[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.requestedTokenType?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.requestedTokenUse?: "on_behalf_of"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.resource?: string | null
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.response: object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.revocationUrl?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.scopeSeparator?: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.scopes: Array<string>
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.subjectTokenField?: "access_token" | "id_token"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.subjectTokenType?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.tokenRequestFormat?: "form" | "json"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.tokenResponse?.path: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.tokenResponse?: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.tokenUrl: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9.type: "oauth2"
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth.*|9: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object>
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.hosts?: Array<string | string>
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition.name: string (minLength 1)
 GET /api/organizations/:organization/accounts/:account  200 application/json.apps[].requirements.accounts.*.definition: closed object
@@ -323,7 +523,7 @@ GET /api/organizations/:organization/accounts/:account  200 application/json.hea
 GET /api/organizations/:organization/accounts/:account  200 application/json.health.info|1.username?: string (minLength 1, maxLength 255)
 GET /api/organizations/:organization/accounts/:account  200 application/json.health.info|1: closed object
 GET /api/organizations/:organization/accounts/:account  200 application/json.health: closed object
-GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*: closed object | closed object | closed object | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*: closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|1.fields: object
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|1.guide?: string
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|1.label: string
@@ -537,7 +737,207 @@ GET /api/organizations/:organization/accounts/:account  200 application/json.pro
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|5.tokenUrl: string
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|5: closed object
-GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.audience?: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.authorizationServerMetadataUrl?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.authorizationUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.clientGuide?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.discover: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.grant: "token_exchange"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.plain?: Array<string (minLength 1)>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.raw?: Array<string (minLength 1)>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?: Array<closed object | closed object>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]: closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|1.in: "header"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|1.value[]: string | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|1.value[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|1.value[]|3: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|1: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|2.in: "query"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|2.name: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|2.value[]: string | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|2.value[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|2.value[]|3: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.request?[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.requestedTokenType?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.requestedTokenUse?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.resource?: string | null
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.response: object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.revocationUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.scopeSeparator?: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.scopes?: Array<string>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.subjectTokenField?: "access_token" | "id_token"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.subjectTokenType?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.tokenRequestFormat?: "form" | "json"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.tokenResponse?.path: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.tokenResponse?: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.tokenUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6.type: "oauth2"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|6: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.audience?: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.authorizationServerMetadataUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.authorizationUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.clientGuide?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.discover?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.grant: "token_exchange"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.plain?: Array<string (minLength 1)>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.raw?: Array<string (minLength 1)>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?: Array<closed object | closed object>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]: closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|1.in: "header"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|1.value[]: string | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|1.value[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|1.value[]|3: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|1: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|2.in: "query"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|2.name: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|2.value[]: string | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|2.value[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|2.value[]|3: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.request?[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.requestedTokenType?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.requestedTokenUse?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.resource?: string | null
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.response: object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.revocationUrl?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.scopeSeparator?: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.scopes: Array<string>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.subjectTokenField?: "access_token" | "id_token"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.subjectTokenType?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.tokenRequestFormat?: "form" | "json"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.tokenResponse?.path: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.tokenResponse?: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.tokenUrl: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7.type: "oauth2"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|7: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.audience?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.authorizationServerMetadataUrl?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.authorizationUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.clientGuide?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.discover: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.grant: "jwt_bearer"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.plain?: Array<string (minLength 1)>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.raw?: Array<string (minLength 1)>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?: Array<closed object | closed object>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]: closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|1.in: "header"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|1.value[]: string | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|1.value[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|1.value[]|3: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|1: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|2.in: "query"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|2.name: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|2.value[]: string | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|2.value[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|2.value[]|3: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.request?[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.requestedTokenType?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.requestedTokenUse?: "on_behalf_of"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.resource?: string | null
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.response: object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.revocationUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.scopeSeparator?: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.scopes?: Array<string>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.subjectTokenField?: "access_token" | "id_token"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.subjectTokenType?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.tokenRequestFormat?: "form" | "json"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.tokenResponse?.path: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.tokenResponse?: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.tokenUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8.type: "oauth2"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|8: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.audience?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.authorizationServerMetadataUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.authorizationUrl?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.clientGuide?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.discover?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.grant: "jwt_bearer"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.plain?: Array<string (minLength 1)>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.raw?: Array<string (minLength 1)>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?: Array<closed object | closed object>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]: closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|1.in: "header"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|1.value[]: string | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|1.value[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|1.value[]|3: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|1: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|2.in: "query"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|2.name: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|2.value[]: string | closed object | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|2.value[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|2.value[]|3: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.request?[]|2: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.requestedTokenType?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.requestedTokenUse?: "on_behalf_of"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.resource?: string | null
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.response: object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.revocationUrl?: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.scopeSeparator?: string (minLength 1)
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.scopes: Array<string>
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.subjectTokenField?: "access_token" | "id_token"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.subjectTokenType?: schema
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.tokenRequestFormat?: "form" | "json"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.tokenResponse?.path: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.tokenResponse?: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.tokenUrl: string
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9.type: "oauth2"
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth.*|9: closed object
+GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object>
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.hosts?: Array<string | string>
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition.name: string (minLength 1)
 GET /api/organizations/:organization/accounts/:account  200 application/json.provider.definition: closed object
@@ -563,7 +963,7 @@ GET /api/organizations/:organization/connections/:connection  200 application/js
 GET /api/organizations/:organization/connections/:connection  200 application/json.expiresAt: string
 GET /api/organizations/:organization/connections/:connection  200 application/json.id: string (pattern "^con_[\\s\\S]+$")
 GET /api/organizations/:organization/connections/:connection  200 application/json.owner: string (minLength 1)
-GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*: closed object | closed object | closed object | closed object | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*: closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|1.fields: object
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|1.guide?: string
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|1.label: string
@@ -777,7 +1177,207 @@ GET /api/organizations/:organization/connections/:connection  200 application/js
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|5.tokenUrl: string
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|5.type: "oauth2"
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|5: closed object
-GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.audience?: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.authorizationServerMetadataUrl?: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.authorizationUrl?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.clientGuide?: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.discover: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.grant: "token_exchange"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.plain?: Array<string (minLength 1)>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.raw?: Array<string (minLength 1)>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?: Array<closed object | closed object>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]: closed object | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|1.in: "header"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|1.value[]: string | closed object | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|1.value[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|1.value[]|3: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|1: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|2.in: "query"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|2.name: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|2.value[]: string | closed object | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|2.value[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|2.value[]|3: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.request?[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.requestedTokenType?: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.requestedTokenUse?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.resource?: string | null
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.response: object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.revocationUrl?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.scopeSeparator?: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.scopes?: Array<string>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.subjectTokenField?: "access_token" | "id_token"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.subjectTokenType?: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.tokenRequestFormat?: "form" | "json"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.tokenResponse?.path: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.tokenResponse?: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.tokenUrl?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6.type: "oauth2"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|6: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.audience?: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.authorizationServerMetadataUrl?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.authorizationUrl?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.clientGuide?: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.discover?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.grant: "token_exchange"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.plain?: Array<string (minLength 1)>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.raw?: Array<string (minLength 1)>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?: Array<closed object | closed object>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]: closed object | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|1.in: "header"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|1.value[]: string | closed object | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|1.value[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|1.value[]|3: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|1: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|2.in: "query"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|2.name: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|2.value[]: string | closed object | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|2.value[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|2.value[]|3: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.request?[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.requestedTokenType?: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.requestedTokenUse?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.resource?: string | null
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.response: object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.revocationUrl?: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.scopeSeparator?: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.scopes: Array<string>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.subjectTokenField?: "access_token" | "id_token"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.subjectTokenType?: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.tokenRequestFormat?: "form" | "json"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.tokenResponse?.path: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.tokenResponse?: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.tokenUrl: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7.type: "oauth2"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|7: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.audience?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.authorizationServerMetadataUrl?: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.authorizationUrl?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.clientGuide?: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.discover: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.grant: "jwt_bearer"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.plain?: Array<string (minLength 1)>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.raw?: Array<string (minLength 1)>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?: Array<closed object | closed object>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]: closed object | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|1.in: "header"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|1.value[]: string | closed object | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|1.value[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|1.value[]|3: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|1: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|2.in: "query"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|2.name: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|2.value[]: string | closed object | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|2.value[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|2.value[]|3: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.request?[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.requestedTokenType?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.requestedTokenUse?: "on_behalf_of"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.resource?: string | null
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.response: object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.revocationUrl?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.scopeSeparator?: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.scopes?: Array<string>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.subjectTokenField?: "access_token" | "id_token"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.subjectTokenType?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.tokenRequestFormat?: "form" | "json"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.tokenResponse?.path: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.tokenResponse?: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.tokenUrl?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8.type: "oauth2"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|8: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.audience?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.authorizationServerMetadataUrl?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.authorizationUrl?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.clientGuide?: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.discover?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.grant: "jwt_bearer"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.plain?: Array<string (minLength 1)>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.raw?: Array<string (minLength 1)>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?: Array<closed object | closed object>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]: closed object | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|1.in: "header"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|1.value[]: string | closed object | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|1.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|1.value[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|1.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|1.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|1.value[]|3: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|1: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|2.in: "query"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|2.name: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|2.value[]: string | closed object | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|2.value[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|2.value[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|2.value[]|3.base64[]: string | closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|2.value[]|3.base64[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|2.value[]|3: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.request?[]|2: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.requestedTokenType?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.requestedTokenUse?: "on_behalf_of"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.resource?: string | null
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.response: object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.revocationUrl?: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.scopeSeparator?: string (minLength 1)
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.scopes: Array<string>
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.subjectTokenField?: "access_token" | "id_token"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.subjectTokenType?: schema
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.tokenRequestFormat?: "form" | "json"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.tokenResponse?.path: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.tokenResponse?: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.tokenUrl: string
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9.type: "oauth2"
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth.*|9: closed object
+GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object>
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.hosts?: Array<string | string>
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition.name: string (minLength 1)
 GET /api/organizations/:organization/connections/:connection  200 application/json.provider.definition: closed object
@@ -837,7 +1437,7 @@ GET /api/organizations/:organization/connections/:connection  error 503: Authent
 GET /api/organizations/:organization/connections/:connection  path connection: string (pattern "^con_[\\s\\S]+$")
 GET /api/organizations/:organization/connections/:connection  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 Success
-GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json: closed object | closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json: closed object | closed object | closed object | closed object
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.chooseAgain?: true
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.clients: Array<closed object>
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|1.clients[].clientId: string (minLength 1)
@@ -901,6 +1501,84 @@ GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  20
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|2.scopes: Array<string>
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|2.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|2: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.clients: Array<closed object>
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.clients[].clientId: string (minLength 1)
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.clients[].createdAt: string
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.clients[].hasSecret: boolean
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.clients[].id: string (minLength 1)
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.clients[].issuer: string | null
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.clients[].owner: string (minLength 1)
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.clients[].source: "registered" | "metadata" | "manual"
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.clients[]: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.firstParty?.label: string (minLength 1)
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.firstParty?: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.grant: "token_exchange"
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.issuer: string
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.mode: "automatic" | "client-required"
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.operatorScopeRefusal?.client: string (minLength 1)
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.operatorScopeRefusal?.instead: Array<closed object>
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.operatorScopeRefusal?.instead[].scope: string
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.operatorScopeRefusal?.instead[].scopes: [string, ...string] (minItems 1)
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.operatorScopeRefusal?.instead[]: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.operatorScopeRefusal?.scopes: [string, ...string] (minItems 1)
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.operatorScopeRefusal?: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.resource: closed object | closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.resource|1.source: "declared" | "metadata" | "operator"
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.resource|1.value: string
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.resource|1: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.resource|2.source: "declared" | "operator" | "inferred_scope_audience" | "none"
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.resource|2.value: null
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.resource|2: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.scopes: Array<string>
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.subjectAccounts?: Array<closed object>
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.subjectAccounts?[].id: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.subjectAccounts?[].label: string
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.subjectAccounts?[].provider: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.subjectAccounts?[].providerName: string
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.subjectAccounts?[]: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.subjectTokenField: "access_token" | "id_token"
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.tokenEndpoint: string
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|3: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.clients: Array<closed object>
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.clients[].clientId: string (minLength 1)
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.clients[].createdAt: string
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.clients[].hasSecret: boolean
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.clients[].id: string (minLength 1)
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.clients[].issuer: string | null
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.clients[].owner: string (minLength 1)
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.clients[].source: "registered" | "metadata" | "manual"
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.clients[]: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.firstParty?.label: string (minLength 1)
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.firstParty?: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.grant: "jwt_bearer"
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.issuer: string
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.mode: "automatic" | "client-required"
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.operatorScopeRefusal?.client: string (minLength 1)
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.operatorScopeRefusal?.instead: Array<closed object>
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.operatorScopeRefusal?.instead[].scope: string
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.operatorScopeRefusal?.instead[].scopes: [string, ...string] (minItems 1)
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.operatorScopeRefusal?.instead[]: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.operatorScopeRefusal?.scopes: [string, ...string] (minItems 1)
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.operatorScopeRefusal?: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.resource: closed object | closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.resource|1.source: "declared" | "metadata" | "operator"
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.resource|1.value: string
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.resource|1: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.resource|2.source: "declared" | "operator" | "inferred_scope_audience" | "none"
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.resource|2.value: null
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.resource|2: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.scopes: Array<string>
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.subjectAccounts?: Array<closed object>
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.subjectAccounts?[].id: string (pattern "^acc_", minLength 3)
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.subjectAccounts?[].label: string
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.subjectAccounts?[].provider: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.subjectAccounts?[].providerName: string
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.subjectAccounts?[]: closed object
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.subjectTokenField: "access_token" | "id_token"
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.tokenEndpoint: string
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  200 application/json|4: closed object
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  api middleware executor/RequestRejection
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  api middleware hosted/RequireOrganization
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  description: Check how an OAuth method will connect before the user signs in. scopes are the permissions sign-in will ask the provider for, and userScopes the ones Slack's user_scope asks for the user's own token; the connection form lists them too. Tell the user what will be requested before giving them the connection link. Without declared scopes, an MCP sign-in asks for the scopes the server's challenge names, which can be narrower than the ones it advertises. For other access, declare scopes on the app's provider and deploy it, then connect without account (appAccounts.userConnect or appAccounts.appConnect): declaring scopes changes the provider, so this creates a new account and links it to the requirement. The old account keeps its credentials and stays linked wherever else it is used. Pass account only to replace credentials for an unchanged provider. clients lists the registered OAuth clients the caller may connect with; clients outside the caller's audience are not listed.
@@ -915,6 +1593,7 @@ GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  er
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  path method: string (minLength 1)
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  path organization: string (minLength 1) | string (pattern "^[a-z0-9]+(?:-[a-z0-9]+)*$", maxLength 45)
 GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  path provider: string (pattern "^prv_[\\s\\S]+$")
+GET /api/organizations/:organization/providers/:provider/oauth/:method/setup  query reconnect?: string (pattern "^acc_", minLength 3)
 PATCH /api/organizations/:organization/accounts/:account  200 Success
 PATCH /api/organizations/:organization/accounts/:account  200 application/json.createdAt: string
 PATCH /api/organizations/:organization/accounts/:account  200 application/json.description: string | null
@@ -1057,8 +1736,10 @@ POST /api/organizations/:organization/connections/:connection/oauth/start  body 
 POST /api/organizations/:organization/connections/:connection/oauth/start  body application/json.client?|3.clientId: string (minLength 1)
 POST /api/organizations/:organization/connections/:connection/oauth/start  body application/json.client?|3.clientSecret?: string (minLength 1) | null
 POST /api/organizations/:organization/connections/:connection/oauth/start  body application/json.client?|3: closed object
+POST /api/organizations/:organization/connections/:connection/oauth/start  body application/json.confirmedTokenEndpoint?: string | null
 POST /api/organizations/:organization/connections/:connection/oauth/start  body application/json.label?: string (minLength 1) | null
 POST /api/organizations/:organization/connections/:connection/oauth/start  body application/json.method: string (minLength 1)
+POST /api/organizations/:organization/connections/:connection/oauth/start  body application/json.subjectAccount?: string (pattern "^acc_", minLength 3) | null
 POST /api/organizations/:organization/connections/:connection/oauth/start  body application/json: closed object
 POST /api/organizations/:organization/connections/:connection/oauth/start  endpoint accounts.startOAuth
 POST /api/organizations/:organization/connections/:connection/oauth/start  error 400: RequestInvalid
@@ -1066,7 +1747,7 @@ POST /api/organizations/:organization/connections/:connection/oauth/start  error
 POST /api/organizations/:organization/connections/:connection/oauth/start  error 403: AccountConnectionRefused | Forbidden | OrganizationForbidden
 POST /api/organizations/:organization/connections/:connection/oauth/start  error 404: AccountConnectionNotFound | AccountNotFound | AppNotFound | OAuthClientNotFound | ProviderNotFound
 POST /api/organizations/:organization/connections/:connection/oauth/start  error 409: AccountConnectionClosed | AccountConnectionTargetChanged | OAuthClientUnavailable
-POST /api/organizations/:organization/connections/:connection/oauth/start  error 422: AccountCheckRefused | AuthMethodInvalid | OAuthSetupFailed
+POST /api/organizations/:organization/connections/:connection/oauth/start  error 422: AccountCheckRefused | AuthMethodInvalid | OAuthSetupFailed | RequirementMismatch
 POST /api/organizations/:organization/connections/:connection/oauth/start  error 500: CredentialsError | StorageError
 POST /api/organizations/:organization/connections/:connection/oauth/start  error 503: AuthenticationUnavailable
 POST /api/organizations/:organization/connections/:connection/oauth/start  path connection: string (pattern "^con_[\\s\\S]+$")

@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -1890,7 +1890,7 @@
+         );
+       }
+       if (Schema.is(OAuthClientReference)(choice)) {
+-        if (discovered.grant === "client_credentials")
++        if (isDirectOAuthGrant(discovered.grant))
+           return yield* new OAuthSetupFailed({ reason: "invalid_client" });
+         return { kind: "stored" as const, ...(yield* storedClient(choice.id, input, resolved)) };
+       }

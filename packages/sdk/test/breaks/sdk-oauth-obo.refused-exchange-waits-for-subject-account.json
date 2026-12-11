@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the 30-second hold, every use of the account sends another exchange that the service refuses, for as long as its subject account cannot supply another token."
+}

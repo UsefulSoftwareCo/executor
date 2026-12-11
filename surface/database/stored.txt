@@ -249,7 +249,7 @@ record  DeclaredAccounts  value{1}.declared{1}.scope: Literals<readonly ["app", 
 record  DeclaredAccounts  value{1}.url: NullOr<String>
 record  DeclaredAuthMethod  declared in packages/apps/src/contracts/protocols/current.ts
 record  DeclaredAuthMethod  type: (typeof DeclaredAuthMethod)["Type"]
-record  DeclaredAuthMethod  value: Union<readonly [Struct<{1}>, Struct<{2}>, Struct<{3}>, Struct<{4}>, Struct<{5}>]>
+record  DeclaredAuthMethod  value: Union<readonly [Struct<{1}>, Struct<{2}>, Struct<{3}>, Struct<{4}>, Struct<{5}>, Struct<{6}>, Struct<{7}>, Struct<{8}>, Struct<{9}>]>
 record  DeclaredAuthMethod  value{1}.fields: $Record<String, Codec<Json, Json, never, never>>
 record  DeclaredAuthMethod  value{1}.guide: optionalKey<String>
 record  DeclaredAuthMethod  value{1}.label: String
@@ -331,6 +331,98 @@ record  DeclaredAuthMethod  value{5}.tokenEndpointAuthMethod: Literals<readonly 
 record  DeclaredAuthMethod  value{5}.tokenRequestFormat: optionalKey<Literals<readonly ["form", "json"]>>
 record  DeclaredAuthMethod  value{5}.tokenUrl: String
 record  DeclaredAuthMethod  value{5}.type: Literal<"oauth2">
+record  DeclaredAuthMethod  value{6}.audience: optionalKey<NonEmptyString>
+record  DeclaredAuthMethod  value{6}.authorizationServerMetadataUrl: optionalKey<String>
+record  DeclaredAuthMethod  value{6}.authorizationUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{6}.clientGuide: optionalKey<String>
+record  DeclaredAuthMethod  value{6}.discover: String
+record  DeclaredAuthMethod  value{6}.grant: Literal<"token_exchange">
+record  DeclaredAuthMethod  value{6}.plain: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{6}.raw: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{6}.request: typeof exposure.request
+record  DeclaredAuthMethod  value{6}.requestedTokenType: optionalKey<String>
+record  DeclaredAuthMethod  value{6}.requestedTokenUse: optionalKey<Never>
+record  DeclaredAuthMethod  value{6}.resource: optionalKey<NullOr<String>>
+record  DeclaredAuthMethod  value{6}.response: $Record<String, Codec<Json, Json, never, never>>
+record  DeclaredAuthMethod  value{6}.revocationUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{6}.scopeSeparator: optionalKey<String>
+record  DeclaredAuthMethod  value{6}.scopes: optionalKey<$Array<String>>
+record  DeclaredAuthMethod  value{6}.subjectTokenField: optionalKey<Literals<readonly ["access_token", "id_token"]>>
+record  DeclaredAuthMethod  value{6}.subjectTokenType: optionalKey<String>
+record  DeclaredAuthMethod  value{6}.tokenEndpointAuthMethod: Literals<readonly ["client_secret_post", "client_secret_basic", "client_secret_basic_raw"]>
+record  DeclaredAuthMethod  value{6}.tokenRequestFormat: optionalKey<Literals<readonly ["form", "json"]>>
+record  DeclaredAuthMethod  value{6}.tokenResponse: typeof oauthOptions.tokenResponse
+record  DeclaredAuthMethod  value{6}.tokenUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{6}.type: Literal<"oauth2">
+record  DeclaredAuthMethod  value{7}.audience: optionalKey<NonEmptyString>
+record  DeclaredAuthMethod  value{7}.authorizationServerMetadataUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{7}.authorizationUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{7}.clientGuide: optionalKey<String>
+record  DeclaredAuthMethod  value{7}.discover: optionalKey<Never>
+record  DeclaredAuthMethod  value{7}.grant: Literal<"token_exchange">
+record  DeclaredAuthMethod  value{7}.plain: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{7}.raw: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{7}.request: typeof exposure.request
+record  DeclaredAuthMethod  value{7}.requestedTokenType: optionalKey<String>
+record  DeclaredAuthMethod  value{7}.requestedTokenUse: optionalKey<Never>
+record  DeclaredAuthMethod  value{7}.resource: optionalKey<NullOr<String>>
+record  DeclaredAuthMethod  value{7}.response: $Record<String, Codec<Json, Json, never, never>>
+record  DeclaredAuthMethod  value{7}.revocationUrl: optionalKey<String>
+record  DeclaredAuthMethod  value{7}.scopeSeparator: optionalKey<String>
+record  DeclaredAuthMethod  value{7}.scopes: $Array<String>
+record  DeclaredAuthMethod  value{7}.subjectTokenField: optionalKey<Literals<readonly ["access_token", "id_token"]>>
+record  DeclaredAuthMethod  value{7}.subjectTokenType: optionalKey<String>
+record  DeclaredAuthMethod  value{7}.tokenEndpointAuthMethod: Literals<readonly ["client_secret_post", "client_secret_basic", "client_secret_basic_raw"]>
+record  DeclaredAuthMethod  value{7}.tokenRequestFormat: optionalKey<Literals<readonly ["form", "json"]>>
+record  DeclaredAuthMethod  value{7}.tokenResponse: typeof oauthOptions.tokenResponse
+record  DeclaredAuthMethod  value{7}.tokenUrl: String
+record  DeclaredAuthMethod  value{7}.type: Literal<"oauth2">
+record  DeclaredAuthMethod  value{8}.audience: optionalKey<Never>
+record  DeclaredAuthMethod  value{8}.authorizationServerMetadataUrl: optionalKey<String>
+record  DeclaredAuthMethod  value{8}.authorizationUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{8}.clientGuide: optionalKey<String>
+record  DeclaredAuthMethod  value{8}.discover: String
+record  DeclaredAuthMethod  value{8}.grant: Literal<"jwt_bearer">
+record  DeclaredAuthMethod  value{8}.plain: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{8}.raw: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{8}.request: typeof exposure.request
+record  DeclaredAuthMethod  value{8}.requestedTokenType: optionalKey<Never>
+record  DeclaredAuthMethod  value{8}.requestedTokenUse: optionalKey<Literal<"on_behalf_of">>
+record  DeclaredAuthMethod  value{8}.resource: optionalKey<NullOr<String>>
+record  DeclaredAuthMethod  value{8}.response: $Record<String, Codec<Json, Json, never, never>>
+record  DeclaredAuthMethod  value{8}.revocationUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{8}.scopeSeparator: optionalKey<String>
+record  DeclaredAuthMethod  value{8}.scopes: optionalKey<$Array<String>>
+record  DeclaredAuthMethod  value{8}.subjectTokenField: optionalKey<Literals<readonly ["access_token", "id_token"]>>
+record  DeclaredAuthMethod  value{8}.subjectTokenType: optionalKey<Never>
+record  DeclaredAuthMethod  value{8}.tokenEndpointAuthMethod: Literals<readonly ["client_secret_post", "client_secret_basic", "client_secret_basic_raw"]>
+record  DeclaredAuthMethod  value{8}.tokenRequestFormat: optionalKey<Literals<readonly ["form", "json"]>>
+record  DeclaredAuthMethod  value{8}.tokenResponse: typeof oauthOptions.tokenResponse
+record  DeclaredAuthMethod  value{8}.tokenUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{8}.type: Literal<"oauth2">
+record  DeclaredAuthMethod  value{9}.audience: optionalKey<Never>
+record  DeclaredAuthMethod  value{9}.authorizationServerMetadataUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{9}.authorizationUrl: optionalKey<Never>
+record  DeclaredAuthMethod  value{9}.clientGuide: optionalKey<String>
+record  DeclaredAuthMethod  value{9}.discover: optionalKey<Never>
+record  DeclaredAuthMethod  value{9}.grant: Literal<"jwt_bearer">
+record  DeclaredAuthMethod  value{9}.plain: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{9}.raw: optionalKey<$Array<NonEmptyString>>
+record  DeclaredAuthMethod  value{9}.request: typeof exposure.request
+record  DeclaredAuthMethod  value{9}.requestedTokenType: optionalKey<Never>
+record  DeclaredAuthMethod  value{9}.requestedTokenUse: optionalKey<Literal<"on_behalf_of">>
+record  DeclaredAuthMethod  value{9}.resource: optionalKey<NullOr<String>>
+record  DeclaredAuthMethod  value{9}.response: $Record<String, Codec<Json, Json, never, never>>
+record  DeclaredAuthMethod  value{9}.revocationUrl: optionalKey<String>
+record  DeclaredAuthMethod  value{9}.scopeSeparator: optionalKey<String>
+record  DeclaredAuthMethod  value{9}.scopes: $Array<String>
+record  DeclaredAuthMethod  value{9}.subjectTokenField: optionalKey<Literals<readonly ["access_token", "id_token"]>>
+record  DeclaredAuthMethod  value{9}.subjectTokenType: optionalKey<Never>
+record  DeclaredAuthMethod  value{9}.tokenEndpointAuthMethod: Literals<readonly ["client_secret_post", "client_secret_basic", "client_secret_basic_raw"]>
+record  DeclaredAuthMethod  value{9}.tokenRequestFormat: optionalKey<Literals<readonly ["form", "json"]>>
+record  DeclaredAuthMethod  value{9}.tokenResponse: typeof oauthOptions.tokenResponse
+record  DeclaredAuthMethod  value{9}.tokenUrl: String
+record  DeclaredAuthMethod  value{9}.type: Literal<"oauth2">
 record  DeclaredEvent  declared in packages/apps/src/contracts/events.ts
 record  DeclaredEvent  type: (typeof DeclaredEvent)["Type"]
 record  DeclaredEvent  value: Struct<{1}>
@@ -440,13 +532,14 @@ record  OAuthConnectionClient  value{1}.registrationClientUri: optionalKey<Strin
 record  OAuthConnectionClient  value{1}.rejected: optionalKey<Literal<true>>
 record  OAuthGrant  const, type
 record  OAuthGrant  type: (typeof OAuthGrant)["Type"]
-record  OAuthGrant  value: Union<readonly [Struct<{1}>, Struct<{2}>, Struct<{3}>]>
+record  OAuthGrant  value: Union<readonly [Struct<{1}>, Struct<{2}>, Struct<{3}>, Struct<{4}>, Struct<{5}>]>
 record  OAuthGrant  value{1}.client: typeof OAuthRegistration
 record  OAuthGrant  value{1}.connectionClient: optionalKey<typeof OAuthConnectionClient>
 record  OAuthGrant  value{1}.expiresAt: optional<Number>
 record  OAuthGrant  value{1}.fields: $Record<String, Codec<Json, Json, never, never>>
 record  OAuthGrant  value{1}.generation: optional<Int>
 record  OAuthGrant  value{1}.grant: optionalKey<Literal<"authorization_code">>
+record  OAuthGrant  value{1}.idToken: optional<NonEmptyString>
 record  OAuthGrant  value{1}.oauthClient: optionalKey<brand<NonEmptyString, "OAuthClientId">>
 record  OAuthGrant  value{1}.redirectUri: optional<String>
 record  OAuthGrant  value{1}.refreshToken: optional<NonEmptyString>
@@ -469,16 +562,57 @@ record  OAuthGrant  value{2}.scopeSeparator: optional<NonEmptyString>
 record  OAuthGrant  value{2}.scopes: $Array<String>
 record  OAuthGrant  value{2}.server: typeof OAuthTokenServer
 record  OAuthGrant  value{2}.tokenRequestFormat: optional<Literals<readonly ["form", "json"]>>
+record  OAuthGrant  value{3}.audience: optional<NonEmptyString>
+record  OAuthGrant  value{3}.client: typeof OAuthConfidentialRegistration
 record  OAuthGrant  value{3}.expiresAt: optional<Number>
 record  OAuthGrant  value{3}.fields: $Record<String, Codec<Json, Json, never, never>>
-record  OAuthGrant  value{3}.firstParty: brand<String, "FirstPartyOAuthClientId">
-record  OAuthGrant  value{3}.generation: Int
-record  OAuthGrant  value{3}.grant: Literal<"authorization_code">
-record  OAuthGrant  value{3}.redirectUri: optional<String>
+record  OAuthGrant  value{3}.generation: optional<Int>
+record  OAuthGrant  value{3}.grant: Literal<"token_exchange">
+record  OAuthGrant  value{3}.idToken: optional<NonEmptyString>
+record  OAuthGrant  value{3}.oauthClient: optionalKey<brand<NonEmptyString, "OAuthClientId">>
 record  OAuthGrant  value{3}.refreshToken: optional<NonEmptyString>
 record  OAuthGrant  value{3}.rejectionRenewalAt: optional<Number>
+record  OAuthGrant  value{3}.requestedTokenType: optional<String>
+record  OAuthGrant  value{3}.resource: optional<String>
 record  OAuthGrant  value{3}.response: $Record<String, Codec<Json, Json, never, never>>
-record  OAuthGrant  value{3}.scopes: optionalKey<$Array<String>>
+record  OAuthGrant  value{3}.scopeSeparator: optional<NonEmptyString>
+record  OAuthGrant  value{3}.scopes: $Array<String>
+record  OAuthGrant  value{3}.server: typeof OAuthTokenServer
+record  OAuthGrant  value{3}.subjectRefusedAt: optional<Number>
+record  OAuthGrant  value{3}.subjectTokenField: Literals<readonly ["access_token", "id_token"]>
+record  OAuthGrant  value{3}.subjectTokenType: optional<String>
+record  OAuthGrant  value{3}.tokenRequestFormat: optional<Literals<readonly ["form", "json"]>>
+record  OAuthGrant  value{3}.tokenResponse: optional<typeof OAuthTokenResponse>
+record  OAuthGrant  value{4}.client: typeof OAuthConfidentialRegistration
+record  OAuthGrant  value{4}.expiresAt: optional<Number>
+record  OAuthGrant  value{4}.fields: $Record<String, Codec<Json, Json, never, never>>
+record  OAuthGrant  value{4}.generation: optional<Int>
+record  OAuthGrant  value{4}.grant: Literal<"jwt_bearer">
+record  OAuthGrant  value{4}.idToken: optional<NonEmptyString>
+record  OAuthGrant  value{4}.oauthClient: optionalKey<brand<NonEmptyString, "OAuthClientId">>
+record  OAuthGrant  value{4}.refreshToken: optional<NonEmptyString>
+record  OAuthGrant  value{4}.rejectionRenewalAt: optional<Number>
+record  OAuthGrant  value{4}.requestedTokenUse: optional<Literal<"on_behalf_of">>
+record  OAuthGrant  value{4}.resource: optional<String>
+record  OAuthGrant  value{4}.response: $Record<String, Codec<Json, Json, never, never>>
+record  OAuthGrant  value{4}.scopeSeparator: optional<NonEmptyString>
+record  OAuthGrant  value{4}.scopes: $Array<String>
+record  OAuthGrant  value{4}.server: typeof OAuthTokenServer
+record  OAuthGrant  value{4}.subjectRefusedAt: optional<Number>
+record  OAuthGrant  value{4}.subjectTokenField: Literals<readonly ["access_token", "id_token"]>
+record  OAuthGrant  value{4}.tokenRequestFormat: optional<Literals<readonly ["form", "json"]>>
+record  OAuthGrant  value{4}.tokenResponse: optional<typeof OAuthTokenResponse>
+record  OAuthGrant  value{5}.expiresAt: optional<Number>
+record  OAuthGrant  value{5}.fields: $Record<String, Codec<Json, Json, never, never>>
+record  OAuthGrant  value{5}.firstParty: brand<String, "FirstPartyOAuthClientId">
+record  OAuthGrant  value{5}.generation: Int
+record  OAuthGrant  value{5}.grant: Literal<"authorization_code">
+record  OAuthGrant  value{5}.idToken: optional<NonEmptyString>
+record  OAuthGrant  value{5}.redirectUri: optional<String>
+record  OAuthGrant  value{5}.refreshToken: optional<NonEmptyString>
+record  OAuthGrant  value{5}.rejectionRenewalAt: optional<Number>
+record  OAuthGrant  value{5}.response: $Record<String, Codec<Json, Json, never, never>>
+record  OAuthGrant  value{5}.scopes: optionalKey<$Array<String>>
 record  OAuthRegistration  declared in packages/sdk/src/contracts/oauth.ts
 record  OAuthRegistration  type: (typeof OAuthRegistration)["Type"]
 record  OAuthRegistration  value: Union<readonly [Struct<{1}>, typeof OAuthConfidentialRegistration]>

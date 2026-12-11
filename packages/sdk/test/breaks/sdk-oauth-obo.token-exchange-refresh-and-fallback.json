@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an ended refresh token no longer falls back to exchanging the subject token, the account demands a reconnect although its subject token still works."
+}

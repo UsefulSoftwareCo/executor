@@ -199,6 +199,21 @@ export const SubmitAccountConnection = Schema.Struct({
   label: Schema.optional(Schema.NonEmptyString),
   fields: AccountFieldsInput,
 });
+/** What starting an On-Behalf-Of (`token_exchange` / `jwt_bearer`) method takes beside its client. */
+export const oboStartFields = {
+  /**
+   * The connected account of the same owner whose credential supplies the subject token. Omitting
+   * it on reconnect keeps the subject account the grant is bound to.
+   */
+  subjectAccount: Schema.optional(AccountId),
+  /**
+   * The `tokenEndpoint` the connect form showed the person, from `oauthSetup`. A new or changed
+   * binding is saved only when this names the token endpoint the connect then resolves, so the
+   * subject account's token is never sent to an endpoint that changed after the form was shown;
+   * a connect that passes another is refused whatever it changes.
+   */
+  confirmedTokenEndpoint: Schema.optional(HttpUrl),
+};
 /**
  * OAuth setup is bound to the connection's owner and provider. Without a label, the account is
  * named when it is created, after sign-in, so it can be renamed once its identity is known.
@@ -217,6 +232,7 @@ export const StartConnectionOAuth = Schema.Struct({
    * alone, so the service asks again which account or organization to use.
    */
   chooseAgain: Schema.optional(Schema.Literal(true)),
+  ...oboStartFields,
 });
 /** Both request identity and OAuth state must match before exchanging a code. */
 export const CompleteConnectionOAuth = Schema.Struct({

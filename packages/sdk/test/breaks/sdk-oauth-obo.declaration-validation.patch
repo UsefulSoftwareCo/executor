@@ -1,0 +1,12 @@
+diff --git a/packages/apps/src/contracts/provider.ts b/packages/apps/src/contracts/provider.ts
+--- a/packages/apps/src/contracts/provider.ts
++++ b/packages/apps/src/contracts/provider.ts
+@@ -188,7 +188,7 @@
+   requestedTokenType: Schema.optionalKey(OAuthTokenTypeUri),
+   /** RFC 8693 §2.1 logical target service audience (optional). */
+   audience: Schema.optionalKey(Schema.NonEmptyString),
+-  requestedTokenUse: Schema.optionalKey(Schema.Never),
++  requestedTokenUse: Schema.optionalKey(Schema.Literal("on_behalf_of")),
+ };
+ 
+ const jwtBearerOptions = {

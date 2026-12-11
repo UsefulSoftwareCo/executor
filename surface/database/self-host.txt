@@ -281,6 +281,7 @@ hosted public.executor_oauth_attempts  table
 hosted public.executor_oauth_grants  column encrypted: bytea not null
 hosted public.executor_oauth_grants  column id: character varying(255) not null
 hosted public.executor_oauth_grants  column status: text not null
+hosted public.executor_oauth_grants  column subject_account: character varying(255) default NULL::character varying
 hosted public.executor_oauth_grants  column updated_at: timestamp without time zone not null
 hosted public.executor_oauth_grants  constraint executor_oauth_grants_encrypted_not_null: NOT NULL encrypted
 hosted public.executor_oauth_grants  constraint executor_oauth_grants_id_not_null: NOT NULL id
@@ -288,6 +289,7 @@ hosted public.executor_oauth_grants  constraint executor_oauth_grants_pkey: PRIM
 hosted public.executor_oauth_grants  constraint executor_oauth_grants_status_not_null: NOT NULL status
 hosted public.executor_oauth_grants  constraint executor_oauth_grants_updated_at_not_null: NOT NULL updated_at
 hosted public.executor_oauth_grants  index executor_oauth_grants_pkey: CREATE UNIQUE INDEX executor_oauth_grants_pkey ON public.executor_oauth_grants USING btree (id)
+hosted public.executor_oauth_grants  index executor_oauth_grants_subject_account: CREATE INDEX executor_oauth_grants_subject_account ON public.executor_oauth_grants USING btree (subject_account) WHERE (subject_account IS NOT NULL)
 hosted public.executor_oauth_grants  table
 hosted public.executor_providers  column definition: json not null
 hosted public.executor_providers  column id: character varying(255) not null

@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -306,7 +306,7 @@
+   const lifetimeMs =
+     expiresIn === undefined || expiresIn <= 0
+       ? oboMaxCacheLifetimeMs
+-      : Math.min(expiresIn * 1000, oboMaxCacheLifetimeMs);
++      : expiresIn * 1000;
+   return { expiresAt: issuedAt + lifetimeMs };
+ };
+ 

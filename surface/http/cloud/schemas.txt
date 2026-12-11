@@ -144,6 +144,16 @@ AccountSelectionInvalidWithReference.recovery: closed object
 AccountSelectionInvalidWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
 AccountSelectionInvalidWithReference.slot: string
 AccountSelectionInvalidWithReference: closed object
+AccountSubjectInUseEncoded description: Other accounts exchange this account’s token, so it cannot be disconnected yet. Disconnect the accounts that exchange this account’s token, or reconnect them to another subject account, then try again.
+AccountSubjectInUseEncoded._tag: "AccountSubjectInUse"
+AccountSubjectInUseEncoded.account: string (pattern "^acc_", minLength 3)
+AccountSubjectInUseEncoded.dependents: Array<string (pattern "^acc_", minLength 3)>
+AccountSubjectInUseEncoded.hidden?: integer (minimum -9007199254740991, maximum 9007199254740991) | null
+AccountSubjectInUseEncoded.message: string
+AccountSubjectInUseEncoded.recovery.action: string
+AccountSubjectInUseEncoded.recovery.instructions: string
+AccountSubjectInUseEncoded.recovery: closed object
+AccountSubjectInUseEncoded: closed object
 AccountWebhooksActiveEncoded._tag: "AccountWebhooksActive"
 AccountWebhooksActiveEncoded.account: string (pattern "^acc_", minLength 3)
 AccountWebhooksActiveEncoded.dependents?.hidden: integer (minimum 0, maximum 9007199254740991)
@@ -613,7 +623,7 @@ CredentialsErrorWithReference.recovery: closed object
 CredentialsErrorWithReference.reference?: string (pattern "^call_[0-9a-hjkmnp-tv-z]{14}$")
 CredentialsErrorWithReference: closed object
 DeclaredAccounts.declared: Array<closed object>
-DeclaredAccounts.declared[].definition.auth.*: closed object | closed object | closed object | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*: closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object
 DeclaredAccounts.declared[].definition.auth.*|1.fields: object
 DeclaredAccounts.declared[].definition.auth.*|1.guide?: string
 DeclaredAccounts.declared[].definition.auth.*|1.label: string
@@ -827,7 +837,207 @@ DeclaredAccounts.declared[].definition.auth.*|5.tokenRequestFormat?: "form" | "j
 DeclaredAccounts.declared[].definition.auth.*|5.tokenUrl: string
 DeclaredAccounts.declared[].definition.auth.*|5.type: "oauth2"
 DeclaredAccounts.declared[].definition.auth.*|5: closed object
-DeclaredAccounts.declared[].definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object>
+DeclaredAccounts.declared[].definition.auth.*|6.audience?: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|6.authorizationServerMetadataUrl?: string
+DeclaredAccounts.declared[].definition.auth.*|6.authorizationUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|6.clientGuide?: string
+DeclaredAccounts.declared[].definition.auth.*|6.discover: string
+DeclaredAccounts.declared[].definition.auth.*|6.grant: "token_exchange"
+DeclaredAccounts.declared[].definition.auth.*|6.plain?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|6.raw?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|6.request?: Array<closed object | closed object>
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]: closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|1.in: "header"
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|1.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|1.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|1.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|1.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|1.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|1.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|1: closed object
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|2.in: "query"
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|2.name: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|2.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|2.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|2.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|2.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|2.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|2.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|6.request?[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|6.requestedTokenType?: string
+DeclaredAccounts.declared[].definition.auth.*|6.requestedTokenUse?: schema
+DeclaredAccounts.declared[].definition.auth.*|6.resource?: string | null
+DeclaredAccounts.declared[].definition.auth.*|6.response: object
+DeclaredAccounts.declared[].definition.auth.*|6.revocationUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|6.scopeSeparator?: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|6.scopes?: Array<string>
+DeclaredAccounts.declared[].definition.auth.*|6.subjectTokenField?: "access_token" | "id_token"
+DeclaredAccounts.declared[].definition.auth.*|6.subjectTokenType?: string
+DeclaredAccounts.declared[].definition.auth.*|6.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+DeclaredAccounts.declared[].definition.auth.*|6.tokenRequestFormat?: "form" | "json"
+DeclaredAccounts.declared[].definition.auth.*|6.tokenResponse?.path: string
+DeclaredAccounts.declared[].definition.auth.*|6.tokenResponse?: closed object
+DeclaredAccounts.declared[].definition.auth.*|6.tokenUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|6.type: "oauth2"
+DeclaredAccounts.declared[].definition.auth.*|6: closed object
+DeclaredAccounts.declared[].definition.auth.*|7.audience?: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|7.authorizationServerMetadataUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|7.authorizationUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|7.clientGuide?: string
+DeclaredAccounts.declared[].definition.auth.*|7.discover?: schema
+DeclaredAccounts.declared[].definition.auth.*|7.grant: "token_exchange"
+DeclaredAccounts.declared[].definition.auth.*|7.plain?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|7.raw?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|7.request?: Array<closed object | closed object>
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]: closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|1.in: "header"
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|1.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|1.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|1.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|1.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|1.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|1.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|1: closed object
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|2.in: "query"
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|2.name: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|2.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|2.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|2.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|2.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|2.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|2.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|7.request?[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|7.requestedTokenType?: string
+DeclaredAccounts.declared[].definition.auth.*|7.requestedTokenUse?: schema
+DeclaredAccounts.declared[].definition.auth.*|7.resource?: string | null
+DeclaredAccounts.declared[].definition.auth.*|7.response: object
+DeclaredAccounts.declared[].definition.auth.*|7.revocationUrl?: string
+DeclaredAccounts.declared[].definition.auth.*|7.scopeSeparator?: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|7.scopes: Array<string>
+DeclaredAccounts.declared[].definition.auth.*|7.subjectTokenField?: "access_token" | "id_token"
+DeclaredAccounts.declared[].definition.auth.*|7.subjectTokenType?: string
+DeclaredAccounts.declared[].definition.auth.*|7.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+DeclaredAccounts.declared[].definition.auth.*|7.tokenRequestFormat?: "form" | "json"
+DeclaredAccounts.declared[].definition.auth.*|7.tokenResponse?.path: string
+DeclaredAccounts.declared[].definition.auth.*|7.tokenResponse?: closed object
+DeclaredAccounts.declared[].definition.auth.*|7.tokenUrl: string
+DeclaredAccounts.declared[].definition.auth.*|7.type: "oauth2"
+DeclaredAccounts.declared[].definition.auth.*|7: closed object
+DeclaredAccounts.declared[].definition.auth.*|8.audience?: schema
+DeclaredAccounts.declared[].definition.auth.*|8.authorizationServerMetadataUrl?: string
+DeclaredAccounts.declared[].definition.auth.*|8.authorizationUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|8.clientGuide?: string
+DeclaredAccounts.declared[].definition.auth.*|8.discover: string
+DeclaredAccounts.declared[].definition.auth.*|8.grant: "jwt_bearer"
+DeclaredAccounts.declared[].definition.auth.*|8.plain?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|8.raw?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|8.request?: Array<closed object | closed object>
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]: closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|1.in: "header"
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|1.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|1.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|1.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|1.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|1.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|1.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|1: closed object
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|2.in: "query"
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|2.name: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|2.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|2.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|2.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|2.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|2.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|2.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|8.request?[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|8.requestedTokenType?: schema
+DeclaredAccounts.declared[].definition.auth.*|8.requestedTokenUse?: "on_behalf_of"
+DeclaredAccounts.declared[].definition.auth.*|8.resource?: string | null
+DeclaredAccounts.declared[].definition.auth.*|8.response: object
+DeclaredAccounts.declared[].definition.auth.*|8.revocationUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|8.scopeSeparator?: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|8.scopes?: Array<string>
+DeclaredAccounts.declared[].definition.auth.*|8.subjectTokenField?: "access_token" | "id_token"
+DeclaredAccounts.declared[].definition.auth.*|8.subjectTokenType?: schema
+DeclaredAccounts.declared[].definition.auth.*|8.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+DeclaredAccounts.declared[].definition.auth.*|8.tokenRequestFormat?: "form" | "json"
+DeclaredAccounts.declared[].definition.auth.*|8.tokenResponse?.path: string
+DeclaredAccounts.declared[].definition.auth.*|8.tokenResponse?: closed object
+DeclaredAccounts.declared[].definition.auth.*|8.tokenUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|8.type: "oauth2"
+DeclaredAccounts.declared[].definition.auth.*|8: closed object
+DeclaredAccounts.declared[].definition.auth.*|9.audience?: schema
+DeclaredAccounts.declared[].definition.auth.*|9.authorizationServerMetadataUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|9.authorizationUrl?: schema
+DeclaredAccounts.declared[].definition.auth.*|9.clientGuide?: string
+DeclaredAccounts.declared[].definition.auth.*|9.discover?: schema
+DeclaredAccounts.declared[].definition.auth.*|9.grant: "jwt_bearer"
+DeclaredAccounts.declared[].definition.auth.*|9.plain?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|9.raw?: Array<string (minLength 1)>
+DeclaredAccounts.declared[].definition.auth.*|9.request?: Array<closed object | closed object>
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]: closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|1.in: "header"
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|1.name: string (pattern "^[!#$%&'*+.^_`|~0-9a-z-]+$")
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|1.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|1.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|1.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|1.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|1.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|1.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|1.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|1.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|1.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|1: closed object
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|2.in: "query"
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|2.name: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|2.value: Array<string | closed object | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|2.value[]: string | closed object | closed object
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|2.value[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|2.value[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|2.value[]|3.base64: Array<string | closed object> (minItems 1)
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|2.value[]|3.base64[]: string | closed object
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|2.value[]|3.base64[]|2.field: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|2.value[]|3.base64[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|2.value[]|3: closed object
+DeclaredAccounts.declared[].definition.auth.*|9.request?[]|2: closed object
+DeclaredAccounts.declared[].definition.auth.*|9.requestedTokenType?: schema
+DeclaredAccounts.declared[].definition.auth.*|9.requestedTokenUse?: "on_behalf_of"
+DeclaredAccounts.declared[].definition.auth.*|9.resource?: string | null
+DeclaredAccounts.declared[].definition.auth.*|9.response: object
+DeclaredAccounts.declared[].definition.auth.*|9.revocationUrl?: string
+DeclaredAccounts.declared[].definition.auth.*|9.scopeSeparator?: string (minLength 1)
+DeclaredAccounts.declared[].definition.auth.*|9.scopes: Array<string>
+DeclaredAccounts.declared[].definition.auth.*|9.subjectTokenField?: "access_token" | "id_token"
+DeclaredAccounts.declared[].definition.auth.*|9.subjectTokenType?: schema
+DeclaredAccounts.declared[].definition.auth.*|9.tokenEndpointAuthMethod: "client_secret_post" | "client_secret_basic" | "client_secret_basic_raw"
+DeclaredAccounts.declared[].definition.auth.*|9.tokenRequestFormat?: "form" | "json"
+DeclaredAccounts.declared[].definition.auth.*|9.tokenResponse?.path: string
+DeclaredAccounts.declared[].definition.auth.*|9.tokenResponse?: closed object
+DeclaredAccounts.declared[].definition.auth.*|9.tokenUrl: string
+DeclaredAccounts.declared[].definition.auth.*|9.type: "oauth2"
+DeclaredAccounts.declared[].definition.auth.*|9: closed object
+DeclaredAccounts.declared[].definition.auth: Record<string (minLength 1), closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object | closed object>
 DeclaredAccounts.declared[].definition.hosts?: Array<string | string>
 DeclaredAccounts.declared[].definition.name: string (minLength 1)
 DeclaredAccounts.declared[].definition: closed object
@@ -975,7 +1185,7 @@ OAuthCompletionFailedEncoded._tag: "OAuthCompletionFailed"
 OAuthCompletionFailedEncoded.cause?: closed object | null
 OAuthCompletionFailedEncoded.cause?|1.field?: "client_id" | "client_secret" | "client_secret_expires_at" | "access_token" | "token_type" | "expires_in" | "refresh_token" | "id_token" | "issuer" | "authorization_endpoint" | "token_endpoint" | "code_challenge_methods_supported" | "jwt_alg" | "scope" | null
 OAuthCompletionFailedEncoded.cause?|1.providerError?: "invalid_grant" | "invalid_client" | "invalid_request" | "invalid_scope" | "unauthorized_client" | "unsupported_grant_type" | "invalid_redirect_uri" | "invalid_client_metadata" | "access_denied" | "unsupported_response_type" | "server_error" | "temporarily_unavailable" | null
-OAuthCompletionFailedEncoded.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "refresh"
+OAuthCompletionFailedEncoded.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "tokenExchange" | "jwtBearer" | "refresh"
 OAuthCompletionFailedEncoded.cause?|1.status?: integer (minimum -9007199254740991, maximum 9007199254740991) | null
 OAuthCompletionFailedEncoded.cause?|1: closed object
 OAuthCompletionFailedEncoded.message: string
@@ -1004,7 +1214,7 @@ OAuthReconnectRequiredEncoded.appRequirement?: string | null
 OAuthReconnectRequiredEncoded.cause?: closed object | null
 OAuthReconnectRequiredEncoded.cause?|1.field?: "client_id" | "client_secret" | "client_secret_expires_at" | "access_token" | "token_type" | "expires_in" | "refresh_token" | "id_token" | "issuer" | "authorization_endpoint" | "token_endpoint" | "code_challenge_methods_supported" | "jwt_alg" | "scope" | null
 OAuthReconnectRequiredEncoded.cause?|1.providerError?: "invalid_grant" | "invalid_client" | "invalid_request" | "invalid_scope" | "unauthorized_client" | "unsupported_grant_type" | "invalid_redirect_uri" | "invalid_client_metadata" | "access_denied" | "unsupported_response_type" | "server_error" | "temporarily_unavailable" | null
-OAuthReconnectRequiredEncoded.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "refresh"
+OAuthReconnectRequiredEncoded.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "tokenExchange" | "jwtBearer" | "refresh"
 OAuthReconnectRequiredEncoded.cause?|1.status?: integer (minimum -9007199254740991, maximum 9007199254740991) | null
 OAuthReconnectRequiredEncoded.cause?|1: closed object
 OAuthReconnectRequiredEncoded.message: string
@@ -1019,7 +1229,7 @@ OAuthReconnectRequiredWithReference.appRequirement?: string | null
 OAuthReconnectRequiredWithReference.cause?: closed object | null
 OAuthReconnectRequiredWithReference.cause?|1.field?: "client_id" | "client_secret" | "client_secret_expires_at" | "access_token" | "token_type" | "expires_in" | "refresh_token" | "id_token" | "issuer" | "authorization_endpoint" | "token_endpoint" | "code_challenge_methods_supported" | "jwt_alg" | "scope" | null
 OAuthReconnectRequiredWithReference.cause?|1.providerError?: "invalid_grant" | "invalid_client" | "invalid_request" | "invalid_scope" | "unauthorized_client" | "unsupported_grant_type" | "invalid_redirect_uri" | "invalid_client_metadata" | "access_denied" | "unsupported_response_type" | "server_error" | "temporarily_unavailable" | null
-OAuthReconnectRequiredWithReference.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "refresh"
+OAuthReconnectRequiredWithReference.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "tokenExchange" | "jwtBearer" | "refresh"
 OAuthReconnectRequiredWithReference.cause?|1.status?: integer (minimum -9007199254740991, maximum 9007199254740991) | null
 OAuthReconnectRequiredWithReference.cause?|1: closed object
 OAuthReconnectRequiredWithReference.message: string
@@ -1034,7 +1244,7 @@ OAuthRenewalFailedEncoded.account: string (pattern "^acc_", minLength 3)
 OAuthRenewalFailedEncoded.cause?: closed object | null
 OAuthRenewalFailedEncoded.cause?|1.field?: "client_id" | "client_secret" | "client_secret_expires_at" | "access_token" | "token_type" | "expires_in" | "refresh_token" | "id_token" | "issuer" | "authorization_endpoint" | "token_endpoint" | "code_challenge_methods_supported" | "jwt_alg" | "scope" | null
 OAuthRenewalFailedEncoded.cause?|1.providerError?: "invalid_grant" | "invalid_client" | "invalid_request" | "invalid_scope" | "unauthorized_client" | "unsupported_grant_type" | "invalid_redirect_uri" | "invalid_client_metadata" | "access_denied" | "unsupported_response_type" | "server_error" | "temporarily_unavailable" | null
-OAuthRenewalFailedEncoded.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "refresh"
+OAuthRenewalFailedEncoded.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "tokenExchange" | "jwtBearer" | "refresh"
 OAuthRenewalFailedEncoded.cause?|1.status?: integer (minimum -9007199254740991, maximum 9007199254740991) | null
 OAuthRenewalFailedEncoded.cause?|1: closed object
 OAuthRenewalFailedEncoded.message: string
@@ -1049,7 +1259,7 @@ OAuthRenewalFailedWithReference.account: string (pattern "^acc_", minLength 3)
 OAuthRenewalFailedWithReference.cause?: closed object | null
 OAuthRenewalFailedWithReference.cause?|1.field?: "client_id" | "client_secret" | "client_secret_expires_at" | "access_token" | "token_type" | "expires_in" | "refresh_token" | "id_token" | "issuer" | "authorization_endpoint" | "token_endpoint" | "code_challenge_methods_supported" | "jwt_alg" | "scope" | null
 OAuthRenewalFailedWithReference.cause?|1.providerError?: "invalid_grant" | "invalid_client" | "invalid_request" | "invalid_scope" | "unauthorized_client" | "unsupported_grant_type" | "invalid_redirect_uri" | "invalid_client_metadata" | "access_denied" | "unsupported_response_type" | "server_error" | "temporarily_unavailable" | null
-OAuthRenewalFailedWithReference.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "refresh"
+OAuthRenewalFailedWithReference.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "tokenExchange" | "jwtBearer" | "refresh"
 OAuthRenewalFailedWithReference.cause?|1.status?: integer (minimum -9007199254740991, maximum 9007199254740991) | null
 OAuthRenewalFailedWithReference.cause?|1: closed object
 OAuthRenewalFailedWithReference.message: string
@@ -1065,7 +1275,7 @@ OAuthSetupFailedEncoded.callbackUrl?: string | null
 OAuthSetupFailedEncoded.cause?: closed object | null
 OAuthSetupFailedEncoded.cause?|1.field?: "client_id" | "client_secret" | "client_secret_expires_at" | "access_token" | "token_type" | "expires_in" | "refresh_token" | "id_token" | "issuer" | "authorization_endpoint" | "token_endpoint" | "code_challenge_methods_supported" | "jwt_alg" | "scope" | null
 OAuthSetupFailedEncoded.cause?|1.providerError?: "invalid_grant" | "invalid_client" | "invalid_request" | "invalid_scope" | "unauthorized_client" | "unsupported_grant_type" | "invalid_redirect_uri" | "invalid_client_metadata" | "access_denied" | "unsupported_response_type" | "server_error" | "temporarily_unavailable" | null
-OAuthSetupFailedEncoded.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "refresh"
+OAuthSetupFailedEncoded.cause?|1.stage: "discover" | "register" | "authorize" | "exchange" | "clientCredentials" | "tokenExchange" | "jwtBearer" | "refresh"
 OAuthSetupFailedEncoded.cause?|1.status?: integer (minimum -9007199254740991, maximum 9007199254740991) | null
 OAuthSetupFailedEncoded.cause?|1: closed object
 OAuthSetupFailedEncoded.message: string
@@ -1077,7 +1287,7 @@ OAuthSetupFailedEncoded.operatorScopes?|1.instead[].scopes: [string, ...string] 
 OAuthSetupFailedEncoded.operatorScopes?|1.instead[]: closed object
 OAuthSetupFailedEncoded.operatorScopes?|1.scopes: [string, ...string] (minItems 1)
 OAuthSetupFailedEncoded.operatorScopes?|1: closed object
-OAuthSetupFailedEncoded.reason: "service_unavailable" | "rate_limited" | "discovery_missing" | "discovery_invalid" | "discovery_blocked" | "resource_mismatch" | "client_not_approved" | "client_registration_required" | "client_metadata_rejected" | "registration_rejected" | "incompatible_response" | "invalid_client" | "invalid_redirect" | "token_exchange" | "unsupported" | "operator_scope_refused"
+OAuthSetupFailedEncoded.reason: "service_unavailable" | "rate_limited" | "discovery_missing" | "discovery_invalid" | "discovery_blocked" | "resource_mismatch" | "client_not_approved" | "client_registration_required" | "client_metadata_rejected" | "registration_rejected" | "incompatible_response" | "invalid_client" | "invalid_redirect" | "token_exchange" | "subject_token_unavailable" | "subject_id_token_unavailable" | "subject_token_rejected" | "subject_token_endpoint_untrusted" | "unsupported" | "operator_scope_refused"
 OAuthSetupFailedEncoded.recovery.action: string
 OAuthSetupFailedEncoded.recovery.instructions: string
 OAuthSetupFailedEncoded.recovery: closed object
@@ -1174,7 +1384,7 @@ RequirementMismatchEncoded._tag: "RequirementMismatch"
 RequirementMismatchEncoded.app description: App ID, such as app_…, from the app's `id`. An app's slug or name is not accepted.
 RequirementMismatchEncoded.app: string (pattern "^app_[\\s\\S]+$")
 RequirementMismatchEncoded.message: string
-RequirementMismatchEncoded.reason: "requirement" | "provider"
+RequirementMismatchEncoded.reason: "requirement" | "provider" | "subject_account"
 RequirementMismatchEncoded.recovery.action: string
 RequirementMismatchEncoded.recovery.instructions: string
 RequirementMismatchEncoded.recovery: closed object

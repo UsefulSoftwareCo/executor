@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a subject account's own refresh did not keep the ID token an exchanging account needs, every use after a refresh would cost a second, forced refresh of the subject account."
+}

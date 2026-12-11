@@ -1,0 +1,14 @@
+diff --git a/apps/hosted/server/src/implementation/accounts.ts b/apps/hosted/server/src/implementation/accounts.ts
+--- a/apps/hosted/server/src/implementation/accounts.ts
++++ b/apps/hosted/server/src/implementation/accounts.ts
+@@ -375,10 +375,6 @@
+       provider: connection.provider.definition,
+       method: input.method,
+     });
+-    if (input.subjectAccount !== undefined)
+-      yield* AccountGrants.use.pipe(
+-        Effect.provideService(AccountTargets.use, { account: input.subjectAccount }),
+-      );
+     const browserConsent = yield* hasBrowserConsent;
+     const client = yield* connectionClient(executor, owner, input);
+     const { client: _selected, ...rest } = input;

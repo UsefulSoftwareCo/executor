@@ -6,6 +6,7 @@ import type {
   AccountId,
   AccountScope,
   AppId,
+  HttpUrl,
   VersionId,
   OAuthClientSelection,
 } from "@executor-js/sdk";
@@ -55,6 +56,8 @@ export function appConnectionAtoms(key: {
           readonly label?: string;
           readonly client?: OAuthClientSelection;
           readonly chooseAgain?: true;
+          readonly subjectAccount?: AccountId;
+          readonly confirmedTokenEndpoint?: typeof HttpUrl.Type;
         },
         get,
       ) =>

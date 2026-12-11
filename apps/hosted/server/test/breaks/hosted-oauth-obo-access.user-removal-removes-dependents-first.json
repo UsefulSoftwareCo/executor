@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Removing subject accounts before the accounts that exchange their tokens meets AccountSubjectInUse, which aborts a departing member's removal partway."
+}

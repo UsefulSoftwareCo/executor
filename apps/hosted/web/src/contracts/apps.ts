@@ -1,6 +1,6 @@
 import { hydrated } from "@executor-js/ui/contracts/http";
 import { settles } from "@executor-js/ui/hooks/settle";
-import { revalidated } from "@executor-js/ui/contracts/refresh";
+import { revalidated, revalidatedOnMount } from "@executor-js/ui/contracts/refresh";
 import { pollingQuery } from "@executor-js/ui/contracts/polling";
 import { refreshAppLinks } from "./app-accounts.ts";
 import { discoveryTarget, refreshAppDiscovery } from "./app-discovery.ts";
@@ -68,18 +68,36 @@ class OAuthSetupKey extends Data.Class<{
   readonly organization: OrganizationReference;
   readonly provider: ProviderId;
   readonly method: string;
+  readonly reconnect?: AccountId;
 }> {}
+const oauthSetupRequest = ({ reconnect, organization, provider, method }: OAuthSetupKey) =>
+  hydrated({
+    params: { organization, provider, method },
+    query: reconnect === undefined ? {} : { reconnect },
+  });
 const oauthSetupQuery = Atom.family((key: OAuthSetupKey) =>
-  HostedClient.query("accounts", "oauthSetup", hydrated({ params: key })).pipe(
-    revalidated,
+  HostedClient.query("accounts", "oauthSetup", oauthSetupRequest(key)).pipe(revalidated, settles),
+);
+const subjectAccountsSetupQuery = Atom.family((key: OAuthSetupKey) =>
+  HostedClient.query("accounts", "oauthSetup", oauthSetupRequest(key)).pipe(
+    revalidatedOnMount,
     settles,
   ),
 );
-export const oauthSetupAtom = (key: {
+export const oauthSetupAtom = ({
+  offersSubjectAccounts,
+  reconnect,
+  ...key
+}: {
   organization: OrganizationReference;
   provider: ProviderId;
   method: string;
-}) => oauthSetupQuery(new OAuthSetupKey(key));
+  offersSubjectAccounts: boolean;
+  reconnect?: AccountId | undefined;
+}) =>
+  (offersSubjectAccounts ? subjectAccountsSetupQuery : oauthSetupQuery)(
+    new OAuthSetupKey({ ...key, ...(reconnect === undefined ? {} : { reconnect }) }),
+  );
 
 const appQuery = Atom.family(
   (key: { readonly organization: OrganizationReference; readonly app: AppId }) =>
@@ -253,7 +271,15 @@ export function appConnectionAtoms(key: {
         }),
     ),
     startOAuth: HostedClient.runtime.fn(
-      (payload: { method: string; client?: OAuthClientSelection }, get) =>
+      (
+        payload: {
+          method: string;
+          client?: OAuthClientSelection;
+          subjectAccount?: AccountId;
+          confirmedTokenEndpoint?: typeof HttpUrl.Type;
+        },
+        get,
+      ) =>
         Effect.gen(function* () {
           const pending = yield* connection(get);
           const client = yield* HostedClient;
@@ -324,6 +350,8 @@ const startOAuth = Atom.family((key: ConnectionKey) =>
         readonly method: string;
         readonly client?: OAuthClientSelection;
         readonly chooseAgain?: true;
+        readonly subjectAccount?: AccountId;
+        readonly confirmedTokenEndpoint?: typeof HttpUrl.Type;
       },
       get,
     ) =>

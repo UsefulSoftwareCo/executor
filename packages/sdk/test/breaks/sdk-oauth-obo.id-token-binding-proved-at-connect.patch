@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth-subject.ts b/packages/sdk/src/implementation/oauth-subject.ts
+--- a/packages/sdk/src/implementation/oauth-subject.ts
++++ b/packages/sdk/src/implementation/oauth-subject.ts
+@@ -231,7 +231,7 @@
+     retryAfter !== undefined
+       ? Effect.fail(new OAuthSetupFailed({ reason: "rate_limited", retryAfter }))
+       : field === "id_token"
+-        ? Effect.fail(new OAuthSetupFailed({ reason: "subject_id_token_unavailable" }))
++        ? subjectTokenMissing()
+         : subjectTokenMissing(),
+   AccountUseRefused: subjectTokenMissing,
+   SubjectTokenEndpointUntrusted: () =>

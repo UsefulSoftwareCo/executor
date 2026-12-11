@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -2746,7 +2746,6 @@
+               },
+           visited,
+         );
+-        if (resolution.contested) yield* usable;
+         const deferred = resolution.renewal === "deferred";
+         return {
+           credential,

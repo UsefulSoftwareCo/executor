@@ -367,6 +367,7 @@ cloud public.executor_oauth_attempts  table
 cloud public.executor_oauth_grants  column encrypted: bytea not null
 cloud public.executor_oauth_grants  column id: character varying(255) not null
 cloud public.executor_oauth_grants  column status: text not null
+cloud public.executor_oauth_grants  column subject_account: character varying(255) default NULL::character varying
 cloud public.executor_oauth_grants  column updated_at: timestamp without time zone not null
 cloud public.executor_oauth_grants  constraint executor_oauth_grants_encrypted_not_null: NOT NULL encrypted
 cloud public.executor_oauth_grants  constraint executor_oauth_grants_id_not_null: NOT NULL id
@@ -374,6 +375,7 @@ cloud public.executor_oauth_grants  constraint executor_oauth_grants_pkey: PRIMA
 cloud public.executor_oauth_grants  constraint executor_oauth_grants_status_not_null: NOT NULL status
 cloud public.executor_oauth_grants  constraint executor_oauth_grants_updated_at_not_null: NOT NULL updated_at
 cloud public.executor_oauth_grants  index executor_oauth_grants_pkey: CREATE UNIQUE INDEX executor_oauth_grants_pkey ON public.executor_oauth_grants USING btree (id)
+cloud public.executor_oauth_grants  index executor_oauth_grants_subject_account: CREATE INDEX executor_oauth_grants_subject_account ON public.executor_oauth_grants USING btree (subject_account) WHERE (subject_account IS NOT NULL)
 cloud public.executor_oauth_grants  table
 cloud public.executor_package_blobs  column bytes: bytea not null
 cloud public.executor_package_blobs  column cid: text not null

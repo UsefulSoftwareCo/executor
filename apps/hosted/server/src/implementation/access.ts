@@ -30,7 +30,7 @@ import type {
 } from "@executor-js/sdk/core";
 import type { ToolIdentity } from "@executor-js/authorization";
 import type { ToolAuthorization } from "./authorization.ts";
-import { Context, Effect, type Exit, Result } from "effect";
+import { Context, Effect, type Exit, Option, Result } from "effect";
 import { HttpServerRequest } from "effect/http";
 import {
   BearerAuthentication,
@@ -52,11 +52,21 @@ import {
   organizationOwner,
 } from "../contracts/organization.ts";
 
+const isBrowserSession = (request: HttpServerRequest.HttpServerRequest) =>
+  request.headers.authorization === undefined;
 export const browserOnly = Effect.gen(function* () {
-  const request = yield* HttpServerRequest.HttpServerRequest;
-  if (request.headers.authorization !== undefined)
+  if (!isBrowserSession(yield* HttpServerRequest.HttpServerRequest))
     return yield* refuse("bearer_not_allowed", new Forbidden());
 });
+/**
+ * external: Hosted's organization middleware (`organization.ts`) refuses a request other than GET
+ * or HEAD that carries a session cookie and no `Origin` equal to this instance's before any
+ * handler runs, so a handler that sees no `Authorization` header is serving this instance's own
+ * pages in a signed-in browser.
+ */
+export const hasBrowserConsent = Effect.serviceOption(HttpServerRequest.HttpServerRequest).pipe(
+  Effect.map(Option.exists(isBrowserSession)),
+);
 export const currentOrganizationSlug = (
   auth: SessionAuthentication["Service"],
   api: BearerAuthentication["Service"],

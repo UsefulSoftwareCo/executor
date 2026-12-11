@@ -1,4 +1,4 @@
-import { isDeployed, activeId } from "@executor-js/sdk";
+import { isOboMethod, isDeployed, activeId } from "@executor-js/sdk";
 import { use, useContext, useState } from "react";
 import { RegistryContext, useAtomSet, useAtomMount } from "@effect/atom-react";
 import { AtomRegistry } from "effect/reactivity";
@@ -166,7 +166,7 @@ export function AppAccounts({
       {Object.values(app.requirements.accounts).flatMap((requirement) =>
         deployed && (requirement.scope === "app" ? canManage : canUse)
           ? methodsOf(requirement)
-              .filter(([, auth]) => auth.type === "oauth2")
+              .filter(([, auth]) => auth.type === "oauth2" && !isOboMethod(auth))
               .map(([method]) => (
                 <PrefetchOAuthSetup
                   key={`${requirement.provider}:${method}`}
@@ -224,7 +224,7 @@ function PrefetchOAuthSetup({
   readonly method: string;
 }) {
   const { organization } = useOrganizationRoute();
-  useAtomMount(oauthSetupAtom({ organization, provider, method }));
+  useAtomMount(oauthSetupAtom({ organization, provider, method, offersSubjectAccounts: false }));
   return null;
 }
 
@@ -232,6 +232,28 @@ type ConnectionDialog = {
   readonly provider: Provider;
   readonly redirectUri: string;
   readonly method: string;
+};
+
+const connectableMethods = (provider: Provider, scope: AccountScope) =>
+  scope === "app"
+    ? Object.fromEntries(
+        Object.entries(provider.definition.auth).filter(([, declared]) => !isOboMethod(declared)),
+      )
+    : provider.definition.auth;
+
+const connectionDialog = (
+  provider: Provider,
+  { scope, method, redirectUri }: Omit<ConnectionDialog, "provider"> & { scope: AccountScope },
+): ConnectionDialog | undefined => {
+  const auth = connectableMethods(provider, scope);
+  const [first] = Object.keys(auth);
+  return first === undefined
+    ? undefined
+    : {
+        method: Object.hasOwn(auth, method) ? method : first,
+        provider: { ...provider, definition: { ...provider.definition, auth } },
+        redirectUri,
+      };
 };
 
 export function AppConnectionDialogContent({
@@ -255,28 +277,36 @@ export function AppConnectionDialogContent({
   readonly onPendingChange: (pending: boolean) => void;
   readonly onSaved: () => void;
 }) {
-  const [form] = useState<ConnectionDialog>(() => ({
-    method,
-    provider: { id: requirement.provider, definition: requirement.definition },
-    redirectUri,
-  }));
+  const [{ provider, form }] = useState(() => {
+    const provider = { id: requirement.provider, definition: requirement.definition };
+    return { provider, form: connectionDialog(provider, { scope, method, redirectUri }) };
+  });
+  const name = provider.definition.name;
   return (
     <>
       <ConnectionDialogHeader
-        provider={form.provider}
+        provider={provider}
         action={account ? "Reconnect" : "Connect"}
         notice={account ? `Apps using ${account.label} will use the new credentials.` : undefined}
       />
-      <AppConnectionFields
-        app={app}
-        account={account}
-        scope={scope}
-        slot={slot}
-        form={form}
-        checks={requirement.health === true}
-        onPendingChange={onPendingChange}
-        onSaved={onSaved}
-      />
+      {form === undefined ? (
+        <p role="note" className="text-[13px] leading-5 text-pretty text-muted-foreground">
+          {name} connects by exchanging a token from another connected account, which works only for
+          accounts each person links for themselves. This app uses one {name} account for everyone,
+          so its author needs to offer another way to sign in.
+        </p>
+      ) : (
+        <AppConnectionFields
+          app={app}
+          account={account}
+          scope={scope}
+          slot={slot}
+          form={form}
+          checks={requirement.health === true}
+          onPendingChange={onPendingChange}
+          onSaved={onSaved}
+        />
+      )}
     </>
   );
 }

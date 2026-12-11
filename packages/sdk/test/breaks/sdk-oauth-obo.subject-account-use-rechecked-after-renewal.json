@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the recheck after a renewal, a caller whose access to the subject account ended while that renewal ran still gets its new token exchanged."
+}

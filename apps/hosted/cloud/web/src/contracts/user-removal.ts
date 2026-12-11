@@ -25,6 +25,8 @@ const message = Match.type<UserRemovalError>().pipe(
       "A workflow is still running in an organization you are deleting. Wait for it to finish, then try again.",
     AccountWorkflowsActive: () =>
       "A running workflow is still using one of your accounts. Wait for it to finish, then try again.",
+    AccountSubjectInUse: () =>
+      "One of your accounts is used as a subject account by another connected account. Disconnect the dependent accounts, then delete your account.",
     OrganizationRemovalUnavailable: () => "Deletion is unavailable right now. Try again shortly.",
     AuthenticationUnavailable: () => "Sign-in is unavailable. Try again shortly.",
     Unauthorized: () => "Your session has ended. Sign in again, then delete your account.",

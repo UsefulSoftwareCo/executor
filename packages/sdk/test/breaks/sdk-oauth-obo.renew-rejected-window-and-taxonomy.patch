@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -2875,7 +2875,7 @@
+         const windowed = refused && rejection?.windowed === true;
+         const lastRejectionRenewal = grant.rejectionRenewalAt;
+         if (
+-          windowed &&
++          false &&
+           !abandoned &&
+           retrying === undefined &&
+           lastRejectionRenewal !== undefined &&

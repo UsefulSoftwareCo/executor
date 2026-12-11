@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth-subject.ts b/packages/sdk/src/implementation/oauth-subject.ts
+--- a/packages/sdk/src/implementation/oauth-subject.ts
++++ b/packages/sdk/src/implementation/oauth-subject.ts
+@@ -534,7 +534,7 @@
+         saved?.subjectAccount !== subjectAccount ||
+         previous?.subjectTokenField !== exchange.subjectTokenField;
+       const target = exchangeTarget(exchange);
+-      const retargeted = previous === undefined || exchangeTarget(previous) !== target;
++      const retargeted = previous === undefined;
+       const shown = input.confirmedTokenEndpoint;
+       const confirmed =
+         shown !== undefined && new URL(shown).href === new URL(exchange.server.token_endpoint).href;

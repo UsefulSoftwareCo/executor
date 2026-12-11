@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -2887,7 +2887,7 @@
+         }
+         const usable = !refused && (grant.expiresAt === undefined || grant.expiresAt > now);
+         if (
+-          !abandoned &&
++          false &&
+           hasOboGrant(grant) &&
+           grant.subjectRefusedAt !== undefined &&
+           now - grant.subjectRefusedAt < rejectionRenewalInterval

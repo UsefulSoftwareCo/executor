@@ -98,6 +98,26 @@ One `(app, requirement, account)` for one member, set by that member. It fills a
 user requirement for their calls. A plain requirement keeps one link per scope
 (and member): linking another replaces it. `.many()` keeps every link.
 
+**On-Behalf-Of grant**:
+An OAuth authentication method with no sign-in page: the account's access token is issued in
+exchange for a subject token, by RFC 8693 `token_exchange` or RFC 7523 `jwt_bearer`.
+_Avoid_: OBO in text people read; delegation or impersonation as names for it.
+
+**Subject token**:
+The token an On-Behalf-Of grant exchanges: the access token or the ID token of its subject
+account, as the method's subject token field says.
+
+**ID token**:
+The OpenID Connect token a service issues an account that requests the `openid` scope. Executor
+keeps one only for an account that is the subject account of a method exchanging ID tokens, from
+that account's renewals, stored encrypted with the account's grant and never among the credentials an app reads.
+Its one use is as another account's subject token.
+
+**Subject account**:
+The connected account whose token another account of the same owner exchanges as its subject
+token. It cannot be deleted while an account depends on it.
+_Avoid_: Upstream, parent or chained account in text people read.
+
 **Owner**:
 The opaque product identity to which an account, configured app or version
 belongs. Ownership does not grant access to another resource.

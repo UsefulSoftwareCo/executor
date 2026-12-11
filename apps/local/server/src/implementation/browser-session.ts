@@ -24,3 +24,9 @@ export const browserOnly = (config: ServerConfig, auth: LocalAuth) =>
         : known.session;
     if (!valid) return yield* new DashboardUnauthorized();
   });
+
+export const hasBrowserSession = (config: ServerConfig, auth: LocalAuth) =>
+  browserOnly(config, auth).pipe(
+    Effect.as(true),
+    Effect.catch(() => Effect.succeed(false)),
+  );

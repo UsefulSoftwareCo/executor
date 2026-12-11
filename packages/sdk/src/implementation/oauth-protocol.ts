@@ -1,6 +1,6 @@
 import { RecordedMessage } from "@executor-js/utils/recorded-message";
 import { parseDestination } from "@executor-js/utils/url-policy";
-import { Clock, Effect, Match, Result, Schema } from "effect";
+import { Clock, Effect, Match, Result, Schema, Struct } from "effect";
 import { Base64 } from "effect/encoding";
 import { captureTelemetry } from "@executor-js/telemetry";
 import { FetchHttpClient, HttpClientRequest } from "effect/http";
@@ -8,6 +8,8 @@ import * as oauth from "oauth4webapi";
 import {
   AuthorizationServerSignal,
   type FirstPartyOAuthClientId,
+  hasOboGrant,
+  isDirectOAuthGrant,
   maxOAuthServiceErrorLength,
   maxOAuthServiceTextLength,
   type OAuthClientRegistration,
@@ -21,6 +23,7 @@ import {
   OAuthRegistration,
   type OAuthOptions,
   type OAuthClientAuth,
+  type OAuthSubjectTokenField,
   OAuthConnectionClient,
   ResourceMetadataSignal,
   type ResourceMetadataLocation,
@@ -137,7 +140,7 @@ const secretForms = (secrets: SentSecrets) => {
 
 const namedCredentials: ReadonlyArray<readonly [RegExp, string]> = [
   [
-    /\b(access_token|refresh_token|id_token|client_secret|code_verifier|client_assertion|password)(["']?\s*[:=]\s*["']?)[\w.~+/%=-]+/gi,
+    /\b(access_token|refresh_token|id_token|client_secret|code_verifier|client_assertion|subject_token|actor_token|assertion|password)(["']?\s*[:=]\s*["']?)[\w.~+/%=-]+/gi,
     "$1$2[redacted]",
   ],
   [/\b(Basic|Bearer|DPoP)(\s+)[\w.~+/-]{16,}=*/g, "$1$2[redacted]"],
@@ -506,17 +509,16 @@ const observeFailure = (error: OAuthProtocolFailed) =>
     ...(error.field === undefined ? {} : { "oauth.error.field": error.field }),
     ...diagnosticAttributes(error.diagnostics),
   });
+export type TokenStage =
+  | "exchange"
+  | "clientCredentials"
+  | "tokenExchange"
+  | "jwtBearer"
+  | "refresh";
+
 const protocolStage =
   (
-    stage:
-      | "discover"
-      | "register"
-      | "authorize"
-      | "exchange"
-      | "clientCredentials"
-      | "refresh"
-      | "revoke"
-      | "deleteClient",
+    stage: TokenStage | "discover" | "register" | "authorize" | "revoke" | "deleteClient",
     attributes: Readonly<Record<string, string>> = {},
   ) =>
   <A, R>(program: Effect.Effect<A, OAuthProtocolFailed, R>) =>
@@ -525,7 +527,7 @@ const protocolStage =
       Effect.withSpan(`oauth.${stage}`, { attributes: { ...attributes, "oauth.stage": stage } }),
     );
 const tokenStage = (
-  stage: "exchange" | "clientCredentials" | "refresh",
+  stage: TokenStage,
   input: {
     readonly clientKind: OAuthClientKind;
     readonly client: OAuthRegistration;
@@ -696,10 +698,12 @@ const optionalTokenMembers = new Set(["token_type", "expires_in", "refresh_token
  * space-delimited string. A missing `token_type` is Bearer: Shopify, ClickUp and Mailchimp omit
  * it, and Executor sends every access token as a Bearer token.
  *
- * Any OpenID Connect ID token is dropped. Executor uses only the access token, and services
+ * Any OpenID Connect ID token is dropped before `oauth4webapi` validates the response. Services
  * return ID tokens after `openid` with claims a public client cannot check: Miro omits the
  * nonce, and Readwise names an issuer its metadata does not and signs with HS256 using a secret
- * public clients lack. Dropping it here means one can never fail a sign-in or a renewal.
+ * public clients lack. Dropping it here means one can never fail a sign-in or a renewal;
+ * `tokenResponse` retains the raw string separately for encrypted grant storage and for
+ * On-Behalf-Of subject tokens, without exposing it to projected account fields.
  */
 const normalizedTokens = (body: object) => {
   const tokens: Record<string, unknown> = {};
@@ -716,7 +720,7 @@ const normalizedTokens = (body: object) => {
   return tokens;
 };
 
-const grantMembers = ["access_token", ...optionalTokenMembers];
+const grantMembers = ["access_token", "id_token", ...optionalTokenMembers];
 
 const isObject = (value: unknown): value is object =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -754,9 +758,12 @@ const nestedGrant = (body: object, nested: OAuthTokenResponse | undefined) => {
  * before reading the body. Other HTTP 200 JSON objects are normalized for validation, reading a
  * declared nested grant first.
  */
-const tokenResponse = async (response: Response, nested?: OAuthTokenResponse) => {
+const tokenResponse = async (
+  response: Response,
+  nested?: OAuthTokenResponse,
+): Promise<{ readonly response: Response; readonly idToken?: string | undefined }> => {
   const body = await jsonObject(response);
-  if (body === undefined) return response;
+  if (body === undefined) return { response };
   const refused = oauthErrorBody(body);
   if (refused !== undefined)
     throw withEvidence(errorResponse(response.status, refused.error), {
@@ -768,11 +775,17 @@ const tokenResponse = async (response: Response, nested?: OAuthTokenResponse) =>
         ...challengeDiagnostics(response.headers.get("www-authenticate")),
       },
     });
-  if (response.status !== 200) return response;
-  return new Response(JSON.stringify(normalizedTokens(nestedGrant(body, nested))), {
-    status: response.status,
-    headers: response.headers,
-  });
+  if (response.status !== 200) return { response };
+  const merged = nestedGrant(body, nested);
+  const rawIdToken = Reflect.get(merged, "id_token");
+  const idToken = typeof rawIdToken === "string" && rawIdToken.length > 0 ? rawIdToken : undefined;
+  return {
+    response: new Response(JSON.stringify(normalizedTokens(merged)), {
+      status: response.status,
+      headers: response.headers,
+    }),
+    idToken,
+  };
 };
 
 const withStatus = (failed: OAuthProtocolFailed, status: number | undefined) =>
@@ -809,6 +822,62 @@ const tokenTypes = async (response: Response): Promise<oauth.RecognizedTokenType
       ? {}
       : { [type]: () => undefined }),
   };
+};
+
+const processTokenResponse = async <Tokens extends object>(
+  answered: Response,
+  nested: OAuthTokenResponse | undefined,
+  process: (
+    response: Response,
+    options: { readonly recognizedTokenTypes: oauth.RecognizedTokenTypes },
+  ) => Promise<Tokens>,
+): Promise<Tokens & { readonly id_token?: string | undefined }> => {
+  const { response, idToken } = await tokenResponse(answered, nested);
+  const tokens = await process(response, { recognizedTokenTypes: await tokenTypes(response) });
+  return idToken === undefined ? tokens : { ...tokens, id_token: idToken };
+};
+
+/**
+ * Each On-Behalf-Of grant's token stage and `grant_type`: RFC 8693 §2.1 for an OAuth 2.0 Token
+ * Exchange request, RFC 7523 §2.1 for a JWT Bearer Authorization Grant request.
+ */
+const subjectGrants = {
+  token_exchange: {
+    stage: "tokenExchange",
+    grantType: "urn:ietf:params:oauth:grant-type:token-exchange",
+  },
+  jwt_bearer: { stage: "jwtBearer", grantType: "urn:ietf:params:oauth:grant-type:jwt-bearer" },
+} as const;
+export type OboGrantType = keyof typeof subjectGrants;
+export const subjectGrantStage = (grant: OboGrantType) => subjectGrants[grant].stage;
+/**
+ * RFC 8693 §3: the subject token type a token exchange sends unless the method declares one,
+ * which is the type of the subject account's token it presents.
+ */
+const subjectTokenTypes = {
+  access_token: "urn:ietf:params:oauth:token-type:access_token",
+  id_token: "urn:ietf:params:oauth:token-type:id_token",
+} as const satisfies Record<OAuthSubjectTokenField, string>;
+
+type SubjectGrantInput = {
+  readonly server: OAuthTokenServer;
+  readonly client: OAuthConfidentialRegistration;
+  readonly clientKind: OAuthClientKind;
+  readonly subjectToken: string;
+  readonly scopes: readonly string[];
+  readonly resource?: string | undefined;
+  readonly scopeSeparator?: string | undefined;
+  readonly tokenRequestFormat?: OAuthTokenRequestFormat | undefined;
+  readonly tokenResponse?: OAuthTokenResponse | undefined;
+};
+export type TokenExchangeInput = SubjectGrantInput & {
+  readonly subjectTokenField?: OAuthSubjectTokenField | undefined;
+  readonly subjectTokenType?: string | undefined;
+  readonly requestedTokenType?: string | undefined;
+  readonly audience?: string | undefined;
+};
+export type JwtBearerInput = SubjectGrantInput & {
+  readonly requestedTokenUse?: "on_behalf_of" | undefined;
 };
 
 type IssuerMissing = { readonly missing: OAuthProtocolFailed };
@@ -1360,7 +1429,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
         metadataUrl,
       ).pipe(Effect.flatMap(requireIssuer));
       if (
-        method.grant !== "client_credentials" &&
+        !isDirectOAuthGrant(method.grant) &&
         method.scopes === undefined &&
         server.scopes_supported?.includes("offline_access")
       )
@@ -1435,6 +1504,42 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
       return browser;
     });
 
+  const subjectGrant = (
+    grant: OboGrantType,
+    input: SubjectGrantInput,
+    subject: Readonly<Record<string, string | undefined>>,
+  ) => {
+    const { stage, grantType } = subjectGrants[grant];
+    return request(
+      async (settings) => {
+        const server = metadata(input.server);
+        const parameters = new URLSearchParams();
+        for (const [name, value] of Object.entries(subject))
+          if (value !== undefined) parameters.set(name, value);
+        if (input.scopes.length > 0)
+          parameters.set("scope", input.scopes.join(input.scopeSeparator ?? " "));
+        if (input.resource !== undefined) parameters.set("resource", input.resource);
+        return processTokenResponse(
+          await oauth.genericTokenEndpointRequest(
+            server,
+            input.client,
+            clientAuth(input.client),
+            grantType,
+            parameters,
+            settings,
+          ),
+          input.tokenResponse,
+          (response, options) =>
+            oauth.processGenericTokenEndpointResponse(server, input.client, response, options),
+        );
+      },
+      {
+        format: input.tokenRequestFormat,
+        sent: serviceWords(input.clientKind, [input.subjectToken, ...clientSecrets(input.client)]),
+      },
+    ).pipe(tokenStage(stage, input));
+  };
+
   return {
     discover: (method: OAuthMethod) =>
       Effect.gen(function* () {
@@ -1472,6 +1577,26 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
         if (method.grant === "client_credentials") {
           yield* allowedEndpoints(resolved.server);
           return { ...resolved, ...requestEncoding, grant: "client_credentials" as const };
+        }
+        if (hasOboGrant(method)) {
+          yield* allowedEndpoints(resolved.server);
+          const exchange = {
+            ...resolved,
+            ...requestEncoding,
+            subjectTokenField: method.subjectTokenField ?? ("access_token" as const),
+            ...Struct.pick(method, ["tokenResponse"]),
+          };
+          return method.grant === "token_exchange"
+            ? {
+                ...exchange,
+                ...Struct.pick(method, [
+                  "grant",
+                  "subjectTokenType",
+                  "requestedTokenType",
+                  "audience",
+                ]),
+              }
+            : { ...exchange, ...Struct.pick(method, ["grant", "requestedTokenUse"]) };
         }
         return {
           ...resolved,
@@ -1720,7 +1845,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
       request(
         async (settings) => {
           const server = metadata(input.server);
-          const response = await tokenResponse(
+          return processTokenResponse(
             await oauth.authorizationCodeGrantRequest(
               server,
               input.client,
@@ -1736,10 +1861,9 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
               },
             ),
             input.tokenResponse,
+            (response, options) =>
+              oauth.processAuthorizationCodeResponse(server, input.client, response, options),
           );
-          return oauth.processAuthorizationCodeResponse(server, input.client, response, {
-            recognizedTokenTypes: await tokenTypes(response),
-          });
         },
         {
           format: input.tokenRequestFormat,
@@ -1766,7 +1890,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
           if (input.scopes.length > 0)
             parameters.set("scope", input.scopes.join(input.scopeSeparator ?? " "));
           if (input.resource !== undefined) parameters.set("resource", input.resource);
-          const response = await tokenResponse(
+          return processTokenResponse(
             await oauth.clientCredentialsGrantRequest(
               server,
               input.client,
@@ -1774,18 +1898,33 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
               parameters,
               settings,
             ),
+            undefined,
+            (response, options) =>
+              oauth.processClientCredentialsResponse(server, input.client, response, options),
           );
-          return oauth.processClientCredentialsResponse(server, input.client, response, {
-            recognizedTokenTypes: await tokenTypes(response),
-          });
         },
         {
           format: input.tokenRequestFormat,
           sent: serviceWords(input.clientKind, clientSecrets(input.client)),
         },
       ).pipe(tokenStage("clientCredentials", input)),
+    /** RFC 8693 OAuth 2.0 Token Exchange: the subject token is exchanged as `subject_token`. */
+    tokenExchange: (input: TokenExchangeInput) =>
+      subjectGrant("token_exchange", input, {
+        subject_token: input.subjectToken,
+        subject_token_type:
+          input.subjectTokenType ?? subjectTokenTypes[input.subjectTokenField ?? "access_token"],
+        requested_token_type: input.requestedTokenType,
+        audience: input.audience,
+      }),
+    /** RFC 7523 JWT Bearer Authorization Grant: the subject token is presented as `assertion`. */
+    jwtBearer: (input: JwtBearerInput) =>
+      subjectGrant("jwt_bearer", input, {
+        assertion: input.subjectToken,
+        requested_token_use: input.requestedTokenUse,
+      }),
     refresh: (input: {
-      server: OAuthServer;
+      server: OAuthTokenServer;
       client: OAuthRegistration;
       clientKind: OAuthClientKind;
       refreshToken: string;
@@ -1805,7 +1944,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
               : { scope: input.scopes.join(" ") }),
             ...(input.resource === undefined ? {} : { resource: input.resource }),
           };
-          const response = await tokenResponse(
+          return processTokenResponse(
             await oauth.refreshTokenGrantRequest(
               server,
               input.client,
@@ -1816,10 +1955,9 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
                 : { ...settings, additionalParameters },
             ),
             input.tokenResponse,
+            (response, options) =>
+              oauth.processRefreshTokenResponse(server, input.client, response, options),
           );
-          return oauth.processRefreshTokenResponse(server, input.client, response, {
-            recognizedTokenTypes: await tokenTypes(response),
-          });
         },
         {
           format: input.tokenRequestFormat,
@@ -1858,6 +1996,9 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
       ),
   };
 };
+
+export type OAuthProtocol = ReturnType<typeof makeOAuthProtocol>;
+export type TokenAnswer = Effect.Success<ReturnType<OAuthProtocol["clientCredentials"]>>;
 
 export const discoverResourceOAuth = (
   resource: string,

@@ -4,8 +4,11 @@ import { RegistryContext, useAtomSet } from "@effect/atom-react";
 import {
   OAuthClientInput,
   OAuthClientNotFound,
+  isOboMethod,
   oauthClientEntryReasons,
+  providerMethod,
   type Account,
+  type AccountId,
   type AppId,
   type HttpUrl,
   type OAuthClientId,
@@ -144,6 +147,8 @@ export function HostedAccountForm<A extends HostedOAuthSignIn>({
     readonly method: string;
     readonly client?: OAuthClientSelection;
     readonly chooseAgain?: true;
+    readonly subjectAccount?: AccountId;
+    readonly confirmedTokenEndpoint?: typeof HttpUrl.Type;
   }) => Promise<
     Exit.Exit<A | Extract<HostedOAuthStartResult, { status: "completed" }>, HostedError>
   >;
@@ -240,7 +245,15 @@ export function HostedAccountForm<A extends HostedOAuthSignIn>({
       onSaved={saved}
       {...(onPendingChange ? { onPendingChange } : {})}
       oauth={({ method, disabled, clientGuide, onPendingChange, access }) => (
-        <OAuthSetup query={oauthSetupAtom({ organization, provider: provider.id, method })}>
+        <OAuthSetup
+          query={oauthSetupAtom({
+            organization,
+            provider: provider.id,
+            method,
+            offersSubjectAccounts: isOboMethod(providerMethod(provider.definition, method)),
+            reconnect: account?.id,
+          })}
+        >
           {({ setup, action, refresh }) => (
             <OAuthFields
               providerName={provider.definition.name}
@@ -272,7 +285,7 @@ export function HostedAccountForm<A extends HostedOAuthSignIn>({
               start={async (input: OAuthSubmission) => {
                 const saved = await savedClient(
                   input,
-                  setup !== "unresolved" && setup.grant === "authorization_code"
+                  setup !== "unresolved" && setup.grant !== "client_credentials"
                     ? setup.issuer
                     : undefined,
                 );
@@ -287,6 +300,12 @@ export function HostedAccountForm<A extends HostedOAuthSignIn>({
                       ? { client: input.client }
                       : {}),
                   ...(input.chooseAgain === true ? { chooseAgain: true } : {}),
+                  ...(input.subjectAccount !== undefined
+                    ? { subjectAccount: input.subjectAccount }
+                    : {}),
+                  ...(input.confirmedTokenEndpoint !== undefined
+                    ? { confirmedTokenEndpoint: input.confirmedTokenEndpoint }
+                    : {}),
                 });
                 return Exit.map(exit, (value) => ({
                   ...value,

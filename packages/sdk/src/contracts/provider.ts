@@ -26,6 +26,9 @@ export const ProviderDefinition = Schema.Struct({
 });
 
 export type ProviderDefinition = typeof ProviderDefinition.Type;
+/** The authentication method a provider declares under `name`; an inherited property is not one. */
+export const providerMethod = (definition: ProviderDefinition, name: string) =>
+  Object.hasOwn(definition.auth, name) ? definition.auth[name] : undefined;
 
 /** A provider reference with its definition, as exposed in app requirements. */
 export const Provider = Schema.Struct({
