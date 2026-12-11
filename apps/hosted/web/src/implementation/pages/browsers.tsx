@@ -29,6 +29,7 @@ const BrowserAccessSchema = Schema.Struct({
   fullAccess: Schema.optionalKey(Schema.String),
   sessionActive: Schema.optionalKey(Schema.Boolean),
   advanced: Schema.optionalKey(Schema.Boolean),
+  expiresAt: Schema.optionalKey(Schema.NullOr(Schema.Number)),
   allowedHosts: Schema.optionalKey(Schema.Array(Schema.String)),
 });
 
@@ -61,18 +62,27 @@ const BrowserSessionsResponseSchema = Schema.Struct({
 type BrowserSessionItem = typeof BrowserSessionItemSchema.Type;
 type BrowserAccess = typeof BrowserAccessSchema.Type;
 
-function cdpBadgeLabel(access: BrowserAccess | undefined): string {
+function timedAccessActive(access: BrowserAccess | undefined, now: number): boolean {
+  return access?.expiresAt == null || access.expiresAt > now;
+}
+
+function cdpBadgeLabel(access: BrowserAccess | undefined, now: number): string {
   if (access?.cdpMode === "always") return "DevTools always on";
   if (access?.cdpMode === "session") {
-    return access.sessionActive || access.advanced ? "DevTools active" : "DevTools timed";
+    return timedAccessActive(access, now) && (access.sessionActive || access.advanced)
+      ? "DevTools active"
+      : "DevTools off";
   }
   if (access?.advanced) return "DevTools on";
   return "DevTools off";
 }
 
-function tabScopeLabel(access: BrowserAccess | undefined): string {
+function tabScopeLabel(access: BrowserAccess | undefined, now: number): string {
   if (access?.mode === "full") {
-    return access.fullAccess === "always" || access.sessionActive ? "All tabs" : "All tabs paused";
+    return access.fullAccess === "always" ||
+      (access.sessionActive && timedAccessActive(access, now))
+      ? "All tabs"
+      : "All tabs paused";
   }
   const hosts = access?.allowedHosts ?? [];
   if (hosts.length > 0) return `Group (${hosts.length} ${hosts.length === 1 ? "site" : "sites"})`;
@@ -114,6 +124,7 @@ export function BrowsersPage({
   const installedApp = inventory?.apps.find(
     (app) => app.copiedFrom?.name === BROWSER_CATALOG_PACKAGE,
   );
+
   const browserEntry = catalog?.apps.find((entry) => entry.package === BROWSER_CATALOG_PACKAGE);
 
   const [state, setState] = useState<{
@@ -409,6 +420,18 @@ export function BrowsersPage({
             </Button>
           ) : null)}
         {!disabled && (
+          <Button asChild variant="ghost" size="sm">
+            <a
+              href="https://github.com/tzarebczan/executor-browser/releases/latest"
+              target="_blank"
+              rel="noreferrer"
+            >
+              Install extension
+              <HugeiconsIcon icon={ArrowUpRight01Icon} strokeWidth={2} size={14} aria-hidden />
+            </a>
+          </Button>
+        )}
+        {!disabled && (
           <Button
             type="button"
             variant="outline"
@@ -437,6 +460,27 @@ export function BrowsersPage({
         </p>
       )}
 
+      {!disabled && !loading && sessions.length > 0 && (
+        <p className="mb-4 text-[13px] text-muted-foreground">
+          Browser connected.{" "}
+          {installedApp ? (
+            <>
+              <Link
+                to="/org/$organizationSlug/apps/$appId"
+                params={{ organizationSlug: slug, appId: installedApp.id }}
+                search={{ view: "accounts" }}
+                className="text-foreground underline underline-offset-4 hover:text-foreground/80"
+              >
+                Check the app's account setup
+              </Link>{" "}
+              before asking your agent to use it.
+            </>
+          ) : (
+            "Add Executor Browser to Apps and connect its account to make it available to your agent."
+          )}
+        </p>
+      )}
+
       {loading ? (
         <Card className="flex flex-col gap-3 p-4" aria-busy="true">
           <div className="flex items-center justify-between gap-3">
@@ -458,7 +502,17 @@ export function BrowsersPage({
               Connect Chrome using the Executor Browser extension.
             </p>
             <ol className="mt-5 w-full list-decimal space-y-3 pl-5 text-left text-xs leading-5 text-muted-foreground">
-              <li>Open the Executor Browser side panel in Chrome.</li>
+              <li>
+                <a
+                  href="https://github.com/tzarebczan/executor-browser/releases/latest"
+                  target="_blank"
+                  rel="noreferrer"
+                  className="text-foreground underline underline-offset-4 hover:text-foreground/80"
+                >
+                  Install the Executor Browser extension
+                </a>{" "}
+                in Chrome, then open its side panel.
+              </li>
               <li>
                 <span>Enter your server URL:</span>
                 <div className="mt-1.5 flex min-w-0 items-center gap-2 rounded-lg border border-border bg-background py-1 pr-1 pl-3">
@@ -537,10 +591,10 @@ export function BrowsersPage({
                       </span>
                     )}
                     <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                      {tabScopeLabel(access)}
+                      {tabScopeLabel(access, now)}
                     </span>
                     <span className="rounded-full border border-border bg-muted px-2.5 py-0.5 text-[11px] font-medium text-muted-foreground">
-                      {cdpBadgeLabel(access)}
+                      {cdpBadgeLabel(access, now)}
                     </span>
                     <CopyButton
                       code={browserPrompt(session.connection)}

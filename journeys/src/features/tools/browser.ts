@@ -56,14 +56,14 @@ export const feature: Feature = {
       observed:
         "A browser that presents a valid API key or full-consent OAuth grant opens a session and is listed for that credential.",
       proof:
-        "The session list and Browsers page name that browser and no other credential's browser.",
+        "The session list and Browsers page identify the connected browser. The dashboard links to extension installation and app account setup and shows when timed control expires.",
     },
     {
       id: "drive",
       outcome: "works",
       observed: "An agent calls a tool and the connected browser runs it.",
       proof:
-        "The tool result is the browser's result, and a second connected browser is named by its connection.",
+        "Invalid arguments are rejected before dispatch. A call reaches the selected browser, and an ambiguous call asks for a connection. Cloud preserves queued calls during a negotiated WebSocket refresh.",
       surfaces: ["local-api", "self-host-api", "cloud-api"],
     },
     {
@@ -72,7 +72,7 @@ export const feature: Feature = {
       observed:
         "A missing or rejected key, and a grant that is not full consent, cannot open a session or call a tool.",
       proof:
-        "Missing or invalid credentials answer 401, a limited grant answers 403, and a limited grant does not count as signed in on the status page.",
+        "Missing or invalid credentials answer 401, a limited grant answers 403, and a limited grant does not count as signed in on the status page. Cloud returns 503 on a temporary credential lookup failure and keeps the session connected.",
       surfaces: ["local-api", "self-host-api", "cloud-api"],
     },
   ],

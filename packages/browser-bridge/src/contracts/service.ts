@@ -62,6 +62,10 @@ export interface BrowserBridgeService {
     principal: BridgePrincipal,
     handlers: BridgePushHandlers,
   ) => Effect.Effect<boolean>;
+  readonly beginPushRefresh: (
+    sessionId: string,
+    principal: BridgePrincipal,
+  ) => Effect.Effect<boolean>;
   readonly unbindPush: (sessionId: string, principal: BridgePrincipal) => Effect.Effect<void>;
   readonly restoreSession: (snapshot: BrowserSessionSnapshot) => Effect.Effect<boolean>;
   readonly snapshotSession: (

@@ -36,7 +36,7 @@ import {
 } from "@executor-js/hosted-server";
 import { ensureBrowserAppInstalledAndLinked } from "@executor-js/hosted-server/browser-account";
 import { browserAppSource, withBrowserCatalog } from "@executor-js/hosted-server/browser-app";
-import { isBrowserCredentialActive } from "@executor-js/hosted-server/browser-channel";
+import { browserCredentialState } from "@executor-js/hosted-server/browser-channel";
 import { OrganizationId } from "@executor-js/hosted-server/organization";
 import { BillingMeter } from "./contracts/billing-meter.ts";
 import { billingBindings } from "./infrastructure/billing-settings.ts";
@@ -571,18 +571,18 @@ export const apiRuntime = Effect.suspend(() =>
       allowedOrigins: Array.from(new Set([auth.origin, auth.hosts.deployment])),
       wsKeys: yield* mcpSessionKeys,
       verifyCredentialActive: (credentialRef, principal) => {
-        if (principal.organizationId === undefined) return Effect.succeed(false);
+        if (principal.organizationId === undefined) return Effect.succeed("inactive" as const);
         return withSql(
           Effect.gen(function* () {
             const sql = yield* SqlClient.SqlClient;
-            return yield* isBrowserCredentialActive(
+            return yield* browserCredentialState(
               sql,
               credentialRef,
               principal.userId,
               principal.organizationId!,
             );
           }),
-        ).pipe(Effect.catch(() => Effect.succeed(false)));
+        ).pipe(Effect.catch(() => Effect.succeed("unavailable" as const)));
       },
       onSessionOpened: (principal) => {
         const organizationId = principal.organizationId;

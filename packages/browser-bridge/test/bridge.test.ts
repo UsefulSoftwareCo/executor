@@ -4,9 +4,11 @@ import { HttpRouter } from "effect/http";
 import { expect } from "vitest";
 import { browserBridgeRoutes } from "../src/effect.ts";
 import {
+  BROWSER_SKILL_CONTENT,
   JOB_ID_HEADER,
   browserCallTimeoutMs,
   makeBrowserBridge,
+  renderBrowsersPage,
   sameOriginBrowserMutation,
   type BridgePrincipal,
   type BrowserBridgeService,
@@ -403,6 +405,18 @@ tests(declarations, {
         const credential = yield* listed(bridge, { userId: "user-1" });
 
         expect(page.map((session) => session.connection).sort()).toEqual(["desktop", "desktop"]);
+        const timedPage = (now: number) =>
+          renderBrowsersPage({
+            origin: "http://localhost",
+            signedIn: true,
+            now,
+            sessions: page.map((session) => ({
+              ...session,
+              capabilities: { access: { cdpMode: "session", advanced: true, expiresAt: 1000 } },
+            })),
+          });
+        expect(timedPage(999)).toContain("CDP allowed");
+        expect(timedPage(1000)).toContain("CDP off");
         expect(credential).toHaveLength(1);
         expect(credential[0]?.connection).toBe("desktop");
       }),
@@ -533,6 +547,9 @@ tests(declarations, {
           "pdf",
           "viewport.set",
         ]);
+        for (const tool of body.result.tools) {
+          expect(BROWSER_SKILL_CONTENT).toContain("`" + tool.name + "`");
+        }
         const click = body.result.tools.find((tool) => tool.name === "click");
         expect(click?.inputSchema.properties.nodeIndex).toEqual({ type: "number" });
         expect(click?.inputSchema.properties.tabId).toEqual({ type: "number" });
@@ -1003,6 +1020,22 @@ tests(declarations, {
           }),
         );
         expect(badState.error?.code).toBe(-32602);
+        for (const [name, args] of [
+          ["click", { tabID: 22, selector: "#next" }],
+          ["press", { key: "Enter", modifiers: ["Ctrl"] }],
+          ["select", { values: [1] }],
+          ["upload", { files: [{ name: "a.txt", dataBase64: "YQ==", mimeType: 42 }] }],
+        ] as const) {
+          const invalid = yield* readJson<{ error?: { code: number } }>(
+            yield* post({
+              jsonrpc: "2.0",
+              id: 94,
+              method: "tools/call",
+              params: { name, arguments: args },
+            }),
+          );
+          expect(invalid.error?.code).toBe(-32602);
+        }
 
         const selfNav = yield* bridge.callTool({
           principal,

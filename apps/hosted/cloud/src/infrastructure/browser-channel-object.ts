@@ -1,6 +1,7 @@
 import {
   BridgePrincipal,
   MAX_CAPABILITIES_BODY_BYTES,
+  PICKUP_TIMEOUT_MS,
   PUSH_CLOSE_CREDENTIAL_REVOKED,
   PUSH_CLOSE_DISCONNECTED,
   makeBrowserBridge,
@@ -36,6 +37,12 @@ const DisconnectedRecordSchema = Schema.Struct({
 const DisconnectedRecordsSchema = Schema.Array(DisconnectedRecordSchema);
 const PrincipalJsonSchema = Schema.fromJsonString(BridgePrincipal);
 
+const WS_REFRESH_KEY_PREFIX = "ws-refresh:";
+const RefreshReservation = Schema.Struct({
+  principal: BridgePrincipal,
+  instanceId: Schema.optionalKey(Schema.String),
+  until: Schema.Number,
+});
 const WS_NONCE_KEY_PREFIX = "ws-nonce:";
 const WS_CAPABILITIES_KEY_PREFIX = "ws-caps:";
 const WS_PATH_PATTERN = /^\/api\/browser-bridge\/session\/([^/]+)\/ws$/u;
@@ -186,12 +193,50 @@ export const makeBrowserChannelObject = (options: {
   readonly sockets?: DurableWebSocketsLike;
 }) =>
   Effect.gen(function* () {
+    const { kv, sockets } = options;
+    const reservations = new Map<string, typeof RefreshReservation.Type>();
+    const forgetReservation = (key: string) => {
+      reservations.delete(key);
+      kv.delete(key);
+    };
+    const pruneReservations = (now: number) => {
+      for (const [key, item] of reservations) {
+        if (item.until <= now) forgetReservation(key);
+      }
+    };
+    for (const [key, value] of kv.list({ prefix: WS_REFRESH_KEY_PREFIX })) {
+      const decoded = Schema.decodeUnknownOption(RefreshReservation)(value);
+      if (Option.isSome(decoded)) reservations.set(key, decoded.value);
+    }
+    pruneReservations(yield* Clock.currentTimeMillis);
+    const reserveConnection = (attachment: WsSessionAttachment, now: number) => {
+      pruneReservations(now);
+      const key = WS_REFRESH_KEY_PREFIX + attachment.sessionId;
+      const reservation = {
+        principal: attachment.principal,
+        ...(attachment.instanceId ? { instanceId: attachment.instanceId } : {}),
+        until: now + (options.config?.pickupTimeoutMs ?? PICKUP_TIMEOUT_MS),
+      };
+      reservations.set(key, reservation);
+      kv.put(key, reservation);
+    };
     const bridge = yield* makeBrowserBridge({
+      isAnotherBrowserRefreshing: (principal, instanceId, now) => {
+        pruneReservations(now);
+        for (const attachment of reservations.values()) {
+          if (
+            attachment.principal.userId === principal.userId &&
+            attachment.principal.organizationId === principal.organizationId &&
+            (!instanceId || attachment.instanceId !== instanceId)
+          )
+            return true;
+        }
+        return false;
+      },
       unauthorizedMessage: HOSTED_BROWSER_UNAUTHORIZED_MESSAGE,
       ...options.config,
       disconnectedStore: durableObjectDisconnectedStore(options.kv),
     });
-    const { kv, sockets } = options;
     const bound = new Map<
       string,
       {
@@ -308,10 +353,14 @@ export const makeBrowserChannelObject = (options: {
           const inflight =
             now < attachment.maxAgeAt + WS_REFRESH_DRAIN_MS &&
             (yield* bridge.hasInflight(attachment.sessionId, attachment.principal));
+          if (entry?.socketId === attachment.socketId) {
+            yield* bridge.beginPushRefresh(attachment.sessionId, attachment.principal);
+          }
           if (!inflight) {
             markClosed(attachment.socketId);
             closeQuietly(socket, WS_CLOSE_REFRESH_REQUIRED, "session_refresh_required");
             if (entry === undefined || entry.socketId === attachment.socketId) {
+              reserveConnection(attachment, now);
               yield* releaseSocket(attachment);
             }
             continue;
@@ -374,24 +423,6 @@ export const makeBrowserChannelObject = (options: {
         return false;
       }
     };
-
-    const drainExpiringSockets = (principal: BridgePrincipal) =>
-      Effect.gen(function* () {
-        const now = yield* Clock.currentTimeMillis;
-        for (const [sessionId, entry] of Array.from(bound.entries())) {
-          if (
-            entry.attachment.principal.userId !== principal.userId ||
-            entry.attachment.principal.organizationId !== principal.organizationId
-          ) {
-            continue;
-          }
-          if (now < entry.attachment.maxAgeAt - WS_REFRESH_DRAIN_MS) continue;
-          if (yield* bridge.hasInflight(sessionId, principal)) continue;
-          markClosed(entry.socketId);
-          closeQuietly(entry.socket, WS_CLOSE_REFRESH_REQUIRED, "session_refresh_required");
-          yield* releaseSocket(entry.attachment);
-        }
-      });
 
     const fitAttachment = (attachment: WsSessionAttachment): WsSessionAttachment => {
       const fits = (candidate: WsSessionAttachment) =>
@@ -490,6 +521,16 @@ export const makeBrowserChannelObject = (options: {
           closeQuietly(server, 1011, "bind_failed");
           return jsonResponse({ error: "could not attach browser websocket" }, 409);
         }
+        for (const [key, item] of reservations) {
+          if (
+            key === WS_REFRESH_KEY_PREFIX + sessionId ||
+            (attachment.instanceId &&
+              item.instanceId === attachment.instanceId &&
+              item.principal.userId === principal.userId &&
+              item.principal.organizationId === principal.organizationId)
+          )
+            forgetReservation(key);
+        }
         return sockets.upgradeResponse(client);
       });
 
@@ -524,9 +565,6 @@ export const makeBrowserChannelObject = (options: {
           request.headers[INTERNAL_WS_NONCE_HEADER],
           request.headers[INTERNAL_WS_CREDENTIAL_HEADER],
         );
-      }
-      if (request.method === "POST" && pathname === "/api/browser-bridge/mcp") {
-        yield* drainExpiringSockets(principal);
       }
       const incoming = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie);
       const cleanWeb = stripNativeInternalHeaders(incoming);
@@ -570,11 +608,24 @@ export const makeBrowserChannelObject = (options: {
         }
         if (frame === null || typeof frame !== "object" || Array.isArray(frame)) return;
         const record = frame as Record<string, unknown>;
-        if (record.type !== "capabilities" || record.capabilities === undefined) return;
         const attachment = decodeAttachment(socket);
         if (Option.isNone(attachment)) return;
         const entry = bound.get(attachment.value.sessionId);
         if (entry === undefined || entry.socketId !== attachment.value.socketId) return;
+        if (record.type === "drain") {
+          if (
+            yield* bridge.beginPushRefresh(attachment.value.sessionId, attachment.value.principal)
+          ) {
+            try {
+              reserveConnection(attachment.value, yield* Clock.currentTimeMillis);
+              socket.send(JSON.stringify({ type: "drained" }));
+            } catch {
+              closeQuietly(socket, WS_CLOSE_REFRESH_REQUIRED, "session_refresh_required");
+            }
+          }
+          return;
+        }
+        if (record.type !== "capabilities" || record.capabilities === undefined) return;
         const updated = yield* bridge.updateCapabilities(
           attachment.value.sessionId,
           attachment.value.principal,

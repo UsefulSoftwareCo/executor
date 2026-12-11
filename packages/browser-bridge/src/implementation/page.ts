@@ -8,17 +8,23 @@ function escapeHtml(value: string): string {
     .replaceAll('"', "&quot;");
 }
 
-function asAccess(capabilities: unknown): { cdpMode?: string; advanced?: boolean } | undefined {
+type BrowserAccess = { cdpMode?: string; advanced?: boolean; expiresAt?: number | null };
+
+function asAccess(capabilities: unknown): BrowserAccess | undefined {
   if (!capabilities || typeof capabilities !== "object") return undefined;
   const access = (capabilities as { access?: unknown }).access;
   if (!access || typeof access !== "object") return undefined;
-  return access as { cdpMode?: string; advanced?: boolean };
+  return access as BrowserAccess;
 }
 
-function cdpLabel(capabilities: unknown): string {
+function cdpLabel(capabilities: unknown, now: number): string {
   const access = asAccess(capabilities);
   if (access?.cdpMode === "always") return "CDP always on";
-  if (access?.cdpMode === "session") return access.advanced ? "CDP allowed" : "CDP for a while";
+  if (access?.cdpMode === "session") {
+    return access.advanced && (access.expiresAt == null || access.expiresAt > now)
+      ? "CDP allowed"
+      : "CDP off";
+  }
   if (access?.advanced) return "CDP on";
   return "CDP off";
 }
@@ -47,7 +53,7 @@ export function renderBrowsersPage(input: {
             return `<li class="${fresh ? "live" : "stale"}">
           <span class="lamp" aria-hidden="true"></span>
           <span class="name">${name}</span>
-          <span class="meta">${escapeHtml(cdpLabel(session.capabilities))} · ${escapeHtml(age(session.lastSeenAt, now))}</span>
+          <span class="meta">${escapeHtml(cdpLabel(session.capabilities, now))} · ${escapeHtml(age(session.lastSeenAt, now))}</span>
           <code>Connection ${escapeHtml(session.connection)}</code>
         </li>`;
           })

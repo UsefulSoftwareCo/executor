@@ -5,6 +5,7 @@ import {
   type PublicSession,
 } from "@executor-js/browser-bridge/contracts";
 import {
+  type BrowserCredentialState,
   HOSTED_BROWSER_UNAUTHORIZED_MESSAGE,
   authenticateBrowserBearer,
   authenticateBrowserPage,
@@ -162,7 +163,7 @@ export const cloudBrowserRoutes = <R = never, BgR = never>(
     readonly verifyCredentialActive?: (
       credentialRef: string,
       principal: BridgePrincipal,
-    ) => Effect.Effect<boolean>;
+    ) => Effect.Effect<BrowserCredentialState>;
   },
 ) => {
   // external: an MV3 service worker cannot set Authorization on a WebSocket upgrade.
@@ -202,7 +203,10 @@ export const cloudBrowserRoutes = <R = never, BgR = never>(
       };
       if (options.verifyCredentialActive !== undefined) {
         const ref = verified.value.credentialRef;
-        if (ref === undefined || !(yield* options.verifyCredentialActive(ref, principal))) {
+        const state =
+          ref === undefined ? "inactive" : yield* options.verifyCredentialActive(ref, principal);
+        if (state === "unavailable") return unavailableResponse();
+        if (state === "inactive") {
           return jsonResponse(
             { error: HOSTED_BROWSER_UNAUTHORIZED_MESSAGE, code: "unauthorized" },
             401,
@@ -267,6 +271,7 @@ export const cloudBrowserRoutes = <R = never, BgR = never>(
         wsPath: `/api/browser-bridge/session/${encodeURIComponent(sessionId)}/ws`,
         wsTicket,
         wsMaxAgeMs: BROWSER_WS_MAX_AGE_MS,
+        wsDrain: true,
       });
     });
 
@@ -306,14 +311,18 @@ export const cloudBrowserRoutes = <R = never, BgR = never>(
       channel.activeCredentials !== undefined &&
       channel.revokeSession !== undefined
     ) {
-      const active = yield* channel
-        .activeCredentials(principal)
-        .pipe(Effect.catch(() => Effect.succeed([] as readonly BrowserChannelCredentialRef[])));
-      for (const item of active) {
-        const stillValid =
-          item.credentialRef !== undefined &&
-          (yield* options.verifyCredentialActive(item.credentialRef, principal));
-        if (!stillValid) {
+      const active = yield* channel.activeCredentials(principal).pipe(Effect.option);
+      if (Option.isNone(active)) return bridgeUnavailableResponse();
+      const verifyCredentialActive = options.verifyCredentialActive;
+      const checked = yield* Effect.forEach(active.value, (item) =>
+        (item.credentialRef === undefined
+          ? Effect.succeed("inactive" as const)
+          : verifyCredentialActive(item.credentialRef, principal)
+        ).pipe(Effect.map((state) => ({ sessionId: item.sessionId, state }))),
+      );
+      if (checked.some((item) => item.state === "unavailable")) return unavailableResponse();
+      for (const item of checked) {
+        if (item.state === "inactive") {
           yield* channel.revokeSession(principal, item.sessionId).pipe(Effect.ignore);
         }
       }
@@ -497,7 +506,7 @@ export const cloudBrowserChannel = (options: {
   readonly verifyCredentialActive?: (
     credentialRef: string,
     principal: BridgePrincipal,
-  ) => Effect.Effect<boolean>;
+  ) => Effect.Effect<BrowserCredentialState>;
 }) =>
   Effect.gen(function* () {
     const channels = yield* BrowserChannel.from(BrowserBridge);

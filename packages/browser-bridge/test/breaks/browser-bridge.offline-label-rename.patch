@@ -1,10 +1,10 @@
 diff --git a/packages/browser-bridge/src/implementation/bridge.ts b/packages/browser-bridge/src/implementation/bridge.ts
 --- a/packages/browser-bridge/src/implementation/bridge.ts
 +++ b/packages/browser-bridge/src/implementation/bridge.ts
-@@ -754,15 +754,7 @@
-             if (!sameCredential(session, principal)) continue;
-             const same = instanceId ? session.instanceId === instanceId : !session.instanceId;
-             if (!same) continue;
+@@ -840,15 +840,7 @@
+               yield* touch(session);
+               return { ok: true as const, session };
+             }
 -            const upgradingDefault =
 -              requested !== undefined &&
 -              requested !== session.connectionName &&

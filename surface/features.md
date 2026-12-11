@@ -2687,12 +2687,12 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - reach `self-host-api` 1 http: `GET /browsers`
 - reach `self-host-api` 1 http: `GET /browsers/sessions`
 - behavior `connect` works: A browser that presents a valid API key or full-consent OAuth grant opens a session and is listed for that credential.
-- behavior `connect` proof: The session list and Browsers page name that browser and no other credential's browser.
+- behavior `connect` proof: The session list and Browsers page identify the connected browser. The dashboard links to extension installation and app account setup and shows when timed control expires.
 - behavior `drive` works: An agent calls a tool and the connected browser runs it.
-- behavior `drive` proof: The tool result is the browser's result, and a second connected browser is named by its connection.
+- behavior `drive` proof: Invalid arguments are rejected before dispatch. A call reaches the selected browser, and an ambiguous call asks for a connection. Cloud preserves queued calls during a negotiated WebSocket refresh.
 - behavior `drive` only on: `local-api`, `self-host-api`, `cloud-api`
 - behavior `refuse-limited-grant` refuses: A missing or rejected key, and a grant that is not full consent, cannot open a session or call a tool.
-- behavior `refuse-limited-grant` proof: Missing or invalid credentials answer 401, a limited grant answers 403, and a limited grant does not count as signed in on the status page.
+- behavior `refuse-limited-grant` proof: Missing or invalid credentials answer 401, a limited grant answers 403, and a limited grant does not count as signed in on the status page. Cloud returns 503 on a temporary credential lookup failure and keeps the session connected.
 - behavior `refuse-limited-grant` only on: `local-api`, `self-host-api`, `cloud-api`
 
 ## tools.execute

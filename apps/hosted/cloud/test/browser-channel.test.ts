@@ -10,7 +10,7 @@ import {
   OrganizationMemberId,
   organizationOwner,
 } from "@executor-js/hosted-server/organization";
-import { property, tests } from "@executor-js/lab";
+import { makeControlledClock, property, tests } from "@executor-js/lab";
 import { Clock, Effect, Fiber, Layer, Schema } from "effect";
 import { HttpRouter, HttpServer, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { expect } from "vitest";
@@ -156,6 +156,7 @@ const makeHarness = (options?: {
   const woken: string[] = [];
   const revokedCredentials = new Set<string>();
   let failKvPut = false;
+  let credentialLookupUnavailable = false;
 
   const getObject = (name: string) =>
     Effect.gen(function* () {
@@ -326,7 +327,13 @@ const makeHarness = (options?: {
     allowedOrigins: ["https://app.executor.sh"],
     wsKeys: wsKeysEffect,
     verifyCredentialActive: (credentialRef) =>
-      Effect.succeed(!revokedCredentials.has(credentialRef)),
+      Effect.succeed(
+        credentialLookupUnavailable
+          ? "unavailable"
+          : revokedCredentials.has(credentialRef)
+            ? "inactive"
+            : "active",
+      ),
     ...(options?.onSessionOpened !== undefined
       ? {
           onSessionOpened: (principal) =>
@@ -384,6 +391,9 @@ const makeHarness = (options?: {
     objects,
     kvs,
     revokedCredentials,
+    setCredentialLookupUnavailable: (value: boolean) => {
+      credentialLookupUnavailable = value;
+    },
     setFailKvPut: (value: boolean) => {
       failKvPut = value;
     },
@@ -402,13 +412,18 @@ type Harness = ReturnType<typeof makeHarness>;
 const bodyOf = <A>(response: HttpServerResponse.HttpServerResponse) =>
   Effect.promise(() => HttpServerResponse.toWeb(response).json() as Promise<A>);
 
-const openWsSession = (harness: Harness, instanceId: string) =>
+const openWsSession = (
+  harness: Harness,
+  instanceId: string,
+  reason: "auto" | "manual" = "manual",
+) =>
   Effect.gen(function* () {
     const response = yield* harness.gateway.api(
       new Request("https://api.executor.sh/api/browser-bridge/session", {
         method: "POST",
         headers: { authorization: "Bearer org1-full", "content-type": "application/json" },
         body: JSON.stringify({
+          reason,
           client: { browser: "chrome", instanceId },
           connection: { name: instanceId },
         }),
@@ -419,6 +434,7 @@ const openWsSession = (harness: Harness, instanceId: string) =>
       readonly wsPath?: string;
       readonly wsTicket?: string;
       readonly wsMaxAgeMs?: number;
+      readonly wsDrain?: boolean;
     }>(response);
     return { status: response.status, body };
   });
@@ -520,7 +536,13 @@ const listOrgOne = (harness: Harness) =>
     );
     expect(response.status).toBe(200);
     return yield* bodyOf<{
-      sessions: Array<{ sessionId: string; capabilities?: unknown; lastSeenAt?: number }>;
+      sessions: Array<{
+        sessionId: string;
+        capabilities?: unknown;
+        lastSeenAt?: number;
+        transport: string;
+        pending: number;
+      }>;
     }>(response);
   });
 
@@ -638,6 +660,7 @@ tests(declarations, {
             const afterHibernation = yield* listOrgOne(harness);
             expect(sessionIds(afterHibernation)).toEqual([sessionId]);
             expect(afterHibernation.sessions[0]?.capabilities).toEqual(capabilities);
+            expect(afterHibernation.sessions[0]?.transport).toBe("websocket");
 
             harness.objects.delete(doKey);
             yield* callAnsweredOverSocket(harness, sessionId, socket, 2);
@@ -711,6 +734,134 @@ tests(declarations, {
       ),
     { runs: 1 },
   ),
+  "ws-rotation": property(
+    {},
+    () =>
+      Effect.gen(function* () {
+        const controlled = yield* makeControlledClock(Date.UTC(2026, 0, 1));
+        yield* Effect.acquireUseRelease(
+          Effect.sync(() => makeHarness()),
+          (harness) =>
+            Effect.gen(function* () {
+              const doKey = browserChannelKey(orgOnePrincipal);
+              const rotating = yield* openSocket(harness, "work");
+              const other = yield* openSocket(harness, "home");
+              rotating.socket.attachment = {
+                ...(rotating.socket.attachment as Record<string, unknown>),
+                maxAgeAt: (yield* Clock.currentTimeMillis) + 120_000,
+              };
+              harness.objects.delete(doKey);
+              const ambiguous = yield* bodyOf<{ result: { content: Array<{ text: string }> } }>(
+                yield* callNavigate(harness, 20),
+              );
+              expect(ambiguous.result.content[0]?.text).toContain("Multiple browsers");
+              expect(other.socket.sent).toEqual([]);
+              expect(rotating.socket.closed).toBeUndefined();
+              other.socket.close(1000, "bye");
+              yield* harness.onObject(doKey, (object) => object.webSocketClose(other.socket));
+
+              const answer = (socket: MockSocket, id: number) =>
+                Effect.gen(function* () {
+                  const frame = JSON.parse(socket.sent[0] ?? "{}") as {
+                    job: { id: string; args: { url: string } };
+                  };
+                  expect(frame.job.args.url).toBe(`https://example.com/${id}`);
+                  const posted = yield* harness.gateway.api(
+                    new Request(
+                      `https://api.executor.sh/api/browser-bridge/session/${rotating.sessionId}/result`,
+                      {
+                        method: "POST",
+                        headers: {
+                          authorization: "Bearer org1-full",
+                          "content-type": "application/json",
+                        },
+                        body: JSON.stringify({
+                          jobId: frame.job.id,
+                          result: { landed: frame.job.args.url },
+                        }),
+                      },
+                    ),
+                  );
+                  expect(posted.status).toBe(200);
+                });
+              const [first, queued] = yield* Effect.all(
+                [
+                  callNavigate(harness, 21),
+                  Effect.gen(function* () {
+                    yield* waitForSent(rotating.socket, 1);
+                    yield* harness.onObject(doKey, (object) =>
+                      object.webSocketMessage(rotating.socket, JSON.stringify({ type: "drain" })),
+                    );
+                    expect(rotating.socket.sent[1]).toBe(JSON.stringify({ type: "drained" }));
+                    yield* answer(rotating.socket, 21);
+                    const [second] = yield* Effect.all(
+                      [
+                        callNavigate(harness, 22),
+                        Effect.gen(function* () {
+                          yield* controlled.sleeping("30 seconds");
+                          expect((yield* listOrgOne(harness)).sessions[0]?.pending).toBe(1);
+                          expect(rotating.socket.sent).toHaveLength(2);
+                          rotating.socket.close(1000, "refresh");
+                          yield* harness.onObject(doKey, (object) =>
+                            object.webSocketClose(rotating.socket),
+                          );
+                          expect(sessionIds(yield* listOrgOne(harness))).toEqual([
+                            rotating.sessionId,
+                          ]);
+                          const refreshed = yield* openWsSession(harness, "work", "auto");
+                          expect(refreshed.body.wsDrain).toBe(true);
+                          expect(refreshed.body.sessionId).toBe(rotating.sessionId);
+                          const upgraded = yield* harness.gateway.api(
+                            upgradeRequest(refreshed.body.wsPath ?? "", refreshed.body.wsTicket),
+                          );
+                          expect(upgraded.status).toBe(101);
+                          const replacement = rotating.store.accepted.at(-1);
+                          if (!replacement) throw new Error("expected replacement socket");
+                          expect(replacement.sent).toHaveLength(1);
+                          yield* answer(replacement, 22);
+                        }),
+                      ],
+                      { concurrency: "unbounded" },
+                    );
+                    return second;
+                  }),
+                ],
+                { concurrency: "unbounded" },
+              );
+              expect(first.status).toBe(200);
+              const result = yield* bodyOf<{ result: { structuredContent: { landed: string } } }>(
+                queued,
+              );
+              expect(result.result.structuredContent.landed).toBe("https://example.com/22");
+              expect((yield* listOrgOne(harness)).sessions[0]?.transport).toBe("websocket");
+
+              const expired = yield* openSocket(harness, "delayed");
+              expired.socket.attachment = {
+                ...(expired.socket.attachment as Record<string, unknown>),
+                maxAgeAt: yield* Clock.currentTimeMillis,
+              };
+              harness.objects.delete(doKey);
+              const duringExpiry = yield* bodyOf<{ result: { content: Array<{ text: string }> } }>(
+                yield* callNavigate(harness, 23),
+              );
+              expect(duringExpiry.result.content[0]?.text).toContain("Specify a connection");
+              expect(expired.socket.closed?.code).toBe(4001);
+              expect(sessionIds(yield* listOrgOne(harness))).toEqual([rotating.sessionId]);
+              harness.objects.delete(doKey);
+              const afterEviction = yield* bodyOf<{ result: { content: Array<{ text: string }> } }>(
+                yield* callNavigate(harness, 24),
+              );
+              expect(afterEviction.result.content[0]?.text).toContain("Specify a connection");
+              yield* controlled.advance("31 seconds");
+              const current = rotating.store.accepted.at(-2);
+              if (!current) throw new Error("expected live socket");
+              yield* callAnsweredOverSocket(harness, rotating.sessionId, current, 25);
+            }),
+          (harness) => Effect.promise(() => harness.dispose()),
+        ).pipe(Effect.provideService(Clock.Clock, controlled.clock));
+      }),
+    { runs: 1 },
+  ),
   "gateway-auth": property(
     {},
     () =>
@@ -776,6 +927,62 @@ tests(declarations, {
               Effect.scoped,
             );
             expect(directRes.status).toBe(403);
+          }),
+        (harness) => Effect.promise(() => harness.dispose()),
+      ),
+    { runs: 1 },
+  ),
+  "lookup-unavailable": property(
+    {},
+    () =>
+      Effect.acquireUseRelease(
+        Effect.sync(() => makeHarness()),
+        (harness) =>
+          Effect.gen(function* () {
+            const opened = yield* openWsSession(harness, "outage-recovery");
+            expect(opened.status).toBe(200);
+            const wsPath = opened.body.wsPath ?? "";
+            const wsTicket = opened.body.wsTicket ?? "";
+            expect(wsPath).not.toBe("");
+            expect(wsTicket).not.toBe("");
+            harness.setCredentialLookupUnavailable(true);
+            const unavailableUpgrade = yield* harness.gateway.api(upgradeRequest(wsPath, wsTicket));
+            expect(unavailableUpgrade.status).toBe(503);
+            const store = harness.socketsFor(browserChannelKey(orgOnePrincipal));
+            expect(store.accepted).toHaveLength(0);
+            harness.setCredentialLookupUnavailable(false);
+            const recoveredUpgrade = yield* harness.gateway.api(upgradeRequest(wsPath, wsTicket));
+            expect(recoveredUpgrade.status).toBe(101);
+            const socket = store.accepted[0];
+            expect(socket).toBeDefined();
+            if (socket === undefined) throw new Error("expected recovered WebSocket");
+
+            const listTools = () =>
+              harness.gateway.api(
+                new Request("https://api.executor.sh/api/browser-bridge/mcp", {
+                  method: "POST",
+                  headers: {
+                    authorization: "Bearer org1-browser-mcp",
+                    "content-type": "application/json",
+                  },
+                  body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/list" }),
+                }),
+              );
+            harness.setCredentialLookupUnavailable(true);
+            const unavailableCall = yield* listTools();
+            expect(unavailableCall.status).toBe(503);
+            expect(socket.closed).toBeUndefined();
+            harness.setCredentialLookupUnavailable(false);
+            const recoveredCall = yield* listTools();
+            expect(recoveredCall.status).toBe(200);
+            expect(socket.closed).toBeUndefined();
+            const preserved = yield* harness.onObject(
+              browserChannelKey(orgOnePrincipal),
+              (object) => object.listPublic(orgOnePrincipal),
+            );
+            expect(preserved.sessions.map((session) => session.sessionId)).toEqual([
+              opened.body.sessionId,
+            ]);
           }),
         (harness) => Effect.promise(() => harness.dispose()),
       ),

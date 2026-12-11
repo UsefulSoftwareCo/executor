@@ -1,7 +1,7 @@
 import type { Blocked } from "../contracts/journey.ts";
 
 const seam =
-  "needs a browser-extension stand-in in the journeys harness: the channel uses HTTP reverse long-poll and needs a stand-in client in journeys/src/drivers/; until then, the HTTP routes, Durable Object routing, timeouts, bounds, and auth rules are proven by the package and server invariant tests";
+  "The journeys harness needs an extension client in journeys/src/drivers/ that can poll over HTTP, rotate a Cloud WebSocket, and advertise timed access on a controlled clock. Package and server invariants exercise routing, rotation, credential availability, and argument validation.";
 
 const apiBehaviors = [
   "tools.browser/connect",

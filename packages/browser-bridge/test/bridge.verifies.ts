@@ -44,7 +44,8 @@ export default {
       invariant: "browser-timer-and-serial-settlement",
     },
     "mcp-protocol": {
-      title: "a notification is 202, a protocol ping is empty, and a dotted tool name is rejected",
+      title:
+        "a notification is 202, a protocol ping is empty, and dotted tool names, unknown arguments and invalid array entries are rejected",
       invariant: "browser-mcp-speaks-jsonrpc",
     },
     "session-bounds": {

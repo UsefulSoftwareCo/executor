@@ -54,12 +54,14 @@ export const browserChannelAuth = (value: {
   };
 };
 
-export const isBrowserCredentialActive = (
+export type BrowserCredentialState = "active" | "inactive" | "unavailable";
+
+export const browserCredentialState = (
   sql: SqlClient.SqlClient,
   credentialRef: string,
   userId: string,
   organizationId: string,
-): Effect.Effect<boolean> =>
+): Effect.Effect<BrowserCredentialState> =>
   Effect.gen(function* () {
     const memberRows = yield* sql`select 1
       from member m
@@ -69,10 +71,10 @@ export const isBrowserCredentialActive = (
           select 1 from hosted_organization_removal r where r.organization_id = m."organizationId"
         )
       limit 1`;
-    if (memberRows.length === 0) return false;
+    if (memberRows.length === 0) return "inactive";
     if (credentialRef.startsWith("key:")) {
       const keyId = credentialRef.slice("key:".length);
-      if (keyId.length === 0) return false;
+      if (keyId.length === 0) return "inactive";
       const keyRows = yield* sql`select 1
         from apikey k
         where k.id = ${keyId}
@@ -81,11 +83,11 @@ export const isBrowserCredentialActive = (
           and k.remaining is null
           and (k."expiresAt" is null or k."expiresAt" > now())
         limit 1`;
-      return keyRows.length > 0;
+      return keyRows.length > 0 ? "active" : "inactive";
     }
     if (credentialRef.startsWith("grant:")) {
       const grantId = credentialRef.slice("grant:".length);
-      if (grantId.length === 0) return false;
+      if (grantId.length === 0) return "inactive";
       const grantRows = yield* sql`select 1
         from "mcpGrant" g
         left join "oauthClient" c on c."clientId" = g."clientId"
@@ -97,10 +99,10 @@ export const isBrowserCredentialActive = (
           and c."clientDiscoveryId" is null
           and c.disabled is not true
         limit 1`;
-      return grantRows.length > 0;
+      return grantRows.length > 0 ? "active" : "inactive";
     }
-    return false;
-  }).pipe(Effect.catch(() => Effect.succeed(false)));
+    return "inactive";
+  }).pipe(Effect.catch(() => Effect.succeed("unavailable" as const)));
 
 export const presentedBearerSettlesThePage = (auth: {
   readonly limited: boolean;

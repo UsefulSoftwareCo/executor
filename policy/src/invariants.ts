@@ -2392,7 +2392,7 @@ export const invariants = {
   },
   "browser-mcp-speaks-jsonrpc": {
     file: "packages/browser-bridge/test/bridge.test.ts",
-    rule: "A message with no id is accepted with 202, a protocol ping returns an empty result, an unsupported protocol version is answered with the server version, and a dotted tool name is rejected and told to pass connection.",
+    rule: "A message with no id is accepted with 202, a protocol ping returns an empty result, an unsupported protocol version is answered with the server version, and a dotted tool name is rejected and told to pass connection. Unknown tool arguments and invalid array entries are rejected before dispatch.",
     whyNoSurface:
       "These answers belong to the browser MCP. The org MCP does not speak this tool list or this notification path.",
     imports: ["../src/index.ts"],
@@ -2465,6 +2465,23 @@ export const invariants = {
     rule: "Cloud's API role host serves /api/browser-bridge/* directly and redirects GET /browsers with 307 to the dashboard origin.",
     whyNoSurface:
       "Role-host routing is mounted on the apiHost router inside the Cloud Worker and exercised directly against apiHostRoutes.",
+    imports: ["../src/infrastructure/browser-channel.ts"],
+  },
+  "cloud-browser-ws-rotation": {
+    file: "apps/hosted/cloud/test/browser-channel.test.ts",
+    rule: "A near-expiry browser still counts when an unqualified call must choose between browsers. A drain acknowledgement stops new dispatch to the retiring socket, allows its already delivered action to finish, and preserves the logical session and queued work when the same browser reconnects automatically.",
+    whyNoSurface:
+      "The interleaving of an in-flight browser action, a drain frame, and a queued call across socket replacement needs control over Durable Object socket attachments and delivered frames, which the journeys driver does not expose.",
+    imports: [
+      "../src/infrastructure/browser-channel.ts",
+      "../src/infrastructure/browser-channel-object.ts",
+    ],
+  },
+  "cloud-browser-lookup-unavailable": {
+    file: "apps/hosted/cloud/test/browser-channel.test.ts",
+    rule: "When credential lookup is unavailable, Cloud returns 503 for WebSocket upgrades and browser MCP calls without revoking the existing browser session or consuming an upgrade ticket. The same ticket and session work after lookup recovers.",
+    whyNoSurface:
+      "A temporary credential lookup failure must be injected independently of successful caller authentication and Durable Object availability; the in-memory gateway harness controls that seam without changing credentials.",
     imports: ["../src/infrastructure/browser-channel.ts"],
   },
 } as const satisfies Readonly<Record<string, Invariant>>;

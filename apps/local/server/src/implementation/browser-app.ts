@@ -91,33 +91,27 @@ export const localBrowserCopyOrigin = (origin: string): AppCopyOrigin => ({
 const LOCAL_BROWSER_MCP_TIMEOUT_MS = 180_000;
 
 export const localBrowserAppSource = (origin: string) =>
-  generateMcpSource("Executor Browser", `${origin}/api/browser-bridge/mcp`, {
-    kind: "methods",
-    methods: {
-      apiKey: {
-        kind: "secrets",
-        label: "Local Executor API key",
-        fields: ["token"],
-        placements: [
-          { carrier: "header", name: "Authorization", field: "token", prefix: "Bearer " },
-        ],
+  generateMcpSource(
+    "Executor Browser",
+    `${origin}/api/browser-bridge/mcp`,
+    {
+      kind: "methods",
+      methods: {
+        apiKey: {
+          kind: "secrets",
+          label: "Local Executor API key",
+          fields: ["token"],
+          placements: [
+            { carrier: "header", name: "Authorization", field: "token", prefix: "Bearer " },
+          ],
+        },
       },
     },
-  }).pipe(
+    { timeoutMs: LOCAL_BROWSER_MCP_TIMEOUT_MS },
+  ).pipe(
     Effect.map(({ files }) => {
-      const [first, ...rest] = files;
-      const patch = (file: (typeof files)[number]): (typeof files)[number] =>
-        file.path === "index.ts" && "content" in file && !("encoding" in file)
-          ? {
-              ...file,
-              content: file.content.replace(
-                "mcpRouter({ url: request.url, account, cache, headers: request.headers, signal })",
-                `mcpRouter({ url: request.url, account, cache, headers: request.headers, signal, timeoutMs: ${LOCAL_BROWSER_MCP_TIMEOUT_MS} })`,
-              ),
-            }
-          : file;
       return {
-        files: [patch(first), ...rest.map(patch), BROWSER_SKILL_FILE] as const,
+        files: [...files, BROWSER_SKILL_FILE] as const,
         origin: localBrowserCopyOrigin(origin),
       };
     }),

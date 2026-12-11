@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an automatic reconnect replaces a drained logical session instead of reusing it, the browser gets a different session id and its queued call is lost."
+}

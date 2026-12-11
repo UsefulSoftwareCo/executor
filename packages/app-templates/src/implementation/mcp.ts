@@ -8,7 +8,7 @@ import {
   type GeneratedToolRules,
 } from "../contracts/templates.ts";
 import { appsPeerVersion, packageFile, sourceFiles } from "./files.ts";
-import { mcpAppSource } from "./protocol-apps.ts";
+import { mcpAppSource, mcpTimeoutOption } from "./protocol-apps.ts";
 
 const credentialHost = (url: string) =>
   Effect.try(() => new URL(url).host).pipe(
@@ -32,6 +32,7 @@ export type McpSourceAccess =
   | { readonly kind: "methods"; readonly methods: Readonly<Record<string, GeneratedAuthMethod>> };
 
 export interface McpSourceOptions {
+  readonly timeoutMs?: number | undefined;
   readonly headers?: Readonly<Record<string, string>> | undefined;
   readonly queryParams?: Readonly<Record<string, string>> | undefined;
   readonly tools?: GeneratedToolRules | undefined;
@@ -54,6 +55,7 @@ export const generateMcpSource = (
       options.tools !== undefined
     )
       return yield* mcpAppSource({ name, url, methods: {}, ...options });
+    const timeout = yield* mcpTimeoutOption(options.timeoutMs);
     const oauth = access.kind === "oauth" ? { discover: access.discover } : access.offersOAuth;
     const serialize = (value: unknown) => JSON.stringify(value, null, 2);
     const approvalRule = `
@@ -77,7 +79,7 @@ export default defineApp({}, async ({ signal, cache }) => ({
   tools: withApprovals(await mcpRouter({
     url: ${serialize(url)},
     cache,
-    signal,
+    signal${timeout},
   }),${approvalRule}),
 }))
 `
@@ -94,7 +96,7 @@ export default defineApp({ app: { accounts: { service: provider } } }, async ({ 
     account: app.accounts.service,
     cache,
     headers: headers(app.accounts.service),
-    signal,
+    signal${timeout},
   }),${approvalRule}),
 }))
 `
@@ -110,7 +112,7 @@ export default defineApp({ user: { accounts: { service: provider.many() } } }, a
     account,
     cache,
     headers: headers(account),
-    signal,
+    signal${timeout},
   }),${approvalRule}), { signal }),
 }))
 `;

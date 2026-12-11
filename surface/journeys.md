@@ -377,7 +377,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.browse-tools/list-tools` (works): journey `hosted-tools.list-cloud`
 - `tools.browse-tools/no-tools` (works): journey `hosted-tools.none-cloud`
 - `tools.browse-tools/tools-per-account` (works): journey `hosted-tools.per-account-cloud`
-- `tools.browser/connect` (works): blocked: needs a browser-extension stand-in in the journeys harness: the channel uses HTTP reverse long-poll and needs a stand-in client in journeys/src/drivers/; until then, the HTTP routes, Durable Object routing, timeouts, bounds, and auth rules are proven by the package and server invariant tests
+- `tools.browser/connect` (works): blocked: The journeys harness needs an extension client in journeys/src/drivers/ that can poll over HTTP, rotate a Cloud WebSocket, and advertise timed access on a controlled clock. Package and server invariants exercise routing, rotation, credential availability, and argument validation.
 - `tools.run-tool/approval-in-dashboard` (works): journey `hosted-tools.approval-cloud`
 - `tools.run-tool/invalid-json-refused` (refuses): journey `hosted-tools.bad-json-cloud`
 - `tools.run-tool/json-input` (works): journey `hosted-tools.form-cloud`
@@ -577,7 +577,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `tools.browse-tools/list-tools` (works): journey `hosted-tools.list-self-host`
 - `tools.browse-tools/no-tools` (works): journey `hosted-tools.none-self-host`
 - `tools.browse-tools/tools-per-account` (works): journey `hosted-tools.per-account-self-host`
-- `tools.browser/connect` (works): blocked: needs a browser-extension stand-in in the journeys harness: the channel uses HTTP reverse long-poll and needs a stand-in client in journeys/src/drivers/; until then, the HTTP routes, Durable Object routing, timeouts, bounds, and auth rules are proven by the package and server invariant tests
+- `tools.browser/connect` (works): blocked: The journeys harness needs an extension client in journeys/src/drivers/ that can poll over HTTP, rotate a Cloud WebSocket, and advertise timed access on a controlled clock. Package and server invariants exercise routing, rotation, credential availability, and argument validation.
 - `tools.run-tool/approval-in-dashboard` (works): journey `hosted-tools.approval-self-host`
 - `tools.run-tool/invalid-json-refused` (refuses): journey `hosted-tools.bad-json-self-host`
 - `tools.run-tool/json-input` (works): journey `hosted-tools.form-self-host`
@@ -612,9 +612,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `publishing.signed-packages/no-package-registry` (refuses): none
 - `skills.read-skills/api-read` (works): journey `api-runtime.skills-local`
 - `tools.browse-tools/api-list` (works): journey `api-runtime.tools-local`
-- `tools.browser/connect` (works): blocked: needs a browser-extension stand-in in the journeys harness: the channel uses HTTP reverse long-poll and needs a stand-in client in journeys/src/drivers/; until then, the HTTP routes, Durable Object routing, timeouts, bounds, and auth rules are proven by the package and server invariant tests
-- `tools.browser/drive` (works): blocked: needs a browser-extension stand-in in the journeys harness: the channel uses HTTP reverse long-poll and needs a stand-in client in journeys/src/drivers/; until then, the HTTP routes, Durable Object routing, timeouts, bounds, and auth rules are proven by the package and server invariant tests
-- `tools.browser/refuse-limited-grant` (refuses): blocked: needs a browser-extension stand-in in the journeys harness: the channel uses HTTP reverse long-poll and needs a stand-in client in journeys/src/drivers/; until then, the HTTP routes, Durable Object routing, timeouts, bounds, and auth rules are proven by the package and server invariant tests
+- `tools.browser/connect` (works): blocked: The journeys harness needs an extension client in journeys/src/drivers/ that can poll over HTTP, rotate a Cloud WebSocket, and advertise timed access on a controlled clock. Package and server invariants exercise routing, rotation, credential availability, and argument validation.
+- `tools.browser/drive` (works): blocked: The journeys harness needs an extension client in journeys/src/drivers/ that can poll over HTTP, rotate a Cloud WebSocket, and advertise timed access on a controlled clock. Package and server invariants exercise routing, rotation, credential availability, and argument validation.
+- `tools.browser/refuse-limited-grant` (refuses): blocked: The journeys harness needs an extension client in journeys/src/drivers/ that can poll over HTTP, rotate a Cloud WebSocket, and advertise timed access on a controlled clock. Package and server invariants exercise routing, rotation, credential availability, and argument validation.
 - `tools.find-and-call/api-call` (works): blocked: map and product disagree: the proof says the call is recorded like a call made over MCP, but Local keeps no record of tool calls a client can read (tool-call activity exists on Cloud and self-host only, and Local's dashboard has no activity page), so the API call's result can be shown but not the record the map names
 
 ## `cloud-api`: Executor Cloud HTTP API, called with a token
@@ -658,9 +658,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `sign-in.cli-sign-in/api-context` (works): journey `api-runtime.context-cloud`
 - `skills.read-skills/api-read` (works): journey `api-runtime.skills-cloud`
 - `tools.browse-tools/api-list` (works): journey `api-runtime.tools-cloud`
-- `tools.browser/connect` (works): blocked: needs a browser-extension stand-in in the journeys harness: the channel uses HTTP reverse long-poll and needs a stand-in client in journeys/src/drivers/; until then, the HTTP routes, Durable Object routing, timeouts, bounds, and auth rules are proven by the package and server invariant tests
-- `tools.browser/drive` (works): blocked: needs a browser-extension stand-in in the journeys harness: the channel uses HTTP reverse long-poll and needs a stand-in client in journeys/src/drivers/; until then, the HTTP routes, Durable Object routing, timeouts, bounds, and auth rules are proven by the package and server invariant tests
-- `tools.browser/refuse-limited-grant` (refuses): blocked: needs a browser-extension stand-in in the journeys harness: the channel uses HTTP reverse long-poll and needs a stand-in client in journeys/src/drivers/; until then, the HTTP routes, Durable Object routing, timeouts, bounds, and auth rules are proven by the package and server invariant tests
+- `tools.browser/connect` (works): blocked: The journeys harness needs an extension client in journeys/src/drivers/ that can poll over HTTP, rotate a Cloud WebSocket, and advertise timed access on a controlled clock. Package and server invariants exercise routing, rotation, credential availability, and argument validation.
+- `tools.browser/drive` (works): blocked: The journeys harness needs an extension client in journeys/src/drivers/ that can poll over HTTP, rotate a Cloud WebSocket, and advertise timed access on a controlled clock. Package and server invariants exercise routing, rotation, credential availability, and argument validation.
+- `tools.browser/refuse-limited-grant` (refuses): blocked: The journeys harness needs an extension client in journeys/src/drivers/ that can poll over HTTP, rotate a Cloud WebSocket, and advertise timed access on a controlled clock. Package and server invariants exercise routing, rotation, credential availability, and argument validation.
 - `tools.find-and-call/api-call` (works): journey `api-runtime.call-cloud`
 
 ## `self-host-api`: Self-hosted HTTP API, called with a token
@@ -689,9 +689,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `sign-in.cli-sign-in/api-context` (works): journey `api-runtime.context-self-host`
 - `skills.read-skills/api-read` (works): journey `api-runtime.skills-self-host`
 - `tools.browse-tools/api-list` (works): journey `api-runtime.tools-self-host`
-- `tools.browser/connect` (works): blocked: needs a browser-extension stand-in in the journeys harness: the channel uses HTTP reverse long-poll and needs a stand-in client in journeys/src/drivers/; until then, the HTTP routes, Durable Object routing, timeouts, bounds, and auth rules are proven by the package and server invariant tests
-- `tools.browser/drive` (works): blocked: needs a browser-extension stand-in in the journeys harness: the channel uses HTTP reverse long-poll and needs a stand-in client in journeys/src/drivers/; until then, the HTTP routes, Durable Object routing, timeouts, bounds, and auth rules are proven by the package and server invariant tests
-- `tools.browser/refuse-limited-grant` (refuses): blocked: needs a browser-extension stand-in in the journeys harness: the channel uses HTTP reverse long-poll and needs a stand-in client in journeys/src/drivers/; until then, the HTTP routes, Durable Object routing, timeouts, bounds, and auth rules are proven by the package and server invariant tests
+- `tools.browser/connect` (works): blocked: The journeys harness needs an extension client in journeys/src/drivers/ that can poll over HTTP, rotate a Cloud WebSocket, and advertise timed access on a controlled clock. Package and server invariants exercise routing, rotation, credential availability, and argument validation.
+- `tools.browser/drive` (works): blocked: The journeys harness needs an extension client in journeys/src/drivers/ that can poll over HTTP, rotate a Cloud WebSocket, and advertise timed access on a controlled clock. Package and server invariants exercise routing, rotation, credential availability, and argument validation.
+- `tools.browser/refuse-limited-grant` (refuses): blocked: The journeys harness needs an extension client in journeys/src/drivers/ that can poll over HTTP, rotate a Cloud WebSocket, and advertise timed access on a controlled clock. Package and server invariants exercise routing, rotation, credential availability, and argument validation.
 - `tools.find-and-call/api-call` (works): journey `api-runtime.call-self-host`
 
 ## `desktop`: Desktop app

@@ -31,40 +31,34 @@ export const browserCopyOrigin = (mcpOrigin: string): AppCopyOrigin => ({
 const BROWSER_MCP_TIMEOUT_MS = 180_000;
 
 export const browserAppSource = (mcpOrigin: string, apiOrigin: string = mcpOrigin) =>
-  generateMcpSource("Executor Browser", `${mcpOrigin}/api/browser-bridge/mcp`, {
-    kind: "methods",
-    methods: {
-      oauth: {
-        kind: "oauth",
-        oauth: { discover: `${apiOrigin}/api` },
-        header: "Authorization",
-        prefix: "Bearer ",
-      },
-      apiKey: {
-        kind: "secrets",
-        label: "Executor API key",
-        fields: ["token", "organization"],
-        placements: [
-          { carrier: "header", name: "Authorization", field: "token", prefix: "Bearer " },
-          { carrier: "header", name: "X-Executor-Organization", field: "organization" },
-        ],
+  generateMcpSource(
+    "Executor Browser",
+    `${mcpOrigin}/api/browser-bridge/mcp`,
+    {
+      kind: "methods",
+      methods: {
+        oauth: {
+          kind: "oauth",
+          oauth: { discover: `${apiOrigin}/api` },
+          header: "Authorization",
+          prefix: "Bearer ",
+        },
+        apiKey: {
+          kind: "secrets",
+          label: "Executor API key",
+          fields: ["token", "organization"],
+          placements: [
+            { carrier: "header", name: "Authorization", field: "token", prefix: "Bearer " },
+            { carrier: "header", name: "X-Executor-Organization", field: "organization" },
+          ],
+        },
       },
     },
-  }).pipe(
+    { timeoutMs: BROWSER_MCP_TIMEOUT_MS },
+  ).pipe(
     Effect.map(({ files }) => {
-      const [first, ...rest] = files;
-      const patch = (file: (typeof files)[number]): (typeof files)[number] =>
-        file.path === "index.ts" && "content" in file && !("encoding" in file)
-          ? {
-              ...file,
-              content: file.content.replace(
-                "mcpRouter({ url: request.url, account, cache, headers: request.headers, signal })",
-                `mcpRouter({ url: request.url, account, cache, headers: request.headers, signal, timeoutMs: ${BROWSER_MCP_TIMEOUT_MS} })`,
-              ),
-            }
-          : file;
       return {
-        files: [patch(first), ...rest.map(patch), BROWSER_SKILL_FILE] as const,
+        files: [...files, BROWSER_SKILL_FILE] as const,
         origin: browserCopyOrigin(mcpOrigin),
       };
     }),

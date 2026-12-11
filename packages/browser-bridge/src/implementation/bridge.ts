@@ -87,6 +87,7 @@ interface BridgeSession {
   waiters: SessionWaiter[];
   push?: BridgePushHandlers | undefined;
   pushBacked?: boolean;
+  refreshing?: boolean;
 }
 
 type ReadBoundedJsonResult =
@@ -255,7 +256,7 @@ function publicView(session: BridgeSession): PublicSession {
   return {
     sessionId: session.id,
     kind: session.kind,
-    transport: session.transport,
+    transport: session.push ? "websocket" : session.transport,
     createdAt: session.createdAt,
     lastSeenAt: session.lastSeenAt,
     pending: session.pending.length,
@@ -358,7 +359,8 @@ const validateMcpToolArgs = (tool: ToolSchemaDef, args: Record<string, unknown>)
   for (const [key, value] of Object.entries(args)) {
     if (value === undefined) continue;
     const prop = allowedProps[key];
-    if (!prop) continue;
+    if (!Object.hasOwn(allowedProps, key) || !prop)
+      return `Unknown argument "${key}" for tool "${tool.name}"`;
     if (prop.type === "string") {
       if (typeof value !== "string") return `Argument "${key}" must be a string`;
       if (prop.enum && !prop.enum.includes(value)) {
@@ -372,11 +374,23 @@ const validateMcpToolArgs = (tool: ToolSchemaDef, args: Record<string, unknown>)
       if (typeof value !== "boolean") return `Argument "${key}" must be a boolean`;
     } else if (prop.type === "array") {
       if (!Array.isArray(value)) return `Argument "${key}" must be an array`;
+      if (key === "values" && value.some((entry) => typeof entry !== "string")) {
+        return 'Each entry in "values" must be a string';
+      }
+      if (
+        key === "modifiers" &&
+        value.some((entry) => !["Alt", "Control", "Meta", "Shift"].includes(entry))
+      ) {
+        return "Each modifier must be Alt, Control, Meta, or Shift";
+      }
       if (key === "files") {
         for (const item of value) {
           const rec = asRecord(item);
           if (!rec || typeof rec.name !== "string" || typeof rec.dataBase64 !== "string") {
             return `Each entry in "files" must include string "name" and "dataBase64"`;
+          }
+          if (rec.mimeType !== undefined && typeof rec.mimeType !== "string") {
+            return 'File "mimeType" must be a string';
           }
         }
       }
@@ -548,7 +562,8 @@ export const makeBrowserBridge = (
       const expired: string[] = [];
       for (const [id, session] of sessions) {
         if (session.push !== undefined) continue;
-        if (now - session.lastSeenAt > sessionTtlMs) expired.push(id);
+        const ttl = session.refreshing ? Math.min(sessionTtlMs, pickupTimeoutMs) : sessionTtlMs;
+        if (now - session.lastSeenAt > ttl) expired.push(id);
       }
       for (const id of expired) {
         yield* drop(id, "session expired");
@@ -663,13 +678,13 @@ export const makeBrowserBridge = (
     const pushNext = (session: BridgeSession): Effect.Effect<void> =>
       Effect.gen(function* () {
         const push = session.push;
-        if (push === undefined || session.inflight.size > 0) return;
+        if (push === undefined || session.refreshing || session.inflight.size > 0) return;
         const next = session.pending.shift();
         if (!next) return;
         yield* deliver(session, next);
         let sent = false;
         try {
-          sent = push.sendJob(wireJob(next));
+          sent = !session.refreshing && session.push === push && push.sendJob(wireJob(next));
         } catch {
           sent = false;
         }
@@ -678,7 +693,12 @@ export const makeBrowserBridge = (
         session.inflight.delete(next.id);
         next.delivered = false;
         session.pending.unshift(next);
-        if (session.push === push) session.push = undefined;
+        if (session.refreshing || session.push !== push) {
+          yield* notify(session);
+          yield* armPending(session);
+          return;
+        }
+        session.push = undefined;
         if (session.pushBacked === true && session.waiters.length === 0) {
           yield* drop(session.id, "browser websocket send failed");
           return;
@@ -808,6 +828,19 @@ export const makeBrowserBridge = (
             if (!sameCredential(session, principal)) continue;
             const same = instanceId ? session.instanceId === instanceId : !session.instanceId;
             if (!same) continue;
+            if (
+              instanceId &&
+              reason === "auto" &&
+              session.refreshing &&
+              session.inflight.size === 0
+            ) {
+              session.push?.onClose?.(PUSH_CLOSE_NORMAL, "session refreshed");
+              session.push = undefined;
+              session.pushBacked = false;
+              session.capabilities = body?.capabilities ?? session.capabilities;
+              yield* touch(session);
+              return { ok: true as const, session };
+            }
             const upgradingDefault =
               requested !== undefined &&
               requested !== session.connectionName &&
@@ -915,6 +948,7 @@ export const makeBrowserBridge = (
           return { ok: false as const, status: 404 as const, error: "session not found" };
         }
         yield* touch(session);
+        if (session.refreshing && !session.push) session.refreshing = false;
         if (session.waiters.length > 0) {
           const staleWaiters = session.waiters.splice(0, session.waiters.length);
           for (const stale of staleWaiters) {
@@ -1066,6 +1100,21 @@ export const makeBrowserBridge = (
                 ? `Multiple browsers are connected (${live.map((item) => item.connectionName).join(", ")}). Name which one.`
                 : "No browser is connected. Open Executor Browser and connect.";
           return { ok: false as const, error };
+        }
+        if (
+          !input.sessionId &&
+          !input.connection &&
+          config.isAnotherBrowserRefreshing?.(
+            input.principal,
+            session.instanceId,
+            yield* Clock.currentTimeMillis,
+          )
+        ) {
+          return {
+            ok: false as const,
+            error:
+              "Another browser is reconnecting. Specify a connection or wait for it to reconnect.",
+          };
         }
         if (session.pending.length >= maxPendingPerSession) {
           return {
@@ -1222,6 +1271,7 @@ export const makeBrowserBridge = (
                 annotations: tool.annotations,
                 inputSchema: {
                   type: "object",
+                  additionalProperties: false,
                   properties: {
                     ...("input" in tool ? tool.input : {}),
                     tabId: { type: "number" },
@@ -1378,6 +1428,7 @@ export const makeBrowserBridge = (
       Effect.gen(function* () {
         const session = yield* ownedSession(sessionId, principal);
         if (!session) return false;
+        session.refreshing = false;
         session.push = handlers;
         session.pushBacked = true;
         yield* touch(session);
@@ -1385,11 +1436,25 @@ export const makeBrowserBridge = (
         return session.push === handlers;
       });
 
+    const beginPushRefresh = (sessionId: string, principal: BridgePrincipal) =>
+      Effect.gen(function* () {
+        const session = yield* ownedSession(sessionId, principal);
+        if (!session?.push || !session.instanceId) return false;
+        session.refreshing = true;
+        yield* touch(session);
+        return true;
+      });
+
     const unbindPush = (sessionId: string, principal: BridgePrincipal): Effect.Effect<void> =>
       Effect.gen(function* () {
         const session = yield* ownedSession(sessionId, principal);
         if (!session) return;
         session.push = undefined;
+        if (session.refreshing) {
+          yield* touch(session);
+          yield* armPending(session);
+          return;
+        }
         if (session.pushBacked === true && session.waiters.length === 0) {
           yield* drop(sessionId, "browser disconnected");
           return;
@@ -1413,7 +1478,7 @@ export const makeBrowserBridge = (
             userId: principal.userId,
             ...(principal.organizationId ? { organizationId: principal.organizationId } : {}),
             kind: "chrome-extension",
-            transport: "websocket",
+            transport: "reverse-longpoll",
             ...(snapshot.capabilities !== undefined ? { capabilities: snapshot.capabilities } : {}),
             ...(snapshot.instanceId ? { instanceId: snapshot.instanceId } : {}),
             ...(snapshot.browser ? { browser: snapshot.browser } : {}),
@@ -1759,6 +1824,7 @@ export const makeBrowserBridge = (
       closeSession,
       closeAll,
       bindPush,
+      beginPushRefresh,
       unbindPush,
       restoreSession,
       snapshotSession,

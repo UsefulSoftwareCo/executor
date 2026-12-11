@@ -75,6 +75,11 @@ export interface BrowserBridgeConfig {
   readonly publicOrigin?: string;
   readonly blockedOrigins?: ReadonlyArray<string>;
   readonly disconnectedStore?: DisconnectedInstanceStore;
+  readonly isAnotherBrowserRefreshing?: (
+    principal: BridgePrincipal,
+    instanceId: string | undefined,
+    now: number,
+  ) => boolean;
   readonly onSessionOpened?: (principal: BridgePrincipal) => Effect.Effect<void>;
 }
 
@@ -220,7 +225,8 @@ export const AGENT_TOOLS = [
   },
   {
     name: "wait",
-    description: "Wait until a tab, URL, or element matches. timeoutMs is at most 120000.",
+    description:
+      "Wait for a URL substring or element. With only a URL, hidden or gone waits until it stops matching. With both conditions, the URL must match. timeoutMs is at most 120000.",
     input: {
       timeoutMs: num,
       url: str,
@@ -233,7 +239,8 @@ export const AGENT_TOOLS = [
   },
   {
     name: "click",
-    description: "Click an element from the latest snapshot.",
+    description:
+      "Click by selector, current snapshot nodeIndex, or a pair of viewport coordinates.",
     input: { selector: str, x: num, y: num, nodeIndex: num, frameId: num },
     annotations: MUTATING_HINT,
   },
@@ -258,14 +265,15 @@ export const AGENT_TOOLS = [
   {
     name: "type",
     description:
-      "Type into an element from the latest snapshot. Replaces existing text unless append: true is passed.",
+      "Type into a selector, a current snapshot node, or the focused editable field. Replaces existing text unless append is true.",
     input: { selector: str, text: str, submit: bool, append: bool, nodeIndex: num, frameId: num },
     required: ["text"],
     annotations: MUTATING_HINT,
   },
   {
     name: "press",
-    description: "Press a key (uses native CDP input when Developer tools are on).",
+    description:
+      "Press a key at the current focus or focus the specified target first. Native CDP input requires an active tab.",
     input: {
       key: str,
       selector: str,
@@ -293,7 +301,8 @@ export const AGENT_TOOLS = [
   },
   {
     name: "check",
-    description: "Set a checkbox or radio button. checked defaults to true.",
+    description:
+      "Set a checkbox or radio button. checked defaults to true. Fails if the requested state is not reached.",
     input: { selector: str, checked: bool, nodeIndex: num, frameId: num },
     annotations: MUTATING_HINT,
   },
