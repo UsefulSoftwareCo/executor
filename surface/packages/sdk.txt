@@ -4255,11 +4255,26 @@
 @executor-js/sdk  FormElicitation  value{1}._meta: optional<$Record<String, Codec<Json, Json, never, never>>>
 @executor-js/sdk  FormElicitation  value{1}.message: String
 @executor-js/sdk  FormElicitation  value{1}.mode: Literal<"form">
-@executor-js/sdk  FormElicitation  value{1}.requestedSchema: toEncoded<Struct<{1}>>
-@executor-js/sdk  FormElicitation  value{1}.requestedSchema{1}.$schema: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
-@executor-js/sdk  FormElicitation  value{1}.requestedSchema{1}.properties: $Record<String, Union<readonly [Union<readonly [typeof LegacyTitledEnum, Union<readonly [typeof UntitledSingleSelectEnum, typeof TitledSingleSelectEnum]>, Union<readonly [typeof UntitledMultiSelectEnum, typeof TitledMultiSelectEnum]>]>, typeof ElicitationString, typeof ElicitationNumber, typeof ElicitationBoolean]>>
-@executor-js/sdk  FormElicitation  value{1}.requestedSchema{1}.required: decodeTo<toType<optional<$Array<String>>>, optionalKey<$Array<String>>, never, never>
-@executor-js/sdk  FormElicitation  value{1}.requestedSchema{1}.type: tag<"object">
+@executor-js/sdk  FormElicitation  value{1}.requestedSchema: toEncoded<typeof RequestedSchema>
+@executor-js/sdk  FormEnumOption  declared in packages/apps/src/contracts/elicitation.ts, not exported
+@executor-js/sdk  FormEnumOption  value: Struct<{1}>
+@executor-js/sdk  FormEnumOption  value{1}.const: String
+@executor-js/sdk  FormEnumOption  value{1}.title: String
+@executor-js/sdk  FormField  declared in packages/apps/src/contracts/elicitation.ts, not exported
+@executor-js/sdk  FormField  value: Union<readonly [Union<readonly [typeof LegacyTitledEnum, Union<readonly [typeof UntitledSingleSelectEnum, Struct<{1}>]>, Union<readonly [typeof UntitledMultiSelectEnum, Struct<{2}>]>]>, typeof ElicitationString, typeof ElicitationNumber, typeof ElicitationBoolean]>
+@executor-js/sdk  FormField  value{1}.default: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+@executor-js/sdk  FormField  value{1}.description: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+@executor-js/sdk  FormField  value{1}.oneOf: $Array<typeof FormEnumOption>
+@executor-js/sdk  FormField  value{1}.title: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+@executor-js/sdk  FormField  value{1}.type: Literal<"string">
+@executor-js/sdk  FormField  value{2}.default: decodeTo<toType<optional<$Array<String>>>, optionalKey<$Array<String>>, never, never>
+@executor-js/sdk  FormField  value{2}.description: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+@executor-js/sdk  FormField  value{2}.items: Struct<{1}>
+@executor-js/sdk  FormField  value{2}.items{1}.anyOf: $Array<typeof FormEnumOption>
+@executor-js/sdk  FormField  value{2}.maxItems: decodeTo<toType<optional<Int>>, optionalKey<Int>, never, never>
+@executor-js/sdk  FormField  value{2}.minItems: decodeTo<toType<optional<Int>>, optionalKey<Int>, never, never>
+@executor-js/sdk  FormField  value{2}.title: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+@executor-js/sdk  FormField  value{2}.type: Literal<"array">
 @executor-js/sdk  FoundConnectionOAuth  const, type
 @executor-js/sdk  FoundConnectionOAuth  type: (typeof FoundConnectionOAuth)["Type"]
 @executor-js/sdk  FoundConnectionOAuth  value: Struct<{1}>
@@ -6022,6 +6037,12 @@
 @executor-js/sdk  RequestRejection  extends{1}.~effect/http-api/HttpApiMiddleware.requires: never
 @executor-js/sdk  RequestRejection  extends{1}.~effect/http-api/HttpApiMiddleware: object
 @executor-js/sdk  RequestRejection  static new: (_: never) => RequestRejection
+@executor-js/sdk  RequestedSchema  declared in packages/apps/src/contracts/elicitation.ts, not exported
+@executor-js/sdk  RequestedSchema  value: Struct<{1}>
+@executor-js/sdk  RequestedSchema  value{1}.$schema: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+@executor-js/sdk  RequestedSchema  value{1}.properties: $Record<String, typeof FormField>
+@executor-js/sdk  RequestedSchema  value{1}.required: decodeTo<toType<optional<$Array<String>>>, optionalKey<$Array<String>>, never, never>
+@executor-js/sdk  RequestedSchema  value{1}.type: Literal<"object">
 @executor-js/sdk  ResolvedAppRuntime  interface
 @executor-js/sdk  ResolvedAppRuntime.asset?: (input: {1}) => Promise<RuntimePublicFile | undefined | {2}> | undefined
 @executor-js/sdk  ResolvedAppRuntime.asset?{1}.build: string & Brand<"bld">

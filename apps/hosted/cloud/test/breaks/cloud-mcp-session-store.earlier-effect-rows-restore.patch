@@ -1,0 +1,13 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/mcp-session-store.ts b/apps/hosted/cloud/src/infrastructure/mcp-session-store.ts
+index 46ff6480a0..2ea1b76f08 100644
+--- a/apps/hosted/cloud/src/infrastructure/mcp-session-store.ts
++++ b/apps/hosted/cloud/src/infrastructure/mcp-session-store.ts
+@@ -25,7 +25,7 @@ export const mcpSessionStore =
+   (storage: Cloudflare.DurableObjectStorage) =>
+   (mode: ElicitationMode): McpServer.SessionStore => {
+     const kv = storage.kv;
+-    const key = (sessionId: string) => `${prefix}${mode}:${sessionId}`;
++    const key = (sessionId: string) => `${prefix}${sessionId}`;
+     const prune = (now: number) => {
+       const ages = Array.from(kv.list({ prefix }), ([name, value]) => {
+         const record = decodeRecord(value);

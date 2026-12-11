@@ -1474,6 +1474,13 @@ export const invariants = {
       "Which edits keep a listing's icon is decided inside publishing, and a surface shows only the icon it settled on for one pair of commits; the comparison over arbitrary words can only be asserted directly.",
     imports: ["../src/contracts/source.ts", "../src/implementation/listing-icon.ts"],
   },
+  "cloud-mcp-session-store-restores-earlier-rows": {
+    file: "apps/hosted/cloud/test/mcp-session-store.test.ts",
+    rule: "A session row Cloud's MCP session store wrote on Effect 4.1.4, the negotiated initialize payload as Effect 4.1.4 encoded it and the level the client set, under the key for its elicitation mode, restores when a request names its session id: the request is answered as that session's, and the row is kept.",
+    whyNoSurface:
+      "A stored row restores only after a session object loses its memory, on eviction or deploy, and only rows written by the previous Effect release show whether the upgrade still reads them; a surface run writes its rows with the release under test.",
+    imports: ["../src/infrastructure/mcp-session-store.ts", "effect/ai", "effect/http"],
+  },
   "mcp-media-content-copy-on-write": {
     file: "packages/mcp/test/media-content.test.ts",
     rule: "executionResultContent returns the original object untouched without cloning when no media block is present, lifts and deduplicates valid media blocks without mutating the input, and preserves own `__proto__` properties safely.",
@@ -1504,35 +1511,63 @@ export const invariants = {
   },
   "mcp-tool-surface-legacy-unchanged": {
     file: "packages/mcp/test/tool-surface.test.ts",
-    rule: "Legacy mode, an executor-cli client under optimized, and a grant with no apps of its own receive exactly the generic tools, their original descriptions, and the host's own instructions unchanged.",
+    rule: "Legacy mode, an executor-cli client under optimized, a grant with no apps of its own, and a grant whose app list cannot be read receive exactly the generic tools, their original descriptions, and the host's own instructions unchanged, from initialize and from a sessionless 2026-07-28 server/discover, and cannot call a router by name.",
     whyNoSurface:
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
   "mcp-tool-surface-follows-mode-and-client": {
     file: "packages/mcp/test/tool-surface.test.ts",
-    rule: "Per-app and optimized modes list one router tool per authorized app (except executor-cli under optimized, which stays legacy); all-tools lists every <slug>_<tool> direct tool exactly once across tools/list cursor pages of at most 2,500 tools, with the generic tools only on the first page and an unknown cursor refused as invalid params, and every listed direct tool is callable. Tool names are unique, safe, and never collide with built-ins, and search/call descriptions name connected apps.",
+    rule: "Per-app and optimized modes list one router tool per authorized app (except executor-cli under optimized, which stays legacy); all-tools lists every <slug>_<tool> direct tool exactly once across tools/list cursor pages of at most 2,500 tools, with the generic tools only on the first page and an unknown cursor refused as invalid params, a valid cursor for a grant that no longer has apps answered with an empty last page, and every listed direct tool is callable. The first page lists the surfaced tools before the generic tools. Tool names are unique, safe, and never collide with built-ins, and search/call descriptions name connected apps. Each surfaced tool is described for the session's negotiated protocol, whether or not requests repeat the MCP-Protocol-Version header: 2025-03-26 sessions get its title as annotations.title and no title or _meta field, later revisions get title and the result-size _meta. A direct tool's input schema is listed as a valid object schema: entries of properties that are not schemas and a required that is not a list are dropped, and its other root keywords, such as additionalProperties and oneOf, are kept on every protocol revision, 2025-03-26 included.",
     whyNoSurface:
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
   "mcp-tool-surface-instructions-first-line": {
     file: "packages/mcp/test/tool-surface.test.ts",
-    rule: "Dynamic MCP instructions place connected app slugs on line 1 with no markdown heading, at most 245 characters including an accurate '+ N more' suffix when truncated, and keep total instruction text within 3,500 characters.",
+    rule: "Dynamic MCP instructions place connected app slugs on line 1 with no markdown heading, at most 245 characters including an accurate '+ N more' suffix when truncated, and keep total instruction text within 3,500 characters; a sessionless 2026-07-28 server/discover returns the same instructions as initialize for the same caller.",
     whyNoSurface:
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
   "mcp-tool-surface-calls-through-call": {
     file: "packages/mcp/test/tool-surface.test.ts",
-    rule: "Calling a per-app router tool without an operation searches its own app; explicit router operations (including a real list operation) and all-tools direct tools execute through the shared call pipeline with approval pause and resume; tools hidden from the active surface are refused as not found.",
+    rule: "Calling a per-app router tool without an operation searches its own app; explicit router operations (including a real list operation) and all-tools direct tools execute through the shared call pipeline with approval pause and resume, and return the same content blocks (with media lifted) and structured result as the generic call tool for the same path and input; a rejected operation is an error result carrying the rejection message; tools hidden from the active surface are refused as not found.",
     whyNoSurface:
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
+  "mcp-tool-surface-calls-without-session": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "A sessionless MCP 2026-07-28 tools/call to an optimized or per-app router operation, or to an all-tools direct tool, runs the tool with the client's own Mcp-Name header, which names the tool it called; an Mcp-Name header that named a different tool than the request body is still rejected with HeaderMismatch (-32020).",
+    whyNoSurface:
+      "Only clients that speak the sessionless 2026-07-28 protocol send Mcp-Name, the journey MCP clients negotiate a session, and the shipped hosts have no apps to route a router call to.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-approvals-follow-mode": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "A per-app router operation or all-tools direct tool that needs approval follows the connection's approval mode exactly as the generic call tool does: automatic mode treats the client's call as the approval and completes it at once, browser mode returns approval-required with the approval link for that session and request and completes on resume once the link is answered, and native mode treats the client's call as the approval and asks the client for a tool's input through one elicitation request on the call's own stream, completing when it accepts.",
+    whyNoSurface:
+      "The shipped hosts have no apps whose tools need approval to route a router or direct tool call to, and journeys cannot answer a native elicitation mid-call.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-reads-bounded": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "For a fixed grant, in legacy, optimized, per-app and all-tools modes and for both an ordinary client and executor-cli, an initialize, a first tools/list page, a tools/call to a surfaced router or direct tool, a tools/call to search and a tools/call to an unknown name each call every backend method no more often than the request-rewriting surface did before the surface moved onto effect's request-scoped tool source.",
+    whyNoSurface:
+      "Backend read counts are not visible from any product surface, and the cost that saturated Cloud Postgres on December 10 came from reads per request that a response cannot show.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-reads-in-flight-bounded": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Every catalog read the tool surface makes for one HTTP request (listing apps, a per-app detail, a direct-tool page read or a direct-tool lookup) shares one limit of eight reads in flight, so a 2025-03-26 JSON-RPC batch of several tools/list requests in optimized, per-app or all-tools mode never has more than eight reads in flight, as when the surface handled its lists one after another.",
+    whyNoSurface:
+      "Reads in flight are not visible from any product surface, and the fan-out that saturated Cloud Postgres on December 10 came from concurrent reads a response cannot show.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
   "mcp-tool-surface-follows-grant": {
     file: "packages/mcp/test/tool-surface.test.ts",
-    rule: "Two grants sharing one MCP server each see only their own authorized apps in tools/list, InitializeResult.instructions, and tools/call.",
+    rule: "Two grants sharing one MCP server each see only their own authorized apps in tools/list, InitializeResult.instructions, and tools/call, and a surfaced tool listed earlier in a session is refused once the grant no longer includes its app.",
     whyNoSurface:
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
@@ -1550,6 +1585,13 @@ export const invariants = {
     whyNoSurface:
       "A different fetch reaches the call only in a runtime that already provides one for something else (Cloud's telemetry, billing and analytics); the hosted surface's server provides none, so its tool calls pass either way.",
     imports: ["../src/node/control-plane.ts", "../src/node/host-client.ts", "effect/ai"],
+  },
+  "apps-host-builds-deployed-app-pins": {
+    file: "packages/apps-host/test/released-app-pins.test.ts",
+    rule: "The apps release the host ships to its builder satisfies the apps pin every deployed new-format app carries (2.0.0-next.4, exact or as a caret or tilde range), and its Effect peer range admits the Effect those apps install (4.1.6), so an author who edits and redeploys such an app does not have to change its pins first.",
+    whyNoSurface:
+      "A surface run deploys apps written against the release under test; only an app written before a framework release shows whether the host still builds it, and the build installs from npm, which tests do not reach.",
+    imports: ["../src/worker/framework-pins.ts", "../../apps-next/package.json"],
   },
   "apps-host-app-code-no-subrequest-limit": {
     file: "packages/apps-host/test/app-code.test.ts",

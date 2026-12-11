@@ -10,10 +10,15 @@ browser shows it without requesting it again
 ([dashboard rendering](../notes/dashboard-rendering.md)). Without the option every
 server-rendered read was requested a second time as its component mounted.
 
-`effect@4.1.4.patch` adds `skipInitialRun` to the request options of
+`effect@4.2.1.patch` adds `skipInitialRun` to the request options of
 `AtomHttpApi`'s `query`, in source, distributed JavaScript and declarations, and passes
 it to `Atom.serializable`. It is part of the query's key and has no effect without a
 `serializationKey`.
+
+Effect 4.2 skips the initial run of a hydrated query only when the query sets
+`staleTime`, which also wraps it in `Atom.swr`. That is not the same: `swr` runs a
+hydrated failure again when it mounts, and adds a second freshness policy on top of
+`revalidated`'s. The patch keeps `skipInitialRun` as its own option beside it.
 
 `hydrated()` in `packages/ui/src/contracts/http.ts` sets it for every hydrated API
 query, and `hydratedResult` passes it to `Atom.serializable` directly. A refresh,

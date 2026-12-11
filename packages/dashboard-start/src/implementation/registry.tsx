@@ -141,6 +141,7 @@ const suspendingRegistry = (registry: AtomRegistry.AtomRegistry): AtomRegistry.A
       return registry.schedulerAsync;
     },
     getNodes: () => registry.getNodes(),
+    has: (atom) => registry.has(atom),
     ensureNode: (atom) => registry.ensureNode(atom),
     get: (atom) => {
       if (!mounted.has(atom)) {

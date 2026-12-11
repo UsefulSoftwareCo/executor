@@ -15,7 +15,7 @@ capability logging: {}
 capability resources: {"subscribe":false,"listChanged":true}  [not at 2026-07-28]
 capability resources: {"subscribe":true,"listChanged":true}  [only at 2026-07-28]
 capability tools: {"listChanged":true}
-initialize fails: {"code":-32022,"message":"Unsupported protocol version '2026-07-28'. Supported versions: 2025-11-25, 2025-06-18","data":{"supported":["2025-11-25","2025-06-18"],"requested":"2026-07-28"}}  [only native at 2026-07-28]
+initialize fails: {"code":-32022,"message":"Unsupported protocol version '2026-07-28'; supported versions: 2025-11-25, 2025-06-18","data":{"supported":["2025-11-25","2025-06-18"],"requested":"2026-07-28"}}  [only native at 2026-07-28]
 instructions 001: # Executor
 instructions 002: 
 instructions 003: ## What Executor is

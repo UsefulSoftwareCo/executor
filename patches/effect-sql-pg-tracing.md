@@ -1,5 +1,13 @@
 # PostgreSQL connection tracing
 
+`@effect/sql-pg` and `@effect/sql-pglite` stay at 4.1.4, with these patches, while
+`effect` is 4.2.1: their peer range (`effect ^4.1.4`) admits it, and every name they
+import from `effect` exists in 4.2.1. `@effect/sql-pg` 4.2 adds its own versions of
+parts of this patch (a `sql.connect` span per attempt, `connectRetrySchedule`, and
+`PgConnection.batch`, which sends a batch in one Sync) and reworks the connection
+and pool code the rest of it changes, so moving to it is a port of its own: take
+upstream's span, retries and batch where they serve, and carry the rest.
+
 `@effect/sql-pg` 4.1.4 traces SQL statements and transactions. With
 `SpanPropagationEnabled` it adds a `db.connect` child span to a statement that waited
 for a new session, covering the part of the connect it waited for. An attempt has no

@@ -104,7 +104,7 @@ stdout:
       },
       {
         "path": "package.json",
-        "content": "{\"name\":\"@<team-slug>.executor.community/greeter\",\"type\":\"module\",\"dependencies\":{\"apps\":\"0.0.1-beta.151\"}}"
+        "content": "{\"name\":\"@<team-slug>.executor.community/greeter\",\"type\":\"module\",\"dependencies\":{\"apps\":\"0.0.1-beta.152\"}}"
       }
     ],
     "namespace": "<team-slug>.executor.community",

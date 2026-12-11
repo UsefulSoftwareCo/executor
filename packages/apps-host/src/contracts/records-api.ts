@@ -1,4 +1,5 @@
 import { Schema } from "effect";
+import type { HttpRouter } from "effect/http";
 import { HttpApi, HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api";
 import { AppId, AppNotFound, RequestRejection, StorageError } from "@executor-js/sdk/core";
 
@@ -520,9 +521,16 @@ export const TraceQuery = Schema.Struct({
 });
 
 export type RecordsPrefix = "/api" | "/api/organizations/:organization";
-type TenantFields<P extends RecordsPrefix> = P extends "/api"
-  ? {}
-  : { readonly organization: typeof Schema.NonEmptyString };
+type TenantKey<P extends RecordsPrefix> = P extends "/api" ? never : "organization";
+type TenantFields<P extends RecordsPrefix> = {
+  readonly [K in TenantKey<P>]: typeof Schema.NonEmptyString;
+};
+/**
+ * The path of an endpoint in a group generic over its prefix. HttpApiEndpoint checks a literal
+ * path's params against the params schema at compile time, which it cannot do while the schema
+ * depends on the unresolved prefix; the check still runs when the group is prefixed.
+ */
+export const prefixedPath = (path: HttpRouter.PathInput): HttpRouter.PathInput => path;
 export const tenantFields = <P extends RecordsPrefix>(prefix: P): TenantFields<P> =>
   (prefix === "/api" ? {} : { organization: Schema.NonEmptyString }) as TenantFields<P>;
 
@@ -533,7 +541,7 @@ export const appRunsGroup = <P extends RecordsPrefix>(prefix: P) => {
   const job = Schema.Struct({ ...tenant.fields, app: AppId, job: Schema.String });
   return HttpApiGroup.make("appRuns")
     .add(
-      HttpApiEndpoint.get("list", "/apps/:app/runs", {
+      HttpApiEndpoint.get("list", prefixedPath("/apps/:app/runs"), {
         params: app,
         query: RunsQuery,
         success: RunsPage,
@@ -542,7 +550,7 @@ export const appRunsGroup = <P extends RecordsPrefix>(prefix: P) => {
         OpenApi.Description,
         'List an app\'s workflow runs and scheduled runs, most recently changed first. Each says where it is (running, sleeping until a time, retrying, failed with its error and step, completed) and on which version. Use status "failed" or "retrying" to find what went wrong; then appRuns.get for its steps.',
       ),
-      HttpApiEndpoint.get("get", "/apps/:app/runs/:run", {
+      HttpApiEndpoint.get("get", prefixedPath("/apps/:app/runs/:run"), {
         params: run,
         success: RunDetail,
         error: recordsErrors,
@@ -550,7 +558,7 @@ export const appRunsGroup = <P extends RecordsPrefix>(prefix: P) => {
         OpenApi.Description,
         "Read one run and every step it took: for each step, how many times it really ran, how many times its stored result was replayed, how it ended and with what error, and on which version. Steps of a run started over are listed again under a new generation. `actions` says whether it can be cancelled or run again now.",
       ),
-      HttpApiEndpoint.post("cancel", "/apps/:app/runs/:run/cancel", {
+      HttpApiEndpoint.post("cancel", prefixedPath("/apps/:app/runs/:run/cancel"), {
         params: run,
         success: RunControlAnswer,
         error: recordsErrors,
@@ -558,7 +566,7 @@ export const appRunsGroup = <P extends RecordsPrefix>(prefix: P) => {
         OpenApi.Description,
         "Cancel a run. A workflow is interrupted where it is: what it already did stays done, and its compensations run. A scheduled slot that keeps retrying is forgotten, so the job's later slots run again. Needs permission to manage the app.",
       ),
-      HttpApiEndpoint.post("rerun", "/apps/:app/runs/:run/rerun", {
+      HttpApiEndpoint.post("rerun", prefixedPath("/apps/:app/runs/:run/rerun"), {
         params: run,
         success: RunControlAnswer,
         error: recordsErrors,
@@ -566,7 +574,7 @@ export const appRunsGroup = <P extends RecordsPrefix>(prefix: P) => {
         OpenApi.Description,
         "Run again from the start, on the app's current version. A workflow run is forgotten by the engine and started over with the payload it was first started with: every step runs again, including those that had succeeded, so steps must be safe to repeat. A scheduled run makes its job run once now; the schedule is unchanged. Use it after deploying a fix. Returns at once; follow the run with appRuns.get. Needs permission to manage the app.",
       ),
-      HttpApiEndpoint.post("runJob", "/apps/:app/jobs/:job/run", {
+      HttpApiEndpoint.post("runJob", prefixedPath("/apps/:app/jobs/:job/run"), {
         params: job,
         success: RunControlAnswer,
         error: recordsErrors,
@@ -584,7 +592,7 @@ export const appRecordsGroup = <P extends RecordsPrefix>(prefix: P) => {
   const trace = Schema.Struct({ ...tenant.fields, app: AppId, trace: Schema.String });
   return HttpApiGroup.make("appRecords")
     .add(
-      HttpApiEndpoint.get("calls", "/apps/:app/records/calls", {
+      HttpApiEndpoint.get("calls", prefixedPath("/apps/:app/records/calls"), {
         params: app,
         query: CallsQuery,
         success: CallsPage,
@@ -593,7 +601,7 @@ export const appRecordsGroup = <P extends RecordsPrefix>(prefix: P) => {
         OpenApi.Description,
         "List the calls Executor made into an app, newest first: tool calls, requests to its routes and pages, wakes for scheduled and background work. Executor records each call itself, so a call is listed even when the app crashed or was stopped mid-call. Each has who called, how long it took, how it ended, and its trace for appRecords.trace.",
       ),
-      HttpApiEndpoint.get("trace", "/apps/:app/records/traces/:trace", {
+      HttpApiEndpoint.get("trace", prefixedPath("/apps/:app/records/traces/:trace"), {
         params: trace,
         query: TraceQuery,
         success: TraceDetail,
@@ -602,7 +610,7 @@ export const appRecordsGroup = <P extends RecordsPrefix>(prefix: P) => {
         OpenApi.Description,
         "Read one trace: the spans the app's code ran (its tools, workflow steps, outbound HTTP requests with their URL and status, SQL) and its log lines, in time order, with Executor's record of the call that started it. Use `span` to see one step and what it called, such as the request a failing step made.",
       ),
-      HttpApiEndpoint.post("query", "/apps/:app/records/query", {
+      HttpApiEndpoint.post("query", prefixedPath("/apps/:app/records/query"), {
         params: app,
         payload: SqlRequest,
         success: QueryAnswer,
@@ -611,7 +619,7 @@ export const appRecordsGroup = <P extends RecordsPrefix>(prefix: P) => {
         OpenApi.Description,
         "Ask any question of an app's records with one read-only SQLite statement (at most 500 rows, 256 KB). Tables: records_invocations (id, kind, name, via, caller_user, caller_org, reference, trace_id, version, started_at ms, duration_ms, outcome (running, ok, tool_error, error, crashed, cut_off, refused, awaiting_approval, approved, denied, undelivered, unknown), status_code, error_tag, error_message, bytes_out, approval, start warm|cold, start_ms for a cold start); records_traces (trace_id, part, invocation, version, root, started_at, duration_ms, status, span_count, log_count, spans JSON array of {traceId, spanId, parentSpanId, name, kind, startTime ns, endTime ns, status, attributes}, logs JSON array of {time, level, message[], annotations, traceId, spanId}); records_runs (run, kind, name, execution_id, slot, status, payload JSON, caller_user, for_user, started_at, updated_at, ended_at, wake_at, executions, generation, version_started, version_last, error JSON, trace_id); records_steps (run, generation, step, attempt, started_at, status, replayed 0/1, duration_ms, error JSON, version, trace_id). Use json_extract and json_each for JSON. Times are epoch milliseconds. For usage: count calls by name, caller or day. Needs permission to manage the app.",
       ),
-      HttpApiEndpoint.post("database", "/apps/:app/database/query", {
+      HttpApiEndpoint.post("database", prefixedPath("/apps/:app/database/query"), {
         params: app,
         payload: SqlRequest,
         success: QueryAnswer,

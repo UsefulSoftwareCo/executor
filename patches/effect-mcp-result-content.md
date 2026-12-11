@@ -7,7 +7,7 @@ audio an app tool returns reached the MCP client as base64 inside that text: the
 model never saw them, and the bytes counted against the client's text limits
 twice ([public issue 2482](https://github.com/UsefulSoftwareCo/executor/issues/2482)).
 
-`effect@4.1.4.patch` adds the `McpServer.ResultContent` tool annotation, in source,
+`effect@4.2.1.patch` adds the `McpServer.ResultContent` tool annotation, in source,
 distributed JavaScript and `McpServer.d.ts`. Its value builds a successful
 result's `content` and `structuredContent` from the encoded value. The server
 decodes what it returns as a `CallToolResult`, so content uses the MCP wire
@@ -20,5 +20,10 @@ mode with `executionResultContent`, which moves each MCP image or audio block ou
 of the result into its own content block. `mcp-direct-calls.spec.ts` checks the
 blocks a client receives.
 
-The patch has not been submitted upstream. Remove it when an Effect release lets
-a tool choose its result content.
+Effect 4.2 lets a tool shape its content two ways, and neither sends what this
+annotation sends. A `registerToolkit` `content` mapper builds the blocks but drops the
+tool's `outputSchema` and the result's `structuredContent`. A tool's `toModelOutput`
+builds the blocks but keeps the encoded value, base64 included, as `structuredContent`,
+so the bytes still count twice; it also has no embedded resource block. The
+annotation takes precedence over both. Remove it when an Effect release lets a tool
+return its own `structuredContent` beside its content blocks.

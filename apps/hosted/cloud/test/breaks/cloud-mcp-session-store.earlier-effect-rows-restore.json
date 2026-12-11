@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the store keys sessions without their elicitation mode, a row Cloud wrote before the upgrade is not found, and its client gets 404 and must initialize again."
+}

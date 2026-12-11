@@ -7,9 +7,9 @@
       "devDependencies": {
         "@alchemy.run/cloudflare-runtime": "2.0.0-beta.80",
         "@cfworker/json-schema": "4.1.1",
-        "@effect/platform-node": "4.1.4",
+        "@effect/platform-node": "4.2.1",
         "@effect/tsgo": "0.51.1",
-        "@effect/vitest": "4.1.4",
+        "@effect/vitest": "4.2.1",
         "@electric-sql/pglite": "0.5.8",
         "@executor-js/apps-host": "workspace:*",
         "@executor-js/lab": "workspace:*",
@@ -23,7 +23,7 @@
         "@rhyssul/portless": "0.13.3",
         "@types/node": "26.6.1",
         "dugite": "3.2.3",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "esbuild": "0.28.2",
         "oxfmt": "0.68.0",
         "oxlint": "1.83.0",
@@ -89,7 +89,7 @@
         "apps": "workspace:*",
         "autumn-js": "1.2.28",
         "better-auth": "1.7.20",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "fumadb-effect": "workspace:*",
         "kysely": "0.29.6",
         "pg": "8.16.3",
@@ -97,8 +97,8 @@
       },
       "devDependencies": {
         "@cloudflare/workers-types": "5.20260729.1",
-        "@effect/platform-bun": "4.1.4",
-        "@effect/platform-node": "4.1.4",
+        "@effect/platform-bun": "4.2.1",
+        "@effect/platform-node": "4.2.1",
         "@executor-js/lab": "workspace:*",
         "@executor-js/mcp": "workspace:*",
         "@sentry/cli": "3.8.0",
@@ -116,7 +116,7 @@
       "dependencies": {
         "@better-auth/passkey": "1.7.20",
         "@better-auth/sso": "1.7.20",
-        "@effect/atom-react": "4.1.4",
+        "@effect/atom-react": "4.2.1",
         "@executor-js/app-atproto": "workspace:*",
         "@executor-js/dashboard-start": "workspace:*",
         "@executor-js/devtools": "workspace:*",
@@ -131,7 +131,7 @@
         "@tanstack/react-router": "1.170.41",
         "@tanstack/react-start": "1.168.60",
         "better-auth": "1.7.20",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "posthog-js": "1.434.7",
         "react": "19.3.0",
         "react-dom": "19.3.0",
@@ -148,8 +148,8 @@
       "name": "@executor-js/hosted-self-host",
       "dependencies": {
         "@better-auth/core": "1.7.20",
-        "@effect/platform-bun": "4.1.4",
-        "@effect/platform-node": "4.1.4",
+        "@effect/platform-bun": "4.2.1",
+        "@effect/platform-node": "4.2.1",
         "@effect/sql-pglite": "4.1.4",
         "@electric-sql/pglite": "0.5.8",
         "@executor-js/app-management": "workspace:*",
@@ -166,7 +166,7 @@
         "@executor-js/utils": "workspace:*",
         "apps": "workspace:*",
         "better-auth": "1.7.20",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "fumadb-effect": "workspace:*",
         "kysely": "0.29.6",
         "proper-lockfile": "4.1.2",
@@ -183,7 +183,7 @@
     "apps/hosted/self-host/web": {
       "name": "@executor-js/hosted-self-host-web",
       "dependencies": {
-        "@effect/atom-react": "4.1.4",
+        "@effect/atom-react": "4.2.1",
         "@executor-js/dashboard-start": "workspace:*",
         "@executor-js/devtools": "workspace:*",
         "@executor-js/hosted-web": "workspace:*",
@@ -191,7 +191,7 @@
         "@executor-js/ui": "workspace:*",
         "@tanstack/react-router": "1.170.41",
         "@tanstack/react-start": "1.168.60",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "react": "19.3.0",
         "react-dom": "19.3.0",
       },
@@ -220,7 +220,7 @@
         "@executor-js/utils": "workspace:*",
         "apps": "workspace:*",
         "better-auth": "1.7.20",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
       },
       "devDependencies": {
         "@executor-js/lab": "workspace:*",
@@ -230,7 +230,7 @@
       "name": "@executor-js/hosted-web",
       "dependencies": {
         "@better-auth/oauth-provider": "1.7.20",
-        "@effect/atom-react": "4.1.4",
+        "@effect/atom-react": "4.2.1",
         "@executor-js/catalog": "workspace:*",
         "@executor-js/dashboard-start": "workspace:*",
         "@executor-js/hosted-server": "workspace:*",
@@ -247,7 +247,7 @@
         "@tanstack/react-router": "1.170.41",
         "@tanstack/react-start": "1.168.60",
         "better-auth": "1.7.20",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "react": "19.3.0",
         "react-dom": "19.3.0",
       },
@@ -265,11 +265,11 @@
       "name": "@executor-js/desktop",
       "version": "0.0.0",
       "dependencies": {
-        "@effect/platform-node": "4.1.4",
+        "@effect/platform-node": "4.2.1",
         "@executor-js/local-server": "workspace:*",
         "@executor-js/telemetry": "workspace:*",
         "@hugeicons/core-free-icons": "4.3.3",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "electron-updater": "6.6.8",
         "fflate": "0.8.3",
         "proper-lockfile": "4.1.2",
@@ -288,7 +288,7 @@
         "executor": "./src/bin.ts",
       },
       "dependencies": {
-        "@effect/platform-node": "4.1.4",
+        "@effect/platform-node": "4.2.1",
         "@effect/sql-pglite": "4.1.4",
         "@electric-sql/pglite": "0.5.8",
         "@executor-js/app-management": "workspace:*",
@@ -306,7 +306,7 @@
         "@napi-rs/keyring": "2.1.0",
         "apps": "workspace:*",
         "better-auth": "1.7.20",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "fumadb-effect": "workspace:*",
         "proper-lockfile": "4.1.2",
       },
@@ -319,7 +319,7 @@
     "apps/local/web": {
       "name": "@executor-js/local-web",
       "dependencies": {
-        "@effect/atom-react": "4.1.4",
+        "@effect/atom-react": "4.2.1",
         "@executor-js/catalog": "workspace:*",
         "@executor-js/dashboard-start": "workspace:*",
         "@executor-js/devtools": "workspace:*",
@@ -334,7 +334,7 @@
         "@hugeicons/react": "1.1.10",
         "@tanstack/react-router": "1.170.41",
         "@tanstack/react-start": "1.168.60",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "react": "19.3.0",
         "react-dom": "19.3.0",
         "scheduler": "0.28.0",
@@ -353,7 +353,7 @@
       "version": "0.0.0",
       "dependencies": {
         "@astrojs/react": "6.0.6",
-        "@effect/atom-react": "4.1.4",
+        "@effect/atom-react": "4.2.1",
         "@executor-js/sdk": "workspace:*",
         "@executor-js/telemetry": "workspace:*",
         "@executor-js/ui": "workspace:*",
@@ -362,7 +362,7 @@
         "astro": "7.3.3",
         "clsx": "2.1.1",
         "cookie": "2.0.1",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "motion": "12.43.0",
         "posthog-js": "1.434.7",
         "react": "19.3.0",
@@ -382,8 +382,8 @@
     "ci": {
       "name": "@executor-js/ci",
       "dependencies": {
-        "@effect/platform-bun": "4.1.4",
-        "@effect/platform-node": "4.1.4",
+        "@effect/platform-bun": "4.2.1",
+        "@effect/platform-node": "4.2.1",
         "@electric-sql/pglite": "0.5.8",
         "@electron/osx-sign": "1.3.3",
         "@executor-js/app-templates": "workspace:*",
@@ -397,7 +397,7 @@
         "@executor-js/utils": "workspace:*",
         "@tanstack/router-generator": "1.167.40",
         "alchemy": "2.0.0-beta.80",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "esbuild": "0.28.2",
         "fumadb-effect": "workspace:*",
         "playwright-core": "1.63.0",
@@ -409,24 +409,24 @@
     "journeys": {
       "name": "@executor-js/journeys",
       "dependencies": {
-        "@effect/platform-node": "4.1.4",
-        "@effect/vitest": "4.1.4",
+        "@effect/platform-node": "4.2.1",
+        "@effect/vitest": "4.2.1",
         "@executor-js/hosted-server": "workspace:*",
         "@executor-js/lab": "workspace:*",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "playwright": "1.63.0",
       },
     },
     "lab": {
       "name": "@executor-js/lab",
       "dependencies": {
-        "@effect/platform-node": "4.1.4",
-        "@effect/vitest": "4.1.4",
+        "@effect/platform-node": "4.2.1",
+        "@effect/vitest": "4.2.1",
         "@executor-js/catalog": "workspace:*",
         "@executor-js/emulate": "0.16.0",
         "@executor-js/local-server": "workspace:*",
         "@modelcontextprotocol/sdk": "1.32.1",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "playwright": "1.63.0",
         "undici": "7.29.1",
         "vitest": "5.0.1",
@@ -442,7 +442,7 @@
       "dependencies": {
         "@executor-js/sdk": "workspace:*",
         "@executor-js/utils": "workspace:*",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
       },
       "devDependencies": {
         "@executor-js/lab": "workspace:*",
@@ -452,14 +452,14 @@
     "packages/app-cache": {
       "name": "@executor-js/app-cache",
       "dependencies": {
-        "effect": "4.1.4",
+        "effect": "4.2.1",
       },
     },
     "packages/app-data": {
       "name": "@executor-js/app-data",
       "dependencies": {
         "@executor-js/app-cache": "workspace:*",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
       },
       "devDependencies": {
         "@cloudflare/workers-types": "5.20260729.1",
@@ -477,7 +477,7 @@
         "@modelcontextprotocol/client": "2.4.0",
         "@modelcontextprotocol/sdk": "1.32.1",
         "@napi-rs/keyring": "2.1.0",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "jsonc-parser": "3.3.1",
         "prettier": "3.9.8",
         "proper-lockfile": "4.1.2",
@@ -490,10 +490,10 @@
     "packages/app-source": {
       "name": "@executor-js/app-source",
       "dependencies": {
-        "@effect/platform-node": "4.1.4",
+        "@effect/platform-node": "4.2.1",
         "@executor-js/sdk": "workspace:*",
         "@executor-js/telemetry": "workspace:*",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "isomorphic-git": "1.37.4",
       },
     },
@@ -503,7 +503,7 @@
         "@executor-js/sdk": "workspace:*",
         "@modelcontextprotocol/sdk": "1.32.1",
         "apps": "workspace:*",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
       },
       "devDependencies": {
         "mdast-util-from-markdown": "2.0.3",
@@ -513,7 +513,7 @@
     },
     "packages/apps": {
       "name": "apps",
-      "version": "0.0.1-beta.151",
+      "version": "0.0.1-beta.152",
       "dependencies": {
         "@cfworker/json-schema": "4.1.1",
         "@csstools/css-tokenizer": "4.0.2",
@@ -523,7 +523,7 @@
         "@executor-js/utils": "workspace:*",
         "@scalar/helpers": "0.14.0",
         "@scalar/openapi-upgrader": "0.3.1",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "js-yaml": "5.4.2",
         "openapi-server-url-templating": "1.3.0",
         "parse5": "8.0.0",
@@ -556,12 +556,12 @@
       "dependencies": {
         "@alchemy.run/cloudflare-runtime": "2.0.0-beta.80",
         "@cloudflare/worker-bundler": "0.2.4",
-        "@effect/platform-node": "4.1.4",
+        "@effect/platform-node": "4.2.1",
         "@executor-js/mcp": "workspace:*",
         "@executor-js/sdk": "workspace:*",
         "@executor-js/utils": "workspace:*",
         "@sqlite.org/sqlite-wasm": "3.55.0-build1",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "esbuild": "0.28.2",
         "esbuild-wasm": "0.28.1",
         "parse5": "8.0.0",
@@ -578,7 +578,7 @@
       "name": "@executor-js/authorization",
       "dependencies": {
         "@executor-js/sdk": "workspace:*",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
       },
     },
     "packages/catalog": {
@@ -587,19 +587,19 @@
         "@executor-js/app-templates": "workspace:*",
         "@executor-js/sdk": "workspace:*",
         "@executor-js/utils": "workspace:*",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
       },
     },
     "packages/dashboard-start": {
       "name": "@executor-js/dashboard-start",
       "dependencies": {
-        "@effect/atom-react": "4.1.4",
-        "@effect/platform-node": "4.1.4",
+        "@effect/atom-react": "4.2.1",
+        "@effect/platform-node": "4.2.1",
         "@executor-js/ui": "workspace:*",
         "@executor-js/utils": "workspace:*",
         "@tanstack/react-router": "1.170.41",
         "@tanstack/react-start": "1.168.60",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "react": "19.3.0",
         "react-dom": "19.3.0",
       },
@@ -617,11 +617,11 @@
     "packages/devtools": {
       "name": "@executor-js/devtools",
       "dependencies": {
-        "@effect/atom-react": "4.1.4",
+        "@effect/atom-react": "4.2.1",
         "@executor-js/ui": "workspace:*",
         "@executor-js/utils": "workspace:*",
         "better-auth": "1.7.20",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "radix-ui": "1.6.7",
       },
       "devDependencies": {
@@ -637,7 +637,7 @@
       "version": "0.1.0",
       "dependencies": {
         "@paralleldrive/cuid2": "3.3.0",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
       },
       "devDependencies": {
         "@effect/sql-pg": "4.1.4",
@@ -658,7 +658,7 @@
         "@opencode-ai/codemode": "0.0.0-dev-19272",
         "acorn": "8.15.0",
         "apps": "workspace:*",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
       },
     },
     "packages/mcp-auth": {
@@ -672,14 +672,14 @@
         "@executor-js/sdk": "workspace:*",
         "@executor-js/utils": "workspace:*",
         "better-auth": "1.7.20",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "kysely": "0.29.6",
       },
     },
     "packages/reactivity": {
       "name": "@executor-js/reactivity",
       "dependencies": {
-        "effect": "4.1.4",
+        "effect": "4.2.1",
       },
     },
     "packages/sdk": {
@@ -689,7 +689,7 @@
         "@cfworker/json-schema": "4.1.1",
         "@cloudflare/worker-bundler": "0.2.4",
         "@distilled.cloud/cloudflare": "1.0.0-rc.13",
-        "@effect/platform-node": "4.1.4",
+        "@effect/platform-node": "4.2.1",
         "@executor-js/app-cache": "workspace:*",
         "@executor-js/app-data": "workspace:*",
         "@executor-js/reactivity": "workspace:*",
@@ -698,7 +698,7 @@
         "@jridgewell/trace-mapping": "0.3.31",
         "apps": "workspace:*",
         "capnweb": "0.12.0",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "esbuild": "0.28.2",
         "fumadb-effect": "workspace:*",
         "mdast-util-from-markdown": "2.0.3",
@@ -722,15 +722,15 @@
       "dependencies": {
         "@bufbuild/protobuf": "2.11.0",
         "@executor-js/utils": "workspace:*",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
       },
     },
     "packages/telemetry/viewer": {
       "name": "@executor-js/telemetry-viewer",
       "dependencies": {
-        "@effect/atom-react": "4.1.4",
+        "@effect/atom-react": "4.2.1",
         "@tanstack/react-virtual": "3.14.3",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "react": "19.3.0",
         "react-dom": "19.3.0",
         "react-router-dom": "7.18.0",
@@ -753,7 +753,7 @@
         "@codemirror/lang-markdown": "6.5.2",
         "@codemirror/state": "6.7.6",
         "@codemirror/view": "6.43.13",
-        "@effect/atom-react": "4.1.4",
+        "@effect/atom-react": "4.2.1",
         "@executor-js/app-management": "workspace:*",
         "@executor-js/catalog": "workspace:*",
         "@executor-js/mcp": "workspace:*",
@@ -768,7 +768,7 @@
         "apps": "workspace:*",
         "class-variance-authority": "0.7.1",
         "clsx": "2.1.1",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "mdast-util-from-markdown": "2.0.3",
         "mdast-util-gfm": "3.1.0",
         "micromark-extension-gfm": "3.0.0",
@@ -794,8 +794,8 @@
     "packages/utils": {
       "name": "@executor-js/utils",
       "dependencies": {
-        "@effect/platform-node": "4.1.4",
-        "effect": "4.1.4",
+        "@effect/platform-node": "4.2.1",
+        "effect": "4.2.1",
         "ipaddr.js": "2.5.0",
       },
       "devDependencies": {
@@ -807,7 +807,7 @@
       "dependencies": {
         "@executor-js/catalog": "workspace:*",
         "@executor-js/utils": "workspace:*",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
       },
     },
     "playground/demo-apps/axiom": {
@@ -851,8 +851,8 @@
       "name": "@executor-js/fumadb-playground",
       "dependencies": {
         "@effect/sql-pg": "4.1.4",
-        "@effect/sql-sqlite-node": "4.1.4",
-        "effect": "4.1.4",
+        "@effect/sql-sqlite-node": "4.2.1",
+        "effect": "4.2.1",
         "fumadb-effect": "workspace:*",
       },
     },
@@ -860,27 +860,27 @@
       "name": "@executor-playground/hosted",
       "dependencies": {
         "@executor-js/hosted-server": "workspace:*",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
       },
     },
     "playground/sdk": {
       "name": "@executor-js/playground",
       "dependencies": {
-        "@effect/platform-node": "4.1.4",
+        "@effect/platform-node": "4.2.1",
         "@effect/sql-pglite": "4.1.4",
         "@executor-js/sdk": "workspace:*",
         "apps": "workspace:*",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
         "fumadb-effect": "workspace:*",
       },
     },
     "policy": {
       "name": "@executor-js/test-policy",
       "dependencies": {
-        "@effect/platform-node": "4.1.4",
+        "@effect/platform-node": "4.2.1",
         "@executor-js/journeys": "workspace:*",
         "@executor-js/lab": "workspace:*",
-        "effect": "4.1.4",
+        "effect": "4.2.1",
       },
     },
   },
@@ -896,6 +896,7 @@
   ],
   "patchedDependencies": {
     "@effect/sql-pg@4.1.4": "patches/@effect%2Fsql-pg@4.1.4.patch",
+    "@opencode-ai/codemode@0.0.0-dev-19272": "patches/@opencode-ai%2Fcodemode@0.0.0-dev-19272.patch",
     "alchemy@2.0.0-beta.80": "patches/alchemy@2.0.0-beta.80.patch",
     "@electron/notarize@2.5.0": "patches/@electron%2Fnotarize@2.5.0.patch",
     "@cfworker/json-schema@4.1.1": "patches/@cfworker%2Fjson-schema@4.1.1.patch",
@@ -903,9 +904,8 @@
     "tailwindcss-iso@1.0.7": "patches/tailwindcss-iso@1.0.7.patch",
     "pg-cloudflare@1.4.0": "patches/pg-cloudflare@1.4.0.patch",
     "@swagger-api/apidom-ns-openapi-3-1@1.11.6": "patches/@swagger-api%2Fapidom-ns-openapi-3-1@1.11.6.patch",
-    "effect@4.1.4": "patches/effect@4.1.4.patch",
-    "@electric-sql/pglite@0.5.8": "patches/@electric-sql%2Fpglite@0.5.8.patch",
     "better-auth@1.7.20": "patches/better-auth@1.7.20.patch",
+    "@electric-sql/pglite@0.5.8": "patches/@electric-sql%2Fpglite@0.5.8.patch",
     "@effect/sql-pglite@4.1.4": "patches/@effect%2Fsql-pglite@4.1.4.patch",
     "@better-auth/api-key@1.7.20": "patches/@better-auth%2Fapi-key@1.7.20.patch",
     "@cloudflare/worker-bundler@0.2.4": "patches/@cloudflare%2Fworker-bundler@0.2.4.patch",
@@ -916,15 +916,15 @@
     "@alchemy.run/cloudflare-runtime@2.0.0-beta.80": "patches/@alchemy.run%2Fcloudflare-runtime@2.0.0-beta.80.patch",
     "blume@1.7.3": "patches/blume@1.7.3.patch",
     "@better-auth/oauth-provider@1.7.20": "patches/@better-auth%2Foauth-provider@1.7.20.patch",
-    "@opencode-ai/codemode@0.0.0-dev-19272": "patches/@opencode-ai%2Fcodemode@0.0.0-dev-19272.patch",
+    "effect@4.2.1": "patches/effect@4.2.1.patch",
   },
   "overrides": {
-    "@effect/platform-bun": "4.1.4",
-    "@effect/platform-node": "4.1.4",
-    "@effect/platform-node-shared": "4.1.4",
-    "@effect/sql-d1": "4.1.4",
-    "@effect/sql-sqlite-do": "4.1.4",
-    "effect": "4.1.4",
+    "@effect/platform-bun": "4.2.1",
+    "@effect/platform-node": "4.2.1",
+    "@effect/platform-node-shared": "4.2.1",
+    "@effect/sql-d1": "4.2.1",
+    "@effect/sql-sqlite-do": "4.2.1",
+    "effect": "4.2.1",
     "workerd": "1.20261117.1",
   },
   "packages": {
@@ -1244,23 +1244,23 @@
 
     "@distilled.cloud/zerossl": ["@distilled.cloud/zerossl@1.0.0-rc.13", "", { "dependencies": { "@distilled.cloud/core": "1.0.0-rc.13" }, "peerDependencies": { "effect": "^4.0.0" } }, "sha512-dnxhg39lZjpTdZbHCVYPoUC9E2r8eSHbqiYDhSq2EurVPJcc9YRXlxZR1bP1nniSp078XV8GA+aUECt/Z56aQg=="],
 
-    "@effect/atom-react": ["@effect/atom-react@4.1.4", "", { "peerDependencies": { "effect": "^4.1.4", "react": ">=19.0.0 <20.0.0", "scheduler": ">=0.25.0 <0.29.0" } }, "sha512-Xj58DcAzKsysHhzBCPaz2v1QAJq6NvMdGVmG7SV4zkw1RMiTZv8gaOXA1VqIRlpmvdspMwRe/BQ4eayuzRZTpQ=="],
+    "@effect/atom-react": ["@effect/atom-react@4.2.1", "", { "peerDependencies": { "effect": "^4.2.1", "react": ">=19.0.0 <20.0.0", "scheduler": ">=0.25.0 <0.29.0" } }, "sha512-xM80ymZEG6ZfH3xyGnYZS+haJ2gL6ywkcF7o2bUhXb8/Buh5mGthNM8UDsH07R7L2RFixJu+rWDQtCt1QKGZjQ=="],
 
-    "@effect/platform-bun": ["@effect/platform-bun@4.1.4", "", { "dependencies": { "@effect/platform-node-shared": "4.1.4" }, "peerDependencies": { "effect": "^4.1.4" } }, "sha512-Vdq82GOrD5HVF43aXVwHeX+4uIOrgAnjju9MEyizzFZ3yt3A6x9prtmHej1q/zAOaeNddtkpPr2ExHEvZ13S6Q=="],
+    "@effect/platform-bun": ["@effect/platform-bun@4.2.1", "", { "dependencies": { "@effect/platform-node-shared": "4.2.1" }, "peerDependencies": { "effect": "^4.2.1" } }, "sha512-Qlb5gRX487De7gpTTcBkpBhkLqbX2LLF9PXkXDXu1Ayz6FQ7pmWc6396aa/6tGbf1rcOl5ETlprzsGQXMOflMw=="],
 
-    "@effect/platform-node": ["@effect/platform-node@4.1.4", "", { "dependencies": { "@effect/platform-node-shared": "4.1.4", "undici": "^8.12.4" }, "peerDependencies": { "effect": "^4.1.4", "redis": ">=5.1.0 <7.0.0" } }, "sha512-h7QExTPq/RfYtHP/8tMlgfBvqYsuJKhxfkU6w0+NaF/ihqQ8Y3GH9t28ltupQjoqMM7P6W5gy8rOji7F0qVrmg=="],
+    "@effect/platform-node": ["@effect/platform-node@4.2.1", "", { "dependencies": { "@effect/platform-node-shared": "4.2.1", "undici": "^8.14.0" }, "peerDependencies": { "effect": "^4.2.1", "redis": ">=5.1.0 <7.0.0" } }, "sha512-CnhbuIoM8oxEzgsRznv7cCyaQtN8XBMoDuUtd7z/V759GlJOBZccu6L84Su5LQb+i1ywoZQ+K2laF8ZX9v7rHQ=="],
 
-    "@effect/platform-node-shared": ["@effect/platform-node-shared@4.1.4", "", { "dependencies": { "@types/ws": "^8.18.2", "ws": "^8.22.1" }, "peerDependencies": { "effect": "^4.1.4" } }, "sha512-DWdfphHGOFJNj/mYadgpT3jIm8aRXDcPrQiGXFBH4p2H4XmA7iYMrPsI8NxVgZ7kNX0q1+FGJZJama0tINHRAg=="],
+    "@effect/platform-node-shared": ["@effect/platform-node-shared@4.2.1", "", { "dependencies": { "@types/ws": "^8.18.2", "ws": "^8.23.1" }, "peerDependencies": { "effect": "^4.2.1" } }, "sha512-c2dtjIuXQZ9O5NfizsFnV5ecIDGx/AekcS8dMXT1WVAf+hreBypVyYnpWYjkKqCxaJUqBfFkByJWsm8yruzsMQ=="],
 
-    "@effect/sql-d1": ["@effect/sql-d1@4.1.4", "", { "dependencies": { "@cloudflare/workers-types": "^5.20261107.1" }, "peerDependencies": { "effect": "^4.1.4" } }, "sha512-x7UtDPNCgcAz6lvGbrf0INHxztV0qV8i4qleqPb31ADeilz7MnGYJ5Qhprqod+ySBUNPdsvXNRE9vm36TznIdg=="],
+    "@effect/sql-d1": ["@effect/sql-d1@4.2.1", "", { "dependencies": { "@cloudflare/workers-types": "^5.20261128.1" }, "peerDependencies": { "effect": "^4.2.1" } }, "sha512-zZY9r3Maefehz3ZmauZNrczJyXpHO+hp4/lqhKw5nvEZ3DG0aelVuoFV0vCUna2+DfeKCR1LUWKfbcYqYd3bnw=="],
 
     "@effect/sql-pg": ["@effect/sql-pg@4.1.4", "", { "peerDependencies": { "effect": "^4.1.4" } }, "sha512-DHsmpIfJeCYiJVk3JwMQFAWaQAmKV/elUbBCjHFP7qeZtJ8dViUV/y/AHdUaZ+OmMwtr8J7ZXA7AlsKZ9hPiQA=="],
 
     "@effect/sql-pglite": ["@effect/sql-pglite@4.1.4", "", { "dependencies": { "@electric-sql/pglite": "^0.5.15" }, "peerDependencies": { "effect": "^4.1.4" } }, "sha512-tkQjtcNLjdBlhdlPbEjtEDZ8EKVprecNarBs6J/4FsFJDOmxPSYprKGlFT2R1awAEPgLpPOjjQ5B6S96xnQtqw=="],
 
-    "@effect/sql-sqlite-do": ["@effect/sql-sqlite-do@4.1.4", "", { "peerDependencies": { "effect": "^4.1.4" } }, "sha512-qeL9J7hgjvKmZu86d6jnzjts+lqxz/Lm/KOPka71++fl30sx9QoQLdHgmzC92S0TydC5EGO7i7rJRhLv4FV+qw=="],
+    "@effect/sql-sqlite-do": ["@effect/sql-sqlite-do@4.2.1", "", { "peerDependencies": { "effect": "^4.2.1" } }, "sha512-ZtD6B4ngY0szcvwuwKVAdvdegIyHJTUMz4YD/N3nVRL4pCPhBcgN8jArNcIZt/ke08RpSEdxUaXPWWP3xi5vOg=="],
 
-    "@effect/sql-sqlite-node": ["@effect/sql-sqlite-node@4.1.4", "", { "peerDependencies": { "effect": "^4.1.4" } }, "sha512-vEB3Xv7TftvZscuyee8doM1rXr0Dle5jxpuvjaEBlZkGAsUt0YvGudnOfEvUHMicE8wEuDQfpjWXM1q9HjNKUA=="],
+    "@effect/sql-sqlite-node": ["@effect/sql-sqlite-node@4.2.1", "", { "peerDependencies": { "effect": "^4.2.1" } }, "sha512-0GB2+aieNykbrC2IDNURRm1elicgk7TVxXRK0kIB1c50RCrE7XaVUKtzisXFsBt5+GY92gqwx7f32h8eNjb/0Q=="],
 
     "@effect/tsgo": ["@effect/tsgo@0.51.1", "", { "optionalDependencies": { "@effect/tsgo-darwin-arm64": "0.51.1", "@effect/tsgo-darwin-x64": "0.51.1", "@effect/tsgo-linux-arm": "0.51.1", "@effect/tsgo-linux-arm64": "0.51.1", "@effect/tsgo-linux-x64": "0.51.1", "@effect/tsgo-win32-arm64": "0.51.1", "@effect/tsgo-win32-x64": "0.51.1" }, "bin": { "effect-tsgo": "dist/effect-tsgo.cjs" } }, "sha512-i6mA6cNah+0mkPdu8qZILCO3Pnd9kWo03/s82Ju+1DFhdL28HFagi+1PRGxqgq1uMaHziWQ+ciKvOmIoks2RdA=="],
 
@@ -1278,7 +1278,7 @@
 
     "@effect/tsgo-win32-x64": ["@effect/tsgo-win32-x64@0.51.1", "", { "os": "win32", "cpu": "x64" }, "sha512-5HO1TJkWMlErIXbfKKWEMzg0Jj0MPQAzs0g1k7wA3B1ZxNDoDY9iRu5eGM+G1a4HmKl3zA7hQZd0ch2Dh4MohQ=="],
 
-    "@effect/vitest": ["@effect/vitest@4.1.4", "", { "peerDependencies": { "effect": "^4.1.4", "vitest": ">=5.0.0 <6.0.0" } }, "sha512-AKpZ6zKihCRhY7hDbiQ2yp/krw+afIkxDRjFMwwzMiyhd0iYk0WaHa9J6GGC7TUF/C7HP2dZyMVq5xC0Qm/2/g=="],
+    "@effect/vitest": ["@effect/vitest@4.2.1", "", { "peerDependencies": { "effect": "^4.2.1", "vitest": ">=5.0.0 <6.0.0" } }, "sha512-7F/u/v1xbegPssiyTjGUzpFe2U0V/+jJ4I0KgPPjdc4HNHb35fDPJBWd57Ok8GdT2EDF9n8DIa6EHMcFCCFQfg=="],
 
     "@electric-sql/pglite": ["@electric-sql/pglite@0.5.8", "", {}, "sha512-n9tsbUOhwx2epK1V0ZG9Ar4SHWUju04dhmzZXiSBXwBoleOvIfals33NAaWgagQVAL4Rbvx/Ptsu3P+pA09f6Q=="],
 
@@ -3264,7 +3264,7 @@
 
     "ee-first": ["ee-first@1.1.1", "", {}, "sha512-WMwm9LhRUo+WUaRN+vRuETqG89IgZphVSNkdFgeb6sS/E4OrDIN7t48CAewSHXc6C8lefD8KKfr5vY61brQlow=="],
 
-    "effect": ["effect@4.1.4", "", {}, "sha512-Tgrv/9FN+TZYyOn8XSli+fVqAfwDrDAkiX5Uu9vztINb675VTQdhD0gWI5Kzvhlh9QqzjZvw72iugqw5pwoghQ=="],
+    "effect": ["effect@4.2.1", "", {}, "sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw=="],
 
     "ejs": ["ejs@3.1.10", "", { "dependencies": { "jake": "^10.8.5" }, "bin": { "ejs": "bin/cli.js" } }, "sha512-UeJmFfOrAQS8OJWPZ4qtgHyWExa088/MtK5UEyoJGFH67cDEXkZSviOiKRCZ4Xij0zxI3JECgYs3oKx+AizQBA=="],
 
@@ -4906,15 +4906,15 @@
 
     "@cloudflare/worker-bundler/typescript": ["typescript@6.0.3", "", { "bin": { "tsc": "bin/tsc", "tsserver": "bin/tsserver" } }, "sha512-y2TvuxSZPDyQakkFRPZHKFm+KKVqIisdg9/CZwm9ftvKXLP8NRWj38/ODjNbr43SsoXqNuAisEf1GdCxqWcdBw=="],
 
-    "@effect/platform-node/undici": ["undici@8.12.4", "", {}, "sha512-8Mx+uNKKER2bA4AdtedkqRbwUCIJFr2nJckXRe5yrDqzePqwLP7VNcctN8/XdmDSbF7mS+jJKIszlL+vbam1VA=="],
+    "@effect/platform-node/undici": ["undici@8.14.1", "", {}, "sha512-mZ8eZekRw1Cv94xAigmXNwZJqvLz8VSt4w61TYkf61twqjTMog818vNzOIbnnuUeyWE5VrKQHG3607WVwRHEGQ=="],
 
     "@effect/platform-node-shared/@types/ws": ["@types/ws@8.18.2", "", { "dependencies": { "@types/node": "*" } }, "sha512-67MQl+fpWKVTT1NYdnmo3U4sc/xPo/zQBncVnI74qmQa0z/b+1g6iYqNmGCPbxO+zz2aklb08a0oHfegiVd0/w=="],
 
-    "@effect/platform-node-shared/ws": ["ws@8.22.2", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-/rEZ2ejown2N5gxVTHUu9bVVC7ttu0/Tgzf5hbTOixR3Fs7mbbXgn2DbdbcKgJOmpQMtrIUWivtYuVMnp/W/yA=="],
+    "@effect/platform-node-shared/ws": ["ws@8.23.2", "", { "peerDependencies": { "bufferutil": "^4.0.1", "utf-8-validate": ">=5.0.2" }, "optionalPeers": ["bufferutil", "utf-8-validate"] }, "sha512-k8Zc7HsqpROHbKpQHKLrwhmxCjtQjinQaM0+9KTmMvwl+kKvLKS3DZWvJYcBVcc1bRX0lo9T0zgVwmmclQ9V7g=="],
 
-    "@effect/sql-d1/@cloudflare/workers-types": ["@cloudflare/workers-types@5.20261110.1", "", {}, "sha512-XOr3TDQ2sNDiP9zoZtdwYVhuLZ3aFY+G+G4iSeNO9p/HDSveZJpyCbUtmpEElaClLBe9hIzfN26qd0i/S7ksPg=="],
+    "@effect/sql-d1/@cloudflare/workers-types": ["@cloudflare/workers-types@5.20261207.1", "", {}, "sha512-VTDKl/dJDuNCBNEu95D1CPEV+y69Ak3lFw2xdgVyv29zHjGPYJrPbVN0fKqtPx6rUUjOhWVcOOZhN9ieixLq3Q=="],
 
-    "@effect/sql-pglite/@electric-sql/pglite": ["@electric-sql/pglite@0.5.16", "", {}, "sha512-Nj8KcIsJL748W408U2N8q4+9IlONdpRIU8MJypIAAINMJ5nqKyqpX7Mgg/5XKkXiAib3AoZGR6hnJFlrlLBrcg=="],
+    "@effect/sql-pglite/@electric-sql/pglite": ["@electric-sql/pglite@0.5.17", "", {}, "sha512-8SvKjiUjaU+0O0dbxjOfN+jXz14TEqDWbwDkYOW1aQ11y/ph2JvFVI27ABBo5nfw+ZfSqy4hKCNlbnbB1TDE+g=="],
 
     "@electron/asar/commander": ["commander@5.1.0", "", {}, "sha512-P0CysNDQ7rtVw4QIQtm+MRxV66vKFSvlsQvGYXZWR3qFU0jlMKHZZZgw8e+8DSah4UDKMqnknRDQz+xuQXQ/Zg=="],
 

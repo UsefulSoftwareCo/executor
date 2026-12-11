@@ -1,5 +1,6 @@
 import { CodeMode } from "@opencode-ai/codemode";
 import { Effect, Option, Predicate, Result, Schema } from "effect";
+import { McpSchema } from "effect/ai";
 import { Base64Url } from "effect/encoding";
 import { AppSlug, type AppAccounts, type AppId, type Tool as AppTool } from "@executor-js/sdk/core";
 import type { AppOnly, McpBackend } from "../contracts/backend.ts";
@@ -31,6 +32,8 @@ export const surfaceLimits = {
   instructionDetails: 40,
   detailWait: "4 seconds",
 } as const;
+
+export type CatalogRead = <A, E, R>(read: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>;
 
 export interface SurfaceApp {
   readonly id: AppId;
@@ -198,13 +201,14 @@ export const appDetail = <E extends Error>(
 
 export const appDetails = <E extends Error>(
   backend: McpBackend<E>,
+  read: CatalogRead,
   apps: ReadonlyArray<SurfaceApp>,
   limit: (app: SurfaceApp, index: number) => number,
 ) =>
   Effect.forEach(
     apps,
     (app, index) =>
-      appDetail(backend, app, limit(app, index)).pipe(
+      read(appDetail(backend, app, limit(app, index))).pipe(
         Effect.map((detail) => [app.id, detail] as const),
       ),
     { concurrency: surfaceLimits.detailConcurrency },
@@ -335,6 +339,7 @@ const guarded = <A, E, R>(effect: Effect.Effect<A | undefined, E, R>) =>
 
 export const directPage = <E extends Error>(
   backend: McpBackend<E>,
+  read: CatalogRead,
   apps: ReadonlyArray<SurfaceApp>,
   cursor: DirectCursor | undefined,
 ): Effect.Effect<DirectPage> =>
@@ -352,14 +357,14 @@ export const directPage = <E extends Error>(
       if (app === undefined) continue;
       let offset = cursor !== undefined && app.slug === cursor.app ? cursor.offset : 0;
       if (shown.length >= surfaceLimits.directPageTools) return stop(app, offset);
-      const target = yield* guarded(openApp(backend, app.id));
+      const target = yield* read(guarded(openApp(backend, app.id)));
       if (target === undefined) continue;
       const appAmbiguous = ambiguous.has(app.id);
       for (;;) {
         const room = surfaceLimits.directPageTools - shown.length;
         if (room <= 0) return stop(app, offset);
-        const chunk = yield* guarded(
-          readChunk(backend, target, offset, Math.min(surfaceLimits.directChunk, room)),
+        const chunk = yield* read(
+          guarded(readChunk(backend, target, offset, Math.min(surfaceLimits.directChunk, room))),
         );
         if (chunk === undefined) break;
         for (const item of chunk.items) {
@@ -378,15 +383,16 @@ export const directPage = <E extends Error>(
 
 const findDirect = <E extends Error>(
   backend: McpBackend<E>,
+  read: CatalogRead,
   app: SurfaceApp,
   ambiguous: boolean,
   name: string,
 ) =>
   Effect.gen(function* () {
-    const target = yield* openApp(backend, app.id);
+    const target = yield* read(openApp(backend, app.id));
     if (target === undefined) return undefined;
     for (let offset = 0; ;) {
-      const chunk = yield* readChunk(backend, target, offset, surfaceLimits.directChunk);
+      const chunk = yield* read(readChunk(backend, target, offset, surfaceLimits.directChunk));
       const found = chunk.items.find((item) => directName(app, item.tool, ambiguous) === name);
       if (found !== undefined) return found.tool;
       offset = chunk.end;
@@ -405,13 +411,14 @@ export const resolveRouter = (
 
 export const resolveDirect = <E extends Error>(
   backend: McpBackend<E>,
+  read: CatalogRead,
   apps: ReadonlyArray<SurfaceApp>,
   name: string,
 ): Effect.Effect<Resolved | undefined, E> =>
   Effect.gen(function* () {
     const ambiguous = ambiguousAppIds(apps);
     for (const app of apps.filter((candidate) => couldMatchApp(candidate, name))) {
-      const tool = yield* findDirect(backend, app, ambiguous.has(app.id), name);
+      const tool = yield* findDirect(backend, read, app, ambiguous.has(app.id), name);
       if (tool !== undefined)
         return { kind: "direct" as const, name, app, tool: tool.name, count: apps.length };
     }
@@ -459,7 +466,7 @@ export const routerTool = (app: SurfaceApp, detail: AppDetail | undefined) => {
     detail.more === 0 &&
     names.length > 0 &&
     names.length <= surfaceLimits.enumOperations;
-  return {
+  return new McpSchema.Tool({
     name: app.router,
     title: app.name,
     description: cut(
@@ -479,7 +486,7 @@ export const routerTool = (app: SurfaceApp, detail: AppDetail | undefined) => {
     },
     annotations: { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
     _meta: ExecutionResultMeta,
-  };
+  });
 };
 
 const schemaMapKeys = new Set(["properties", "patternProperties", "$defs", "definitions"]);
@@ -521,42 +528,50 @@ const sanitizeSchemaNode = (value: unknown): unknown => {
   return output;
 };
 
-const objectSchema = (schema: Readonly<Record<string, unknown>>) => {
-  if (schema["type"] !== "object")
-    return { type: "object", properties: {}, additionalProperties: true };
+const anyObject: McpSchema.ToolJson = {
+  type: "object",
+  properties: {},
+  additionalProperties: true,
+};
+
+const objectSchema = (schema: Readonly<Record<string, unknown>>): McpSchema.ToolJson => {
+  if (schema["type"] !== "object") return anyObject;
   const cleaned = sanitizeSchemaNode(schema);
-  return Predicate.isReadonlyObject(cleaned)
-    ? cleaned
-    : { type: "object", properties: {}, additionalProperties: true };
+  if (!Predicate.isReadonlyObject(cleaned)) return anyObject;
+  const { properties, required, ...rest } = cleaned;
+  return {
+    ...rest,
+    type: "object",
+    ...(Predicate.isReadonlyObject(properties)
+      ? {
+          properties: Object.fromEntries(
+            Object.entries(properties).filter(
+              ([, value]) => typeof value === "boolean" || Predicate.isReadonlyObject(value),
+            ),
+          ) as McpSchema.ToolJson["properties"],
+        }
+      : {}),
+    ...(Array.isArray(required)
+      ? { required: required.filter((name): name is string => typeof name === "string") }
+      : {}),
+  };
 };
 
-export const directTool = (entry: DirectTool) => ({
-  name: entry.name,
-  title: `${entry.app.name}: ${entry.tool.title ?? entry.tool.name}`,
-  description: cut(
-    `Live ${entry.app.name} (${entry.app.slug}). ${oneLine(entry.tool.description)}`,
-    2_000,
-  ),
-  inputSchema: objectSchema(entry.tool.inputSchema),
-  annotations:
-    entry.tool.readOnly === true
-      ? { readOnlyHint: true, destructiveHint: false, openWorldHint: true }
-      : { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
-  _meta: ExecutionResultMeta,
-});
-
-export const projectToolForProtocol = (
-  tool: Readonly<Record<string, unknown>>,
-  legacy2025: boolean,
-): Readonly<Record<string, unknown>> => {
-  if (!legacy2025) return tool;
-  const { title, _meta: _, annotations, ...rest } = tool;
-  const merged =
-    typeof title === "string"
-      ? { ...(Predicate.isReadonlyObject(annotations) ? annotations : {}), title }
-      : annotations;
-  return merged === undefined ? rest : { ...rest, annotations: merged };
-};
+export const directTool = (entry: DirectTool) =>
+  new McpSchema.Tool({
+    name: entry.name,
+    title: `${entry.app.name}: ${entry.tool.title ?? entry.tool.name}`,
+    description: cut(
+      `Live ${entry.app.name} (${entry.app.slug}). ${oneLine(entry.tool.description)}`,
+      2_000,
+    ),
+    inputSchema: objectSchema(entry.tool.inputSchema),
+    annotations:
+      entry.tool.readOnly === true
+        ? { readOnlyHint: true, destructiveHint: false, openWorldHint: true }
+        : { readOnlyHint: false, destructiveHint: true, openWorldHint: true },
+    _meta: ExecutionResultMeta,
+  });
 
 const fitList = (items: ReadonlyArray<string>, budget: number, separator = ", ") => {
   const kept: Array<string> = [];
