@@ -1,21 +1,22 @@
 import { expect } from "@effect/vitest";
 import { property, tests } from "@executor-js/lab";
-import { Effect, Option, Schema } from "effect";
+import { Effect, Option, Redacted, Schema } from "effect";
 import { SqlClient } from "effect/sql";
 import { sqlAdapter } from "fumadb-effect/sql";
 import { pgliteLayer } from "fumadb-effect/pglite";
 import { column, idColumn, schema, table, type AnySchema } from "fumadb-effect/schema";
 import {
   IndexOnlyVersionChangesTables,
-  currentIndexes,
   executorDatabase,
   indexOnlyVersion,
   storageSchemas,
   trailingIndexVersions,
+  version4019Indexes,
 } from "../src/implementation/storage-migrations.ts";
 import { makeExecutorStorage } from "../src/implementation/storage.ts";
-import { OAuthClientId } from "../src/contracts/oauth.ts";
-import { OwnerId } from "../src/contracts/shared.ts";
+import { aesGcmCredentials } from "../src/implementation/credentials.ts";
+import { OAuthClientId, OAuthGrant } from "../src/contracts/oauth.ts";
+import { AccountId, OwnerId } from "../src/contracts/shared.ts";
 import declarations from "./storage-versions.verifies.ts";
 
 const id = () => idColumn("id", Schema.String, { type: "varchar(255)" });
@@ -139,16 +140,15 @@ const freshAt4019 = Effect.gen(function* () {
   const migrator = yield* executorDatabase.client(sqlAdapter({ provider: "postgresql" }))
     .createMigrator;
   yield* (yield* migrator.migrateTo("4.0.19")).execute;
-  for (const statement of currentIndexes) yield* sql.unsafe(statement).unprepared;
+  for (const statement of version4019Indexes) yield* sql.unsafe(statement).unprepared;
 });
 
 const ormAt4019 = () =>
   executorDatabase.client(sqlAdapter({ provider: "postgresql" })).orm("4.0.19");
 
-const storedOAuthClientsRoundTrip = (
-  db: Omit<ReturnType<typeof ormAt4019>, "schema">,
-  suffix: string,
-) =>
+type StorageSince4019 = Omit<ReturnType<typeof ormAt4019>, "schema">;
+
+const storedOAuthClientsRoundTrip = (db: StorageSince4019, suffix: string) =>
   Effect.gen(function* () {
     const owner = OwnerId.make("organization:fixture");
     const client = OAuthClientId.make(`oac_fixture_${suffix}`);
@@ -181,6 +181,21 @@ const storedOAuthClientsRoundTrip = (
       }),
     ).toMatchObject({ owner, client });
   });
+
+const machineAccount = AccountId.make("acc_fixture_machine");
+const machineGrantAt4020 = {
+  grant: "client_credentials",
+  server: { issuer: "https://issuer.example", token_endpoint: "https://issuer.example/token" },
+  client: {
+    client_id: "fixture-client",
+    client_secret: "fixture-secret",
+    token_endpoint_auth_method: "client_secret_basic",
+  },
+  scopes: ["fixture:read"],
+  response: { type: "object", properties: { access_token: { type: "string" } } },
+  fields: { access_token: "fixture-access" },
+  expiresAt: 1_900_000_000_000,
+};
 
 const scopeKey = "executor_workflow_runs_scope_key";
 const contextKey = "executor_webhooks_context_key";
@@ -395,9 +410,10 @@ tests(declarations, {
         );
         const previous = ormAt4019();
         yield* storedOAuthClientsRoundTrip(previous, "4019");
-        yield* storedOAuthClientsRoundTrip(storage.orm("4.0.20"), "4020");
+        yield* storedOAuthClientsRoundTrip(storage.orm("4.0.21"), "4021");
         const seeded = upgraded && collide;
-        for (const db of [previous, storage.orm("4.0.20")]) {
+        const stores: ReadonlyArray<StorageSince4019> = [previous, storage.orm("4.0.21")];
+        for (const db of stores) {
           expect(yield* db.findMany("workflowRuns", {})).toHaveLength(
             seeded ? collidingRuns.length : 0,
           );
@@ -417,5 +433,40 @@ tests(declarations, {
         fresh: { start: "fresh", collide: false },
       },
     },
+  ),
+  "grants-saved-at-4020-read-at-4021": property(
+    { start: Schema.Literals(["4.0.19", "4.0.20"]) },
+    ({ start }) =>
+      Effect.gen(function* () {
+        const credentials = yield* aesGcmCredentials(
+          Redacted.make("01".repeat(32)),
+          globalThis.crypto,
+        );
+        yield* migrateToShipped(start);
+        yield* ormAt4019().create("oauthGrants", {
+          id: machineAccount,
+          encrypted: yield* credentials.encrypt(machineAccount, Redacted.make(machineGrantAt4020)),
+          status: "ready_fixture",
+          updatedAt: new Date(0),
+        });
+        const storage = yield* makeExecutorStorage({ provider: "postgresql" });
+        yield* storage.migrate;
+        const row = yield* storage
+          .orm("4.0.21")
+          .findFirst("oauthGrants", { where: (b) => b("id", "=", machineAccount) });
+        expect(row).toMatchObject({ status: "ready_fixture", subjectAccount: null });
+        const saved = yield* credentials.decrypt(
+          machineAccount,
+          Redacted.make(row?.encrypted ?? new Uint8Array()),
+        );
+        const grant = Option.getOrUndefined(
+          yield* Schema.decodeUnknownEffect(OAuthGrant)(Redacted.value(saved)).pipe(Effect.option),
+        );
+        expect(grant).toEqual(machineGrantAt4020);
+        expect(
+          grant === undefined ? undefined : yield* Schema.encodeUnknownEffect(OAuthGrant)(grant),
+        ).toEqual(machineGrantAt4020);
+      }).pipe(Effect.provide(pgliteLayer())),
+    { runs: 2 },
   ),
 });

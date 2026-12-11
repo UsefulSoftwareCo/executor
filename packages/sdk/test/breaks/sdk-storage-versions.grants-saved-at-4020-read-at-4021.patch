@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/contracts/oauth.ts b/packages/sdk/src/contracts/oauth.ts
+--- a/packages/sdk/src/contracts/oauth.ts
++++ b/packages/sdk/src/contracts/oauth.ts
+@@ -1721,7 +1721,7 @@
+  * credential since it was selected. Grants saved before it was retained belong to the account's
+  * current generation, since every sign-in since then records it.
+  */
+-const grantGeneration = Schema.optional(Schema.Int);
++const grantGeneration = Schema.Int;
+ /**
+  * https://openid.net/specs/openid-connect-core-1_0.html#RefreshTokenResponse: a renewal may be
+  * issued an ID token. A renewal keeps it, stored encrypted and never projected to `fields`, only

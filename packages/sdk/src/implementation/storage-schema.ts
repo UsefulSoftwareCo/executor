@@ -713,3 +713,29 @@ export const version4019Tables = {
 
 export const version4019ScopedRunKeyIndex =
   "CREATE UNIQUE INDEX IF NOT EXISTS executor_workflow_runs_scope_key ON executor_workflow_runs (app, COALESCE(actor, ''), scope, start_key)";
+
+const subjectBoundOAuthGrants = table("executor_oauth_grants", {
+  ...version4019Tables.oauthGrants.columns,
+  subjectAccount: column("subject_account", Schema.NullOr(AccountId), {
+    type: "varchar(255)",
+  }).default(null),
+});
+
+/**
+ * external: migrations run before replacement servers deploy, so 4.0.20 servers still delete
+ * accounts for a while without reading `subject_account` and can leave it naming a removed
+ * account. Resolving that subject account finds none, and the account that names it asks to be
+ * connected again. Until it is upgraded, a 4.0.20 server also cannot decode an On-Behalf-Of
+ * grant, so that account reads as unavailable there, and its renewals save a grant without the
+ * `idToken` it does not know. An account that exchanges that ID token then renews its subject
+ * account once on its next use, on an upgraded server, which keeps one again; nobody has to sign
+ * in again.
+ */
+export const version4021Tables = {
+  ...version4019Tables,
+  oauthGrants: subjectBoundOAuthGrants,
+};
+
+export const version4021Indexes = [
+  "CREATE INDEX IF NOT EXISTS executor_oauth_grants_subject_account ON executor_oauth_grants (subject_account) WHERE subject_account IS NOT NULL",
+] as const;

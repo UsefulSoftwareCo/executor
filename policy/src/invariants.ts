@@ -1063,6 +1063,21 @@ export const invariants = {
       "fumadb-effect/sql",
     ],
   },
+  "storage-reads-grants-saved-before-subject-accounts": {
+    file: "packages/sdk/test/storage-versions.test.ts",
+    rule: "A client-credentials grant saved at 4.0.19 or 4.0.20, which holds no generation and no ID token, decodes after the upgrade to the latest storage to exactly what was saved and encodes back to it, and its row names no subject account.",
+    whyNoSurface:
+      "A grant saved by an earlier release exists only in a database that release wrote; a surface on the latest release can only create grants in the latest shape.",
+    imports: [
+      "../src/contracts/oauth.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/credentials.ts",
+      "../src/implementation/storage-migrations.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+      "fumadb-effect/sql",
+    ],
+  },
   "destination-never-a-private-address": {
     file: "packages/utils/test/url-policy.test.ts",
     rule: "The destination check admits no spelling of a private, loopback, link-local, shared, benchmarking, multicast or reserved address (dotted, integer, hex, octal, short, IPv4-mapped, IPv4-compatible, NAT64, 6to4 or native IPv6) when loopback is disallowed, and nothing but loopback when only loopback is allowed.",

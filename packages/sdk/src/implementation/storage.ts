@@ -3,7 +3,7 @@ import { SqlClient } from "effect/sql";
 import { sqlAdapter } from "fumadb-effect/sql";
 import type { Provider as SqlProvider } from "fumadb-effect";
 import { makeReactiveStore } from "@executor-js/reactivity";
-import { StorageError } from "../contracts/shared.ts";
+import { StorageError, type OwnerId } from "../contracts/shared.ts";
 import { bindOrm } from "./reactive-orm.ts";
 import {
   currentIndexes,
@@ -16,12 +16,38 @@ import { makeToolSearchStore } from "./tool-search-store.ts";
 
 const latestVersion = storageSchemas.at(-1)?.version;
 
+/**
+ * external: Postgres holds `pg_advisory_xact_lock` until the transaction that took it ends, so
+ * the database's `exclusive` works only on Postgres, and calling it outside a transaction is a
+ * defect it dies on. A key names what it serializes, so two callers cannot pick the same lock by
+ * accident. Only the SDK's own storage and service implementations may add a `kind`, never a
+ * product or an app, and only with review: each one is a raw-SQL lock every product's database
+ * takes.
+ */
+export interface ExclusiveKey {
+  readonly kind: "oauth-subject-accounts";
+  readonly owner: OwnerId;
+}
+
 export const makeExecutorStorage = (options: { readonly provider: SqlProvider }) =>
   Effect.gen(function* () {
     const sql = yield* SqlClient.SqlClient;
     const reactivity = yield* makeReactiveStore({ namespace: "executor" });
     const client = executorDatabase.client(sqlAdapter({ provider: options.provider }));
-    const db = bindOrm(client.orm("4.0.20"), sql, reactivity);
+    const db = {
+      ...bindOrm(client.orm("4.0.21"), sql, reactivity),
+      exclusive: (key: ExclusiveKey) =>
+        Effect.gen(function* () {
+          if (!(yield* reactivity.inTransaction))
+            return yield* Effect.die(
+              new Error(`exclusive(${key.kind}) was called outside a transaction`),
+            );
+          yield* sql`select pg_advisory_xact_lock(
+            hashtextextended(${`${key.kind}:${key.owner}`}, 0))`.pipe(
+            Effect.mapError(() => new StorageError()),
+          );
+        }),
+    };
     const checkMigration = Effect.gen(function* () {
       const migrator = yield* client.createMigrator;
       const version = yield* migrator.version;
@@ -68,7 +94,7 @@ export const makeExecutorStorage = (options: { readonly provider: SqlProvider })
       Effect.mapError(() => new StorageError()),
     );
     return {
-      orm: (_version: "4.0.20") => db,
+      orm: (_version: "4.0.21") => db,
       reactivity,
       toolSearch: makeToolSearchStore(sql),
       checkMigration,

@@ -23,5 +23,10 @@ export default {
         "storage upgraded from any shipped version, created fresh, or created fresh at 4.0.19 has none of the nine retired columns and both run and webhook unique keys without installation, renaming the older of any rows that only the installation kept apart",
       invariant: "storage-drops-retired-columns-and-rebuilds-unique-keys",
     },
+    "grants-saved-at-4020-read-at-4021": {
+      title:
+        "a client-credentials grant saved before 4.0.21, with no generation or ID token, is read unchanged after the upgrade and names no subject account",
+      invariant: "storage-reads-grants-saved-before-subject-accounts",
+    },
   },
 } as const satisfies TestFile;
