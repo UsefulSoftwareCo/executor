@@ -247,6 +247,7 @@ export const dashboard = (
         ...(chooseAgain === true ? { chooseAgain } : {}),
         redirectUri: new URL(OAuthCallbackPath, requestOrigin(config, request)).href,
       });
+      if (signIn.status === "completed") yield* wakeWebhookSources;
       return { ...signIn, connection: connection.id };
     });
   const access = dashboardAccess(config, auth);

@@ -336,11 +336,17 @@ export const startOAuth = (
     yield* checkConnection(yield* ownedConnection(executor, owner, input.connection));
     const client = yield* connectionClient(executor, owner, input);
     const { client: _selected, ...rest } = input;
-    return yield* executor.accountConnections.startOAuth({
-      ...rest,
-      owner,
-      ...(client === undefined ? {} : { client }),
-    });
+    return yield* executor.accountConnections
+      .startOAuth({
+        ...rest,
+        owner,
+        ...(client === undefined ? {} : { client }),
+      })
+      .pipe(
+        Effect.tap((result) =>
+          result.status === "completed" ? Effect.flatten(ScheduleWakeup) : Effect.void,
+        ),
+      );
   });
 export const completeOAuth = (
   owner: OwnerId,
