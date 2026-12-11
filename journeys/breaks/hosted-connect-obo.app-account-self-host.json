@@ -1,0 +1,4 @@
+{
+  "fails": "explained",
+  "why": "Offering the exchange form for an account everyone shares shows a form the server refuses, instead of explaining that the method works only for accounts each person links."
+}

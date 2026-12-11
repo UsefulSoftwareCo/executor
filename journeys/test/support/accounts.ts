@@ -29,6 +29,30 @@ export const connectAccount = (web: Web, name: string) =>
     await naming.waitFor({ state: "detached" });
   });
 
+export const openConnectForm = async (page: Page, provider: string) => {
+  await page
+    .getByRole("region", { name: provider })
+    .getByRole("button", { name: "Connect new account" })
+    .click();
+  return page.getByRole("dialog", { name: `Connect ${provider}` });
+};
+
+export const connectIdentity = (web: Web) =>
+  web.act("connect Identity", async (page) => {
+    const dialog = await openConnectForm(page, "Identity");
+    await dialog.getByLabel("Client ID").fill("identity-client");
+    await dialog.getByLabel("Client secret").fill("identity-secret");
+    await dialog.getByRole("button", { name: "Connect Identity" }).click();
+    await page.getByRole("dialog", { name: "Name this account" }).waitFor();
+  });
+
+export const chooseSubjectAccount = async (page: Page, account: RegExp) => {
+  const dialog = page.getByRole("dialog", { name: "Connect Downstream" });
+  await dialog.getByRole("combobox", { name: "Subject account" }).click();
+  await page.getByRole("option", { name: account }).click();
+  return dialog;
+};
+
 const Link = Schema.Struct({
   execution: Schema.Struct({
     value: Schema.Struct({ value: Schema.Struct({ url: Schema.String }) }),

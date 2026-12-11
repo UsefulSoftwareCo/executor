@@ -1,0 +1,12 @@
+diff --git a/packages/ui/src/implementation/dashboard/oauth-fields.tsx b/packages/ui/src/implementation/dashboard/oauth-fields.tsx
+--- a/packages/ui/src/implementation/dashboard/oauth-fields.tsx
++++ b/packages/ui/src/implementation/dashboard/oauth-fields.tsx
+@@ -387,7 +387,7 @@
+           )}
+         </>
+       )}
+-      {subjectSource !== undefined && (
++      {false && subjectSource !== undefined && (
+         <SubjectAccountField
+           source={subjectSource}
+           unavailable={subjectAccountsUnavailable}

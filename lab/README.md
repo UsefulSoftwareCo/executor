@@ -48,13 +48,13 @@ and `startCloud` (`lab/src/implementation/cloud.ts`, from a template built once 
 A **stand-in** plays a service outside the product, so a test can reach it with no network. Each is
 opt-in: a journey declares it or a test registers it, and nothing starts that was not asked for.
 
-| Stands in for                                                                              | How a journey or test asks                                                                           | File                                                                                      |
-| ------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| A third-party OAuth provider that also sends webhooks, or an MCP server that needs sign-in | `provider: "github"` or `"mcp"`; `providerTokens: "issued-only"` refuses revoked tokens              | `lab/src/implementation/stand-ins.ts`, `lab/src/implementation/emulate-server.ts`         |
-| The public app catalog                                                                     | `catalog: "stand-in"` (Local)                                                                        | `lab/src/implementation/catalog-feed.ts`                                                  |
-| The npm registry self-host builds apps from                                                | `npmRegistry: "stand-in"` (self-host)                                                                | `lab/src/implementation/npm-registry.ts`, `lab/src/implementation/npm-registry-server.ts` |
-| Cloud's own outside services: sign-in providers, mail, billing and the rest                | always, inside the Cloud the lab starts; the list is `cloudStandIns` in `lab/src/contracts/cloud.ts` | `lab/src/implementation/cloud.ts`                                                         |
-| Any other HTTP origin, in an in-process test                                               | `egress.standIn(origin, handler)`                                                                    | `lab/src/implementation/egress.ts`                                                        |
+| Stands in for                                                                                                                             | How a journey or test asks                                                                           | File                                                                                      |
+| ----------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| A third-party OAuth provider that also sends webhooks, an MCP server that needs sign-in, or an identity provider that exchanges ID tokens | `provider: "github"`, `"mcp"` or `"okta"`; `providerTokens: "issued-only"` refuses revoked tokens    | `lab/src/implementation/stand-ins.ts`, `lab/src/implementation/emulate-server.ts`         |
+| The public app catalog                                                                                                                    | `catalog: "stand-in"` (Local)                                                                        | `lab/src/implementation/catalog-feed.ts`                                                  |
+| The npm registry self-host builds apps from                                                                                               | `npmRegistry: "stand-in"` (self-host)                                                                | `lab/src/implementation/npm-registry.ts`, `lab/src/implementation/npm-registry-server.ts` |
+| Cloud's own outside services: sign-in providers, mail, billing and the rest                                                               | always, inside the Cloud the lab starts; the list is `cloudStandIns` in `lab/src/contracts/cloud.ts` | `lab/src/implementation/cloud.ts`                                                         |
+| Any other HTTP origin, in an in-process test                                                                                              | `egress.standIn(origin, handler)`                                                                    | `lab/src/implementation/egress.ts`                                                        |
 
 On self-host a stand-in runs as a container beside the instance (`startBeside` in
 `lab/src/implementation/self-host.ts`), and only its exact origin is let through.
@@ -69,7 +69,8 @@ On self-host a stand-in runs as a container beside the instance (`startBeside` i
 3. Make it opt-in from the journey declaration or the test, so no other run changes.
 4. Make it as strict as the real service: it refuses what the real one refuses. State that as an
    invariant in `policy/src/invariants.ts`, with its test and a break
-   (`oauth-stand-in-refuses-what-a-provider-refuses` is one).
+   (`oauth-stand-in-refuses-what-a-provider-refuses` and
+   `okta-stand-in-exchanges-only-what-okta-exchanges` are two).
 5. Record every exchange into the run's evidence (`http.json` or `stand-ins.json`).
 6. Fetch nothing at run time. What it serves comes from the checkout, or from an image pulled
    beforehand with `bun run images:pull`.

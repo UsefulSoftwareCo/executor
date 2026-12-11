@@ -1,0 +1,4 @@
+{
+  "fails": "refused",
+  "why": "Misclassifying the service's invalid_grant as a generic token exchange failure changes the refusal the form shows and no longer says the chosen account's token was refused."
+}

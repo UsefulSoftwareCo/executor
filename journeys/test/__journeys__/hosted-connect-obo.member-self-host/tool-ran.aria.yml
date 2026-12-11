@@ -1,0 +1,89 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/executor/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/executor/apps
+    - link "Connections":
+      - /url: /org/executor/connect
+    - link "Accounts":
+      - /url: /org/executor/accounts
+    - link "Approvals":
+      - /url: /org/executor/approvals
+    - link "Groups":
+      - /url: /org/executor/groups
+    - link "Activity":
+      - /url: /org/executor/activity
+    - link "Settings":
+      - /url: /org/executor/organization
+  - link "Docs":
+    - /url: https://executor.sh/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - 'button "Organization: Lab"': Lab
+  - 'button "Account: Lab Member"': Lab Member
+- main:
+  - link "Back to apps":
+    - /url: /org/executor/apps
+    - text: Apps
+  - heading "Bridge overview" [level=1]:
+    - link "Bridge overview":
+      - /url: /org/executor/apps/<id:1>
+      - text: Bridge
+  - button "Publish" [disabled]
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /org/executor/apps/<id:1>?view=overview
+    - link "Accounts":
+      - /url: /org/executor/apps/<id:1>?view=accounts
+    - link "Tools":
+      - /url: /org/executor/apps/<id:1>?view=tools
+    - link "Skills":
+      - /url: /org/executor/apps/<id:1>?view=skills
+    - link "Workflows":
+      - /url: /org/executor/apps/<id:1>?view=workflows
+    - link "Schedules":
+      - /url: /org/executor/apps/<id:1>?view=schedules
+    - link "Webhooks":
+      - /url: /org/executor/apps/<id:1>?view=webhooks
+    - button "Source" [disabled]
+    - button "Versions" [disabled]
+    - link "Settings":
+      - /url: /org/executor/apps/<id:1>?view=settings
+  - complementary:
+    - heading "Tools" [level=2]
+    - text: "1"
+    - textbox "Search tools…"
+    - navigation "App tools":
+      - list:
+        - listitem:
+          - button "status" [pressed]: Status
+  - heading "status" [level=2]
+  - button "Copy tool name": Copy name
+  - heading "Status" [level=2]
+  - code: status
+  - text: Only reads data
+  - paragraph: Say whether Partner is linked
+  - region "Inputs":
+    - heading "Inputs" [level=3]
+    - paragraph: What to provide when using this tool
+    - tablist:
+      - tab "Fields" [selected]
+      - tab "JSON"
+    - tabpanel "Fields":
+      - paragraph: Group
+  - heading "Input" [level=3]
+  - tablist "Input format":
+    - tab "Form" [selected]
+    - tab "JSON"
+  - text: Running as Okta as member (Okta), Partner for member (Partner)
+  - tabpanel "Form":
+    - paragraph: This tool doesn't need any inputs.
+  - button "Run tool"
+  - region "Tool result":
+    - button "Copy result": Copy
+    - code: "{ \"linked\": true }"

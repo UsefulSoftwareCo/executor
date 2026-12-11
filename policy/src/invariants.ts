@@ -820,6 +820,13 @@ export const invariants = {
       "The provider stands in for a third party; a sign-in journey shows the one path the product took, never that the stand-in would have refused a wrong redirect, a wrong secret or a replayed code.",
     imports: ["../src/implementation/stand-ins.ts"],
   },
+  "okta-stand-in-exchanges-only-what-okta-exchanges": {
+    file: "lab/test/okta-provider.test.ts",
+    rule: "With the clients lab registers, the Okta stand-in shows its sign-in only for a registered redirect URI, exchanges a code only with the client's secret and only once, returns a new ID token from a refresh, and exchanges an ID token for an ID-JAG with token type N_A only for the client the ID token was issued to and only when the request names the ID-JAG type and an audience; another registered client gets invalid_grant, and lab's record of the stand-in keeps every request it answered, refusals included.",
+    whyNoSurface:
+      "The stand-in plays Okta for On-Behalf-Of journeys; a journey shows the one exchange the product made, never that the stand-in would have refused another client, a missing audience or a wrong secret.",
+    imports: ["../src/implementation/stand-ins.ts"],
+  },
   "patched-copy-installs-with-no-network": {
     file: "lab/test/patched-copy.test.ts",
     rule: "A patched copy installs its dependencies without running their install scripts, which would reach the network (dugite downloads git from GitHub), and carries over from the checkout what those scripts downloaded there, and then runs the install scripts that download nothing (embedded Postgres's, which links its libraries) so that the copy's Postgres starts, so a break can be proven where nothing reaches beyond loopback.",

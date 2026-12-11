@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A stand-in record that keeps only the exchanges Okta accepted hides the invalid_grant refusal an On-Behalf-Of journey rests on."
+}

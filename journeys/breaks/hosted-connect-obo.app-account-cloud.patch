@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/web/src/implementation/pages/app-accounts.tsx b/apps/hosted/web/src/implementation/pages/app-accounts.tsx
+--- a/apps/hosted/web/src/implementation/pages/app-accounts.tsx
++++ b/apps/hosted/web/src/implementation/pages/app-accounts.tsx
+@@ -235,7 +235,7 @@
+ };
+ 
+ const connectableMethods = (provider: Provider, scope: AccountScope) =>
+-  scope === "app"
++  scope === "app" && false
+     ? Object.fromEntries(
+         Object.entries(provider.definition.auth).filter(([, declared]) => !isOboMethod(declared)),
+       )
