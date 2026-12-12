@@ -18,7 +18,12 @@ import {
   SemVer,
   type VersionManifest,
 } from "../src/contracts/lexicons.ts";
-import { PackageRegistryError, previewPageUrl, skillBaseUrl } from "../src/contracts/registry.ts";
+import {
+  PackageRegistryError,
+  previewPageUrl,
+  ResolvedVersion,
+  skillBaseUrl,
+} from "../src/contracts/registry.ts";
 import { packBundle, previewFormat, verifyBundle } from "../src/implementation/bundle.ts";
 import { makeMemoryRepository } from "../src/implementation/memory-repository.ts";
 import {
@@ -413,7 +418,31 @@ tests(declarations, {
         const pds = "https://pds.example.test";
         const name = `@example.test/${label}` as VersionManifest["name"];
         const version = `2.${minor}.0`;
-        const bundle = yield* packBundle(sourceFiles(name, version, "export default 'remote'"));
+        const olderVersion = `1.${minor}.0`;
+        const olderBundle = yield* packBundle(
+          sourceFiles(name, olderVersion, "export default 'old'"),
+        );
+        const skills = Array.from({ length: 65 }, (_, index) => ({
+          name: `skill-${index}`,
+          description: "A skill",
+          files:
+            index === 0
+              ? ["SKILL.md", ...Array.from({ length: 64 }, (_, i) => `guide-${i}.md`)]
+              : ["SKILL.md"],
+        }));
+        const bundle = yield* packBundle([
+          ...sourceFiles(name, version, "export default 'remote'"),
+          ...skills.flatMap((skill) =>
+            skill.files.map((file) => ({
+              path: `skills/${skill.name}/${file}`,
+              bytes: text(
+                file === "SKILL.md"
+                  ? `---\nname: ${skill.name}\ndescription: A skill\n---\n`
+                  : file,
+              ),
+            })),
+          ),
+        ]);
         const records = new Map<string, { uri: string; cid: string; value: unknown }>();
         const write = (collection: string, rkey: string, record: Record<string, unknown>) =>
           signRecord(key, record).pipe(
@@ -434,21 +463,25 @@ tests(declarations, {
           handle: "example.test",
           createdAt: "2026-01-01T00:00:00.000Z",
         });
-        yield* write(collections.version, `${label}:${version}`, {
-          $type: collections.version,
-          package: packageRef,
-          publisher: did,
-          version,
-          manifest: { name, version },
-          bundle: {
-            $type: "blob",
-            ref: { $link: bundle.cid.toString() },
-            mimeType: "application/vnd.executor.bundle+cbor",
-            size: bundle.bytes.length,
-          },
-          integrity: bundle.integrity,
-          createdAt: "2026-01-01T00:00:00.000Z",
-        });
+        const writeVersion = (release: string, packed: typeof bundle, listed?: typeof skills) =>
+          write(collections.version, `${label}:${release}`, {
+            $type: collections.version,
+            package: packageRef,
+            publisher: did,
+            version: release,
+            manifest: { name, version: release },
+            bundle: {
+              $type: "blob",
+              ref: { $link: packed.cid.toString() },
+              mimeType: "application/vnd.executor.bundle+cbor",
+              size: packed.bytes.length,
+            },
+            integrity: packed.integrity,
+            ...(listed === undefined ? {} : { skills: listed }),
+            createdAt: "2026-01-01T00:00:00.000Z",
+          });
+        const older = yield* writeVersion(olderVersion, olderBundle);
+        yield* writeVersion(version, bundle, skills);
         if (tamper === "record") {
           const entry = records.get(`${collections.version}/${label}:${version}`);
           const value = entry?.value as Record<string, unknown>;
@@ -495,8 +528,11 @@ tests(declarations, {
                 .filter(([path]) => path.startsWith(`${params.get("collection")}/`))
                 .map(([, record]) => record),
             });
-          if (url.pathname === "/xrpc/com.atproto.sync.getBlob")
-            return params.get("cid") === bundle.cid.toString() ? new Response(served) : undefined;
+          if (url.pathname === "/xrpc/com.atproto.sync.getBlob") {
+            if (params.get("cid") === bundle.cid.toString()) return new Response(served);
+            if (params.get("cid") === olderBundle.cid.toString())
+              return new Response(Uint8Array.from(olderBundle.bytes));
+          }
           return undefined;
         };
         const registry = yield* registryFor({
@@ -508,6 +544,19 @@ tests(declarations, {
             { origin: pds, route: pdsRoute },
           ]),
         });
+        if (tamper === "none") {
+          const pinned = yield* ok(
+            registry.resolve(
+              { name, did, integrity: olderBundle.integrity, version: olderVersion },
+              null,
+            ),
+          );
+          expect(pinned).toMatchObject({
+            cid: older.cid,
+            version: olderVersion,
+            verified: { signature: true, integrity: true },
+          });
+        }
         const resolved = registry.resolve({ name, version: `^2.${minor}.0` }, null);
         const viewed = yield* failure(registry.packageView(name, null));
         expect(viewed).toBe(
@@ -526,6 +575,11 @@ tests(declarations, {
           expect(verified.integrity).toBe(bundle.integrity);
           expect(verified.attestation).toBeNull();
           expect(verified.verified).toEqual({ signature: true, integrity: true });
+          expect(
+            Schema.decodeUnknownSync(ResolvedVersion)(verified).skills?.map(
+              ({ name, description, files }) => ({ name, description, files }),
+            ),
+          ).toEqual(skills);
           const url = new URL(verified.bundle.url);
           expect(url.origin).toBe(pds);
           expect(url.pathname).toBe("/xrpc/com.atproto.sync.getBlob");

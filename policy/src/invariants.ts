@@ -1945,7 +1945,7 @@ export const invariants = {
   },
   "federated-packages-verified-end-to-end": {
     file: "packages/app-atproto/test/package-registry.test.ts",
-    rule: "A package on another registry or ATProto PDS resolves only when its handle names the DID and the DID document names the handle back, every record's CID and Ed25519 signature verify with the DID document's keys, and the bundle's bytes hash to the CID and integrity the version names, and the resolved bundle URL is the publisher's own PDS getBlob, which serves those bytes; a tampered blob, record or alias is refused, and a package view lists a version only once its record verifies.",
+    rule: "A package on another registry or ATProto PDS resolves only when its handle names the DID and the DID document names the handle back, every record's CID and Ed25519 signature verify with the DID document's keys, and the bundle's bytes hash to the CID and integrity the version names, and the resolved bundle URL is the publisher's own PDS getBlob, which serves those bytes; a tampered blob, record or alias is refused, and a package view lists a version only once its record verifies. A newer release with more than 64 skills or companion files does not break resolution of an older pinned release.",
     whyNoSurface:
       "A hostile external PDS cannot be stood up behind a deployed Cloud from a test, and Cloud fetches only public HTTPS origins; the federated reader is exercised against in-process PDS stand-ins injected as its HTTP client.",
     imports: [

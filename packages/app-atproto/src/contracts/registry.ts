@@ -1,6 +1,7 @@
 import { Schema } from "effect";
 import { ApiError } from "@executor-js/utils/api-error";
 import {
+  isListingSkillName,
   listingSkillLimits,
   PackageName,
   SourceCommit,
@@ -53,12 +54,9 @@ export const ScreenshotView = Schema.Struct({
 export type ScreenshotView = typeof ScreenshotView.Type;
 
 export const SkillView = Schema.Struct({
-  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+  name: Schema.String.check(Schema.makeFilter(isListingSkillName)),
   description: Schema.String.check(Schema.isMaxLength(listingSkillLimits.descriptionChars)),
-  files: Schema.Array(SourceFilePath).check(
-    Schema.isMinLength(1),
-    Schema.isMaxLength(listingSkillLimits.files),
-  ),
+  files: Schema.Array(SourceFilePath).check(Schema.isMinLength(1)),
   url: Schema.String,
 });
 export type SkillView = typeof SkillView.Type;

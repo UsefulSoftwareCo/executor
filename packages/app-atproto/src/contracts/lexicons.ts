@@ -135,7 +135,7 @@ export const VersionSkill = Schema.Struct({
   ),
   files: Schema.Array(
     SourceFilePath.check(Schema.isMaxLength(listingSkillLimits.filePathChars)),
-  ).check(Schema.isMinLength(1), Schema.isMaxLength(listingSkillLimits.files)),
+  ).check(Schema.isMinLength(1)),
 });
 export type VersionSkill = typeof VersionSkill.Type;
 
@@ -184,7 +184,6 @@ export const VersionRecord = Schema.Struct({
   ),
   skills: Schema.optional(
     Schema.Array(VersionSkill).check(
-      Schema.isMaxLength(listingSkillLimits.count),
       Schema.makeFilter(
         (skills) =>
           skillBytesEncoder.encode(JSON.stringify(skills)).length <=
