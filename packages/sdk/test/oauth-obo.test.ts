@@ -1588,6 +1588,8 @@ tests(declarations, {
         };
         for (const valid of [tokenExchange, jwtBearer]) expect(declaring(valid)).not.toThrow();
         for (const invalid of [
+          { ...jwtBearer, subjectTokenSource: { type: "account", field: "id_token" } },
+          { ...declaration, grant: "token_exchange", subject_token_field: "id_token" },
           { ...tokenExchange, subjectTokenField: "refresh_token" },
           { ...jwtBearer, audience: tokenExchange.audience },
           { ...jwtBearer, subjectTokenField: "subject_token" },

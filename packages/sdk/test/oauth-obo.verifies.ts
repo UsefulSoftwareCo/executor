@@ -111,7 +111,7 @@ export default {
     },
     "declaration-validation": {
       title:
-        "an On-Behalf-Of method cannot declare a refresh token as its subject token or the other grant's request options",
+        "an On-Behalf-Of method rejects unknown options, private subject fields and the other grant's request options",
       invariant: "oauth-obo-declaration-validation",
     },
   },

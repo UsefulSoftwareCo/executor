@@ -1993,7 +1993,7 @@ export const invariants = {
   },
   "oauth-obo-declaration-validation": {
     file: "packages/sdk/test/oauth-obo.test.ts",
-    rule: "Declaring an On-Behalf-Of method throws DeclarationInvalid when its subject token field is refresh_token or anything but access_token and id_token, a jwt_bearer method sets audience, or a token_exchange method sets requestedTokenUse; each grant's own options are accepted.",
+    rule: "On-Behalf-Of methods accept their own options and reject unknown options, including a misspelled subject field. Only access_token and id_token can supply a subject token. A jwt_bearer method rejects audience and a token_exchange method rejects requestedTokenUse.",
     whyNoSurface:
       "A declaration is checked when an app's code is evaluated; a page only shows that the app failed to load, not which option was refused.",
     imports: ["apps"],

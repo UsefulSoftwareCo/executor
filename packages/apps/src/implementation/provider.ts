@@ -58,7 +58,13 @@ export const oauth2 = <Response extends Schema.Decoder<unknown>>(
   request?: readonly Placement[],
   clientGuide?: string,
 ): Effect.Effect<OAuth2Method<Response>, DeclarationInvalid> =>
-  parseDeclaration(OAuth2Config, config, "oauth2()", oauth2Form).pipe(
+  parseDeclaration(
+    OAuth2Config,
+    config,
+    "oauth2()",
+    oauth2Form,
+    tokenExchange(config) || jwtBearer(config) ? { onExcessProperty: "error" } : undefined,
+  ).pipe(
     Effect.map(
       (config) =>
         new OAuth2Method({
