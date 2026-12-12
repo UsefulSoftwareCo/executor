@@ -1,0 +1,12 @@
+diff --git a/packages/browser-bridge/src/implementation/bridge.ts b/packages/browser-bridge/src/implementation/bridge.ts
+--- a/packages/browser-bridge/src/implementation/bridge.ts
++++ b/packages/browser-bridge/src/implementation/bridge.ts
+@@ -641,7 +641,7 @@
+           method === "notifications/initialized" ||
+           method === "initialized"
+         ) {
+-          return new Response(null, { status: 202 });
++          return json({ jsonrpc: "2.0", id: null, error: { code: -32601, message: method } });
+         }
+         if (method === "ping") {
+           return json({ jsonrpc: "2.0", id, result: {} });

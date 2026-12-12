@@ -12,6 +12,7 @@ EXECUTOR_APPS_PLATFORM  read through Effect Config
 EXECUTOR_APP_UI_BASE_URL  read through Effect Config
 EXECUTOR_APP_WORKERS  read through Effect Config
 EXECUTOR_APP_WORKER_IDLE_SECONDS  read through Effect Config
+EXECUTOR_BROWSER_BRIDGE  read through Effect Config
 EXECUTOR_BUILD_VERSION  read through Effect Config
 EXECUTOR_CATALOG_URL  read through Effect Config
 EXECUTOR_DATA_DIR  read through Effect Config

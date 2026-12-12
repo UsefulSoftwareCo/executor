@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the per-credential session cap is disabled, opening more sessions than allowed succeeds with 200 instead of 429."
+}

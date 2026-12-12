@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/cloud/src/implementation/browser-ws-ticket.ts b/apps/hosted/cloud/src/implementation/browser-ws-ticket.ts
+--- a/apps/hosted/cloud/src/implementation/browser-ws-ticket.ts
++++ b/apps/hosted/cloud/src/implementation/browser-ws-ticket.ts
+@@ -89,7 +89,6 @@
+     if (Option.isNone(decoded)) return Option.none<BrowserWsTicketPayload>();
+     const payload = decoded.value;
+     if (payload.sessionId !== expectedSessionId) return Option.none<BrowserWsTicketPayload>();
+-    if (!(payload.exp > now)) return Option.none<BrowserWsTicketPayload>();
+     const signature = Buffer.from(mac, "base64url");
+     if (signature.toString("base64url") !== mac) return Option.none<BrowserWsTicketPayload>();
+     const data = signed(payload);

@@ -11,6 +11,7 @@ export const objectHosts = {
   AppDataSupervisor: "AppData",
   ArtifactsTokenCoordinator: "ArtifactsCredentials",
   AppDomainCoordinator: "AppDomainController",
+  BrowserChannel: "BrowserBridge",
 } as const;
 
 export const WorkerReleases = Schema.fromJsonString(

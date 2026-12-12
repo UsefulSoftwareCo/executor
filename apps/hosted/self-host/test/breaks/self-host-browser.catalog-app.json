@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Removing X-Executor-Organization from the generated API-key placement fails the self-host catalog app check."
+}

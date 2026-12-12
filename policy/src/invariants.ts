@@ -2271,6 +2271,219 @@ export const invariants = {
       "effect/http",
     ],
   },
+  "browser-credential-sees-own-organization": {
+    file: "packages/browser-bridge/test/bridge.test.ts",
+    rule: "A credential lists and names sessions only for its own user and organization. Another organization of the same person, and another person, see none of those sessions.",
+    whyNoSurface:
+      "The session table is in memory and the host passes the principal in. A running server would also apply its own auth, so which rows one credential sees can only be stated by calling the bridge with chosen principals.",
+    imports: ["../src/index.ts", "../src/effect.ts"],
+  },
+  "browser-status-lists-the-persons-sessions": {
+    file: "packages/browser-bridge/test/bridge.test.ts",
+    rule: "A principal with no organization, the status page, lists every session that person opened. A credential with no organization lists only the sessions opened with no organization. Connection names are allocated per credential, so two of that person's sessions can both be named desktop.",
+    whyNoSurface:
+      "The status page and a credential differ only by the principal the host passes in, so the list split between an unscoped viewer and an unscoped credential is stated directly on the bridge.",
+    imports: ["../src/index.ts"],
+  },
+  "browser-missing-credential-is-rejected": {
+    file: "packages/browser-bridge/test/bridge.test.ts",
+    rule: "A missing principal is rejected with 401. The bridge does not read x-api-key or any other header; the host decides the principal.",
+    whyNoSurface:
+      "The bridge never sees headers as credentials. A host that fell through from a bad bearer to another header would hide that, so the refusal is stated on the bridge with a null principal.",
+    imports: ["../src/index.ts"],
+  },
+  "browser-evaluate-takes-expression": {
+    file: "packages/browser-bridge/test/bridge.test.ts",
+    rule: "The evaluate tool advertises expression as a required string and awaitPromise as a boolean, and every browser tool advertises connection as an optional string.",
+    whyNoSurface:
+      "Browser tools stay on POST /api/browser-bridge/mcp and are not on the org MCP, so the org tools list does not advertise evaluate.",
+    imports: ["../src/index.ts"],
+  },
+  "browser-full-consent-drives": {
+    file: "apps/hosted/self-host/test/browser-channel.test.ts",
+    rule: "An API key carries full authority, and that policy may drive the browser for the key's organization.",
+    whyNoSurface:
+      "The hosted API returns a principal already narrowed by organization membership. A full key and a narrower grant look the same once they are principals, so the admission is this function.",
+    imports: ["@executor-js/authorization", "../src/implementation/browser-channel.ts"],
+  },
+  "browser-limited-grant-does-not-drive": {
+    file: "apps/hosted/self-host/test/browser-channel.test.ts",
+    rule: "A grant whose actions or tools are not all is refused, with no principal, so the status page does not fall through to the dashboard cookie.",
+    whyNoSurface:
+      "Browser control is not an app tool. The grant's policy is the only place a selected-apps or selected-actions consent can be refused before the bridge sees a principal.",
+    imports: ["../src/implementation/browser-channel.ts"],
+  },
+  "browser-mcp-lists-the-extension-tools": {
+    file: "packages/browser-bridge/test/bridge.test.ts",
+    rule: "The browser MCP advertises every tool the extension runs, including click by snapshot index, an optional tab id, upload files as a name plus base64, and a screenshot note that format applies to a full-page capture.",
+    whyNoSurface:
+      "Browser tools stay on POST /api/browser-bridge/mcp and are not on the org MCP, so the org tools list does not advertise them.",
+    imports: ["../src/index.ts"],
+  },
+  "browser-connection-names-are-bare": {
+    file: "packages/browser-bridge/test/bridge.test.ts",
+    rule: "A second Chrome on the same credential is named chrome and a third chrome2, and the multi-browser error lists those bare names.",
+    whyNoSurface:
+      "The names are chosen in the session table. A running server would also apply its own auth, so the allocation is stated by calling the bridge with one principal.",
+    imports: ["../src/index.ts"],
+  },
+  "browser-tool-result-keeps-its-kind": {
+    file: "packages/browser-bridge/test/bridge.test.ts",
+    rule: "A browser result with ok false is an MCP error, and a screenshot data URL is image content.",
+    whyNoSurface:
+      "The extension returns the result on the long-poll. The MCP content kinds are decided here, and the org MCP does not carry these tools.",
+    imports: ["../src/index.ts"],
+  },
+  "browser-limited-grant-settles-the-page": {
+    file: "apps/hosted/self-host/test/browser-channel.test.ts",
+    rule: "A limited grant settles the status page, so the page does not fall through to the dashboard cookie. A missing bearer does not settle it.",
+    whyNoSurface:
+      "The page decision sits in front of the session cookie. The hosted session lookup is the product's auth, so the settle rule is this function.",
+    imports: ["../src/implementation/browser-channel.ts"],
+  },
+  "browser-dashboard-checks-org-membership": {
+    file: "apps/hosted/self-host/test/browser-channel.test.ts",
+    rule: "The self-host dashboard sessions endpoint requires a valid organization parameter and verifies the signed-in viewer's membership in that organization, returning 403 forbidden otherwise.",
+    whyNoSurface:
+      "Self-host membership checks run via SessionAuthentication before the bridge lists sessions; mocking SessionAuthentication verifies non-members cannot read another organization's connected browsers.",
+    imports: ["../src/implementation/browser-channel.ts"],
+  },
+  "browser-self-host-catalog-app": {
+    file: "apps/hosted/self-host/test/browser-channel.test.ts",
+    rule: "Self-host exposes Executor Browser as a built-in catalog app whose generated MCP source supports OAuth and organization-scoped API keys against /api/browser-bridge/mcp.",
+    whyNoSurface:
+      "Generated MCP app files are built by the catalog layer before deployment; checking the generated source directly verifies the required auth methods, X-Executor-Organization placement, and health check.",
+    imports: ["../src/implementation/browser-app.ts"],
+  },
+  "browser-mcp-key-scope": {
+    file: "apps/hosted/self-host/test/browser-channel.test.ts",
+    rule: "An auto-minted browserMcp API key is accepted only when bearer verification explicitly opts into browser MCP scope, and is refused on general API, MCP, and browser session routes.",
+    whyNoSurface:
+      "patAccess enforces API key metadata scope against the apikey table inside apiBearerAccess and mcpBearerAccess; testing both directly with a browserMcp key row verifies the real database gate.",
+    imports: ["@executor-js/hosted-server", "effect/sql"],
+  },
+  "browser-local-authorization-is-the-only-credential": {
+    file: "apps/local/server/test/browser-channel.test.ts",
+    rule: "When Authorization is present, the local channel uses only that bearer. A bad bearer does not fall through to x-api-key. When Authorization is absent, x-api-key can match.",
+    whyNoSurface:
+      "The local server composes the whole product before it can serve a request. The header choice is this function, which the route calls.",
+    imports: ["../src/implementation/browser-auth.ts"],
+  },
+  "browser-local-oauth-requires-full-consent": {
+    file: "apps/local/server/test/browser-channel.test.ts",
+    rule: "A local OAuth grant may drive the browser channel only when its grant policy permits all actions and all tools; a selected-apps grant is refused.",
+    whyNoSurface:
+      "Browser control is not an app tool. The local OAuth grant policy check is this function, which runs before admitting a local OAuth bearer.",
+    imports: ["../src/implementation/browser-auth.ts"],
+  },
+  "browser-call-timeout-covers-the-tool": {
+    file: "packages/browser-bridge/test/bridge.test.ts",
+    rule: "A wait is given the extension's timeout plus five seconds, capped so 120000 becomes 125000. navigate, pdf, and screenshot get 120000 milliseconds, and any other tool gets 45000.",
+    whyNoSurface:
+      "The deadline is chosen when the call is queued. Browser tools are not on the org MCP, so the budget is this function.",
+    imports: ["../src/index.ts"],
+  },
+  "browser-timer-and-serial-settlement": {
+    file: "packages/browser-bridge/test/bridge.test.ts",
+    rule: "A pickup timeout, an execution timeout, and session replacement each settle pending calls promptly without deadlocking the timer fiber, and long-polls deliver at most one queued job per poll.",
+    whyNoSurface:
+      "Per-job pickup/execution timers and serial long-poll delivery live inside the in-memory bridge and are exercised deterministically with short configured timeouts.",
+    imports: ["../src/index.ts"],
+  },
+  "browser-mcp-speaks-jsonrpc": {
+    file: "packages/browser-bridge/test/bridge.test.ts",
+    rule: "A message with no id is accepted with 202, a protocol ping returns an empty result, an unsupported protocol version is answered with the server version, and a dotted tool name is rejected and told to pass connection. Unknown tool arguments and invalid array entries are rejected before dispatch.",
+    whyNoSurface:
+      "These answers belong to the browser MCP. The org MCP does not speak this tool list or this notification path.",
+    imports: ["../src/index.ts"],
+  },
+  "browser-session-bounds-and-validation": {
+    file: "packages/browser-bridge/test/bridge.test.ts",
+    rule: "A malformed percent-encoded session id returns 400 instead of throwing, opening beyond the per-credential session cap returns 429, and an oversized tool result payload is rejected with 413 before JSON parsing.",
+    whyNoSurface:
+      "These defensive bounds are enforced directly inside the in-memory session table and can be tested deterministically with configured limits on the bridge.",
+    imports: ["../src/index.ts"],
+  },
+  "browser-offline-label-rename": {
+    file: "packages/browser-bridge/test/bridge.test.ts",
+    rule: "Reconnecting with the same instanceId and unchanged browser label preserves the allocated connection name, while changing or clearing client.label re-allocates the connection name.",
+    whyNoSurface:
+      "Session replacement and connection name allocation live in the in-memory session table and depend only on the incoming client identity.",
+    imports: ["../src/index.ts"],
+  },
+  "browser-local-page-requires-the-session-cookie": {
+    file: "apps/local/server/test/browser-channel.test.ts",
+    rule: "The local status page allows only the loopback host, or the configured browser origin, and only when the dashboard session is signed in.",
+    whyNoSurface:
+      "The local server composes the whole product before it can serve a request. The host allowlist and the cookie requirement are this function, which the route calls after auth.valid.",
+    imports: ["../src/implementation/browser-auth.ts", "../src/implementation/browser-app.ts"],
+  },
+  "cloud-browser-gateway-auth": {
+    file: "apps/hosted/cloud/test/browser-channel.test.ts",
+    rule: "Cloud refuses unauthenticated or limited-grant requests to /api/browser-bridge/* at the gateway without waking a Durable Object, and a direct DO fetch without a verified principal header returns 403.",
+    whyNoSurface:
+      "Gateway admission and DO internal-header enforcement sit on the boundary between Cloud's Api Worker and BrowserChannel Durable Object, exercised directly with in-memory DO stubs.",
+    imports: [
+      "../src/infrastructure/browser-channel.ts",
+      "../src/infrastructure/browser-channel-object.ts",
+    ],
+  },
+  "cloud-browser-do-routing-and-persistence": {
+    file: "apps/hosted/cloud/test/browser-channel.test.ts",
+    rule: "Cloud routes browser sessions, dashboard listing, and same-origin disconnects to the user-and-organization Durable Object, isolates different organizations, rejects cross-origin disconnects, and persists sticky disconnects in Durable Object KV across re-instantiation.",
+    whyNoSurface:
+      "Durable Object key routing and KV survival across DO eviction cannot be observed deterministically without controlling DO instantiation and KV storage directly.",
+    imports: [
+      "../src/infrastructure/browser-channel.ts",
+      "../src/infrastructure/browser-channel-object.ts",
+    ],
+  },
+  "cloud-browser-ws-ticket-auth": {
+    file: "apps/hosted/cloud/test/browser-channel.test.ts",
+    rule: "Cloud returns a 30 second single-use WebSocket ticket with each opened browser session, refuses a WebSocket upgrade with a missing, tampered, expired, foreign-key, or wrong-session ticket with 401 before waking a Durable Object, and the Durable Object refuses a replayed ticket nonce with 401.",
+    whyNoSurface:
+      "Ticket verification happens in Cloud's Api Worker before the Durable Object is addressed, and nonce redemption sits inside the BrowserChannel Durable Object, exercised directly with in-memory DO stubs.",
+    imports: [
+      "../src/implementation/browser-ws-ticket.ts",
+      "../src/implementation/mcp-session-id.ts",
+      "../src/infrastructure/browser-channel.ts",
+      "../src/infrastructure/browser-channel-object.ts",
+    ],
+  },
+  "cloud-browser-ws-hibernation": {
+    file: "apps/hosted/cloud/test/browser-channel.test.ts",
+    rule: "Cloud pushes browser tool calls over the browser's hibernatable WebSocket and settles them from POST /result, restores every hibernated socket's session (with its capabilities) after Durable Object eviction for listing, tool calls, and disconnects, closes the socket with 4100 on a dashboard disconnect, closes sockets past their maximum age with 4001, and drops a session when its socket closes.",
+    whyNoSurface:
+      "Durable Object hibernation and eviction cannot be triggered deterministically from outside workerd, so the test evicts the object while keeping mock hibernated sockets and their attachments.",
+    imports: [
+      "../src/infrastructure/browser-channel.ts",
+      "../src/infrastructure/browser-channel-object.ts",
+    ],
+  },
+  "cloud-browser-api-host-redirect": {
+    file: "apps/hosted/cloud/test/browser-channel.test.ts",
+    rule: "Cloud's API role host serves /api/browser-bridge/* directly and redirects GET /browsers with 307 to the dashboard origin.",
+    whyNoSurface:
+      "Role-host routing is mounted on the apiHost router inside the Cloud Worker and exercised directly against apiHostRoutes.",
+    imports: ["../src/infrastructure/browser-channel.ts"],
+  },
+  "cloud-browser-ws-rotation": {
+    file: "apps/hosted/cloud/test/browser-channel.test.ts",
+    rule: "A near-expiry browser still counts when an unqualified call must choose between browsers. A drain acknowledgement stops new dispatch to the retiring socket, allows its already delivered action to finish, and preserves the logical session and queued work when the same browser reconnects automatically.",
+    whyNoSurface:
+      "The interleaving of an in-flight browser action, a drain frame, and a queued call across socket replacement needs control over Durable Object socket attachments and delivered frames, which the journeys driver does not expose.",
+    imports: [
+      "../src/infrastructure/browser-channel.ts",
+      "../src/infrastructure/browser-channel-object.ts",
+    ],
+  },
+  "cloud-browser-lookup-unavailable": {
+    file: "apps/hosted/cloud/test/browser-channel.test.ts",
+    rule: "When credential lookup is unavailable, Cloud returns 503 for WebSocket upgrades and browser MCP calls without revoking the existing browser session or consuming an upgrade ticket. The same ticket and session work after lookup recovers.",
+    whyNoSurface:
+      "A temporary credential lookup failure must be injected independently of successful caller authentication and Durable Object availability; the in-memory gateway harness controls that seam without changing credentials.",
+    imports: ["../src/infrastructure/browser-channel.ts"],
+  },
 } as const satisfies Readonly<Record<string, Invariant>>;
 
 export type InvariantId = keyof typeof invariants;

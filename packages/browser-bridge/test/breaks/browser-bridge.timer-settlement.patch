@@ -1,0 +1,20 @@
+diff --git a/packages/browser-bridge/src/implementation/bridge.ts b/packages/browser-bridge/src/implementation/bridge.ts
+--- a/packages/browser-bridge/src/implementation/bridge.ts
++++ b/packages/browser-bridge/src/implementation/bridge.ts
+@@ -651,11 +651,11 @@
+ 
+     const drain = (session: BridgeSession) =>
+       Effect.gen(function* () {
+-        if (session.inflight.size > 0) return [];
+-        const next = session.pending.shift();
+-        if (!next) return [];
+-        yield* deliver(session, next);
+-        return [wireJob(next)];
++        const batch = session.pending.splice(0, session.pending.length);
++        for (const job of batch) {
++          yield* deliver(session, job);
++        }
++        return batch.map(wireJob);
+       });
+ 
+     const pushNext = (session: BridgeSession): Effect.Effect<void> =>

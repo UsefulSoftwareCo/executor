@@ -1,0 +1,12 @@
+diff --git a/apps/local/server/src/implementation/browser-auth.ts b/apps/local/server/src/implementation/browser-auth.ts
+--- a/apps/local/server/src/implementation/browser-auth.ts
++++ b/apps/local/server/src/implementation/browser-auth.ts
+@@ -5,7 +5,7 @@
+   bearerMatches: boolean,
+   headerKeyMatches: boolean,
+ ): { readonly principal: { readonly userId: "local" } | null } => {
+-  const matches = presentedAuthorization ? bearerMatches : headerKeyMatches;
++  const matches = bearerMatches || headerKeyMatches;
+   return { principal: matches ? { userId: "local" } : null };
+ };
+ 

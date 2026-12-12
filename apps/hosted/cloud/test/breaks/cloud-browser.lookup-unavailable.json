@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an unavailable credential lookup is handled as revocation, the gateway closes a healthy browser socket during a transient outage instead of returning a retryable 503 and preserving the session."
+}

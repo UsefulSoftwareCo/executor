@@ -48,6 +48,7 @@ import { feature as accountsConnectOauth } from "./accounts/connect-oauth.ts";
 import { feature as accountsManageAccount } from "./accounts/manage-account.ts";
 import { feature as accountsOauthClients } from "./accounts/oauth-clients.ts";
 import { feature as toolsBrowseTools } from "./tools/browse-tools.ts";
+import { feature as toolsBrowser } from "./tools/browser.ts";
 import { feature as toolsExecute } from "./tools/execute.ts";
 import { feature as toolsExecutorApp } from "./tools/executor-app.ts";
 import { feature as toolsFindAndCall } from "./tools/find-and-call.ts";
@@ -126,7 +127,14 @@ export const featureMap: FeatureMap = {
     accountsManageAccount,
     accountsOauthClients,
   ],
-  tools: [toolsBrowseTools, toolsExecute, toolsExecutorApp, toolsFindAndCall, toolsRunTool],
+  tools: [
+    toolsBrowseTools,
+    toolsBrowser,
+    toolsExecute,
+    toolsExecutorApp,
+    toolsFindAndCall,
+    toolsRunTool,
+  ],
   skills: [skillsEditSkills, skillsReadSkills],
   automation: [
     automationSchedules,

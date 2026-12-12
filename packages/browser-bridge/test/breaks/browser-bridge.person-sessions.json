@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a principal with no organization sees no sessions, the status page lists nothing for a person who connected a browser."
+}

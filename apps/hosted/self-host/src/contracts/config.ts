@@ -20,6 +20,10 @@ export const allowPrivateAppFetch = Config.Boolean("EXECUTOR_APPS_ALLOW_PRIVATE_
   Config.withDefault(false),
 );
 
+export const browserBridgeEnabled = Config.Boolean("EXECUTOR_BROWSER_BRIDGE").pipe(
+  Config.withDefault(true),
+);
+
 export const npmRegistry = Config.String("EXECUTOR_NPM_REGISTRY").pipe(Config.option);
 
 export class SelfHostSettingInvalid extends Schema.TaggedError<SelfHostSettingInvalid>()(

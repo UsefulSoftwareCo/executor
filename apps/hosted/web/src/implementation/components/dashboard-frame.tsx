@@ -3,6 +3,7 @@ import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Activity01Icon,
   BoxesIcon,
+  BrowserIcon,
   FingerPrintIcon,
   Key01Icon,
   ConnectIcon,
@@ -27,6 +28,7 @@ const items = [
   { to: "/org/$organizationSlug/approvals", label: "Approvals", icon: Shield01Icon },
   { to: "/org/$organizationSlug/groups", label: "Groups", icon: UserGroupIcon },
   { to: "/org/$organizationSlug/activity", label: "Activity", icon: Activity01Icon },
+  { to: "/org/$organizationSlug/browsers", label: "Browsers", icon: BrowserIcon },
 ] as const;
 const settings = {
   to: "/org/$organizationSlug/organization",

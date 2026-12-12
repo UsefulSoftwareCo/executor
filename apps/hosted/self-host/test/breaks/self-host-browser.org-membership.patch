@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/server/src/implementation/browser-channel.ts b/apps/hosted/server/src/implementation/browser-channel.ts
+--- a/apps/hosted/server/src/implementation/browser-channel.ts
++++ b/apps/hosted/server/src/implementation/browser-channel.ts
+@@ -102,7 +102,6 @@
+       }),
+     );
+     if (membership === "unavailable") return unavailableBrowserAuth;
+-    if (membership === null) return { principal: null, refusal: FORBIDDEN_REFUSAL };
+     return { principal: { userId: viewer.userId, organizationId: found.id } };
+   });
+ 

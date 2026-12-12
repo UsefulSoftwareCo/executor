@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Skipping the membership refusal allows a signed-in user outside the organization to list connected browsers for that organization."
+}

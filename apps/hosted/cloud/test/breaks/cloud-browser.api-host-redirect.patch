@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/cloud/src/infrastructure/browser-channel.ts b/apps/hosted/cloud/src/infrastructure/browser-channel.ts
+--- a/apps/hosted/cloud/src/infrastructure/browser-channel.ts
++++ b/apps/hosted/cloud/src/infrastructure/browser-channel.ts
+@@ -275,7 +275,7 @@
+     );
+   });
+ 
+-  const apiHostRedirect = redirectTo(options.dashboardOrigin, 307);
++  const apiHostRedirect = Effect.succeed(HttpServerResponse.empty({ status: 404 }));
+ 
+   return {
+     api,

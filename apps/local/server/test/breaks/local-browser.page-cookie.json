@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host allowlist is enough, the local status page no longer requires a signed-in session."
+}

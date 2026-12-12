@@ -21,10 +21,12 @@ import FormatterLive from "./src/formatter.ts";
 import AuthoringLive from "./src/authoring.ts";
 import AppDataLive from "./src/app-data.ts";
 import ArtifactsCredentialsLive from "./src/artifacts-credentials.ts";
+import BrowserBridgeLive from "./src/browser-bridge.ts";
 import McpServerLive from "./src/mcp-server.ts";
 import EdgeLive from "./src/edge.ts";
 import MarketingLive from "./src/marketing.ts";
 import AppCardsLive from "./src/app-cards.ts";
+import { BrowserBridge } from "./src/infrastructure/browser-bridge-worker.ts";
 import { Marketing } from "./src/infrastructure/marketing-worker.ts";
 import { Edge } from "./src/infrastructure/edge-worker.ts";
 import { McpServer } from "./src/infrastructure/mcp-server-worker.ts";
@@ -70,6 +72,7 @@ export const cloudWorkers = Layer.mergeAll(
   AuthoringLive,
   AppDataLive,
   ArtifactsCredentialsLive,
+  BrowserBridgeLive,
   McpServerLive,
   AppDomainControllerLive,
   InvocationTelemetryLive,
@@ -193,6 +196,7 @@ export default Alchemy.Stack(
         appsControl: yield* AppsControl,
       });
     yield* McpServer;
+    yield* BrowserBridge;
     if (!(yield* AlchemyContext).dev) yield* DeployRecords;
     return { url: (yield* AlchemyContext).dev ? yield* developmentWeb(api.url) : api.url };
   }).pipe(
