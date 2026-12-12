@@ -4,9 +4,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 136       | 107            | 23      | 6       |
-| `cloud-web`     | 223       | 130            | 88      | 5       |
-| `self-host-web` | 195       | 115            | 75      | 5       |
+| `local-web`     | 137       | 107            | 23      | 7       |
+| `cloud-web`     | 224       | 130            | 88      | 6       |
+| `self-host-web` | 196       | 115            | 75      | 6       |
 | `local-api`     | 27        | 19             | 7       | 1       |
 | `cloud-api`     | 39        | 19             | 9       | 11      |
 | `self-host-api` | 25        | 17             | 7       | 1       |
@@ -36,6 +36,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-from-link/connect-from-link` (works): journey `connect-from-link.connect`
 - `accounts.connect-from-link/expired-link` (refuses): blocked: a connection link expires on the Local process's wall clock, which no journey controls; needs a clock seam for the Local process, or a lab option to start Local with a short link lifetime
 - `accounts.connect-oauth/cancelled-at-service` (refuses): journey `connect-oauth.cancelled`
+- `accounts.connect-oauth/choose-sign-in-site` (works): none
 - `accounts.connect-oauth/desktop-return` (works): blocked: no desktop driver; the sign-in must start from the desktop app
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `connect-oauth.ended`
 - `accounts.connect-oauth/oauth-client-details` (works): journey `connect-oauth.sign-in`
@@ -176,6 +177,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-from-link/connect-from-link` (works): journey `hosted-account-link.connect-cloud`
 - `accounts.connect-oauth/another-user-started-it` (refuses): journey `hosted-account-link.other-user-cloud`
 - `accounts.connect-oauth/cancelled-at-service` (refuses): journey `hosted-connect-oauth.cancelled-cloud`
+- `accounts.connect-oauth/choose-sign-in-site` (works): none
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `hosted-connect-oauth.ended-cloud`
 - `accounts.connect-oauth/oauth-client-details` (works): journey `hosted-connect-oauth.details-cloud`
 - `accounts.connect-oauth/sign-in-at-service` (works): journey `hosted-oauth.sign-in-cloud`
@@ -402,6 +404,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-from-link/connect-from-link` (works): journey `hosted-account-link.connect-self-host`
 - `accounts.connect-oauth/another-user-started-it` (refuses): journey `hosted-account-link.other-user-self-host`
 - `accounts.connect-oauth/cancelled-at-service` (refuses): journey `hosted-connect-oauth.cancelled-self-host`
+- `accounts.connect-oauth/choose-sign-in-site` (works): none
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `hosted-connect-oauth.ended-self-host`
 - `accounts.connect-oauth/oauth-client-details` (works): journey `hosted-connect-oauth.details-self-host`
 - `accounts.connect-oauth/sign-in-at-service` (works): journey `hosted-oauth.sign-in-self-host`

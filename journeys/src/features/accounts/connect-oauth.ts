@@ -89,6 +89,13 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web"],
     },
     {
+      id: "choose-sign-in-site",
+      outcome: "works",
+      observed: "When a service has several OAuth options, their sign-in labels show the site.",
+      proof: "Each sign-in option has a distinct label and selects the corresponding OAuth method.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
       id: "desktop-return",
       outcome: "works",
       observed:
