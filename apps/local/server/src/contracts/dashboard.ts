@@ -11,6 +11,7 @@ import { AccountChoiceUnsupported, ToolKind, ToolKindMismatch } from "@executor-
 import {
   AppWorkflowsActive,
   AccountWorkflowsActive,
+  AccountSubjectInUse,
   NewFormatAppsOff,
 } from "@executor-js/sdk/core";
 import { DashboardSchedules } from "./schedules.ts";
@@ -76,6 +77,7 @@ import {
   HttpUrl,
   Provider,
   AccountId,
+  oboStartFields,
   DeployedApp,
   Tool,
   ToolName,
@@ -252,6 +254,15 @@ const appConnectionErrors = [
   RequirementMismatch,
 ] as const;
 
+export const ConnectAppAccountOAuth = Schema.Struct({
+  ...AppAccountTarget.fields,
+  method: AuthMethodName,
+  label: Schema.optional(Schema.NonEmptyString),
+  client: Schema.optional(OAuthClientSelection),
+  chooseAgain: Schema.optional(Schema.Literal(true)),
+  ...oboStartFields,
+});
+
 const scopeEndpoints = <const S extends AccountScope>(scope: S) => {
   const path = `/dashboard/api/apps/:app/accounts/${scope}` as const;
   const params = { app: AppId };
@@ -311,13 +322,7 @@ const scopeEndpoints = <const S extends AccountScope>(scope: S) => {
     ),
     HttpApiEndpoint.post(`${scope}ConnectOAuth`, `${path}/:requirement/connections/oauth`, {
       params: requirement,
-      payload: Schema.Struct({
-        ...AppAccountTarget.fields,
-        method: AuthMethodName,
-        label: Schema.optional(Schema.NonEmptyString),
-        client: Schema.optional(OAuthClientSelection),
-        chooseAgain: Schema.optional(Schema.Literal(true)),
-      }),
+      payload: ConnectAppAccountOAuth,
       success: ConnectionSignIn,
       error: [
         ...appConnectionErrors,
@@ -778,13 +783,18 @@ const dashboardApi = HttpApi.make("local-dashboard").add(
           AccountLinkedToApp,
           AccountWebhooksActive,
           AccountWorkflowsActive,
+          AccountSubjectInUse,
           AccountManagementBlocked,
         ],
       }),
     )
     .add(
       HttpApiEndpoint.post("oauthSetup", "/dashboard/api/accounts/oauth/setup", {
-        payload: Schema.Struct({ provider: ProviderId, method: AuthMethodName }),
+        payload: Schema.Struct({
+          provider: ProviderId,
+          method: AuthMethodName,
+          reconnect: Schema.optional(AccountId),
+        }),
         success: OAuthConnectOptions,
         error: [
           StorageError,

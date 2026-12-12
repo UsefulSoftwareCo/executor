@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Comparing only the scope names allows a reconnect to send a different scope parameter without the account owner confirming it."
+}

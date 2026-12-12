@@ -1,0 +1,4 @@
+{
+  "fails": "empty-subject",
+  "why": "Omitting the subject account picker hides the empty-state prompt and selector from the on-behalf-of connect form."
+}

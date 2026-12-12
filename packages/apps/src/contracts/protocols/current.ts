@@ -171,6 +171,34 @@ export const DeclaredAuthMethod = Schema.Union([
     response: JsonObject,
     ...exposure,
   }),
+  Schema.Struct({
+    type: Schema.Literal("oauth2"),
+    ...OAuth2Config.members[4].fields,
+    ...clientGuide,
+    response: JsonObject,
+    ...exposure,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("oauth2"),
+    ...OAuth2Config.members[5].fields,
+    ...clientGuide,
+    response: JsonObject,
+    ...exposure,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("oauth2"),
+    ...OAuth2Config.members[6].fields,
+    ...clientGuide,
+    response: JsonObject,
+    ...exposure,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("oauth2"),
+    ...OAuth2Config.members[7].fields,
+    ...clientGuide,
+    response: JsonObject,
+    ...exposure,
+  }),
 ]);
 export type DeclaredAuthMethod = typeof DeclaredAuthMethod.Type;
 

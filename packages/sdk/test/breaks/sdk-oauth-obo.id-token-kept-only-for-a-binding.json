@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a grant that holds an ID token kept the next one regardless, an account would go on storing its user's ID token after the last account that exchanged it was deleted or rebound."
+}

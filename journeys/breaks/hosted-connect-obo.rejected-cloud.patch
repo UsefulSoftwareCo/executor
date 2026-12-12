@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -582,7 +582,7 @@
+         { providerError: "unsupported_grant_type" },
+         () => "unsupported" as const,
+       ),
+-      Match.when({ reason: "invalid_grant" }, () => "subject_token_rejected" as const),
++      Match.when({ reason: "invalid_grant" }, () => "token_exchange" as const),
+       Match.orElse(tokenGrantReason),
+     ),
+   );

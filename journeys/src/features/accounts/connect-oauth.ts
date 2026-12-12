@@ -127,5 +127,38 @@ export const feature: Feature = {
       proof: "Completing the sign-in there saves the account.",
       surfaces: ["local-api", "cloud-api", "self-host-api"],
     },
+    {
+      id: "on-behalf-of-account",
+      outcome: "works",
+      observed:
+        "The form offers eligible OAuth accounts for an exchange and connects without a separate sign-in page. Accounts signed in with the operator's managed client stay out of the list.",
+      proof:
+        "The new account appears connected and linked to the app, and running the app's tool succeeds using the exchanged access.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "on-behalf-of-saved-client",
+      outcome: "works",
+      observed:
+        "Once an OAuth client is saved for a service that exchanges another connected account's token, the form offers that client, and connecting asks only which connected account to act on behalf of.",
+      proof: "A second account connects without entering the client's details again.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "on-behalf-of-rejected",
+      outcome: "refuses",
+      observed:
+        "When the service refuses to exchange the chosen account's token, the form shows the refusal and leaves the account unconnected.",
+      proof: "No account is added for that service, and the chosen account stays connected.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
+      id: "on-behalf-of-app-account",
+      outcome: "refuses",
+      observed:
+        "When an app uses one account for everyone and its service connects only by exchanging another connected account's token, the connect dialog offers no form and explains that this works only for accounts each person links for themselves.",
+      proof: "The dialog shows the explanation in place of the form, and no account is added.",
+      surfaces: ["cloud-web", "self-host-web"],
+    },
   ],
 };

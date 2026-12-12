@@ -1,9 +1,9 @@
 import { settles } from "@executor-js/ui/hooks/settle";
 import { hydrated } from "@executor-js/ui/contracts/http";
-import { revalidated } from "@executor-js/ui/contracts/refresh";
+import { revalidated, revalidatedOnMount } from "@executor-js/ui/contracts/refresh";
 import { Data, Effect, Option, Schema, type Redacted } from "effect";
 import { Atom } from "effect/reactivity";
-import { AppId, type ProviderId } from "@executor-js/sdk";
+import { AppId, type AccountId, type ProviderId } from "@executor-js/sdk";
 import { DashboardClient, appAtom, toolsAtom } from "./api.ts";
 import { refreshAppLinks } from "./app-accounts.ts";
 import { accountCredentialsChanged } from "./accounts.ts";
@@ -12,6 +12,7 @@ import { invalidate } from "@executor-js/ui/contracts/mutations";
 class OAuthSetupKey extends Data.Class<{
   readonly provider: ProviderId;
   readonly method: string;
+  readonly reconnect?: AccountId | undefined;
 }> {}
 const setupQuery = Atom.family((key: OAuthSetupKey) =>
   DashboardClient.query("dashboard", "oauthSetup", hydrated({ payload: key })).pipe(
@@ -20,8 +21,22 @@ const setupQuery = Atom.family((key: OAuthSetupKey) =>
     settles,
   ),
 );
-export const oauthSetupAtom = (key: { readonly provider: ProviderId; readonly method: string }) =>
-  setupQuery(new OAuthSetupKey(key));
+const subjectAccountsSetupQuery = Atom.family((key: OAuthSetupKey) =>
+  DashboardClient.query("dashboard", "oauthSetup", hydrated({ payload: key })).pipe(
+    Atom.setIdleTTL("5 minutes"),
+    revalidatedOnMount,
+    settles,
+  ),
+);
+export const oauthSetupAtom = ({
+  offersSubjectAccounts,
+  ...key
+}: {
+  readonly provider: ProviderId;
+  readonly method: string;
+  readonly reconnect?: AccountId | undefined;
+  readonly offersSubjectAccounts: boolean;
+}) => (offersSubjectAccounts ? subjectAccountsSetupQuery : setupQuery)(new OAuthSetupKey(key));
 
 export const oauthCallbackAtom = Atom.make<Redacted.Redacted<string> | undefined>(undefined).pipe(
   Atom.keepAlive,

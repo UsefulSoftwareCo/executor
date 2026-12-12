@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/accounts.ts b/packages/sdk/src/implementation/accounts.ts
+--- a/packages/sdk/src/implementation/accounts.ts
++++ b/packages/sdk/src/implementation/accounts.ts
+@@ -527,7 +527,7 @@
+           method?.type !== "oauth2" ||
+           row === undefined ||
+           row.status === "reconnect" ||
+-          (input.reconnect !== undefined && leadsTo(account.id, input.reconnect))
++          false
+         )
+           continue;
+         if (input.field === "id_token" || !isDirectOAuthGrant(method.grant)) {

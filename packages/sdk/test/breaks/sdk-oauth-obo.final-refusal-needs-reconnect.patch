@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -3023,7 +3023,7 @@
+                   tx.updateMany("oauthGrants", {
+                     where: (b) => b.and(b("id", "=", account.id), b("status", "=", claim)),
+                     set:
+-                      outcome === "reconnect" && next === undefined
++                      outcome === "reconnect" && next === undefined && !hasOboGrant(grant)
+                         ? { status: "reconnect" }
+                         : { status: released, updatedAt: row.updatedAt, ...ended },
+                   }),

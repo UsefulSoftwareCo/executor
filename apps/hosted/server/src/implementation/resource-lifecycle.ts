@@ -24,6 +24,7 @@ import {
   appLinkApps,
   appLinkedAccounts,
   linkedAccounts,
+  requireUserScopedAccountObo,
   sourceActorLost,
 } from "./app-accounts.ts";
 import { usableAppLinks } from "./resource-policy.ts";
@@ -519,6 +520,23 @@ export const hostedResourceLifecycle = Effect.gen(function* () {
                     ),
                   );
             if (!usable.has(input.account.id)) return yield* new AccountConnectionRefused(target);
+            const { accounts } = yield* executor;
+            const provider = yield* accounts
+              .provider({ owner: input.account.owner, account: input.account.id })
+              .pipe(
+                Effect.catchTags({
+                  AccountNotFound: () => Effect.fail(new AccountConnectionRefused(target)),
+                  ProviderNotFound: () => Effect.fail(new StorageError()),
+                }),
+              );
+            yield* requireUserScopedAccountObo(
+              { ...target, scope: input.scope },
+              { provider: provider.definition, method: input.account.method },
+            ).pipe(
+              Effect.catchTag("RequirementMismatch", () =>
+                Effect.fail(new AccountConnectionRefused(target)),
+              ),
+            );
           }
           const sources = yield* webhooks;
           yield* addLink(sql, sources, {

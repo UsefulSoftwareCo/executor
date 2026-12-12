@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a moved token endpoint no longer counts as a changed binding, a reconnect without a browser sends the subject account's token to an endpoint nobody approved."
+}

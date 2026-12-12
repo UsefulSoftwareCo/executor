@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/provider.ts b/packages/sdk/src/implementation/provider.ts
+--- a/packages/sdk/src/implementation/provider.ts
++++ b/packages/sdk/src/implementation/provider.ts
+@@ -117,7 +117,7 @@
+     generation: credential.generation,
+     fields: Redacted.value(credential.fields),
+   };
+-  if (credential.firstParty === undefined && !credential.subjectOnly)
++  if (credential.firstParty === undefined)
+     return { ...bound, provider: grantedDefinition(definition, account.allowedHosts) };
+   // RFC 8693 §2.2.1 prohibits placing an N_A token in an API request.
+   const client =

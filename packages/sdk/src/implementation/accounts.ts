@@ -1,16 +1,24 @@
-import { AccountWorkflowsActive } from "../contracts/account.ts";
-import { AccountWebhookDependent, AccountWebhooksActive } from "../contracts/account.ts";
-import { Clock, Data, Effect, Redacted, Schema } from "effect";
+import { Array as Arr, Clock, Data, Effect, Redacted, Schema } from "effect";
 import type { HostCrypto } from "./host-crypto.ts";
 import {
   Account,
   AccountNotFound,
+  AccountSubjectInUse,
+  AccountWebhookDependent,
+  AccountWebhooksActive,
+  AccountWorkflowsActive,
   type AccountSignIn,
   type ManagedAccountInputs,
 } from "../contracts/account.ts";
-import { OAuthGrant } from "../contracts/oauth.ts";
+import {
+  hasOboGrant,
+  isDirectOAuthGrant,
+  isFirstPartyGrant,
+  OAuthGrant,
+} from "../contracts/oauth.ts";
 import type { Executor, ResourceLifecycle } from "../contracts/executor.ts";
-import { Provider, ProviderNotFound } from "../contracts/provider.ts";
+import type { OAuthSubjectAccountOption } from "../contracts/oauth-clients.ts";
+import { Provider, ProviderNotFound, providerMethod } from "../contracts/provider.ts";
 import { AccountId, StorageError, type OwnerId, type ProviderId } from "../contracts/shared.ts";
 import { StoredAccount, type Credentials } from "../contracts/storage.ts";
 import { query, transaction, type Query } from "./database.ts";
@@ -101,6 +109,55 @@ const webhookDependents = (tx: Query, account: AccountId) =>
         .map((row) => ({ app: row.app, subscription: row.id, status: row.status })),
     ).pipe(Effect.mapError(() => new StorageError()));
   });
+
+const subjectAccountDependents = (tx: Query, account: AccountId) =>
+  query(() =>
+    tx.findMany("oauthGrants", {
+      select: ["id"],
+      where: (b) => b("subjectAccount", "=", account),
+      orderBy: ["id", "asc"],
+    }),
+  ).pipe(
+    Effect.flatMap((rows) =>
+      Schema.decodeUnknownEffect(Schema.Array(AccountId))(rows.map((row) => row.id)).pipe(
+        Effect.mapError(() => new StorageError()),
+      ),
+    ),
+  );
+
+export const renewsItself = (grant: OAuthGrant, subjectAccount: AccountId | null) =>
+  grant.grant === "client_credentials" ||
+  grant.refreshToken !== undefined ||
+  (hasOboGrant(grant) && subjectAccount !== null);
+
+export const grantRenewable = (db: Query, grant: OAuthGrant, subjectAccount: AccountId | null) =>
+  !renewsItself(grant, subjectAccount)
+    ? Effect.succeed(false)
+    : hasOboGrant(grant) && grant.refreshToken === undefined
+      ? subjectAccountsSignedIn(db, subjectAccount)
+      : Effect.succeed(true);
+
+const subjectAccountsSignedIn = (db: Query, subject: AccountId | null) =>
+  Effect.gen(function* () {
+    const seen = new Set<AccountId>();
+    let cursor = subject;
+    while (cursor !== null && !seen.has(cursor)) {
+      seen.add(cursor);
+      const account = cursor;
+      const grant = yield* query(() =>
+        db.findFirst("oauthGrants", { where: (b) => b("id", "=", account) }),
+      );
+      if (grant === null || grant.status === "reconnect") return false;
+      cursor = grant.subjectAccount;
+    }
+    return cursor === null;
+  });
+
+const savedGrant = (credentials: Credentials, account: AccountId, encrypted: Uint8Array) =>
+  credentials.decrypt(account, Redacted.make(encrypted)).pipe(
+    Effect.flatMap((value) => Schema.decodeUnknownEffect(OAuthGrant)(Redacted.value(value))),
+    Effect.option,
+  );
 
 export const defaultLabel = (tx: Query, owner: OwnerId, provider: ProviderId) =>
   Effect.gen(function* () {
@@ -266,6 +323,12 @@ export const makeAccounts = (
             db.findFirst("workflowAccounts", { where: (b) => b("account", "=", owned.id) }),
           );
           if (workflow !== null) return yield* new AccountWorkflowsActive({ account: owned.id });
+          const subjectDependents = yield* subjectAccountDependents(db, owned.id);
+          if (Arr.isReadonlyArrayNonEmpty(subjectDependents))
+            return yield* new AccountSubjectInUse({
+              account: owned.id,
+              dependents: subjectDependents,
+            });
           if (lifecycle) {
             const account = yield* Schema.decodeUnknownEffect(Account)(owned).pipe(
               Effect.mapError(() => new StorageError()),
@@ -314,6 +377,12 @@ export const makeAccounts = (
                 tx.findFirst("workflowAccounts", { where: (b) => b("account", "=", row.id) }),
               );
               if (workflow !== null) return yield* new AccountWorkflowsActive({ account: row.id });
+              const subjectDependents = yield* subjectAccountDependents(tx, row.id);
+              if (Arr.isReadonlyArrayNonEmpty(subjectDependents))
+                return yield* new AccountSubjectInUse({
+                  account: row.id,
+                  dependents: subjectDependents,
+                });
               if (lifecycle) {
                 const account = yield* Schema.decodeUnknownEffect(Account)(row).pipe(
                   Effect.mapError(() => new StorageError()),
@@ -367,6 +436,120 @@ export const makeAccounts = (
       if (removed !== undefined && revokeRemoved !== undefined) yield* revokeRemoved(removed);
       return { account: input.account };
     }).pipe(Effect.withSpan("sdk.accounts.remove")),
+  subjectAccounts: (input: Parameters<Executor["accounts"]["subjectAccounts"]>[0]) =>
+    Effect.gen(function* () {
+      const owned =
+        input.accounts.length === 0
+          ? []
+          : yield* query(() =>
+              db.findMany("accounts", {
+                select: ["id"],
+                where: (b) => b.and(b("owner", "=", input.owner), b("id", "in", input.accounts)),
+              }),
+            );
+      const rows =
+        owned.length === 0
+          ? []
+          : yield* query(() =>
+              db.findMany("oauthGrants", {
+                select: ["id", "subjectAccount"],
+                where: (b) =>
+                  b.and(
+                    b(
+                      "id",
+                      "in",
+                      owned.map((account) => account.id),
+                    ),
+                    b("subjectAccount", "is not", null),
+                  ),
+              }),
+            );
+      const subjects = yield* Schema.decodeUnknownEffect(
+        Schema.Array(Schema.Tuple([AccountId, AccountId])),
+      )(rows.map((row) => [row.id, row.subjectAccount])).pipe(
+        Effect.mapError(() => new StorageError()),
+      );
+      return new Map(subjects);
+    }).pipe(Effect.withSpan("sdk.accounts.subjectAccounts")),
+  subjectAccountOptions: (input: Parameters<Executor["accounts"]["subjectAccountOptions"]>[0]) =>
+    Effect.gen(function* () {
+      const among = input.accounts;
+      if (among?.length === 0) return [];
+      const accounts = yield* query(() =>
+        db.findMany("accounts", {
+          select: ["id", "provider", "method", "label", "description", "owner", "createdAt"],
+          where: (b) =>
+            b.and(b("owner", "=", input.owner), among === undefined ? true : b("id", "in", among)),
+          orderBy: ["id", "asc"],
+        }),
+      ).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Account))),
+        Effect.mapError(() => new StorageError()),
+      );
+      if (accounts.length === 0) return [];
+      const providers = yield* query(() =>
+        db.findMany("providers", {
+          where: (b) => b("id", "in", [...new Set(accounts.map((account) => account.provider))]),
+        }),
+      ).pipe(
+        Effect.flatMap(Schema.decodeUnknownEffect(Schema.Array(Provider))),
+        Effect.mapError(() => new StorageError()),
+      );
+      const definitions = new Map(providers.map((provider) => [provider.id, provider.definition]));
+      const grants = new Map(
+        (yield* query(() =>
+          db.findMany("oauthGrants", {
+            where: (b) =>
+              b(
+                "id",
+                "in",
+                accounts.map((account) => account.id),
+              ),
+          }),
+        )).map((row) => [row.id, row]),
+      );
+      const leadsTo = (from: AccountId, target: AccountId) => {
+        const seen = new Set<string>();
+        let cursor: string | null = from;
+        while (cursor !== null && cursor !== target && !seen.has(cursor)) {
+          seen.add(cursor);
+          cursor = grants.get(cursor)?.subjectAccount ?? null;
+        }
+        return cursor === target;
+      };
+      const options: Array<OAuthSubjectAccountOption> = [];
+      for (const account of accounts) {
+        const definition = definitions.get(account.provider);
+        const method = definition && providerMethod(definition, account.method);
+        const row = grants.get(account.id);
+        if (
+          definition === undefined ||
+          method?.type !== "oauth2" ||
+          row === undefined ||
+          row.status === "reconnect" ||
+          (input.reconnect !== undefined && leadsTo(account.id, input.reconnect))
+        )
+          continue;
+        if (input.field === "id_token" || !isDirectOAuthGrant(method.grant)) {
+          const grant = yield* savedGrant(credentials, account.id, row.encrypted);
+          if (grant._tag === "None" || isFirstPartyGrant(grant.value)) continue;
+          if (
+            input.field === "id_token" &&
+            (method.grant === "client_credentials" ||
+              method.scopes?.includes("openid") !== true ||
+              !renewsItself(grant.value, row.subjectAccount))
+          )
+            continue;
+        }
+        options.push({
+          id: account.id,
+          label: account.label,
+          provider: account.provider,
+          providerName: definition.name,
+        });
+      }
+      return options;
+    }).pipe(Effect.withSpan("sdk.accounts.subjectAccountOptions")),
   list: (input: Parameters<Executor["accounts"]["list"]>[0]) =>
     Effect.gen(function* () {
       const rows = yield* query(() =>
@@ -432,16 +615,11 @@ export const makeAccounts = (
       );
       if (grant === null || grant.status === "reconnect")
         return { state: "reconnect", credentialsFingerprint } satisfies AccountSignIn;
-      const decoded = yield* credentials.decrypt(account.id, Redacted.make(grant.encrypted)).pipe(
-        Effect.flatMap((value) => Schema.decodeUnknownEffect(OAuthGrant)(Redacted.value(value))),
-        Effect.option,
-      );
+      const decoded = yield* savedGrant(credentials, account.id, grant.encrypted);
       if (decoded._tag === "None") return unavailable;
       const saved = decoded.value;
       const reconnectAt =
-        saved.grant !== "client_credentials" &&
-        saved.refreshToken === undefined &&
-        saved.expiresAt !== undefined
+        saved.expiresAt !== undefined && !(yield* grantRenewable(db, saved, grant.subjectAccount))
           ? new Date(saved.expiresAt)
           : null;
       const now = yield* Clock.currentTimeMillis;

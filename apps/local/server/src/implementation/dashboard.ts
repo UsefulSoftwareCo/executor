@@ -24,12 +24,12 @@ import {
 import { appOrigin } from "../contracts/app-ui.ts";
 import {
   StorageError,
+  SubjectAccountConsent,
   AppNameTaken,
   HttpUrl,
   type AccountFieldsInput,
   type AccountScope,
   type AuthMethodName,
-  type OAuthClientSelection,
   RequestInvalid,
   ToolApprovalIssuer,
   ToolApprovalNotFound,
@@ -44,7 +44,7 @@ import {
   shownApp,
   VersionId,
 } from "@executor-js/sdk/core";
-import { Effect, Layer, Result, Schema, Stream, Context } from "effect";
+import { Effect, Layer, Result, Schema, Stream } from "effect";
 import type { SqlClient } from "effect/sql";
 import { ApprovalResponse, approvalElicitation } from "apps/contracts";
 import { type AppUiPages, type UiFailed } from "apps/ui/contracts";
@@ -56,8 +56,9 @@ import {
 import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { HttpApiBuilder } from "effect/http-api";
 import { localBearer, localRequest, requestOrigin, sessionCookie, type LocalAuth } from "./auth.ts";
+import { browserOnly, DashboardAccessState, hasBrowserSession } from "./browser-session.ts";
 import { createCatalog, deployedCopy } from "@executor-js/catalog";
-import { connectForApp } from "./account-connections.ts";
+import { connectForApp, refuseManagedSubject } from "./account-connections.ts";
 import { localOwner as owner, localOwners } from "./owners.ts";
 import type { HostEgress } from "@executor-js/utils/url-policy";
 import type { AuthStorageError } from "../contracts/auth.ts";
@@ -76,30 +77,11 @@ import {
   AccountManagementBlocked,
   AccountLinkedToApp,
   type AppAccountTarget,
+  type ConnectAppAccountOAuth,
 } from "../contracts/dashboard.ts";
 
-export const browserOnly = (config: ServerConfig, auth: LocalAuth) =>
-  Effect.gen(function* () {
-    const request = yield* localRequest(config.port, config.browserOrigin).pipe(
-      Effect.mapError(() => new DashboardForbidden()),
-    );
-    if (
-      request.headers.authorization !== undefined ||
-      (request.method === "POST" && request.headers.origin !== requestOrigin(config, request))
-    )
-      return yield* new DashboardForbidden();
-    const known = yield* DashboardAccessState;
-    const valid =
-      known === undefined
-        ? yield* auth.valid(request.cookies[sessionCookie(config)])
-        : known.session;
-    if (!valid) return yield* new DashboardUnauthorized();
-  });
 const dashboardRun = ToolApprovalIssuer.make("dashboard");
 const signInConcurrency = 6;
-const DashboardAccessState = Context.Reference<
-  { readonly bearer: boolean; readonly session: boolean } | undefined
->("local/DashboardAccess", { defaultValue: () => undefined });
 export const dashboardAccess = (config: ServerConfig, auth: LocalAuth) =>
   Layer.succeed(DashboardAccess, (response) =>
     Effect.gen(function* () {
@@ -244,28 +226,40 @@ export const dashboard = (
   const connectWithOAuth = (
     params: { readonly app: AppId; readonly requirement: string },
     scope: AccountScope,
-    payload: typeof AppAccountTarget.Type & {
-      readonly method: typeof AuthMethodName.Type;
-      readonly label?: string | undefined;
-      readonly client?: OAuthClientSelection | undefined;
-      readonly chooseAgain?: true | undefined;
-    },
+    payload: typeof ConnectAppAccountOAuth.Type,
   ) =>
     Effect.gen(function* () {
-      const { method, label, client, chooseAgain, ...target } = payload;
+      const {
+        method,
+        label,
+        client,
+        chooseAgain,
+        subjectAccount,
+        confirmedTokenEndpoint,
+        ...target
+      } = payload;
       const request = yield* localRequest(config.port, config.browserOrigin).pipe(
         Effect.mapError(() => new DashboardForbidden()),
       );
+      const browserConsent = yield* hasBrowserSession(config, auth);
+      yield* refuseManagedSubject(managedAccount, subjectAccount).pipe(
+        Effect.mapError(({ account }) => new AccountManagementBlocked({ account })),
+      );
       const connection = yield* appConnection(params, scope, target);
       const chosen = yield* connectionClient(connection, { method, client });
-      const signIn = yield* executor.accountConnections.startOAuth({
-        connection: connection.id,
-        method,
-        ...(label === undefined ? {} : { label }),
-        ...(chosen === undefined ? {} : { client: chosen }),
-        ...(chooseAgain === true ? { chooseAgain } : {}),
-        redirectUri: new URL(OAuthCallbackPath, requestOrigin(config, request)).href,
-      });
+      const signIn = yield* executor.accountConnections
+        .startOAuth({
+          connection: connection.id,
+          method,
+          ...(label === undefined ? {} : { label }),
+          ...(chosen === undefined ? {} : { client: chosen }),
+          ...(chooseAgain === true ? { chooseAgain } : {}),
+          ...(subjectAccount === undefined ? {} : { subjectAccount }),
+          ...(confirmedTokenEndpoint === undefined ? {} : { confirmedTokenEndpoint }),
+          redirectUri: new URL(OAuthCallbackPath, requestOrigin(config, request)).href,
+        })
+        .pipe(Effect.provideService(SubjectAccountConsent, browserConsent));
+      if (signIn.status === "completed") yield* wakeWebhookSources;
       return { ...signIn, connection: connection.id };
     });
   const access = dashboardAccess(config, auth);
@@ -728,14 +722,24 @@ export const dashboard = (
       )
       .handle("oauthSetup", ({ payload }) =>
         Effect.gen(function* () {
+          const { reconnect, ...setupInput } = payload;
           const request = yield* localRequest(config.port, config.browserOrigin).pipe(
             Effect.mapError(() => new DashboardForbidden()),
           );
-          return yield* connectOptions(executor, {
-            ...payload,
-            owner,
-            redirectUri: new URL(OAuthCallbackPath, requestOrigin(config, request)).href,
-          });
+          return yield* connectOptions(
+            executor,
+            {
+              ...setupInput,
+              owner,
+              redirectUri: new URL(OAuthCallbackPath, requestOrigin(config, request)).href,
+            },
+            (yield* hasBrowserSession(config, auth))
+              ? {
+                  except: managedAccount === undefined ? [] : [managedAccount],
+                  ...(reconnect === undefined ? {} : { reconnect }),
+                }
+              : "none",
+          );
         }),
       )
       .handle("completeOAuth", ({ payload }) =>

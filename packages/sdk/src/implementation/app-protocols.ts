@@ -31,10 +31,10 @@ export interface AppProtocol {
   readonly accounts: (accounts: ResolvedAccounts) => ResolvedAccounts;
 }
 
-const protocol14: AppProtocol = {
-  version: 14,
+const protocol15: AppProtocol = {
+  version: 15,
   workerEntry: appBridge,
-  nodeEntry: nodeAppEntry(14),
+  nodeEntry: nodeAppEntry(15),
   invocation: (input) => JSON.stringify(input),
   request: (command) => command,
   refuse: () => undefined,
@@ -43,6 +43,12 @@ const protocol14: AppProtocol = {
   concurrentData: true,
   sealedCredentials: true,
   accounts: (accounts) => accounts,
+};
+
+const protocol14: AppProtocol = {
+  ...protocol15,
+  version: 14,
+  nodeEntry: nodeAppEntry(14),
 };
 
 const underscored = (host: string) => host.includes("_");
@@ -217,6 +223,7 @@ const protocols: ReadonlyMap<number, AppProtocol> = new Map(
     protocol12,
     protocol13,
     protocol14,
+    protocol15,
   ].map((protocol) => [protocol.version, protocol]),
 );
 

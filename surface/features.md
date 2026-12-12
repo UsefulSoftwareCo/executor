@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 382
+- behaviors: 386
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -326,6 +326,18 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `api-oauth-start` works: Starting an OAuth connection through the API returns the address to send the person to.
 - behavior `api-oauth-start` proof: Completing the sign-in there saves the account.
 - behavior `api-oauth-start` only on: `local-api`, `cloud-api`, `self-host-api`
+- behavior `on-behalf-of-account` works: The form offers eligible OAuth accounts for an exchange and connects without a separate sign-in page. Accounts signed in with the operator's managed client stay out of the list.
+- behavior `on-behalf-of-account` proof: The new account appears connected and linked to the app, and running the app's tool succeeds using the exchanged access.
+- behavior `on-behalf-of-account` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `on-behalf-of-saved-client` works: Once an OAuth client is saved for a service that exchanges another connected account's token, the form offers that client, and connecting asks only which connected account to act on behalf of.
+- behavior `on-behalf-of-saved-client` proof: A second account connects without entering the client's details again.
+- behavior `on-behalf-of-saved-client` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `on-behalf-of-rejected` refuses: When the service refuses to exchange the chosen account's token, the form shows the refusal and leaves the account unconnected.
+- behavior `on-behalf-of-rejected` proof: No account is added for that service, and the chosen account stays connected.
+- behavior `on-behalf-of-rejected` only on: `local-web`, `cloud-web`, `self-host-web`
+- behavior `on-behalf-of-app-account` refuses: When an app uses one account for everyone and its service connects only by exchanging another connected account's token, the connect dialog offers no form and explains that this works only for accounts each person links for themselves.
+- behavior `on-behalf-of-app-account` proof: The dialog shows the explanation in place of the form, and no account is added.
+- behavior `on-behalf-of-app-account` only on: `cloud-web`, `self-host-web`
 
 ## accounts.manage-account
 

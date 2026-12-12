@@ -1,0 +1,8 @@
+- main:
+  - region "Your accounts":
+    - button "Copy prompt to add a user account": Copy prompt
+- dialog "Connect Partner":
+  - heading "Connect Partner" [level=2]
+  - paragraph: Connect an account for Partner.
+  - note: Partner connects by exchanging a token from another connected account, which works only for accounts each person links for themselves. This app uses one Partner account for everyone, so its author needs to offer another way to sign in.
+  - button "Close"

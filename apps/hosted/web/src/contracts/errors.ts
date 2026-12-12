@@ -12,6 +12,12 @@ export type HostedError =
   | HttpApiEndpoint.Errors<HttpApiGroup.Endpoints<Groups>>
   | HttpClientError.HttpClientError
   | Schema.SchemaError;
+const requirementMismatch = {
+  requirement: "This app no longer has that account requirement here. Reload the app’s accounts.",
+  provider: "This requirement uses another kind of account. Link an account of the kind it names.",
+  subject_account:
+    "An account that exchanges another account’s token can’t be linked for everyone who uses the app. Link one that signs in on its own.",
+} as const;
 const errorMessage = Match.type<HostedError>().pipe(
   Match.tagsExhaustive({
     AccessConflict: ({ reason }) =>
@@ -86,10 +92,7 @@ const errorMessage = Match.type<HostedError>().pipe(
       "Accounts are no longer chosen per call. Change the accounts this app uses in its Accounts tab.",
     NewFormatAppAccounts: () =>
       "This app is built with apps 2 or later and links its accounts on its own Accounts page.",
-    RequirementMismatch: ({ reason }) =>
-      reason === "provider"
-        ? "This requirement uses another kind of account. Link an account of the kind it names."
-        : "This app no longer has that account requirement here. Reload the app’s accounts.",
+    RequirementMismatch: ({ reason }) => requirementMismatch[reason],
     AccountLinkedToApp: () =>
       "An app uses this account for everyone. Unlink it under App accounts on the app’s Accounts tab before deleting it.",
     AccountSelectionInvalid: () => "Choose accounts that match this app’s requirements.",
@@ -182,6 +185,8 @@ const errorMessage = Match.type<HostedError>().pipe(
       "Wait for this app’s workflows to finish or terminate them before deleting it.",
     AccountWorkflowsActive: () =>
       "Wait for this account’s workflows to finish or terminate them before deleting it.",
+    AccountSubjectInUse: () =>
+      "Disconnect the accounts that exchange this account’s token, or reconnect them to another account, before deleting it.",
     WorkflowFailure: (error) => `Workflow request failed (${error.reason}).`,
     AppWebhooksActive: () => "Remove this app’s webhook subscriptions before deleting it.",
     AccountWebhooksActive: () => "Remove this account’s webhook subscriptions before deleting it.",

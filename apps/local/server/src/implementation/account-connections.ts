@@ -10,7 +10,9 @@ import {
 import { HttpApiBuilder } from "effect/http-api";
 import {
   type Executor,
+  AccountNotFound,
   CredentialsError,
+  SubjectAccountConsent,
   type AccountId,
   type AccountScope,
   type AppId,
@@ -24,7 +26,8 @@ import {
 import { AuthForbidden, PairingUnauthorized } from "../contracts/auth.ts";
 import { OAuthCallbackPath } from "../contracts/dashboard.ts";
 import type { ServerConfig } from "../contracts/config.ts";
-import { localBearer, localRequest, requestOrigin } from "./auth.ts";
+import { localBearer, localRequest, requestOrigin, type LocalAuth } from "./auth.ts";
+import { hasBrowserSession } from "./browser-session.ts";
 import { connectOptions, connectionClient } from "./oauth-clients.ts";
 import { executorAppOwner, localOwner } from "./owners.ts";
 import { requireScopedRequirement } from "./app-accounts.ts";
@@ -39,6 +42,14 @@ export const connectForApp = (
     .get({ app: input.target.app, owner })
     .pipe(Effect.andThen(executor.accountConnections.create({ ...input, owner })));
 };
+
+export const refuseManagedSubject = (
+  managed: AccountId | undefined,
+  subject: AccountId | undefined,
+): Effect.Effect<void, AccountNotFound> =>
+  subject !== undefined && subject === managed
+    ? Effect.fail(new AccountNotFound({ account: subject }))
+    : Effect.void;
 
 export const connectionKey = (config: ServerConfig, crypto: Crypto) =>
   accountConnectKey(crypto, Redacted.value(config.apiKey)).pipe(
@@ -64,6 +75,7 @@ export const accountConnectHandlers = (
   config: ServerConfig,
   crypto: Crypto,
   managed: { readonly app: AppId; readonly account: AccountId },
+  auth: LocalAuth,
 ) =>
   Layer.unwrap(
     Effect.gen(function* () {
@@ -140,28 +152,38 @@ export const accountConnectHandlers = (
             Effect.gen(function* () {
               const request = yield* authorize(payload);
               const connection = yield* executor.accountConnections.get(payload);
-              return yield* connectOptions(executor, {
-                owner: connection.owner,
-                provider: connection.provider.id,
-                method: payload.method,
-                redirectUri: new URL(OAuthCallbackPath, requestOrigin(config, request)).href,
-              });
+              return yield* connectOptions(
+                executor,
+                {
+                  owner: connection.owner,
+                  provider: connection.provider.id,
+                  method: payload.method,
+                  redirectUri: new URL(OAuthCallbackPath, requestOrigin(config, request)).href,
+                },
+                (yield* hasBrowserSession(config, auth))
+                  ? { except: [managed.account], reconnect: connection.reconnectAccount?.id }
+                  : "none",
+              );
             }),
           )
           .handle("startOAuth", ({ payload }) =>
             Effect.gen(function* () {
               const request = yield* authorize(payload);
+              const browserConsent = yield* hasBrowserSession(config, auth);
+              yield* refuseManagedSubject(managed.account, payload.subjectAccount);
               const connection = yield* executor.accountConnections.get(payload);
               const { client: selected, ...rest } = payload;
               const client = yield* connectionClient(connection, {
                 method: payload.method,
                 client: selected,
               });
-              return yield* executor.accountConnections.startOAuth({
-                ...rest,
-                ...(client === undefined ? {} : { client }),
-                redirectUri: new URL(OAuthCallbackPath, requestOrigin(config, request)).href,
-              });
+              return yield* executor.accountConnections
+                .startOAuth({
+                  ...rest,
+                  ...(client === undefined ? {} : { client }),
+                  redirectUri: new URL(OAuthCallbackPath, requestOrigin(config, request)).href,
+                })
+                .pipe(Effect.provideService(SubjectAccountConsent, browserConsent));
             }),
           )
           .handle("completeOAuth", ({ payload }) =>

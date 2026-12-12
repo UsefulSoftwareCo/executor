@@ -1,0 +1,87 @@
+- link "Skip to content":
+  - /url: "#main"
+- complementary:
+  - link "executor":
+    - /url: /org/<team-slug>/apps
+  - navigation "Main navigation":
+    - link "Apps":
+      - /url: /org/<team-slug>/apps
+    - link "Connections":
+      - /url: /org/<team-slug>/connect
+    - link "Accounts":
+      - /url: /org/<team-slug>/accounts
+    - link "Approvals":
+      - /url: /org/<team-slug>/approvals
+    - link "Groups":
+      - /url: /org/<team-slug>/groups
+    - link "Activity":
+      - /url: /org/<team-slug>/activity
+    - link "Billing":
+      - /url: /org/<team-slug>/billing
+    - link "Settings":
+      - /url: /org/<team-slug>/organization
+  - link "Docs":
+    - /url: http://<loopback>/docs/
+  - link "Feedback":
+    - /url: https://github.com/UsefulSoftwareCo/executor/issues
+  - link "Star on GitHub":
+    - /url: https://github.com/UsefulSoftwareCo/executor
+  - button "Get support"
+  - 'button "Organization: <team>"': <team>
+  - 'button "Account: <person>"': <person>
+- main:
+  - link "Back to apps":
+    - /url: /org/<team-slug>/apps
+    - text: Apps
+  - heading "Bridge overview" [level=1]:
+    - link "Bridge overview":
+      - /url: /org/<team-slug>/apps/<id:3>
+      - text: Bridge
+  - button "Publish"
+  - navigation "App navigation":
+    - link "Overview":
+      - /url: /org/<team-slug>/apps/<id:3>?view=overview
+    - link "Accounts":
+      - /url: /org/<team-slug>/apps/<id:3>?view=accounts
+    - link "Tools":
+      - /url: /org/<team-slug>/apps/<id:3>?view=tools
+    - link "Skills":
+      - /url: /org/<team-slug>/apps/<id:3>?view=skills
+    - link "Workflows":
+      - /url: /org/<team-slug>/apps/<id:3>?view=workflows
+    - link "Schedules":
+      - /url: /org/<team-slug>/apps/<id:3>?view=schedules
+    - link "Webhooks":
+      - /url: /org/<team-slug>/apps/<id:3>?view=webhooks
+    - link "Source":
+      - /url: /org/<team-slug>/apps/<id:3>?view=source
+    - link "Versions":
+      - /url: /org/<team-slug>/apps/<id:3>?view=versions
+    - link "Settings":
+      - /url: /org/<team-slug>/apps/<id:3>?view=settings
+  - region "App accounts":
+    - heading "App accounts" [level=2]
+    - paragraph: Linked for everyone
+    - heading "No app accounts" [level=3]
+    - paragraph:
+      - text: One account linked for everyone, such as a team API key. Callers, schedules and webhooks all use it, and the app reads it as
+      - code: ctx.app.accounts
+      - text: .
+    - button "Copy prompt to add an app account": Copy prompt
+  - region "Your accounts":
+    - heading "Your accounts" [level=2]
+    - paragraph: Linked for you
+    - region "Okta (okta)":
+      - paragraph: Okta
+      - paragraph: The app uses this account when you use it.
+      - radiogroup "Okta account":
+        - list "Okta accounts":
+          - listitem:
+            - radio "Okta primary" [checked]
+            - text: Okta primary
+            - button "Manage Okta primary"
+      - button "Connect new account"
+    - region "Partner (partner)":
+      - paragraph: Partner
+      - paragraph: Link an account to use this app.
+      - button "Connect new account"

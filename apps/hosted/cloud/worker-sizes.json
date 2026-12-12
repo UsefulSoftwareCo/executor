@@ -60,13 +60,13 @@
     "why": "Effect 4.1.4 to 4.2.1: the Effect modules the marketing Worker bundles grew with the release, as they did in every Worker; it is 50,087 bytes past its record, and taking the upgrade is worth about 2 ms of its cold start."
   },
   "mcp-server": {
-    "bytes": 2472441,
-    "staticBytes": 2352421,
-    "why": "Removed in-worker Better Auth, Kysely, @better-auth/api-key, and better-auth/api from mcp-server by delegating browser-grant checks to Api RPC"
+    "bytes": 2533666,
+    "staticBytes": 2414205,
+    "why": "OAuth 2.0 On-Behalf-Of grants (RFC 8693 token exchange and RFC 7523 JWT bearer): runtime subject-token resolution, exchange renewal, and protocol 15 support add ~16 KB on top of the Effect 4.2.1 baseline, pushing mcp-server past 50,000 bytes since its last record."
   },
   "mcp-server-apps": {
-    "bytes": 2730896,
-    "staticBytes": 2592287,
-    "why": "Removed in-worker Better Auth, Kysely, @better-auth/api-key, and better-auth/api from mcp-server-apps by delegating browser-grant checks to Api RPC"
+    "bytes": 2793712,
+    "staticBytes": 2655625,
+    "why": "OAuth 2.0 On-Behalf-Of grants (RFC 8693 token exchange and RFC 7523 JWT bearer): runtime subject-token resolution, exchange renewal, and protocol 15 support add ~16 KB on top of the Effect 4.2.1 baseline, pushing mcp-server-apps past 50,000 bytes since its last record."
   }
 }

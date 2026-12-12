@@ -1,0 +1,8 @@
+diff --git a/packages/apps/src/contracts/provider.ts b/packages/apps/src/contracts/provider.ts
+--- a/packages/apps/src/contracts/provider.ts
++++ b/packages/apps/src/contracts/provider.ts
+@@ -190,3 +190,3 @@
+   audience: Schema.optionalKey(Schema.NonEmptyString),
+-  requestedTokenUse: Schema.optionalKey(Schema.Never),
++  requestedTokenUse: Schema.optionalKey(Schema.Literal("on_behalf_of")),
+ };

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the one-hour cap, an exchanged token whose service states a day-long lifetime stays cached for that day, long after its subject may have lost access."
+}

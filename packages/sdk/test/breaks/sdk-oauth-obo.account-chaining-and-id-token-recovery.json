@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the 30-second window, every refused exchange renews the subject account again, so a service that keeps refusing makes Executor renew it on every call."
+}

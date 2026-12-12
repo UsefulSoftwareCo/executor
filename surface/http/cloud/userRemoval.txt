@@ -12,7 +12,7 @@ DELETE /api/user  endpoint userRemoval.remove
 DELETE /api/user  error 400: RequestInvalid
 DELETE /api/user  error 401: Unauthorized
 DELETE /api/user  error 403: Forbidden
-DELETE /api/user  error 409: AccountLinkedToApp | AccountWebhooksActive | AccountWorkflowsActive | AppWorkflowsActive | UserRemovalBlocked
+DELETE /api/user  error 409: AccountLinkedToApp | AccountSubjectInUse | AccountWebhooksActive | AccountWorkflowsActive | AppWorkflowsActive | UserRemovalBlocked
 DELETE /api/user  error 500: StorageError
 DELETE /api/user  error 503: AuthenticationUnavailable | OrganizationRemovalUnavailable
 GET /api/user/removal  200 Success

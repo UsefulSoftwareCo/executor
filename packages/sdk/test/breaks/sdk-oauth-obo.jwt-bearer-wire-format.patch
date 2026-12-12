@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/oauth-protocol.ts b/packages/sdk/src/implementation/oauth-protocol.ts
+--- a/packages/sdk/src/implementation/oauth-protocol.ts
++++ b/packages/sdk/src/implementation/oauth-protocol.ts
+@@ -1920,7 +1920,6 @@
+     /** RFC 7523 JWT Bearer Authorization Grant: the subject token is presented as `assertion`. */
+     jwtBearer: (input: JwtBearerInput) =>
+       subjectGrant("jwt_bearer", input, {
+-        assertion: input.subjectToken,
+         requested_token_use: input.requestedTokenUse,
+       }),
+     refresh: (input: {

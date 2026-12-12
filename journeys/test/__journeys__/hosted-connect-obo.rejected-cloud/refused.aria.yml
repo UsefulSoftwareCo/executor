@@ -1,0 +1,32 @@
+- main:
+  - region "App accounts":
+    - button "Copy prompt to add an app account": Copy prompt
+- dialog "Connect Partner":
+  - heading "Connect Partner" [level=2]
+  - paragraph: Connect an account for Partner.
+  - alert "Subject token rejected by service":
+    - heading "Subject token rejected by service" [level=3]
+    - paragraph: The service refused to exchange the subject account’s token, which may be expired, revoked, or lack the required audience or scopes. Reconnect the subject account, then try again.
+    - text: "Service response:"
+    - code: "invalid_grant: Subject token was not issued to the authenticated client."
+    - button "Copy Service response"
+    - button "Copy fix prompt"
+  - text: Client ID
+  - textbox "Client ID": <id:1>
+  - text: Client secret
+  - textbox "Client secret": <id:2>
+  - text: Subject account
+  - combobox "Subject account": Okta primary (Okta)
+  - paragraph: This account’s ID token is sent to http://<loopback>/oauth2/default/v1/token.
+  - paragraph:
+    - img
+    - text: The app can read your Partner sign-in and send it anywhere. You can ask your agent to limit where it is sent.
+  - group "Connection options":
+    - button "Connect Partner"
+    - group:
+      - text: Advanced · 1 permission requested OAuth client
+      - combobox "OAuth client": New client credentials
+      - heading "Requested permissions 1" [level=3]
+      - region "Requested permissions":
+        - code: partner.read
+  - button "Close"

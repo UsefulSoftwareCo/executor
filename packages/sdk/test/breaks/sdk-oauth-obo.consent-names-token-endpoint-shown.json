@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If consent did not name the token endpoint the person saw, an app redeployed between the form loading and its submit would have the subject account's token sent to an endpoint nobody confirmed."
+}

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Keeping a finally refused account saved lets every later use send an exchange the service refuses, and nothing tells its owner to reconnect it."
+}

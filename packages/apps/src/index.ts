@@ -87,6 +87,8 @@ export {
   type AuthMethodData,
   type AuthMethods,
   type ManyAccounts,
+  type OAuthSubjectTokenField,
+  type OAuthTokenTypeUri,
   type Provider,
   type ReservedAuthorizationParam,
 } from "./contracts/provider.ts";

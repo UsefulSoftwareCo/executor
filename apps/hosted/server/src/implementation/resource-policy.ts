@@ -348,6 +348,20 @@ export const ownedAccountIds = (accounts: readonly AccountId[], actor: ResourceA
     Effect.catchTags({ SqlError: () => new StorageError(), SchemaError: () => new StorageError() }),
   );
 
+export const personalAccountIds = (actor: ResourceAuthority) =>
+  Effect.gen(function* () {
+    const sql = yield* policyDatabase;
+    const rows = yield* sql`select p.account_id as account
+    from hosted_account_access p
+    where p.organization_id = ${actor.organization} and p.personal_user_id = ${actor.user}`;
+    const owned = yield* Schema.decodeUnknownEffect(
+      Schema.Array(Schema.Struct({ account: AccountId })),
+    )(rows);
+    return new Set(owned.map((found) => found.account));
+  }).pipe(
+    Effect.catchTags({ SqlError: () => new StorageError(), SchemaError: () => new StorageError() }),
+  );
+
 const OAuthClientPolicy = Schema.Struct({
   client: OAuthClientId,
   creator: Schema.NullOr(Principal.fields.userId),

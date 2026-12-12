@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without its own reason, a person whose identity provider returns no ID token on refresh is told only that no subject token is available, not that the account they chose can never supply one."
+}

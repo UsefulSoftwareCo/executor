@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a reconnect without consent saved over whatever grant it found, an API caller naming the old subject account could undo a rebind a person had just confirmed in the browser."
+}

@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth-protocol.ts b/packages/sdk/src/implementation/oauth-protocol.ts
+--- a/packages/sdk/src/implementation/oauth-protocol.ts
++++ b/packages/sdk/src/implementation/oauth-protocol.ts
+@@ -1535,7 +1535,7 @@
+       },
+       {
+         format: input.tokenRequestFormat,
+-        sent: serviceWords(input.clientKind, [input.subjectToken, ...clientSecrets(input.client)]),
++        sent: serviceWords(input.clientKind, clientSecrets(input.client)),
+       },
+     ).pipe(tokenStage(stage, input));
+   };

@@ -41,16 +41,16 @@ export const seedClient = (web: Web, provider: StandIn, id: string) =>
   Effect.gen(function* () {
     const redirect = yield* web.read(...copied("Copy redirect URL"));
     const client: MintedClient = { id, secret: `${id}-secret` };
-    yield* seedStandIn(provider, {
-      oauth_apps: [
-        {
-          client_id: client.id,
-          client_secret: client.secret,
-          name: "Executor",
-          redirect_uris: [redirect],
-        },
-      ],
-    }).pipe(Effect.orDie);
+    const registered = {
+      client_id: client.id,
+      client_secret: client.secret,
+      name: "Executor",
+      redirect_uris: [redirect],
+    };
+    yield* seedStandIn(
+      provider,
+      provider.service === "okta" ? { oauth_clients: [registered] } : { oauth_apps: [registered] },
+    ).pipe(Effect.orDie);
     return client;
   });
 
@@ -70,18 +70,24 @@ const chooseAudience = (web: Web, form: string, audience: string) =>
     await page.getByRole("option", { name: audience }).click();
   });
 
-export const registerClient = (web: Web, provider: StandIn, id: string, audience: string) =>
+export const registerClient = (
+  web: Web,
+  provider: StandIn,
+  id: string,
+  audience: string,
+  service = /^Vault/u,
+) =>
   Effect.gen(function* () {
     const form = "Register OAuth client";
     yield* web.act("open the registration form", async (page) => {
       await clientsDialog(page).getByRole("button", { name: "Register client" }).click();
       await clientsDialog(page).getByRole("form", { name: form }).waitFor();
     });
-    yield* web.act("choose Vault's service", async (page) => {
-      const service = clientsDialog(page).getByRole("combobox", { name: "Service" });
-      if ((await service.innerText()).includes("Choose a service")) {
-        await service.click();
-        await page.getByRole("option", { name: /^Vault/u }).click();
+    yield* web.act("choose the app's service", async (page) => {
+      const offered = clientsDialog(page).getByRole("combobox", { name: "Service" });
+      if ((await offered.innerText()).includes("Choose a service")) {
+        await offered.click();
+        await page.getByRole("option", { name: service }).click();
       }
     });
     const client = yield* seedClient(web, provider, id);

@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "A JWT bearer request without its assertion parameter never presents the subject account's token to the authorization server."
+}

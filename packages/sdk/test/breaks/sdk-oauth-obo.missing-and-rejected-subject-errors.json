@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If invalid_grant on an exchange is not reported as subject_token_rejected, the person is told the exchange failed without learning their subject token was refused."
+}

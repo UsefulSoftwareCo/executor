@@ -17,12 +17,12 @@ import {
 import { Effect, Schema } from "effect";
 import { HttpApiBuilder } from "effect/http-api";
 import { HostedApi } from "../contracts/api.ts";
-import {
-  RequirementMismatch,
-  type AppAccountLink,
-  type AppAccountRequirement,
-  type LinkedAccountSignIn,
+import type {
+  AppAccountLink,
+  AppAccountRequirement,
+  LinkedAccountSignIn,
 } from "../contracts/app-accounts.ts";
+import { RequirementMismatch } from "../contracts/requirement-mismatch.ts";
 import { BearerAuthentication, SessionAuthentication, CurrentUserId } from "../contracts/auth.ts";
 import { HostedExecutor } from "../contracts/executor.ts";
 import { OrganizationForbidden } from "../contracts/organization.ts";
@@ -30,7 +30,13 @@ import { ScheduleWakeup } from "../contracts/schedules.ts";
 import { appManagerOwner, currentOwner, usableApp } from "./access.ts";
 import { connectAccount, connectionUrl } from "./accounts.ts";
 import { accountOAuthRedirectUri } from "./account-oauth-redirect.ts";
-import { addLink, callerLinkedAccounts, lockedChange, removeLink } from "./app-accounts.ts";
+import {
+  addLink,
+  callerLinkedAccounts,
+  lockedChange,
+  removeLink,
+  requireUserScopedAccountObo,
+} from "./app-accounts.ts";
 import {
   policyDatabase,
   requireAccountOwner,
@@ -317,6 +323,10 @@ const newFormatLink = (
         scope,
         reason: "provider",
       });
+    yield* requireUserScopedAccountObo(
+      { app: app.id, requirement: params.requirement, scope },
+      { provider: need.definition, method: account.method },
+    );
     const warning = yield* links
       .link({
         app: { id: app.id, owner: app.owner },
@@ -428,7 +438,14 @@ export const hostedAppAccountHandlers = HttpApiBuilder.group(HostedApi, "appAcco
           yield* requireAccountOwner(params.account);
           if (isNewFormat(executor, app))
             return yield* newFormatLink(executor, owner, app, "app", user, params);
-          yield* executor.accounts.get({ owner, account: params.account });
+          const account = yield* executor.accounts.get({ owner, account: params.account });
+          const provider = yield* executor.accounts
+            .provider({ owner, account: params.account })
+            .pipe(Effect.catchTag("ProviderNotFound", () => Effect.fail(new StorageError())));
+          yield* requireUserScopedAccountObo(
+            { app: params.app, requirement: params.requirement, scope: "app" },
+            { provider: provider.definition, method: account.method },
+          );
           const changed = yield* lockedChange(
             executor,
             { app: params.app, access: "manage", account: params.account },

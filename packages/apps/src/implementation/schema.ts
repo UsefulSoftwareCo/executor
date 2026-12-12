@@ -4,6 +4,7 @@ import {
   Effect,
   Exit,
   Schema as EffectSchema,
+  type SchemaAST,
   SchemaGetter,
   SchemaIssue,
   SchemaParser,
@@ -106,11 +107,12 @@ export const parseDeclaration = <T>(
   input: unknown,
   declaration: string,
   intended: (input: unknown) => EffectSchema.Decoder<unknown> = () => decoder,
+  options?: SchemaAST.ParseOptions,
 ): Effect.Effect<T, DeclarationInvalid> =>
-  Effect.suspend(() => EffectSchema.decodeUnknownEffect(decoder)(input)).pipe(
+  Effect.suspend(() => EffectSchema.decodeUnknownEffect(decoder)(input, options)).pipe(
     Effect.catch((failed) =>
       Effect.suspend(() =>
-        EffectSchema.decodeUnknownEffect(intended(input))(input, { errors: "all" }),
+        EffectSchema.decodeUnknownEffect(intended(input))(input, { ...options, errors: "all" }),
       ).pipe(
         Effect.flip,
         Effect.orElseSucceed(() => failed),

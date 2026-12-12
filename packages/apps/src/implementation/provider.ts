@@ -24,15 +24,29 @@ export const secrets = <Fields extends Schema.Decoder<unknown>>(options: {
 }): SecretsMethod<Fields> => new SecretsMethod(options);
 
 /**
- * The `oauth2()` form an author chose: client credentials or authorization code by `grant`, then
- * discovered or declared endpoints by `discover`. Only that form explains an invalid declaration.
+ * The `oauth2()` form an author chose: by `grant` (`client_credentials`, `token_exchange`,
+ * `jwt_bearer`, or `authorization_code`), then discovered or declared endpoints by `discover`.
+ * Only that form explains an invalid declaration.
  */
 const clientCredentials = Schema.is(Schema.Struct({ grant: Schema.Literal("client_credentials") }));
+const tokenExchange = Schema.is(Schema.Struct({ grant: Schema.Literal("token_exchange") }));
+const jwtBearer = Schema.is(Schema.Struct({ grant: Schema.Literal("jwt_bearer") }));
 const oauth2Form = (config: unknown) => {
-  const [discovered, declared, discoveredMachine, declaredMachine] = OAuth2Config.members;
+  const [
+    discovered,
+    declared,
+    discoveredMachine,
+    declaredMachine,
+    discoveredTokenExchange,
+    declaredTokenExchange,
+    discoveredJwtBearer,
+    declaredJwtBearer,
+  ] = OAuth2Config.members;
   const discovers =
     typeof config === "object" && config !== null && Object.hasOwn(config, "discover");
   if (clientCredentials(config)) return discovers ? discoveredMachine : declaredMachine;
+  if (tokenExchange(config)) return discovers ? discoveredTokenExchange : declaredTokenExchange;
+  if (jwtBearer(config)) return discovers ? discoveredJwtBearer : declaredJwtBearer;
   return discovers ? discovered : declared;
 };
 
@@ -44,7 +58,13 @@ export const oauth2 = <Response extends Schema.Decoder<unknown>>(
   request?: readonly Placement[],
   clientGuide?: string,
 ): Effect.Effect<OAuth2Method<Response>, DeclarationInvalid> =>
-  parseDeclaration(OAuth2Config, config, "oauth2()", oauth2Form).pipe(
+  parseDeclaration(
+    OAuth2Config,
+    config,
+    "oauth2()",
+    oauth2Form,
+    tokenExchange(config) || jwtBearer(config) ? { onExcessProperty: "error" } : undefined,
+  ).pipe(
     Effect.map(
       (config) =>
         new OAuth2Method({

@@ -1,0 +1,12 @@
+diff --git a/apps/hosted/server/src/implementation/accounts.ts b/apps/hosted/server/src/implementation/accounts.ts
+--- a/apps/hosted/server/src/implementation/accounts.ts
++++ b/apps/hosted/server/src/implementation/accounts.ts
+@@ -182,7 +182,7 @@
+     const { reconnect, ...method } = input;
+     const setup = yield* executor.accountConnections.oauthSetup({ ...method, owner });
+     const usable =
+-      setup.grant === "client_credentials"
++      setup.grant !== "authorization_code"
+         ? []
+         : yield* usableOAuthClients(executor, owner, yield* currentResourceAuthority, setup.issuer);
+     if (!hasOboGrant(setup)) return { ...setup, clients: usable };

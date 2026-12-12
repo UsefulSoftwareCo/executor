@@ -820,6 +820,13 @@ export const invariants = {
       "The provider stands in for a third party; a sign-in journey shows the one path the product took, never that the stand-in would have refused a wrong redirect, a wrong secret or a replayed code.",
     imports: ["../src/implementation/stand-ins.ts"],
   },
+  "okta-stand-in-exchanges-only-what-okta-exchanges": {
+    file: "lab/test/okta-provider.test.ts",
+    rule: "With the clients lab registers, the Okta stand-in shows its sign-in only for a registered redirect URI, exchanges a code only with the client's secret and only once, returns a new ID token from a refresh, and exchanges an ID token for an ID-JAG with token type N_A only for the client the ID token was issued to and only when the request names the ID-JAG type and an audience; another registered client gets invalid_grant, and lab's record of the stand-in keeps every request it answered, refusals included.",
+    whyNoSurface:
+      "The stand-in plays Okta for On-Behalf-Of journeys; a journey shows the one exchange the product made, never that the stand-in would have refused another client, a missing audience or a wrong secret.",
+    imports: ["../src/implementation/stand-ins.ts"],
+  },
   "patched-copy-installs-with-no-network": {
     file: "lab/test/patched-copy.test.ts",
     rule: "A patched copy installs its dependencies without running their install scripts, which would reach the network (dugite downloads git from GitHub), and carries over from the checkout what those scripts downloaded there, and then runs the install scripts that download nothing (embedded Postgres's, which links its libraries) so that the copy's Postgres starts, so a break can be proven where nothing reaches beyond loopback.",
@@ -1057,6 +1064,21 @@ export const invariants = {
     imports: [
       "../src/contracts/oauth.ts",
       "../src/contracts/shared.ts",
+      "../src/implementation/storage-migrations.ts",
+      "../src/implementation/storage.ts",
+      "fumadb-effect/pglite",
+      "fumadb-effect/sql",
+    ],
+  },
+  "storage-reads-grants-saved-before-subject-accounts": {
+    file: "packages/sdk/test/storage-versions.test.ts",
+    rule: "A client-credentials grant saved at 4.0.19 or 4.0.20, which holds no generation and no ID token, decodes after the upgrade to the latest storage to exactly what was saved and encodes back to it, and its row names no subject account.",
+    whyNoSurface:
+      "A grant saved by an earlier release exists only in a database that release wrote; a surface on the latest release can only create grants in the latest shape.",
+    imports: [
+      "../src/contracts/oauth.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/credentials.ts",
       "../src/implementation/storage-migrations.ts",
       "../src/implementation/storage.ts",
       "fumadb-effect/pglite",
@@ -1837,6 +1859,235 @@ export const invariants = {
     whyNoSurface:
       "A surface sees an invalid document fail to load either way; only the collected text shows whether escaping turned it into JSON that parses to something the document does not say.",
     imports: ["../src/implementation/document-text.ts"],
+  },
+  "oauth-obo-token-exchange-wire-and-cache-cap": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "A token_exchange method sends the RFC 8693 grant type with the subject token, its type, and the audience, resource, scopes and requested token type it declares, authenticating the client as declared. Only the access token is saved as the account's fields, and it is cached for the service's lifetime or one hour, whichever is shorter.",
+    whyNoSurface:
+      "The parameters of an exchange and how long its token is cached are between Executor and a token endpoint; a page shows only that the account works.",
+    imports: ["apps", "./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-exchange-response-projection": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "A token exchange refuses ID tokens, refresh tokens and unrequested tokens marked N_A in the access_token field. A response projection can read nested metadata but never a private credential alongside it, on connect or renewal.",
+    whyNoSurface:
+      "Only the broker sees both the original nested token response and the projected fields stored with the account.",
+    imports: ["./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-subject-only-exchange": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "An N_A response must match the requested token type. The encrypted assertion can supply a JWT bearer grant but cannot be read as an account credential or sent to an API, even after renewal omits the token type.",
+    whyNoSurface:
+      "Only the broker can observe both the assertion passed to a second token endpoint and the credential that a tool can use.",
+    imports: ["./oauth-obo-harness.ts", "../src/implementation/credential-handles.ts"],
+  },
+  "oauth-obo-token-exchange-refresh-and-fallback": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "An exchanged account that was issued a refresh token renews with it. Once the service answers that refresh token with invalid_grant, the account exchanges its subject token again and never sends the ended refresh token again, even when that exchange fails first.",
+    whyNoSurface:
+      "Which request a renewal makes is decided between Executor and a token endpoint an hour after the account connected; no page shows it.",
+    imports: ["./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-jwt-bearer-wire-format": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "A jwt_bearer method sends the RFC 7523 grant type with its subject account's current access token as assertion, and requested_token_use only when declared. Each renewal presents the token the subject account holds then, a reconnect that names no subject account keeps the one bound, and one that names another exchanges that account's token from then on.",
+    whyNoSurface:
+      "The assertion a request carries, on connect and on a renewal twenty minutes later, is between Executor and a token endpoint; no page or API returns it.",
+    imports: ["./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-account-chaining-and-id-token-recovery": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "A method exchanges its subject account's access token or ID token, which never appears in that account's fields; binding for an ID token renews the subject account once at connect. When the service refuses the token, the subject account is renewed at most once in 30 seconds; when a refresh leaves the subject account without an ID token, a use fails asking for that subject account to be reconnected and a reconnect fails with subject_id_token_unavailable, and the account renews on its own once a later refresh gives its subject account one again.",
+    whyNoSurface:
+      "The token one account hands another, the single renewal after a refusal and the recovery afterwards happen between Executor and two token endpoints over an hour of clock time.",
+    imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-invalid-exchange-request": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "RFC 8693 invalid_request can mean a stale subject token. At connect and renewal, Executor tries once with a fresh token. A second invalid_request keeps the account saved. JWT bearer requests never rotate a subject token for this error.",
+    whyNoSurface:
+      "The same token endpoint must accept only the second subject token and later reject both, and only the requests it receives distinguish a renewed subject from a repeated request.",
+    imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-subject-account-consent": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "Binding a subject account for the first time, naming another one, or reconnecting after the method's token endpoint moved or the method changed which of the subject account's tokens it exchanges needs browser consent; refused, nothing is sent to the endpoint. So does a reconnect that sends the token to another client or asks for other scopes at the same endpoint. A reconnect that changes none of these needs none.",
+    whyNoSurface:
+      "A browser always gives consent, so only a caller without one meets the refusal, and no journey can move a method's token endpoint between two connects.",
+    imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-scope-encoding": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "Changing the separator between scopes changes what the service receives and requires fresh browser consent. Until then a refresh sends the same scope parameter as the approved exchange.",
+    whyNoSurface:
+      "Only the token endpoint sees how the requested scopes are encoded on an exchange and its refresh.",
+    imports: ["./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-consent-names-token-endpoint-shown": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "A connect from a browser that binds a subject account, or changes a binding, and names no token endpoint as shown, or another than the one the method resolves to, fails with subject_token_endpoint_untrusted before any exchange; so does one whose form showed the endpoint the method had before it moved. A reconnect that changes nothing but names another endpoint than the method resolves to fails the same way with or without a browser, and one that names none completes.",
+    whyNoSurface:
+      "A form always sends back the endpoint it showed, and no journey can move a method's token endpoint between the form loading and its submit.",
+    imports: ["./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-consent-rechecked-at-save": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "A reconnect without browser consent that changes nothing completes, also when the account is renewed while its exchange is in flight. When a browser reconnect names another subject account, or another client, for the same account in that time, the reconnect without consent fails with subject_token_endpoint_untrusted, whether or not it named the subject account it read, the browser's binding and client stay saved, and a later reconnect that keeps them completes.",
+    whyNoSurface:
+      "A change saved between a reconnect's exchange and its save is a timing no page or journey can place; the test runs the browser's reconnect from inside the token endpoint's answer.",
+    imports: ["./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-retry-follows-current-binding": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "When a reconnect changes the subject account between a refused exchange and its retry, the renewal uses the current binding. It neither renews the previous subject nor sends its token again.",
+    whyNoSurface:
+      "The reconnect must commit after the failed renewal releases its claim and before the retry reads the grant. A browser cannot place a reconnect between those two storage operations.",
+    imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-refused-exchange-waits-for-subject-account": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "When the service refuses an exchange with invalid_grant while the subject account is inside its own 30-second renewal window and still holds the refused token, the account keeps using a token that has not expired, otherwise fails with OAuthRenewalFailed renewal_rejected, stays saved, and sends no further exchange and no subject renewal for 30 seconds, whether its token expired or an app reported it rejected. After that it exchanges the subject account's next token and works again.",
+    whyNoSurface:
+      "How many requests reach a token endpoint in 30 seconds of clock time is between Executor and that endpoint; a page shows only that a tool call failed.",
+    imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-final-refusal-needs-reconnect": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "When the service refuses an exchange with invalid_grant and refuses the token its subject account then renewed too, or that renewal returned the same token, the account's sign-in state becomes reconnect and no later use sends any request, even after the service would accept again. Reconnecting the account makes it work.",
+    whyNoSurface:
+      "A refusal that outlasts a subject account's renewal takes two token endpoints answering in turn after the exchanged token expired; a page shows only that the account then needs reconnecting.",
+    imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-subject-account-use-rechecked-after-renewal": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "An account that exchanges a subject account's token asks the product whether its caller may use that subject account before reading its credentials and again after it renewed them. Refused either time, the use fails with AccountUseRefused, or as an unlinked account for an app that brokers it, and the renewed token is not exchanged; allowed again, it exchanges the subject account's next token.",
+    whyNoSurface:
+      "Access to an account ends between two requests of one renewal only by timing no page or journey can place.",
+    imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
+  },
+  "oauth-id-token-returns-after-refresh-without-one": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "While an account exchanges a subject account's ID token, each refresh of that subject account keeps the ID token it returns, encrypted in the grant and never in the account's fields. When a refresh returns none the grant holds none and the exchanging account fails naming that subject account; the next refresh that returns one keeps it, with no further refresh, and the exchanging account works again with no reconnect. Signing in again while the binding exists keeps the new ID token, so the next exchange needs no extra refresh. Once the subject account itself needs reconnecting, an account that exchanges its token keeps using its own token until it expires and then reports the reconnect state too.",
+    whyNoSurface:
+      "Which refreshes return an ID token is a token endpoint's choice over hours of clock time, and what a grant keeps encrypted is never shown on a page.",
+    imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
+  },
+  "oauth-id-token-kept-only-for-a-binding": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "An account whose service returns an ID token from its sign-in, from every refresh and from an exchange keeps none in its grant and none in its fields, even when its sign-in requested openid, as long as no account exchanges its ID token; an account that exchanges its access token changes nothing. While an account exchanges its ID token, each refresh keeps the one it returns, never in the fields. Once that account is deleted, exchanges another account's token, or exchanges this account's access token instead, the next refresh keeps none.",
+    whyNoSurface: "What a grant keeps encrypted is never shown on a page or returned by an API.",
+    imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
+  },
+  "oauth-id-token-binding-proved-at-connect": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "Connecting a method that exchanges an ID token fails with subject_id_token_unavailable, sends nothing to the method's token endpoint and leaves the subject account signed in, when that account holds no refresh token or signs no user in, without any request at all, or when its one renewal returns no ID token; trying again inside 30 seconds sends no further request.",
+    whyNoSurface:
+      "Whether a service's refresh grant returns an ID token is a token endpoint's choice no stand-in a journey reaches can vary, and the requests a refused connect did not send appear on no page.",
+    imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-managed-tokens-stay-with-the-operator": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "The form omits accounts signed in with the operator's OAuth client. Naming one directly or renewing an account whose subject account switched to that client sends no token request. Its credentials remain usable for their intended service.",
+    whyNoSurface:
+      "A page cannot submit an omitted account or observe the grant body during a later renewal after a change of client.",
+    imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-subject-account-cycle-and-delete-guard": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "A subject account must be an OAuth account of the same owner whose own chain of subject accounts never leads back to the account being connected, whether or not the tokens along it have expired. It cannot be deleted while accounts exchange its token: the refusal names them in ascending order, and deleting them first frees it.",
+    whyNoSurface:
+      "The connect form offers only eligible accounts, so a cycle, another owner's account or a secrets account can only be named by a direct call.",
+    imports: ["../src/contracts/shared.ts", "./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-subject-account-cycle-under-concurrent-reconnects": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "Reconnects started at the same time that would together close a chain of subject accounts, two that name each other or two that join a chain of four end to end, never all succeed: one saves its binding and the other fails with subject_token_unavailable, every account stays usable, and each binding is saved while its transaction holds an advisory lock. A reconnect that keeps its subject account never undoes a rebind started at the same time.",
+    whyNoSurface:
+      "The connect form never offers an account that would close a cycle, and no journey can start two reconnects in the same instant. The test runs on PGlite, which has one connection and so runs the two save transactions one after the other: it shows that the later one reads the earlier one's binding and refuses, for chains of two and of four, and, by reading pg_locks inside each save transaction, that every binding is saved while its transaction holds its owner's pg_advisory_xact_lock. That this lock makes transactions on two Postgres connections wait for each other is Postgres's own guarantee and is not exercised here.",
+    imports: ["./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-renew-rejected-window-and-taxonomy": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "A rejection reported for an exchanged token answers newer when the account already holds another, renews it otherwise, and defers any further report for 30 seconds after a renewal started. A 5xx or 429 fails as OAuthRenewalFailed and keeps the grant; invalid_grant that its subject account's renewal cannot answer with another token asks for a reconnect, and reconnecting the account exchanges its subject account's token again.",
+    whyNoSurface:
+      "Which outcome a report gets depends on the seconds between reports; a surface sees only whether a tool call worked, and no journey can place two reports ten seconds apart.",
+    imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-missing-and-rejected-subject-errors": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "A connect that names no subject account fails with subject_token_unavailable before any request, one that passes a subject account its method does not take fails with AuthMethodInvalid before any request, invalid_grant on the exchange fails with subject_token_rejected, and unsupported_grant_type fails with unsupported, or with renewal_rejected on a later renewal.",
+    whyNoSurface:
+      "A journey can show one refusal a stand-in is set to give; which reason each of a token endpoint's answers maps to, on connect and an hour later, is between Executor and that endpoint.",
+    imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-service-error-redaction-and-sealed-handles": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "A refused exchange reports the service's answer with the subject token and client secret it echoed redacted, named or bare, and the exchanged token reaches app code only as an exsec2_ handle that is sent to the provider's hosts and refused elsewhere.",
+    whyNoSurface:
+      "A service that echoes the secrets it was sent and an app that sends its handle to another host are adversaries no page or journey plays.",
+    imports: [
+      "apps/contracts",
+      "../src/contracts/provider.ts",
+      "../src/contracts/shared.ts",
+      "../src/implementation/credential-handles.ts",
+      "./oauth-obo-harness.ts",
+    ],
+  },
+  "oauth-obo-declaration-validation": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "On-Behalf-Of methods accept their own options and reject unknown options, including a misspelled subject field. Only access_token and id_token can supply a subject token. A jwt_bearer method rejects audience and a token_exchange method rejects requestedTokenUse.",
+    whyNoSurface:
+      "A declaration is checked when an app's code is evaluated; a page only shows that the app failed to load, not which option was refused.",
+    imports: ["apps"],
+  },
+  "oauth-obo-stored-client-connects-and-public-is-refused": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "An On-Behalf-Of connection that enters a client and asks to save it stores one client for its owner and records it on the grant. A later connection that names that client exchanges with its secret without entering it. Naming a stored client that has no secret fails with invalid_client before any exchange, and a client_credentials connection can neither save its client nor name a stored one.",
+    whyNoSurface:
+      "Which client authenticated a token request, and what a grant records about it, are between Executor and a token endpoint; a page shows only that the account connected.",
+    imports: ["../src/contracts/shared.ts", "./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-reconnect-uses-rotated-stored-client-secret": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "An account connected with a stored client keeps renewing with the copy of the secret its grant holds, so it fails once that secret is rotated at the service. Reconnecting it with no client named exchanges with the stored client's current secret and renews with it afterwards; once the stored client is removed, the same reconnect fails with OAuthClientNotFound and sends nothing.",
+    whyNoSurface:
+      "A rotated client secret is a change at the service a journey's stand-in cannot make, and the secret a reconnect authenticates with is never shown.",
+    imports: ["../src/contracts/shared.ts", "./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-subject-account-options": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "The accounts offered as subject accounts are the owner's OAuth accounts that are signed in: never an account connected with secrets, another owner's account or one that needs reconnecting. Reconnecting an account leaves out that account and every account whose chain of subject accounts leads to it. For an ID token only accounts whose method requests openid and whose grant can renew are offered, so not a client_credentials account, one without openid or one without a refresh token. Asked about some accounts only, it offers none but those, and none for an empty list.",
+    whyNoSurface:
+      "A form shows the accounts offered for one method in one state; which of ten differently connected accounts each field and each reconnect leaves out is a list only a direct call can compare.",
+    imports: ["../src/contracts/shared.ts", "./oauth-obo-harness.ts"],
+  },
+  "hosted-obo-subject-account-isolation": {
+    file: "apps/hosted/server/test/oauth-obo-access.test.ts",
+    rule: "Hosted refuses to start an On-Behalf-Of connection that names another member's account as its subject, that fills an app-wide requirement from a subject account, or that binds a subject account without a browser session, and none of them saves an account. One that completes at once wakes schedules.",
+    whyNoSurface:
+      "A browser page never offers another member's account or submits a bearer-authenticated connect, so cross-user and non-browser refusals are checked directly on Hosted's connect path over a migrated database.",
+    imports: ["./oauth-obo-access-harness.ts"],
+  },
+  "hosted-obo-organization-client-for-members": {
+    file: "apps/hosted/server/test/oauth-obo-access.test.ts",
+    rule: "Only an administrator saves an OAuth client for the organization. A member's On-Behalf-Of connection form then lists the saved clients that have a secret and that the member's audience includes, with the member's own accounts as subject accounts, or none without a browser session; naming such a client connects the member's own account with the organization's secret, which the member never enters, and naming a client outside the member's audience is refused.",
+    whyNoSurface:
+      "A browser page never offers a stored client outside the member's audience or submits a bearer setup request, so audience-boundary refusal and bearer omission are checked directly on Hosted's OAuth client and setup paths.",
+    imports: ["./oauth-obo-access-harness.ts"],
+  },
+  "hosted-obo-reconnect-offers-no-cycle": {
+    file: "apps/hosted/server/test/oauth-obo-access.test.ts",
+    rule: "A member's On-Behalf-Of connect form offers only the member's own accounts as subject accounts, never another member's. Reconnecting an account, it offers neither that account nor any account whose chain of subject accounts leads to it.",
+    whyNoSurface:
+      "Hosted journeys connect one exchanging account per member; a chain of two that a reconnect could close is set up only on Hosted's own connect path over a migrated database.",
+    imports: ["./oauth-obo-access-harness.ts", "@executor-js/sdk/core"],
+  },
+  "hosted-obo-user-removal-order": {
+    file: "apps/hosted/server/test/oauth-obo-access.test.ts",
+    rule: "Removing a member's personal accounts removes every account that exchanges another's token before that subject account, whatever order they are listed in, and leaves other members' accounts in place.",
+    whyNoSurface:
+      "Arbitrary permutations of dependent-before-subject and subject-before-dependent account lists during user removal can only be checked directly against the removal planner over a migrated database.",
+    imports: ["./oauth-obo-access-harness.ts"],
   },
   "api-key-hash-matches-better-auth": {
     file: "apps/hosted/server/test/api-key-hash.test.ts",

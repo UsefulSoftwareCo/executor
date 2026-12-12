@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the generation a grant may now record were required, every client-credentials grant saved before 4.0.21 would stop decoding after the upgrade and its account could no longer renew."
+}

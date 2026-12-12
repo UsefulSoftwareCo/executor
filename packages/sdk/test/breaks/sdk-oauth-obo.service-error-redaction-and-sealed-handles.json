@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the subject token is not among the secrets an exchange redacts, a service that echoes it outside a named parameter puts it in the failure the person and their agent read."
+}

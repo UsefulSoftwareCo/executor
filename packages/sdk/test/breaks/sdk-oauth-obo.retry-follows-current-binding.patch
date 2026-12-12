@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -2844,7 +2844,6 @@
+               );
+         if (row === null) return yield* reconnect("grant_missing");
+         if (row.status === "reconnect") return yield* reconnect("grant_unusable");
+-        if (retrying !== undefined && retrying.releasedStatus !== row.status) retrying = undefined;
+         const now = yield* Clock.currentTimeMillis;
+         const claimed = !row.status.startsWith("ready_");
+         if (

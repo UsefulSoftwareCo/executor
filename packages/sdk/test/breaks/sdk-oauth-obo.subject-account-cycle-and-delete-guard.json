@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the guard, deleting a subject account leaves every account that exchanges its token unable to renew, with nothing telling their owner why."
+}

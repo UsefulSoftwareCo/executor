@@ -1,0 +1,4 @@
+{
+  "fails": "refused",
+  "why": "Misclassifying an invalid_grant refusal as a generic token exchange failure changes the refusal alert shown in the form."
+}

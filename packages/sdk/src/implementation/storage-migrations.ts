@@ -18,6 +18,8 @@ import {
   version4018Tables,
   version4019Tables,
   version4019ScopedRunKeyIndex,
+  version4021Indexes,
+  version4021Tables,
   eventSelectionIndexes,
   appScheduleIndex,
   scopedRunKeyIndex,
@@ -57,7 +59,7 @@ const [accountsOwnerId, , deploymentsCodeCreated] = boundedReadIndexes;
 const version4019WebhooksContextKey =
   "CREATE UNIQUE INDEX IF NOT EXISTS executor_webhooks_context_key ON executor_webhooks (app, COALESCE(actor, ''), subscription_key) WHERE status <> 'stopped'";
 
-export const currentIndexes = [
+export const version4019Indexes = [
   version4019ScopedRunKeyIndex,
   version4019WebhooksContextKey,
   schedulesCopy,
@@ -78,6 +80,8 @@ export const currentIndexes = [
   ...queueReadIndexes,
   ...eventSelectionIndexes,
 ] as const;
+
+export const currentIndexes = [...version4019Indexes, ...version4021Indexes] as const;
 
 const indexOnlyVersions = new WeakSet<AnySchema>();
 
@@ -639,6 +643,25 @@ export const storageSchemas = [
         Effect.map((operations) => [
           ...operations,
           ...version4020Conversion.map((sql) => ({ type: "custom" as const, sql })),
+        ]),
+      ),
+  }),
+  schema({
+    version: "4.0.21",
+    tables: version4021Tables,
+    relations: {
+      accounts: ({ one }) => ({
+        providerDefinition: one("providers", ["provider", "id"]).foreignKey(),
+      }),
+      apps: ({ one }) => ({
+        deployment: one("deployments", ["activeDeployment", "id"], ["code", "code"]).foreignKey(),
+      }),
+    },
+    up: ({ auto }) =>
+      auto.pipe(
+        Effect.map((operations) => [
+          ...operations,
+          ...version4021Indexes.map((sql) => ({ type: "custom" as const, sql })),
         ]),
       ),
   }),

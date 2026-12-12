@@ -1,4 +1,4 @@
-import type { OAuthClientId, OAuthClientSelection } from "@executor-js/sdk";
+import type { AccountId, HttpUrl, OAuthClientId, OAuthClientSelection } from "@executor-js/sdk";
 import { Option, Schema, type Redacted } from "effect";
 import type { ReactNode } from "react";
 
@@ -107,4 +107,6 @@ export interface OAuthSubmission {
   readonly register?: boolean;
   readonly update?: OAuthClientId;
   readonly chooseAgain?: true;
+  readonly subjectAccount?: AccountId;
+  readonly confirmedTokenEndpoint?: typeof HttpUrl.Type;
 }

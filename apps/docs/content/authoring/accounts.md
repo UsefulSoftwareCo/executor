@@ -47,7 +47,49 @@ Add setup help alongside the provider's account fields and authorization methods
 
 - Put per-field instructions in top-level field options (`string({ title: "...", description: "..." })`), where `description` is Markdown.
 - Add `guide` on a `secrets` method for ordered setup steps, prerequisites, or warnings shown above the form.
-- Add `clientGuide` on an `oauth2` method for manual OAuth client entry. In browser redirect flows, Executor displays **Redirect URL** above your `clientGuide` (client-credentials flows show `clientGuide` without a redirect URL).
+- Add `clientGuide` on an `oauth2` method for manual OAuth client entry. In browser redirect flows, Executor displays **Redirect URL** above your `clientGuide` (client-credentials and On-Behalf-Of flows show `clientGuide` without a redirect URL).
+
+## Exchange a token on behalf of the caller
+
+Suppose a reports API only accepts tokens issued for its own audience. A caller already has an account with the identity provider. Use an On-Behalf-Of grant to exchange that account's token for one that lets the reports API enforce the caller's permissions.
+
+```ts
+import { bearer, defineProvider, oauth2 } from "apps";
+
+export const reports = defineProvider({
+  name: "Reports",
+  hosts: ["reports.example.com"],
+  auth: {
+    user: oauth2({
+      grant: "token_exchange",
+      tokenUrl: "https://login.example.com/oauth/token",
+      tokenEndpointAuthMethod: "client_secret_basic",
+      audience: "https://reports.example.com",
+      scopes: ["reports.read"],
+      request: ({ access_token }) => bearer(access_token),
+    }),
+  },
+});
+```
+
+Add `reports` under `user.accounts`. A tool can call `ctx.user.accounts.reports.headers()` to send the exchanged token. On Cloud and Self-host, these grants require a personal account.
+
+### Choose the grant
+
+- [Token exchange (RFC 8693)](https://www.rfc-editor.org/rfc/rfc8693.html#section-2.1) sends `subject_token` and infers `subject_token_type` from the selected field. Set `subjectTokenType` to override it. The service can also accept `audience`, `resource` and `requestedTokenType`.
+- [JWT bearer (RFC 7523)](https://www.rfc-editor.org/rfc/rfc7523.html#section-2.1) sends the selected JWT as `assertion` and accepts `resource`. For [Microsoft Entra ID](https://learn.microsoft.com/en-us/entra/identity-platform/v2-oauth2-on-behalf-of-flow), use `grant: "jwt_bearer"` and `requestedTokenUse: "on_behalf_of"`. The incoming access token's `aud` must identify the API performing the exchange. Put the downstream API's permissions in `scopes`.
+
+Some issuers return an intermediate assertion such as [Okta's ID-JAG](https://developer.okta.com/docs/guides/ai-agent-token-exchange/authserver/main/). When the response has `token_type: "N_A"`, its `issued_token_type` must match the explicit `requestedTokenType`. Use that account as the subject of a second grant such as `jwt_bearer`. Executor never sends the assertion as an API bearer token.
+
+### Connect and renew
+
+Both grants require a confidential OAuth client. On Cloud and Self-host an administrator can register it once under **OAuth clients**. Members then select a saved client and one of their own OAuth accounts, the **subject account**. Instance-managed tokens are restricted to their configured hosts and headers, so those accounts cannot supply a subject token.
+
+The connect form shows the token endpoint that will receive the subject token. Creating a binding or changing the account, endpoint, client or exchange parameters requires confirmation in a signed-in browser. An unchanged reconnect can run without a browser. Disconnect dependent accounts before deleting their subject account.
+
+Executor caches the exchanged access token until expiry, capped at one hour. It renews with the exchange's refresh token when available. If the exchange issued none or that refresh token is revoked, Executor resolves the subject account again and repeats the exchange. The app receives only the downstream account's declared fields.
+
+By default the exchange uses the subject account's `access_token`. For `subjectTokenField: "id_token"`, the subject method must request `openid` and support renewal. Executor renews it when connecting to confirm it issues ID tokens. A [refresh can omit the ID token](https://openid.net/specs/openid-connect-core-1_0.html#RefreshTokenResponse). In that case Executor discards the old one and can resume exchanges when the subject account issues another. It keeps ID tokens encrypted and out of app fields.
 
 ## Example
 

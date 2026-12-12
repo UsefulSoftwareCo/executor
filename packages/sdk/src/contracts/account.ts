@@ -331,6 +331,29 @@ export const AccountWorkflowsActive = ApiError.define({
 export type AccountWorkflowsActive = typeof AccountWorkflowsActive.Type;
 
 /**
+ * The accounts named in `dependents` still exchange this subject account's token. A product
+ * leaves out the ones its caller may not read and counts them in `hidden`.
+ */
+export const AccountSubjectInUse = UserFacingError.define({
+  tag: "AccountSubjectInUse",
+  status: 409,
+  fields: {
+    account: AccountId,
+    dependents: Schema.Array(AccountId),
+    hidden: Schema.optional(Schema.Int),
+  },
+  title: "Account is in use as a subject account",
+  description: "Other accounts exchange this account’s token, so it cannot be disconnected yet.",
+  recovery: {
+    action:
+      "Disconnect the accounts that exchange this account’s token, or reconnect them to another subject account, then try again.",
+    instructions:
+      "Disconnect the accounts listed in `dependents`, which exchange this account’s token, or reconnect them to a different subject account, before deleting this subject account. `hidden` counts further such accounts the caller cannot read; their owners have to disconnect those.",
+  },
+});
+export type AccountSubjectInUse = typeof AccountSubjectInUse.Type;
+
+/**
  * Saved sign-in state without refreshing tokens or contacting the provider. `reconnectAt` is the
  * moment a non-renewable grant expires. The fingerprint changes whenever stored credentials do.
  */
@@ -366,7 +389,7 @@ export const AccountsGroup = HttpApiGroup.make("accounts")
       params: accountParams,
       query: ownerQuery,
       success: Schema.Struct({ account: AccountId }),
-      error: [StorageError, AccountWebhooksActive, AccountWorkflowsActive],
+      error: [StorageError, AccountWebhooksActive, AccountWorkflowsActive, AccountSubjectInUse],
     }).annotate(
       OpenApi.Description,
       "Delete a saved account and its local credentials. Inspect the apps it is linked to and confirm the intended account first. When the service supports revocation, also asks it to revoke the account's OAuth grant after the deletion, best effort; accounts.revocation reports whether it will. To stop using the account in only one app, unlink it from that app instead.",

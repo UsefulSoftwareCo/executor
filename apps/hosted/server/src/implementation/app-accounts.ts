@@ -5,12 +5,15 @@ import {
   StorageError,
   StorageHost,
   invocationEntries,
+  isOboMethod,
   linkedRequirements,
+  providerMethod,
   resolveLinkedAccounts,
   type AccountScope,
   type App,
   type AppAccounts,
   type AppRequirements,
+  type ProviderDefinition,
   type VersionId,
   type Executor,
   type WebhookSourceConfig,
@@ -21,7 +24,7 @@ import { Effect, Schema } from "effect";
 import type { SqlClient } from "effect/sql";
 import { CurrentUserId } from "../contracts/auth.ts";
 import { CurrentPolicy } from "../contracts/authorization.ts";
-import { RequirementMismatch } from "../contracts/app-accounts.ts";
+import { RequirementMismatch } from "../contracts/requirement-mismatch.ts";
 import { OrganizationForbidden } from "../contracts/organization.ts";
 import {
   AppAccountReads,
@@ -293,6 +296,21 @@ export const removeLink = (sql: SqlClient.SqlClient, webhooks: WebhookSources, i
     });
     return true;
   }).pipe(Effect.catchTag("SqlError", () => new StorageError()));
+
+export const requireUserScopedAccountObo = (
+  target: { readonly app: AppId; readonly requirement: string; readonly scope: AccountScope },
+  account: { readonly provider: ProviderDefinition; readonly method: string },
+): Effect.Effect<void, RequirementMismatch> =>
+  target.scope === "app" && isOboMethod(providerMethod(account.provider, account.method))
+    ? Effect.fail(
+        new RequirementMismatch({
+          app: target.app,
+          requirement: target.requirement,
+          scope: "app",
+          reason: "subject_account",
+        }),
+      )
+    : Effect.void;
 
 export const addLink = (
   sql: SqlClient.SqlClient,

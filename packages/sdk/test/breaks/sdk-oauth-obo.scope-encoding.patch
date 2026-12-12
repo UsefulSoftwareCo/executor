@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/oauth-subject.ts b/packages/sdk/src/implementation/oauth-subject.ts
+--- a/packages/sdk/src/implementation/oauth-subject.ts
++++ b/packages/sdk/src/implementation/oauth-subject.ts
+@@ -210,7 +210,6 @@
+     exchange.server.token_endpoint,
+     exchange.client.client_id,
+     exchange.scopes.toSorted(),
+-    exchange.scopes.length > 1 ? (exchange.scopeSeparator ?? " ") : null,
+     exchange.resource ?? null,
+     exchange.subjectTokenField,
+     ...(exchange.grant === "token_exchange"

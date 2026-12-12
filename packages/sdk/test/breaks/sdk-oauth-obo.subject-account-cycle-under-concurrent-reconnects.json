@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the owner's advisory lock, two connects in separate transactions that lock disjoint pairs of accounts each read a chain the other has not committed yet, and together close a cycle of four."
+}

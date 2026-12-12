@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the ownership check on subjectAccount, starting an exchange reaches the SDK with another member's account named as its subject."
+}

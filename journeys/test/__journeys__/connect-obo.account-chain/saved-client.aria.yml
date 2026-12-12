@@ -1,0 +1,18 @@
+- main:
+  - region "App accounts":
+    - button "Copy prompt to add an app account": Copy prompt
+  - status
+- dialog "Connect Downstream":
+  - heading "Connect Downstream" [level=2]
+  - paragraph: Connect an account for Bridge.
+  - heading "Downstream" [level=2]
+  - text: Subject account
+  - combobox "Subject account": Choose an account
+  - paragraph: This account’s access token is sent to http://<loopback>/oauth/exchange.
+  - paragraph:
+    - img
+    - text: The app can read your Downstream sign-in and send it anywhere. You can ask your agent to limit where it is sent.
+  - group "Connection options":
+    - button "Connect Downstream" [disabled]
+    - group: Advanced · 1 permission requested
+  - button "Close"

@@ -1,0 +1,12 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -2859,8 +2859,6 @@
+         }
+         const abandoned = claimed;
+         const grant = yield* decrypt(account.id, row.encrypted, OAuthGrant);
+-        if (subjectPath !== undefined && isFirstPartyGrant(grant))
+-          return yield* new AccountUseRefused();
+         const renewable = renewsItself(grant, row.subjectAccount);
+         const retaining = rejection?.retainIdToken === true && grant.grant !== "client_credentials";
+         const refused =

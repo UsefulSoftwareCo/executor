@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a reconnect were offered the accounts that exchange its own token, picking one would be refused only after the form was submitted."
+}

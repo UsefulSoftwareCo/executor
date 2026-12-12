@@ -4,9 +4,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 136       | 107            | 23      | 6       |
-| `cloud-web`     | 222       | 129            | 88      | 5       |
-| `self-host-web` | 195       | 115            | 75      | 5       |
+| `local-web`     | 139       | 110            | 23      | 6       |
+| `cloud-web`     | 226       | 133            | 88      | 5       |
+| `self-host-web` | 199       | 119            | 75      | 5       |
 | `local-api`     | 27        | 19             | 7       | 1       |
 | `cloud-api`     | 39        | 19             | 9       | 11      |
 | `self-host-api` | 25        | 17             | 7       | 1       |
@@ -39,6 +39,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-oauth/desktop-return` (works): blocked: no desktop driver; the sign-in must start from the desktop app
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `connect-oauth.ended`
 - `accounts.connect-oauth/oauth-client-details` (works): journey `connect-oauth.sign-in`
+- `accounts.connect-oauth/on-behalf-of-account` (works): journey `connect-obo.account-chain`
+- `accounts.connect-oauth/on-behalf-of-rejected` (refuses): journey `connect-obo.rejected`
+- `accounts.connect-oauth/on-behalf-of-saved-client` (works): journey `connect-obo.account-chain`
 - `accounts.connect-oauth/sign-in-at-service` (works): journey `connect-oauth.sign-in`
 - `accounts.manage-account/check-health` (works): journey `manage-account.health`
 - `accounts.manage-account/disconnect` (works): blocked: product defect: after Disconnect account, the app's Accounts tab still lists the deleted account as linked on a settled page, while the accounts API already returns none; a reload clears it (2 of 3 probe runs, 3 of 9 journey runs)
@@ -178,6 +181,10 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-oauth/cancelled-at-service` (refuses): journey `hosted-connect-oauth.cancelled-cloud`
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `hosted-connect-oauth.ended-cloud`
 - `accounts.connect-oauth/oauth-client-details` (works): journey `hosted-connect-oauth.details-cloud`
+- `accounts.connect-oauth/on-behalf-of-account` (works): journey `hosted-connect-obo.member-cloud`
+- `accounts.connect-oauth/on-behalf-of-app-account` (refuses): journey `hosted-connect-obo.app-account-cloud`
+- `accounts.connect-oauth/on-behalf-of-rejected` (refuses): journey `hosted-connect-obo.rejected-cloud`
+- `accounts.connect-oauth/on-behalf-of-saved-client` (works): journey `hosted-connect-obo.member-cloud`
 - `accounts.connect-oauth/sign-in-at-service` (works): journey `hosted-oauth.sign-in-cloud`
 - `accounts.manage-account/check-health` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `accounts.manage-account/disconnect` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
@@ -403,6 +410,10 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `accounts.connect-oauth/cancelled-at-service` (refuses): journey `hosted-connect-oauth.cancelled-self-host`
 - `accounts.connect-oauth/ended-sign-in` (refuses): journey `hosted-connect-oauth.ended-self-host`
 - `accounts.connect-oauth/oauth-client-details` (works): journey `hosted-connect-oauth.details-self-host`
+- `accounts.connect-oauth/on-behalf-of-account` (works): journey `hosted-connect-obo.member-self-host`
+- `accounts.connect-oauth/on-behalf-of-app-account` (refuses): journey `hosted-connect-obo.app-account-self-host`
+- `accounts.connect-oauth/on-behalf-of-rejected` (refuses): journey `hosted-connect-obo.rejected-self-host`
+- `accounts.connect-oauth/on-behalf-of-saved-client` (works): journey `hosted-connect-obo.member-self-host`
 - `accounts.connect-oauth/sign-in-at-service` (works): journey `hosted-oauth.sign-in-self-host`
 - `accounts.manage-account/check-health` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled
 - `accounts.manage-account/disconnect` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on self-host the proof needs a deployed app, so the journey must use the npm registry stand-in, and then the default app installs in the background and these pages show it or its account (Accounts lists the managed account, Tokens its key, New connection and a group's page the app) before or after they read as settled

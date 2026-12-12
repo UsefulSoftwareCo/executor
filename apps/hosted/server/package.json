@@ -52,6 +52,7 @@
     "effect": "4.2.1"
   },
   "devDependencies": {
-    "@executor-js/lab": "workspace:*"
+    "@executor-js/lab": "workspace:*",
+    "fumadb-effect": "workspace:*"
   }
 }

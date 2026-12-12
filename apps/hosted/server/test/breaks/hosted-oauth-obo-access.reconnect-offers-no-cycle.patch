@@ -1,0 +1,11 @@
+diff --git a/apps/hosted/server/src/implementation/accounts.ts b/apps/hosted/server/src/implementation/accounts.ts
+--- a/apps/hosted/server/src/implementation/accounts.ts
++++ b/apps/hosted/server/src/implementation/accounts.ts
+@@ -195,7 +195,6 @@
+         owner,
+         field: setup.subjectTokenField,
+         accounts: [...(yield* accessiblePersonalAccounts)],
+-        ...(reconnect === undefined ? {} : { reconnect }),
+       }),
+     };
+   });

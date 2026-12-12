@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -2741,7 +2741,6 @@
+             ? undefined
+             : {
+                 fields: rejected,
+-                windowed: true,
+                 ...(retainIdToken === true ? { retainIdToken } : {}),
+               },
+           visited,

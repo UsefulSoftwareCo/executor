@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Treating a subject-only assertion as a regular account credential lets a tool send it as a bearer token to a host it declares."
+}

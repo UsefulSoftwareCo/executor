@@ -58,7 +58,7 @@ export type AgentApprovalMode = (typeof agentApprovalModes)[number];
 export const personSurfaces = ["local-web"] as const;
 export type PersonSurface = (typeof personSurfaces)[number];
 
-export const providerStandIns = ["github", "mcp"] as const;
+export const providerStandIns = ["github", "mcp", "okta"] as const;
 export type ProviderStandIn = (typeof providerStandIns)[number];
 
 export const providerTokenRules = ["issued-only"] as const;

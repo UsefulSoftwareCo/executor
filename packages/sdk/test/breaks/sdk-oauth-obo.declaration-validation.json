@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a token_exchange method may declare requestedTokenUse, an app ships a JWT bearer option its RFC 8693 request never sends, and nothing tells its author."
+}

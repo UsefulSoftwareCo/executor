@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If an On-Behalf-Of connection could not name a stored client, every person connecting would have to be given the client's secret."
+}

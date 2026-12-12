@@ -75,6 +75,94 @@ const plan = (user: string) =>
     return { organizations: listed, accounts };
   });
 
+const dependentsFirst = (
+  accounts: ReadonlyArray<AccountId>,
+  subjects: ReadonlyMap<AccountId, AccountId>,
+) => {
+  const dependentsLeft = new Map(accounts.map((account) => [account, 0]));
+  for (const subject of subjects.values()) {
+    const dependents = dependentsLeft.get(subject);
+    if (dependents !== undefined) dependentsLeft.set(subject, dependents + 1);
+  }
+  const queue = accounts.filter((account) => dependentsLeft.get(account) === 0);
+  const ordered: Array<AccountId> = [];
+  for (let index = 0; index < queue.length; index += 1) {
+    const removed = queue[index];
+    if (removed === undefined) continue;
+    ordered.push(removed);
+    const subject = subjects.get(removed);
+    const dependents = subject === undefined ? undefined : dependentsLeft.get(subject);
+    if (subject === undefined || dependents === undefined) continue;
+    dependentsLeft.set(subject, dependents - 1);
+    if (dependents === 1) queue.push(subject);
+  }
+  const inCycle = accounts.filter((account) => dependentsLeft.get(account) !== 0);
+  return { ordered, inCycle };
+};
+
+const removalOrder = (
+  membership: Pick<typeof Membership.Type, "id">,
+  accounts: ReadonlyArray<AccountId>,
+) =>
+  Effect.gen(function* () {
+    const executor = yield* Effect.flatten(HostedExecutor);
+    const subjects = yield* executor.accounts.subjectAccounts({
+      owner: organizationOwner(membership.id),
+      accounts,
+    });
+    const { ordered, inCycle } = dependentsFirst(accounts, subjects);
+    if (inCycle.length === 0) return ordered;
+    yield* Effect.logWarning("Personal accounts form a cycle of subject accounts").pipe(
+      Effect.annotateLogs("executor.account.cycle", inCycle.length),
+    );
+    return yield* Effect.die(new Error("Subject accounts form a cycle no connect can save"));
+  });
+
+const removeInOrder = (
+  user: string,
+  membership: Pick<typeof Membership.Type, "id" | "role">,
+  ordered: ReadonlyArray<AccountId>,
+) =>
+  Effect.gen(function* () {
+    const executor = yield* Effect.flatten(HostedExecutor);
+    const sql = yield* policyDatabase;
+    const owner = organizationOwner(membership.id);
+    for (const account of ordered) {
+      if (yield* removeAppLinksOf(executor, sql, account))
+        yield* Effect.serviceOption(ScheduleWakeup).pipe(
+          Effect.flatMap(Option.match({ onNone: () => Effect.void, onSome: (wake) => wake })),
+        );
+      yield* removeAccount({ owner, account }).pipe(
+        Effect.catchTag("AccountNotFound", () => Effect.void),
+      );
+    }
+  }).pipe(
+    Effect.provideService(CurrentOrganization, {
+      organization: membership.id,
+      role: membership.role,
+      owner: organizationOwner(membership.id),
+    }),
+    Effect.provideService(CurrentUserId, user),
+    Effect.provideService(CurrentPolicy, fullAuthority),
+  );
+
+export const removePersonalAccounts = (
+  user: string,
+  leaving: ReadonlyArray<{
+    readonly organization: Pick<typeof Membership.Type, "id" | "role">;
+    readonly accounts: ReadonlyArray<AccountId>;
+  }>,
+) =>
+  Effect.gen(function* () {
+    const planned = yield* Effect.forEach(leaving, ({ organization, accounts }) =>
+      removalOrder(organization, accounts).pipe(
+        Effect.map((ordered) => ({ organization, ordered })),
+      ),
+    );
+    for (const { organization, ordered } of planned)
+      yield* removeInOrder(user, organization, ordered);
+  });
+
 export const previewUserRemoval = Effect.gen(function* () {
   const principal = yield* CurrentPrincipal;
   const planned = yield* plan(principal.userId);
@@ -92,32 +180,20 @@ export const removeUser = Effect.gen(function* () {
   if (blocked.length > 0)
     return yield* new UserRemovalBlocked({ organizations: blocked.map((entry) => entry.name) });
   const executor = yield* Effect.flatten(HostedExecutor);
-  const sql = yield* policyDatabase;
   const deleted = planned.organizations.filter((entry) => entry.outcome === "delete");
   for (const organization of deleted)
     yield* executor.owners.check({ owner: organizationOwner(organization.id) });
-  for (const organization of planned.organizations) {
-    if (organization.outcome !== "leave") continue;
-    const owner = organizationOwner(organization.id);
-    for (const { account } of planned.accounts.filter(
-      (entry) => entry.organization === organization.id,
-    )) {
-      if (yield* removeAppLinksOf(executor, sql, account))
-        yield* Effect.serviceOption(ScheduleWakeup).pipe(
-          Effect.flatMap(Option.match({ onNone: () => Effect.void, onSome: (wake) => wake })),
-        );
-      yield* removeAccount({ owner, account }).pipe(
-        Effect.catchTag("AccountNotFound", () => Effect.void),
-        Effect.provideService(CurrentOrganization, {
-          organization: organization.id,
-          role: organization.role,
-          owner,
-        }),
-        Effect.provideService(CurrentUserId, user),
-        Effect.provideService(CurrentPolicy, fullAuthority),
-      );
-    }
-  }
+  yield* removePersonalAccounts(
+    user,
+    planned.organizations
+      .filter((organization) => organization.outcome === "leave")
+      .map((organization) => ({
+        organization,
+        accounts: planned.accounts
+          .filter((entry) => entry.organization === organization.id)
+          .map((entry) => entry.account),
+      })),
+  );
   const removals = yield* OrganizationRemovals;
   for (const organization of deleted) yield* removals.begin(organization.id, organization.id);
   yield* (yield* SessionAuthentication).removeUser(user);

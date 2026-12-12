@@ -1,0 +1,29 @@
+- main:
+  - region "App accounts":
+    - button "Copy prompt to add an app account": Copy prompt
+  - status
+- dialog "Connect Downstream":
+  - heading "Connect Downstream" [level=2]
+  - paragraph: Connect an account for Refused.
+  - heading "Downstream" [level=2]
+  - alert "Subject token rejected by service":
+    - heading "Subject token rejected by service" [level=3]
+    - paragraph: The service refused to exchange the subject account’s token, which may be expired, revoked, or lack the required audience or scopes. Reconnect the subject account, then try again.
+    - text: "Service response:"
+    - code: "invalid_grant: Subject token rejected by authorization server"
+    - button "Copy Service response"
+    - button "Copy fix prompt"
+  - text: Client ID
+  - textbox "Client ID": bridge-client
+  - text: Client secret
+  - textbox "Client secret": bridge-secret
+  - text: Subject account
+  - combobox "Subject account": Identity primary (Identity)
+  - paragraph: This account’s access token is sent to http://<loopback>/oauth/exchange.
+  - paragraph:
+    - img
+    - text: The app can read your Downstream sign-in and send it anywhere. You can ask your agent to limit where it is sent.
+  - group "Connection options":
+    - button "Connect Downstream"
+    - group: Advanced · 1 permission requested
+  - button "Close"

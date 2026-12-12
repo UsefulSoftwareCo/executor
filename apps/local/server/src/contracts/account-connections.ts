@@ -33,6 +33,7 @@ import {
   AccountId,
   AccountScope,
   AppId,
+  oboStartFields,
 } from "@executor-js/sdk";
 import { AuthForbidden, PairingUnauthorized } from "./auth.ts";
 import { RequirementMismatch } from "./requirement-mismatch.ts";
@@ -76,6 +77,7 @@ export const ConnectionOAuthStart = Schema.Struct({
   label: Schema.optional(Schema.NonEmptyString),
   client: Schema.optional(OAuthClientSelection),
   chooseAgain: Schema.optional(Schema.Literal(true)),
+  ...oboStartFields,
 });
 
 const errors = [

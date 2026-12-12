@@ -1,0 +1,10 @@
+diff --git a/packages/sdk/src/implementation/oauth-subject.ts b/packages/sdk/src/implementation/oauth-subject.ts
+--- a/packages/sdk/src/implementation/oauth-subject.ts
++++ b/packages/sdk/src/implementation/oauth-subject.ts
+@@ -566,5 +566,5 @@
+         tokens,
+         subjectAccount,
+-        keeping: consented ? undefined : target,
++        keeping: undefined,
+       } satisfies IssuedTokens;
+     });

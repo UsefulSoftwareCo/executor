@@ -103,7 +103,11 @@ import { LocalWebhookSetupApi } from "../contracts/webhook-setup.ts";
 import { localWebhookSetupHandlers } from "./webhook-setup.ts";
 import { DesktopReturnApi } from "../contracts/desktop-return.ts";
 import { makeDesktopReturns } from "./desktop-return.ts";
-import { accountConnectHandlers, connectForApp } from "./account-connections.ts";
+import {
+  accountConnectHandlers,
+  connectForApp,
+  refuseManagedSubject,
+} from "./account-connections.ts";
 import { localOwner } from "./owners.ts";
 import { appUi } from "./app-ui.ts";
 import { appAuthentication, appRequest } from "./app-auth.ts";
@@ -482,6 +486,11 @@ export const localApi = (
                     return Effect.fail(new AppNotFound({ app: input.target.app }));
                   return connectForApp(executor, managed.app, input);
                 },
+                startOAuth: (input) =>
+                  Effect.andThen(
+                    refuseManagedSubject(managed.account, input.subjectAccount),
+                    api.accountConnections.startOAuth(input),
+                  ),
               },
             }),
           ),
@@ -676,7 +685,9 @@ export const localApi = (
           localMcpApproval(mcp.approvals, auth, config, sql, executor, oauth),
         ),
         HttpApiBuilder.layer(AccountConnectApi).pipe(
-          Layer.provide(accountConnectHandlers(observed("dashboard"), config, crypto, managed)),
+          Layer.provide(
+            accountConnectHandlers(observed("dashboard"), config, crypto, managed, auth),
+          ),
           Layer.provide(privateResponses.layer),
         ),
         appsHostPages(executor, localPagesAccess(config, auth)),

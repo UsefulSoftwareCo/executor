@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Without the check on the grant being resolved, naming a managed account directly forwards its access token even though the picker omitted it."
+}

@@ -8,7 +8,9 @@ import type { ComponentType, ReactNode } from "react";
 import {
   OAuthClientUnavailable,
   OAuthSetupFailed,
+  isOboMethod,
   oauthClientEntryReasons,
+  providerMethod,
   type Account,
   type AppId,
   type Provider,
@@ -49,7 +51,12 @@ export function AppOAuthFields({
   return (
     <Fields
       {...props}
-      query={oauthSetupAtom({ provider: props.provider.id, method: props.method })}
+      query={oauthSetupAtom({
+        provider: props.provider.id,
+        method: props.method,
+        ...(props.account === undefined ? {} : { reconnect: props.account.id }),
+        offersSubjectAccounts: isOboMethod(providerMethod(props.provider.definition, props.method)),
+      })}
       Failure={Failure}
       start={(client) => start({ method: props.method, ...client })}
       onSaved={onSaved}
@@ -105,6 +112,7 @@ function Fields<E, S extends OAuthStartResult = OAuthStartResult>({
         <SharedFields<S, E>
           providerName={provider.definition.name}
           clientGuide={clientGuide}
+          subjectAccountsUnavailable="Sign in to the dashboard in this browser to choose a subject account."
           {...(account ? { account } : {})}
           Failure={Failure}
           setup={setup}

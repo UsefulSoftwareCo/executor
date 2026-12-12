@@ -11,6 +11,7 @@ import * as cliSignIn from "./cli-sign-in.ts";
 import * as connectAccount from "./connect-account.ts";
 import * as connectAssistant from "./connect-assistant.ts";
 import * as connectFromLink from "./connect-from-link.ts";
+import * as connectObo from "./connect-obo.ts";
 import * as copyApp from "./copy-app.ts";
 import * as createApp from "./create-app.ts";
 import * as deleteApp from "./delete-app.ts";
@@ -22,6 +23,7 @@ import * as findAndCall from "./find-and-call.ts";
 import * as groups from "./groups.ts";
 import * as hostedApp from "./hosted-app.ts";
 import * as hostedStandIns from "./hosted-stand-ins.ts";
+import * as hostedConnectObo from "./hosted-connect-obo.ts";
 import * as hostedOAuthClients from "./hosted-oauth-clients.ts";
 import * as hostedScheduledApprovals from "./hosted-scheduled-approvals.ts";
 import * as hostedWebhookConfig from "./hosted-webhook-config.ts";
@@ -141,6 +143,7 @@ export const journeys: ReadonlyArray<Journey> = [
   hostedOAuthClients.whoCanUse.selfHost,
   hostedOAuthClients.whoCanUse.cloud,
   hostedOAuthClients.edit.cloud,
+  ...Object.values(hostedConnectObo).flatMap((pair) => [pair.selfHost, pair.cloud]),
   hostedStandIns.webhookDelivery.cloud,
   ...Object.values(hostedScheduledApprovals),
   ...Object.values(hostedWebhookConfig),
@@ -191,6 +194,8 @@ export const journeys: ReadonlyArray<Journey> = [
   connectAssistant.steps,
   connectFromLink.connect,
   connectFromLink.cancel,
+  connectObo.accountChain,
+  connectObo.rejected,
   findAndCall.searchMcp,
   findAndCall.searchCli,
   findAndCall.describeMcp,

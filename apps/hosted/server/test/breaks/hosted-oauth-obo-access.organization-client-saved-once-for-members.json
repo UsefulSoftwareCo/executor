@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If a member's On-Behalf-Of form were not offered the organization's clients, every member would have to be handed the client secret to connect."
+}
