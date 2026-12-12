@@ -959,10 +959,22 @@ export const invariants = {
   },
   "cloud-background-jobs-run-once": {
     file: "apps/hosted/cloud/test/job-crons.test.ts",
-    rule: "Api's crons schedule every Cloud background job, each on exactly one cron. When the Apps V2 twin (ApiApps) is deployed beside Api against the same database, the twin's crons schedule only the jobs whose work is its own (waking its own schedule coordinator, repository recovery with its sweep of overdue account events, and data steps, since only the twin holds the apps host plane the apps host contract rebuild needs, while the shared data step journal leases each step to one worker at a time); every other job that works on the whole database (organization removal, provisioning, site assets, welcome emails, workflow reconciliation, app domain heartbeat, tool call log pruning, billing reconciliation, agent grant expiry) is scheduled by Api alone, so it runs once per tick.",
+    rule: "Api's crons schedule every Cloud background job, each on exactly one cron, with either API runtime. When the Apps V2 twin (ApiApps) is deployed beside Api against the same database, the twin's crons schedule only the jobs whose work is its own (waking its own schedule coordinator, repository recovery with its sweep of overdue account events, and data steps, since only the twin holds the apps host plane the apps host contract rebuild needs, while the shared data step journal leases each step to one worker at a time); every other job that works on the whole database (organization removal, provisioning, site assets, welcome emails, workflow reconciliation, app domain heartbeat, tool call log pruning, billing reconciliation, agent grant expiry) is scheduled by Api alone, so it runs once per tick.",
     whyNoSurface:
       "Crons fire only on a deployed Cloud with the twin, which lab never starts: lab runs one Api with no twin and triggers jobs by hand, so no journey can see a job run twice.",
     imports: ["../src/contracts/job-crons.ts"],
+  },
+  "cloud-crons-dispatch-by-worker": {
+    file: "apps/hosted/cloud/test/job-crons.test.ts",
+    rule: "When Api and ApiApps share the Apps v2 runtime, cron registration uses the hosting Worker's identity. A tick dispatches every job due on that Worker exactly once, including the front-only jobs on the shared minute trigger.",
+    whyNoSurface:
+      "Lab runs a single API and invokes jobs directly. It cannot observe which jobs the two Workers register for each Cloudflare trigger.",
+    imports: [
+      "../src/infrastructure/api-worker.ts",
+      "../src/infrastructure/background-jobs.ts",
+      "alchemy",
+      "alchemy/Cloudflare",
+    ],
   },
   "cloud-data-steps-apply-through-on-each-worker": {
     file: "apps/hosted/cloud/test/data-steps-through.test.ts",

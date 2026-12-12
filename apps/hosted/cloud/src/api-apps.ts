@@ -6,6 +6,7 @@ import { AlchemyContext } from "alchemy/AlchemyContext";
 import { Config, Effect, Path } from "effect";
 import { selfBinding } from "./infrastructure/background-jobs.ts";
 import { cloudObservability, telemetryBindings } from "./infrastructure/telemetry.ts";
+import { ApiApps } from "./infrastructure/api-worker.ts";
 import { workerFirstRoutes } from "./contracts/worker-first-routes.ts";
 import { postHogBindings } from "./infrastructure/posthog.ts";
 import { workerBuild } from "./infrastructure/worker-build.ts";
@@ -19,7 +20,7 @@ import { cloudDevelopment } from "./contracts/development.ts";
 import { appCatalogBinding } from "./infrastructure/app-catalog.ts";
 import { apiRuntime } from "./main-apps.ts";
 
-export class ApiApps extends Cloudflare.Worker<ApiApps, {}>()("ApiApps") {}
+export { ApiApps };
 
 export default ApiApps.make(
   Effect.gen(function* () {
