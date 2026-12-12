@@ -1867,6 +1867,20 @@ export const invariants = {
       "The parameters of an exchange and how long its token is cached are between Executor and a token endpoint; a page shows only that the account works.",
     imports: ["apps", "./oauth-obo-harness.ts"],
   },
+  "oauth-obo-exchange-response-projection": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "A token exchange refuses ID tokens, refresh tokens and unrequested tokens marked N_A in the access_token field. A response projection can read nested metadata but never a private credential alongside it, on connect or renewal.",
+    whyNoSurface:
+      "Only the broker sees both the original nested token response and the projected fields stored with the account.",
+    imports: ["./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-subject-only-exchange": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "An N_A response must match the requested token type. The encrypted assertion can supply a JWT bearer grant but cannot be read as an account credential or sent to an API, even after renewal omits the token type.",
+    whyNoSurface:
+      "Only the broker can observe both the assertion passed to a second token endpoint and the credential that a tool can use.",
+    imports: ["./oauth-obo-harness.ts", "../src/implementation/credential-handles.ts"],
+  },
   "oauth-obo-token-exchange-refresh-and-fallback": {
     file: "packages/sdk/test/oauth-obo.test.ts",
     rule: "An exchanged account that was issued a refresh token renews with it. Once the service answers that refresh token with invalid_grant, the account exchanges its subject token again and never sends the ended refresh token again, even when that exchange fails first.",
@@ -1932,7 +1946,7 @@ export const invariants = {
   },
   "oauth-id-token-returns-after-refresh-without-one": {
     file: "packages/sdk/test/oauth-obo.test.ts",
-    rule: "While an account exchanges a subject account's ID token, each refresh of that subject account keeps the ID token it returns, encrypted in the grant and never in the account's fields. When a refresh returns none the grant holds none and the exchanging account fails naming that subject account; the next refresh that returns one keeps it, with no further refresh, and the exchanging account works again with no reconnect. After the subject account signs in again its new grant keeps none until the exchanging account's next renewal renews it once and it holds one again. Once the subject account itself needs reconnecting, an account that exchanges its token keeps using its own token until it expires and then reports the reconnect state too.",
+    rule: "While an account exchanges a subject account's ID token, each refresh of that subject account keeps the ID token it returns, encrypted in the grant and never in the account's fields. When a refresh returns none the grant holds none and the exchanging account fails naming that subject account; the next refresh that returns one keeps it, with no further refresh, and the exchanging account works again with no reconnect. Signing in again while the binding exists keeps the new ID token, so the next exchange needs no extra refresh. Once the subject account itself needs reconnecting, an account that exchanges its token keeps using its own token until it expires and then reports the reconnect state too.",
     whyNoSurface:
       "Which refreshes return an ID token is a token endpoint's choice over hours of clock time, and what a grant keeps encrypted is never shown on a page.",
     imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
@@ -1948,6 +1962,13 @@ export const invariants = {
     rule: "Connecting a method that exchanges an ID token fails with subject_id_token_unavailable, sends nothing to the method's token endpoint and leaves the subject account signed in, when that account holds no refresh token or signs no user in, without any request at all, or when its one renewal returns no ID token; trying again inside 30 seconds sends no further request.",
     whyNoSurface:
       "Whether a service's refresh grant returns an ID token is a token endpoint's choice no stand-in a journey reaches can vary, and the requests a refused connect did not send appear on no page.",
+    imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
+  },
+  "oauth-obo-managed-tokens-stay-with-the-operator": {
+    file: "packages/sdk/test/oauth-obo.test.ts",
+    rule: "The form omits accounts signed in with the operator's OAuth client. Naming one directly or renewing an account whose subject account switched to that client sends no token request. Its credentials remain usable for their intended service.",
+    whyNoSurface:
+      "A page cannot submit an omitted account or observe the grant body during a later renewal after a change of client.",
     imports: ["../src/contracts/oauth.ts", "./oauth-obo-harness.ts"],
   },
   "oauth-obo-subject-account-cycle-and-delete-guard": {

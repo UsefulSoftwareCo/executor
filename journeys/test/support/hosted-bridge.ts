@@ -48,7 +48,7 @@ const bridgeIndex = (base: string, requirements: Requirements) => {
 
 ${partner}
 const status = query({ description: "Say whether Partner is linked", input: object({}) }, async (ctx) => ({
-  linked: String(ctx.app.accounts.partner.fields.access_token).length > 0,
+  linked: /^exsec2_[0-9a-f]+_$/u.test(String(ctx.app.accounts.partner.fields.access_token)),
 }));
 
 export default defineApp({ app: { accounts: { partner } } }, { tools: router({ status }) });
@@ -69,7 +69,7 @@ const okta = defineProvider({
 
 ${partner}
 const status = query({ description: "Say whether Partner is linked", input: object({}) }, async (ctx) => ({
-  linked: String(ctx.user.accounts.partner.fields.access_token).length > 0,
+  linked: /^exsec2_[0-9a-f]+_$/u.test(String(ctx.user.accounts.partner.fields.access_token)),
 }));
 
 export default defineApp({ user: { accounts: { okta, partner } } }, { tools: router({ status }) });

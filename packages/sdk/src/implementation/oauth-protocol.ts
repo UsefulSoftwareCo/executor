@@ -720,7 +720,7 @@ const normalizedTokens = (body: object) => {
   return tokens;
 };
 
-const grantMembers = ["access_token", "id_token", ...optionalTokenMembers];
+const grantMembers = ["access_token", "id_token", "issued_token_type", ...optionalTokenMembers];
 
 const isObject = (value: unknown): value is object =>
   typeof value === "object" && value !== null && !Array.isArray(value);
@@ -807,13 +807,30 @@ const isLowercase = (value: string): value is Lowercase<string> => value === val
 
 /**
  * Executor sends every access token as a Bearer token (RFC 6750) and never creates DPoP proofs
- * (RFC 9449). Services label Bearer tokens with their own types, such as Slack's `bot`, so any
- * type but DPoP is accepted.
+ * (RFC 9449). Services label Bearer tokens with their own types, such as Slack's `bot`.
+ * RFC 8693 reserves `N_A` for tokens that cannot authorize requests.
  */
-const tokenTypes = async (response: Response): Promise<oauth.RecognizedTokenTypes> => {
+const tokenTypes = async (
+  response: Response,
+  requestedTokenType?: string,
+): Promise<oauth.RecognizedTokenTypes> => {
   const body = await jsonObject(response);
   const received = body === undefined ? undefined : Reflect.get(body, "token_type");
   const type = typeof received === "string" ? received.toLowerCase() : undefined;
+  // RFC 8693 §2.2.1 puts even non-access credentials in access_token. Only accept N_A
+  // for an explicitly requested intermediate token, such as an ID-JAG.
+  const issued = body === undefined ? undefined : Reflect.get(body, "issued_token_type");
+  const kind = issued ?? requestedTokenType;
+  if (
+    response.status === 200 &&
+    (kind === subjectTokenTypes.id_token ||
+      kind === "urn:ietf:params:oauth:token-type:refresh_token" ||
+      (type === "n_a" &&
+        (requestedTokenType === undefined ||
+          requestedTokenType === subjectTokenTypes.access_token ||
+          issued !== requestedTokenType)))
+  )
+    throw new OAuthProtocolFailed({ reason: "unsupported", field: "token_type" });
   return {
     dpop: () => {
       throw new OAuthProtocolFailed({ reason: "unsupported", field: "token_type" });
@@ -831,9 +848,12 @@ const processTokenResponse = async <Tokens extends object>(
     response: Response,
     options: { readonly recognizedTokenTypes: oauth.RecognizedTokenTypes },
   ) => Promise<Tokens>,
+  requestedTokenType?: string,
 ): Promise<Tokens & { readonly id_token?: string | undefined }> => {
   const { response, idToken } = await tokenResponse(answered, nested);
-  const tokens = await process(response, { recognizedTokenTypes: await tokenTypes(response) });
+  const tokens = await process(response, {
+    recognizedTokenTypes: await tokenTypes(response, requestedTokenType),
+  });
   return idToken === undefined ? tokens : { ...tokens, id_token: idToken };
 };
 
@@ -1531,6 +1551,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
           input.tokenResponse,
           (response, options) =>
             oauth.processGenericTokenEndpointResponse(server, input.client, response, options),
+          subject["requested_token_type"],
         );
       },
       {
@@ -1928,6 +1949,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
       client: OAuthRegistration;
       clientKind: OAuthClientKind;
       refreshToken: string;
+      requestedTokenType?: string | undefined;
       redirectUri?: string | undefined;
       resource?: string | undefined;
       scopes?: readonly string[] | undefined;
@@ -1957,6 +1979,7 @@ export const makeOAuthProtocol = (options: OAuthOptions) => {
             input.tokenResponse,
             (response, options) =>
               oauth.processRefreshTokenResponse(server, input.client, response, options),
+            input.requestedTokenType,
           );
         },
         {

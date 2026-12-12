@@ -10,7 +10,12 @@ import {
   type AccountSignIn,
   type ManagedAccountInputs,
 } from "../contracts/account.ts";
-import { hasOboGrant, OAuthGrant } from "../contracts/oauth.ts";
+import {
+  hasOboGrant,
+  isDirectOAuthGrant,
+  isFirstPartyGrant,
+  OAuthGrant,
+} from "../contracts/oauth.ts";
 import type { Executor, ResourceLifecycle } from "../contracts/executor.ts";
 import type { OAuthSubjectAccountOption } from "../contracts/oauth-clients.ts";
 import { Provider, ProviderNotFound, providerMethod } from "../contracts/provider.ts";
@@ -525,11 +530,16 @@ export const makeAccounts = (
           (input.reconnect !== undefined && leadsTo(account.id, input.reconnect))
         )
           continue;
-        if (input.field === "id_token") {
-          if (method.grant === "client_credentials" || method.scopes?.includes("openid") !== true)
-            continue;
+        if (input.field === "id_token" || !isDirectOAuthGrant(method.grant)) {
           const grant = yield* savedGrant(credentials, account.id, row.encrypted);
-          if (grant._tag === "None" || !renewsItself(grant.value, row.subjectAccount)) continue;
+          if (grant._tag === "None" || isFirstPartyGrant(grant.value)) continue;
+          if (
+            input.field === "id_token" &&
+            (method.grant === "client_credentials" ||
+              method.scopes?.includes("openid") !== true ||
+              !renewsItself(grant.value, row.subjectAccount))
+          )
+            continue;
         }
         options.push({
           id: account.id,

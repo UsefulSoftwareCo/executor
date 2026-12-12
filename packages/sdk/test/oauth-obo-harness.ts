@@ -8,7 +8,7 @@ import { SqlClient } from "effect/sql";
 import { pgliteLayer } from "fumadb-effect/pglite";
 import { AppSlug } from "../src/contracts/app-slug.ts";
 import { SubjectAccountConsent, type ResourceLifecycle } from "../src/contracts/executor.ts";
-import type { OAuthClientId } from "../src/contracts/oauth.ts";
+import type { OAuthClientId, OAuthOptions } from "../src/contracts/oauth.ts";
 import type { NewFormatRequirement } from "../src/contracts/new-format-accounts.ts";
 import { ProviderDefinition } from "../src/contracts/provider.ts";
 import {
@@ -101,6 +101,7 @@ export const providerDefinition = (name: string, auth: Readonly<Record<string, u
 
 interface HarnessOptions {
   readonly server: TokenServer;
+  readonly firstPartyClients?: OAuthOptions["firstPartyClients"];
   readonly during?: (request: TokenRequest) => Effect.Effect<void>;
 }
 
@@ -244,7 +245,12 @@ const makeHarness = (shared: SharedDb, options: HarnessOptions, clock: Controlle
       db,
       credentials,
       crypto,
-      { httpClient: client, clientName: "Executor Test", urlPolicy: httpsOnlyUrlPolicy },
+      {
+        httpClient: client,
+        clientName: "Executor Test",
+        urlPolicy: httpsOnlyUrlPolicy,
+        firstPartyClients: options.firstPartyClients ?? [],
+      },
       lifecycle,
     );
     for (const app of apps)

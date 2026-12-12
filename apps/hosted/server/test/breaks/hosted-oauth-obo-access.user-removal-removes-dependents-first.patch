@@ -1,12 +1,8 @@
 diff --git a/apps/hosted/server/src/implementation/user-removal.ts b/apps/hosted/server/src/implementation/user-removal.ts
 --- a/apps/hosted/server/src/implementation/user-removal.ts
 +++ b/apps/hosted/server/src/implementation/user-removal.ts
-@@ -97,7 +97,7 @@
-     if (dependents === 1) queue.push(subject);
-   }
+@@ -99,3 +99,3 @@
    const inCycle = accounts.filter((account) => dependentsLeft.get(account) !== 0);
 -  return { ordered, inCycle };
 +  return { ordered: ordered.toReversed(), inCycle };
  };
- 
- const removalOrder = (

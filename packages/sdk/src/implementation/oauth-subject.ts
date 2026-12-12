@@ -340,7 +340,12 @@ export const makeOAuthSubject = ({
     Effect.gen(function* () {
       const { account, provider } = request;
       const method = providerMethod(provider, account.method);
-      if (method?.type === "oauth2" && method.grant === "client_credentials") return undefined;
+      if (
+        method?.type !== "oauth2" ||
+        method.grant === "client_credentials" ||
+        method.scopes?.includes("openid") !== true
+      )
+        return undefined;
       const retaining = (rejected: JsonObject) =>
         resolveAccount({ ...request, rejected, retainIdToken: true });
       const waiting = (renewal: { readonly retryAfterMs?: number | undefined }) =>

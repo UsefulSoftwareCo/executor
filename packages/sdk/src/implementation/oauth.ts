@@ -232,23 +232,30 @@ const issuedIdToken = (tokens: { readonly id_token?: unknown }) =>
 
 const holdsIdToken = (grant: OAuthGrant) => "idToken" in grant && grant.idToken !== undefined;
 
+const privateTokenFields = new Set([
+  "refresh_token",
+  "id_token",
+  "client_secret",
+  "client_assertion",
+  "subject_token",
+  "actor_token",
+  "assertion",
+]);
+
+const publicTokenFields = (value: Schema.Json): Schema.Json => {
+  if (typeof value !== "object" || value === null) return value;
+  if (Array.isArray(value)) return value.map(publicTokenFields);
+  return Object.fromEntries(
+    Object.entries(value)
+      .filter(([key]) => !privateTokenFields.has(key))
+      .map(([key, field]) => [key, publicTokenFields(field)]),
+  );
+};
+
 const project = (response: JsonObject, fields: unknown) =>
   Effect.gen(function* () {
     const input = yield* decode(JsonObject, fields);
-    const publicFields = Object.fromEntries(
-      Object.entries(input).filter(
-        ([key]) =>
-          ![
-            "refresh_token",
-            "id_token",
-            "client_secret",
-            "client_assertion",
-            "subject_token",
-            "actor_token",
-            "assertion",
-          ].includes(key),
-      ),
-    );
+    const publicFields = publicTokenFields(input);
     const decoder = yield* Effect.try({
       try: () =>
         Schema.toType(
@@ -380,7 +387,7 @@ interface RefusedRenewal {
 }
 
 const withoutIssued = (grant: OAuthGrant) =>
-  grant.grant === "client_credentials"
+  grant.grant === "client_credentials" || isFirstPartyGrant(grant)
     ? Struct.omit(grant, ["expiresAt"])
     : hasOboGrant(grant)
       ? Struct.omit(grant, ["expiresAt", "idToken", "subjectRefusedAt"])
@@ -2010,6 +2017,8 @@ export const makeOAuth = (
         const fields = yield* project(method.response, tokens).pipe(
           Effect.mapError(() => tokenResponseUnusable(discovered.grant)),
         );
+        const subjectOnly = discovered.grant === "token_exchange" && tokens.token_type === "n_a";
+        const accountFields = subjectOnly ? {} : fields;
         const completedAt = yield* Clock.currentTimeMillis;
         const account = existing ?? {
           id: AccountId.make(`acc_${yield* nextId}`),
@@ -2031,6 +2040,7 @@ export const makeOAuth = (
             ...discovered,
             client: confidential,
             fields,
+            ...(subjectOnly ? { subjectOnly: true } : {}),
             response: method.response,
             ...(hasOboGrant(discovered) && tokens.refresh_token !== undefined
               ? { refreshToken: tokens.refresh_token }
@@ -2039,7 +2049,7 @@ export const makeOAuth = (
             ...grantExpiry(discovered, completedAt, tokens.expires_in),
             ...(hasOboGrant(discovered) ? { generation } : {}),
           }).pipe(Effect.flatMap((grant) => encrypt(account.id, grant)));
-        const encryptedCredentials = yield* encrypt(account.id, fields);
+        const encryptedCredentials = yield* encrypt(account.id, accountFields);
         const ready = `ready_${yield* nextId}`;
         const saved = yield* savedAfterCheck(
           (check, checked) =>
@@ -2112,7 +2122,7 @@ export const makeOAuth = (
                 return saved;
               }),
             ),
-          checkBeforeLink(db, lifecycle?.newFormatAccounts, input, input.method, fields),
+          checkBeforeLink(db, lifecycle?.newFormatAccounts, input, input.method, accountFields),
         );
         return { status: "completed" as const, account: saved };
       }
@@ -2548,6 +2558,7 @@ export const makeOAuth = (
       const idToken = issuedIdToken(tokens);
       const exchanged =
         attempt.reconnect === true &&
+        !isFirstPartyAttempt(attempt) &&
         idToken !== undefined &&
         (yield* subject.idTokenExchanged(attempt.account));
       const issued = {
@@ -2762,7 +2773,7 @@ export const makeOAuth = (
     provider: ProviderDefinition,
     resolution: Resolution,
     rejection?: Rejection,
-    visited: ReadonlySet<AccountId> = new Set([account.id]),
+    subjectPath?: ReadonlySet<AccountId>,
   ) =>
     Effect.gen(function* () {
       const rejected = rejection?.fields;
@@ -2848,14 +2859,22 @@ export const makeOAuth = (
         }
         const abandoned = claimed;
         const grant = yield* decrypt(account.id, row.encrypted, OAuthGrant);
+        if (subjectPath !== undefined && isFirstPartyGrant(grant))
+          return yield* new AccountUseRefused();
         const renewable = renewsItself(grant, row.subjectAccount);
         const retaining = rejection?.retainIdToken === true && grant.grant !== "client_credentials";
         const refused =
           rejected !== undefined &&
           (sameFields(grant.fields, rejected) || (retaining && !holdsIdToken(grant)));
-        const held = (fields: JsonObject, expiresAt: number | undefined): AccountCredential => ({
+        const subjectOnly = grant.grant === "token_exchange" && grant.subjectOnly === true;
+        const held = (
+          fields: JsonObject,
+          expiresAt: number | undefined,
+          restricted = subjectOnly,
+        ): AccountCredential => ({
           fields: Redacted.make(fields),
           firstParty: isFirstPartyGrant(grant) ? grant.firstParty : undefined,
+          ...(restricted ? { subjectOnly: true } : {}),
           generation: grant.generation ?? account.credentialGeneration,
           ...(expiresAt === undefined ? {} : { expiresAt }),
         });
@@ -2919,7 +2938,7 @@ export const makeOAuth = (
           purpose,
           account,
           row,
-          visited,
+          visited: subjectPath ?? new Set([account.id]),
           replacing: retrying?.next.kind === "replaceSubject" ? retrying.next.supplied : undefined,
         }).pipe(
           Effect.map((renewal) => ({ kind: "renewal" as const, renewal })),
@@ -2963,7 +2982,9 @@ export const makeOAuth = (
         const { stage } = renewal;
         const keepsIdToken =
           retaining ||
-          (grant.grant !== "client_credentials" && (yield* subject.idTokenExchanged(account.id)));
+          (grant.grant !== "client_credentials" &&
+            !isFirstPartyGrant(grant) &&
+            (yield* subject.idTokenExchanged(account.id)));
         const claim = `refresh_${yield* nextId}`;
         const recorded: { claimedAt?: Date; lost?: "tokens" | OAuthFailureCause } = {};
         const settle = Effect.gen(function* () {
@@ -3071,6 +3092,8 @@ export const makeOAuth = (
             });
           }
           const { fields, tokens } = result.success;
+          const restricted =
+            subjectOnly || (grant.grant === "token_exchange" && tokens.token_type === "n_a");
           const updatedAt = new Date(yield* Clock.currentTimeMillis);
           const refreshToken =
             grant.grant === "client_credentials"
@@ -3082,6 +3105,7 @@ export const makeOAuth = (
             decode(OAuthGrant, {
               ...withoutIssued(base),
               fields,
+              ...(restricted ? { subjectOnly: true } : {}),
               ...(base.grant === "client_credentials" || refreshToken === undefined
                 ? {}
                 : { refreshToken }),
@@ -3089,7 +3113,7 @@ export const makeOAuth = (
               ...grantExpiry(base, updatedAt.getTime(), tokens.expires_in),
             }).pipe(Effect.flatMap((updated) => encrypt(account.id, updated)));
           const renewed = yield* renewedFrom(grant);
-          const encryptedCredentials = yield* encrypt(account.id, fields);
+          const encryptedCredentials = yield* encrypt(account.id, restricted ? {} : fields);
           const ready = `ready_${yield* nextId}`;
           const committed = yield* transaction(db, (tx) =>
             Effect.gen(function* () {
@@ -3140,7 +3164,7 @@ export const makeOAuth = (
           yield* Effect.annotateCurrentSpan("oauth.renewal.outcome", "renewed");
           if (refused) resolution.renewal = "renewed";
           const lifetime = grantExpiry(grant, updatedAt.getTime(), tokens.expires_in);
-          return held(fields, "expiresAt" in lifetime ? lifetime.expiresAt : undefined);
+          return held(fields, "expiresAt" in lifetime ? lifetime.expiresAt : undefined, restricted);
         });
         resolution.contested = true;
         readAhead?.clear();
@@ -3548,6 +3572,7 @@ export const makeOAuth = (
         resolution,
         rejected === undefined ? undefined : { fields: Redacted.value(rejected), windowed: true },
       ).pipe(Effect.catchTag("AccountUseRefused", () => Effect.fail(refused)));
+      if (credential.subjectOnly) return yield* refused;
       if (resolution.contested) yield* linked;
       const held = {
         account: account.id,

@@ -1,7 +1,7 @@
 diff --git a/packages/sdk/src/implementation/accounts.ts b/packages/sdk/src/implementation/accounts.ts
 --- a/packages/sdk/src/implementation/accounts.ts
 +++ b/packages/sdk/src/implementation/accounts.ts
-@@ -522,7 +522,7 @@
+@@ -527,7 +527,7 @@
            method?.type !== "oauth2" ||
            row === undefined ||
            row.status === "reconnect" ||
@@ -9,4 +9,4 @@ diff --git a/packages/sdk/src/implementation/accounts.ts b/packages/sdk/src/impl
 +          false
          )
            continue;
-         if (input.field === "id_token") {
+         if (input.field === "id_token" || !isDirectOAuthGrant(method.grant)) {

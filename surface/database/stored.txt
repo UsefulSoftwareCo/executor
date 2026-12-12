@@ -578,6 +578,7 @@ record  OAuthGrant  value{3}.response: $Record<String, Codec<Json, Json, never, 
 record  OAuthGrant  value{3}.scopeSeparator: optional<NonEmptyString>
 record  OAuthGrant  value{3}.scopes: $Array<String>
 record  OAuthGrant  value{3}.server: typeof OAuthTokenServer
+record  OAuthGrant  value{3}.subjectOnly: optionalKey<Literal<true>>
 record  OAuthGrant  value{3}.subjectRefusedAt: optional<Number>
 record  OAuthGrant  value{3}.subjectTokenField: Literals<readonly ["access_token", "id_token"]>
 record  OAuthGrant  value{3}.subjectTokenType: optional<String>
@@ -607,7 +608,6 @@ record  OAuthGrant  value{5}.fields: $Record<String, Codec<Json, Json, never, ne
 record  OAuthGrant  value{5}.firstParty: brand<String, "FirstPartyOAuthClientId">
 record  OAuthGrant  value{5}.generation: Int
 record  OAuthGrant  value{5}.grant: Literal<"authorization_code">
-record  OAuthGrant  value{5}.idToken: optional<NonEmptyString>
 record  OAuthGrant  value{5}.redirectUri: optional<String>
 record  OAuthGrant  value{5}.refreshToken: optional<NonEmptyString>
 record  OAuthGrant  value{5}.rejectionRenewalAt: optional<Number>

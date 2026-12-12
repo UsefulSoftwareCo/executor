@@ -326,7 +326,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `api-oauth-start` works: Starting an OAuth connection through the API returns the address to send the person to.
 - behavior `api-oauth-start` proof: Completing the sign-in there saves the account.
 - behavior `api-oauth-start` only on: `local-api`, `cloud-api`, `self-host-api`
-- behavior `on-behalf-of-account` works: When an app exchanges credentials from another connected account, the form lets you choose which connected account to act on behalf of and connects without opening a separate sign-in page.
+- behavior `on-behalf-of-account` works: The form offers eligible OAuth accounts for an exchange and connects without a separate sign-in page. Accounts signed in with the operator's managed client stay out of the list.
 - behavior `on-behalf-of-account` proof: The new account appears connected and linked to the app, and running the app's tool succeeds using the exchanged access.
 - behavior `on-behalf-of-account` only on: `local-web`, `cloud-web`, `self-host-web`
 - behavior `on-behalf-of-saved-client` works: Once an OAuth client is saved for a service that exchanges another connected account's token, the form offers that client, and connecting asks only which connected account to act on behalf of.

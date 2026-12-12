@@ -131,7 +131,7 @@ export const feature: Feature = {
       id: "on-behalf-of-account",
       outcome: "works",
       observed:
-        "When an app exchanges credentials from another connected account, the form lets you choose which connected account to act on behalf of and connects without opening a separate sign-in page.",
+        "The form offers eligible OAuth accounts for an exchange and connects without a separate sign-in page. Accounts signed in with the operator's managed client stay out of the list.",
       proof:
         "The new account appears connected and linked to the app, and running the app's tool succeeds using the exchanged access.",
       surfaces: ["local-web", "cloud-web", "self-host-web"],

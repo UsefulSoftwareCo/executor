@@ -100,6 +100,7 @@ export const managedDefinition = (
 export interface AccountCredential {
   readonly fields: Redacted.Redacted<JsonObject>;
   readonly firstParty: FirstPartyOAuthClientId | undefined;
+  readonly subjectOnly?: true;
   readonly generation: number;
   readonly expiresAt?: number;
 }
@@ -116,11 +117,14 @@ export const invocationAccount = (
     generation: credential.generation,
     fields: Redacted.value(credential.fields),
   };
-  if (credential.firstParty === undefined)
+  if (credential.firstParty === undefined && !credential.subjectOnly)
     return { ...bound, provider: grantedDefinition(definition, account.allowedHosts) };
+  // RFC 8693 §2.2.1 prohibits placing an N_A token in an API request.
+  const client =
+    credential.firstParty === undefined ? undefined : clients.get(credential.firstParty);
   return {
     ...bound,
-    provider: managedDefinition(definition, account, clients.get(credential.firstParty)),
+    provider: managedDefinition(definition, account, client),
     managed: true,
   };
 };

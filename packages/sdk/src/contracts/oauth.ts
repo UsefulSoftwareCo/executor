@@ -500,7 +500,8 @@ export type FirstPartyOAuthClientId = typeof FirstPartyOAuthClientId.Type;
  * access token it issues is managed: it reaches app code sealed, goes only as `placement` says,
  * and a token response reporting a scope outside `allowedScopes` and `heldScopes` is refused. Its
  * secret never leaves the host: grants keep only its ID, so rotating or removing it applies to
- * every account.
+ * every account. An account signed in with this client cannot supply a subject token. An
+ * exchange would put that token in a request body at an endpoint chosen by app code.
  */
 export const FirstPartyOAuthClient = Schema.Struct({
   id: FirstPartyOAuthClientId,
@@ -1799,6 +1800,8 @@ export const OAuthGrant = Schema.Union([
   Schema.Struct({
     ...oboGrantFields,
     grant: Schema.Literal("token_exchange"),
+    /** RFC 8693 §2.2.1: an N_A token may supply another exchange, never an API request. */
+    subjectOnly: Schema.optionalKey(Schema.Literal(true)),
     tokenResponse: Schema.optional(OAuthTokenResponse),
     subjectTokenType: Schema.optional(OAuthTokenTypeUri),
     requestedTokenType: Schema.optional(OAuthTokenTypeUri),
@@ -1822,7 +1825,6 @@ export const OAuthGrant = Schema.Union([
     response: JsonObject,
     expiresAt: Schema.optional(Schema.Number),
     fields: JsonObject,
-    ...idTokenFields,
     rejectionRenewalAt: Schema.optional(Schema.Number),
     refreshToken: Schema.optional(Schema.NonEmptyString),
     /** The callback the sign-in sent, kept across host callback changes; see the grant above. */

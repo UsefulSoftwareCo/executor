@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "Filtering only the top level lets an app receive private credentials by declaring fields inside the original nested grant."
+}

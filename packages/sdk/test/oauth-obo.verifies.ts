@@ -9,6 +9,16 @@ export default {
         "a token exchange sends the RFC 8693 parameters its method declares, saves only the access token and caches it for at most an hour",
       invariant: "oauth-obo-token-exchange-wire-and-cache-cap",
     },
+    "exchange-response-projection": {
+      title:
+        "a nested exchange keeps only public account fields and refuses unexpected credentials",
+      invariant: "oauth-obo-exchange-response-projection",
+    },
+    "subject-only-exchange": {
+      title:
+        "an explicitly requested assertion can supply a JWT bearer grant but cannot authorize an API request, even after renewal",
+      invariant: "oauth-obo-subject-only-exchange",
+    },
     "token-exchange-refresh-and-fallback": {
       title:
         "an exchanged account renews with its refresh token, and exchanges the subject token again once that refresh token ends",
@@ -68,6 +78,11 @@ export default {
       title:
         "connecting an account that exchanges an ID token fails when its subject account cannot renew or its refresh returns no ID token",
       invariant: "oauth-id-token-binding-proved-at-connect",
+    },
+    "managed-tokens-stay-with-the-operator": {
+      title:
+        "an operator-managed sign-in supplies no subject token, including after a subject account switches to the operator's client",
+      invariant: "oauth-obo-managed-tokens-stay-with-the-operator",
     },
     "subject-account-cycle-and-delete-guard": {
       title:

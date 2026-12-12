@@ -3,9 +3,8 @@ import { property, settled, tests } from "@executor-js/lab";
 import { DeclarationInvalid, oauth2, type OAuth2Config, type OAuthSubjectTokenField } from "apps";
 import { networkRefusalStatus, type HostAccounts } from "apps/contracts";
 import { Clock, Effect, Redacted, Schema } from "effect";
-import { OAuthSetupFailed } from "../src/contracts/oauth.ts";
+import { FirstPartyOAuthClient, OAuthSetupFailed } from "../src/contracts/oauth.ts";
 import { HttpUrl } from "../src/contracts/shared.ts";
-import type { ProviderDefinition } from "../src/contracts/provider.ts";
 import type { AccountId, JsonObject } from "../src/contracts/shared.ts";
 import {
   credentialFetch,
@@ -117,18 +116,9 @@ const reported = (reporting: ReturnType<Harness["renewRejected"]>) =>
     })),
   );
 
-const sealedToken = (
-  account: AccountId,
-  provider: ProviderDefinition,
-  fields: Redacted.Redacted<JsonObject>,
-) =>
+const sealedToken = (accounts: HostAccounts) =>
   Effect.gen(function* () {
     const key = yield* credentialKey("02".repeat(32));
-    const accounts: HostAccounts = {
-      app: {
-        service: { id: account, provider, method: "obo", fields: Redacted.value(fields) },
-      },
-    };
     const sealed = yield* sealAccounts(accounts, { app: appA, key: Effect.succeed(key) });
     const slot = sealed.app["service"];
     const handle = String(
@@ -233,6 +223,161 @@ tests(declarations, {
           tokenTypes: "default",
           serverExpiresIn: 86400,
         },
+      },
+    },
+  ),
+
+  "exchange-response-projection": property(
+    { secret: Schema.Literals(["refresh_token", "id_token", "subject_token", "assertion"]) },
+    ({ secret }, { setup }) => {
+      const service = { issued: accessTokenType, type: "Bearer" };
+      const server: TokenServer = ({ url }) =>
+        url === idpTokenUrl
+          ? issued({ access_token: "upstream" })
+          : issued({
+              user: {
+                access_token: "issued",
+                token_type: service.type,
+                issued_token_type: service.issued,
+                [secret]: "private",
+                name: "Example",
+                expires_in: 600,
+              },
+            });
+      const method = oauthMethod({
+        grant: "token_exchange",
+        tokenUrl: serviceTokenUrl,
+        tokenEndpointAuthMethod: "client_secret_basic",
+        scopes: ["api:read"],
+        tokenResponse: { path: "user" },
+      });
+      const response = {
+        ...method.response,
+        properties: {
+          ...method.response.properties,
+          user: {
+            type: "object",
+            properties: { name: { type: "string" }, [secret]: { type: "string" } },
+            required: ["name"],
+            additionalProperties: false,
+          },
+        },
+      };
+      return withHarness(setup, { server }, (h) =>
+        Effect.gen(function* () {
+          yield* h.require("idp", machineIdp);
+          yield* h.require(
+            "service",
+            providerDefinition("service", { obo: { ...method, response } }),
+          );
+          const subject = yield* h.connected(idpClient);
+          const binding = { ...serviceClient, subjectAccount: subject.id };
+          const account = yield* h.connected(binding);
+          const visible = { access_token: "issued", user: { name: "Example" } };
+          expect(yield* h.savedFields(account.id)).toEqual(visible);
+          yield* h.advance(11 * minute);
+          expect(yield* fieldsOf(h.resolve(account.id))).toEqual(visible);
+          for (const type of [idTokenType, "urn:ietf:params:oauth:token-type:refresh_token"]) {
+            service.issued = type;
+            expect(yield* connectOutcome(h.connect(binding))).toBe("unsupported");
+          }
+          service.issued = jwtTokenType;
+          service.type = "N_A";
+          expect(yield* connectOutcome(h.connect(binding))).toBe("unsupported");
+        }),
+      );
+    },
+    { setup: setupDb, runs: 4 },
+  ),
+
+  "subject-only-exchange": property(
+    { refresh: Schema.Boolean },
+    ({ refresh }, { setup }) => {
+      const idJag = "urn:ietf:params:oauth:token-type:id-jag";
+      const partnerUrl = "https://partner.example/oauth/token";
+      const service = { issued: idJag, count: 0 };
+      const server: TokenServer = ({ url, form }) => {
+        if (url === idpTokenUrl) return issued({ access_token: "user" });
+        if (url === partnerUrl) return issued({ access_token: "partner", expires_in: 600 });
+        if (url !== serviceTokenUrl) return unknownEndpoint;
+        service.count += 1;
+        const token = { access_token: `assertion_${service.count}`, expires_in: 600 };
+        if (form["grant_type"] === "refresh_token") return { status: 200, body: token };
+        return issued({
+          ...token,
+          issued_token_type: service.issued,
+          token_type: "N_A",
+          ...(refresh ? { refresh_token: "renew" } : {}),
+        });
+      };
+      const intermediate = providerDefinition("service", {
+        obo: oauthMethod({
+          grant: "token_exchange",
+          requestedTokenType: idJag,
+          tokenUrl: serviceTokenUrl,
+          tokenEndpointAuthMethod: "client_secret_basic",
+          scopes: ["api:read"],
+        }),
+      });
+      const partner = providerDefinition("partner", {
+        obo: oauthMethod({
+          grant: "jwt_bearer",
+          tokenUrl: partnerUrl,
+          tokenEndpointAuthMethod: "client_secret_basic",
+          scopes: ["reports:read"],
+        }),
+      });
+      return withHarness(setup, { server }, (h) =>
+        Effect.gen(function* () {
+          yield* h.require("idp", machineIdp);
+          yield* h.require("service", intermediate);
+          yield* h.require("partner", partner);
+          const subject = yield* h.connected(idpClient);
+          const binding = { ...serviceClient, subjectAccount: subject.id };
+          const assertion = yield* h.connected(binding);
+          const privateAssertion = (value: string) =>
+            Effect.gen(function* () {
+              expect(yield* h.grantContains(assertion.id, value)).toBe(false);
+              expect(yield* h.savedFields(assertion.id)).toEqual({});
+              expect(yield* settled(h.resolve(assertion.id))).toMatchObject({
+                _tag: "AccountNotLinkedToApp",
+              });
+              const [bind] = yield* h.use(assertion.id);
+              if (!bind) return yield* Effect.die(new Error("Missing assertion account"));
+              const sealed = yield* sealedToken({ app: { service: bind(intermediate) } });
+              expect(sealed.handle).toMatch(/^exsec2_[0-9a-f]+_$/u);
+              const denied = yield* sealed.fetch("https://api.downstream.example/reports");
+              expect(denied.status).toBe(networkRefusalStatus);
+              expect(sealed.sent).toEqual([]);
+            });
+          yield* privateAssertion("assertion_1");
+          const account = yield* h.connected({
+            ...serviceClient,
+            slot: "partner",
+            subjectAccount: assertion.id,
+          });
+          yield* h.advance(11 * minute);
+          expect(yield* fieldsOf(h.resolve(account.id))).toEqual({ access_token: "partner" });
+          yield* privateAssertion("assertion_2");
+          expect(h.requestsTo(serviceTokenUrl).map(({ form }) => form["grant_type"])).toEqual([
+            tokenExchangeGrantType,
+            refresh ? "refresh_token" : tokenExchangeGrantType,
+          ]);
+          expect(h.requestsTo(partnerUrl).map(({ form }) => form["assertion"])).toEqual([
+            "assertion_1",
+            "assertion_2",
+          ]);
+          service.issued = jwtTokenType;
+          expect(yield* connectOutcome(h.connect(binding))).toBe("unsupported");
+        }),
+      );
+    },
+    {
+      setup: setupDb,
+      runs: 2,
+      regressions: {
+        exchangeAgain: { refresh: false },
+        refreshWithoutType: { refresh: true },
       },
     },
   ),
@@ -1025,6 +1170,59 @@ tests(declarations, {
     { setup: setupDb, runs: 2 },
   ),
 
+  "managed-tokens-stay-with-the-operator": property(
+    { grant: OboGrant },
+    ({ grant }, { setup }) => {
+      const operator = Schema.decodeUnknownSync(FirstPartyOAuthClient)({
+        id: "managed",
+        label: "Managed sign-in",
+        server: { authorizationUrl: idpAuthorizationUrl, tokenUrl: idpTokenUrl },
+        clientId: "operator-client",
+        clientSecret: "operator-secret",
+        tokenEndpointAuthMethod: "client_secret_basic",
+        defaultScopes: ["openid", "offline_access"],
+        placement: { hosts: ["api.idp.example"] },
+      });
+      const server: TokenServer = ({ url }) =>
+        url === idpTokenUrl
+          ? issued({ access_token: "user_access", id_token: "user_id", refresh_token: "renew" })
+          : issued({ access_token: "exchanged", expires_in: 600 });
+      return withHarness(setup, { server, firstPartyClients: [operator] }, (h) =>
+        Effect.gen(function* () {
+          yield* h.require("idp", browserIdp);
+          const subject = yield* h.signIn(idpClient);
+          const dependents = [];
+          for (const field of ["access_token", "id_token"] as const) {
+            yield* h.require("service", exchangingService(grant, field));
+            dependents.push(yield* h.connected({ ...serviceClient, subjectAccount: subject.id }));
+          }
+          yield* h.signIn({ slot: "idp", method: "sign-in", reconnectAccount: subject.id });
+          const managed = yield* h.savedGrant(subject.id);
+          expect(managed?.["firstParty"]).toBe(operator.id);
+          expect(managed?.["idToken"]).toBeUndefined();
+          expect(yield* fieldsOf(h.resolve(subject.id))).toEqual({ access_token: "user_access" });
+          const sent = h.requests.length;
+          for (const field of ["access_token", "id_token"] as const) {
+            expect(
+              yield* h.accounts.subjectAccountOptions({ owner: ownerA, field }),
+            ).not.toContainEqual(expect.objectContaining({ id: subject.id }));
+            yield* h.require("service", exchangingService(grant, field));
+            expect(
+              yield* connectOutcome(h.connect({ ...serviceClient, subjectAccount: subject.id })),
+            ).toBe("subject_token_unavailable");
+          }
+          yield* h.advance(11 * minute);
+          for (const dependent of dependents)
+            expect(yield* settled(h.resolve(dependent.id))).toMatchObject({
+              _tag: "AccountNotLinkedToApp",
+            });
+          expect(h.requests).toHaveLength(sent);
+        }),
+      );
+    },
+    { setup: setupDb, runs: 2 },
+  ),
+
   "subject-account-cycle-and-delete-guard": property(
     { grant: OboGrant, siblings: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3 })) },
     ({ grant, siblings }, { setup }) => {
@@ -1329,11 +1527,10 @@ tests(declarations, {
 
           service.answers = "tokens";
           const account = yield* h.connected(connecting);
-          const sealed = yield* sealedToken(
-            account.id,
-            exchanging,
-            (yield* h.resolve(account.id)).fields,
-          );
+          const fields = Redacted.value((yield* h.resolve(account.id)).fields);
+          const sealed = yield* sealedToken({
+            app: { service: { id: account.id, provider: exchanging, method: "obo", fields } },
+          });
           expect(sealed.handle).toMatch(/^exsec2_[0-9a-f]+_$/u);
           expect((yield* sealed.fetch("https://api.downstream.example/v1/items")).status).toBe(200);
           const elsewhere = yield* sealed.fetch("https://evil.other.example/exfiltrate");

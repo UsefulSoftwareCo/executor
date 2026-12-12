@@ -5465,7 +5465,6 @@
 @executor-js/sdk  OAuthFirstPartyGrant.firstParty: string & Brand<"FirstPartyOAuthClientId">
 @executor-js/sdk  OAuthFirstPartyGrant.generation: number
 @executor-js/sdk  OAuthFirstPartyGrant.grant: "authorization_code"
-@executor-js/sdk  OAuthFirstPartyGrant.idToken?: string | undefined
 @executor-js/sdk  OAuthFirstPartyGrant.redirectUri?: string | undefined
 @executor-js/sdk  OAuthFirstPartyGrant.refreshToken?: string | undefined
 @executor-js/sdk  OAuthFirstPartyGrant.rejectionRenewalAt?: number | undefined
@@ -5519,6 +5518,7 @@
 @executor-js/sdk  OAuthGrant  value{3}.scopeSeparator: optional<NonEmptyString>
 @executor-js/sdk  OAuthGrant  value{3}.scopes: $Array<String>
 @executor-js/sdk  OAuthGrant  value{3}.server: typeof OAuthTokenServer
+@executor-js/sdk  OAuthGrant  value{3}.subjectOnly: optionalKey<Literal<true>>
 @executor-js/sdk  OAuthGrant  value{3}.subjectRefusedAt: optional<Number>
 @executor-js/sdk  OAuthGrant  value{3}.subjectTokenField: Literals<readonly ["access_token", "id_token"]>
 @executor-js/sdk  OAuthGrant  value{3}.subjectTokenType: optional<String>
@@ -5548,7 +5548,6 @@
 @executor-js/sdk  OAuthGrant  value{5}.firstParty: brand<String, "FirstPartyOAuthClientId">
 @executor-js/sdk  OAuthGrant  value{5}.generation: Int
 @executor-js/sdk  OAuthGrant  value{5}.grant: Literal<"authorization_code">
-@executor-js/sdk  OAuthGrant  value{5}.idToken: optional<NonEmptyString>
 @executor-js/sdk  OAuthGrant  value{5}.redirectUri: optional<String>
 @executor-js/sdk  OAuthGrant  value{5}.refreshToken: optional<NonEmptyString>
 @executor-js/sdk  OAuthGrant  value{5}.rejectionRenewalAt: optional<Number>

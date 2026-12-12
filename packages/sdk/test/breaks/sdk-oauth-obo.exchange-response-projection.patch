@@ -1,0 +1,10 @@
+diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
+--- a/packages/sdk/src/implementation/oauth.ts
++++ b/packages/sdk/src/implementation/oauth.ts
+@@ -250,5 +250,5 @@
+     Object.entries(value)
+       .filter(([key]) => !privateTokenFields.has(key))
+-      .map(([key, field]) => [key, publicTokenFields(field)]),
++      .map(([key, field]) => [key, field]),
+   );
+ };

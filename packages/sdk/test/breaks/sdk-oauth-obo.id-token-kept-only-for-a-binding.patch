@@ -1,11 +1,11 @@
 diff --git a/packages/sdk/src/implementation/oauth.ts b/packages/sdk/src/implementation/oauth.ts
 --- a/packages/sdk/src/implementation/oauth.ts
 +++ b/packages/sdk/src/implementation/oauth.ts
-@@ -2963,6 +2963,7 @@
+@@ -2976,6 +2976,7 @@
          const { stage } = renewal;
          const keepsIdToken =
            retaining ||
 +          holdsIdToken(grant) ||
-           (grant.grant !== "client_credentials" && (yield* subject.idTokenExchanged(account.id)));
-         const claim = `refresh_${yield* nextId}`;
-         const recorded: { claimedAt?: Date; lost?: "tokens" | OAuthFailureCause } = {};
+           (grant.grant !== "client_credentials" &&
+             !isFirstPartyGrant(grant) &&
+             (yield* subject.idTokenExchanged(account.id)));
