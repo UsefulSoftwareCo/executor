@@ -4,9 +4,9 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
-| `local-web`     | 136       | 107            | 23      | 6       |
-| `cloud-web`     | 223       | 130            | 88      | 5       |
-| `self-host-web` | 195       | 115            | 75      | 5       |
+| `local-web`     | 137       | 107            | 25      | 5       |
+| `cloud-web`     | 224       | 130            | 90      | 4       |
+| `self-host-web` | 196       | 115            | 77      | 4       |
 | `local-api`     | 27        | 19             | 7       | 1       |
 | `cloud-api`     | 39        | 19             | 9       | 11      |
 | `self-host-api` | 25        | 17             | 7       | 1       |
@@ -124,9 +124,10 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `connections.manage-connections/revoke-connection` (works): journey `manage-connections.revoke`
 - `desktop.app-permissions/grant-and-deny` (works): none
 - `desktop.app-permissions/start-at-login` (works): none
-- `desktop.installed-apps/install-from-browser` (works): none
+- `desktop.installed-apps/install-from-browser` (works): blocked: Install as app shows only on an app with a page, which lab does not have; and Open in Executor needs a desktop driver to receive the install link
 - `desktop.installed-apps/install-in-desktop` (works): none
 - `desktop.installed-apps/not-available` (refuses): none
+- `desktop.installed-apps/other-platforms-over-dialog` (works): blocked: Install as app shows only on an app with a page, which lab does not have; and Other platforms shows only in a browser that reads as Mac or Windows, while journeys drive Linux Chromium, where the dialog shows its Mac and Windows downloads inline and no Other platforms
 - `desktop.updates/update-ready` (works): none
 - `local.open-dashboard/cli-opens-dashboard` (works): journey `open-dashboard.cli-opens-browser`
 - `local.open-dashboard/desktop-opens-browser` (works): blocked: needs the desktop driver to choose File › Open in browser
@@ -284,9 +285,10 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `connections.manage-connections/revoke-connection` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `desktop.app-permissions/grant-and-deny` (works): none
 - `desktop.app-permissions/start-at-login` (works): none
-- `desktop.installed-apps/install-from-browser` (works): none
+- `desktop.installed-apps/install-from-browser` (works): blocked: Install as app shows only on an app whose authored ui/ page is ready, and no web journey opens such an app; and Open in Executor needs a desktop driver to receive the install link
 - `desktop.installed-apps/install-in-desktop` (works): none
 - `desktop.installed-apps/not-available` (refuses): none
+- `desktop.installed-apps/other-platforms-over-dialog` (works): blocked: Install as app shows only on an app whose authored ui/ page is ready, and no web journey opens such an app; and Other platforms shows only in a browser that reads as Mac or Windows, while journeys drive Linux Chromium, where the dialog shows its Mac and Windows downloads inline and no Other platforms
 - `organizations.create-organization/create-with-name` (works): journey `create-organization.name-cloud`
 - `organizations.create-organization/invalid-details-refused` (refuses): journey `create-organization.blank-cloud`
 - `organizations.create-organization/preparing-fails-with-retry` (fails): blocked: needs a way for a journey to make preparing the team details fail; the lab has no fault seam for the hosted products, and the product shows this only when that request fails
@@ -503,9 +505,10 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `connections.manage-connections/revoke-connection` (works): journey `hosted-manage-connections.revoke-self-host`
 - `desktop.app-permissions/grant-and-deny` (works): none
 - `desktop.app-permissions/start-at-login` (works): none
-- `desktop.installed-apps/install-from-browser` (works): none
+- `desktop.installed-apps/install-from-browser` (works): blocked: Install as app shows only on an app whose authored ui/ page is ready, and no web journey opens such an app; and Open in Executor needs a desktop driver to receive the install link
 - `desktop.installed-apps/install-in-desktop` (works): none
 - `desktop.installed-apps/not-available` (refuses): none
+- `desktop.installed-apps/other-platforms-over-dialog` (works): blocked: Install as app shows only on an app whose authored ui/ page is ready, and no web journey opens such an app; and Other platforms shows only in a browser that reads as Mac or Windows, while journeys drive Linux Chromium, where the dialog shows its Mac and Windows downloads inline and no Other platforms
 - `install.self-host-update/notice-when-newer` (works): blocked: needs the self-host container started with a release EXECUTOR_BUILD_VERSION (the lab image is built as lab, which turns the check off), the npm registry stand-in serving /-/package/executor/dist-tags with a newer release, and a signal for when the background check has answered (the dashboard reads a value that check fills in later)
 - `install.self-host-update/update-steps` (works): blocked: needs the self-host container started with a release EXECUTOR_BUILD_VERSION (the lab image is built as lab, which turns the check off), the npm registry stand-in serving /-/package/executor/dist-tags with a newer release, and a signal for when the background check has answered (the dashboard reads a value that check fills in later)
 - `organizations.groups/add-members` (works): journey `groups.manage-self-host`

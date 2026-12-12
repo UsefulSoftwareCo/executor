@@ -38,6 +38,14 @@ export const feature: Feature = {
       surfaces: ["local-web", "cloud-web", "self-host-web", "desktop"],
     },
     {
+      id: "other-platforms-over-dialog",
+      outcome: "works",
+      observed:
+        "In a Mac or Windows browser, Other platforms in the Install as app dialog opens the other downloads in a list over the dialog; the dialog does not scroll and keeps its title in view.",
+      proof: "Both other downloads are fully visible and each opens that platform's download.",
+      surfaces: ["local-web", "cloud-web", "self-host-web"],
+    },
+    {
       id: "link-needs-sign-in",
       outcome: "works",
       observed:
