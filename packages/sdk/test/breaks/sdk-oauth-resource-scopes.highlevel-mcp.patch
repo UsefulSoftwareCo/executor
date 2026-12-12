@@ -1,0 +1,11 @@
+diff --git a/packages/sdk/src/implementation/oauth-protocol.ts b/packages/sdk/src/implementation/oauth-protocol.ts
+--- a/packages/sdk/src/implementation/oauth-protocol.ts
++++ b/packages/sdk/src/implementation/oauth-protocol.ts
+@@ -877,6 +877,6 @@
+ const resourceScopes = (metadata: OAuthResource | undefined) => {
+   const scopes = metadata?.scopes_supported ?? metadata?.scopes_provided;
+   return metadata?.resource === highLevelMcp || metadata?.resource === highLevelMcp + "/"
+-    ? scopes?.filter((scope) => !rejectedHighLevelScopes.has(scope))
++    ? scopes
+     : scopes;
+ };

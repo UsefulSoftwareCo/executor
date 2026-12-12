@@ -627,7 +627,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `create-from-url` proof: The new app opens, and its Tools tab lists the server's tools once it can sign in to it.
 - behavior `invalid-url-refused` refuses: A URL that is not a usable web address is refused before anything is created.
 - behavior `invalid-url-refused` proof: The Apps page has no new app.
-- behavior `server-sign-in` works: When the server needs sign-in, the app asks for an account before it lists tools.
+- behavior `server-sign-in` works: When the server needs sign-in, the app asks for an account before it lists tools. HighLevel sign-in skips the nine permissions its consent page rejects during automatic scope discovery.
 - behavior `server-sign-in` proof: After connecting the account, the Tools tab lists the server's tools.
 
 ## apps.app-access
