@@ -627,6 +627,31 @@ tests(declarations, {
         const explored = yield* home.explore();
         expect(explored.map((listing) => listing.previewUrl)).toEqual([pageUrl]);
         expect(explored[0]?.skills).toEqual(published.skills);
+        const packSkills = Array.from({ length: 60 }, (_, index) => `skill-${index + 10}`);
+        const guides = Array.from({ length: 40 }, (_, index) => `guides/step-${index + 10}.md`);
+        const pack = yield* publishAs(home, {
+          holder: owner("acme"),
+          handle: "acme.home.example",
+          label: `${label}-pack`,
+          version: `4.${minor}.0`,
+          body: "skills only",
+          extraFiles: packSkills.flatMap((skill, index) => [
+            {
+              path: `skills/${skill}/SKILL.md`,
+              bytes: text(
+                `---\nname: ${skill}\ndescription: ${"Explains one careful engineering habit. ".repeat(6).trim()}\n---\n\n# ${skill}\n`,
+              ),
+            },
+            ...(index === 0
+              ? guides.map((guide) => ({
+                  path: `skills/${skill}/${guide}`,
+                  bytes: text("# Step\n"),
+                }))
+              : []),
+          ]),
+        });
+        expect(pack.skills?.map((skill) => skill.name)).toEqual(packSkills);
+        expect(pack.skills?.[0]?.files).toEqual(["SKILL.md", ...guides]);
         const { handler, dispose } = HttpRouter.toWebHandler(
           packageRegistryRoutes.pipe(
             HttpRouter.provideRequest(Layer.succeed(PackageRegistryHost, Effect.succeed(home))),

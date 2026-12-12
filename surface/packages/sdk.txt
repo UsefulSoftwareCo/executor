@@ -8751,11 +8751,11 @@
 @executor-js/sdk  listingScreenshotLimits  value: object
 @executor-js/sdk  listingSkillLimits  const
 @executor-js/sdk  listingSkillLimits  value.bytes: number
-@executor-js/sdk  listingSkillLimits  value.count: 16
+@executor-js/sdk  listingSkillLimits  value.count: 64
 @executor-js/sdk  listingSkillLimits  value.descriptionChars: 240
 @executor-js/sdk  listingSkillLimits  value.filePathChars: 120
-@executor-js/sdk  listingSkillLimits  value.files: 12
-@executor-js/sdk  listingSkillLimits  value.metadataBytes: 3072
+@executor-js/sdk  listingSkillLimits  value.files: 64
+@executor-js/sdk  listingSkillLimits  value.metadataBytes: number
 @executor-js/sdk  listingSkillLimits  value: object
 @executor-js/sdk  listingSkills  const
 @executor-js/sdk  listingSkills  signature: (files: ReadonlyArray<{1}>) => ReadonlyArray<ListingSkillSummary>

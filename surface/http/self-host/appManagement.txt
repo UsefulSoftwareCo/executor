@@ -172,7 +172,7 @@ GET /api/organizations/:organization/app-packages/resolve  200 application/json.
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.skills?: Array<closed object> | null
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.skills?|1: Array<closed object>
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.skills?|1[].description: string (maxLength 240)
-GET /api/organizations/:organization/app-packages/resolve  200 application/json.skills?|1[].files: Array<string> (minItems 1, maxItems 12)
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.skills?|1[].files: Array<string> (minItems 1, maxItems 64)
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.skills?|1[].name: string (minLength 1, maxLength 64)
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.skills?|1[].url: string
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.skills?|1[]: closed object
@@ -849,7 +849,7 @@ POST /api/organizations/:organization/app-packages/labels  200 application/json.
 POST /api/organizations/:organization/app-packages/labels  200 application/json.skills?: Array<closed object> | null
 POST /api/organizations/:organization/app-packages/labels  200 application/json.skills?|1: Array<closed object>
 POST /api/organizations/:organization/app-packages/labels  200 application/json.skills?|1[].description: string (maxLength 240)
-POST /api/organizations/:organization/app-packages/labels  200 application/json.skills?|1[].files: Array<string> (minItems 1, maxItems 12)
+POST /api/organizations/:organization/app-packages/labels  200 application/json.skills?|1[].files: Array<string> (minItems 1, maxItems 64)
 POST /api/organizations/:organization/app-packages/labels  200 application/json.skills?|1[].name: string (minLength 1, maxLength 64)
 POST /api/organizations/:organization/app-packages/labels  200 application/json.skills?|1[].url: string
 POST /api/organizations/:organization/app-packages/labels  200 application/json.skills?|1[]: closed object
@@ -1757,7 +1757,7 @@ POST /api/organizations/:organization/apps/:app/package-versions  200 applicatio
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.skills?: Array<closed object> | null
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.skills?|1: Array<closed object>
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.skills?|1[].description: string (maxLength 240)
-POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.skills?|1[].files: Array<string> (minItems 1, maxItems 12)
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.skills?|1[].files: Array<string> (minItems 1, maxItems 64)
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.skills?|1[].name: string (minLength 1, maxLength 64)
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.skills?|1[].url: string
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.skills?|1[]: closed object

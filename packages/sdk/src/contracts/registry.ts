@@ -127,12 +127,12 @@ export const listingScreenshotLimits = { count: 5, bytes: 2 * 1024 * 1024 } as c
 export const listingReadmeMaxBytes = 512 * 1024;
 /** Limits on static skills a listing advertises from `skills/<name>/SKILL.md`. */
 export const listingSkillLimits = {
-  count: 16,
-  files: 12,
+  count: 64,
+  files: 64,
   bytes: 64 * 1024,
   descriptionChars: 240,
   filePathChars: 120,
-  metadataBytes: 3072,
+  metadataBytes: 24 * 1024,
 } as const;
 const listingSkillNamePattern = /^[\p{L}\p{N}]+(?:-[\p{L}\p{N}]+)*$/u;
 export const isListingSkillName = (name: string) =>
