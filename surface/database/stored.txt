@@ -2,6 +2,32 @@
 # snapshots, then the schemas the product decodes it with. Derived with the TypeScript checker from the read path:
 # each read of a structured column of an Executor ORM table, followed to the schema that decodes it (directly, after
 # Credentials.decrypt, or as part of a whole-row decode). `record` lines are those schemas, one member per line.
+apps_host_account_checks.info  jsonb in local:executor
+apps_host_account_checks.info  no shape derived: no read through the Executor ORM decodes it
+apps_host_approvals.caller  jsonb in local:executor
+apps_host_approvals.caller  no shape derived: no read through the Executor ORM decodes it
+apps_host_approvals.input  jsonb in local:executor
+apps_host_approvals.input  no shape derived: no read through the Executor ORM decodes it
+apps_host_deployments.description  jsonb in local:executor
+apps_host_deployments.description  no shape derived: no read through the Executor ORM decodes it
+apps_host_deployments.needs_setup  jsonb in local:executor
+apps_host_deployments.needs_setup  no shape derived: no read through the Executor ORM decodes it
+apps_host_deployments.skills  jsonb in local:executor
+apps_host_deployments.skills  no shape derived: no read through the Executor ORM decodes it
+apps_host_deployments.tools  jsonb in local:executor
+apps_host_deployments.tools  no shape derived: no read through the Executor ORM decodes it
+apps_host_deployments.unavailable  jsonb in local:executor
+apps_host_deployments.unavailable  no shape derived: no read through the Executor ORM decodes it
+apps_host_icons.bytes  bytea in local:executor
+apps_host_icons.bytes  no shape derived: no read through the Executor ORM decodes it
+apps_host_list_contents.tools  jsonb in local:executor
+apps_host_list_contents.tools  no shape derived: no read through the Executor ORM decodes it
+apps_host_list_contents.unavailable  jsonb in local:executor
+apps_host_list_contents.unavailable  no shape derived: no read through the Executor ORM decodes it
+apps_host_questions.resend  jsonb in local:executor
+apps_host_questions.resend  no shape derived: no read through the Executor ORM decodes it
+apps_host_settings.value  bytea in local:executor
+apps_host_settings.value  no shape derived: no read through the Executor ORM decodes it
 browser_sessions.access  json in local:browser-auth
 browser_sessions.access  json: no decoding schema found on its read path
 executor_account_checks.account_info  json in cloud:cloud, local:executor, self-host:hosted

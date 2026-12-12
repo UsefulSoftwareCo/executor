@@ -113,7 +113,6 @@ const contractEdits = [
 ] as const;
 
 const mainEdits = [
-  [`    yield* jobs.scheduleCrons("front");\n`, `    yield* jobs.scheduleCrons("twin");\n`],
   [
     `import { frameworkDocumentation, registryRoutes, gitRoutes } from "@executor-js/app-management";\n`,
     `import {\n  frameworkDocumentation,\n  newFormatFrameworkDocumentation,\n  registryRoutes,\n  gitRoutes,\n} from "@executor-js/app-management";\n`,

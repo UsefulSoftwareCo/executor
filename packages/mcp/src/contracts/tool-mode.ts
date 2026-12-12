@@ -2,7 +2,7 @@ import { Schema } from "effect";
 
 export const ToolMode = Schema.Literals(["optimized", "per-app", "all-tools", "legacy"]);
 export type ToolMode = typeof ToolMode.Type;
-export const defaultToolMode: ToolMode = "optimized";
+export const defaultToolMode: ToolMode = "legacy";
 
 export const toolModeParameter = "tool_mode";
 

@@ -56,6 +56,15 @@ export const feature: Feature = {
       surfaces: ["cloud-web", "self-host-web", "cli"],
     },
     {
+      id: "listing-preview",
+      outcome: "works",
+      observed:
+        "Before publishing, Publish previews the app's Explore listing (icon, title, publisher, version and description), lists whether it has an icon, description, README, screenshots and, for an Apps v2 app with a page, an interactive preview, and offers a prompt that asks your agent to fill in what is missing.",
+      proof:
+        "The preview and the list match the app's saved files, and Copy prompt copies a prompt naming the missing parts and the app-publishing skill.",
+      surfaces: ["cloud-web", "self-host-web"],
+    },
+    {
       id: "fix-before-publishing",
       outcome: "refuses",
       observed:

@@ -26,16 +26,19 @@
     "./stores/r2-files": "./src/stores/r2-files.ts",
     "./format-memo": "./src/node/format-memo.ts",
     "./stores/assets": "./src/stores/assets.ts",
-    "./vendor-sets": "./src/node/vendor-sets.ts"
+    "./vendor-sets": "./src/node/vendor-sets.ts",
+    "./preview-sqlite": "./src/node/preview-sqlite.ts",
+    "./worker/preview-build": "./src/worker/preview-build.ts"
   },
   "dependencies": {
     "@alchemy.run/cloudflare-runtime": "2.0.0-beta.80",
     "@cloudflare/worker-bundler": "0.2.4",
-    "@effect/platform-node": "4.1.4",
+    "@effect/platform-node": "4.2.1",
     "@executor-js/mcp": "workspace:*",
     "@executor-js/sdk": "workspace:*",
     "@executor-js/utils": "workspace:*",
-    "effect": "4.1.4",
+    "@sqlite.org/sqlite-wasm": "3.55.0-build1",
+    "effect": "4.2.1",
     "esbuild": "0.28.2",
     "esbuild-wasm": "0.28.1",
     "parse5": "8.0.0",

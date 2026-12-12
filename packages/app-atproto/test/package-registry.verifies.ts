@@ -32,6 +32,11 @@ export default {
       title: "one registry resolves another's hosted packages through its XRPC and DID routes",
       invariant: "hosted-packages-federate-over-xrpc",
     },
+    "previews-served-while-published": {
+      title:
+        "a published preview is served sandboxed under its CID while a public version shows it, and not after it is yanked",
+      invariant: "package-previews-served-while-published",
+    },
     "private-packages-isolated": {
       title: "a private package is visible only to its organization on every read",
       invariant: "private-packages-never-public",

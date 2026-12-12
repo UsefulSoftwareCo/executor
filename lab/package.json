@@ -8,13 +8,13 @@
     "./run": "./src/contracts/run.ts"
   },
   "dependencies": {
-    "@effect/platform-node": "4.1.4",
-    "@effect/vitest": "4.1.4",
+    "@effect/platform-node": "4.2.1",
+    "@effect/vitest": "4.2.1",
     "@executor-js/catalog": "workspace:*",
     "@executor-js/emulate": "0.16.0",
     "@executor-js/local-server": "workspace:*",
     "@modelcontextprotocol/sdk": "1.32.1",
-    "effect": "4.1.4",
+    "effect": "4.2.1",
     "playwright": "1.63.0",
     "undici": "7.29.1",
     "vitest": "5.0.1"

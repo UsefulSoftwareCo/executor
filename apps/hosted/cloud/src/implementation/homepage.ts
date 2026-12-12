@@ -31,7 +31,7 @@ export const staticDocument = (entry?: string, { revalidated = true } = {}) =>
       try: () => assets.fetch(asset),
       catch: () => new HomepageUnavailable(),
     });
-    return HttpServerResponse.fromWeb(response);
+    return HttpServerResponse.fromWeb(response, { raw: true });
   }).pipe(
     Effect.catchTag("HomepageUnavailable", () =>
       Effect.succeed(

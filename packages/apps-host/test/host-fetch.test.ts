@@ -119,8 +119,8 @@ tests(declarations, {
           ),
         );
         onlyTheHostAnswered(seen, path);
-        expect(Exit.map(answer, (called) => called.structuredContent)).toEqual(
-          Exit.succeed(`hello ${name}`),
+        expect(Exit.map(answer, (called) => called.content)).toEqual(
+          Exit.succeed([{ type: "text", text: `hello ${name}` }]),
         );
       }).pipe(Effect.scoped),
   ),

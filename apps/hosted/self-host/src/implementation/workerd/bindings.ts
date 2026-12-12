@@ -209,7 +209,7 @@ export const bindingDashboard = (assets: HttpBinding, files: Readonly<Record<str
       ),
     ).pipe(
       Effect.map((response) =>
-        HttpServerResponse.fromWeb(response).pipe(
+        HttpServerResponse.fromWeb(response, { raw: true }).pipe(
           HttpServerResponse.setHeaders({
             "content-type": files[relative] ?? "application/octet-stream",
             ...fileHeaders(relative),

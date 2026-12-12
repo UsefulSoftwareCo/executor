@@ -18,8 +18,8 @@
   - definition: Executor does not ask. Your agent's own permission prompts decide.
   - term: Tools
   - definition:
-    - combobox "Tools": Optimized
-  - definition: Adapts tool layout to your agent for automatic discovery and low context use.
+    - combobox "Tools": Legacy
+  - definition: Hides app tools behind generic search, call, and execute tools.
   - paragraph: Only continue if your device shows this code.
   - button "Deny"
   - button "Connect"

@@ -5,7 +5,9 @@ import { AsyncResult } from "effect/reactivity";
 import {
   registryPublicationPath,
   type App,
+  type PackageManifest,
   type PublicationIssue,
+  type PublicationListing,
   type PublicationReadiness,
   sourceText,
 } from "@executor-js/sdk";
@@ -13,12 +15,22 @@ import type { AppSourceDisplay } from "@executor-js/app-management/contracts";
 import { HugeiconsIcon } from "@hugeicons/react";
 import {
   Alert02Icon,
+  AlertCircleIcon,
   ArrowRight02Icon,
+  CheckmarkCircle02Icon,
   Globe02Icon,
   LockKeyIcon,
   Tick02Icon,
 } from "@hugeicons/core-free-icons";
 import type { AppManagementProps } from "../../contracts/app-management.ts";
+import {
+  listingItems,
+  listingLabels,
+  listingPrompt,
+  listingPublisherParts,
+  listingTitle,
+  type ListingItem,
+} from "../../contracts/publish-listing.ts";
 import { Button } from "../components/button.tsx";
 import { Skeleton } from "../components/skeleton.tsx";
 import { Dialog, DialogContent, DialogDescription, DialogTitle } from "../components/dialog.tsx";
@@ -192,6 +204,178 @@ function PublicationProblem({
         )}
       </p>
     </div>
+  );
+}
+
+const itemDetail = (item: ListingItem, listing: PublicationListing) => {
+  switch (item.part) {
+    case "icon":
+      return item.state === "present"
+        ? listing.format === "v2"
+          ? "ui/icon.svg"
+          : "From the deployed build"
+        : listing.format === "v2"
+          ? "Add ui/icon.svg"
+          : "Declare one on defineApp";
+    case "description":
+      return item.state === "missing"
+        ? "Not set"
+        : item.state === "short"
+          ? "Could say more"
+          : "package.json";
+    case "readme":
+      return item.state === "present" ? "README.md" : "Add README.md";
+    case "screenshots":
+      return listing.screenshots.length === 0
+        ? "None yet"
+        : `${listing.screenshots.length} ${listing.screenshots.length === 1 ? "image" : "images"}`;
+    case "skills": {
+      const count = listing.skills?.length ?? 0;
+      return `${count} ${count === 1 ? "skill" : "skills"}`;
+    }
+    case "preview":
+      return item.state === "present" ? "preview.ts" : "Add preview.ts";
+  }
+};
+
+function ListingIcon({
+  app,
+  title,
+  listing,
+}: {
+  readonly app: App;
+  readonly title: string;
+  readonly listing: PublicationListing | undefined;
+}) {
+  if (listing === undefined) return <AppIcon app={app} large />;
+  return listing.icon === undefined ? (
+    <span
+      className="flex size-12 shrink-0 items-center justify-center rounded-xl border bg-background text-lg font-semibold text-muted-foreground"
+      aria-hidden
+    >
+      {(Array.from(title)[0] ?? "?").toUpperCase()}
+    </span>
+  ) : (
+    <img
+      src={listing.icon.src}
+      alt=""
+      className="size-12 shrink-0 rounded-xl border bg-background object-contain p-1.5"
+    />
+  );
+}
+
+function ListingPreview({
+  app,
+  manifest,
+  listing,
+}: {
+  readonly app: App;
+  readonly manifest: PackageManifest;
+  readonly listing: PublicationListing | undefined;
+}) {
+  const title = listingTitle(manifest.name, listing);
+  const publisher = listingPublisherParts(manifest.name);
+  const items = listing === undefined ? [] : listingItems(manifest.description, listing);
+  return (
+    <>
+      <div className="mb-3 flex flex-wrap items-baseline justify-between gap-x-3 gap-y-1">
+        <p className="text-xs font-medium text-muted-foreground">Your app’s listing</p>
+        <code className="break-all text-xs text-muted-foreground">{manifest.name}</code>
+      </div>
+      <section
+        aria-label="Explore preview"
+        className="flex items-start gap-4 rounded-xl border bg-muted/15 p-5 max-[740px]:p-4"
+      >
+        <ListingIcon app={app} title={title} listing={listing} />
+        <div className="min-w-0 py-0.5">
+          <p className="break-words text-base font-semibold leading-6 tracking-tight">{title}</p>
+          <p className="break-all text-xs leading-5 text-muted-foreground">
+            <span>
+              {publisher.primary}
+              {publisher.suffix !== undefined && (
+                <span className="opacity-65">{publisher.suffix}</span>
+              )}
+            </span>
+            {listing?.version !== undefined && ` · v${listing.version}`}
+          </p>
+          <p
+            className={cn(
+              "mt-2 break-words text-sm leading-6",
+              manifest.description ? "text-muted-foreground" : "italic text-muted-foreground/70",
+            )}
+          >
+            {manifest.description || "No description yet"}
+          </p>
+        </div>
+      </section>
+      {listing !== undefined && (
+        <>
+          <ul
+            aria-label="What the listing includes"
+            className="mt-3 grid grid-cols-2 gap-x-5 gap-y-1.5 rounded-xl border px-4 py-3 text-[13px] leading-5 max-[740px]:grid-cols-1"
+          >
+            {items.map((item) => (
+              <li
+                key={item.part}
+                className={cn(
+                  "flex min-w-0 items-center gap-2",
+                  item.part === "preview" && "col-span-2 max-[740px]:col-span-1",
+                )}
+              >
+                <HugeiconsIcon
+                  icon={item.state === "present" ? CheckmarkCircle02Icon : AlertCircleIcon}
+                  size={15}
+                  strokeWidth={1.8}
+                  className={cn(
+                    "shrink-0",
+                    item.state === "present"
+                      ? "text-emerald-600 dark:text-emerald-400"
+                      : "text-amber-600 dark:text-amber-400",
+                  )}
+                  aria-hidden
+                />
+                <span className="shrink-0 whitespace-nowrap font-medium">
+                  {listingLabels[item.part]}
+                </span>
+                <span className="sr-only">
+                  {item.state === "present"
+                    ? "included"
+                    : item.state === "short"
+                      ? "short"
+                      : "missing"}
+                  :
+                </span>
+                <span className="min-w-0 truncate text-muted-foreground">
+                  {itemDetail(item, listing)}
+                </span>
+              </li>
+            ))}
+          </ul>
+          <div className="mt-3 flex items-center justify-between gap-3 rounded-xl border border-dashed px-4 py-3 max-[740px]:flex-col max-[740px]:items-stretch">
+            <p className="text-[13px] leading-5 text-muted-foreground">
+              {items.every((item) => item.state === "present")
+                ? "Want to change how this looks on Explore? Ask your agent."
+                : "Want to fill in what’s missing or polish how this looks on Explore? Ask your agent."}
+            </p>
+            <div className="shrink-0">
+              <CopyButton
+                code={listingPrompt({
+                  app,
+                  name: manifest.name,
+                  description: manifest.description,
+                  listing,
+                })}
+                label="Copy listing prompt for your agent"
+                text="Copy prompt"
+                variant="outline"
+                size="sm"
+                inline
+              />
+            </div>
+          </div>
+        </>
+      )}
+    </>
   );
 }
 
@@ -407,25 +591,11 @@ function PublishDialog<E>({
           <PublicationProblem {...publication} />
         ) : (
           <>
-            <p className="mb-3 text-xs font-medium text-muted-foreground">Your app’s listing</p>
-            <div
-              className={cn(
-                "flex gap-4 rounded-xl border bg-muted/15 p-5",
-                publication.manifest.description ? "items-start" : "items-center",
-              )}
-            >
-              <AppIcon app={app} large />
-              <div className={cn("min-w-0", publication.manifest.description && "py-0.5")}>
-                <p className="break-words text-base font-semibold tracking-tight">
-                  {publication.manifest.name}
-                </p>
-                {publication.manifest.description && (
-                  <p className="mt-2 text-sm leading-6 text-muted-foreground">
-                    {publication.manifest.description}
-                  </p>
-                )}
-              </div>
-            </div>
+            <ListingPreview
+              app={app}
+              manifest={publication.manifest}
+              listing={publication.listing}
+            />
             <div className="mt-5 space-y-3 text-[13px] leading-5">
               <p className="flex items-start gap-3">
                 <HugeiconsIcon

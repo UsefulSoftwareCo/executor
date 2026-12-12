@@ -19,8 +19,8 @@
     "./server-identity": "./src/server-identity.ts"
   },
   "dependencies": {
-    "@effect/platform-node": "4.1.4",
-    "effect": "4.1.4",
+    "@effect/platform-node": "4.2.1",
+    "effect": "4.2.1",
     "ipaddr.js": "2.5.0"
   },
   "devDependencies": {

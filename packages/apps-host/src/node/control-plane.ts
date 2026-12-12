@@ -1523,9 +1523,27 @@ export const makeControlPlane = (options: {
             Effect.annotateLogs("source", "app host"),
           );
         yield* deployStep("storing the build");
+        const { preview, warnings: builtWarnings, ...stored } = built.value;
         yield* running
-          .storeBuild(build, { ...built.value, url: yield* options.appUrl(app) })
+          .storeBuild(build, { ...stored, url: yield* options.appUrl(app) })
           .pipe(Effect.mapError(hostFailed));
+        const previewStored =
+          preview === undefined
+            ? undefined
+            : yield* running.storePreview(build, preview).pipe(
+                Effect.as(undefined),
+                Effect.catch((error) =>
+                  Effect.succeed(
+                    `The preview (preview.ts) was built but not kept, so the app's listing shows none: ${error.message}`,
+                  ),
+                ),
+              );
+        const buildWarnings = [
+          ...(builtWarnings ?? []),
+          ...(previewStored === undefined ? [] : [previewStored]),
+        ];
+        for (const warning of buildWarnings)
+          yield* Effect.logWarning("The app built with a warning", { app: app.id, warning });
         yield* deployStep("build stored; asking the app host to describe it");
         const described = yield* running.describe(app.id, build).pipe(
           Effect.mapError(hostFailed),
@@ -1750,6 +1768,7 @@ export const makeControlPlane = (options: {
           ...(notBuilt === undefined
             ? []
             : [{ code: "PageNotBuilt" as const, message: notBuilt.message }]),
+          ...buildWarnings.map((message) => ({ code: "PreviewNotBuilt" as const, message })),
           ...(page?._tag === "Success" &&
           page.success !== undefined &&
           page.success.builtBy !== "none"

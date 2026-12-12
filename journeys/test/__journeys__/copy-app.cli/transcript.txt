@@ -1,7 +1,7 @@
 $ executor apps framework
 stdout:
   {
-    "version": "0.0.1-beta.151"
+    "version": "0.0.1-beta.152"
   }
 exit 0
 
@@ -112,7 +112,7 @@ stdout:
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.151\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.152\"\n  }\n}\n"
       }
     ],
     "namespace": null,
@@ -137,7 +137,7 @@ stdout:
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.151\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.152\"\n  }\n}\n"
       }
     ],
     "namespace": null,
@@ -212,7 +212,7 @@ stdout:
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.151\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"greeter\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.152\"\n  }\n}\n"
       }
     ],
     "namespace": null,

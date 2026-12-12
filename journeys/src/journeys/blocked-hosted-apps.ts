@@ -126,6 +126,7 @@ export const hostedAppsBlocked: ReadonlyArray<Blocked> = [
     "publishing.publish/fix-before-publishing",
     "publishing.publish/name-in-another-scope",
     "publishing.publish/only-admins-publish",
+    "publishing.publish/listing-preview",
   ]),
   ...both(unknownSkill, ["skills.read-skills/unknown-skill"]),
   ...both(runNowStale, ["automation.schedules/run-now", "automation.schedules/approval-mode"]),

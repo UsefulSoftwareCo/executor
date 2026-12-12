@@ -71,16 +71,20 @@
           - button "upgrades/0.0.1-beta.90.md"
           - button "webhooks.md"
           - button "workflows.md"
+        - group "app-publishing":
+          - button "app-publishing Read-only" [expanded]
+          - text: 193 lines · ~2.3K tokens
+          - button "Instructions"
         - group "code-mode":
           - button "code-mode Read-only" [expanded]
           - text: 268 lines · ~3.6K tokens
           - button "Instructions"
         - group "executor":
           - button "executor Read-only" [expanded]
-          - text: 77 lines · ~973 tokens
+          - text: 77 lines · ~990 tokens
           - button "Instructions"
           - button "feedback.md"
-    - text: executor Instructions 48 lines · ~595 tokens
+    - text: executor Instructions 48 lines · ~612 tokens
     - paragraph: This skill is read-only. Ask your agent to update it.
     - heading "Executor" [level=1]
     - heading "What Executor is" [level=2]
@@ -111,9 +115,7 @@
       - code: tools.<slug>.<tool>
       - text: ", and input type;"
       - code: "describe({ paths })"
-      - text: returns full signatures. Never guess argument names.
-    - paragraph:
-      - text: For a few independent calls, use
+      - text: returns full signatures. Never guess argument names. For a few independent calls, use
       - code: "call({ calls: { path, input } })"
       - text: ; an array of calls runs concurrently. Each result has
       - code: ok
@@ -150,7 +152,9 @@
       - code: execute
       - text: ; read the
       - code: app-authoring
-      - text: skill first.
+      - text: skill first, and
+      - code: app-publishing
+      - text: before you polish or publish an app for Explore.
     - heading "Send feedback" [level=2]
     - paragraph:
       - text: Send feedback with the Executor app's

@@ -1,10 +1,11 @@
 import { Effect, Schema } from "effect";
 import type { SourceFile } from "@executor-js/sdk/core";
 import { compareBytes, fromBase64, utf8 } from "./bytes.ts";
-import { decodeCbor, encodeCbor } from "./cbor.ts";
+import { decodeCbor, encodeCbor, extractBundleFileFromCbor } from "./cbor.ts";
 import { Cid, cidFor } from "./cid.ts";
 
 export const bundleFormat = "executor.bundle/1";
+export const previewFormat = "executor.preview/1";
 
 export interface BundleFile {
   readonly path: string;
@@ -21,7 +22,7 @@ export class BundleError extends Schema.TaggedError<BundleError>()("BundleError"
   reason: Schema.Literals(["duplicate-path", "invalid-format", "integrity-mismatch"]),
 }) {}
 
-export const packBundle = (files: ReadonlyArray<BundleFile>) =>
+export const packBundle = (files: ReadonlyArray<BundleFile>, format: string = bundleFormat) =>
   Effect.gen(function* () {
     const sorted = files
       .map((file) => ({ key: utf8(file.path), file }))
@@ -29,14 +30,14 @@ export const packBundle = (files: ReadonlyArray<BundleFile>) =>
     if (new Set(files.map((file) => file.path)).size !== files.length)
       return yield* new BundleError({ reason: "duplicate-path" });
     const bytes = encodeCbor({
-      format: bundleFormat,
+      format,
       files: sorted.map(({ file }) => ({ path: file.path, bytes: file.bytes })),
     });
     const cid = yield* cidFor("raw", bytes);
     return { bytes, cid, integrity: cid.integrity() } satisfies PackedBundle;
   });
 
-export const unpackBundle = (bytes: Uint8Array) =>
+export const unpackBundle = (bytes: Uint8Array, format: string = bundleFormat) =>
   Effect.gen(function* () {
     const decoded = yield* Effect.try({
       try: () => decodeCbor(bytes),
@@ -51,7 +52,7 @@ export const unpackBundle = (bytes: Uint8Array) =>
     )
       return yield* new BundleError({ reason: "invalid-format" });
     const record = decoded as { readonly format?: unknown; readonly files?: unknown };
-    if (record.format !== bundleFormat || !Array.isArray(record.files))
+    if (record.format !== format || !Array.isArray(record.files))
       return yield* new BundleError({ reason: "invalid-format" });
     const files: Array<BundleFile> = [];
     for (const entry of record.files as ReadonlyArray<unknown>) {
@@ -61,6 +62,16 @@ export const unpackBundle = (bytes: Uint8Array) =>
       files.push({ path: file.path, bytes: file.bytes });
     }
     return files;
+  });
+
+export const readBundleFile = (
+  bytes: Uint8Array,
+  path: string,
+  format: string = bundleFormat,
+): Effect.Effect<Uint8Array | undefined, BundleError> =>
+  Effect.try({
+    try: () => extractBundleFileFromCbor(bytes, format, path),
+    catch: () => new BundleError({ reason: "invalid-format" }),
   });
 
 export const verifyBundle = (bytes: Uint8Array, cid: Cid, integrity: string) =>

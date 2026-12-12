@@ -1142,15 +1142,33 @@ apps  FormElicitation  value: Struct<{1}>
 apps  FormElicitation  value{1}._meta: optional<$Record<String, Codec<Json, Json, never, never>>>
 apps  FormElicitation  value{1}.message: String
 apps  FormElicitation  value{1}.mode: Literal<"form">
-apps  FormElicitation  value{1}.requestedSchema: toEncoded<Struct<{1}>>
-apps  FormElicitation  value{1}.requestedSchema{1}.$schema: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
-apps  FormElicitation  value{1}.requestedSchema{1}.properties: $Record<String, Union<readonly [Union<readonly [typeof LegacyTitledEnum, Union<readonly [typeof UntitledSingleSelectEnum, typeof TitledSingleSelectEnum]>, Union<readonly [typeof UntitledMultiSelectEnum, typeof TitledMultiSelectEnum]>]>, typeof ElicitationString, typeof ElicitationNumber, typeof ElicitationBoolean]>>
-apps  FormElicitation  value{1}.requestedSchema{1}.required: decodeTo<toType<optional<$Array<String>>>, optionalKey<$Array<String>>, never, never>
-apps  FormElicitation  value{1}.requestedSchema{1}.type: tag<"object">
+apps  FormElicitation  value{1}.requestedSchema: toEncoded<typeof RequestedSchema>
 apps  FormElicitation@packages/apps/src/contracts/protocols/1.ts  declared in packages/apps/src/contracts/protocols/1.ts, not exported
 apps  FormElicitation@packages/apps/src/contracts/protocols/1.ts  type: (typeof FormElicitation)["Type"]
 apps  FormElicitation@packages/apps/src/contracts/protocols/1.ts  value: Struct<{1}>
-apps  FormElicitation@packages/apps/src/contracts/protocols/1.ts  value{1}: same shape as FormElicitation  value{1}
+apps  FormElicitation@packages/apps/src/contracts/protocols/1.ts  value{1}._meta: optional<$Record<String, Codec<Json, Json, never, never>>>
+apps  FormElicitation@packages/apps/src/contracts/protocols/1.ts  value{1}.message: String
+apps  FormElicitation@packages/apps/src/contracts/protocols/1.ts  value{1}.mode: Literal<"form">
+apps  FormElicitation@packages/apps/src/contracts/protocols/1.ts  value{1}.requestedSchema: toEncoded<typeof ReleasedRequestedSchema>
+apps  FormEnumOption  declared in packages/apps/src/contracts/elicitation.ts, not exported
+apps  FormEnumOption  value: Struct<{1}>
+apps  FormEnumOption  value{1}.const: String
+apps  FormEnumOption  value{1}.title: String
+apps  FormField  declared in packages/apps/src/contracts/elicitation.ts, not exported
+apps  FormField  value: Union<readonly [Union<readonly [typeof LegacyTitledEnum, Union<readonly [typeof UntitledSingleSelectEnum, Struct<{1}>]>, Union<readonly [typeof UntitledMultiSelectEnum, Struct<{2}>]>]>, typeof ElicitationString, typeof ElicitationNumber, typeof ElicitationBoolean]>
+apps  FormField  value{1}.default: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+apps  FormField  value{1}.description: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+apps  FormField  value{1}.oneOf: $Array<typeof FormEnumOption>
+apps  FormField  value{1}.title: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+apps  FormField  value{1}.type: Literal<"string">
+apps  FormField  value{2}.default: decodeTo<toType<optional<$Array<String>>>, optionalKey<$Array<String>>, never, never>
+apps  FormField  value{2}.description: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+apps  FormField  value{2}.items: Struct<{1}>
+apps  FormField  value{2}.items{1}.anyOf: $Array<typeof FormEnumOption>
+apps  FormField  value{2}.maxItems: decodeTo<toType<optional<Int>>, optionalKey<Int>, never, never>
+apps  FormField  value{2}.minItems: decodeTo<toType<optional<Int>>, optionalKey<Int>, never, never>
+apps  FormField  value{2}.title: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+apps  FormField  value{2}.type: Literal<"array">
 apps  Handler  declared in packages/apps/src/contracts/app.ts, not exported
 apps  Handler  type: (context: Context, input: never) => Effect<unknown, unknown, never>
 apps  Handler type parameters: <Context>
@@ -2279,6 +2297,31 @@ apps  ProviderOptions.name: string
 apps  QueryContext  type
 apps  QueryContext  type: InvocationServices & AppAccountsContext<ScopeSlots<Requirements, "app">> & [Scope] extends ["user"] ? UserAccountsContext<ScopeSlots<Requirements, "user">> : unknown & StorageContext<false>
 apps  QueryContext type parameters: <Requirements extends AppRequirements = AppRequirements, Scope extends AccountScope = "user">
+apps  ReleasedEnumOption  declared in packages/apps/src/contracts/protocols/1.ts, not exported
+apps  ReleasedEnumOption  value: Struct<{1}>
+apps  ReleasedEnumOption  value{1}.const: String
+apps  ReleasedEnumOption  value{1}.title: String
+apps  ReleasedFormField  declared in packages/apps/src/contracts/protocols/1.ts, not exported
+apps  ReleasedFormField  value: Union<readonly [Union<readonly [typeof LegacyTitledEnum, Union<readonly [typeof UntitledSingleSelectEnum, Struct<{1}>]>, Union<readonly [typeof UntitledMultiSelectEnum, Struct<{2}>]>]>, typeof ElicitationString, typeof ElicitationNumber, typeof ElicitationBoolean]>
+apps  ReleasedFormField  value{1}.default: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+apps  ReleasedFormField  value{1}.description: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+apps  ReleasedFormField  value{1}.oneOf: $Array<typeof ReleasedEnumOption>
+apps  ReleasedFormField  value{1}.title: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+apps  ReleasedFormField  value{1}.type: Literal<"string">
+apps  ReleasedFormField  value{2}.default: decodeTo<toType<optional<$Array<String>>>, optionalKey<$Array<String>>, never, never>
+apps  ReleasedFormField  value{2}.description: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+apps  ReleasedFormField  value{2}.items: Struct<{1}>
+apps  ReleasedFormField  value{2}.items{1}.anyOf: $Array<typeof ReleasedEnumOption>
+apps  ReleasedFormField  value{2}.maxItems: decodeTo<toType<optional<Int>>, optionalKey<Int>, never, never>
+apps  ReleasedFormField  value{2}.minItems: decodeTo<toType<optional<Int>>, optionalKey<Int>, never, never>
+apps  ReleasedFormField  value{2}.title: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+apps  ReleasedFormField  value{2}.type: Literal<"array">
+apps  ReleasedRequestedSchema  declared in packages/apps/src/contracts/protocols/1.ts, not exported
+apps  ReleasedRequestedSchema  value: Struct<{1}>
+apps  ReleasedRequestedSchema  value{1}.$schema: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+apps  ReleasedRequestedSchema  value{1}.properties: $Record<String, typeof ReleasedFormField>
+apps  ReleasedRequestedSchema  value{1}.required: decodeTo<toType<optional<$Array<String>>>, optionalKey<$Array<String>>, never, never>
+apps  ReleasedRequestedSchema  value{1}.type: Literal<"object">
 apps  RequestPlacements  type
 apps  RequestPlacements  type: (fields: FieldRefs<Name>) => {1}
 apps  RequestPlacements  type{1} | ReadonlyArray<Placement>
@@ -2291,6 +2334,12 @@ apps  RequestPlacements  type{1}|2{1}.in: "query"
 apps  RequestPlacements  type{1}|2{1}.name: string
 apps  RequestPlacements  type{1}|2{1}.value: ReadonlyArray<PlacementPart>
 apps  RequestPlacements type parameters: <Name extends string>
+apps  RequestedSchema  declared in packages/apps/src/contracts/elicitation.ts, not exported
+apps  RequestedSchema  value: Struct<{1}>
+apps  RequestedSchema  value{1}.$schema: decodeTo<toType<optional<String>>, optionalKey<String>, never, never>
+apps  RequestedSchema  value{1}.properties: $Record<String, typeof FormField>
+apps  RequestedSchema  value{1}.required: decodeTo<toType<optional<$Array<String>>>, optionalKey<$Array<String>>, never, never>
+apps  RequestedSchema  value{1}.type: Literal<"object">
 apps  RequirementSlots  declared in packages/apps/src/contracts/context.ts, not exported
 apps  RequirementSlots type parameters: <Requirements extends AppRequirements>
 apps  RequirementSlots.app: ScopeSlots<Requirements, "app">

@@ -1,0 +1,12 @@
+diff --git a/packages/mcp/src/implementation/server.ts b/packages/mcp/src/implementation/server.ts
+--- a/packages/mcp/src/implementation/server.ts
++++ b/packages/mcp/src/implementation/server.ts
+@@ -502,7 +502,7 @@
+             const read = reads.withPermits(1);
+             const surfaced = Effect.provideService(answer, CurrentSurfaceRequest, {
+               toolMode: yield* toolModeOf,
+-              apps: yield* Effect.cached(read(surfaceApps(options.backend))),
++              apps: read(surfaceApps(options.backend)),
+               read,
+             });
+             if (request.method !== "POST") return yield* surfaced;

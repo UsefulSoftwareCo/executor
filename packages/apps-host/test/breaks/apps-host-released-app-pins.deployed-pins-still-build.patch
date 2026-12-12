@@ -1,0 +1,12 @@
+diff --git a/packages/apps-next/package.json b/packages/apps-next/package.json
+index a164d7224d..7f604ef372 100644
+--- a/packages/apps-next/package.json
++++ b/packages/apps-next/package.json
+@@ -1,6 +1,6 @@
+ {
+   "name": "apps",
+-  "version": "2.0.0-next.4",
++  "version": "2.0.0-next.5",
+   "private": true,
+   "type": "module",
+   "exports": {

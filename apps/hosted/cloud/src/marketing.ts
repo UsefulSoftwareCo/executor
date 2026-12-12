@@ -4,8 +4,12 @@ import { HttpServerRequest, HttpServerResponse } from "effect/http";
 import { requestTiming } from "@executor-js/telemetry/http";
 import { siteFiles, sitePages, matchesSitePattern } from "./contracts/site-paths.ts";
 import { staticDocument } from "./implementation/homepage.ts";
-import { withListingMeta, withListingUrl } from "./implementation/listing-page.ts";
-import { dispatchMarketingListing, makeWarmCardTracker } from "./implementation/public-listing.ts";
+import { withListingMeta, withListingUrl, withProfileMeta } from "./implementation/listing-page.ts";
+import {
+  dispatchMarketingListing,
+  makeWarmCardTracker,
+  profileDocumentPath,
+} from "./implementation/public-listing.ts";
 import { Api } from "./infrastructure/api-worker.ts";
 import { AppCards } from "./infrastructure/app-cards-worker.ts";
 import { Marketing } from "./infrastructure/marketing-worker.ts";
@@ -82,7 +86,10 @@ export default Marketing.make(
               ),
             fetchDocument: () =>
               staticDocument(undefined, { revalidated: false }).pipe(requestTiming),
+            fetchProfileDocument: () =>
+              staticDocument(profileDocumentPath, { revalidated: false }).pipe(requestTiming),
             rewriteMeta: withListingMeta,
+            rewriteProfile: withProfileMeta,
             rewriteUrl: withListingUrl,
             waitUntil: (effect) =>
               Effect.flatMap(Cloudflare.WorkerExecutionContext, (execution) =>
@@ -109,7 +116,7 @@ export default Marketing.make(
         const response = yield* Effect.promise(() => api.fetch(web));
         if (read && path === buildReportPath)
           return yield* extendBuildReport(response, { Marketing: identity });
-        return HttpServerResponse.fromWeb(response);
+        return HttpServerResponse.fromWeb(response, { raw: true });
       }),
     };
   }),

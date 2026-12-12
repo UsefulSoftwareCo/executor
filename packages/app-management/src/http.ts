@@ -206,6 +206,7 @@ const workspaceSource = (id: AppId) =>
               namespace: metadata.namespace,
               app: app.id,
               files: source.files,
+              commit: source.revision.commit,
             })
           : null,
     };
@@ -451,6 +452,7 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
             namespace: handle,
             app: app.id,
             files,
+            commit: payload.commit,
           });
           if (readiness.status === "blocked")
             return yield* new PackageRegistryError({
@@ -463,15 +465,27 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
                     ? "invalid-source"
                     : "invalid-manifest",
             });
-          const resolvedIcon = yield* host.executor[PublicListingIconsHost]
-            .resolveForApp({
-              owner: app.owner,
-              app: app.id,
-              commit: payload.commit,
-              files,
-            })
-            .pipe(Effect.catch(() => Effect.succeed(undefined)));
+          const resolvedIcon =
+            readiness.listing?.icon ??
+            (yield* host.executor[PublicListingIconsHost]
+              .resolveForApp({
+                owner: app.owner,
+                app: app.id,
+                commit: payload.commit,
+                files,
+              })
+              .pipe(Effect.catch(() => Effect.succeed(undefined))));
           const icon = resolvedIcon === undefined ? undefined : decodeDataUriIcon(resolvedIcon.src);
+          const previewOf = host.executor[PublicListingIconsHost].resolvePreview;
+          const preview =
+            previewOf === undefined
+              ? undefined
+              : yield* previewOf({
+                  owner: app.owner,
+                  app: app.id,
+                  commit: payload.commit,
+                  files,
+                }).pipe(Effect.catch(() => Effect.succeed(undefined)));
           return yield* registry.publish({
             owner: identity.owner,
             app: app.id,
@@ -490,6 +504,7 @@ export const appManagementHandlers = <I extends HttpApiMiddleware.AnyId, S, Id e
                 .pipe(Effect.mapError(() => new BundleError({ reason: "invalid-format" }))),
             ),
             ...(icon === undefined ? {} : { icon }),
+            ...(preview === undefined ? {} : { preview }),
             commit: payload.commit,
             visibility: payload.visibility ?? "public",
           });

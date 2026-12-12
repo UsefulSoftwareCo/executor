@@ -7,8 +7,8 @@ import {
   Layer,
   Match,
   Option,
-  Predicate,
   Schema,
+  Semaphore,
   Stream,
   Tracer,
   type Scope,
@@ -39,22 +39,16 @@ import { eventsHandler } from "./events.ts";
 import { withOperationSpan } from "./telemetry.ts";
 import { makeNativeApps } from "./native-apps.ts";
 import { type CatalogListing, CurrentCatalogListing, makeNativeCatalog } from "./native-catalog.ts";
-import { rewriteResponse, type JsonRpcId, type ResultRewriter } from "./surface-response.ts";
 import {
   CurrentSurfaceRequest,
-  internalSurfaceTool,
-  resolveSurfaceCall,
+  describeIndexed,
   surfaceInstructions,
-  surfaceLayer,
-  surfaceListing,
-  surfaceProbe,
+  surfaceSource,
   type SurfaceDispatch,
-  type SurfaceRequest,
 } from "./surface-tools.ts";
-import { decodeDirectCursor, operationPath, type DirectCursor } from "./tool-surface.ts";
+import { operationPath, surfaceApps, surfaceLimits } from "./tool-surface.ts";
 
 interface RequestEntry {
-  readonly id?: JsonRpcId | undefined;
   readonly method: string;
   readonly params?: Readonly<Record<string, unknown>> | undefined;
 }
@@ -80,7 +74,6 @@ const registersNative = (
 };
 
 const JsonRpcEntry = Schema.Struct({
-  id: Schema.optional(Schema.Union([Schema.String, Schema.Number])),
   method: Schema.String,
   params: Schema.optional(Schema.Record(Schema.String, Schema.Unknown)),
 });
@@ -96,47 +89,10 @@ const parseRequestBody = (body: string) => {
       const parsed = decodeEntry(item);
       return Option.isSome(parsed) ? [parsed.value] : [];
     });
-    return { raw, batch: true as const, entries };
+    return { batch: true as const, entries };
   }
   const parsed = decodeEntry(raw);
-  return Option.isNone(parsed)
-    ? undefined
-    : { raw, batch: false as const, entries: [parsed.value] };
-};
-
-const ClientNamed = Schema.Struct({
-  clientInfo: Schema.optional(Schema.Struct({ name: Schema.String })),
-  _meta: Schema.optional(
-    Schema.Struct({
-      "io.modelcontextprotocol/clientInfo": Schema.optional(Schema.Struct({ name: Schema.String })),
-    }),
-  ),
-});
-const decodeClientNamed = Schema.decodeUnknownOption(ClientNamed);
-const clientNameOf = (params: unknown) => {
-  const named = decodeClientNamed(params);
-  return Option.isNone(named)
-    ? undefined
-    : (named.value._meta?.["io.modelcontextprotocol/clientInfo"]?.name ??
-        named.value.clientInfo?.name);
-};
-
-const withJsonBody = (request: HttpServerRequest.HttpServerRequest, body: string) => {
-  const headers = new Headers();
-  for (const [key, value] of Object.entries(request.headers)) {
-    if (key.toLowerCase() !== "content-length" && value !== undefined) headers.set(key, value);
-  }
-  const url = request.originalUrl.startsWith("http")
-    ? request.originalUrl
-    : new URL(request.url, "http://mcp.internal").toString();
-  return HttpServerRequest.fromWeb(
-    new Request(url, { method: request.method, headers, body }),
-  ).modify({
-    url: request.url,
-    remoteAddress: request.remoteAddress,
-    peerAddress: request.peerAddress,
-    ...(request.protocol === undefined ? {} : { protocol: request.protocol }),
-  });
+  return Option.isNone(parsed) ? undefined : { batch: false as const, entries: [parsed.value] };
 };
 
 const observeExecution =
@@ -406,9 +362,10 @@ export const makeMcp = (options: McpOptions) =>
                   catalogPreparation.current = catalog.prepare;
                 }),
               );
+        const indexed = { search: describeIndexed, call: describeIndexed };
         const toolkit =
           mode === "native"
-            ? McpServer.toolkit(NativeMcpToolkit).pipe(
+            ? McpServer.toolkit(NativeMcpToolkit, { describe: indexed }).pipe(
                 Layer.provide(
                   NativeMcpToolkit.toLayer({
                     execute: ({ code }) =>
@@ -426,7 +383,7 @@ export const makeMcp = (options: McpOptions) =>
                 ),
               )
             : mode === "browser" && delivery !== undefined
-              ? McpServer.toolkit(BrowserMcpToolkit).pipe(
+              ? McpServer.toolkit(BrowserMcpToolkit, { describe: indexed }).pipe(
                   Layer.provide(
                     BrowserMcpToolkit.toLayer({
                       execute: ({ code }) =>
@@ -478,7 +435,7 @@ export const makeMcp = (options: McpOptions) =>
                     }),
                   ),
                 )
-              : McpServer.toolkit(McpToolkit).pipe(
+              : McpServer.toolkit(McpToolkit, { describe: indexed }).pipe(
                   Layer.provide(
                     McpToolkit.toLayer({
                       execute: ({ code }) =>
@@ -507,8 +464,8 @@ export const makeMcp = (options: McpOptions) =>
                   ),
                 );
         const answer = yield* Layer.mergeAll(
-          toolkit.pipe(Layer.provide(surfaceProbe.layer)),
-          surfaceLayer(dispatch),
+          toolkit,
+          surfaceSource(options.backend, dispatch),
           McpServer.events(eventsHandler(options.backend)),
           McpServer.skillCatalog(skillCatalog(options.backend)),
           nativeLayer,
@@ -518,10 +475,13 @@ export const makeMcp = (options: McpOptions) =>
               name: "Executor",
               version: "0.1.0",
               instructions: options.instructions,
+              requestInstructions: surfaceInstructions(options.backend),
               path: "/mcp",
               protocols: served,
               sessions: options.sessions?.(mode),
-              maxSessions: options.maxSessions,
+              ...(options.maxSessions === undefined
+                ? { maxSessions: "unbounded" as const }
+                : { maxSessions: options.maxSessions, sessionOverflow: "refuse" as const }),
               ...(mode === "browser" && options.maxSessions !== undefined
                 ? {
                     heldSession: (session: string) => {
@@ -538,7 +498,14 @@ export const makeMcp = (options: McpOptions) =>
         );
         return Effect.flatMap(HttpServerRequest.HttpServerRequest, (request) =>
           Effect.gen(function* () {
-            if (request.method !== "POST") return yield* answer;
+            const reads = yield* Semaphore.make(surfaceLimits.detailConcurrency);
+            const read = reads.withPermits(1);
+            const surfaced = Effect.provideService(answer, CurrentSurfaceRequest, {
+              toolMode: yield* toolModeOf,
+              apps: yield* Effect.cached(read(surfaceApps(options.backend))),
+              read,
+            });
+            if (request.method !== "POST") return yield* surfaced;
             const body = yield* Effect.orElseSucceed(request.text, () => "");
             const parsed = parseRequestBody(body);
             if (
@@ -546,129 +513,14 @@ export const makeMcp = (options: McpOptions) =>
               registersNative(body, parsed?.entries, nativeRegistration.known)
             )
               yield* nativeRegistration.current;
-            const state: SurfaceRequest = {
-              toolMode: yield* toolModeOf,
-              clientName: parsed?.entries
-                .map((entry) => clientNameOf(entry.params))
-                .find((name) => name !== undefined),
-              calls: new Map(),
-              hiddenNames: new Map(),
-            };
-            const surfaced = Effect.provideService(answer, CurrentSurfaceRequest, state);
-            if (parsed === undefined) return yield* surfaced;
-            const single = !parsed.batch ? parsed.entries[0] : undefined;
+            const single = parsed?.batch === false ? parsed.entries[0] : undefined;
             const listing =
               single === undefined
                 ? undefined
                 : yield* catalogPreparation.current(single.method, single.params ?? {});
-            const respondWith = (nextRequest: HttpServerRequest.HttpServerRequest | undefined) => {
-              const base =
-                listing === undefined
-                  ? surfaced
-                  : Effect.provideService(surfaced, CurrentCatalogListing, listing);
-              return nextRequest === undefined
-                ? base
-                : Effect.provideService(base, HttpServerRequest.HttpServerRequest, nextRequest);
-            };
-            let rewrittenBody: unknown = parsed.raw;
-            let bodyChanged = false;
-            const listCursors = new Map<JsonRpcId, DirectCursor>();
-            const rewriteListItem = (item: Readonly<Record<string, unknown>>) => {
-              const params = item["params"];
-              const id = item["id"];
-              if (
-                state.toolMode !== "all-tools" ||
-                !Predicate.isReadonlyObject(params) ||
-                (typeof id !== "string" && typeof id !== "number")
-              )
-                return item;
-              const cursor = decodeDirectCursor(params["cursor"]);
-              if (cursor === undefined) return item;
-              listCursors.set(id, cursor);
-              bodyChanged = true;
-              const { cursor: _, ...rest } = params;
-              return { ...item, params: rest };
-            };
-            const rewriteItem = (item: unknown) =>
-              Effect.gen(function* () {
-                if (!Predicate.isReadonlyObject(item)) return item;
-                if (item["method"] === "tools/list") return rewriteListItem(item);
-                if (item["method"] !== "tools/call") return item;
-                const params = item["params"];
-                if (!Predicate.isReadonlyObject(params)) return item;
-                const resolved = yield* resolveSurfaceCall(
-                  options.backend,
-                  params["name"],
-                  state.toolMode,
-                );
-                if (resolved === undefined) return item;
-                const key = String(state.calls.size);
-                state.calls.set(key, resolved);
-                const id = item["id"];
-                if (typeof id === "string" || typeof id === "number")
-                  state.hiddenNames.set(id, resolved.name);
-                bodyChanged = true;
-                return {
-                  ...item,
-                  params: {
-                    ...params,
-                    name: internalSurfaceTool,
-                    arguments: {
-                      call: key,
-                      input: Predicate.isReadonlyObject(params["arguments"])
-                        ? params["arguments"]
-                        : {},
-                    },
-                  },
-                };
-              });
-            if (state.toolMode !== "legacy") {
-              if (parsed.batch && Array.isArray(parsed.raw))
-                rewrittenBody = yield* Effect.forEach(parsed.raw, rewriteItem);
-              else rewrittenBody = yield* rewriteItem(parsed.raw);
-            }
-            const nextRequest = bodyChanged
-              ? withJsonBody(request, JSON.stringify(rewrittenBody))
-              : undefined;
-            const discoverIds =
-              state.toolMode === "legacy"
-                ? []
-                : parsed.entries.flatMap((entry) =>
-                    entry.id !== undefined &&
-                    (entry.method === "initialize" || entry.method === "server/discover")
-                      ? [entry.id]
-                      : [],
-                  );
-            const listIds =
-              state.toolMode === "legacy"
-                ? []
-                : parsed.entries.flatMap((entry) =>
-                    entry.id !== undefined && entry.method === "tools/list" ? [entry.id] : [],
-                  );
-            const instructions =
-              discoverIds.length === 0
-                ? undefined
-                : yield* surfaceInstructions(options.backend, state);
-            const response = yield* respondWith(nextRequest);
-            const legacy2025 = request.headers["mcp-protocol-version"] === "2025-03-26";
-            const rewriters = new Map<JsonRpcId, ResultRewriter>();
-            if (instructions !== undefined)
-              for (const id of discoverIds)
-                rewriters.set(id, (result) => ({ ...result, instructions }));
-            if (response.status < 400)
-              for (const id of listIds) {
-                const cursor = listCursors.get(id);
-                const relist = yield* surfaceListing(options.backend, state, legacy2025, cursor);
-                if (relist !== undefined) rewriters.set(id, relist);
-                else if (cursor !== undefined)
-                  rewriters.set(id, (result) => {
-                    const { nextCursor: _, ...rest } = result;
-                    return { ...rest, tools: [] };
-                  });
-              }
-            return yield* rewriteResponse(response, rewriters, state.hiddenNames).pipe(
-              Effect.orElseSucceed(() => response),
-            );
+            return yield* listing === undefined
+              ? surfaced
+              : Effect.provideService(surfaced, CurrentCatalogListing, listing);
           }),
         );
       }).pipe(

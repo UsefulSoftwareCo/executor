@@ -531,7 +531,7 @@ func serve(mode string) error {
 	if os.SameFile(productInfo, telemetryInfo) {
 		return errors.New("Telemetry and product data cannot share a datastore")
 	}
-	appsPlatform := values[appsPlatformSetting] == "true"
+	appsPlatform := values[appsPlatformSetting] != "false"
 	paths := map[string]string{"product-data": filepath.Join(directory, "product"), "app-data": filepath.Join(directory, "workerd"), "workflow-data": filepath.Join(directory, "workerd", "workflows"), "builds": filepath.Join(directory, "builds")}
 	if appsPlatform {
 		paths["apps-host-data"] = filepath.Join(directory, "apps-host", "data")
@@ -835,9 +835,10 @@ func serve(mode string) error {
 // four exports at once of at most 16 MiB each, a week of telemetry in at most 1 GiB.
 var collectorBounds = []string{"--max-pending=4", "--max-export-bytes=16777216", "--max-store-mb=1024", "--retention-hours=168"}
 
-// startupProgressInterval is how often the log says the product is still opening.
+// appsPlatformSetting switches new-format apps off when it is exactly "false"; they are on otherwise.
 const appsPlatformSetting = "EXECUTOR_APPS_PLATFORM"
 
+// startupProgressInterval is how often the log says the product is still opening.
 const startupProgressInterval = 15 * time.Second
 
 // announceReady opens the product as soon as workerd starts and reports when it can serve.

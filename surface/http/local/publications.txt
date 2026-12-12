@@ -24,6 +24,19 @@ GET /v1/publications/status  endpoint publications.status
 GET /v1/publications/status  error 400: RegistryError | RequestInvalid
 POST /v1/apps/:app/publication-preview  200 Success
 POST /v1/apps/:app/publication-preview  200 application/json: closed object | closed object
+POST /v1/apps/:app/publication-preview  200 application/json|1.listing?: closed object | null
+POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.format: "v1" | "v2"
+POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.icon?: closed object | null
+POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.icon?|1.src: schema (pattern "^data:image\\/") (pattern "^(?:data:image\\/(?:svg\\+xml|png|webp|jpeg);base64,[A-Za-z0-9+/]*={0,2}|https:\\/\\/\\S+)$", maxLength 32768)
+POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.icon?|1: closed object
+POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.page: boolean
+POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.preview: boolean
+POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.readme: boolean
+POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.screenshots: Array<string>
+POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.skills?: Array<string> | null
+POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.title?: string (minLength 1, maxLength 120) | null
+POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1.version?: string | null
+POST /v1/apps/:app/publication-preview  200 application/json|1.listing?|1: closed object
 POST /v1/apps/:app/publication-preview  200 application/json|1.manifest.description?: string (maxLength 2000) | null
 POST /v1/apps/:app/publication-preview  200 application/json|1.manifest.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
 POST /v1/apps/:app/publication-preview  200 application/json|1.manifest: closed object
@@ -34,6 +47,7 @@ POST /v1/apps/:app/publication-preview  200 application/json|2.status: "blocked"
 POST /v1/apps/:app/publication-preview  200 application/json|2.suggestedName: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$") | null
 POST /v1/apps/:app/publication-preview  200 application/json|2: closed object
 POST /v1/apps/:app/publication-preview  api middleware executor/RequestRejection
+POST /v1/apps/:app/publication-preview  body application/json.commit?: string (pattern "^[a-f0-9]{40}$") | null
 POST /v1/apps/:app/publication-preview  body application/json.files?: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1) | null
 POST /v1/apps/:app/publication-preview  body application/json.files?|1: [closed object | closed object | closed object, ...closed object | closed object | closed object] (minItems 1)
 POST /v1/apps/:app/publication-preview  body application/json.files?|1[0]: closed object | closed object | closed object

@@ -2,7 +2,7 @@
   authorization: Bearer <this organization's token>
 ← 200
   {
-    "version": "0.0.1-beta.151"
+    "version": "0.0.1-beta.152"
   }
 
 → POST /api/organizations/<organization>/apps
@@ -20,7 +20,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"notebook\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.151\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"notebook\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.152\"\n  }\n}\n"
       }
     ]
   }
@@ -74,7 +74,7 @@
       },
       {
         "path": "package.json",
-        "content": "{\n  \"name\": \"notebook\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.151\"\n  }\n}\n"
+        "content": "{\n  \"name\": \"notebook\",\n  \"private\": true,\n  \"type\": \"module\",\n  \"dependencies\": {\n    \"apps\": \"0.0.1-beta.152\"\n  }\n}\n"
       }
     ],
     "namespace": "<team-slug>.executor.community",

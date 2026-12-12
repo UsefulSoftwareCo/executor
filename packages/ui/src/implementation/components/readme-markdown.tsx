@@ -4,6 +4,7 @@ import remarkGfm from "remark-gfm";
 import type { Components } from "react-markdown";
 
 const maxReadmeChars = 32_768;
+const maxSkillChars = 65_536;
 const maxNestingDepth = 16;
 
 interface MdastNode {
@@ -33,6 +34,34 @@ const stripCodeAndBoundDepth = (nodes: Array<MdastNode>, depth: number): Array<M
     kept.push(node);
   }
   return kept;
+};
+
+const stripHtmlAndBoundDepth = (nodes: Array<MdastNode>, depth: number): Array<MdastNode> => {
+  const kept: Array<MdastNode> = [];
+  for (const node of nodes) {
+    if (node.type === "html") continue;
+    if (Array.isArray(node.children)) {
+      if (depth >= maxNestingDepth) {
+        if (node.type === "blockquote" || node.type === "list" || node.type === "listItem") {
+          continue;
+        }
+      }
+      node.children = stripHtmlAndBoundDepth(node.children, depth + 1);
+      if (
+        (node.type === "blockquote" || node.type === "list" || node.type === "listItem") &&
+        node.children.length === 0
+      ) {
+        continue;
+      }
+    }
+    kept.push(node);
+  }
+  return kept;
+};
+
+const stripHtmlOnly = () => (tree: MdastNode) => {
+  if (!Array.isArray(tree.children)) return;
+  tree.children = stripHtmlAndBoundDepth(tree.children, 0);
 };
 
 const stripCodeAndTopHeading = () => (tree: MdastNode) => {
@@ -99,11 +128,31 @@ class ReadmeErrorBoundary extends Component<
   }
 }
 
-export function boundReadmeMarkdown(raw: string): string {
-  if (raw.length <= maxReadmeChars) return raw;
-  const slice = raw.slice(0, maxReadmeChars);
+const boundMarkdown = (raw: string, maxChars: number): string => {
+  if (raw.length <= maxChars) return raw;
+  const slice = raw.slice(0, maxChars);
   const lastBreak = slice.lastIndexOf("\n");
   return lastBreak > 0 ? slice.slice(0, lastBreak) : slice;
+};
+
+export function boundReadmeMarkdown(raw: string): string {
+  return boundMarkdown(raw, maxReadmeChars);
+}
+
+const skillComponents: Components = {
+  ...components,
+  pre: ({ children }) => <pre>{children}</pre>,
+};
+
+export function SkillMarkdown({ children }: { readonly children: string }) {
+  const bounded = boundMarkdown(children, maxSkillChars);
+  return (
+    <ReadmeErrorBoundary key={bounded}>
+      <Markdown remarkPlugins={[remarkGfm, stripHtmlOnly]} skipHtml components={skillComponents}>
+        {bounded}
+      </Markdown>
+    </ReadmeErrorBoundary>
+  );
 }
 
 export function ReadmeMarkdown({ children }: { readonly children: string }) {

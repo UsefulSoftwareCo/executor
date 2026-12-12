@@ -1,5 +1,6 @@
 import { expect } from "@effect/vitest";
 import { localHost, tests } from "@executor-js/lab";
+import { defaultToolMode } from "@executor-js/mcp/tool-mode";
 import { Effect, Schema } from "effect";
 import { HttpClientRequest } from "effect/http";
 import declarations from "./mcp-tool-mode.verifies.ts";
@@ -39,7 +40,7 @@ tests(declarations, {
   "administrator-key-uses-url-tool-mode": () =>
     Effect.gen(function* () {
       const { send, toolModeOf } = yield* client;
-      expect(yield* toolModeOf(whoami(""))).toBe("optimized");
+      expect(yield* toolModeOf(whoami(""))).toBe(defaultToolMode);
       expect(yield* toolModeOf(whoami("?tool_mode=all-tools"))).toBe("all-tools");
       expect(yield* toolModeOf(whoami("?elicitation_mode=native&tool_mode=legacy"))).toBe("legacy");
       expect(yield* toolModeOf(whoami("?tool_mode=per-app&elicitation_mode=browser"))).toBe(
@@ -53,7 +54,7 @@ tests(declarations, {
       const { send, toolModeOf } = yield* client;
       expect(
         yield* toolModeOf(save("post", connections, { id: "plain", name: "Plain", apps: [] })),
-      ).toBe("optimized");
+      ).toBe(defaultToolMode);
       expect(
         yield* toolModeOf(
           save("post", connections, {

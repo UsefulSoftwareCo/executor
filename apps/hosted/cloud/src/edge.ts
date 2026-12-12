@@ -70,7 +70,7 @@ export default Edge.make(
         const web = yield* HttpServerRequest.toWeb(request).pipe(Effect.orDie);
         const response = yield* Effect.promise(() => binding.fetch(web));
         if (reportsBuild) return yield* extendBuildReport(response, { Edge: identity });
-        return HttpServerResponse.fromWeb(response);
+        return HttpServerResponse.fromWeb(response, { raw: true });
       }),
     };
   }),

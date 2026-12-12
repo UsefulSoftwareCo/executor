@@ -11,12 +11,18 @@ export const publish = {
   ...cloud,
   id: "hosted-publish.publish",
   title: "Publish an app on Cloud under the organisation's scope, and see it listed",
-  proves: ["publishing.publish/publish-commit"],
+  proves: ["publishing.publish/publish-commit", "publishing.publish/listing-preview"],
   checkpoints: [
     {
       id: "listing",
       behavior: "publishing.publish/publish-commit",
       caption: "Publish shows the app's listing under its package name",
+    },
+    {
+      id: "listing-preview",
+      behavior: "publishing.publish/listing-preview",
+      caption:
+        "Publish previews the Explore listing, lists what it lacks and offers a prompt for your agent",
     },
     {
       id: "published",

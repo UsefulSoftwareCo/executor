@@ -959,10 +959,22 @@ export const invariants = {
   },
   "cloud-background-jobs-run-once": {
     file: "apps/hosted/cloud/test/job-crons.test.ts",
-    rule: "Api's crons schedule every Cloud background job, each on exactly one cron. When the Apps V2 twin (ApiApps) is deployed beside Api against the same database, the twin's crons schedule only the jobs whose work is its own (waking its own schedule coordinator, repository recovery with its sweep of overdue account events, and data steps, since only the twin holds the apps host plane the apps host contract rebuild needs, while the shared data step journal leases each step to one worker at a time); every other job that works on the whole database (organization removal, provisioning, site assets, welcome emails, workflow reconciliation, app domain heartbeat, tool call log pruning, billing reconciliation, agent grant expiry) is scheduled by Api alone, so it runs once per tick.",
+    rule: "Api's crons schedule every Cloud background job, each on exactly one cron, with either API runtime. When the Apps V2 twin (ApiApps) is deployed beside Api against the same database, the twin's crons schedule only the jobs whose work is its own (waking its own schedule coordinator, repository recovery with its sweep of overdue account events, and data steps, since only the twin holds the apps host plane the apps host contract rebuild needs, while the shared data step journal leases each step to one worker at a time); every other job that works on the whole database (organization removal, provisioning, site assets, welcome emails, workflow reconciliation, app domain heartbeat, tool call log pruning, billing reconciliation, agent grant expiry) is scheduled by Api alone, so it runs once per tick.",
     whyNoSurface:
       "Crons fire only on a deployed Cloud with the twin, which lab never starts: lab runs one Api with no twin and triggers jobs by hand, so no journey can see a job run twice.",
     imports: ["../src/contracts/job-crons.ts"],
+  },
+  "cloud-crons-dispatch-by-worker": {
+    file: "apps/hosted/cloud/test/job-crons.test.ts",
+    rule: "When Api and ApiApps share the Apps v2 runtime, cron registration uses the hosting Worker's identity. A tick dispatches every job due on that Worker exactly once, including the front-only jobs on the shared minute trigger.",
+    whyNoSurface:
+      "Lab runs a single API and invokes jobs directly. It cannot observe which jobs the two Workers register for each Cloudflare trigger.",
+    imports: [
+      "../src/infrastructure/api-worker.ts",
+      "../src/infrastructure/background-jobs.ts",
+      "alchemy",
+      "alchemy/Cloudflare",
+    ],
   },
   "cloud-data-steps-apply-through-on-each-worker": {
     file: "apps/hosted/cloud/test/data-steps-through.test.ts",
@@ -1474,6 +1486,13 @@ export const invariants = {
       "Which edits keep a listing's icon is decided inside publishing, and a surface shows only the icon it settled on for one pair of commits; the comparison over arbitrary words can only be asserted directly.",
     imports: ["../src/contracts/source.ts", "../src/implementation/listing-icon.ts"],
   },
+  "cloud-mcp-session-store-restores-earlier-rows": {
+    file: "apps/hosted/cloud/test/mcp-session-store.test.ts",
+    rule: "A session row Cloud's MCP session store wrote on Effect 4.1.4, the negotiated initialize payload as Effect 4.1.4 encoded it and the level the client set, under the key for its elicitation mode, restores when a request names its session id: the request is answered as that session's, and the row is kept.",
+    whyNoSurface:
+      "A stored row restores only after a session object loses its memory, on eviction or deploy, and only rows written by the previous Effect release show whether the upgrade still reads them; a surface run writes its rows with the release under test.",
+    imports: ["../src/infrastructure/mcp-session-store.ts", "effect/ai", "effect/http"],
+  },
   "mcp-media-content-copy-on-write": {
     file: "packages/mcp/test/media-content.test.ts",
     rule: "executionResultContent returns the original object untouched without cloning when no media block is present, lifts and deduplicates valid media blocks without mutating the input, and preserves own `__proto__` properties safely.",
@@ -1504,35 +1523,63 @@ export const invariants = {
   },
   "mcp-tool-surface-legacy-unchanged": {
     file: "packages/mcp/test/tool-surface.test.ts",
-    rule: "Legacy mode, an executor-cli client under optimized, and a grant with no apps of its own receive exactly the generic tools, their original descriptions, and the host's own instructions unchanged.",
+    rule: "Legacy mode, an executor-cli client under optimized, a grant with no apps of its own, and a grant whose app list cannot be read receive exactly the generic tools, their original descriptions, and the host's own instructions unchanged, from initialize and from a sessionless 2026-07-28 server/discover, and cannot call a router by name.",
     whyNoSurface:
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
   "mcp-tool-surface-follows-mode-and-client": {
     file: "packages/mcp/test/tool-surface.test.ts",
-    rule: "Per-app and optimized modes list one router tool per authorized app (except executor-cli under optimized, which stays legacy); all-tools lists every <slug>_<tool> direct tool exactly once across tools/list cursor pages of at most 2,500 tools, with the generic tools only on the first page and an unknown cursor refused as invalid params, and every listed direct tool is callable. Tool names are unique, safe, and never collide with built-ins, and search/call descriptions name connected apps.",
+    rule: "Per-app and optimized modes list one router tool per authorized app (except executor-cli under optimized, which stays legacy); all-tools lists every <slug>_<tool> direct tool exactly once across tools/list cursor pages of at most 2,500 tools, with the generic tools only on the first page and an unknown cursor refused as invalid params, a valid cursor for a grant that no longer has apps answered with an empty last page, and every listed direct tool is callable. The first page lists the surfaced tools before the generic tools. Tool names are unique, safe, and never collide with built-ins, and search/call descriptions name connected apps. Each surfaced tool is described for the session's negotiated protocol, whether or not requests repeat the MCP-Protocol-Version header: 2025-03-26 sessions get its title as annotations.title and no title or _meta field, later revisions get title and the result-size _meta. A direct tool's input schema is listed as a valid object schema: entries of properties that are not schemas and a required that is not a list are dropped, and its other root keywords, such as additionalProperties and oneOf, are kept on every protocol revision, 2025-03-26 included.",
     whyNoSurface:
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
   "mcp-tool-surface-instructions-first-line": {
     file: "packages/mcp/test/tool-surface.test.ts",
-    rule: "Dynamic MCP instructions place connected app slugs on line 1 with no markdown heading, at most 245 characters including an accurate '+ N more' suffix when truncated, and keep total instruction text within 3,500 characters.",
+    rule: "Dynamic MCP instructions place connected app slugs on line 1 with no markdown heading, at most 245 characters including an accurate '+ N more' suffix when truncated, and keep total instruction text within 3,500 characters; a sessionless 2026-07-28 server/discover returns the same instructions as initialize for the same caller.",
     whyNoSurface:
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
   "mcp-tool-surface-calls-through-call": {
     file: "packages/mcp/test/tool-surface.test.ts",
-    rule: "Calling a per-app router tool without an operation searches its own app; explicit router operations (including a real list operation) and all-tools direct tools execute through the shared call pipeline with approval pause and resume; tools hidden from the active surface are refused as not found.",
+    rule: "Calling a per-app router tool without an operation searches its own app; explicit router operations (including a real list operation) and all-tools direct tools execute through the shared call pipeline with approval pause and resume, and return the same content blocks (with media lifted) and structured result as the generic call tool for the same path and input; a rejected operation is an error result carrying the rejection message; tools hidden from the active surface are refused as not found.",
     whyNoSurface:
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
   },
+  "mcp-tool-surface-calls-without-session": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "A sessionless MCP 2026-07-28 tools/call to an optimized or per-app router operation, or to an all-tools direct tool, runs the tool with the client's own Mcp-Name header, which names the tool it called; an Mcp-Name header that named a different tool than the request body is still rejected with HeaderMismatch (-32020).",
+    whyNoSurface:
+      "Only clients that speak the sessionless 2026-07-28 protocol send Mcp-Name, the journey MCP clients negotiate a session, and the shipped hosts have no apps to route a router call to.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-approvals-follow-mode": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "A per-app router operation or all-tools direct tool that needs approval follows the connection's approval mode exactly as the generic call tool does: automatic mode treats the client's call as the approval and completes it at once, browser mode returns approval-required with the approval link for that session and request and completes on resume once the link is answered, and native mode treats the client's call as the approval and asks the client for a tool's input through one elicitation request on the call's own stream, completing when it accepts.",
+    whyNoSurface:
+      "The shipped hosts have no apps whose tools need approval to route a router or direct tool call to, and journeys cannot answer a native elicitation mid-call.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-reads-bounded": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "For a fixed grant, in legacy, optimized, per-app and all-tools modes and for both an ordinary client and executor-cli, an initialize, a first tools/list page, a tools/call to a surfaced router or direct tool, a tools/call to search and a tools/call to an unknown name each call every backend method no more often than the request-rewriting surface did before the surface moved onto effect's request-scoped tool source.",
+    whyNoSurface:
+      "Backend read counts are not visible from any product surface, and the cost that saturated Cloud Postgres on December 10 came from reads per request that a response cannot show.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
+  "mcp-tool-surface-reads-in-flight-bounded": {
+    file: "packages/mcp/test/tool-surface.test.ts",
+    rule: "Every catalog read the tool surface makes for one HTTP request (listing apps, a per-app detail, a direct-tool page read or a direct-tool lookup) shares one limit of eight reads in flight, so a 2025-03-26 JSON-RPC batch of several tools/list requests in optimized, per-app or all-tools mode never has more than eight reads in flight, as when the surface handled its lists one after another.",
+    whyNoSurface:
+      "Reads in flight are not visible from any product surface, and the fan-out that saturated Cloud Postgres on December 10 came from concurrent reads a response cannot show.",
+    imports: ["../src/index.ts", "@executor-js/sdk/core"],
+  },
   "mcp-tool-surface-follows-grant": {
     file: "packages/mcp/test/tool-surface.test.ts",
-    rule: "Two grants sharing one MCP server each see only their own authorized apps in tools/list, InitializeResult.instructions, and tools/call.",
+    rule: "Two grants sharing one MCP server each see only their own authorized apps in tools/list, InitializeResult.instructions, and tools/call, and a surfaced tool listed earlier in a session is refused once the grant no longer includes its app.",
     whyNoSurface:
       "The full product of mode, client family, app count, and naming collisions cannot be sampled by a few journey requests, and the shipped hosts have no apps to show it with.",
     imports: ["../src/index.ts", "@executor-js/sdk/core"],
@@ -1550,6 +1597,13 @@ export const invariants = {
     whyNoSurface:
       "A different fetch reaches the call only in a runtime that already provides one for something else (Cloud's telemetry, billing and analytics); the hosted surface's server provides none, so its tool calls pass either way.",
     imports: ["../src/node/control-plane.ts", "../src/node/host-client.ts", "effect/ai"],
+  },
+  "apps-host-builds-deployed-app-pins": {
+    file: "packages/apps-host/test/released-app-pins.test.ts",
+    rule: "The apps release the host ships to its builder satisfies the apps pin every deployed new-format app carries (2.0.0-next.4, exact or as a caret or tilde range), and its Effect peer range admits the Effect those apps install (4.1.6), so an author who edits and redeploys such an app does not have to change its pins first.",
+    whyNoSurface:
+      "A surface run deploys apps written against the release under test; only an app written before a framework release shows whether the host still builds it, and the build installs from npm, which tests do not reach.",
+    imports: ["../src/worker/framework-pins.ts", "../../apps-next/package.json"],
   },
   "apps-host-app-code-no-subrequest-limit": {
     file: "packages/apps-host/test/app-code.test.ts",
@@ -1719,6 +1773,55 @@ export const invariants = {
       "A listing's icon shows only as the image /api/registry/icon serves and the preview card draws from it; a journey would need a Cloud app whose real build declares an inline icon, an undeployed package.json commit and a byte comparison of that image. The test runs the SDK's real icon resolution that ATProto publishing calls, over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names and counts its builds.",
     imports: ["../testing/listing-icon.ts"],
   },
+  "publishing-new-format-listing-icon-from-its-ui-icon": {
+    file: "packages/app-management/test/listing-icon.test.ts",
+    rule: "A new-format app's listing keeps the ui/icon.svg of the published commit as its icon, read as text and checked as a build checks an icon (one svg element, no script, foreignObject, event handler, outside link, DOCTYPE or processing instruction, at most 64 KiB); publishing builds nothing and runs no published source, and a missing or refused ui/icon.svg leaves the listing without an icon rather than another build's.",
+    whyNoSurface:
+      "Whether the icon is checked shows only in which bytes the registry serves for an icon that holds a script; hosted-package-registry proves the served blob for a valid one. The test runs the SDK's real icon resolution that ATProto publishing calls, over real app storage in a real database, with a stand-in build that counts its builds.",
+    imports: ["../testing/listing-icon.ts"],
+  },
+  "publishing-new-format-built-page-served-as-is": {
+    file: "packages/app-management/test/listing-icon.test.ts",
+    rule: "Publishing counts a new-format app's built page under ui/dist/ as files served as they are, like ui/public/, not as code against a listing's 512 code files and 4 MiB of code.",
+    whyNoSurface:
+      "Reaching the code limit through the API needs an app with hundreds of committed files; the test runs the SDK's real publication readiness over real app storage in a real database.",
+    imports: ["../testing/listing-icon.ts"],
+  },
+  "publication-readiness-reports-a-v1-listing": {
+    file: "packages/app-management/test/publication-listing.test.ts",
+    rule: "A ready Apps v1 app's publication readiness reports what its Explore listing will show from the files being published: its executor.title and version, the icon a build of the same code declared (none once the code changes and no build of it exists), whether it has a non-empty README.md, its screenshots, and no page or interactive preview.",
+    whyNoSurface:
+      "The listing shows only in the hosted Publish dialog, which a journey sees for one fixture app at a time; these rules need many source shapes and a deployed build. The test runs the SDK's real publication readiness over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names.",
+    imports: ["../testing/listing-icon.ts"],
+  },
+  "publication-readiness-reports-a-v2-listing": {
+    file: "packages/app-management/test/publication-listing.test.ts",
+    rule: "A ready Apps v2 app's publication readiness reports its checked ui/icon.svg as its listing's icon without building anything, whether it has a page (ui/index.html), and an interactive preview only when it has both a page and a root preview.ts.",
+    whyNoSurface:
+      "The listing shows only in the hosted Publish dialog, which a journey sees for one fixture app at a time; these rules need many source shapes and a deployed build. The test runs the SDK's real publication readiness over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names.",
+    imports: ["../testing/listing-icon.ts"],
+  },
+  "publication-readiness-reports-packed-screenshots": {
+    file: "packages/app-management/test/publication-listing.test.ts",
+    rule: "The screenshots publication readiness reports are the ones a registry packs: those package.json's executor.screenshots names, in its order, else the PNG, WebP and JPEG images under ui/public/screenshots/ in path order; only files that exist, at most five, each at most 2 MB.",
+    whyNoSurface:
+      "The listing shows only in the hosted Publish dialog, which a journey sees for one fixture app at a time; these rules need many source shapes and a deployed build. The test runs the SDK's real publication readiness over real app storage in a real database, with a stand-in build that declares the icon its app's icon.ts names.",
+    imports: ["../testing/listing-icon.ts"],
+  },
+  "publish-listing-prompt-names-missing-parts": {
+    file: "packages/ui/test/publish-listing.test.ts",
+    rule: "The Publish dialog's agent prompt names the app, its slug and package name and whether it is an Apps v1 or v2 app, points the agent at the Executor app's app-publishing skill, and names exactly the missing or short parts of the listing with the fix for that app's version: a defineApp icon for v1, ui/icon.svg for v2, and preview.ts only for a v2 app with a page.",
+    whyNoSurface:
+      "The prompt is text copied to the clipboard; a journey can press Copy prompt but reads no clipboard, and the dialog shows only the button. The test runs the dialog's own prompt builder over listings of both versions.",
+    imports: ["@executor-js/ui/contracts/publish-listing"],
+  },
+  "publish-listing-prompt-reviews-a-complete-listing": {
+    file: "packages/ui/test/publish-listing.test.ts",
+    rule: "When a listing has every part, the Publish dialog's agent prompt says what it already has and asks the agent to review it, naming no fixes.",
+    whyNoSurface:
+      "The prompt is text copied to the clipboard; a journey can press Copy prompt but reads no clipboard, and the dialog shows only the button. The test runs the dialog's own prompt builder over listings of both versions.",
+    imports: ["@executor-js/ui/contracts/publish-listing"],
+  },
   "apps-host-contract-rebuild-report-only": {
     file: "packages/app-management/test/apps-host-contract-rebuild.test.ts",
     rule: "Data step 16_rebuild_apps_host_on_contract_v2 reports each app whose active apps-host build speaks a contract before 2, or names none, as rebuild when Executor keeps that version's source and source-missing when it does not, and an app already on contract 2 as current; it deploys nothing.",
@@ -1856,6 +1959,24 @@ export const invariants = {
     rule: "One Executor registry resolves another Executor registry's hosted packages using only that registry's public HTTP routes: the host's /.well-known/atproto-did for the handle, /publishers/:id/did.json for the DID document, and com.atproto.repo.getRecord, listRecords and com.atproto.sync.getBlob for records and the bundle, with the same CID and integrity the publishing registry returned, and a bundle URL on the publishing registry that serves the bundle's bytes. Every version a registry publishes, up to the longest SemVer, resolves through /api/registry/resolve, also behind a >= range.",
     whyNoSurface:
       "Two separate Clouds are not started for one test; the rule is that the routes one registry serves are enough for another to verify its packages, shown by serving one registry's routes as the other's HTTP client.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/bundle.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/implementation/keys.ts",
+      "../src/implementation/records.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
+  "package-previews-served-while-published": {
+    file: "packages/app-atproto/test/package-registry.test.ts",
+    rule: "A version published with a preview records it as a content-addressed blob, resolves and lists it with a preview address on its publishing registry (also through another registry over XRPC), and that address serves the preview's page under the sandboxing preview policy (connect-src 'none', an opaque origin) and its other files with nosniff, revalidated on every request: once the version is yanked, or for a private package, the preview is not found.",
+    whyNoSurface:
+      "The preview route is served by the registry's own routes; proving it answers only while a version shows it needs the publish, label and federated resolve of two registries in one store.",
     imports: [
       "../src/contracts/lexicons.ts",
       "../src/contracts/registry.ts",
@@ -2023,6 +2144,22 @@ export const invariants = {
       "effect/http",
     ],
   },
+  "explore-handle-lists-publisher": {
+    file: "packages/app-atproto/test/explore-catalog.test.ts",
+    rule: "The registry's explore answer for a handle, given as a full handle, a bare executor.community slug or an @-prefixed mixed-case spelling, lists exactly the merged Explore listings named under that handle as a 60-second public cacheable answer: catalog templates once each under the catalog's handle, a template replaced by a published app of its name or dropped when its declared package is published elsewhere, and nothing for an unknown or malformed handle.",
+    whyNoSurface:
+      "Cloud reads the catalog feed only from its deployed catalog origin, so no hosted surface under test lists templates beside published apps; serving the registry's routes over a stand-in feed proves the filter, the normalization and the deduplication directly.",
+    imports: [
+      "../src/contracts/lexicons.ts",
+      "../src/contracts/registry.ts",
+      "../src/implementation/explore-catalog.ts",
+      "../src/implementation/memory-repository.ts",
+      "../src/implementation/registry.ts",
+      "../src/http.ts",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
+  },
   "explore-ranking-flagship-community-then-templates": {
     file: "apps/marketing/test/explore-listing.test.ts",
     rule: "Without a search, Explore orders listings by tier whatever order they arrive in: Executor's own apps with screenshots, then its other apps (each newest first), then featured community apps, then popular catalog templates in their curated order, then unfeatured community apps, then the remaining catalog templates by title; the first four tiers are the featured part.",
@@ -2050,6 +2187,32 @@ export const invariants = {
     whyNoSurface:
       "The Marketing and AppCards Workers plan listing pages and cards at Cloudflare's edge outside the hosted server, and the journeys' Cloud lists no catalog templates; planning pages and cards over a stand-in registry reader proves templates render like published apps.",
     imports: ["../src/implementation/public-listing.ts", "@executor-js/sdk/core", "effect/http"],
+  },
+  "explore-publisher-routes-parse": {
+    file: "apps/marketing/test/explore-listing.test.ts",
+    rule: "A single-segment /explore or legacy /apps path, with or without a trailing slash, names a publisher: a dotted segment names that handle or custom domain and a bare slug names its executor.community handle, each in any letter case and with a single literal or percent-encoded @; the directory paths stay the directory, two-segment paths stay listings, and the reserved detail, profile and index.html segments and double-@, embedded-slash, malformed-encoding or malformed-domain segments name no publisher.",
+    whyNoSurface:
+      "Explore resolves its location in the visitor's browser from the address alone, and the journeys' Cloud publishes under one handle, so no surface reaches every spelling and reserved segment.",
+    imports: ["../src/contracts/explore-listing.ts"],
+  },
+  "explore-publisher-listings-ranked": {
+    file: "apps/marketing/test/explore-listing.test.ts",
+    rule: "A publisher's profile lists exactly the listings named under its handle in Explore's tier order and search order whatever order they arrive in, lists a published app under the catalog's handle beside its catalog templates, lists nothing for a handle with no listings or for a parent domain, names Executor's handles official and catalog and others community or domain publishers, and counts published apps or, for the catalog, catalog templates in grouped English numerals.",
+    whyNoSurface:
+      "The profile's order is computed in the visitor's browser from the registry's list; the journeys' Cloud lists no catalog templates and only a few published apps, so no surface shows a publisher's order across tiers.",
+    imports: ["../src/contracts/explore-listing.ts"],
+  },
+  "cloud-public-listing-publisher-profiles-render": {
+    file: "apps/hosted/cloud/test/public-listing.test.ts",
+    rule: "Publisher profile pages and og.png cards under /explore or legacy /apps resolve from a full handle, custom domain, or short, @-prefixed, percent-encoded or mixed-case slug, while /explore itself, the reserved detail, profile and index.html segments and listing paths are never profiles; every non-canonical page path 308-redirects on GET and HEAD to /explore/<handle> with its query and without reading the registry; the canonical page reads only that handle's listings, ignoring any other listing the registry answers, and carries @<handle> — Executor Explore, a description naming its count and top apps, its canonical URL, an og.png card versioned by its listings' names and CIDs, and a bootstrap of its count and first page of ranked listings; a handle with no listings answers 404 with an empty bootstrap and no card; an unavailable registry serves the page without its head; and cards are forwarded to the AppCards Worker.",
+    whyNoSurface:
+      "The Marketing and AppCards Workers plan profile pages and cards at Cloudflare's edge outside the hosted server; planning and dispatching every URL shape over a stand-in registry reader proves routing, canonicalization, metadata and the 404 without standing up Cloudflare's Workers runtime.",
+    imports: [
+      "../src/implementation/public-listing.ts",
+      "@executor-js/marketing/explore-listing",
+      "@executor-js/sdk/core",
+      "effect/http",
+    ],
   },
 } as const satisfies Readonly<Record<string, Invariant>>;
 

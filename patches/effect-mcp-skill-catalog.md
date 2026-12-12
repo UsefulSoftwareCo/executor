@@ -1,12 +1,12 @@
 # Skills a server reads per request
 
-Effect 4.1.4's `McpServer` serves the Agent Skills registered with
+Effect 4.2.1's `McpServer` serves the Agent Skills registered with
 `McpServer.skill` (the MCP Skills extension, SEP-2640) when the server is built,
 the same for every caller. Executor's MCP server is shared by every caller of a
 host, and each caller sees different apps, so its skills can only be read on a
 request, as that caller.
 
-`effect@4.1.4.patch` adds `McpServer.skillCatalog({ list, get, read })` and its
+`effect@4.2.1.patch` adds `McpServer.skillCatalog({ list, get, read })` and its
 `SkillCatalog` type, in source, distributed JavaScript and declarations. It
 changes `ai/internal/mcpCore`, `ai/internal/mcpSkills` and `ai/McpServer` only:
 
@@ -39,4 +39,6 @@ The same lines serve every protocol revision: the earlier revisions' skill
 handlers already call the core's `skills.list`, `skills.get` and
 `skills.readDirectory`, which now include the catalog.
 
-Remove this part when an Effect release serves skills per request.
+Effect 4.2's standalone `Skill` API and `McpServer.toolSource` (tools read per
+request) do not read skills per request. Remove this part when an Effect release
+serves skills per request.

@@ -240,6 +240,76 @@ tests(declarations, {
       );
       expect(service.body.id).toBe(published.attestation?.issuer);
     }),
+  "new-format-icon-over-atproto": () =>
+    Effect.gen(function* () {
+      if (hostedProduct() !== "cloud") return;
+      const host = yield* hostedTestHost;
+      const api = yield* host.api(HostedApi);
+      const organization = host.organization.id;
+      const name = `@${host.organization.slug}.executor.community/drawn`;
+      const icon =
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 16 16"><circle cx="8" cy="8" r="6" fill="#0a7"/></svg>\n';
+      const app = yield* api.appManagement.create({
+        params: { organization },
+        payload: {
+          name: "drawn",
+          files: [
+            {
+              path: "index.ts",
+              content: 'import { McpServer } from "apps";\n\nexport default McpServer.make({});\n',
+            },
+            {
+              path: "package.json",
+              content: JSON.stringify({
+                name,
+                version: "2.0.0",
+                description: "A new-format app with an icon",
+                type: "module",
+                dependencies: { apps: "2.0.0-next.4" },
+              }),
+            },
+            { path: "ui/icon.svg", content: icon },
+          ],
+        },
+      });
+      const params = { organization, app: app.id };
+      const workspace = yield* api.appManagement.source({ params });
+      const published = yield* api.appManagement.publishVersion({
+        params,
+        payload: { commit: workspace.revision.commit },
+      });
+      expect(published.version).toBe("2.0.0");
+      const explored = yield* getJson(
+        host,
+        Schema.Array(
+          Schema.Struct({
+            name: Schema.String,
+            did: Schema.String,
+            icon: Schema.optional(
+              Schema.Struct({ cid: Schema.String, mimeType: Schema.String, size: Schema.Number }),
+            ),
+          }),
+        ),
+        "/api/registry/explore",
+        { name },
+      );
+      expect(explored.status).toBe(200);
+      const listed = explored.body.find((entry) => entry.name === name);
+      const svg = new TextEncoder().encode(icon);
+      expect(listed?.icon).toEqual({
+        cid: expect.any(String),
+        mimeType: "image/svg+xml",
+        size: svg.length,
+      });
+      const page = yield* host.http({ credential: "none" });
+      const blob = yield* page.execute(
+        HttpClientRequest.get("/xrpc/com.atproto.sync.getBlob").pipe(
+          HttpClientRequest.setUrlParams({ did: published.did, cid: listed?.icon?.cid ?? "" }),
+        ),
+      );
+      expect(blob.status).toBe(200);
+      expect(new Uint8Array(yield* blob.arrayBuffer)).toEqual(svg);
+    }),
   "immutable-and-yanked": () =>
     Effect.gen(function* () {
       if (hostedProduct() !== "cloud") return;

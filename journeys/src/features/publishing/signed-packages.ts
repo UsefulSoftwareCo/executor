@@ -199,6 +199,15 @@ export const feature: Feature = {
       surfaces: ["cloud-api"],
     },
     {
+      id: "new-format-icon",
+      outcome: "works",
+      observed:
+        "Publishing a version of a new-format app (apps 2 or later) packs its ui/icon.svg as the package's icon, without deploying it first, and Explore lists the package with that icon.",
+      proof:
+        "/api/registry/explore names an image/svg+xml icon blob for the package, and an ATProto client reads exactly the committed ui/icon.svg's bytes from it.",
+      surfaces: ["cloud-api"],
+    },
+    {
       id: "no-package-registry",
       outcome: "refuses",
       observed:

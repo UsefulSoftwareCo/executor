@@ -86,12 +86,14 @@ executor apps install \
 - **Size and file filters:** a publication can contain up to 512 files and 4 MiB of source outside `ui/public/` (public assets have separate source limits), and an optional description up to 2,000 characters. Paths containing `.env`, `.env.*`, `.npmrc`, `node_modules`, `.git`, or `.executor` are blocked.
 - **Pinned to the current listing commit:** `executor apps install` requires the listing's currently published 40-character `--commit` and creates an independent copy in your workspace. If the listing changes before you install, review the new commit before using it. Unpublishing removes the public listing. Existing installed copies keep their source.
 - **Public source vs private state:** anyone can read the selected commit's files, package name, `package.json` description, commit ID, and publication date. Publishing leaves connected account records, live app data, and private Git history behind, but credentials or private data written into included files become public. Review the selected files and description for secrets and private data before publishing.
+- **Signed and kept:** each publish is a signed version record on ATProto. Unpublishing marks versions as yanked rather than deleting them. See [Why Explore is built on ATProto](/concepts/publishing-on-atproto).
 
 ## Related
 
 - [Add an app](/docs/apps/add)
 - [App source and Git](/docs/apps/source-and-git)
 - [Apps and versions](/docs/concepts/apps-and-versions)
+- [Why Explore is built on ATProto](/concepts/publishing-on-atproto)
 - [Command line](/docs/run/cli)
 
 Using Executor CLI 2.0.0-beta.79? For app management and Git, run `executor apps login`. For tool commands and MCP, run `executor login`. For Self-host, add `--host <your origin>` to the sign-in command.

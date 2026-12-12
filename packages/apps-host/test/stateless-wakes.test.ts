@@ -12,14 +12,18 @@ tests(declarations, {
     () =>
       Effect.gen(function* () {
         const host = yield* statelessHost;
+        yield* promise(() => host.json("POST", "/hold?ms=750"));
+        const before = host.observed().wakes.length;
         const from = host.now();
         const { at } = yield* promise(() =>
           host.json<{ readonly at: number }>("POST", "/schedule?in=2000"),
         );
-        const done = yield* promise(() =>
-          host.dueUntil((due) => (due[0]?.doneAt == null ? undefined : due), 10_000),
+        const endedAt = yield* promise(() =>
+          host.observedUntil((seen) => seen.wakes[before]?.endedAt ?? undefined, 10_000),
         );
-        expect(done?.[0]?.doneAt, host.output()).toBeGreaterThanOrEqual(at);
+        expect(endedAt, host.output()).toBeDefined();
+        const done = yield* promise(() => host.json<ReadonlyArray<Due>>("GET", "/due"));
+        expect(done[0]?.doneAt, host.output()).toBeGreaterThanOrEqual(at);
         yield* promise(() => host.pause(4_000));
         const wakes = named(yield* promise(() => host.records()), "wake").filter(
           (row) => row.startedAt >= from,

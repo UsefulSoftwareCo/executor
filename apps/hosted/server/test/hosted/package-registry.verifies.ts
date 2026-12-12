@@ -23,6 +23,15 @@ export default {
         "http cloud GET /.well-known/did.json",
       ],
     },
+    "new-format-icon-over-atproto": {
+      title:
+        "a new-format app's published version carries its ui/icon.svg as the package icon, listed by Explore and read back byte for byte over ATProto",
+      verifies: [
+        "publishing.signed-packages/new-format-icon",
+        "http cloud GET /api/registry/explore",
+        "http cloud GET /xrpc/com.atproto.sync.getBlob",
+      ],
+    },
     "immutable-and-yanked": {
       title:
         "a version cannot change its bytes, and a yanked version is skipped unless pinned by DID and integrity",

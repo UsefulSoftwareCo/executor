@@ -167,3 +167,74 @@ export const decodeCbor = (bytes: Uint8Array): Ipld => {
   if (!equalBytes(encodeCbor(value), bytes)) throw new CborError("Encoding is not canonical");
   return value;
 };
+
+const readCborString = (reader: Reader): string => {
+  const initial = reader.byte();
+  if (initial >> 5 !== 3) throw new CborError("Expected text string");
+  const text = fromUtf8(reader.take(reader.argument(initial & 31)));
+  if (text === undefined) throw new CborError("Invalid UTF-8");
+  return text;
+};
+
+const readCborBytesSlice = (reader: Reader): Uint8Array => {
+  const initial = reader.byte();
+  if (initial >> 5 !== 2) throw new CborError("Expected byte string");
+  return reader.take(reader.argument(initial & 31));
+};
+
+export const extractBundleFileFromCbor = (
+  bytes: Uint8Array,
+  expectedFormat: string,
+  targetPath: string,
+): Uint8Array | undefined => {
+  const reader = new Reader(bytes);
+  const initial = reader.byte();
+  if (initial >> 5 !== 5) throw new CborError("Expected bundle map");
+  const topEntries = reader.argument(initial & 31);
+  let format: string | undefined;
+  let found: Uint8Array | undefined;
+  let sawFiles = false;
+  for (let index = 0; index < topEntries; index++) {
+    const key = readCborString(reader);
+    if (key === "format") {
+      if (format !== undefined) throw new CborError("Duplicate format key");
+      format = readCborString(reader);
+      if (format !== expectedFormat) throw new CborError("Unexpected bundle format");
+    } else if (key === "files") {
+      if (sawFiles) throw new CborError("Duplicate files key");
+      sawFiles = true;
+      const listInitial = reader.byte();
+      if (listInitial >> 5 !== 4) throw new CborError("Expected files array");
+      const count = reader.argument(listInitial & 31);
+      for (let item = 0; item < count; item++) {
+        const entryInitial = reader.byte();
+        if (entryInitial >> 5 !== 5) throw new CborError("Expected file entry map");
+        const fields = reader.argument(entryInitial & 31);
+        let entryPath: string | undefined;
+        let entrySlice: Uint8Array | undefined;
+        for (let field = 0; field < fields; field++) {
+          const fieldKey = readCborString(reader);
+          if (fieldKey === "path") {
+            if (entryPath !== undefined) throw new CborError("Duplicate path key");
+            entryPath = readCborString(reader);
+          } else if (fieldKey === "bytes") {
+            if (entrySlice !== undefined) throw new CborError("Duplicate bytes key");
+            entrySlice = readCborBytesSlice(reader);
+          } else {
+            reader.value(2);
+          }
+        }
+        if (entryPath === undefined || entrySlice === undefined)
+          throw new CborError("Invalid bundle entry");
+        if (entryPath === targetPath && found === undefined) {
+          found = Uint8Array.from(entrySlice);
+        }
+      }
+    } else {
+      reader.value(1);
+    }
+  }
+  if (reader.offset !== bytes.length) throw new CborError("Trailing bytes");
+  if (format !== expectedFormat || !sawFiles) throw new CborError("Invalid bundle structure");
+  return found;
+};

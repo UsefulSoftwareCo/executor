@@ -304,10 +304,6 @@ export interface StatelessHost {
     found: (observed: Observed) => A | undefined,
     withinMs: number,
   ) => Promise<A | undefined>;
-  readonly dueUntil: <A>(
-    found: (due: ReadonlyArray<Due>) => A | undefined,
-    withinMs: number,
-  ) => Promise<A | undefined>;
   readonly redeploy: () => Promise<{ readonly ok: boolean; readonly at: number }>;
   readonly now: () => number;
   readonly pause: (ms: number) => Promise<void>;
@@ -444,12 +440,6 @@ const served = Effect.gen(function* () {
     observed,
     observedUntil: <A>(found: (observed: Observed) => A | undefined, withinMs: number) =>
       waitFor(() => found(observed()), withinMs),
-    dueUntil: <A>(found: (due: ReadonlyArray<Due>) => A | undefined, withinMs: number) =>
-      waitFor(async () => {
-        const answer = await call("GET", "/due");
-        if (answer.status !== 200) throw new Error(`GET /due answered ${answer.status}`);
-        return found(JSON.parse(answer.text) as ReadonlyArray<Due>);
-      }, withinMs),
     now: () => Date.now(),
     redeploy: async () => {
       const deployed = await Effect.runPromise(deploy);

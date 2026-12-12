@@ -1,7 +1,11 @@
 import {
   PackageName,
+  PublisherHandle,
   packageLabel,
+  packageScope,
   parseRegistryListingSegments,
+  parseRegistryPublisherSegment,
+  publishingDomain,
   registryPublicationPath,
 } from "@executor-js/sdk/core";
 import { Option, Schema } from "effect";
@@ -36,6 +40,14 @@ export const ExploreCatalogTemplate = Schema.Struct({
 });
 export type ExploreCatalogTemplate = typeof ExploreCatalogTemplate.Type;
 
+export const ExploreSkill = Schema.Struct({
+  name: Schema.String,
+  description: Schema.String,
+  files: Schema.Array(Schema.String),
+  url: Schema.String,
+});
+export type ExploreSkill = typeof ExploreSkill.Type;
+
 export const ExploreListing = Schema.Struct({
   name: PackageName,
   handle: Schema.String,
@@ -50,24 +62,59 @@ export const ExploreListing = Schema.Struct({
   icon: Schema.optional(ExploreAsset),
   readme: Schema.optional(ExploreAsset),
   screenshots: Schema.optional(Schema.Array(ExploreScreenshot)),
+  skills: Schema.optional(Schema.Array(ExploreSkill)),
   catalog: Schema.optional(ExploreCatalogTemplate),
   previewUrl: Schema.optional(Schema.NullOr(Schema.String)),
 });
 export type ExploreListing = typeof ExploreListing.Type;
+
+const isAllowedAssetUrl = (raw: string, allowedOrigin?: string): URL | undefined => {
+  if (!URL.canParse(raw)) return undefined;
+  const url = new URL(raw);
+  if (allowedOrigin !== undefined && URL.canParse(allowedOrigin)) {
+    const allowed = new URL(allowedOrigin);
+    if (url.origin !== allowed.origin) return undefined;
+    return url.protocol === "https:" || url.protocol === "http:" ? url : undefined;
+  }
+  return url.protocol === "https:" ? url : undefined;
+};
 
 export function explorePreviewUrl(
   listing: ExploreListing,
   allowedOrigin?: string,
 ): string | undefined {
   const raw = listing.previewUrl;
-  if (raw === undefined || raw === null || !URL.canParse(raw)) return undefined;
-  const url = new URL(raw);
-  if (allowedOrigin !== undefined && URL.canParse(allowedOrigin)) {
-    const allowed = new URL(allowedOrigin);
-    if (url.origin !== allowed.origin) return undefined;
-    return url.protocol === "https:" || url.protocol === "http:" ? url.href : undefined;
-  }
-  return url.protocol === "https:" ? url.href : undefined;
+  if (raw === undefined || raw === null) return undefined;
+  return isAllowedAssetUrl(raw, allowedOrigin)?.href;
+}
+
+const isSafeRelativeSkillPath = (file: string): boolean => {
+  if (file === "" || file.startsWith("/") || file.includes("\\") || file.includes("\0"))
+    return false;
+  return file.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..");
+};
+
+export function exploreSkillFileUrl(
+  skill: ExploreSkill,
+  file: string,
+  allowedOrigin?: string,
+): string | undefined {
+  if (!skill.files.includes(file) || !isSafeRelativeSkillPath(file)) return undefined;
+  const base = isAllowedAssetUrl(skill.url, allowedOrigin);
+  if (base === undefined || !base.pathname.startsWith("/api/registry/skill/")) return undefined;
+  const encoded = file.split("/").map(encodeURIComponent).join("/");
+  const prefix = base.pathname.endsWith("/") ? base.pathname : `${base.pathname}/`;
+  const resolved = new URL(`${prefix}${encoded}`, base.origin);
+  if (resolved.origin !== base.origin || !resolved.pathname.startsWith(prefix)) return undefined;
+  return isAllowedAssetUrl(resolved.href, allowedOrigin)?.href;
+}
+
+export function isSkillsOnlyListing(listing: ExploreListing): boolean {
+  return (
+    (listing.skills?.length ?? 0) > 0 &&
+    (listing.previewUrl === undefined || listing.previewUrl === null) &&
+    (listing.screenshots?.length ?? 0) === 0
+  );
 }
 
 export function formatLabelTitle(label: string): string {
@@ -128,8 +175,9 @@ const isFeaturedListing = (listing: ExploreListing) => {
   return listing.description.trim() !== "" && packageLabel(listing.name) !== "executor";
 };
 
-const hasScreenshots = (listing: ExploreListing) =>
-  listing.screenshots !== undefined && listing.screenshots.length > 0;
+const hasShowcaseMedia = (listing: ExploreListing) =>
+  (listing.screenshots !== undefined && listing.screenshots.length > 0) ||
+  (listing.skills !== undefined && listing.skills.length > 0);
 
 export const exploreTiers = {
   flagshipWithScreenshots: 0,
@@ -146,14 +194,14 @@ export function exploreTier(listing: ExploreListing): number {
       ? exploreTiers.popularTemplate
       : exploreTiers.template;
   if (isOfficialListing(listing))
-    return hasScreenshots(listing) ? exploreTiers.flagshipWithScreenshots : exploreTiers.flagship;
+    return hasShowcaseMedia(listing) ? exploreTiers.flagshipWithScreenshots : exploreTiers.flagship;
   return isFeaturedListing(listing) ? exploreTiers.community : exploreTiers.unfeaturedCommunity;
 }
 
 const titleOrder = new Intl.Collator("en", { sensitivity: "base", numeric: true });
 
-type RankedListing = {
-  readonly listing: ExploreListing;
+type RankedListing<L extends ExploreListing = ExploreListing> = {
+  readonly listing: L;
   readonly title: string;
   readonly tier: number;
   readonly popular: number;
@@ -171,22 +219,26 @@ const searchMatch = (listing: ExploreListing, title: string, needle: string) => 
   const label = packageLabel(listing.name).toLowerCase();
   if (lowerTitle === needle || label === needle) return 0;
   if (lowerTitle.startsWith(needle) || label.startsWith(needle)) return 1;
-  return `${lowerTitle} ${listing.name.toLowerCase()} ${listing.description.toLowerCase()}`.includes(
+  const skillText = (listing.skills ?? [])
+    .map((skill) => `${skill.name} ${skill.description}`)
+    .join(" ")
+    .toLowerCase();
+  return `${lowerTitle} ${listing.name.toLowerCase()} ${listing.description.toLowerCase()} ${skillText}`.includes(
     needle,
   )
     ? 2
     : undefined;
 };
 
-export function rankExplorePublications(
-  listings: ReadonlyArray<ExploreListing>,
+export function rankExplorePublications<L extends ExploreListing>(
+  listings: ReadonlyArray<L>,
   query: string,
 ): {
-  readonly featured: ReadonlyArray<ExploreListing>;
-  readonly rest: ReadonlyArray<ExploreListing>;
+  readonly featured: ReadonlyArray<L>;
+  readonly rest: ReadonlyArray<L>;
 } {
   const needle = query.trim().toLowerCase();
-  const ranked = listings.flatMap((listing): ReadonlyArray<RankedListing> => {
+  const ranked = listings.flatMap((listing): ReadonlyArray<RankedListing<L>> => {
     const title = formatPublicationTitle(listing);
     const match = needle === "" ? 0 : searchMatch(listing, title, needle);
     if (match === undefined) return [];
@@ -218,11 +270,72 @@ export function buildInstallPrompt(listing: ExploreListing, siteOrigin: string):
   return `Install the Executor app ${title} (${listing.name}@${listing.version}) from ${url}. Review it first before installing or connecting any accounts.`;
 }
 
+export const explorePageSize = 33;
+
+export const publisherSearchThreshold = 12;
+
+export const ExploreProfileBootstrap = Schema.Struct({
+  handle: PublisherHandle,
+  count: Schema.Int,
+  listings: Schema.Array(ExploreListing),
+});
+export type ExploreProfileBootstrap = typeof ExploreProfileBootstrap.Type;
+
+export const officialPublisherHandle = "executor.sh";
+
+export const catalogPublisherHandle = `executor.${publishingDomain}`;
+
+export type PublisherKind = "official" | "catalog" | "community" | "domain";
+
+export function publisherDisplay(handle: string): {
+  readonly name: string;
+  readonly kind: PublisherKind;
+} {
+  const suffix = `.${publishingDomain}`;
+  if (handle === officialPublisherHandle) return { name: handle, kind: "official" };
+  if (handle === catalogPublisherHandle) return { name: handle, kind: "catalog" };
+  if (handle.endsWith(suffix)) return { name: handle, kind: "community" };
+  return { name: handle, kind: "domain" };
+}
+
+export function publisherListings<L extends ExploreListing>(
+  listings: ReadonlyArray<L>,
+  handle: string,
+): ReadonlyArray<L> {
+  return listings.filter((listing) => packageScope(listing.name) === handle);
+}
+
+export function rankPublisherListings<L extends ExploreListing>(
+  listings: ReadonlyArray<L>,
+  handle: string,
+  query: string,
+): ReadonlyArray<L> {
+  const { featured, rest } = rankExplorePublications(publisherListings(listings, handle), query);
+  return [...featured, ...rest];
+}
+
+export function publisherCountLabel(handle: string, count: number): string {
+  const noun = publisherDisplay(handle).kind === "catalog" ? "catalog template" : "published app";
+  return `${count.toLocaleString("en-US")} ${noun}${count === 1 ? "" : "s"}`;
+}
+
+const reservedExploreSegments = new Set(["detail", "profile", "index.html"]);
+
+export function publisherRouteSegment(segment: string): Option.Option<PublisherHandle> {
+  return Option.liftThrowable(decodeURIComponent)(segment).pipe(
+    Option.filter(
+      (decoded) => !decoded.includes("/") && !reservedExploreSegments.has(decoded.toLowerCase()),
+    ),
+    Option.flatMap(() => parseRegistryPublisherSegment(segment)),
+  );
+}
+
 export function publicAppsLocation(
   pathname: string,
 ):
   | { readonly kind: "directory" }
   | { readonly kind: "app"; readonly name: PackageName }
+  | { readonly kind: "publisher"; readonly handle: PublisherHandle }
   | { readonly kind: "invalid" } {
   if (
     pathname === "/explore" ||
@@ -231,6 +344,13 @@ export function publicAppsLocation(
     pathname === "/apps/"
   )
     return { kind: "directory" };
+  const single = /^\/(?:explore|apps)\/([^/]+)\/?$/.exec(pathname)?.[1];
+  if (single !== undefined) {
+    const handle = publisherRouteSegment(single);
+    return Option.isSome(handle)
+      ? { kind: "publisher", handle: handle.value }
+      : { kind: "invalid" };
+  }
   if (pathname === "/explore/detail/index.html" || pathname === "/apps/detail/index.html")
     return { kind: "invalid" };
   const match = /^\/(?:explore|apps)\/([^/]+)\/([^/]+)\/?$/.exec(pathname);

@@ -38,6 +38,12 @@ import {
   setupHelp,
   setupHelpProblems,
   type MarkdownReader,
+  PublicListingIconsHost,
+  RegistryError,
+  listingIconBuilds,
+  sameListingCode,
+  type ListingPreviewFile,
+  type SourceCommit,
 } from "@executor-js/sdk/core";
 import type { AppDescription, CallerIdentity } from "../../../apps-next/src/contract.ts";
 import {
@@ -892,8 +898,65 @@ export const withAppsHost = (options: AppsHostOptions) => (executor: Executor) =
                     : Effect.void,
             )
             .pipe(Effect.catchTag("Unversioned", () => unversionedDeploy(input)));
+    const previewOf = (build: string) =>
+      Effect.gen(function* () {
+        const stored = yield* (yield* host).preview(build);
+        if (Option.isNone(stored)) return undefined;
+        return stored.value.files.map((file): ListingPreviewFile => ({
+          path: file.path,
+          bytes: Uint8Array.from(atob(file.base64), (char) => char.charCodeAt(0)),
+        }));
+      });
+    const resolvePreview = (input: {
+      readonly owner: OwnerId;
+      readonly app: AppId;
+      readonly commit: typeof SourceCommit.Type;
+      readonly files: SourceFiles;
+    }) =>
+      Effect.gen(function* () {
+        const exact = yield* options.sql<{ readonly build: string }>`select build
+          from apps_host_deployments
+          where app = ${input.app} and owner = ${input.owner} and source_commit = ${input.commit}
+            and status in ('active', 'superseded')
+          order by created_at desc limit 1`;
+        const built = exact[0];
+        if (built !== undefined) return yield* previewOf(built.build);
+        const recent = yield* options.sql<{
+          readonly build: string;
+          readonly source_commit: string;
+        }>`select build, source_commit from apps_host_deployments
+          where app = ${input.app} and owner = ${input.owner} and source_commit is not null
+            and status in ('active', 'superseded')
+          order by created_at desc limit ${listingIconBuilds}`;
+        for (const row of recent) {
+          const files = yield* executor.apps
+            .revision({
+              owner: input.owner,
+              app: input.app,
+              commit: row.source_commit as typeof SourceCommit.Type,
+            })
+            .pipe(Effect.option);
+          if (Option.isNone(files) || !sameListingCode(input.files, files.value)) continue;
+          const found = yield* previewOf(row.build);
+          if (found !== undefined) return found;
+        }
+        return undefined;
+      }).pipe(
+        Effect.mapError(() => new RegistryError({ reason: "storage" })),
+        Effect.withSpan("apps-host.listing-preview"),
+      );
     const wrapped: WithAppsHost = {
       ...executor,
+      [PublicListingIconsHost]: { ...executor[PublicListingIconsHost], resolvePreview },
+      publications: {
+        ...executor.publications,
+        publish: (input) =>
+          executor.publications.publishChecked(input, () => Effect.void, { resolvePreview }),
+        publishChecked: (input, beforeWrite, publishOptions) =>
+          executor.publications.publishChecked(input, beforeWrite, {
+            resolvePreview: publishOptions?.resolvePreview ?? resolvePreview,
+          }),
+      },
       [AppsHostPlane]: plane,
       [AppsHostAddress]: addressOf,
       [AppsHostAppList]: executor.apps.list,

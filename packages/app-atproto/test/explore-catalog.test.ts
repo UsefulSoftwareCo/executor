@@ -265,4 +265,74 @@ tests(declarations, {
         expect(unnamed.status).toBe(404);
       }),
   ),
+  "handle-lists-publisher": property(
+    {
+      label: Label,
+      claim: Claim,
+      feedUp: Schema.Boolean,
+      spelling: Schema.Literals(["full", "slug", "at-upper"]),
+    },
+    ({ label, claim, feedUp, spelling }) =>
+      Effect.gen(function* () {
+        const registry = yield* registryFor;
+        yield* publish(registry, "acme", "other-app");
+        if (claim === "template-name") yield* publish(registry, "executor", label);
+        if (claim === "declared-name") yield* publish(registry, "acme", label);
+        const apps = [
+          entry(label, "First Title", `@acme.executor.community/${label}`),
+          entry("third-app", "Third App", "@acme.executor.community/third-app"),
+        ];
+        const reads: Array<string> = [];
+        const get = yield* serveWith(
+          registry,
+          { index: feedUp ? { version: 1, apps } : 503 },
+          reads,
+        );
+        const spell = (slug: string) =>
+          spelling === "full"
+            ? `${slug}.executor.community`
+            : spelling === "slug"
+              ? slug
+              : `@${slug.toUpperCase()}.EXECUTOR.COMMUNITY`;
+        const namesFor = (slug: string) =>
+          Effect.gen(function* () {
+            const answer = yield* get(
+              `/api/registry/explore?handle=${encodeURIComponent(spell(slug))}`,
+            );
+            expect(answer.status).toBe(200);
+            expect(answer.headers.get("cache-control")).toBe("public, max-age=0, must-revalidate");
+            return listingsOf(answer.body)
+              .map((item) => item.name)
+              .toSorted();
+          });
+        const all = listingsOf((yield* get("/api/registry/explore")).body);
+
+        expect(yield* namesFor("acme")).toEqual(
+          [
+            "@acme.executor.community/other-app",
+            ...(claim === "declared-name" ? [`@acme.executor.community/${label}`] : []),
+          ].toSorted(),
+        );
+        const executorNames = yield* namesFor("executor");
+        expect(executorNames).toEqual(
+          [
+            ...(claim === "declared-name" || (claim === "none" && !feedUp)
+              ? []
+              : [`@executor.executor.community/${label}`]),
+            ...(feedUp ? ["@executor.executor.community/third-app"] : []),
+          ].toSorted(),
+        );
+        expect(new Set(executorNames).size).toBe(executorNames.length);
+        expect(
+          all
+            .filter((item) => item.name.startsWith("@executor.executor.community/"))
+            .map((item) => item.name)
+            .toSorted(),
+        ).toEqual(executorNames);
+        expect(yield* namesFor("nobody")).toEqual([]);
+        const invalid = yield* get(`/api/registry/explore?handle=${encodeURIComponent("a/b")}`);
+        expect(invalid.status).toBe(200);
+        expect(listingsOf(invalid.body)).toEqual([]);
+      }),
+  ),
 });

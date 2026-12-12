@@ -15,7 +15,7 @@ capability logging: {}
 capability resources: {"subscribe":false,"listChanged":true}  [not at 2026-07-28]
 capability resources: {"subscribe":true,"listChanged":true}  [only at 2026-07-28]
 capability tools: {"listChanged":true}
-initialize fails: {"code":-32022,"message":"Unsupported protocol version '2026-07-28'. Supported versions: 2025-11-25, 2025-06-18","data":{"supported":["2025-11-25","2025-06-18"],"requested":"2026-07-28"}}  [only native at 2026-07-28]
+initialize fails: {"code":-32022,"message":"Unsupported protocol version '2026-07-28'; supported versions: 2025-11-25, 2025-06-18","data":{"supported":["2025-11-25","2025-06-18"],"requested":"2026-07-28"}}  [only native at 2026-07-28]
 instructions 001: # Executor
 instructions 002: 
 instructions 003: ## What Executor is
@@ -32,26 +32,26 @@ instructions 013: ## Find and call tools
 instructions 014: 
 instructions 015: `search({ query: "..." })` returns each tool's exact `path`, such as
 instructions 016: `tools.<slug>.<tool>`, and input type; `describe({ paths })` returns full
-instructions 017: signatures. Never guess argument names.
-instructions 018: 
-instructions 019: For a few independent calls, use `call({ calls: { path, input } })`; an array
-instructions 020: of calls runs concurrently. Each result has `ok` and its `value` or `error`.
-instructions 021: 
-instructions 022: Write a JavaScript program for `execute` when one call's result feeds another,
-instructions 023: or a large result should be filtered before it reaches you. Inside it, the same
-instructions 024: paths are async functions, and `tools.search` and `tools.search.describe` work
-instructions 025: as above. Return only the data you need. For depth, read the `code-mode` skill;
-instructions 026: it says how to see images, hear audio and read files tools return, not base64.
-instructions 027: When `call` or `execute` pauses for approval or input, show the request to the
-instructions 028: user and resume it; never repeat the call or run the program again.
-instructions 029: 
-instructions 030: ## Build an app
-instructions 031: 
-instructions 032: Build an app when no existing app provides the tools, data, UI or automation
-instructions 033: the user needs. For a known service, search the catalog first:
-instructions 034: `organization.catalog({ query: { search: "gmail", limit: "20" } })`, then
-instructions 035: `apps.install` a match or `apps.importCustom` a remote MCP URL. With a shell,
-instructions 036: use the `executor apps` CLI, else `execute`; read the `app-authoring` skill first.
+instructions 017: signatures. Never guess argument names. For a few independent calls, use
+instructions 018: `call({ calls: { path, input } })`; an array of calls runs concurrently. Each
+instructions 019: result has `ok` and its `value` or `error`.
+instructions 020: 
+instructions 021: Write a JavaScript program for `execute` when one call's result feeds another,
+instructions 022: or a large result should be filtered before it reaches you. Inside it, the same
+instructions 023: paths are async functions, and `tools.search` and `tools.search.describe` work
+instructions 024: as above. Return only the data you need. For depth, read the `code-mode` skill;
+instructions 025: it says how to see images, hear audio and read files tools return, not base64.
+instructions 026: When `call` or `execute` pauses for approval or input, show the request to the
+instructions 027: user and resume it; never repeat the call or run the program again.
+instructions 028: 
+instructions 029: ## Build an app
+instructions 030: 
+instructions 031: Build an app when no existing app provides the tools, data, UI or automation
+instructions 032: the user needs. For a known service, search the catalog first:
+instructions 033: `organization.catalog({ query: { search: "gmail", limit: "20" } })`, then
+instructions 034: `apps.install` a match or `apps.importCustom` a remote MCP URL. With a shell,
+instructions 035: use the `executor apps` CLI, else `execute`; read the `app-authoring` skill
+instructions 036: first, and `app-publishing` before you polish or publish an app for Explore.
 instructions 037: 
 instructions 038: ## Send feedback
 instructions 039: 

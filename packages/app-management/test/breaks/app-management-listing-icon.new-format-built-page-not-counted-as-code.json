@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If publishing counts a new-format app's built page under ui/dist/ as code, an app with a large built page is refused as over the listing's limit."
+}

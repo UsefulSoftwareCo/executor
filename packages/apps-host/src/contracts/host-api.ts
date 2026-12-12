@@ -38,6 +38,15 @@ export interface BuiltApp {
         readonly buildMs: number;
       }
     | undefined;
+  /** The app's preview (`preview.ts`): its page, server and SQLite glue for one sandboxed tab. */
+  readonly preview?:
+    | {
+        readonly files: ReadonlyArray<{ readonly path: string; readonly base64: string }>;
+        readonly buildMs: number;
+      }
+    | undefined;
+  /** What the build skipped without failing, such as a preview it could not build. */
+  readonly warnings?: ReadonlyArray<string> | undefined;
 }
 
 export interface BuildFailure {

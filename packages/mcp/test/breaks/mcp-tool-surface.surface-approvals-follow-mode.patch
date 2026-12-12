@@ -1,0 +1,11 @@
+diff --git a/packages/mcp/src/implementation/server.ts b/packages/mcp/src/implementation/server.ts
+--- a/packages/mcp/src/implementation/server.ts
++++ b/packages/mcp/src/implementation/server.ts
+@@ -318,6 +318,7 @@
+               ? callLinked(delivery)
+               : callPlain;
+         const dispatch: SurfaceDispatch = (resolved, input) => {
++          const call = callPlain;
+           if (resolved.kind === "direct")
+             return call({
+               calls: { path: operationPath(resolved.app.slug, resolved.tool), input },

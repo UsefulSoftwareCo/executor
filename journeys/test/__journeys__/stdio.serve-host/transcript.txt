@@ -1,7 +1,7 @@
 $ executor apps framework
 stdout:
   {
-    "version": "0.0.1-beta.151"
+    "version": "0.0.1-beta.152"
   }
 exit 0
 
@@ -75,7 +75,7 @@ $ executor mcp
 ← {"name":"Executor","version":"0.1.0"}
 
 → tools/list
-← notebook, skills, search, describe, call, execute, resume
+← skills, search, describe, call, execute, resume
 
 → tools/call call
   {

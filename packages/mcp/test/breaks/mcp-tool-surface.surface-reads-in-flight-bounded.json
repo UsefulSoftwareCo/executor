@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If each catalog read takes its own limit instead of one shared by the request, a batch of four per-app tools/list requests against eight apps runs 32 account reads at once, the fan-out that saturated Cloud Postgres on December 10."
+}

@@ -14,10 +14,12 @@ export const feature: Feature = {
         "Search apps…",
         "A published app at /explore/scope/name",
         "About this app",
+        "A publisher's profile at /explore/handle",
       ],
       [
         route("/explore"),
         route("/explore/detail"),
+        route("/explore/profile"),
         http("GET", "/api/registry/apps"),
         http("GET", "/api/registry/source"),
         http("GET", "/api/registry/file"),
@@ -60,6 +62,21 @@ export const feature: Feature = {
       observed:
         "Published app pages carry per-app Open Graph and Twitter card metadata and serve a 2400x1260 PNG preview card at both canonical and short or @-prefixed og.png paths.",
       proof: "Canonical page metadata names the app and links to its versioned og.png card.",
+    },
+    {
+      id: "publisher-profile",
+      outcome: "works",
+      observed:
+        "/explore/<handle> shows a publisher's avatar, @handle, count of published apps and every app published under that handle in Explore's order, with Search apps for publishers of more than 12; each app page's @handle links to it, and short, @-prefixed, mixed-case and legacy /apps profile URLs redirect to it.",
+      proof:
+        "The profile page's head names @handle — Executor Explore and links to its og.png card, and its first page of apps arrives with the page.",
+    },
+    {
+      id: "unknown-publisher",
+      outcome: "refuses",
+      observed:
+        "The profile of a handle with no published apps answers 404 and says Publisher not found with a link back to Explore.",
+      proof: "No apps are listed.",
     },
     {
       id: "unpublished-app",

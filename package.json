@@ -113,9 +113,9 @@
   "devDependencies": {
     "@alchemy.run/cloudflare-runtime": "2.0.0-beta.80",
     "@cfworker/json-schema": "4.1.1",
-    "@effect/platform-node": "4.1.4",
+    "@effect/platform-node": "4.2.1",
     "@effect/tsgo": "0.51.1",
-    "@effect/vitest": "4.1.4",
+    "@effect/vitest": "4.2.1",
     "@electric-sql/pglite": "0.5.8",
     "@executor-js/apps-host": "workspace:*",
     "@executor-js/lab": "workspace:*",
@@ -129,7 +129,7 @@
     "@rhyssul/portless": "0.13.3",
     "@types/node": "26.6.1",
     "dugite": "3.2.3",
-    "effect": "4.1.4",
+    "effect": "4.2.1",
     "esbuild": "0.28.2",
     "oxfmt": "0.68.0",
     "oxlint": "1.83.0",
@@ -142,12 +142,12 @@
     "yaml": "2.9.1"
   },
   "overrides": {
-    "@effect/platform-bun": "4.1.4",
-    "@effect/platform-node": "4.1.4",
-    "@effect/platform-node-shared": "4.1.4",
-    "@effect/sql-d1": "4.1.4",
-    "@effect/sql-sqlite-do": "4.1.4",
-    "effect": "4.1.4",
+    "@effect/platform-bun": "4.2.1",
+    "@effect/platform-node": "4.2.1",
+    "@effect/platform-node-shared": "4.2.1",
+    "@effect/sql-d1": "4.2.1",
+    "@effect/sql-sqlite-do": "4.2.1",
+    "effect": "4.2.1",
     "workerd": "1.20261117.1"
   },
   "patchedDependencies": {
@@ -168,11 +168,11 @@
     "@better-auth/api-key@1.7.20": "patches/@better-auth%2Fapi-key@1.7.20.patch",
     "playwright-core@1.63.0": "patches/playwright-core@1.63.0.patch",
     "@distilled.cloud/aws@1.0.0-rc.13": "patches/@distilled.cloud%2Faws@1.0.0-rc.13.patch",
-    "effect@4.1.4": "patches/effect@4.1.4.patch",
-    "@effect/sql-pg@4.1.4": "patches/@effect%2Fsql-pg@4.1.4.patch",
-    "@effect/sql-pglite@4.1.4": "patches/@effect%2Fsql-pglite@4.1.4.patch",
     "@electron/notarize@2.5.0": "patches/@electron%2Fnotarize@2.5.0.patch",
-    "blume@1.7.3": "patches/blume@1.7.3.patch"
+    "blume@1.7.3": "patches/blume@1.7.3.patch",
+    "effect@4.2.1": "patches/effect@4.2.1.patch",
+    "@effect/sql-pg@4.1.4": "patches/@effect%2Fsql-pg@4.1.4.patch",
+    "@effect/sql-pglite@4.1.4": "patches/@effect%2Fsql-pglite@4.1.4.patch"
   },
   "trustedDependencies": [
     "@embedded-postgres/darwin-arm64",

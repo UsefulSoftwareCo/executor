@@ -1,0 +1,4 @@
+{
+  "fails": "assertion",
+  "why": "If the host ships a new apps release whose version or Effect peer no longer matches what deployed apps pin, an author's next redeploy of an unchanged app fails its build until they change the pins."
+}

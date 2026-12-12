@@ -43,6 +43,17 @@ tests(declarations, {
                 "name": "Executor",
                 "slug": "executor",
               },
+              "description": "Get an app ready for Explore and publish it. Package name, description, title and version, icon, README, screenshots, an interactive preview, a privacy check, and deploy, verify and publish, for Apps v1 and Apps v2.",
+              "name": "app-publishing",
+              "revision": "<id:3>",
+              "version": "<id:2>",
+            },
+            {
+              "app": {
+                "id": "<id:1>",
+                "name": "Executor",
+                "slug": "executor",
+              },
               "description": "Call Executor app tools from execute. Search and signatures, slugs and accounts, unavailable apps, account connections, approvals and resume, limits and errors.",
               "name": "code-mode",
               "revision": "<id:3>",
@@ -63,5 +74,32 @@ tests(declarations, {
           "unavailableApps": [],
         }
       `);
+    }),
+  "reads-the-app-publishing-skill": () =>
+    Effect.gen(function* () {
+      const host = yield* localHost;
+      const mcp = yield* host.mcp;
+      const read = yield* mcp.callTool("skills", { app: "executor", name: "app-publishing" });
+      expect(read).toMatchObject({ isError: false });
+      const { content } = (read as { readonly structuredContent: { readonly content: string } })
+        .structuredContent;
+      for (const part of [
+        "name: app-publishing",
+        "Apps v1",
+        "Apps v2",
+        "ui/icon.svg",
+        "defineApp",
+        "README.md",
+        "ui/public/screenshots/",
+        "preview.ts",
+        'import * as Preview from "apps/preview"',
+        "executor apps publish",
+      ])
+        expect(content).toContain(part);
+      const entry = yield* mcp.callTool("skills", { app: "executor", name: "executor" });
+      expect(
+        (entry as { readonly structuredContent: { readonly content: string } }).structuredContent
+          .content,
+      ).toContain("`app-publishing` before you polish or publish an app for Explore");
     }),
 });

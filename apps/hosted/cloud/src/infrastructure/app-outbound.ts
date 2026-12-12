@@ -237,7 +237,7 @@ export const appCredentialOutbound = Effect.gen(function* () {
             ),
           );
         if (unsent !== undefined) yield* report(unsent);
-        return HttpServerResponse.fromWeb(response);
+        return HttpServerResponse.fromWeb(response, { raw: true });
       }),
   };
 });

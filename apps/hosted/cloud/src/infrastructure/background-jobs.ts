@@ -5,7 +5,7 @@ import type { Fetcher } from "@cloudflare/workers-types";
 import { Cause, Effect, Exit, Option, Redacted, Schema } from "effect";
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http";
 import { timingSafeEqual } from "node:crypto";
-import { cronsOf, type JobWorker } from "../contracts/job-crons.ts";
+import { ApiWorkerId, cronsOf } from "../contracts/job-crons.ts";
 import { JobOutcome, jobFailedWith, type JobError } from "../contracts/job-outcome.ts";
 import { previewActivity } from "./preview-activity.ts";
 import { previewLifetime } from "./test-stage-expiry.ts";
@@ -91,6 +91,20 @@ const NativeFetcher = Schema.declare(
     typeof value.fetch === "function",
 );
 
+export const scheduleJobCrons = (dispatch: (job: BackgroundJob) => Effect.Effect<void>) =>
+  Effect.gen(function* () {
+    const { LogicalId: id } = yield* Cloudflare.Worker;
+    const worker = yield* Schema.decodeUnknownEffect(ApiWorkerId)(id).pipe(Effect.orDie);
+    yield* Effect.forEach(
+      cronsOf(worker),
+      ({ cron, jobs }) =>
+        Cloudflare.Workers.cron(cron, () =>
+          Effect.forEach(jobs, dispatch, { concurrency: "unbounded", discard: true }),
+        ),
+      { discard: true },
+    );
+  });
+
 export const cloudBackgroundJobs = Effect.gen(function* () {
   const environment = yield* Cloudflare.WorkerEnvironment;
   const secret = yield* (yield* Random("BackgroundJobSecret")).text;
@@ -133,15 +147,7 @@ export const cloudBackgroundJobs = Effect.gen(function* () {
     );
 
   return {
-    scheduleCrons: (worker: JobWorker) =>
-      Effect.forEach(
-        cronsOf(worker),
-        ({ cron, jobs }) =>
-          Cloudflare.Workers.cron(cron, () =>
-            Effect.forEach(jobs, dispatch, { concurrency: "unbounded", discard: true }),
-          ),
-        { discard: true },
-      ),
+    scheduleCrons: scheduleJobCrons(dispatch),
     request,
     route: <E extends JobError, R>(run: (job: BackgroundJob) => Effect.Effect<JobOutcome, E, R>) =>
       HttpRouter.add(

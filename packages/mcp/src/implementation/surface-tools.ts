@@ -1,6 +1,6 @@
-import { Context, Effect, Layer, Predicate, Schema } from "effect";
-import { McpSchema, McpServer, Toolkit, Tool as McpTool } from "effect/ai";
-import { HttpServerRequest } from "effect/http";
+import { Cause, Context, Effect, ErrorReporter, Result, Schema } from "effect";
+import { McpSchema, McpServer } from "effect/ai";
+import type { HttpServerRequest } from "effect/http";
 import { ElicitationResponseInvalid } from "../contracts/interactions.ts";
 import type { McpBackend } from "../contracts/backend.ts";
 import { BrowserExecutionResult } from "../contracts/browser-tools.ts";
@@ -8,7 +8,6 @@ import { NativeElicitationFailed } from "../contracts/elicitation.ts";
 import {
   CatalogUnavailable,
   ExecutionRejected,
-  ExecutionResultMeta,
   McpExecutionResult,
   SearchToolResult,
 } from "../contracts/execute.ts";
@@ -17,29 +16,27 @@ import { clientFamilyOfName, type ToolMode } from "../contracts/tool-mode.ts";
 import {
   appDetails,
   builtinToolNames,
+  decodeDirectCursor,
   directPage,
   directTool,
   exposes,
   indexDescription,
   instructionsFor,
   layoutOf,
-  projectToolForProtocol,
   resolveDirect,
   resolveRouter,
   routerTool,
-  surfaceApps,
   surfaceLimits,
-  type DirectCursor,
+  type CatalogRead,
+  type Layout,
   type Resolved,
+  type SurfaceApp,
 } from "./tool-surface.ts";
-
-export const internalSurfaceTool = "__executor_surface_call";
 
 export interface SurfaceRequest {
   readonly toolMode: ToolMode;
-  clientName: string | undefined;
-  readonly calls: Map<string, Resolved>;
-  readonly hiddenNames: Map<string | number, string>;
+  readonly apps: Effect.Effect<ReadonlyArray<SurfaceApp>, Error>;
+  readonly read: CatalogRead;
 }
 
 export const CurrentSurfaceRequest = Context.Reference<SurfaceRequest | undefined>(
@@ -47,45 +44,31 @@ export const CurrentSurfaceRequest = Context.Reference<SurfaceRequest | undefine
   { defaultValue: () => undefined },
 );
 
-export const surfaceProbe = McpServer.visibility((request) =>
-  Effect.map(CurrentSurfaceRequest, (state) => {
-    const name = request.requestContext.clientInfo?.name;
-    if (state !== undefined && name !== undefined) state.clientName = name;
-    return true;
-  }),
-);
+interface Surface {
+  readonly toolMode: ToolMode;
+  readonly read: CatalogRead;
+  readonly layout: Exclude<Layout, { readonly kind: "legacy" }>;
+  readonly apps: ReadonlyArray<SurfaceApp>;
+}
 
-const familyOf = (state: SurfaceRequest) => clientFamilyOfName(state.clientName ?? "");
+const surfaceOf = (
+  state: SurfaceRequest | undefined,
+): Effect.Effect<Surface | undefined, Error, McpSchema.McpRequestContext> =>
+  Effect.gen(function* () {
+    if (state === undefined || state.toolMode === "legacy") return undefined;
+    const { clientInfo } = yield* McpSchema.McpRequestContext;
+    const family = clientFamilyOfName(clientInfo?.name ?? "");
+    if (layoutOf(state.toolMode, family, 1).kind === "legacy") return undefined;
+    const apps = yield* state.apps;
+    const layout = layoutOf(state.toolMode, family, apps.length);
+    return layout.kind === "legacy"
+      ? undefined
+      : { toolMode: state.toolMode, read: state.read, layout, apps };
+  });
 
-const callKeyOf = (payload: unknown): string | undefined => {
-  if (!Predicate.isReadonlyObject(payload)) return undefined;
-  const args = payload["arguments"];
-  if (!Predicate.isReadonlyObject(args)) return undefined;
-  return typeof args["call"] === "string" ? args["call"] : undefined;
-};
-
-const surfaceGate = McpServer.visibility((request) =>
-  Effect.map(CurrentSurfaceRequest, (state) => {
-    if (
-      state === undefined ||
-      request.method !== "tools/call" ||
-      request.target !== internalSurfaceTool
-    )
-      return false;
-    const key = callKeyOf(request.payload);
-    const resolved = key === undefined ? undefined : state.calls.get(key);
-    if (resolved === undefined) return false;
-    const name = request.requestContext.clientInfo?.name;
-    if (name !== undefined) state.clientName = name;
-    return exposes(layoutOf(state.toolMode, familyOf(state), resolved.count), resolved);
-  }),
-);
+const currentSurface = Effect.flatMap(CurrentSurfaceRequest, surfaceOf);
 
 export const SurfaceInput = Schema.Record(Schema.String, Schema.Json);
-export const SurfaceEnvelope = Schema.Struct({
-  call: Schema.String,
-  input: SurfaceInput,
-});
 export const SurfaceResult = Schema.Union([
   BrowserExecutionResult,
   McpExecutionResult,
@@ -107,114 +90,130 @@ export type SurfaceDispatch = (
   HttpServerRequest.HttpServerRequest | McpSchema.McpRequestContext
 >;
 
-const SurfaceToolkit = Toolkit.make(
-  McpTool.make(internalSurfaceTool, {
-    description: "Internal surface tool dispatcher.",
-    dependencies: [HttpServerRequest.HttpServerRequest, McpSchema.McpRequestContext],
-    parameters: SurfaceEnvelope,
-    success: SurfaceResult,
-    failure: SurfaceFailure,
-  })
-    .annotate(McpTool.Meta, ExecutionResultMeta)
-    .annotate(McpServer.ResultContent, executionResultContent),
-);
+const decodeInput = Schema.decodeUnknownEffect(SurfaceInput);
+const encodeResult = Schema.encodeEffect(Schema.toCodecJson(SurfaceResult));
+const encodeFailure = Schema.encodeEffect(Schema.toCodecJson(SurfaceFailure));
+const decodeCallResult = Schema.decodeUnknownEffect(McpSchema.CallToolResult);
+const isSurfaceFailure = Schema.is(SurfaceFailure);
+const internalMessage = "Tool execution failed due to an internal server error.";
 
-export const surfaceLayer = (dispatch: SurfaceDispatch) =>
-  McpServer.toolkit(SurfaceToolkit).pipe(
-    Layer.provide(
-      SurfaceToolkit.toLayer({
-        [internalSurfaceTool]: ({ call, input }) =>
-          Effect.flatMap(CurrentSurfaceRequest, (state) => {
-            const resolved = state?.calls.get(call);
-            return resolved === undefined
-              ? Effect.fail(new ExecutionRejected({ message: "This tool is not available here." }))
-              : dispatch(resolved, input);
-          }),
-      }),
-    ),
-    Layer.provide(surfaceGate.layer),
+const errorResult = (
+  content: McpSchema.CallToolResult["content"],
+  info: McpSchema.ToolErrorInfo,
+): McpSchema.CallToolResult =>
+  new McpSchema.CallToolResult({
+    isError: true,
+    content,
+    _meta: { [McpSchema.TOOL_ERROR_META_KEY]: info },
+  });
+
+const failureResult = (failure: typeof SurfaceFailure.Type) => {
+  const info: McpSchema.ToolErrorInfo = { kind: "failure", tag: failure._tag };
+  return failure.message !== ""
+    ? Effect.succeed(errorResult([{ type: "text", text: failure.message }], info))
+    : Effect.map(encodeFailure(failure), (encoded) =>
+        errorResult([{ type: "text", text: JSON.stringify(encoded) }], info),
+      );
+};
+
+const internalResult = (cause: Cause.Cause<unknown>) =>
+  Effect.logError(cause).pipe(
+    Effect.andThen(ErrorReporter.report(cause)),
+    Effect.as(errorResult([{ type: "text", text: internalMessage }], { kind: "internal" })),
   );
 
-export const resolveSurfaceCall = <E extends Error>(
-  backend: McpBackend<E>,
-  name: unknown,
-  toolMode: ToolMode,
-): Effect.Effect<Resolved | undefined> =>
+const toolResult = <R>(
+  work: Effect.Effect<typeof SurfaceResult.Type, typeof SurfaceFailure.Type, R>,
+): Effect.Effect<McpSchema.CallToolResult, never, R> =>
+  work.pipe(
+    Effect.flatMap(encodeResult),
+    Effect.flatMap((encoded) => decodeCallResult(executionResultContent(encoded))),
+    Effect.catchCause((cause) => {
+      if (Cause.hasInterruptsOnly(cause)) return Effect.failCause(cause);
+      const failure = Cause.findFail(cause);
+      return Result.isSuccess(failure) && isSurfaceFailure(failure.success.error)
+        ? Effect.catchCause(failureResult(failure.success.error), internalResult)
+        : internalResult(cause);
+    }),
+  ) as Effect.Effect<McpSchema.CallToolResult, never, R>;
+
+const ownsName = (name: string) => !name.includes(".") && !builtinToolNames.includes(name);
+
+const resolveExposed = <E extends Error>(backend: McpBackend<E>, name: string) =>
   Effect.gen(function* () {
-    if (
-      typeof name !== "string" ||
-      toolMode === "legacy" ||
-      name === internalSurfaceTool ||
-      builtinToolNames.includes(name) ||
-      name.includes(".")
-    )
-      return undefined;
-    const apps = yield* surfaceApps(backend);
-    return toolMode === "all-tools"
-      ? yield* resolveDirect(backend, apps, name)
-      : resolveRouter(apps, name);
+    const state = yield* CurrentSurfaceRequest;
+    const surface = yield* surfaceOf(state);
+    if (surface === undefined) return undefined;
+    const resolved =
+      surface.toolMode === "all-tools"
+        ? yield* resolveDirect(backend, surface.read, surface.apps, name)
+        : resolveRouter(surface.apps, name);
+    return resolved !== undefined && exposes(surface.layout, resolved) ? resolved : undefined;
   }).pipe(Effect.orElseSucceed(() => undefined));
+
+const invalidCursor = Effect.fail(new McpSchema.InvalidParams({ message: "Invalid cursor" }));
+
+const listPage = <E extends Error>(backend: McpBackend<E>, cursor: string | undefined) =>
+  Effect.gen(function* () {
+    const state = yield* CurrentSurfaceRequest;
+    const decoded = cursor === undefined ? undefined : decodeDirectCursor(cursor);
+    if (cursor !== undefined && (decoded === undefined || state?.toolMode !== "all-tools"))
+      return yield* invalidCursor;
+    const surface = yield* Effect.orElseSucceed(surfaceOf(state), () => undefined);
+    if (surface === undefined) return { tools: [] };
+    if (surface.layout.kind === "routers") {
+      const routed = surface.apps.slice(0, surface.layout.routed);
+      const details = yield* appDetails(
+        backend,
+        surface.read,
+        routed,
+        () => surfaceLimits.enumOperations,
+      );
+      return { tools: routed.map((app) => routerTool(app, details.get(app.id))) };
+    }
+    const page = yield* directPage(backend, surface.read, surface.apps, decoded);
+    return { tools: page.shown.map(directTool), nextCursor: page.next };
+  });
+
+export const surfaceSource = <E extends Error>(backend: McpBackend<E>, dispatch: SurfaceDispatch) =>
+  McpServer.toolSource({
+    owns: ownsName,
+    listFirst: true,
+    listPage: (cursor) => listPage(backend, cursor),
+    call: (name, payload) =>
+      Effect.gen(function* () {
+        const resolved = yield* resolveExposed(backend, name);
+        if (resolved === undefined) return yield* new Cause.NoSuchElementError();
+        const input = yield* decodeInput(payload).pipe(
+          Effect.mapError((error) => new McpSchema.InvalidParams({ message: error.message })),
+        );
+        return yield* toolResult(dispatch(resolved, input));
+      }),
+  });
+
+export const describeIndexed = (tool: McpSchema.Tool) =>
+  Effect.map(
+    Effect.orElseSucceed(currentSurface, () => undefined),
+    (surface) =>
+      surface === undefined || tool.description === undefined
+        ? tool
+        : new McpSchema.Tool({
+            ...tool,
+            description: indexDescription(tool.description, surface.layout, surface.apps),
+          }),
+  );
 
 export const surfaceInstructions = <E extends Error>(
   backend: McpBackend<E>,
-  state: SurfaceRequest,
-): Effect.Effect<string | undefined> =>
+): Effect.Effect<string | undefined, never, McpSchema.McpRequestContext> =>
   Effect.gen(function* () {
-    if (state.toolMode === "legacy") return undefined;
-    const apps = yield* surfaceApps(backend);
-    const layout = layoutOf(state.toolMode, familyOf(state), apps.length);
-    if (layout.kind === "legacy") return undefined;
+    const surface = yield* currentSurface;
+    if (surface === undefined) return undefined;
     const details = yield* appDetails(
       backend,
-      apps.slice(0, surfaceLimits.instructionDetails),
+      surface.read,
+      surface.apps.slice(0, surfaceLimits.instructionDetails),
       () => 0,
     );
-    return instructionsFor(layout, apps, details);
-  }).pipe(Effect.orElseSucceed(() => undefined));
-
-type ListedTool = Readonly<Record<string, unknown>>;
-type ListResult = Readonly<Record<string, unknown>>;
-
-export const surfaceListing = <E extends Error>(
-  backend: McpBackend<E>,
-  state: SurfaceRequest,
-  legacy2025: boolean,
-  cursor: DirectCursor | undefined,
-): Effect.Effect<((result: ListResult) => ListResult) | undefined> =>
-  Effect.gen(function* () {
-    if (state.toolMode === "legacy") return undefined;
-    const apps = yield* surfaceApps(backend);
-    const layout = layoutOf(state.toolMode, familyOf(state), apps.length);
-    if (layout.kind === "legacy") return undefined;
-    const page =
-      layout.kind === "routers"
-        ? yield* Effect.gen(function* () {
-            const routed = apps.slice(0, layout.routed);
-            const details = yield* appDetails(backend, routed, () => surfaceLimits.enumOperations);
-            return { added: routed.map((app) => routerTool(app, details.get(app.id))), next: "" };
-          })
-        : yield* Effect.map(directPage(backend, apps, cursor), (direct) => ({
-            added: direct.shown.map(directTool),
-            next: direct.next ?? "",
-          }));
-    const added: ReadonlyArray<ListedTool> = page.added.map((tool) =>
-      projectToolForProtocol(tool, legacy2025),
-    );
-    const generic = (tools: ReadonlyArray<unknown>) =>
-      tools.map((tool) =>
-        Predicate.isReadonlyObject(tool) &&
-        (tool["name"] === "search" || tool["name"] === "call") &&
-        typeof tool["description"] === "string"
-          ? { ...tool, description: indexDescription(tool["description"], layout, apps) }
-          : tool,
-      );
-    return (result: ListResult) => {
-      const { nextCursor: _, ...rest } = result;
-      const tools = Array.isArray(result["tools"]) ? result["tools"] : [];
-      return {
-        ...rest,
-        tools: cursor === undefined ? [...added, ...generic(tools)] : added,
-        ...(page.next === "" ? {} : { nextCursor: page.next }),
-      };
-    };
+    return instructionsFor(surface.layout, surface.apps, details);
   }).pipe(Effect.orElseSucceed(() => undefined));

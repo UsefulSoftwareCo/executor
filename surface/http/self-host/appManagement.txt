@@ -143,6 +143,13 @@ GET /api/organizations/:organization/app-packages/resolve  200 application/json.
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.package.cid: string (pattern "^b[a-z2-7]{58,}$")
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.package.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.package: closed object
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.preview?: closed object | null
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.preview?|1.cid: string (pattern "^b[a-z2-7]{58,}$")
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.preview?|1.mimeType: string
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.preview?|1.size: integer (minimum -9007199254740991, maximum 9007199254740991)
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.preview?|1.url: string
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.preview?|1: closed object
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.previewUrl?: string | null
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.publishedAt: string
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.readme?: closed object | null
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.readme?|1.cid: string (pattern "^b[a-z2-7]{58,}$")
@@ -162,6 +169,13 @@ GET /api/organizations/:organization/app-packages/resolve  200 application/json.
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.screenshots?|1[].size: integer (minimum -9007199254740991, maximum 9007199254740991)
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.screenshots?|1[].url: string
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.screenshots?|1[]: closed object
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.skills?: Array<closed object> | null
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.skills?|1: Array<closed object>
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.skills?|1[].description: string (maxLength 240)
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.skills?|1[].files: Array<string> (minItems 1, maxItems 12)
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.skills?|1[].name: string (minLength 1, maxLength 64)
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.skills?|1[].url: string
+GET /api/organizations/:organization/app-packages/resolve  200 application/json.skills?|1[]: closed object
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.source?: closed object | null
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.source?|1.commit: string (pattern "^[a-f0-9]{40}$")
 GET /api/organizations/:organization/app-packages/resolve  200 application/json.source?|1: closed object
@@ -658,6 +672,19 @@ GET /api/organizations/:organization/apps/:app/workspace  200 application/json.g
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.gitUrl: string
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.namespace: string | null
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.publication: closed object | closed object | null
+GET /api/organizations/:organization/apps/:app/workspace  200 application/json.publication|1.listing?: closed object | null
+GET /api/organizations/:organization/apps/:app/workspace  200 application/json.publication|1.listing?|1.format: "v1" | "v2"
+GET /api/organizations/:organization/apps/:app/workspace  200 application/json.publication|1.listing?|1.icon?: closed object | null
+GET /api/organizations/:organization/apps/:app/workspace  200 application/json.publication|1.listing?|1.icon?|1.src: schema (pattern "^data:image\\/") (pattern "^(?:data:image\\/(?:svg\\+xml|png|webp|jpeg);base64,[A-Za-z0-9+/]*={0,2}|https:\\/\\/\\S+)$", maxLength 32768)
+GET /api/organizations/:organization/apps/:app/workspace  200 application/json.publication|1.listing?|1.icon?|1: closed object
+GET /api/organizations/:organization/apps/:app/workspace  200 application/json.publication|1.listing?|1.page: boolean
+GET /api/organizations/:organization/apps/:app/workspace  200 application/json.publication|1.listing?|1.preview: boolean
+GET /api/organizations/:organization/apps/:app/workspace  200 application/json.publication|1.listing?|1.readme: boolean
+GET /api/organizations/:organization/apps/:app/workspace  200 application/json.publication|1.listing?|1.screenshots: Array<string>
+GET /api/organizations/:organization/apps/:app/workspace  200 application/json.publication|1.listing?|1.skills?: Array<string> | null
+GET /api/organizations/:organization/apps/:app/workspace  200 application/json.publication|1.listing?|1.title?: string (minLength 1, maxLength 120) | null
+GET /api/organizations/:organization/apps/:app/workspace  200 application/json.publication|1.listing?|1.version?: string | null
+GET /api/organizations/:organization/apps/:app/workspace  200 application/json.publication|1.listing?|1: closed object
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.publication|1.manifest.description?: string (maxLength 2000) | null
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.publication|1.manifest.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
 GET /api/organizations/:organization/apps/:app/workspace  200 application/json.publication|1.manifest: closed object
@@ -705,6 +732,19 @@ GET /api/organizations/:organization/apps/:app/workspace/display  200 applicatio
 GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.gitUrl: string
 GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.namespace: string | null
 GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.publication: closed object | closed object | null
+GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.publication|1.listing?: closed object | null
+GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.format: "v1" | "v2"
+GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.icon?: closed object | null
+GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.icon?|1.src: schema (pattern "^data:image\\/") (pattern "^(?:data:image\\/(?:svg\\+xml|png|webp|jpeg);base64,[A-Za-z0-9+/]*={0,2}|https:\\/\\/\\S+)$", maxLength 32768)
+GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.icon?|1: closed object
+GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.page: boolean
+GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.preview: boolean
+GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.readme: boolean
+GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.screenshots: Array<string>
+GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.skills?: Array<string> | null
+GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.title?: string (minLength 1, maxLength 120) | null
+GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.publication|1.listing?|1.version?: string | null
+GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.publication|1.listing?|1: closed object
 GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.publication|1.manifest.description?: string (maxLength 2000) | null
 GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.publication|1.manifest.name: string (pattern "^@[a-z0-9][a-z0-9.-]{0,119}\\/[a-z0-9][a-z0-9-]{0,62}$")
 GET /api/organizations/:organization/apps/:app/workspace/display  200 application/json.publication|1.manifest: closed object
@@ -780,6 +820,13 @@ POST /api/organizations/:organization/app-packages/labels  200 application/json.
 POST /api/organizations/:organization/app-packages/labels  200 application/json.package.cid: string (pattern "^b[a-z2-7]{58,}$")
 POST /api/organizations/:organization/app-packages/labels  200 application/json.package.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
 POST /api/organizations/:organization/app-packages/labels  200 application/json.package: closed object
+POST /api/organizations/:organization/app-packages/labels  200 application/json.preview?: closed object | null
+POST /api/organizations/:organization/app-packages/labels  200 application/json.preview?|1.cid: string (pattern "^b[a-z2-7]{58,}$")
+POST /api/organizations/:organization/app-packages/labels  200 application/json.preview?|1.mimeType: string
+POST /api/organizations/:organization/app-packages/labels  200 application/json.preview?|1.size: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /api/organizations/:organization/app-packages/labels  200 application/json.preview?|1.url: string
+POST /api/organizations/:organization/app-packages/labels  200 application/json.preview?|1: closed object
+POST /api/organizations/:organization/app-packages/labels  200 application/json.previewUrl?: string | null
 POST /api/organizations/:organization/app-packages/labels  200 application/json.publishedAt: string
 POST /api/organizations/:organization/app-packages/labels  200 application/json.readme?: closed object | null
 POST /api/organizations/:organization/app-packages/labels  200 application/json.readme?|1.cid: string (pattern "^b[a-z2-7]{58,}$")
@@ -799,6 +846,13 @@ POST /api/organizations/:organization/app-packages/labels  200 application/json.
 POST /api/organizations/:organization/app-packages/labels  200 application/json.screenshots?|1[].size: integer (minimum -9007199254740991, maximum 9007199254740991)
 POST /api/organizations/:organization/app-packages/labels  200 application/json.screenshots?|1[].url: string
 POST /api/organizations/:organization/app-packages/labels  200 application/json.screenshots?|1[]: closed object
+POST /api/organizations/:organization/app-packages/labels  200 application/json.skills?: Array<closed object> | null
+POST /api/organizations/:organization/app-packages/labels  200 application/json.skills?|1: Array<closed object>
+POST /api/organizations/:organization/app-packages/labels  200 application/json.skills?|1[].description: string (maxLength 240)
+POST /api/organizations/:organization/app-packages/labels  200 application/json.skills?|1[].files: Array<string> (minItems 1, maxItems 12)
+POST /api/organizations/:organization/app-packages/labels  200 application/json.skills?|1[].name: string (minLength 1, maxLength 64)
+POST /api/organizations/:organization/app-packages/labels  200 application/json.skills?|1[].url: string
+POST /api/organizations/:organization/app-packages/labels  200 application/json.skills?|1[]: closed object
 POST /api/organizations/:organization/app-packages/labels  200 application/json.source?: closed object | null
 POST /api/organizations/:organization/app-packages/labels  200 application/json.source?|1.commit: string (pattern "^[a-f0-9]{40}$")
 POST /api/organizations/:organization/app-packages/labels  200 application/json.source?|1: closed object
@@ -1674,6 +1728,13 @@ POST /api/organizations/:organization/apps/:app/package-versions  200 applicatio
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.package.cid: string (pattern "^b[a-z2-7]{58,}$")
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.package.uri: string (pattern "^at:\\/\\/did:[a-z]+:[A-Za-z0-9._:%-]+\\/[a-zA-Z0-9.-]+\\/[A-Za-z0-9._:~-]+$")
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.package: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.preview?: closed object | null
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.preview?|1.cid: string (pattern "^b[a-z2-7]{58,}$")
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.preview?|1.mimeType: string
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.preview?|1.size: integer (minimum -9007199254740991, maximum 9007199254740991)
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.preview?|1.url: string
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.preview?|1: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.previewUrl?: string | null
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.publishedAt: string
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.readme?: closed object | null
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.readme?|1.cid: string (pattern "^b[a-z2-7]{58,}$")
@@ -1693,6 +1754,13 @@ POST /api/organizations/:organization/apps/:app/package-versions  200 applicatio
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.screenshots?|1[].size: integer (minimum -9007199254740991, maximum 9007199254740991)
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.screenshots?|1[].url: string
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.screenshots?|1[]: closed object
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.skills?: Array<closed object> | null
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.skills?|1: Array<closed object>
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.skills?|1[].description: string (maxLength 240)
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.skills?|1[].files: Array<string> (minItems 1, maxItems 12)
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.skills?|1[].name: string (minLength 1, maxLength 64)
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.skills?|1[].url: string
+POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.skills?|1[]: closed object
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.source?: closed object | null
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.source?|1.commit: string (pattern "^[a-f0-9]{40}$")
 POST /api/organizations/:organization/apps/:app/package-versions  200 application/json.source?|1: closed object

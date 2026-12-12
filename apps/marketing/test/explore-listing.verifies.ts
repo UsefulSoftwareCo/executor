@@ -19,5 +19,15 @@ export default {
         "a catalog template's install prompt names apps.install with its entry and its catalog source, and a published app's names its package, version and page",
       invariant: "explore-install-prompt-names-the-source",
     },
+    "publisher-routes-parse": {
+      title:
+        "a single-segment /explore or legacy /apps path names a publisher by its full handle, custom domain, or bare, @-prefixed or mixed-case executor.community slug, while reserved and malformed segments and the directory itself never do",
+      invariant: "explore-publisher-routes-parse",
+    },
+    "publisher-listings-ranked": {
+      title:
+        "a publisher's profile lists only the listings named under its handle, in Explore's order and search, with a published app under the catalog's handle listed beside its templates",
+      invariant: "explore-publisher-listings-ranked",
+    },
   },
 } as const satisfies TestFile;
