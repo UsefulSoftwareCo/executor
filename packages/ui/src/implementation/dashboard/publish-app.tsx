@@ -405,7 +405,7 @@ function RenameAndContinue<E>({
   readonly suggestedName: string;
   readonly prompt: string;
   readonly onClose: () => void;
-  readonly onRenamed: (commit: string) => void;
+  readonly onRenamed: () => void;
 }) {
   const { result: workspace, refresh } = useQuery(atoms.workspace(app.id));
   const commit = useSettled(useAtomSet(atoms.commitFile(app.id), { mode: "promiseExit" }));
@@ -428,7 +428,7 @@ function RenameAndContinue<E>({
     setSaving(false);
     if (Exit.isFailure(result)) setError(result.cause);
     else if (result.value._tag === "FileChanged") setChanged(true);
-    else onRenamed(result.value.commit);
+    else onRenamed();
   };
   return (
     <>
@@ -495,24 +495,24 @@ function PublishAction<E>({
 }: AppManagementProps<E> & {
   readonly app: App;
 }) {
-  const [open, setOpen] = useState(false);
-  const [renamed, setRenamed] = useState<string | null>(null);
+  const [sourceQuery, setSourceQuery] = useState<ReturnType<typeof atoms.readSource> | null>(null);
   const publishing = useAtomValue(atoms.publish(app.id));
+  const read = () => setSourceQuery(atoms.readSource(app.id));
+  const close = () => setSourceQuery(null);
   return (
     <>
-      <Button variant="outline" onClick={() => setOpen(true)}>
+      <Button variant="outline" onClick={read}>
         <HugeiconsIcon icon={Globe02Icon} size={16} strokeWidth={1.8} aria-hidden />
         Publish
       </Button>
       <Dialog
-        open={open}
+        open={sourceQuery !== null}
         onOpenChange={(open) => {
-          if (publishing.waiting) return;
-          setOpen(open);
-          if (!open) setRenamed(null);
+          if (publishing.waiting || open) return;
+          close();
         }}
       >
-        {open && (
+        {sourceQuery !== null && (
           <DialogContent className="max-h-[calc(100dvh-2rem)] gap-0 overflow-y-auto p-0 sm:max-w-xl">
             <div className="px-7 pb-6 pt-7 max-[740px]:px-5">
               <DialogTitle className="pr-5 text-2xl leading-tight tracking-tight">
@@ -523,7 +523,7 @@ function PublishAction<E>({
               </DialogDescription>
             </div>
             <QueryView
-              query={atoms.source(app.id)}
+              query={sourceQuery}
               Failure={(props) => (
                 <div className="px-7 pb-6">
                   <Failure {...props} />
@@ -536,22 +536,14 @@ function PublishAction<E>({
               }
             >
               {(source) =>
-                renamed !== null && source.revision.commit !== renamed ? (
-                  <div className="px-7 pb-6" role="status">
-                    <Skeleton className="h-32 w-full" aria-label="Checking the new name" />
-                  </div>
-                ) : source.publication !== null ? (
+                source.publication !== null ? (
                   <PublishDialog
-                    key={renamed ?? "opened"}
                     app={app}
                     source={{ ...source, publication: source.publication }}
                     atoms={atoms}
                     Failure={Failure}
-                    onClose={() => {
-                      setOpen(false);
-                      setRenamed(null);
-                    }}
-                    onRenamed={setRenamed}
+                    onClose={close}
+                    onRenamed={read}
                   />
                 ) : (
                   <p className="px-7 pb-6 text-sm">Publishing is not available for this app.</p>
@@ -576,7 +568,7 @@ function PublishDialog<E>({
   readonly app: App;
   readonly source: PublishableSource;
   readonly onClose: () => void;
-  readonly onRenamed: (commit: string) => void;
+  readonly onRenamed: () => void;
 }) {
   const [source] = useState(initialSource);
   const { publication } = source;

@@ -65,6 +65,14 @@ export const feature: Feature = {
       surfaces: ["cloud-web", "self-host-web"],
     },
     {
+      id: "reopen-shows-latest-files",
+      outcome: "works",
+      observed:
+        "Opening Publish again after the app's saved files change, such as after your agent adds the package name, shows the updated listing without reloading the page.",
+      proof: "The reopened listing matches the app's newest saved files.",
+      surfaces: ["cloud-web"],
+    },
+    {
       id: "fix-before-publishing",
       outcome: "refuses",
       observed:

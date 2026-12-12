@@ -19,7 +19,7 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 ## Counts
 
 - features: 74
-- behaviors: 382
+- behaviors: 383
 - features on `local-web`: 35
 - features on `cloud-web`: 55
 - features on `self-host-web`: 49
@@ -2279,6 +2279,9 @@ Generated from the feature map in `journeys/src/features` by `bun run features`.
 - behavior `listing-preview` works: Before publishing, Publish previews the app's Explore listing (icon, title, publisher, version and description), lists whether it has an icon, description, README, screenshots and, for an Apps v2 app with a page, an interactive preview, and offers a prompt that asks your agent to fill in what is missing.
 - behavior `listing-preview` proof: The preview and the list match the app's saved files, and Copy prompt copies a prompt naming the missing parts and the app-publishing skill.
 - behavior `listing-preview` only on: `cloud-web`, `self-host-web`
+- behavior `reopen-shows-latest-files` works: Opening Publish again after the app's saved files change, such as after your agent adds the package name, shows the updated listing without reloading the page.
+- behavior `reopen-shows-latest-files` proof: The reopened listing matches the app's newest saved files.
+- behavior `reopen-shows-latest-files` only on: `cloud-web`
 - behavior `fix-before-publishing` refuses: An app that cannot be published yet says what to fix, such as Add a package name, Use a valid public name or Reduce the package size.
 - behavior `fix-before-publishing` proof: No listing is created or changed.
 - behavior `fix-before-publishing` only on: `cloud-web`, `self-host-web`, `cli`

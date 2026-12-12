@@ -302,6 +302,7 @@ export const behaviorIds = [
   "publishing.publish/name-in-another-scope",
   "publishing.publish/only-admins-publish",
   "publishing.publish/publish-commit",
+  "publishing.publish/reopen-shows-latest-files",
   "publishing.publish/unpublish",
   "publishing.signed-packages/agent-prompt",
   "publishing.signed-packages/atproto-reads",

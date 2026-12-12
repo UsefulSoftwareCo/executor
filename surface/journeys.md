@@ -5,7 +5,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 | Surface         | Behaviors | With a journey | Blocked | Without |
 | --------------- | --------- | -------------- | ------- | ------- |
 | `local-web`     | 136       | 107            | 23      | 6       |
-| `cloud-web`     | 222       | 129            | 88      | 5       |
+| `cloud-web`     | 223       | 130            | 88      | 5       |
 | `self-host-web` | 195       | 115            | 75      | 5       |
 | `local-api`     | 27        | 19             | 7       | 1       |
 | `cloud-api`     | 39        | 19             | 9       | 11      |
@@ -342,6 +342,7 @@ Generated from `journeys/src/journeys` and the feature map by `bun run features`
 - `publishing.publish/name-in-another-scope` (refuses): journey `hosted-publish.other-scope`
 - `publishing.publish/only-admins-publish` (refuses): journey `hosted-publish.member-cloud`
 - `publishing.publish/publish-commit` (works): journey `hosted-publish.publish`
+- `publishing.publish/reopen-shows-latest-files` (works): journey `hosted-publish.reopen-after-fix`
 - `publishing.signed-packages/agent-prompt` (works): blocked: product defect: nobody can tell when a new organisation is ready (its default app, the person's access to it and their managed account are created in the background, and no answer, stream or flag says it has finished): on a new Cloud organisation, pages that show what provisioning creates read as settled before it lands. Accounts read as settled with No accounts available and later listed Your Executor access (3 of 3 fresh organisations); Tokens listed the Executor app's key in one run and not in the other at the same point; Connections and New connection list the default Executor app only once it installs; Settings shows the app and account counts (the known case); a group's page lists the Executor app once it installs. Nothing on these pages reads provisioning state, so no settle signal can be truthful. Evidence is listed in the hosted-b journeys report.
 - `publishing.signed-packages/claim-custom-domain` (works): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
 - `publishing.signed-packages/domain-mismatch` (refuses): blocked: needs a public HTTPS domain whose /.well-known/atproto-did the Cloud under test fetches; Cloud fetches only public HTTPS origins and the lab has no stand-in domain it reaches, so verifying, refusing and removing a claimed domain are proven by the package registry's custom-domain invariants, which serve each domain's /.well-known/atproto-did from a stand-in HTTP client
